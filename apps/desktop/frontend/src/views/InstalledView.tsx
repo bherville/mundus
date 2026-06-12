@@ -10,7 +10,7 @@ import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates } = useAddonStore();
   const [conflictAddon, setConflictAddon] = React.useState<any>(null);
 
   useEffect(() => {
@@ -75,11 +75,22 @@ export function InstalledView() {
   return (
     <div className="space-y-6 max-w-4xl mx-auto h-full flex flex-col pt-10">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 w-full min-w-0">
-        <div className="flex-1 min-w-0 w-full">
-          <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
-          <p className="text-eso-stone truncate">Manage your currently installed ESO addons.</p>
+        <div className="flex-1 min-w-0 w-full flex items-center gap-4">
+          <div>
+            <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
+            <p className="text-eso-stone truncate">Manage your currently installed ESO addons.</p>
+          </div>
         </div>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full md:w-auto">
+          {updates.length > 0 && (
+            <button
+              onClick={updateAll}
+              className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap"
+            >
+              <Download className="w-4 h-4" />
+              Update All ({updates.length})
+            </button>
+          )}
           {unmanagedCount > 0 && (
             <button
               onClick={handleAutoLink}
@@ -140,7 +151,7 @@ export function InstalledView() {
           let updateMetadata = undefined;
           
           if (addon.metadata.id) {
-            const availableUpdate = useAddonStore.getState().updates.find(u => u.id === addon.metadata.id);
+            const availableUpdate = updates.find(u => u.id === addon.metadata.id);
             if (availableUpdate) {
               displayStatus = 'update_ready';
               updateMetadata = availableUpdate;

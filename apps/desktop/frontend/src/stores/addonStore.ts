@@ -26,6 +26,7 @@ interface AddonState {
   catalog: domain.AddonMetadata[];
   updates: domain.AddonMetadata[];
   isLoading: boolean;
+  isScanningUpdates: boolean;
   isInstalling: Record<string, boolean>; // id -> true
   error: string | null;
 
@@ -55,6 +56,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   catalog: [],
   updates: [],
   isLoading: false,
+  isScanningUpdates: false,
   isInstalling: {},
   error: null,
 
@@ -79,12 +81,12 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   checkUpdates: async () => {
-    set({ isLoading: true, error: null, updates: [] });
+    set({ isScanningUpdates: true, error: null, updates: [] });
     try {
       await QueueUpdateCheck();
       // State is now updated via events
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set({ error: err.message || String(err), isScanningUpdates: false });
     }
   },
 
@@ -259,7 +261,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       });
     });
     EventsOn('update-check-finished', () => {
-      set({ isLoading: false });
+      set({ isScanningUpdates: false });
     });
   }
 }));
