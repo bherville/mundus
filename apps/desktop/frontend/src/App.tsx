@@ -1,0 +1,65 @@
+import React, { useState, useEffect } from 'react';
+import { Layout } from './components/Layout';
+import { InstalledView } from './views/InstalledView';
+import { DownloadsView } from './views/DownloadsView';
+import { UpdatesView } from './views/UpdatesView';
+import { SettingsView } from './views/SettingsView';
+import { SetupWizardView } from './views/SetupWizardView';
+import { QueueView } from './views/QueueView';
+import { useSettingsStore } from './stores/settingsStore';
+import { useAddonStore } from './stores/addonStore';
+import { useQueueStore } from './stores/queueStore';
+
+export default function App() {
+  const [currentView, setCurrentView] = useState('installed');
+  const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
+  const { updates, checkUpdates, initAddonListener } = useAddonStore();
+  const { initQueueListener } = useQueueStore();
+
+  useEffect(() => {
+    fetchConfig();
+    initQueueListener();
+    initAddonListener();
+  }, [fetchConfig, initQueueListener, initAddonListener]);
+
+  // Once config is loaded, if setup is complete, check for updates in background
+  useEffect(() => {
+    if (config?.setup_complete) {
+      checkUpdates();
+    }
+  }, [config?.setup_complete, checkUpdates]);
+
+  if (configLoading && !config) {
+    return (
+      <div className="flex h-screen bg-eso-charcoal items-center justify-center">
+        <div className="text-eso-gold font-display text-xl animate-pulse">Loading Mundus...</div>
+      </div>
+    );
+  }
+
+  // Show setup wizard if not complete
+  if (config && !config.setup_complete) {
+    return <SetupWizardView />;
+  }
+
+  const renderView = () => {
+    switch (currentView) {
+      case 'installed': return <InstalledView />;
+      case 'downloads': return <DownloadsView />;
+      case 'updates': return <UpdatesView />;
+      case 'queue': return <QueueView />;
+      case 'settings': return <SettingsView />;
+      default: return <InstalledView />;
+    }
+  };
+
+  return (
+    <Layout 
+      currentView={currentView} 
+      onChangeView={setCurrentView}
+      updateCount={updates.length}
+    >
+      {renderView()}
+    </Layout>
+  );
+}

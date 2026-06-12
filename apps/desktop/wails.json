@@ -1,0 +1,18 @@
+{
+  "name": "Mundus",
+  "outputfilename": "mundus",
+  "frontend:dir": "frontend",
+  "frontend:build": "pnpm build",
+  "frontend:install": "pnpm install",
+  "build": {
+    "nsis": {
+      "noIcon": false,
+      "insideNSIS": false,
+      "License": ""
+    },
+    "webview2": {
+      "runtime": "embedded",
+      "browser": ""
+    }
+  }
+}
