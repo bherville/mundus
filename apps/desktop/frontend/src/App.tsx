@@ -16,6 +16,7 @@ export default function App() {
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
   const { updates, checkUpdates, initAddonListener } = useAddonStore();
   const { initQueueListener } = useQueueStore();
+  const hasCheckedUpdates = useRef(false);
 
   useEffect(() => {
     fetchConfig();
@@ -49,8 +50,14 @@ export default function App() {
     }
   }, [config?.theme]);
 
-  // Removed automatic checkUpdates on startup.
-  // Updates will be checked when the user navigates to the Updates view.
+  // Run update check once on startup if enabled
+  useEffect(() => {
+    if (config && config.auto_check_updates && !hasCheckedUpdates.current) {
+      hasCheckedUpdates.current = true;
+      checkUpdates();
+    }
+  }, [config, checkUpdates]);
+
   if (configLoading && !config) {
     return (
       <div className="flex h-screen bg-eso-charcoal items-center justify-center">
