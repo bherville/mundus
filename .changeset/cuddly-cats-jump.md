@@ -1,5 +1,5 @@
 ---
-"mundus": minor
+"mundus": patch
 ---
 
 Initial release of the Mundus application with automated CI/CD!
