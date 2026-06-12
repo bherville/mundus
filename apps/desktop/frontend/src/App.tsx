@@ -7,6 +7,8 @@ import { UpdatesView } from './views/UpdatesView';
 import { SettingsView } from './views/SettingsView';
 import { SetupWizardView } from './views/SetupWizardView';
 import { QueueView } from './views/QueueView';
+import { BackupsView } from './views/BackupsView';
+import { ProfilesView } from './views/ProfilesView';
 import { useSettingsStore } from './stores/settingsStore';
 import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
@@ -70,6 +72,8 @@ export default function App() {
       case 'downloads': return <DownloadsView />;
       case 'updates': return <UpdatesView />;
       case 'queue': return <QueueView />;
+      case 'backups': return <BackupsView />;
+      case 'profiles': return <ProfilesView />;
       case 'settings': return <SettingsView />;
       default: return <InstalledView />;
     }

@@ -6,9 +6,22 @@ import (
 )
 
 // Config holds the application configuration.
+type S3Config struct {
+	Endpoint  string `json:"endpoint"`
+	Region    string `json:"region"`
+	Bucket    string `json:"bucket"`
+	AccessKey string `json:"access_key"`
+	SecretKey string `json:"secret_key"`
+}
+
 type Config struct {
 	AddonPath          string            `json:"addon_path"`
 	SavedVariablesPath string            `json:"saved_variables_path"`
+	BackupPath         string            `json:"backup_path"`
+	CloudProvider      string            `json:"cloud_provider"` // "local", "gdrive", "s3"
+	CloudBackupPrefix  string            `json:"cloud_backup_prefix"`
+	S3Config           S3Config          `json:"s3_config"`
+	GDriveToken        string            `json:"gdrive_token"`
 	ActiveBackend      string            `json:"active_backend"`
 	APIKeys            map[string]string `json:"api_keys"`
 	Version            string            `json:"version"`

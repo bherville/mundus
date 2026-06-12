@@ -1,3 +1,43 @@
+export namespace backup {
+	
+	export class BackupMeta {
+	    filename: string;
+	    size: number;
+	    // Go type: time
+	    created_at: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new BackupMeta(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.filename = source["filename"];
+	        this.size = source["size"];
+	        this.created_at = this.convertValues(source["created_at"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace domain {
 	
 	export class AddonMetadata {
@@ -163,11 +203,76 @@ export namespace main {
 
 }
 
+export namespace profile {
+	
+	export class Profile {
+	    id: string;
+	    name: string;
+	    // Go type: time
+	    created_at: any;
+	
+	    static createFrom(source: any = {}) {
+	        return new Profile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.created_at = this.convertValues(source["created_at"], null);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+
+}
+
 export namespace store {
 	
+	export class S3Config {
+	    endpoint: string;
+	    region: string;
+	    bucket: string;
+	    access_key: string;
+	    secret_key: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new S3Config(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.endpoint = source["endpoint"];
+	        this.region = source["region"];
+	        this.bucket = source["bucket"];
+	        this.access_key = source["access_key"];
+	        this.secret_key = source["secret_key"];
+	    }
+	}
 	export class Config {
 	    addon_path: string;
 	    saved_variables_path: string;
+	    backup_path: string;
+	    cloud_provider: string;
+	    cloud_backup_prefix: string;
+	    s3_config: S3Config;
+	    gdrive_token: string;
 	    active_backend: string;
 	    api_keys: Record<string, string>;
 	    version: string;
@@ -184,6 +289,11 @@ export namespace store {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.addon_path = source["addon_path"];
 	        this.saved_variables_path = source["saved_variables_path"];
+	        this.backup_path = source["backup_path"];
+	        this.cloud_provider = source["cloud_provider"];
+	        this.cloud_backup_prefix = source["cloud_backup_prefix"];
+	        this.s3_config = this.convertValues(source["s3_config"], S3Config);
+	        this.gdrive_token = source["gdrive_token"];
 	        this.active_backend = source["active_backend"];
 	        this.api_keys = source["api_keys"];
 	        this.version = source["version"];
@@ -192,6 +302,24 @@ export namespace store {
 	        this.last_update_check = source["last_update_check"];
 	        this.theme = source["theme"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
