@@ -19,7 +19,7 @@ export function QueueModal({ taskId, onClose }: QueueModalProps) {
       <div className="bg-eso-navy border border-eso-charcoal rounded-xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[80vh]">
         <div className="flex justify-between items-center p-6 border-b border-eso-charcoal/50">
           <div>
-            <h2 className="text-xl font-display text-white mb-1 flex items-center gap-2">
+            <h2 className="text-xl font-display text-eso-light mb-1 flex items-center gap-2">
               <Terminal className="w-5 h-5 text-eso-gold" />
               Task Details
             </h2>
@@ -31,14 +31,14 @@ export function QueueModal({ taskId, onClose }: QueueModalProps) {
           </div>
           <button 
             onClick={onClose}
-            className="text-eso-stone hover:text-white transition-colors"
+            className="text-eso-stone hover:text-eso-light transition-colors"
           >
             <X className="w-6 h-6" />
           </button>
         </div>
 
         <div className="p-6 overflow-hidden flex flex-col flex-1">
-          <div className="flex-1 bg-black/50 border border-eso-charcoal-light rounded-lg p-4 font-mono text-xs overflow-hidden">
+          <div className="flex-1 bg-eso-charcoal border border-eso-charcoal-light rounded-lg p-4 font-mono text-xs overflow-hidden shadow-inner">
             <TaskLogs task={task} />
           </div>
         </div>

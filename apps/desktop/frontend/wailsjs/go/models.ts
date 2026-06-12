@@ -174,6 +174,7 @@ export namespace store {
 	    setup_complete: boolean;
 	    auto_update: boolean;
 	    last_update_check: string;
+	    theme: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -189,6 +190,7 @@ export namespace store {
 	        this.setup_complete = source["setup_complete"];
 	        this.auto_update = source["auto_update"];
 	        this.last_update_check = source["last_update_check"];
+	        this.theme = source["theme"];
 	    }
 	}
 

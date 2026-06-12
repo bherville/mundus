@@ -55,4 +55,6 @@ export function SelectAddonDir():Promise<string>;
 
 export function SelectSavedVariablesDir():Promise<string>;
 
+export function SetWindowTheme(arg1:string):Promise<void>;
+
 export function UpdateAllAddons(arg1:Array<string>):Promise<void>;

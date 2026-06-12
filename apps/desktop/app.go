@@ -86,6 +86,18 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	return a.storer.SaveConfig(cfg)
 }
 
+// SetWindowTheme updates the native window titlebar theme.
+func (a *App) SetWindowTheme(theme string) {
+	switch theme {
+	case "dark":
+		runtime.WindowSetDarkTheme(a.ctx)
+	case "light":
+		runtime.WindowSetLightTheme(a.ctx)
+	default:
+		runtime.WindowSetSystemDefaultTheme(a.ctx)
+	}
+}
+
 // SelectAddonDir opens a native directory picker dialog for the user to select their ESO AddOns folder.
 func (a *App) SelectAddonDir() (string, error) {
 	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
