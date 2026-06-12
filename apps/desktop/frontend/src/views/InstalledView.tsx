@@ -14,20 +14,30 @@ export function InstalledView() {
   const [conflictAddon, setConflictAddon] = React.useState<any>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
+  const [authorFilter, setAuthorFilter] = React.useState('');
   const [sortOption, setSortOption] = React.useState('title-asc');
 
   useEffect(() => {
     fetchInstalled();
   }, [fetchInstalled]);
 
-  const categories = React.useMemo(() => {
+  const { categories, authors } = React.useMemo(() => {
     const cats = new Set<string>();
+    const auths = new Set<string>();
     installed.forEach(a => {
       if (a.metadata?.category) {
         cats.add(a.metadata.category);
       }
+      if (a.metadata?.author) {
+        // Handle comma-separated authors or just raw string
+        const authorList = a.metadata.author.split(',').map(s => s.trim()).filter(Boolean);
+        authorList.forEach(auth => auths.add(auth));
+      }
     });
-    return Array.from(cats).sort();
+    return {
+      categories: Array.from(cats).sort(),
+      authors: Array.from(auths).sort()
+    };
   }, [installed]);
 
   const installedNamesAndFolders = React.useMemo(() => {
@@ -55,6 +65,14 @@ export function InstalledView() {
       result = result.filter(a => a.metadata?.category === categoryFilter);
     }
 
+    if (authorFilter) {
+      result = result.filter(a => {
+        if (!a.metadata?.author) return false;
+        const authorList = a.metadata.author.split(',').map(s => s.trim());
+        return authorList.includes(authorFilter);
+      });
+    }
+
     result.sort((a, b) => {
       if (sortOption === 'needs-attention') {
         const checkAttention = (addon: any) => {
@@ -77,11 +95,25 @@ export function InstalledView() {
       if (sortOption === 'title-desc') {
         return nameB.localeCompare(nameA);
       }
+      if (sortOption === 'author-asc') {
+        const authA = a.metadata?.author || '';
+        const authB = b.metadata?.author || '';
+        return authA.localeCompare(authB) || nameA.localeCompare(nameB);
+      }
       return nameA.localeCompare(nameB);
     });
 
     return result;
-  }, [installed, searchQuery, categoryFilter, sortOption, updates, installedNamesAndFolders]);
+  }, [installed, searchQuery, categoryFilter, authorFilter, sortOption, updates, installedNamesAndFolders]);
+
+  const hasActiveFilters = searchQuery !== '' || categoryFilter !== '' || authorFilter !== '' || sortOption !== 'title-asc';
+  
+  const clearFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('');
+    setAuthorFilter('');
+    setSortOption('title-asc');
+  };
 
   if (isLoading && installed.length === 0) {
     return <LoadingView />;
@@ -212,8 +244,8 @@ export function InstalledView() {
           )}
         </div>
         
-        <div className="flex gap-2">
-          <div className="relative min-w-[150px]">
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-[140px] flex-1">
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
@@ -228,7 +260,22 @@ export function InstalledView() {
             <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
           </div>
 
-          <div className="relative min-w-[160px]">
+          <div className="relative min-w-[140px] flex-1">
+            <select
+              value={authorFilter}
+              onChange={(e) => setAuthorFilter(e.target.value)}
+              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+            >
+              <option value="">All Authors</option>
+              {authors.map(auth => (
+                <option key={auth} value={auth}>{auth}</option>
+              ))}
+            </select>
+            <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+          </div>
+
+          <div className="relative min-w-[160px] flex-1">
             <select
               value={sortOption}
               onChange={(e) => setSortOption(e.target.value)}
@@ -236,6 +283,7 @@ export function InstalledView() {
             >
               <option value="title-asc">Title (A-Z)</option>
               <option value="title-desc">Title (Z-A)</option>
+              <option value="author-asc">Author (A-Z)</option>
               <option value="needs-attention">Needs Attention</option>
             </select>
             <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
@@ -243,6 +291,19 @@ export function InstalledView() {
           </div>
         </div>
       </div>
+
+      {hasActiveFilters && (
+        <div className="flex justify-between items-center text-sm px-2 -mt-2">
+          <span className="text-eso-stone">Showing {filteredAndSorted.length} of {installed.length} addons</span>
+          <button 
+            onClick={clearFilters}
+            className="flex items-center gap-1 text-eso-gold hover:text-yellow-400 transition-colors"
+          >
+            <X className="w-4 h-4" />
+            Clear Filters
+          </button>
+        </div>
+      )}
 
       {filteredAndSorted.length === 0 ? (
         <EmptyState 
