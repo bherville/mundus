@@ -16,10 +16,12 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/mundus-app/mundus/internal/backup"
 	"github.com/mundus-app/mundus/internal/domain"
 	"github.com/mundus-app/mundus/internal/export"
 	importaddon "github.com/mundus-app/mundus/internal/import"
 	"github.com/mundus-app/mundus/internal/manager"
+	"github.com/mundus-app/mundus/internal/profile"
 	"github.com/mundus-app/mundus/internal/provider/esoui"
 	"github.com/mundus-app/mundus/internal/queue"
 	"github.com/mundus-app/mundus/internal/store"
@@ -27,10 +29,12 @@ import (
 
 // App is the Go entry point for the Wails desktop host.
 type App struct {
-	ctx    context.Context
-	addonm *manager.AddonManager
-	storer store.LocalStorer
-	queuem *queue.Manager
+	ctx      context.Context
+	addonm   *manager.AddonManager
+	backupm  *backup.Manager
+	profilem *profile.Manager
+	storer   store.LocalStorer
+	queuem   *queue.Manager
 }
 
 // NewApp creates a new App instance.
@@ -53,6 +57,12 @@ func (a *App) startup(ctx context.Context) {
 	// Initialize ESOUI provider
 	provider := esoui.NewESOUIProvider()
 	a.addonm = manager.New(provider, a.storer)
+
+	// Initialize backup manager
+	a.backupm = backup.NewManager(a.storer)
+
+	// Initialize profile manager
+	a.profilem = profile.NewManager(a.storer)
 
 	// Initialize queue manager
 	a.queuem = queue.NewManager()
@@ -112,6 +122,76 @@ func (a *App) SelectSavedVariablesDir() (string, error) {
 		Title: "Select ESO SavedVariables Directory",
 	})
 	return path, err
+}
+
+// SelectBackupDir opens a native directory picker dialog for the user to select their Backup folder.
+func (a *App) SelectBackupDir() (string, error) {
+	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Select Backup Directory",
+	})
+	return path, err
+}
+
+// GetBackups returns all available backups.
+func (a *App) GetBackups() ([]backup.BackupMeta, error) {
+	return a.backupm.ListBackups()
+}
+
+// CreateBackup creates a new backup of the SavedVariables directory.
+func (a *App) CreateBackup(name string) error {
+	return a.backupm.CreateBackup(name)
+}
+
+// RestoreBackup restores a backup, overwriting current SavedVariables.
+func (a *App) RestoreBackup(filename string) error {
+	return a.backupm.RestoreBackup(filename)
+}
+
+// DeleteBackup removes a backup file.
+func (a *App) DeleteBackup(filename string) error {
+	return a.backupm.DeleteBackup(filename)
+}
+
+// AuthenticateGDrive begins the OAuth flow for Google Drive.
+func (a *App) AuthenticateGDrive() error {
+	return backup.AuthenticateGDrive(a.storer)
+}
+
+// OpenBackupFolder opens the backup directory in the OS file explorer or browser.
+func (a *App) OpenBackupFolder() error {
+	loc, typ, err := a.backupm.GetStorageLocation()
+	if err != nil {
+		return err
+	}
+	
+	if typ == "url" {
+		runtime.BrowserOpenURL(a.ctx, loc)
+		return nil
+	}
+	
+	// Ensure the directory exists before trying to open it locally
+	os.MkdirAll(loc, 0755)
+	return browser.OpenFile(loc)
+}
+
+// ListProfiles returns all saved AddOn profiles.
+func (a *App) ListProfiles() ([]profile.Profile, error) {
+	return a.profilem.ListProfiles()
+}
+
+// SaveProfile creates a new profile from the current AddOnSettings.txt
+func (a *App) SaveProfile(name string) error {
+	return a.profilem.SaveProfile(name)
+}
+
+// ApplyProfile overwrites AddOnSettings.txt with a saved profile.
+func (a *App) ApplyProfile(id string) error {
+	return a.profilem.ApplyProfile(id)
+}
+
+// DeleteProfile removes a saved profile.
+func (a *App) DeleteProfile(id string) error {
+	return a.profilem.DeleteProfile(id)
 }
 
 // SearchAddons searches for addons by query string.
