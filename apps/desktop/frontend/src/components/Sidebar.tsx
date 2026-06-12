@@ -1,5 +1,5 @@
 import React from 'react';
-import { Package, Search, DownloadCloud, Settings, Activity } from 'lucide-react';
+import { Package, DownloadCloud, Settings, Database, Layers, Activity } from 'lucide-react';
 import { useQueueStore, QueueTask } from '../stores/queueStore';
 import { QueueModal } from './QueueModal';
 import { TaskStatusBadge } from './TaskComponents';
@@ -17,6 +17,8 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
     { id: 'installed', label: 'My Addons', icon: Package },
     { id: 'downloads', label: 'Downloads', icon: DownloadCloud },
     { id: 'updates', label: 'Updates', icon: DownloadCloud, badge: updateCount },
+    { id: 'backups', label: 'Backups', icon: Database },
+    { id: 'profiles', label: 'Profiles', icon: Layers },
     { id: 'queue', label: 'Task Queue', icon: Activity },
   ];
 

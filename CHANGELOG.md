@@ -1,5 +1,12 @@
 # mundus
 
+## 0.1.1
+
+### Patch Changes
+
+- f32378e: Implement Addon Profiles / Loadouts to quickly swap between addon setups, and added Cloud Sync configuration for custom prefixes and direct backend linking.
+- f32378e: Implement Cloud Sync for backups (Google Drive and S3)
+
 ## 0.0.3
 
 ### Minor Changes
