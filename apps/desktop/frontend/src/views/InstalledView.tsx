@@ -30,6 +30,16 @@ export function InstalledView() {
     return Array.from(cats).sort();
   }, [installed]);
 
+  const installedNamesAndFolders = React.useMemo(() => {
+    const set = new Set<string>();
+    installed.forEach(inst => {
+      if (inst.metadata?.name) set.add(inst.metadata.name.toLowerCase());
+      const instFolder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
+      if (instFolder) set.add(instFolder.toLowerCase());
+    });
+    return set;
+  }, [installed]);
+
   const filteredAndSorted = React.useMemo(() => {
     let result = [...installed];
 
@@ -46,10 +56,19 @@ export function InstalledView() {
     }
 
     result.sort((a, b) => {
-      if (sortOption === 'updates-first') {
-        const aHasUpdate = updates.some(u => u.id === a.metadata?.id) ? 1 : 0;
-        const bHasUpdate = updates.some(u => u.id === b.metadata?.id) ? 1 : 0;
-        if (aHasUpdate !== bHasUpdate) return bHasUpdate - aHasUpdate;
+      if (sortOption === 'needs-attention') {
+        const checkAttention = (addon: any) => {
+          if (updates.some(u => u.id === addon.metadata?.id)) return true;
+          if (addon.status === 'Conflict' || addon.status === 'Unmanaged') return true;
+          if (addon.metadata?.dependencies && addon.metadata.dependencies.length > 0) {
+            return addon.metadata.dependencies.some((dep: string) => !installedNamesAndFolders.has(dep.toLowerCase()));
+          }
+          return false;
+        };
+
+        const aNeedsAtt = checkAttention(a) ? 1 : 0;
+        const bNeedsAtt = checkAttention(b) ? 1 : 0;
+        if (aNeedsAtt !== bNeedsAtt) return bNeedsAtt - aNeedsAtt;
       }
       
       const nameA = a.metadata?.name || '';
@@ -62,7 +81,7 @@ export function InstalledView() {
     });
 
     return result;
-  }, [installed, searchQuery, categoryFilter, sortOption, updates]);
+  }, [installed, searchQuery, categoryFilter, sortOption, updates, installedNamesAndFolders]);
 
   if (isLoading && installed.length === 0) {
     return <LoadingView />;
@@ -217,7 +236,7 @@ export function InstalledView() {
             >
               <option value="title-asc">Title (A-Z)</option>
               <option value="title-desc">Title (Z-A)</option>
-              <option value="updates-first">Updates Available</option>
+              <option value="needs-attention">Needs Attention</option>
             </select>
             <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
             <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
@@ -240,13 +259,7 @@ export function InstalledView() {
           // Check for missing dependencies
           let missingDeps: string[] = [];
           if (addon.metadata.dependencies && addon.metadata.dependencies.length > 0) {
-            missingDeps = addon.metadata.dependencies.filter(dep => {
-              // check if any installed addon matches this dependency
-              return !installed.some(inst => {
-                const instFolder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-                return instFolder.toLowerCase() === dep.toLowerCase() || inst.metadata.name.toLowerCase() === dep.toLowerCase();
-              });
-            });
+            missingDeps = addon.metadata.dependencies.filter(dep => !installedNamesAndFolders.has(dep.toLowerCase()));
           }
 
           // Merge updates into installed addon status
