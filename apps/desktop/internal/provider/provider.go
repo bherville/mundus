@@ -17,7 +17,11 @@ type AddonProvider interface {
 	// Download fetches the raw addon archive bytes for installation.
 	Download(id string) ([]byte, error)
 
-	// GetUpdates checks a list of installed addons and returns
-	// metadata for any that have newer versions available.
+	// GetUpdates checks an installed list against remote versions and returns all updates.
+	// This is the bulk version.
 	GetUpdates(installed []domain.Addon) ([]domain.AddonMetadata, error)
+
+	// CheckUpdate checks a single installed addon against its remote version.
+	// Returns a pointer to the new metadata if an update is available, or nil if none.
+	CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error)
 }

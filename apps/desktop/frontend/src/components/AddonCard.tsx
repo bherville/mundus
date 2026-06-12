@@ -1,22 +1,28 @@
 import React from 'react';
-import { Download, Trash2, Loader2, ArrowUpCircle } from 'lucide-react';
+import { Download, Trash2, Loader2, ArrowUpCircle, EyeOff, AlertTriangle } from 'lucide-react';
 import { domain } from '../../wailsjs/go/models';
 import { StatusBadge } from './StatusBadge';
 import { UnmanagedResolver } from './UnmanagedResolver';
 
 interface AddonCardProps {
   addon: domain.AddonMetadata;
-  status: string; // 'installed', 'available', 'update_ready', 'Unmanaged'
+  status: string; // 'installed', 'available', 'update_ready', 'Unmanaged', 'Conflict'
   isInstalling?: boolean;
   onInstall?: () => void;
   onRemove?: () => void;
   onUpdate?: () => void;
+  onIgnore?: () => void;
   onLink?: (url: string) => void;
+  onResolveConflict?: () => void;
 }
 
-export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, onUpdate, onLink }: AddonCardProps) {
+export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict }: AddonCardProps) {
+  const cardStyle = status === 'Conflict' 
+    ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md overflow-hidden min-w-0 w-full"
+    : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md overflow-hidden min-w-0 w-full";
+
   return (
-    <div className="bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md overflow-hidden min-w-0 w-full">
+    <div className={cardStyle}>
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 min-w-0 w-full">
         <div className="flex-1 min-w-0 w-full">
           <div className="flex items-start sm:items-center gap-3 mb-1 min-w-0 w-full">
@@ -58,17 +64,40 @@ export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, on
           )}
 
           {status === 'update_ready' && onUpdate && (
+            <div className="flex gap-2">
+              <button
+                onClick={onUpdate}
+                disabled={isInstalling}
+                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                <span>Update</span>
+              </button>
+              {onIgnore && (
+                <button
+                  onClick={onIgnore}
+                  title="Ignore Update"
+                  disabled={isInstalling}
+                  className="flex items-center justify-center px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors disabled:opacity-50"
+                >
+                  <EyeOff className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+
+          {status === 'Conflict' && onResolveConflict && (
             <button
-              onClick={onUpdate}
+              onClick={onResolveConflict}
               disabled={isInstalling}
-              className="flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-yellow-500 text-eso-navy font-semibold rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
-              <span>Update</span>
+              <AlertTriangle className="w-4 h-4" />
+              <span>Resolve Match</span>
             </button>
           )}
 
-          {status !== 'available' && status !== 'Unmanaged' && onRemove && (
+          {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && onRemove && (
             <button
               onClick={onRemove}
               disabled={isInstalling}
@@ -83,6 +112,9 @@ export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, on
             <UnmanagedResolver
               addonName={addon.name || addon.id || ''}
               folderName={addon.id || addon.name || ''}
+              author={addon.author}
+              version={addon.version}
+              description={addon.description}
               onLink={(url: string) => {
                 if (onLink) onLink(url);
               }}

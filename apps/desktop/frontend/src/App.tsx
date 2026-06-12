@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Toaster, toast } from 'react-hot-toast';
 import { Layout } from './components/Layout';
 import { InstalledView } from './views/InstalledView';
 import { DownloadsView } from './views/DownloadsView';
@@ -22,13 +23,8 @@ export default function App() {
     initAddonListener();
   }, [fetchConfig, initQueueListener, initAddonListener]);
 
-  // Once config is loaded, if setup is complete, check for updates in background
-  useEffect(() => {
-    if (config?.setup_complete) {
-      checkUpdates();
-    }
-  }, [config?.setup_complete, checkUpdates]);
-
+  // Removed automatic checkUpdates on startup.
+  // Updates will be checked when the user navigates to the Updates view.
   if (configLoading && !config) {
     return (
       <div className="flex h-screen bg-eso-charcoal items-center justify-center">
@@ -54,12 +50,27 @@ export default function App() {
   };
 
   return (
-    <Layout 
-      currentView={currentView} 
-      onChangeView={setCurrentView}
-      updateCount={updates.length}
-    >
-      {renderView()}
-    </Layout>
+    <>
+      <Layout 
+        currentView={currentView} 
+        onChangeView={setCurrentView}
+        updateCount={updates.length}
+      >
+        {renderView()}
+      </Layout>
+      <Toaster position="bottom-right" toastOptions={{
+        style: {
+          background: '#2A2D34',
+          color: '#E8E9F3',
+          border: '1px solid #454955',
+        },
+        success: {
+          iconTheme: {
+            primary: '#F0A868',
+            secondary: '#1A1C23',
+          },
+        },
+      }} />
+    </>
   );
 }

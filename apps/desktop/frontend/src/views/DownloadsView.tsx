@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAddonStore } from '../stores/addonStore';
 import { Download, Loader2 } from 'lucide-react';
 import { QueueDownload } from '../../wailsjs/go/main/App';
+import { ErrorBox } from '../components/UIComponents';
 
 export function DownloadsView() {
   const [url, setUrl] = useState('');
@@ -73,8 +74,8 @@ export function DownloadsView() {
         </form>
 
         {localError && (
-          <div className="mt-4 bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-xl text-sm">
-            {localError}
+          <div className="mt-4">
+            <ErrorBox error={localError} />
           </div>
         )}
       </div>

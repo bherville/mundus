@@ -26,6 +26,9 @@ type LocalStorer interface {
 	// Remove uninstalls an addon.
 	Remove(id string) error
 
+	// UpdateAddonMetadata saves the modified metadata to mundus.json
+	UpdateAddonMetadata(addon domain.Addon) error
+
 	// GetConfig returns the current app configuration.
 	GetConfig() (Config, error)
 
@@ -109,9 +112,21 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		if err == nil {
 			var metadata domain.AddonMetadata
 			if err := json.Unmarshal(data, &metadata); err == nil {
+				// Always use the actual installed version from the manifest, 
+				// as mundus.json might have the remote version from the time of linking
+				manifestPath := filepath.Join(addonPath, entry.Name()+".txt")
+				if manifest, err := ParseManifest(manifestPath); err == nil && manifest.Version != "" {
+					metadata.Version = manifest.Version
+				}
+
+				status := domain.StatusInstalled
+				if metadata.HasConflict {
+					status = domain.StatusConflict
+				}
+
 				addons = append(addons, domain.Addon{
 					Metadata:      metadata,
-					Status:        domain.StatusInstalled,
+					Status:        status,
 					InstalledPath: addonPath,
 				})
 				continue
@@ -196,6 +211,16 @@ func (s *LocalStore) Install(metadata domain.AddonMetadata, archiveBytes []byte)
 func (s *LocalStore) Remove(id string) error {
 	addonDir := filepath.Join(s.addonPath, id)
 	return os.RemoveAll(addonDir)
+}
+
+// UpdateAddonMetadata saves the modified metadata to mundus.json.
+func (s *LocalStore) UpdateAddonMetadata(addon domain.Addon) error {
+	metaPath := filepath.Join(addon.InstalledPath, "mundus.json")
+	metaDataBytes, err := json.MarshalIndent(addon.Metadata, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(metaPath, metaDataBytes, 0644)
 }
 
 

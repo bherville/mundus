@@ -2,39 +2,36 @@ import React, { useEffect } from 'react';
 import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
-import { PackageOpen, Loader2, Download } from 'lucide-react';
+import { ResolveConflictModal } from '../components/ResolveConflictModal';
+import { PackageOpen, Download, RefreshCw, Loader2 } from 'lucide-react';
+import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
+import { domain } from '../../wailsjs/go/models';
+import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, removeAddon, isInstalling, exportAddons, importAddons } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons } = useAddonStore();
+  const [conflictAddon, setConflictAddon] = React.useState<any>(null);
 
   useEffect(() => {
     fetchInstalled();
   }, [fetchInstalled]);
 
   if (isLoading && installed.length === 0) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <Loader2 className="w-12 h-12 animate-spin text-eso-gold" />
-      </div>
-    );
+    return <LoadingView />;
   }
 
   if (error) {
-    return (
-      <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-xl">
-        Error loading addons: {error}
-      </div>
-    );
+    return <ErrorBox error={error} prefix="Error loading addons" />;
   }
 
   if (installed.length === 0) {
     return (
-      <div className="flex flex-col h-full items-center justify-center text-eso-stone space-y-4">
-        <PackageOpen className="w-24 h-24 opacity-20" />
-        <h2 className="text-2xl font-display text-white">No Addons Installed</h2>
-        <p>Head over to the Downloads tab to install addons.</p>
-      </div>
+      <EmptyState 
+        icon={PackageOpen}
+        title="No Addons Installed"
+        message="Head over to the Downloads tab to install addons."
+      />
     );
   }
 
@@ -43,8 +40,9 @@ export function InstalledView() {
   const handleAutoLink = async () => {
     try {
       await QueueAutoLink();
-    } catch (err: any) {
-      alert(`Error queuing task: ${err.message || String(err)}`);
+      toast.success('Auto-link batch task queued! Check the task queue for progress.');
+    } catch (e: any) {
+      toast.error('Failed to queue auto-link: ' + e);
     }
   };
 
@@ -53,11 +51,10 @@ export function InstalledView() {
     try {
       const savePath = await exportAddons(format);
       if (savePath) {
-        // We could show a toast here, but we removed alerts.
-        // It successfully saved.
+        toast.success(`Exported addons successfully!`);
       }
     } catch (err: any) {
-      // Just log it or use alert if necessary, though we removed most alerts.
+      toast.error("Export failed: " + err.message);
       console.error("Export failed:", err);
     }
   };
@@ -66,9 +63,11 @@ export function InstalledView() {
     try {
       const count = await importAddons();
       if (count > 0) {
+        toast.success(`Successfully queued ${count} addons for import.`);
         console.log(`Successfully queued ${count} addons for import.`);
       }
     } catch (err: any) {
+      toast.error("Import failed: " + err.message);
       console.error("Import failed:", err);
     }
   };
@@ -136,13 +135,28 @@ export function InstalledView() {
             });
           }
 
+          // Merge updates into installed addon status
+          let displayStatus = addon.status;
+          let updateMetadata = undefined;
+          
+          if (addon.metadata.id) {
+            const availableUpdate = useAddonStore.getState().updates.find(u => u.id === addon.metadata.id);
+            if (availableUpdate) {
+              displayStatus = 'update_ready';
+              updateMetadata = availableUpdate;
+            }
+          }
+
           return (
             <div key={addon.metadata.id || folderName} className="flex flex-col gap-2">
               <AddonCard
-                addon={addon.metadata}
-                status={addon.status}
+                addon={updateMetadata ? { ...addon.metadata, version: `${addon.metadata.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addon.metadata}
+                status={displayStatus}
                 isInstalling={isInstalling[addon.metadata.id || folderName]}
                 onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata.id) : undefined}
+                onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata.id) : undefined}
+                onIgnore={updateMetadata ? () => useAddonStore.getState().ignoreUpdate(addon.metadata.id, true) : undefined}
+                onResolveConflict={addon.status === 'Conflict' ? () => setConflictAddon(addon) : undefined}
                 onLink={(url) => {
                   if (folderName) {
                     useAddonStore.getState().linkUnmanagedAddon(folderName, url);
@@ -171,6 +185,11 @@ export function InstalledView() {
           );
         })}
       </div>
+      <ResolveConflictModal
+        isOpen={conflictAddon !== null}
+        onClose={() => setConflictAddon(null)}
+        addon={conflictAddon}
+      />
     </div>
   );
 }
