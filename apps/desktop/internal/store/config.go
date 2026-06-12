@@ -7,13 +7,14 @@ import (
 
 // Config holds the application configuration.
 type Config struct {
-	AddonPath       string            `json:"addon_path"`
-	ActiveBackend   string            `json:"active_backend"`
-	APIKeys         map[string]string `json:"api_keys"`
-	Version         string            `json:"version"`
-	SetupComplete   bool              `json:"setup_complete"` // True if setup wizard is done
-	AutoUpdate      bool              `json:"auto_update"`
-	LastUpdateCheck string            `json:"last_update_check"`
+	AddonPath          string            `json:"addon_path"`
+	SavedVariablesPath string            `json:"saved_variables_path"`
+	ActiveBackend      string            `json:"active_backend"`
+	APIKeys            map[string]string `json:"api_keys"`
+	Version            string            `json:"version"`
+	SetupComplete      bool              `json:"setup_complete"` // True if setup wizard is done
+	AutoUpdate         bool              `json:"auto_update"`
+	LastUpdateCheck    string            `json:"last_update_check"`
 }
 
 // GetConfig retrieves the application configuration.

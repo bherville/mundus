@@ -12,6 +12,8 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/pkg/browser"
+
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/mundus-app/mundus/internal/domain"
@@ -88,6 +90,14 @@ func (a *App) SaveSettings(cfg store.Config) error {
 func (a *App) SelectAddonDir() (string, error) {
 	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Select ESO AddOns Directory",
+	})
+	return path, err
+}
+
+// SelectSavedVariablesDir opens a native directory picker dialog for the user to select their ESO SavedVariables folder.
+func (a *App) SelectSavedVariablesDir() (string, error) {
+	path, err := runtime.OpenDirectoryDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Select ESO SavedVariables Directory",
 	})
 	return path, err
 }
@@ -707,8 +717,28 @@ func (a *App) RelinkAllAddons() error {
 }
 
 // RemoveAddon uninstalls an addon by ID.
-func (a *App) RemoveAddon(id string) error {
-	return a.addonm.Remove(id)
+func (a *App) RemoveAddon(id string, removeSavedVars bool) error {
+	return a.addonm.Remove(id, removeSavedVars)
+}
+
+// ReinstallAddon uninstalls then reinstalls an addon by ID.
+func (a *App) ReinstallAddon(id string, removeSavedVars bool) error {
+	err := a.addonm.Remove(id, removeSavedVars)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("failed to remove existing addon: %w", err)
+	}
+	return a.addonm.Install(id)
+}
+
+// OpenLocalFolder opens the addon's installation directory in the OS file explorer.
+func (a *App) OpenLocalFolder(folderName string) error {
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	addonDir := filepath.Join(cfg.AddonPath, folderName)
+
+	return browser.OpenFile(addonDir)
 }
 
 // QueueUpdateCheck adds a task to the queue to check all addons for updates sequentially.

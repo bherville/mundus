@@ -6,6 +6,8 @@ import {
   SearchAddons, 
   InstallAddon, 
   RemoveAddon, 
+  ReinstallAddon,
+  OpenLocalFolder,
   InstallFromURL,
   LinkUnmanagedAddon,
   AutoLinkUnmanaged,
@@ -17,6 +19,7 @@ import {
   UpdateAllAddons,
   QueueUpdateCheck
 } from '../../wailsjs/go/main/App';
+import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 
 interface AddonState {
   installed: domain.Addon[];
@@ -37,7 +40,10 @@ interface AddonState {
   relinkAllAddons: () => Promise<void>;
   exportAddons: (format: string) => Promise<string>;
   importAddons: () => Promise<number>;
-  removeAddon: (id: string) => Promise<void>;
+  removeAddon: (id: string, removeVars?: boolean) => Promise<void>;
+  reinstallAddon: (id: string, removeVars?: boolean) => Promise<void>;
+  openLocalFolder: (folderName: string) => Promise<void>;
+  openBrowserURL: (url: string) => void;
   searchDependency: (depName: string) => Promise<main.DependencyResolution>;
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
@@ -165,14 +171,41 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
-  removeAddon: async (id: string) => {
+  removeAddon: async (id: string, removeVars: boolean = false) => {
     set({ isLoading: true, error: null });
     try {
-      await RemoveAddon(id);
+      await RemoveAddon(id, removeVars);
       await get().fetchInstalled();
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
+  },
+
+  reinstallAddon: async (id: string, removeVars: boolean = false) => {
+    set((state) => ({ isInstalling: { ...state.isInstalling, [id]: true }, error: null }));
+    try {
+      await ReinstallAddon(id, removeVars);
+      await get().fetchInstalled();
+      set((state) => ({ isInstalling: { ...state.isInstalling, [id]: false } }));
+    } catch (err: any) {
+      set((state) => ({ 
+        error: err.message || String(err), 
+        isInstalling: { ...state.isInstalling, [id]: false } 
+      }));
+    }
+  },
+
+  openLocalFolder: async (folderName: string) => {
+    set({ error: null });
+    try {
+      await OpenLocalFolder(folderName);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  openBrowserURL: (url: string) => {
+    BrowserOpenURL(url);
   },
 
   searchDependency: async (depName: string) => {

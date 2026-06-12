@@ -77,16 +77,21 @@ export function UpdatesView() {
         </EmptyState>
       ) : (
         <div className="flex flex-col gap-4 min-w-0">
-          {updates.map((addon) => (
-            <AddonCard
-              key={addon.id}
-              addon={addon}
-              status="update_ready"
-              isInstalling={isInstalling[addon.id]}
-              onUpdate={() => installAddon(addon.id)}
-              onIgnore={() => ignoreUpdate(addon.id, true)}
-            />
-          ))}
+          {updates.map((addon) => {
+            const installedAddon = installed.find(a => a.metadata.id === addon.id);
+            const folderName = installedAddon?.installed_path ? installedAddon.installed_path.split(/[\\/]/).pop() || '' : '';
+            return (
+              <AddonCard
+                key={addon.id}
+                addon={addon}
+                status="update_ready"
+                folderName={folderName}
+                isInstalling={isInstalling[addon.id]}
+                onUpdate={() => installAddon(addon.id)}
+                onIgnore={() => ignoreUpdate(addon.id, true)}
+              />
+            );
+          })}
         </div>
       )}
 
