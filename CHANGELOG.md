@@ -1,8 +1,8 @@
 # mundus
 
-## 0.2.0
+## 0.1.2
 
-### Minor Changes
+### Patch Changes
 
 - dc7c5a3: Feature: Added "Automatically Check for Updates" on launch, a background scanning indicator, and an "Update All" button on the My Addons page.
 
