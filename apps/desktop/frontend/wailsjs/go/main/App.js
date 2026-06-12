@@ -50,6 +50,10 @@ export function ListInstalledAddons() {
   return window['go']['main']['App']['ListInstalledAddons']();
 }
 
+export function OpenLocalFolder(arg1) {
+  return window['go']['main']['App']['OpenLocalFolder'](arg1);
+}
+
 export function QueueAutoLink() {
   return window['go']['main']['App']['QueueAutoLink']();
 }
@@ -62,12 +66,16 @@ export function QueueUpdateCheck() {
   return window['go']['main']['App']['QueueUpdateCheck']();
 }
 
+export function ReinstallAddon(arg1, arg2) {
+  return window['go']['main']['App']['ReinstallAddon'](arg1, arg2);
+}
+
 export function RelinkAllAddons() {
   return window['go']['main']['App']['RelinkAllAddons']();
 }
 
-export function RemoveAddon(arg1) {
-  return window['go']['main']['App']['RemoveAddon'](arg1);
+export function RemoveAddon(arg1, arg2) {
+  return window['go']['main']['App']['RemoveAddon'](arg1, arg2);
 }
 
 export function ResolveConflict(arg1, arg2) {
@@ -88,6 +96,10 @@ export function SearchDependency(arg1) {
 
 export function SelectAddonDir() {
   return window['go']['main']['App']['SelectAddonDir']();
+}
+
+export function SelectSavedVariablesDir() {
+  return window['go']['main']['App']['SelectSavedVariablesDir']();
 }
 
 export function SetWindowTheme(arg1) {

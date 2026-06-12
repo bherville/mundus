@@ -167,6 +167,7 @@ export namespace store {
 	
 	export class Config {
 	    addon_path: string;
+	    saved_variables_path: string;
 	    active_backend: string;
 	    api_keys: Record<string, string>;
 	    version: string;
@@ -182,6 +183,7 @@ export namespace store {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.addon_path = source["addon_path"];
+	        this.saved_variables_path = source["saved_variables_path"];
 	        this.active_backend = source["active_backend"];
 	        this.api_keys = source["api_keys"];
 	        this.version = source["version"];

@@ -29,15 +29,19 @@ export function LinkUnmanagedWithConflict(arg1:string,arg2:string,arg3:Array<eso
 
 export function ListInstalledAddons():Promise<Array<domain.Addon>>;
 
+export function OpenLocalFolder(arg1:string):Promise<void>;
+
 export function QueueAutoLink():Promise<void>;
 
 export function QueueDownload(arg1:string):Promise<void>;
 
 export function QueueUpdateCheck():Promise<void>;
 
+export function ReinstallAddon(arg1:string,arg2:boolean):Promise<void>;
+
 export function RelinkAllAddons():Promise<void>;
 
-export function RemoveAddon(arg1:string):Promise<void>;
+export function RemoveAddon(arg1:string,arg2:boolean):Promise<void>;
 
 export function ResolveConflict(arg1:string,arg2:string):Promise<void>;
 
@@ -48,6 +52,8 @@ export function SearchAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
 export function SearchDependency(arg1:string):Promise<main.DependencyResolution>;
 
 export function SelectAddonDir():Promise<string>;
+
+export function SelectSavedVariablesDir():Promise<string>;
 
 export function SetWindowTheme(arg1:string):Promise<void>;
 

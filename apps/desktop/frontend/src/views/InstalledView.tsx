@@ -152,6 +152,7 @@ export function InstalledView() {
               <AddonCard
                 addon={updateMetadata ? { ...addon.metadata, version: `${addon.metadata.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addon.metadata}
                 status={displayStatus}
+                folderName={folderName}
                 isInstalling={isInstalling[addon.metadata.id || folderName]}
                 onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata.id) : undefined}
                 onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata.id) : undefined}
