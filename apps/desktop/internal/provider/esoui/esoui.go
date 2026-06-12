@@ -1,0 +1,71 @@
+package esoui
+
+import (
+	"time"
+
+	"github.com/mundus-app/mundus/internal/domain"
+)
+
+// ESOUIProvider implements the AddonProvider interface for ESOUI.com
+type ESOUIProvider struct {
+	client *Client
+}
+
+// NewESOUIProvider creates a new provider. We no longer use API tokens.
+func NewESOUIProvider() *ESOUIProvider {
+	return &ESOUIProvider{
+		client: NewClient(),
+	}
+}
+
+// Name returns the identifier for this provider.
+func (p *ESOUIProvider) Name() string {
+	return "esoui"
+}
+
+// Search is disabled in the decentralized architecture.
+func (p *ESOUIProvider) Search(query string) ([]domain.AddonMetadata, error) {
+	return []domain.AddonMetadata{}, nil
+}
+
+// GetAddon retrieves full metadata for a specific addon by scraping its info page.
+func (p *ESOUIProvider) GetAddon(id string) (domain.AddonMetadata, error) {
+	apiAddon, err := p.client.GetDetails(id)
+	if err != nil {
+		return domain.AddonMetadata{}, err
+	}
+	return apiAddon.ToAddonMetadata(), nil
+}
+
+// Download fetches the raw addon archive bytes by scraping landing.php.
+func (p *ESOUIProvider) Download(id string) ([]byte, error) {
+	return p.client.Download(id)
+}
+
+// GetUpdates checks an installed list against remote versions by scraping them individually with throttling.
+func (p *ESOUIProvider) GetUpdates(installed []domain.Addon) ([]domain.AddonMetadata, error) {
+	var updates []domain.AddonMetadata
+
+	for i, local := range installed {
+		// Only check managed addons
+		if local.Metadata.ID == "" {
+			continue
+		}
+
+		remote, err := p.client.GetDetails(local.Metadata.ID)
+		if err != nil || remote == nil {
+			continue
+		}
+
+		if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
+			updates = append(updates, remote.ToAddonMetadata())
+		}
+
+		// Enforce strict 1000ms delay between requests to avoid bans
+		if i < len(installed)-1 {
+			time.Sleep(1000 * time.Millisecond)
+		}
+	}
+
+	return updates, nil
+}

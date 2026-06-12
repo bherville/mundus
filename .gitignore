@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.nx
+.pnpm-store
+*.log
+
+# Go
+bin
+*.exe
+*.test
+
+# Wails / frontend build artifacts
+apps/**/frontend/dist
+apps/**/frontend/.vite

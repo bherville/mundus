@@ -1,0 +1,74 @@
+package manager
+
+import (
+	"fmt"
+
+	"github.com/mundus-app/mundus/internal/domain"
+	"github.com/mundus-app/mundus/internal/provider"
+	"github.com/mundus-app/mundus/internal/store"
+)
+
+// AddonManager is the single public API for addon operations.
+// It orchestrates between a provider and a local store.
+type AddonManager struct {
+	provider provider.AddonProvider
+	storer   store.LocalStorer
+}
+
+// New creates a new AddonManager instance.
+func New(p provider.AddonProvider, s store.LocalStorer) *AddonManager {
+	return &AddonManager{
+		provider: p,
+		storer:   s,
+	}
+}
+
+// Install downloads and installs an addon by ID.
+func (m *AddonManager) Install(id string) error {
+	// Fetch addon metadata from provider
+	metadata, err := m.provider.GetAddon(id)
+	if err != nil {
+		return fmt.Errorf("failed to fetch addon metadata: %w", err)
+	}
+
+	// Download the addon archive
+	archiveBytes, err := m.provider.Download(id)
+	if err != nil {
+		return fmt.Errorf("failed to download addon: %w", err)
+	}
+
+	// Install to local store — no type conversion needed,
+	// both provider and store use domain.AddonMetadata
+	if err := m.storer.Install(metadata, archiveBytes); err != nil {
+		return fmt.Errorf("failed to install addon: %w", err)
+	}
+
+	return nil
+}
+
+// Remove uninstalls an addon by ID.
+func (m *AddonManager) Remove(id string) error {
+	return m.storer.Remove(id)
+}
+
+// Search returns addons matching a query string.
+func (m *AddonManager) Search(query string) ([]domain.AddonMetadata, error) {
+	return m.provider.Search(query)
+}
+
+// ListInstalled returns all locally installed addons.
+func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
+	return m.storer.ListInstalled()
+}
+
+// CheckUpdates returns metadata for any installed addons with newer versions available.
+func (m *AddonManager) CheckUpdates() ([]domain.AddonMetadata, error) {
+	installed, err := m.storer.ListInstalled()
+	if err != nil {
+		return nil, err
+	}
+
+	// No type conversion needed — store returns domain.Addon,
+	// provider accepts domain.Addon
+	return m.provider.GetUpdates(installed)
+}
