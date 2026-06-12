@@ -54,6 +54,7 @@ export default function App() {
   useEffect(() => {
     if (config && config.auto_check_updates && !hasCheckedUpdates.current) {
       hasCheckedUpdates.current = true;
+      toast('Scanning for addon updates...', { icon: '🔍' });
       checkUpdates();
     }
   }, [config, checkUpdates]);
