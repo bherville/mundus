@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useAddonStore } from '../stores/addonStore';
-import { FolderOpen, Key, Save, Loader2, CheckCircle2, RefreshCw, AlertTriangle, Palette } from 'lucide-react';
+import { FolderOpen, Key, Save, Loader2, CheckCircle2, RefreshCw, AlertTriangle, Palette, Cloud, CheckCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { ConfirmModal } from '../components/ConfirmModal';
 
@@ -118,6 +118,161 @@ export function SettingsView() {
               </button>
             )}
           </div>
+        </div>
+
+        <div className="p-6 border-b border-eso-charcoal">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal rounded-lg">
+              <FolderOpen className="w-5 h-5 text-eso-gold" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-white">Backup Directory</h2>
+              <p className="text-sm text-eso-stone">The folder where SavedVariables backups are stored. Defaults to ~/.mundus/backups.</p>
+            </div>
+          </div>
+          
+          <div className="flex gap-3">
+            <input 
+              type="text" 
+              readOnly
+              value={config.backup_path || 'Auto-detect (~/.mundus/backups)'} 
+              className={`flex-1 bg-eso-charcoal border border-eso-charcoal rounded-lg px-4 py-2.5 text-eso-light font-mono text-sm focus:outline-none ${!config.backup_path ? 'text-eso-stone italic' : ''}`}
+            />
+            <button 
+              onClick={useSettingsStore.getState().selectBackupDirectory}
+              className="px-4 py-2.5 bg-eso-charcoal hover:bg-eso-charcoal/80 border border-eso-charcoal rounded-lg text-white font-medium transition-colors whitespace-nowrap"
+            >
+              Browse...
+            </button>
+            {config.backup_path && (
+              <button 
+                onClick={() => updateConfig({ backup_path: '' })}
+                className="px-4 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg font-medium transition-colors whitespace-nowrap"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="p-6 border-b border-eso-charcoal">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal rounded-lg">
+              <Cloud className="w-5 h-5 text-eso-gold" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-white">Cloud Synchronization</h2>
+              <p className="text-sm text-eso-stone">Automatically upload your backups to a cloud provider.</p>
+            </div>
+          </div>
+          
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-eso-stone mb-2">Provider</label>
+            <select 
+              value={config.cloud_provider || 'local'} 
+              onChange={(e) => updateConfig({ cloud_provider: e.target.value })}
+              className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-4 py-2.5 text-eso-light text-sm focus:outline-none"
+            >
+              <option value="local">Local Only (No Cloud Sync)</option>
+              <option value="gdrive">Google Drive</option>
+              <option value="s3">S3 Compatible</option>
+            </select>
+          </div>
+
+          {(config.cloud_provider === 'gdrive' || config.cloud_provider === 's3') && (
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-eso-stone mb-2">Cloud Folder / Prefix</label>
+              <input 
+                type="text" 
+                value={config.cloud_backup_prefix || ''}
+                onChange={(e) => updateConfig({ cloud_backup_prefix: e.target.value })}
+                className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-4 py-2.5 text-eso-light text-sm focus:outline-none"
+                placeholder={config.cloud_provider === 's3' ? 'MundusBackups/' : 'MundusBackups'}
+              />
+              <p className="text-xs text-eso-stone mt-1">
+                The folder name or prefix where your backups will be stored. Leave blank to use the default.
+              </p>
+            </div>
+          )}
+
+          {config.cloud_provider === 'gdrive' && (
+            <div className="bg-eso-charcoal/30 p-4 rounded-lg border border-eso-charcoal">
+              <h3 className="text-sm font-medium text-white mb-2">Google Drive Authentication</h3>
+              <p className="text-xs text-eso-stone mb-4">You need to authorize Mundus to create a "MundusBackups" folder in your Google Drive.</p>
+              
+              {config.gdrive_token ? (
+                <div className="flex items-center gap-2 text-green-400 text-sm font-medium mb-3">
+                  <CheckCircle className="w-4 h-4" />
+                  <span>Authenticated with Google Drive</span>
+                </div>
+              ) : null}
+
+              <button 
+                onClick={useSettingsStore.getState().authenticateGoogleDrive}
+                className="px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
+              >
+                {config.gdrive_token ? 'Re-Authenticate' : 'Log In with Google'}
+              </button>
+            </div>
+          )}
+
+          {config.cloud_provider === 's3' && (
+            <div className="bg-eso-charcoal/30 p-4 rounded-lg border border-eso-charcoal space-y-4">
+              <h3 className="text-sm font-medium text-white mb-2">S3 Configuration</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-eso-stone mb-1">Endpoint (Optional)</label>
+                  <input 
+                    type="text" 
+                    value={config.s3_config?.endpoint || ''}
+                    onChange={(e) => updateConfig({ s3_config: { ...config.s3_config, endpoint: e.target.value } as any })}
+                    className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none"
+                    placeholder="https://s3.us-east-1.amazonaws.com"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-eso-stone mb-1">Region</label>
+                  <input 
+                    type="text" 
+                    value={config.s3_config?.region || ''}
+                    onChange={(e) => updateConfig({ s3_config: { ...config.s3_config, region: e.target.value } as any })}
+                    className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none"
+                    placeholder="us-east-1"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-eso-stone mb-1">Bucket Name</label>
+                  <input 
+                    type="text" 
+                    value={config.s3_config?.bucket || ''}
+                    onChange={(e) => updateConfig({ s3_config: { ...config.s3_config, bucket: e.target.value } as any })}
+                    className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none"
+                    placeholder="my-mundus-backups"
+                  />
+                </div>
+                <div className="col-span-2 grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-eso-stone mb-1">Access Key</label>
+                    <input 
+                      type="text" 
+                      value={config.s3_config?.access_key || ''}
+                      onChange={(e) => updateConfig({ s3_config: { ...config.s3_config, access_key: e.target.value } as any })}
+                      className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-eso-stone mb-1">Secret Key</label>
+                    <input 
+                      type="password" 
+                      value={config.s3_config?.secret_key || ''}
+                      onChange={(e) => updateConfig({ s3_config: { ...config.s3_config, secret_key: e.target.value } as any })}
+                      className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="p-6">

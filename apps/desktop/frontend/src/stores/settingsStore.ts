@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { store } from '../../wailsjs/go/models';
-import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir } from '../../wailsjs/go/main/App';
+import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir, SelectBackupDir, AuthenticateGDrive } from '../../wailsjs/go/main/App';
 
 interface SettingsState {
   config: store.Config | null;
@@ -12,6 +12,8 @@ interface SettingsState {
   updateConfig: (updates: Partial<store.Config>) => Promise<void>;
   selectDirectory: () => Promise<void>;
   selectSavedVariablesDirectory: () => Promise<void>;
+  selectBackupDirectory: () => Promise<void>;
+  authenticateGoogleDrive: () => Promise<void>;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -70,6 +72,26 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       if (path) {
         await get().updateConfig({ saved_variables_path: path });
       }
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  selectBackupDirectory: async () => {
+    try {
+      const path = await SelectBackupDir();
+      if (path) {
+        await get().updateConfig({ backup_path: path });
+      }
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  authenticateGoogleDrive: async () => {
+    try {
+      await AuthenticateGDrive();
+      await get().fetchConfig();
     } catch (err: any) {
       set({ error: err.message || String(err) });
     }
