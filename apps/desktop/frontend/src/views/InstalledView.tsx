@@ -3,7 +3,7 @@ import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { ResolveConflictModal } from '../components/ResolveConflictModal';
-import { PackageOpen, Download, RefreshCw, Loader2 } from 'lucide-react';
+import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
 import { domain } from '../../wailsjs/go/models';
@@ -12,10 +12,108 @@ import { toast } from 'react-hot-toast';
 export function InstalledView() {
   const { installed, isLoading, error, fetchInstalled, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates } = useAddonStore();
   const [conflictAddon, setConflictAddon] = React.useState<any>(null);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [categoryFilter, setCategoryFilter] = React.useState('');
+  const [authorFilter, setAuthorFilter] = React.useState('');
+  const [sortOption, setSortOption] = React.useState('title-asc');
 
   useEffect(() => {
     fetchInstalled();
   }, [fetchInstalled]);
+
+  const { categories, authors } = React.useMemo(() => {
+    const cats = new Set<string>();
+    const auths = new Set<string>();
+    installed.forEach(a => {
+      if (a.metadata?.category) {
+        cats.add(a.metadata.category);
+      }
+      if (a.metadata?.author) {
+        // Handle comma-separated authors or just raw string
+        const authorList = a.metadata.author.split(',').map(s => s.trim()).filter(Boolean);
+        authorList.forEach(auth => auths.add(auth));
+      }
+    });
+    return {
+      categories: Array.from(cats).sort(),
+      authors: Array.from(auths).sort()
+    };
+  }, [installed]);
+
+  const installedNamesAndFolders = React.useMemo(() => {
+    const set = new Set<string>();
+    installed.forEach(inst => {
+      if (inst.metadata?.name) set.add(inst.metadata.name.toLowerCase());
+      const instFolder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
+      if (instFolder) set.add(instFolder.toLowerCase());
+    });
+    return set;
+  }, [installed]);
+
+  const filteredAndSorted = React.useMemo(() => {
+    let result = [...installed];
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(a => {
+        const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+        return (a.metadata?.name?.toLowerCase().includes(q) || folderName.toLowerCase().includes(q));
+      });
+    }
+
+    if (categoryFilter) {
+      result = result.filter(a => a.metadata?.category === categoryFilter);
+    }
+
+    if (authorFilter) {
+      result = result.filter(a => {
+        if (!a.metadata?.author) return false;
+        const authorList = a.metadata.author.split(',').map(s => s.trim());
+        return authorList.includes(authorFilter);
+      });
+    }
+
+    result.sort((a, b) => {
+      if (sortOption === 'needs-attention') {
+        const checkAttention = (addon: any) => {
+          if (updates.some(u => u.id === addon.metadata?.id)) return true;
+          if (addon.status === 'Conflict' || addon.status === 'Unmanaged') return true;
+          if (addon.metadata?.dependencies && addon.metadata.dependencies.length > 0) {
+            return addon.metadata.dependencies.some((dep: string) => !installedNamesAndFolders.has(dep.toLowerCase()));
+          }
+          return false;
+        };
+
+        const aNeedsAtt = checkAttention(a) ? 1 : 0;
+        const bNeedsAtt = checkAttention(b) ? 1 : 0;
+        if (aNeedsAtt !== bNeedsAtt) return bNeedsAtt - aNeedsAtt;
+      }
+      
+      const nameA = a.metadata?.name || '';
+      const nameB = b.metadata?.name || '';
+      
+      if (sortOption === 'title-desc') {
+        return nameB.localeCompare(nameA);
+      }
+      if (sortOption === 'author-asc') {
+        const authA = a.metadata?.author || '';
+        const authB = b.metadata?.author || '';
+        return authA.localeCompare(authB) || nameA.localeCompare(nameB);
+      }
+      return nameA.localeCompare(nameB);
+    });
+
+    return result;
+  }, [installed, searchQuery, categoryFilter, authorFilter, sortOption, updates, installedNamesAndFolders]);
+
+  const hasActiveFilters = searchQuery !== '' || categoryFilter !== '' || authorFilter !== '' || sortOption !== 'title-asc';
+  
+  const clearFilters = () => {
+    setSearchQuery('');
+    setCategoryFilter('');
+    setAuthorFilter('');
+    setSortOption('title-asc');
+  };
 
   if (isLoading && installed.length === 0) {
     return <LoadingView />;
@@ -129,21 +227,100 @@ export function InstalledView() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 pb-10 min-w-0">
-        {installed.map((addon) => {
+      <div className="flex flex-col sm:flex-row gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
+        <div className="relative flex-1">
+          <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone" />
+          <input
+            type="text"
+            placeholder="Search addons by name or folder..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-10 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors placeholder:text-eso-stone"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone hover:text-eso-light">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        
+        <div className="flex flex-wrap gap-2">
+          <div className="relative min-w-[140px] flex-1">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+            >
+              <option value="">All Categories</option>
+              {categories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+            <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+          </div>
+
+          <div className="relative min-w-[140px] flex-1">
+            <select
+              value={authorFilter}
+              onChange={(e) => setAuthorFilter(e.target.value)}
+              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+            >
+              <option value="">All Authors</option>
+              {authors.map(auth => (
+                <option key={auth} value={auth}>{auth}</option>
+              ))}
+            </select>
+            <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+          </div>
+
+          <div className="relative min-w-[160px] flex-1">
+            <select
+              value={sortOption}
+              onChange={(e) => setSortOption(e.target.value)}
+              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+            >
+              <option value="title-asc">Title (A-Z)</option>
+              <option value="title-desc">Title (Z-A)</option>
+              <option value="author-asc">Author (A-Z)</option>
+              <option value="needs-attention">Needs Attention</option>
+            </select>
+            <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+          </div>
+        </div>
+      </div>
+
+      {hasActiveFilters && (
+        <div className="flex justify-between items-center text-sm px-2 -mt-2">
+          <span className="text-eso-stone">Showing {filteredAndSorted.length} of {installed.length} addons</span>
+          <button 
+            onClick={clearFilters}
+            className="flex items-center gap-1 text-eso-gold hover:text-yellow-400 transition-colors"
+          >
+            <X className="w-4 h-4" />
+            Clear Filters
+          </button>
+        </div>
+      )}
+
+      {filteredAndSorted.length === 0 ? (
+        <EmptyState 
+          icon={Search}
+          title="No Addons Found"
+          message="Try adjusting your search query or filters."
+        />
+      ) : (
+        <div className="flex flex-col gap-4 pb-10 min-w-0">
+          {filteredAndSorted.map((addon) => {
           // Addon.InstalledPath e.g. "/path/to/AddOns/SkyShards" -> we need "SkyShards"
           const folderName = addon.installed_path ? addon.installed_path.split(/[\\/]/).pop() || '' : '';
           
           // Check for missing dependencies
           let missingDeps: string[] = [];
           if (addon.metadata.dependencies && addon.metadata.dependencies.length > 0) {
-            missingDeps = addon.metadata.dependencies.filter(dep => {
-              // check if any installed addon matches this dependency
-              return !installed.some(inst => {
-                const instFolder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-                return instFolder.toLowerCase() === dep.toLowerCase() || inst.metadata.name.toLowerCase() === dep.toLowerCase();
-              });
-            });
+            missingDeps = addon.metadata.dependencies.filter(dep => !installedNamesAndFolders.has(dep.toLowerCase()));
           }
 
           // Merge updates into installed addon status
@@ -196,7 +373,8 @@ export function InstalledView() {
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
       <ResolveConflictModal
         isOpen={conflictAddon !== null}
         onClose={() => setConflictAddon(null)}

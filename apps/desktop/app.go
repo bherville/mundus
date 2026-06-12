@@ -206,7 +206,8 @@ func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
 
 // InstallAddon downloads and installs an addon by ID.
 func (a *App) InstallAddon(id string) error {
-	return a.addonm.Install(id)
+	_, err := a.addonm.Install(id)
+	return err
 }
 
 // extractIDFromURL is a helper to pull the ESOUI ID out of a URL or raw ID string.
@@ -327,7 +328,7 @@ func (a *App) ImportMinionConfig() error {
 		return fmt.Errorf("no addons found in minion.xml")
 	}
 
-	a.queuem.Add(queue.TypeMinionImport, "Importing from Minion", func(ctx context.Context, progress func(string)) error {
+	a.queuem.Add(queue.TypeMinionImport, "Importing from Minion", func(ctx context.Context, setName func(string), progress func(string)) error {
 		var errs []string
 		for i, match := range matches {
 			select {
@@ -376,7 +377,10 @@ func getFuzzyMatchRatio(searchTitle, resultTitle string) float64 {
 	searchTokens := normalizeTokens(searchTitle)
 	resultTokens := normalizeTokens(resultTitle)
 
-	if len(searchTokens) == 0 {
+	if len(searchTokens) == 0 && len(resultTokens) == 0 {
+		return 1.0
+	}
+	if len(searchTokens) == 0 || len(resultTokens) == 0 {
 		return 0.0
 	}
 
@@ -390,7 +394,7 @@ func getFuzzyMatchRatio(searchTitle, resultTitle string) float64 {
 		}
 	}
 
-	return float64(matchCount) / float64(len(searchTokens))
+	return float64(matchCount*2) / float64(len(searchTokens)+len(resultTokens))
 }
 
 func splitCamelCase(s string) string {
@@ -498,10 +502,10 @@ func (a *App) SearchDependency(depName string) (*DependencyResolution, error) {
 		}
 		
 		ratio := getFuzzyMatchRatio(depName, res.UIName)
-		for _, q := range queries {
-			qRatio := getFuzzyMatchRatio(q, res.UIName)
-			if qRatio > ratio {
-				ratio = qRatio
+		if len(queries) > 1 {
+			cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
+			if cRatio > ratio {
+				ratio = cRatio
 			}
 		}
 		
@@ -564,10 +568,11 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 
 		queries := cleanAndGenerateQueries(title, addon.Metadata.Version)
 
+		splitFolder := ""
 		if folderName != "" && !strings.Contains(folderName, " ") {
 			queries = append(queries, folderName)
-			splitFolder := splitCamelCase(folderName)
-		if splitFolder != folderName {
+			splitFolder = splitCamelCase(folderName)
+			if splitFolder != folderName {
 				queries = append(queries, splitFolder)
 			}
 		}
@@ -576,7 +581,7 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 			addon esoui.APIAddon
 			ratio float64
 		}
-		var potentialMatches []matchScore
+		potentialMatchesMap := make(map[string]matchScore)
 
 		matchedID := ""
 		hasConflict := false
@@ -608,13 +613,30 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 				}
 				
 				ratio := getFuzzyMatchRatio(title, res.UIName)
-				qRatio := getFuzzyMatchRatio(q, res.UIName)
-				if qRatio > ratio {
-					ratio = qRatio
+				if len(queries) > 1 {
+					cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
+					if cRatio > ratio {
+						ratio = cRatio
+					}
+				}
+				if folderName != "" {
+					fRatio := getFuzzyMatchRatio(folderName, res.UIName)
+					if fRatio > ratio {
+						ratio = fRatio
+					}
+					if splitFolder != "" {
+						sRatio := getFuzzyMatchRatio(splitFolder, res.UIName)
+						if sRatio > ratio {
+							ratio = sRatio
+						}
+					}
 				}
 				
 				if ratio > 0.50 {
-					potentialMatches = append(potentialMatches, matchScore{addon: res, ratio: ratio})
+					existing, exists := potentialMatchesMap[res.UIID]
+					if !exists || ratio > existing.ratio {
+						potentialMatchesMap[res.UIID] = matchScore{addon: res, ratio: ratio}
+					}
 				}
 			}
 
@@ -623,7 +645,12 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 			}
 		}
 
-		if matchedID == "" && len(potentialMatches) > 0 {
+		if matchedID == "" && len(potentialMatchesMap) > 0 {
+			var potentialMatches []matchScore
+			for _, m := range potentialMatchesMap {
+				potentialMatches = append(potentialMatches, m)
+			}
+
 			// Sort matches by ratio
 			sort.Slice(potentialMatches, func(i, j int) bool {
 				return potentialMatches[i].ratio > potentialMatches[j].ratio
@@ -819,7 +846,8 @@ func (a *App) ReinstallAddon(id string, removeSavedVars bool) error {
 	if err != nil && !os.IsNotExist(err) {
 		return fmt.Errorf("failed to remove existing addon: %w", err)
 	}
-	return a.addonm.Install(id)
+	_, err = a.addonm.Install(id)
+	return err
 }
 
 // OpenLocalFolder opens the addon's installation directory in the OS file explorer.
@@ -836,7 +864,7 @@ func (a *App) OpenLocalFolder(folderName string) error {
 // QueueUpdateCheck adds a task to the queue to check all addons for updates sequentially.
 // It emits "update-found" events to the frontend when an update is discovered.
 func (a *App) QueueUpdateCheck() error {
-	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, progress func(string)) error {
+	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, setName func(string), progress func(string)) error {
 		installed, err := a.ListInstalledAddons()
 		if err != nil {
 			return err
@@ -924,7 +952,7 @@ func (a *App) CancelTask(id string) error {
 
 // QueueDownload adds a download task to the background queue.
 func (a *App) QueueDownload(id string) error {
-	a.queuem.Add(queue.TypeDownload, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, progress func(string)) error {
+	a.queuem.Add(queue.TypeDownload, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("cancelled")
@@ -932,14 +960,18 @@ func (a *App) QueueDownload(id string) error {
 		}
 		
 		progress("Starting download...")
-		return a.addonm.Install(id)
+		meta, err := a.addonm.Install(id)
+		if meta != nil && meta.Name != "" {
+			setName("Downloading: " + meta.Name)
+		}
+		return err
 	})
 	return nil
 }
 
 // QueueAutoLink adds an auto-link batch task to the background queue.
 func (a *App) QueueAutoLink() error {
-	a.queuem.Add(queue.TypeAutoLink, "Auto-Link Unmanaged", func(ctx context.Context, progress func(string)) error {
+	a.queuem.Add(queue.TypeAutoLink, "Auto-Link Unmanaged", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Starting batch link...")
 		count, err := a.autoLinkUnmanaged(ctx, progress)
 		if err != nil {
