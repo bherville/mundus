@@ -62,26 +62,23 @@ jobs:
             platform: linux/amd64
             ext: ''
             name_suffix: linux-amd64
-            goflags: '-tags=webkit2_41'
+            wails_tags: '-tags webkit2_41'
           # Linux ARM64 — native build on GitHub ARM64 runner (public repos)
           - os: ubuntu-24.04-arm
             platform: linux/arm64
             ext: ''
             name_suffix: linux-arm64
-            goflags: '-tags=webkit2_41'
+            wails_tags: '-tags webkit2_41'
           # Windows AMD64
           - os: windows-latest
             platform: windows/amd64
             ext: .exe
             name_suffix: windows-amd64
-            goflags: ''
+            wails_tags: ''
           # TODO: Windows ARM64 requires a cross-compiler for CGO.
           #       Add when GitHub provides ARM64 Windows runners.
 
     runs-on: ${{ matrix.os }}
-
-    env:
-      GOFLAGS: ${{ matrix.goflags }}
 
     steps:
       - name: Checkout Code
@@ -117,7 +114,7 @@ jobs:
       - name: Build Application
         run: |
           cd apps/desktop
-          wails build -platform ${{ matrix.platform }} -clean
+          wails build -platform ${{ matrix.platform }} ${{ matrix.wails_tags }} -clean
 
       - name: Rename and Checksum
         run: |

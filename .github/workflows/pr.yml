@@ -10,10 +10,6 @@ jobs:
     name: Build & Test
     runs-on: ubuntu-24.04
 
-    env:
-      # Ubuntu 24.04 ships webkit2gtk-4.1; this tag tells Wails to link against it
-      GOFLAGS: "-tags=webkit2_41"
-
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -46,10 +42,28 @@ jobs:
       - name: Install Dependencies
         run: pnpm install
 
-      # pnpm test triggers builds via nx dependency chain (test dependsOn build),
-      # so a separate pnpm build step is unnecessary.
-      - name: Run Tests
-        run: pnpm test
+      # Build frontend first (nx handles this)
+      - name: Build Frontend
+        run: pnpm exec nx run desktop-frontend:build
+
+      # Build the Wails app directly with webkit2_41 tag.
+      # We can't use nx here because project.json uses plain `wails build`
+      # (correct for local dev on Ubuntu 22.04) but CI on Ubuntu 24.04
+      # needs the webkit2_41 tag to link against webkit2gtk-4.1.
+      - name: Build Desktop App
+        run: |
+          cd apps/desktop
+          wails build -tags webkit2_41
+
+      # Run Go tests with the webkit2_41 tag
+      - name: Run Go Tests
+        run: |
+          cd apps/desktop
+          go test -tags webkit2_41 ./...
+
+      # Run frontend tests (type checking)
+      - name: Run Frontend Tests
+        run: pnpm exec nx run desktop-frontend:test
 
       # Skip changeset validation for the "Version Packages" PR created by changesets/action.
       # That PR consumes changesets and bumps versions — it won't contain a changeset file.
