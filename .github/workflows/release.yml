@@ -1,0 +1,147 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  version:
+    name: Create PR or Tag
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      version: ${{ steps.get_version.outputs.version }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: '9.0.0'
+
+      - name: Install Dependencies
+        run: pnpm install
+
+      - name: Create Release Pull Request or Tag
+        id: changesets
+        uses: changesets/action@v1
+        with:
+          publish: pnpm exec changeset tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Get Version
+        id: get_version
+        if: steps.changesets.outputs.published == 'true'
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=v$VERSION" >> $GITHUB_OUTPUT
+
+  build:
+    name: Build Binaries
+    needs: version
+    if: needs.version.outputs.published == 'true'
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux/amd64
+            ext: ''
+            name_suffix: linux-amd64
+          - os: ubuntu-latest
+            platform: linux/arm64
+            ext: ''
+            name_suffix: linux-arm64
+          - os: windows-latest
+            platform: windows/amd64
+            ext: .exe
+            name_suffix: windows-amd64
+          - os: windows-latest
+            platform: windows/arm64
+            ext: .exe
+            name_suffix: windows-arm64
+    runs-on: ${{ matrix.os }}
+    
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v3
+        with:
+          version: '9.0.0'
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Install Wails Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config libnsis-dev nsis gcc-aarch64-linux-gnu g++-aarch64-linux-gnu || true
+
+      - name: Install Wails CLI
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Install Dependencies
+        run: pnpm install
+
+      - name: Build Application
+        run: |
+          cd apps/desktop
+          wails build -platform ${{ matrix.platform }} -clean
+        env:
+          # Required for linux/arm64 cross-compilation if it works out of the box
+          CC: ${{ matrix.platform == 'linux/arm64' && 'aarch64-linux-gnu-gcc' || '' }}
+          CXX: ${{ matrix.platform == 'linux/arm64' && 'aarch64-linux-gnu-g++' || '' }}
+
+      - name: Rename and Checksum
+        run: |
+          cd apps/desktop/build/bin
+          # Rename the binary to include the platform suffix
+          mv mundus${{ matrix.ext }} mundus-${{ matrix.name_suffix }}${{ matrix.ext }}
+          sha256sum mundus-${{ matrix.name_suffix }}${{ matrix.ext }} > mundus-${{ matrix.name_suffix }}${{ matrix.ext }}.sha256
+        shell: bash
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.name_suffix }}
+          path: |
+            apps/desktop/build/bin/mundus-*
+            
+  release:
+    name: GitHub Release
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+          
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.version }}
+          files: artifacts/*
+          generate_release_notes: true
+          draft: false
+          prerelease: false

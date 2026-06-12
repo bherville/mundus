@@ -190,7 +190,7 @@ func (a *App) ImportMinionConfig(xmlPath string) error {
 	}
 
 	if len(errs) > 0 {
-		return fmt.Errorf("imported with errors:\n" + strings.Join(errs, "\n"))
+		return fmt.Errorf("imported with errors:\n%s", strings.Join(errs, "\n"))
 	}
 	return nil
 }
