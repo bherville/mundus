@@ -324,18 +324,18 @@ export function SettingsView() {
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <span className="text-sm text-eso-stone">
-                <strong>Automatically Update Addons</strong><br/>
-                If enabled, Mundus will automatically install updates for your addons when the app starts.
+                <strong>Automatically Check For Updates</strong><br/>
+                If enabled, Mundus will automatically scan for available updates in the background when the app starts.
               </span>
               
               <button 
                 onClick={async () => {
-                  await updateConfig({ auto_update: !config.auto_update });
-                  toast.success(config.auto_update ? 'Auto-update disabled' : 'Auto-update enabled');
+                  await updateConfig({ auto_check_updates: !config.auto_check_updates });
+                  toast.success(config.auto_check_updates ? 'Auto-check disabled' : 'Auto-check enabled');
                 }}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.auto_update ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.auto_check_updates ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
               >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.auto_update ? 'translate-x-6' : 'translate-x-1'}`} />
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.auto_check_updates ? 'translate-x-6' : 'translate-x-1'}`} />
               </button>
             </div>
           </div>
