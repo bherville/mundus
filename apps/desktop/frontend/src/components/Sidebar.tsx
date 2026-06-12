@@ -108,7 +108,7 @@ function QueueWidget({ onTaskClick }: { onTaskClick: (task: QueueTask) => void }
               className="bg-eso-charcoal rounded p-2 text-xs cursor-pointer hover:bg-eso-charcoal-light transition-colors"
             >
               <div className="flex justify-between items-start mb-1">
-                <span className="font-semibold text-white truncate max-w-[120px]" title={t.name}>{t.name}</span>
+                <span className="font-semibold text-eso-light truncate max-w-[120px]" title={t.name}>{t.name}</span>
                 <TaskStatusBadge status={t.status} className="text-[10px]" />
               </div>
               <div className="text-eso-stone truncate" title={t.progress}>{t.progress}</div>

@@ -3,6 +3,7 @@
 @theme {
   --color-eso-navy: #1a1e24;
   --color-eso-charcoal: #23272f;
+  --color-eso-charcoal-light: #2e333d;
   --color-eso-gold: #cfa861;
   --color-eso-gold-dim: #a68143;
   --color-eso-stone: #8c9096;
@@ -13,6 +14,16 @@
 }
 
 @layer base {
+  [data-theme="light"] {
+    --color-eso-navy: #f3f4f6;
+    --color-eso-charcoal: #ffffff;
+    --color-eso-charcoal-light: #f9fafb;
+    --color-eso-gold: #926c21;
+    --color-eso-gold-dim: #6b5226;
+    --color-eso-stone: #6b7280;
+    --color-eso-light: #111827;
+  }
+
   body {
     background-color: var(--color-eso-navy);
     color: var(--color-eso-light);

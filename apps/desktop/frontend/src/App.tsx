@@ -23,6 +23,32 @@ export default function App() {
     initAddonListener();
   }, [fetchConfig, initQueueListener, initAddonListener]);
 
+  useEffect(() => {
+    if (!config || !config.theme) return;
+
+    const applyTheme = (theme: string) => {
+      if (theme === 'system') {
+        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      } else {
+        document.documentElement.setAttribute('data-theme', theme);
+      }
+      
+      if ((window as any).go?.main?.App?.SetWindowTheme) {
+        (window as any).go.main.App.SetWindowTheme(theme);
+      }
+    };
+
+    applyTheme(config.theme);
+
+    if (config.theme === 'system') {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const handleChange = () => applyTheme('system');
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    }
+  }, [config?.theme]);
+
   // Removed automatic checkUpdates on startup.
   // Updates will be checked when the user navigates to the Updates view.
   if (configLoading && !config) {

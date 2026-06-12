@@ -22,7 +22,7 @@ export function EmptyState({
   icon: Icon, 
   title, 
   message, 
-  iconColorClass = 'text-white opacity-20',
+  iconColorClass = 'text-eso-light opacity-20',
   children
 }: { 
   icon: any, 
@@ -34,7 +34,7 @@ export function EmptyState({
   return (
     <div className="flex flex-col h-full items-center justify-center text-eso-stone space-y-4">
       <Icon className={`w-24 h-24 ${iconColorClass}`} />
-      <h2 className="text-2xl font-display text-white">{title}</h2>
+      <h2 className="text-2xl font-display text-eso-light">{title}</h2>
       <p>{message}</p>
       {children}
     </div>

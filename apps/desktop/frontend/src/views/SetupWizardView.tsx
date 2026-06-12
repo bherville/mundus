@@ -32,7 +32,7 @@ export function SetupWizardView() {
                   <FolderOpen className="w-6 h-6 text-eso-gold" />
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-xl font-semibold text-white mb-1">Locate Addon Folder</h2>
+                  <h2 className="text-xl font-semibold text-eso-light mb-1">Locate Addon Folder</h2>
                   <p className="text-sm text-eso-stone mb-4">
                     Mundus needs to know where Elder Scrolls Online loads your addons.
                   </p>
@@ -47,7 +47,7 @@ export function SetupWizardView() {
                     />
                     <button 
                       onClick={selectDirectory}
-                      className="px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal/80 border border-eso-charcoal rounded-lg text-white font-medium transition-colors"
+                      className="px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal/80 border border-eso-charcoal rounded-lg text-eso-light font-medium transition-colors"
                     >
                       Browse
                     </button>
