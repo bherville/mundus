@@ -17,14 +17,17 @@ const (
 	StatusRunning   TaskStatus = "Running"
 	StatusCompleted TaskStatus = "Completed"
 	StatusFailed    TaskStatus = "Failed"
+	StatusCancelled TaskStatus = "Cancelled"
 )
 
 // TaskType describes the type of operation.
 type TaskType string
 
 const (
-	TypeDownload TaskType = "Download"
-	TypeAutoLink TaskType = "AutoLink"
+	TypeDownload    TaskType = "Download"
+	TypeAutoLink    TaskType = "AutoLink"
+	TypeUpdateCheck TaskType = "UpdateCheck"
+	TypeMinionImport TaskType = "MinionImport"
 )
 
 // Task holds information about a queued background job.
@@ -38,7 +41,10 @@ type Task struct {
 	Logs     []string   `json:"logs"`
 
 	// execution is the actual function to run. It's hidden from JSON.
-	execution func(func(progress string)) error `json:"-"`
+	execution func(ctx context.Context, progress func(string)) error `json:"-"`
+	
+	// cancel is the function to trigger context cancellation.
+	cancel context.CancelFunc `json:"-"`
 }
 
 // Manager handles a sequential queue of background tasks and broadcasts updates to the Wails frontend.
@@ -70,7 +76,7 @@ func (m *Manager) appendLog(task *Task, msg string) {
 }
 
 // Add pushes a new task into the queue.
-func (m *Manager) Add(taskType TaskType, name string, execution func(updateProgress func(string)) error) {
+func (m *Manager) Add(taskType TaskType, name string, execution func(ctx context.Context, updateProgress func(string)) error) {
 	m.mu.Lock()
 	task := &Task{
 		ID:        fmt.Sprintf("%s-%d", taskType, len(m.tasks)+1),
@@ -112,14 +118,23 @@ func (m *Manager) worker() {
 			return
 		case task := <-m.taskChan:
 			m.mu.Lock()
+			if task.Status == StatusCancelled {
+				// Task was cancelled before it started running
+				m.mu.Unlock()
+				continue
+			}
 			task.Status = StatusRunning
 			task.Progress = "Starting..."
+			
+			// Create cancellation context for this task
+			taskCtx, cancel := context.WithCancel(m.ctx)
+			task.cancel = cancel
 			m.appendLog(task, "Task started execution")
 			m.mu.Unlock()
 			m.emit()
 
 			// Run the task
-			err := task.execution(func(progress string) {
+			err := task.execution(taskCtx, func(progress string) {
 				m.mu.Lock()
 				task.Progress = progress
 				m.appendLog(task, progress)
@@ -128,7 +143,13 @@ func (m *Manager) worker() {
 			})
 
 			m.mu.Lock()
-			if err != nil {
+			task.cancel = nil // clean up
+			
+			if task.Status == StatusCancelled {
+				// It was cancelled while running
+				task.Progress = "Cancelled"
+				m.appendLog(task, "Task was cancelled by user")
+			} else if err != nil {
 				task.Status = StatusFailed
 				task.Error = err.Error()
 				task.Progress = "Failed"
@@ -156,8 +177,35 @@ func (m *Manager) emit() {
 	defer m.mu.RUnlock()
 
 	if m.ctx != nil {
-		// Filter out completed/failed tasks that are older or just send all
-		// For simplicity, we send all tasks. The frontend can filter or show history.
 		runtime.EventsEmit(m.ctx, "queue-update", m.tasks)
 	}
+}
+
+// CancelTask attempts to cancel a queued or running task by ID.
+func (m *Manager) CancelTask(id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for _, task := range m.tasks {
+		if task.ID == id {
+			if task.Status == StatusCompleted || task.Status == StatusFailed || task.Status == StatusCancelled {
+				return fmt.Errorf("task is already finished")
+			}
+			
+			task.Status = StatusCancelled
+			task.Progress = "Cancelling..."
+			m.appendLog(task, "Cancellation requested")
+			
+			if task.cancel != nil {
+				task.cancel() // Stop the running task context
+			}
+			
+			// We emit immediately because if it's queued and not running, 
+			// the worker loop won't emit until it picks it up and skips it.
+			go m.emit()
+			return nil
+		}
+	}
+
+	return fmt.Errorf("task not found")
 }

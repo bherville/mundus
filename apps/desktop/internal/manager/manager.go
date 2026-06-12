@@ -72,3 +72,8 @@ func (m *AddonManager) CheckUpdates() ([]domain.AddonMetadata, error) {
 	// provider accepts domain.Addon
 	return m.provider.GetUpdates(installed)
 }
+
+// CheckUpdateForAddon checks a single addon for an update using the provider.
+func (m *AddonManager) CheckUpdateForAddon(local domain.Addon) (*domain.AddonMetadata, error) {
+	return m.provider.CheckUpdate(local)
+}

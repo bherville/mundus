@@ -6,8 +6,8 @@ export function AutoLinkUnmanaged() {
   return window['go']['main']['App']['AutoLinkUnmanaged']();
 }
 
-export function CheckForUpdates() {
-  return window['go']['main']['App']['CheckForUpdates']();
+export function CancelTask(arg1) {
+  return window['go']['main']['App']['CancelTask'](arg1);
 }
 
 export function ExportAddons(arg1) {
@@ -18,12 +18,16 @@ export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
 
+export function IgnoreUpdate(arg1, arg2) {
+  return window['go']['main']['App']['IgnoreUpdate'](arg1, arg2);
+}
+
 export function ImportAddons() {
   return window['go']['main']['App']['ImportAddons']();
 }
 
-export function ImportMinionConfig(arg1) {
-  return window['go']['main']['App']['ImportMinionConfig'](arg1);
+export function ImportMinionConfig() {
+  return window['go']['main']['App']['ImportMinionConfig']();
 }
 
 export function InstallAddon(arg1) {
@@ -38,6 +42,10 @@ export function LinkUnmanagedAddon(arg1, arg2) {
   return window['go']['main']['App']['LinkUnmanagedAddon'](arg1, arg2);
 }
 
+export function LinkUnmanagedWithConflict(arg1, arg2, arg3) {
+  return window['go']['main']['App']['LinkUnmanagedWithConflict'](arg1, arg2, arg3);
+}
+
 export function ListInstalledAddons() {
   return window['go']['main']['App']['ListInstalledAddons']();
 }
@@ -50,8 +58,20 @@ export function QueueDownload(arg1) {
   return window['go']['main']['App']['QueueDownload'](arg1);
 }
 
+export function QueueUpdateCheck() {
+  return window['go']['main']['App']['QueueUpdateCheck']();
+}
+
+export function RelinkAllAddons() {
+  return window['go']['main']['App']['RelinkAllAddons']();
+}
+
 export function RemoveAddon(arg1) {
   return window['go']['main']['App']['RemoveAddon'](arg1);
+}
+
+export function ResolveConflict(arg1, arg2) {
+  return window['go']['main']['App']['ResolveConflict'](arg1, arg2);
 }
 
 export function SaveSettings(arg1) {
@@ -68,4 +88,8 @@ export function SearchDependency(arg1) {
 
 export function SelectAddonDir() {
   return window['go']['main']['App']['SelectAddonDir']();
+}
+
+export function UpdateAllAddons(arg1) {
+  return window['go']['main']['App']['UpdateAllAddons'](arg1);
 }
