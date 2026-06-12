@@ -51,5 +51,8 @@ jobs:
       - name: Run Tests
         run: pnpm test
 
+      # Skip changeset validation for the "Version Packages" PR created by changesets/action.
+      # That PR consumes changesets and bumps versions — it won't contain a changeset file.
       - name: Validate Changesets
+        if: ${{ !startsWith(github.head_ref, 'changeset-release/') }}
         run: node tools/check-changesets.js
