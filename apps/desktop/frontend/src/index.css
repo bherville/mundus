@@ -13,6 +13,15 @@
 }
 
 @layer base {
+  [data-theme="light"] {
+    --color-eso-navy: #f3f4f6;
+    --color-eso-charcoal: #ffffff;
+    --color-eso-gold: #b38b44;
+    --color-eso-gold-dim: #8b6b33;
+    --color-eso-stone: #6b7280;
+    --color-eso-light: #111827;
+  }
+
   body {
     background-color: var(--color-eso-navy);
     color: var(--color-eso-light);
