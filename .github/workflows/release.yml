@@ -37,11 +37,39 @@ jobs:
       - name: Install Dependencies
         run: pnpm install
 
-      - name: Create Release Pull Request or Tag
+      - name: Version and Tag
         id: changesets
-        uses: changesets/action@v1
-        with:
-          publish: pnpm exec changeset tag
+        run: |
+          if [ -d ".changeset" ] && [ "$(ls -A .changeset | grep -v 'README.md')" ]; then
+            echo "Changesets found. Versioning..."
+            
+            # Configure git
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            
+            # Version packages
+            pnpm exec changeset version
+            
+            # Check if there are changes
+            if ! git diff --quiet || ! git diff --staged --quiet; then
+              # Commit and push directly to main
+              git add .
+              git commit -m "chore(release): version packages [skip ci]"
+              git push origin main
+              
+              # Tag
+              pnpm exec changeset tag
+              git push --tags origin main
+              
+              echo "published=true" >> $GITHUB_OUTPUT
+            else
+              echo "No files modified after versioning."
+              echo "published=false" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "No changesets found."
+            echo "published=false" >> $GITHUB_OUTPUT
+          fi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -83,6 +111,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.version }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
