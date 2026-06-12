@@ -58,7 +58,7 @@ export function QueueView() {
         </div>
 
         {/* Right Side: Log Details */}
-        <div className="w-1/2 flex flex-col bg-black/60 rounded-xl border border-eso-charcoal overflow-hidden">
+        <div className="w-1/2 flex flex-col bg-eso-charcoal rounded-xl border border-eso-charcoal shadow-sm overflow-hidden">
           <div className="p-4 border-b border-eso-charcoal bg-eso-navy flex items-center gap-2">
             <Terminal className="w-5 h-5 text-eso-gold" />
             <span className="font-bold text-eso-light">Execution Logs</span>

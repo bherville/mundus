@@ -38,7 +38,7 @@ export function QueueModal({ taskId, onClose }: QueueModalProps) {
         </div>
 
         <div className="p-6 overflow-hidden flex flex-col flex-1">
-          <div className="flex-1 bg-black/50 border border-eso-charcoal-light rounded-lg p-4 font-mono text-xs overflow-hidden">
+          <div className="flex-1 bg-eso-charcoal border border-eso-charcoal-light rounded-lg p-4 font-mono text-xs overflow-hidden shadow-inner">
             <TaskLogs task={task} />
           </div>
         </div>
