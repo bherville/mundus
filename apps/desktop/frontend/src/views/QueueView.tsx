@@ -11,7 +11,7 @@ export function QueueView() {
   return (
     <div className="space-y-6 max-w-5xl mx-auto h-full flex flex-col pt-10">
       <div>
-        <h1 className="text-3xl font-display text-white mb-2 flex items-center gap-3">
+        <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
           <Activity className="w-8 h-8 text-eso-gold" />
           Task Queue
         </h1>
@@ -41,7 +41,7 @@ export function QueueView() {
               >
                 <div className="flex justify-between items-start mb-2">
                   <div>
-                    <h3 className="font-bold text-white leading-tight">{task.name}</h3>
+                    <h3 className="font-bold text-eso-light leading-tight">{task.name}</h3>
                     <div className="text-xs text-eso-stone">{task.type}</div>
                   </div>
                   <div className="flex items-center gap-2">

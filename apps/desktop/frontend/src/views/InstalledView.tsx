@@ -76,7 +76,7 @@ export function InstalledView() {
     <div className="space-y-6 max-w-4xl mx-auto h-full flex flex-col pt-10">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 w-full min-w-0">
         <div className="flex-1 min-w-0 w-full">
-          <h1 className="text-3xl font-display text-white mb-2 truncate">My Addons</h1>
+          <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
           <p className="text-eso-stone truncate">Manage your currently installed ESO addons.</p>
         </div>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full md:w-auto">
@@ -93,7 +93,7 @@ export function InstalledView() {
           <button
             onClick={handleImport}
             disabled={isLoading}
-            className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light hover:text-white transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent focus:border-eso-gold shadow-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light hover:text-eso-light transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent focus:border-eso-gold shadow-sm"
           >
             <Download className="w-4 h-4 rotate-180" />
             Import
@@ -106,7 +106,7 @@ export function InstalledView() {
                   handleExport(e.target.value);
                 }
               }}
-              className="appearance-none block w-full items-center gap-2 px-4 py-2 pl-10 pr-8 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light hover:text-white transition-colors cursor-pointer outline-none border border-transparent focus:border-eso-gold shadow-sm"
+              className="appearance-none block w-full items-center gap-2 px-4 py-2 pl-10 pr-8 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light hover:text-eso-light transition-colors cursor-pointer outline-none border border-transparent focus:border-eso-gold shadow-sm"
             >
               <option value="" disabled hidden>Export As...</option>
               <option value="json" className="bg-eso-navy text-eso-light">Export as JSON</option>
@@ -164,7 +164,7 @@ export function InstalledView() {
                 }}
               />
               {missingDeps.length > 0 && (
-                <div className="mx-4 px-4 py-2 bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 rounded-lg text-sm flex flex-col gap-1">
+                <div className="mx-4 px-4 py-2 bg-eso-gold/10 border border-eso-gold/20 text-eso-gold rounded-lg text-sm flex flex-col gap-1">
                   <strong>Missing Dependencies:</strong>
                   <ul className="list-disc pl-5">
                     {missingDeps.map(dep => (

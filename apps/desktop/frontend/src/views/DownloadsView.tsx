@@ -28,7 +28,7 @@ export function DownloadsView() {
   return (
     <div className="space-y-6 max-w-2xl mx-auto pt-10">
       <div>
-        <h1 className="text-3xl font-display text-white mb-2 flex items-center gap-3">
+        <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
           <Download className="w-8 h-8 text-eso-gold" />
           Download Addon
         </h1>
@@ -49,7 +49,7 @@ export function DownloadsView() {
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               placeholder="e.g. https://www.esoui.com/downloads/info477..."
-              className="w-full bg-eso-charcoal border border-eso-charcoal-light text-white rounded-lg px-4 py-3 focus:outline-none focus:border-eso-gold transition-colors"
+              className="w-full bg-eso-charcoal border border-eso-charcoal-light text-eso-light rounded-lg px-4 py-3 focus:outline-none focus:border-eso-gold transition-colors"
               disabled={isProcessing}
             />
           </div>
