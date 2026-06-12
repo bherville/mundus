@@ -17,8 +17,8 @@ jobs:
     name: Create PR or Tag
     runs-on: ubuntu-24.04
     outputs:
-      published: ${{ steps.changesets.outputs.published }}
-      version: ${{ steps.get_version.outputs.version }}
+      published: ${{ steps.check_release.outputs.published }}
+      version: ${{ steps.check_release.outputs.version }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@v6
@@ -51,12 +51,21 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.RELEASE_PAT }}
 
-      - name: Get Version
-        id: get_version
-        if: steps.changesets.outputs.published == 'true'
+      - name: Check if Release Exists
+        id: check_release
+        if: steps.changesets.outputs.hasChangesets == 'false'
         run: |
           VERSION=$(node -p "require('./package.json').version")
-          echo "version=v$VERSION" >> $GITHUB_OUTPUT
+          if gh release view "v$VERSION" &>/dev/null; then
+            echo "Release v$VERSION already exists. Skipping."
+            echo "published=false" >> $GITHUB_OUTPUT
+          else
+            echo "Release v$VERSION does not exist. Creating."
+            echo "published=true" >> $GITHUB_OUTPUT
+            echo "version=v$VERSION" >> $GITHUB_OUTPUT
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   build:
     name: Build Binaries
