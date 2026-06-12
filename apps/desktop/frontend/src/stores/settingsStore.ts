@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { store } from '../../wailsjs/go/models';
-import { GetSettings, SaveSettings, SelectAddonDir } from '../../wailsjs/go/main/App';
+import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir } from '../../wailsjs/go/main/App';
 
 interface SettingsState {
   config: store.Config | null;
@@ -11,6 +11,7 @@ interface SettingsState {
   fetchConfig: () => Promise<void>;
   updateConfig: (updates: Partial<store.Config>) => Promise<void>;
   selectDirectory: () => Promise<void>;
+  selectSavedVariablesDirectory: () => Promise<void>;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -57,6 +58,17 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       const path = await SelectAddonDir();
       if (path) {
         await get().updateConfig({ addon_path: path });
+      }
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  selectSavedVariablesDirectory: async () => {
+    try {
+      const path = await SelectSavedVariablesDir();
+      if (path) {
+        await get().updateConfig({ saved_variables_path: path });
       }
     } catch (err: any) {
       set({ error: err.message || String(err) });

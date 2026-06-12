@@ -1,13 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Download, Trash2, Loader2, ArrowUpCircle, EyeOff, AlertTriangle } from 'lucide-react';
 import { domain } from '../../wailsjs/go/models';
 import { StatusBadge } from './StatusBadge';
 import { UnmanagedResolver } from './UnmanagedResolver';
+import { ActionMenu } from './ActionMenu';
+import { ConfirmModal } from './ConfirmModal';
+import { useAddonStore } from '../stores/addonStore';
 
 interface AddonCardProps {
   addon: domain.AddonMetadata;
   status: string; // 'installed', 'available', 'update_ready', 'Unmanaged', 'Conflict'
   isInstalling?: boolean;
+  folderName?: string;
   onInstall?: () => void;
   onRemove?: () => void;
   onUpdate?: () => void;
@@ -16,10 +20,17 @@ interface AddonCardProps {
   onResolveConflict?: () => void;
 }
 
-export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict }: AddonCardProps) {
+export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict }: AddonCardProps) {
+  const [showUninstallModal, setShowUninstallModal] = useState(false);
+  const [showReinstallModal, setShowReinstallModal] = useState(false);
+  const [removeVars, setRemoveVars] = useState(false);
+
   const cardStyle = status === 'Conflict' 
-    ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md overflow-hidden min-w-0 w-full"
-    : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md overflow-hidden min-w-0 w-full";
+    ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
+    : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
+
+  // For unmanaged addons, the 'id' is often empty or missing, but we still have a folderName representing it.
+  const folderName = propFolderName || addon.id || addon.name || '';
 
   return (
     <div className={cardStyle}>
@@ -73,16 +84,6 @@ export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, on
                 {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
                 <span>Update</span>
               </button>
-              {onIgnore && (
-                <button
-                  onClick={onIgnore}
-                  title="Ignore Update"
-                  disabled={isInstalling}
-                  className="flex items-center justify-center px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors disabled:opacity-50"
-                >
-                  <EyeOff className="w-4 h-4" />
-                </button>
-              )}
             </div>
           )}
 
@@ -98,31 +99,86 @@ export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, on
           )}
 
           {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && onRemove && (
-            <button
-              onClick={onRemove}
-              disabled={isInstalling}
-              className="flex items-center justify-center gap-2 px-4 py-2 text-red-400 bg-red-400/10 hover:bg-red-400/20 rounded-lg transition-colors border border-red-400/20 disabled:opacity-50"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Remove</span>
-            </button>
+            <div className="flex justify-end">
+              <ActionMenu
+                status={status}
+                isIgnored={addon.ignored}
+                onUninstall={() => setShowUninstallModal(true)}
+                onReinstall={() => setShowReinstallModal(true)}
+                onToggleIgnore={() => useAddonStore.getState().ignoreUpdate(addon.id, !addon.ignored)}
+                onViewWebsite={addon.id ? () => useAddonStore.getState().openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`) : undefined}
+                onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
+              />
+            </div>
           )}
 
           {status === 'Unmanaged' && (
-            <UnmanagedResolver
-              addonName={addon.name || addon.id || ''}
-              folderName={addon.id || addon.name || ''}
-              author={addon.author}
-              version={addon.version}
-              description={addon.description}
-              onLink={(url: string) => {
-                if (onLink) onLink(url);
-              }}
-              isInstalling={isInstalling}
-            />
+            <div className="flex gap-2 items-center">
+              <UnmanagedResolver
+                addonName={addon.name || addon.id || ''}
+                folderName={folderName}
+                author={addon.author}
+                version={addon.version}
+                description={addon.description}
+                onLink={(url: string) => {
+                  if (onLink) onLink(url);
+                }}
+                isInstalling={isInstalling}
+              />
+              <ActionMenu
+                status={status}
+                onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
+              />
+            </div>
           )}
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={showUninstallModal}
+        title="Uninstall Addon"
+        message={`Are you sure you want to uninstall ${addon.name}?`}
+        confirmText="Uninstall"
+        isDestructive={true}
+        onConfirm={() => {
+          setShowUninstallModal(false);
+          useAddonStore.getState().removeAddon(addon.id, removeVars);
+        }}
+        onCancel={() => setShowUninstallModal(false)}
+      >
+        <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
+          <input 
+            type="checkbox" 
+            checked={removeVars} 
+            onChange={(e) => setRemoveVars(e.target.checked)}
+            className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
+          />
+          <span className="text-sm font-medium text-eso-light">Delete stored variables (SavedVariables)</span>
+        </label>
+      </ConfirmModal>
+
+      <ConfirmModal
+        isOpen={showReinstallModal}
+        title="Reinstall Addon"
+        message={`Are you sure you want to reinstall ${addon.name}? This will re-download and extract the addon.`}
+        confirmText="Reinstall"
+        isDestructive={true}
+        onConfirm={() => {
+          setShowReinstallModal(false);
+          useAddonStore.getState().reinstallAddon(addon.id, removeVars);
+        }}
+        onCancel={() => setShowReinstallModal(false)}
+      >
+        <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
+          <input 
+            type="checkbox" 
+            checked={removeVars} 
+            onChange={(e) => setRemoveVars(e.target.checked)}
+            className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
+          />
+          <span className="text-sm font-medium text-eso-light">Delete stored variables before reinstallation</span>
+        </label>
+      </ConfirmModal>
     </div>
   );
 }
