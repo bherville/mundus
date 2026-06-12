@@ -45,6 +45,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Auto-merge Version PR
+        if: steps.changesets.outputs.pullRequestNumber != ''
+        run: gh pr merge ${{ steps.changesets.outputs.pullRequestNumber }} --squash --auto
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+
       - name: Get Version
         id: get_version
         if: steps.changesets.outputs.published == 'true'
