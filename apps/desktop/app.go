@@ -377,7 +377,10 @@ func getFuzzyMatchRatio(searchTitle, resultTitle string) float64 {
 	searchTokens := normalizeTokens(searchTitle)
 	resultTokens := normalizeTokens(resultTitle)
 
-	if len(searchTokens) == 0 {
+	if len(searchTokens) == 0 && len(resultTokens) == 0 {
+		return 1.0
+	}
+	if len(searchTokens) == 0 || len(resultTokens) == 0 {
 		return 0.0
 	}
 
@@ -391,7 +394,7 @@ func getFuzzyMatchRatio(searchTitle, resultTitle string) float64 {
 		}
 	}
 
-	return float64(matchCount) / float64(len(searchTokens))
+	return float64(matchCount*2) / float64(len(searchTokens)+len(resultTokens))
 }
 
 func splitCamelCase(s string) string {
@@ -499,10 +502,10 @@ func (a *App) SearchDependency(depName string) (*DependencyResolution, error) {
 		}
 		
 		ratio := getFuzzyMatchRatio(depName, res.UIName)
-		for _, q := range queries {
-			qRatio := getFuzzyMatchRatio(q, res.UIName)
-			if qRatio > ratio {
-				ratio = qRatio
+		if len(queries) > 1 {
+			cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
+			if cRatio > ratio {
+				ratio = cRatio
 			}
 		}
 		
@@ -565,10 +568,11 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 
 		queries := cleanAndGenerateQueries(title, addon.Metadata.Version)
 
+		splitFolder := ""
 		if folderName != "" && !strings.Contains(folderName, " ") {
 			queries = append(queries, folderName)
-			splitFolder := splitCamelCase(folderName)
-		if splitFolder != folderName {
+			splitFolder = splitCamelCase(folderName)
+			if splitFolder != folderName {
 				queries = append(queries, splitFolder)
 			}
 		}
@@ -577,7 +581,7 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 			addon esoui.APIAddon
 			ratio float64
 		}
-		var potentialMatches []matchScore
+		potentialMatchesMap := make(map[string]matchScore)
 
 		matchedID := ""
 		hasConflict := false
@@ -609,13 +613,30 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 				}
 				
 				ratio := getFuzzyMatchRatio(title, res.UIName)
-				qRatio := getFuzzyMatchRatio(q, res.UIName)
-				if qRatio > ratio {
-					ratio = qRatio
+				if len(queries) > 1 {
+					cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
+					if cRatio > ratio {
+						ratio = cRatio
+					}
+				}
+				if folderName != "" {
+					fRatio := getFuzzyMatchRatio(folderName, res.UIName)
+					if fRatio > ratio {
+						ratio = fRatio
+					}
+					if splitFolder != "" {
+						sRatio := getFuzzyMatchRatio(splitFolder, res.UIName)
+						if sRatio > ratio {
+							ratio = sRatio
+						}
+					}
 				}
 				
 				if ratio > 0.50 {
-					potentialMatches = append(potentialMatches, matchScore{addon: res, ratio: ratio})
+					existing, exists := potentialMatchesMap[res.UIID]
+					if !exists || ratio > existing.ratio {
+						potentialMatchesMap[res.UIID] = matchScore{addon: res, ratio: ratio}
+					}
 				}
 			}
 
@@ -624,7 +645,12 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 			}
 		}
 
-		if matchedID == "" && len(potentialMatches) > 0 {
+		if matchedID == "" && len(potentialMatchesMap) > 0 {
+			var potentialMatches []matchScore
+			for _, m := range potentialMatchesMap {
+				potentialMatches = append(potentialMatches, m)
+			}
+
 			// Sort matches by ratio
 			sort.Slice(potentialMatches, func(i, j int) bool {
 				return potentialMatches[i].ratio > potentialMatches[j].ratio
