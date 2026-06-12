@@ -10,9 +10,11 @@
     "test": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "date-fns": "^4.4.0",
     "lucide-react": "^0.366.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-hot-toast": "^2.6.0",
     "zustand": "^4.4.0"
   },
   "devDependencies": {

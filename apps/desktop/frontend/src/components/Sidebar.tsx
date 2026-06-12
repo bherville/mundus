@@ -2,6 +2,7 @@ import React from 'react';
 import { Package, Search, DownloadCloud, Settings, Activity } from 'lucide-react';
 import { useQueueStore, QueueTask } from '../stores/queueStore';
 import { QueueModal } from './QueueModal';
+import { TaskStatusBadge } from './TaskComponents';
 
 interface SidebarProps {
   currentView: string;
@@ -108,13 +109,7 @@ function QueueWidget({ onTaskClick }: { onTaskClick: (task: QueueTask) => void }
             >
               <div className="flex justify-between items-start mb-1">
                 <span className="font-semibold text-white truncate max-w-[120px]" title={t.name}>{t.name}</span>
-                <span className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-bold
-                  ${t.status === 'Running' ? 'bg-blue-500/20 text-blue-400' :
-                    t.status === 'Completed' ? 'bg-green-500/20 text-green-400' :
-                    t.status === 'Failed' ? 'bg-red-500/20 text-red-400' :
-                    'bg-eso-stone/20 text-eso-stone'}`}>
-                  {t.status}
-                </span>
+                <TaskStatusBadge status={t.status} className="text-[10px]" />
               </div>
               <div className="text-eso-stone truncate" title={t.progress}>{t.progress}</div>
               {t.error && <div className="text-red-400 mt-1 break-words line-clamp-1">{t.error}</div>}

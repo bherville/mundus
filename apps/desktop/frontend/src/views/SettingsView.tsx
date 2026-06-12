@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { useSettingsStore } from '../stores/settingsStore';
-import { FolderOpen, Key, Save, Loader2, CheckCircle2 } from 'lucide-react';
+import { useAddonStore } from '../stores/addonStore';
+import { FolderOpen, Key, Save, Loader2, CheckCircle2, RefreshCw, AlertTriangle } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { ConfirmModal } from '../components/ConfirmModal';
 
 export function SettingsView() {
   const { config, updateConfig, selectDirectory, isLoading } = useSettingsStore();
   const [esouiToken, setEsouiToken] = useState(config?.api_keys?.['esoui'] || '');
   const [showSaved, setShowSaved] = useState(false);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   const handleSave = async () => {
     await updateConfig({
@@ -73,19 +77,12 @@ export function SettingsView() {
               <button 
                 onClick={async () => {
                   try {
-                    // Use a simple prompt or input to get the path? 
-                    // Actually, we can just trigger a file picker or let them paste the path.
-                    // For now, let them paste the path.
-                    const path = prompt("Enter the full path to minion.xml:");
-                    if (path) {
-                      // We need a store function to call ImportMinionConfig
-                      if ((window as any).go?.main?.App?.ImportMinionConfig) {
-                        await (window as any).go.main.App.ImportMinionConfig(path);
-                        alert('Import successful!');
-                      }
+                    if ((window as any).go?.main?.App?.ImportMinionConfig) {
+                      await (window as any).go.main.App.ImportMinionConfig();
+                      toast.success('Minion import queued! Check the task queue for progress.');
                     }
                   } catch (e: any) {
-                    alert('Error: ' + e);
+                    toast.error('Error: ' + e);
                   }
                 }}
                 className="flex items-center gap-2 px-6 py-2.5 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors"
@@ -95,7 +92,88 @@ export function SettingsView() {
             </div>
           </div>
         </div>
+        <div className="p-6 border-t border-eso-charcoal">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal rounded-lg">
+              <RefreshCw className="w-5 h-5 text-eso-gold" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-white">Automation</h2>
+              <p className="text-sm text-eso-stone">Configure automatic update behaviors.</p>
+            </div>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-eso-stone">
+                <strong>Automatically Update Addons</strong><br/>
+                If enabled, Mundus will automatically install updates for your addons when the app starts.
+              </span>
+              
+              <button 
+                onClick={async () => {
+                  await updateConfig({ auto_update: !config.auto_update });
+                  toast.success(config.auto_update ? 'Auto-update disabled' : 'Auto-update enabled');
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.auto_update ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.auto_update ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6 border-t border-red-500/20 bg-red-500/5">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-red-500/10 rounded-lg">
+              <AlertTriangle className="w-5 h-5 text-red-400" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-white">Troubleshooting</h2>
+              <p className="text-sm text-eso-stone">Advanced destructive actions to fix broken configurations.</p>
+            </div>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-eso-stone">
+                <strong>Reset All Addon Links</strong><br/>
+                This will clear all manual links and custom ignores, and initiate a fresh scan of your directory.
+              </span>
+              
+              <button 
+                onClick={() => setShowResetConfirm(true)}
+                className="flex items-center gap-2 px-6 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 font-semibold rounded-lg border border-red-500/20 transition-colors whitespace-nowrap"
+              >
+                <span>Reset Links</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
+
+      <ConfirmModal
+        isOpen={showResetConfirm}
+        title="Reset All Addon Links"
+        message={
+          <>
+            <p className="mb-2">Are you sure you want to reset <strong>ALL</strong> addon links?</p>
+            <p>This will permanently clear all manually linked addons and custom update ignores, and initiate a fresh scan of your local directory.</p>
+          </>
+        }
+        confirmText="Reset Links"
+        isDestructive={true}
+        onConfirm={async () => {
+          setShowResetConfirm(false);
+          try {
+            await useAddonStore.getState().relinkAllAddons();
+            toast.success('Successfully reset all addon links and queued re-scan.');
+          } catch (e: any) {
+            toast.error('Error resetting links: ' + e);
+          }
+        }}
+        onCancel={() => setShowResetConfirm(false)}
+      />
     </div>
   );
 }

@@ -69,3 +69,22 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon) ([]domain.AddonMeta
 
 	return updates, nil
 }
+
+// CheckUpdate checks a single installed addon against remote version.
+func (p *ESOUIProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error) {
+	if local.Metadata.ID == "" {
+		return nil, nil // Unmanaged
+	}
+
+	remote, err := p.client.GetDetails(local.Metadata.ID)
+	if err != nil || remote == nil {
+		return nil, err
+	}
+
+	if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
+		meta := remote.ToAddonMetadata()
+		return &meta, nil
+	}
+
+	return nil, nil
+}

@@ -6,13 +6,16 @@ import {
   SearchAddons, 
   InstallAddon, 
   RemoveAddon, 
-  CheckForUpdates,
   InstallFromURL,
   LinkUnmanagedAddon,
   AutoLinkUnmanaged,
+  RelinkAllAddons,
   ExportAddons,
   ImportAddons,
-  SearchDependency
+  SearchDependency,
+  IgnoreUpdate,
+  UpdateAllAddons,
+  QueueUpdateCheck
 } from '../../wailsjs/go/main/App';
 
 interface AddonState {
@@ -31,10 +34,13 @@ interface AddonState {
   installFromURL: (url: string) => Promise<void>;
   linkUnmanagedAddon: (folderName: string, url: string) => Promise<void>;
   autoLinkUnmanaged: () => Promise<number>;
+  relinkAllAddons: () => Promise<void>;
   exportAddons: (format: string) => Promise<string>;
   importAddons: () => Promise<number>;
   removeAddon: (id: string) => Promise<void>;
   searchDependency: (depName: string) => Promise<main.DependencyResolution>;
+  updateAll: () => Promise<void>;
+  ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   initAddonListener: () => void;
 }
 
@@ -67,10 +73,10 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   checkUpdates: async () => {
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, updates: [] });
     try {
-      const updates = await CheckForUpdates();
-      set({ updates: updates || [], isLoading: false });
+      await QueueUpdateCheck();
+      // State is now updated via events
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
@@ -126,6 +132,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
+  relinkAllAddons: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      await RelinkAllAddons();
+      await get().fetchInstalled();
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
   exportAddons: async (format: string) => {
     try {
       return await ExportAddons(format);
@@ -169,9 +185,48 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
+  updateAll: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const { updates } = get();
+      const ids = updates.map((u) => u.id);
+      await UpdateAllAddons(ids);
+      // Remove all updates since they are queued
+      set({ updates: [], isLoading: false });
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
+  ignoreUpdate: async (id: string, ignore: boolean) => {
+    set({ isLoading: true, error: null });
+    try {
+      await IgnoreUpdate(id, ignore);
+      // Remove from updates list if ignoring
+      if (ignore) {
+        set((state) => ({ updates: state.updates.filter(u => u.id !== id) }));
+      }
+      await get().fetchInstalled();
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
   initAddonListener: () => {
     EventsOn('queue-task-finished', () => {
       get().fetchInstalled();
+    });
+    EventsOn('update-found', (update: domain.AddonMetadata) => {
+      set((state) => {
+        // Prevent duplicates
+        if (!state.updates.find(u => u.id === update.id)) {
+          return { updates: [...state.updates, update] };
+        }
+        return state;
+      });
+    });
+    EventsOn('update-check-finished', () => {
+      set({ isLoading: false });
     });
   }
 }));
