@@ -64,6 +64,11 @@ func (i *CSVImporter) Import(data []byte) ([]domain.Addon, error) {
 				addon.Metadata.Dependencies = deps
 			}
 		}
+		if idx, ok := headerMap["Ignored"]; ok && idx < len(record) {
+			if strings.ToLower(record[idx]) == "true" {
+				addon.Metadata.Ignored = true
+			}
+		}
 
 		addons = append(addons, addon)
 	}

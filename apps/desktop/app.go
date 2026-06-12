@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -162,36 +163,93 @@ func (a *App) LinkUnmanagedAddon(folderName string, url string) error {
 	return os.WriteFile(metaPath, metaDataBytes, 0644)
 }
 
-// ImportMinionConfig parses a minion.xml file and links all found addons.
-func (a *App) ImportMinionConfig(xmlPath string) error {
+// LinkUnmanagedWithConflict writes a mundus.json to flag that there are multiple potential matches.
+func (a *App) LinkUnmanagedWithConflict(folderName string, title string, matches []esoui.APIAddon) error {
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	conflicts := []domain.AddonMetadata{}
+	for _, m := range matches {
+		conflicts = append(conflicts, m.ToAddonMetadata())
+	}
+
+	metadata := domain.AddonMetadata{
+		Name:        title,
+		HasConflict: true,
+		Conflicts:   conflicts,
+	}
+
+	metaPath := filepath.Join(cfg.AddonPath, folderName, "mundus.json")
+	metaDataBytes, err := json.MarshalIndent(metadata, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	return os.WriteFile(metaPath, metaDataBytes, 0644)
+}
+
+// ImportMinionConfig opens a file dialog to parse a minion.xml file and links all found addons.
+func (a *App) ImportMinionConfig() error {
+	defaultDir := ""
+	if home, err := os.UserHomeDir(); err == nil {
+		defaultDir = filepath.Join(home, ".minion")
+	}
+
+	opts := runtime.OpenDialogOptions{
+		Title: "Select minion.xml",
+		DefaultDirectory: defaultDir,
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "Minion Config (*.xml)",
+				Pattern:     "*.xml",
+			},
+		},
+	}
+	xmlPath, err := runtime.OpenFileDialog(a.ctx, opts)
+	if err != nil {
+		return fmt.Errorf("failed to open file dialog: %w", err)
+	}
+	if xmlPath == "" {
+		return nil // User cancelled
+	}
+
 	data, err := os.ReadFile(xmlPath)
 	if err != nil {
 		return err
 	}
 
-	// A very simple regex to find all <addon ... uid="XXX">
-	// Since we only need to extract UIDs, regex is sufficient.
 	matches := regexp.MustCompile(`(?i)<addon[^>]*\buid="(\d+)"`).FindAllStringSubmatch(string(data), -1)
 	if len(matches) == 0 {
 		return fmt.Errorf("no addons found in minion.xml")
 	}
 
-	var errs []string
-	for _, match := range matches {
-		uid := match[1]
-		// Re-use InstallAddon logic? No, InstallAddon downloads the whole zip.
-		// Wait, Minion already downloaded the zip. We just want to fetch metadata and write mundus.json.
-		// Actually, `LinkUnmanagedAddon` requires folderName. In minion.xml, the folder name might be hard to parse out without proper XML parsing.
-		// What if we just do `InstallAddon(uid)`? It will overwrite the addon with the latest version. This is exactly what the user probably wants anyway!
-		// But wait, the user's settings might be preserved. Yes, ESO saves settings in `SavedVariables`, not the addon folder itself. Overwriting the addon folder is perfectly safe.
-		if err := a.InstallAddon(uid); err != nil {
-			errs = append(errs, fmt.Sprintf("ID %s: %v", uid, err))
-		}
-	}
+	a.queuem.Add(queue.TypeMinionImport, "Importing from Minion", func(ctx context.Context, progress func(string)) error {
+		var errs []string
+		for i, match := range matches {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("cancelled")
+			default:
+			}
 
-	if len(errs) > 0 {
-		return fmt.Errorf("imported with errors:\n%s", strings.Join(errs, "\n"))
-	}
+			uid := match[1]
+			progress(fmt.Sprintf("[%d/%d] Importing Addon ID: %s", i+1, len(matches), uid))
+			
+			if err := a.InstallAddon(uid); err != nil {
+				errs = append(errs, fmt.Sprintf("ID %s: %v", uid, err))
+			}
+		}
+
+		runtime.EventsEmit(a.ctx, "update-check-finished")
+
+		if len(errs) > 0 {
+			return fmt.Errorf("imported with errors:\n%s", strings.Join(errs, "\n"))
+		}
+		return nil
+	})
+
 	return nil
 }
 
@@ -294,10 +352,11 @@ func cleanAndGenerateQueries(title, version string) []string {
 	return queries
 }
 
-// AutoLinkUnmanaged iterates over all installed unmanaged addons and attempts to match them via ESOUI search.
-// This exported version is kept for backwards compatibility or manual triggers.
+// AutoLinkUnmanaged runs a synchronous auto-link. (Deprecated: use QueueAutoLink)
 func (a *App) AutoLinkUnmanaged() (int, error) {
-	return a.autoLinkUnmanaged(func(string) {})
+	return a.autoLinkUnmanaged(a.ctx, func(progress string) {
+		runtime.EventsEmit(a.ctx, "unmanaged_scan_progress", progress)
+	})
 }
 
 type DependencyResolution struct {
@@ -356,14 +415,15 @@ func (a *App) SearchDependency(depName string) (*DependencyResolution, error) {
 	}, nil
 }
 
-func (a *App) autoLinkUnmanaged(progress func(string)) (int, error) {
+func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int, error) {
 	addons, err := a.ListInstalledAddons()
 	if err != nil {
 		return 0, err
 	}
 
 	client := esoui.NewClient()
-	linkedCount := 0
+	resolvedCount := 0
+	conflictCount := 0
 
 	// Count unmanaged addons first
 	var unmanaged []domain.Addon
@@ -378,6 +438,12 @@ func (a *App) autoLinkUnmanaged(progress func(string)) (int, error) {
 	}
 
 	for i, addon := range unmanaged {
+		select {
+		case <-ctx.Done():
+			return resolvedCount, fmt.Errorf("cancelled")
+		default:
+		}
+
 		title := addon.Metadata.Name
 		folderName := ""
 		if addon.InstalledPath != "" {
@@ -399,13 +465,27 @@ func (a *App) autoLinkUnmanaged(progress func(string)) (int, error) {
 		if folderName != "" && !strings.Contains(folderName, " ") {
 			queries = append(queries, folderName)
 			splitFolder := splitCamelCase(folderName)
-			if splitFolder != folderName {
+		if splitFolder != folderName {
 				queries = append(queries, splitFolder)
 			}
 		}
 
+		type matchScore struct {
+			addon esoui.APIAddon
+			ratio float64
+		}
+		var potentialMatches []matchScore
+
 		matchedID := ""
+		hasConflict := false
+
 		for _, q := range queries {
+			select {
+			case <-ctx.Done():
+				return resolvedCount, fmt.Errorf("cancelled")
+			default:
+			}
+
 			if q == "" || len(q) < 4 {
 				continue
 			}
@@ -419,12 +499,9 @@ func (a *App) autoLinkUnmanaged(progress func(string)) (int, error) {
 			}
 
 			// Try to find an exact or fuzzy match
-			var bestMatch esoui.APIAddon
-			bestMatchRatio := -1.0
 			for _, res := range results {
 				if strings.EqualFold(res.UIName, q) || strings.EqualFold(res.UIName, title) {
-					bestMatch = res
-					bestMatchRatio = 1.0
+					matchedID = res.UIID
 					break
 				}
 				
@@ -434,32 +511,58 @@ func (a *App) autoLinkUnmanaged(progress func(string)) (int, error) {
 					ratio = qRatio
 				}
 				
-				if ratio > bestMatchRatio {
-					bestMatchRatio = ratio
-					bestMatch = res
+				if ratio > 0.50 {
+					potentialMatches = append(potentialMatches, matchScore{addon: res, ratio: ratio})
 				}
 			}
 
-			if bestMatchRatio >= 0.70 {
-				matchedID = bestMatch.UIID
+			if matchedID != "" {
 				break
 			}
 		}
 
-		if matchedID != "" && folderName != "" {
-			err = a.LinkUnmanagedAddon(folderName, matchedID)
-			if err == nil {
-				progress(fmt.Sprintf("Successfully linked %s", title))
-				linkedCount++
-			} else {
-				progress(fmt.Sprintf("Failed to link %s: %v", title, err))
+		if matchedID == "" && len(potentialMatches) > 0 {
+			// Sort matches by ratio
+			sort.Slice(potentialMatches, func(i, j int) bool {
+				return potentialMatches[i].ratio > potentialMatches[j].ratio
+			})
+
+			// Take top 5
+			topMatches := []esoui.APIAddon{}
+			for i, m := range potentialMatches {
+				if i >= 5 {
+					break
+				}
+				topMatches = append(topMatches, m.addon)
 			}
-		} else {
+
+			if len(topMatches) > 0 {
+				hasConflict = true
+				err = a.LinkUnmanagedWithConflict(folderName, title, topMatches)
+				if err != nil {
+					progress(fmt.Sprintf("Failed to link conflict for %s: %v", title, err))
+				} else {
+					conflictCount++
+					progress(fmt.Sprintf("Identified conflicts for %s", title))
+				}
+				continue
+			}
+		}
+
+		if matchedID != "" && !hasConflict {
+			err = a.LinkUnmanagedAddon(folderName, matchedID)
+			if err != nil {
+				progress(fmt.Sprintf("Failed to link %s: %v", title, err))
+			} else {
+				resolvedCount++
+				progress(fmt.Sprintf("Successfully linked %s", title))
+			}
+		} else if !hasConflict {
 			progress(fmt.Sprintf("No match found for %s", title))
 		}
 	}
 
-	return linkedCount, nil
+	return resolvedCount, nil
 }
 
 // ExportAddons exports the current list of installed addons to a user-selected file.
@@ -576,30 +679,147 @@ func (a *App) ImportAddons() (int, error) {
 	return queuedCount, nil
 }
 
+// ResolveConflict manually links an addon after user selected the correct match.
+func (a *App) ResolveConflict(folderName string, matchedID string) error {
+	err := a.LinkUnmanagedAddon(folderName, matchedID)
+	if err == nil {
+		runtime.EventsEmit(a.ctx, "update-check-finished") // triggers a frontend refresh
+	}
+	return err
+}
+
+// RelinkAllAddons removes mundus.json from all managed addons.
+func (a *App) RelinkAllAddons() error {
+	installed, err := a.ListInstalledAddons()
+	if err != nil {
+		return err
+	}
+
+	for _, addon := range installed {
+		metaPath := filepath.Join(addon.InstalledPath, "mundus.json")
+		err := os.Remove(metaPath)
+		if err != nil && !os.IsNotExist(err) {
+			fmt.Printf("Error removing %s: %v\n", metaPath, err)
+		}
+	}
+
+	return nil
+}
+
 // RemoveAddon uninstalls an addon by ID.
 func (a *App) RemoveAddon(id string) error {
 	return a.addonm.Remove(id)
 }
 
-// CheckForUpdates checks for addon updates.
-func (a *App) CheckForUpdates() ([]manager.AddonMetadata, error) {
-	return a.addonm.CheckUpdates()
+// QueueUpdateCheck adds a task to the queue to check all addons for updates sequentially.
+// It emits "update-found" events to the frontend when an update is discovered.
+func (a *App) QueueUpdateCheck() error {
+	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, progress func(string)) error {
+		installed, err := a.ListInstalledAddons()
+		if err != nil {
+			return err
+		}
+
+		ignoredMap := make(map[string]bool)
+		for _, inst := range installed {
+			if inst.Metadata.Ignored {
+				ignoredMap[inst.Metadata.ID] = true
+			}
+		}
+
+		updatesFound := 0
+		for i, addon := range installed {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("cancelled")
+			default:
+			}
+
+			if addon.Status == "Unmanaged" {
+				progress(fmt.Sprintf("[%d/%d] Skipping %s (Unmanaged)", i+1, len(installed), addon.Metadata.Name))
+				continue
+			}
+
+			if addon.Metadata.ID == "" || ignoredMap[addon.Metadata.ID] {
+				progress(fmt.Sprintf("[%d/%d] Skipping %s (Ignored/No ID)", i+1, len(installed), addon.Metadata.Name))
+				continue
+			}
+
+			progress(fmt.Sprintf("[%d/%d] Checking %s", i+1, len(installed), addon.Metadata.Name))
+
+			update, err := a.addonm.CheckUpdateForAddon(addon)
+			if err == nil && update != nil {
+				updatesFound++
+				runtime.EventsEmit(a.ctx, "update-found", update)
+			}
+
+			// Delay to respect ESOUI rate limits
+			time.Sleep(1 * time.Second)
+		}
+
+		// Update timestamp in config
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			cfg.LastUpdateCheck = time.Now().Format(time.RFC3339)
+			a.storer.SaveConfig(cfg)
+		}
+
+		runtime.EventsEmit(a.ctx, "update-check-finished")
+		progress(fmt.Sprintf("Finished. Found %d updates.", updatesFound))
+		return nil
+	})
+	return nil
+}
+
+// IgnoreUpdate sets the ignored flag for an addon.
+func (a *App) IgnoreUpdate(id string, ignore bool) error {
+	addons, err := a.ListInstalledAddons()
+	if err != nil {
+		return err
+	}
+	for _, addon := range addons {
+		if addon.Metadata.ID == id {
+			addon.Metadata.Ignored = ignore
+			return a.storer.UpdateAddonMetadata(addon)
+		}
+	}
+	return fmt.Errorf("addon with id %s not found", id)
+}
+
+// UpdateAllAddons queues downloads for all available updates.
+func (a *App) UpdateAllAddons(ids []string) error {
+	for _, id := range ids {
+		if id != "" {
+			a.QueueDownload(id)
+		}
+	}
+	return nil
+}
+
+// CancelTask cancels a queued or running task by ID.
+func (a *App) CancelTask(id string) error {
+	return a.queuem.CancelTask(id)
 }
 
 // QueueDownload adds a download task to the background queue.
-func (a *App) QueueDownload(url string) error {
-	a.queuem.Add(queue.TypeDownload, url, func(progress func(string)) error {
-		progress("Fetching metadata...")
-		return a.InstallFromURL(url)
+func (a *App) QueueDownload(id string) error {
+	a.queuem.Add(queue.TypeDownload, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, progress func(string)) error {
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("cancelled")
+		default:
+		}
+		
+		progress("Starting download...")
+		return a.addonm.Install(id)
 	})
 	return nil
 }
 
 // QueueAutoLink adds an auto-link batch task to the background queue.
 func (a *App) QueueAutoLink() error {
-	a.queuem.Add(queue.TypeAutoLink, "Auto-Link Unmanaged", func(progress func(string)) error {
+	a.queuem.Add(queue.TypeAutoLink, "Auto-Link Unmanaged", func(ctx context.Context, progress func(string)) error {
 		progress("Starting batch link...")
-		count, err := a.autoLinkUnmanaged(progress)
+		count, err := a.autoLinkUnmanaged(ctx, progress)
 		if err != nil {
 			return err
 		}

@@ -35,6 +35,7 @@ func (e *CSVExporter) Export(addons []domain.Addon) ([]byte, error) {
 		"Installed Path",
 		"ESOUI ID",
 		"Dependencies",
+		"Ignored",
 	}
 	if err := writer.Write(header); err != nil {
 		return nil, err
@@ -43,6 +44,10 @@ func (e *CSVExporter) Export(addons []domain.Addon) ([]byte, error) {
 	// Write rows
 	for _, addon := range addons {
 		deps := strings.Join(addon.Metadata.Dependencies, "; ")
+		ignoredStr := "false"
+		if addon.Metadata.Ignored {
+			ignoredStr = "true"
+		}
 		row := []string{
 			addon.Metadata.Name,
 			addon.Metadata.Author,
@@ -51,6 +56,7 @@ func (e *CSVExporter) Export(addons []domain.Addon) ([]byte, error) {
 			addon.InstalledPath,
 			addon.Metadata.ID,
 			deps,
+			ignoredStr,
 		}
 		if err := writer.Write(row); err != nil {
 			return nil, err

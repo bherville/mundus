@@ -9,6 +9,8 @@ const (
 	StatusInstalled   AddonStatus = "installed"
 	StatusAvailable   AddonStatus = "available"
 	StatusUpdateReady AddonStatus = "update_ready"
+	StatusUnmanaged   AddonStatus = "Unmanaged"
+	StatusConflict    AddonStatus = "Conflict"
 )
 
 // AddonMetadata represents addon information from any source (provider or local store).
@@ -22,6 +24,9 @@ type AddonMetadata struct {
 	Category     string   `json:"category"`
 	DownloadURL  string   `json:"download_url"`
 	Dependencies []string `json:"dependencies"`
+	Ignored      bool     `json:"ignored,omitempty"`
+	HasConflict  bool     `json:"has_conflict,omitempty"`
+	Conflicts    []AddonMetadata `json:"conflicts,omitempty"`
 }
 
 // Addon represents an addon as tracked by the application.

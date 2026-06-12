@@ -14,6 +14,7 @@ export interface QueueTask {
 interface QueueState {
   tasks: QueueTask[];
   initQueueListener: () => void;
+  cancelTask: (id: string) => Promise<void>;
 }
 
 export const useQueueStore = create<QueueState>((set) => ({
@@ -27,5 +28,15 @@ export const useQueueStore = create<QueueState>((set) => ({
         set({ tasks: data });
       }
     });
+  },
+
+  cancelTask: async (id: string) => {
+    try {
+      if ((window as any).go?.main?.App?.CancelTask) {
+        await (window as any).go.main.App.CancelTask(id);
+      }
+    } catch (e) {
+      console.error("Failed to cancel task:", e);
+    }
   }
 }));

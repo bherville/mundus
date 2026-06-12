@@ -27,6 +27,7 @@ func (m *MockProvider) GetUpdates(installed []domain.Addon) ([]domain.AddonMetad
 	}
 	return result, nil
 }
+func (m *MockProvider) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) { return nil, nil }
 
 // MockStore implements the LocalStorer interface for testing.
 type MockStore struct {
@@ -42,6 +43,7 @@ func (m *MockStore) Install(meta domain.AddonMetadata, bytes []byte) error {
 func (m *MockStore) Remove(id string) error { return nil }
 func (m *MockStore) GetConfig() (store.Config, error) { return store.Config{}, nil }
 func (m *MockStore) SaveConfig(cfg store.Config) error { return nil }
+func (m *MockStore) UpdateAddonMetadata(addon domain.Addon) error { return nil }
 
 func TestManagerInstall(t *testing.T) {
 	provider := &MockProvider{
