@@ -178,7 +178,7 @@ export function InstalledView() {
                       </li>
                     ))}
                   </ul>
-                  <p className="text-yellow-500/70 text-xs mt-2">Click Auto-Install to search and install missing dependencies directly.</p>
+                  <p className="text-eso-gold/70 text-xs mt-2">Click Auto-Install to search and install missing dependencies directly.</p>
                 </div>
               )}
             </div>
