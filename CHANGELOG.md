@@ -1,5 +1,11 @@
 # mundus
 
+## 0.1.0
+
+### Minor Changes
+
+- 8aec262: Implemented a new Theme System allowing users to switch between Light, Dark, and System default UI modes.
+
 ## 0.0.2
 
 ### Patch Changes
