@@ -26,7 +26,7 @@ export function AddonCard({ addon, status, isInstalling, onInstall, onRemove, on
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 min-w-0 w-full">
         <div className="flex-1 min-w-0 w-full">
           <div className="flex items-start sm:items-center gap-3 mb-1 min-w-0 w-full">
-            <h3 className="text-lg font-semibold text-white truncate flex-1 min-w-0" title={addon.name}>
+            <h3 className="text-lg font-semibold text-eso-light truncate flex-1 min-w-0" title={addon.name}>
               {addon.name}
             </h3>
             <div className="shrink-0 mt-1 sm:mt-0">

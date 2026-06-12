@@ -37,7 +37,7 @@ export function ResolveConflictModal({ isOpen, onClose, addon }: ResolveConflict
           <div>
             <div className="flex items-center gap-2 mb-1">
               <AlertTriangle className="w-5 h-5 text-yellow-500" />
-              <h2 className="text-xl font-display text-white">Resolve Match Conflict</h2>
+              <h2 className="text-xl font-display text-eso-light">Resolve Match Conflict</h2>
             </div>
             <p className="text-sm text-eso-stone">
               Multiple potential matches were found for <strong>{addon.metadata.name}</strong>. Please select the correct addon from ESOUI.
@@ -45,7 +45,7 @@ export function ResolveConflictModal({ isOpen, onClose, addon }: ResolveConflict
           </div>
           <button 
             onClick={onClose}
-            className="text-eso-stone hover:text-white transition-colors"
+            className="text-eso-stone hover:text-eso-light transition-colors"
           >
             <X className="w-6 h-6" />
           </button>
@@ -59,7 +59,7 @@ export function ResolveConflictModal({ isOpen, onClose, addon }: ResolveConflict
               className="p-4 rounded-lg bg-eso-charcoal/30 border border-eso-charcoal flex items-center justify-between group hover:bg-eso-charcoal/50 transition-colors"
             >
               <div>
-                <h3 className="text-white font-medium">{conflict.name}</h3>
+                <h3 className="text-eso-light font-medium">{conflict.name}</h3>
                 <div className="flex items-center gap-3 text-xs text-eso-stone mt-1">
                   <span>By {conflict.author}</span>
                   {conflict.category && (
@@ -73,7 +73,7 @@ export function ResolveConflictModal({ isOpen, onClose, addon }: ResolveConflict
               <button
                 onClick={() => handleSelect(conflict)}
                 disabled={isLinking !== null}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-white rounded-lg hover:bg-emerald-500/20 hover:text-emerald-400 hover:border-emerald-500/50 transition-colors border border-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-emerald-500/20 hover:text-emerald-400 hover:border-emerald-500/50 transition-colors border border-transparent disabled:opacity-50"
               >
                 {isLinking === conflict.id ? (
                   <span className="animate-pulse">Linking...</span>
