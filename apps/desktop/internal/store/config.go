@@ -15,6 +15,7 @@ type Config struct {
 	SetupComplete      bool              `json:"setup_complete"` // True if setup wizard is done
 	AutoUpdate         bool              `json:"auto_update"`
 	LastUpdateCheck    string            `json:"last_update_check"`
+	Theme              string            `json:"theme"`
 }
 
 // GetConfig retrieves the application configuration.
@@ -27,6 +28,7 @@ func (s *LocalStore) GetConfig() (Config, error) {
 				ActiveBackend: "esoui",
 				APIKeys:       make(map[string]string),
 				Version:       "1.0",
+				Theme:         "system",
 			}, nil
 		}
 		return Config{}, err
@@ -39,6 +41,9 @@ func (s *LocalStore) GetConfig() (Config, error) {
 
 	if config.APIKeys == nil {
 		config.APIKeys = make(map[string]string)
+	}
+	if config.Theme == "" {
+		config.Theme = "system"
 	}
 
 	return config, nil

@@ -4,11 +4,11 @@ import { QueueTask, useQueueStore } from '../stores/queueStore';
 export function TaskStatusBadge({ status, className = '' }: { status: string, className?: string }) {
   return (
     <span className={`px-2 py-0.5 rounded uppercase font-bold ${className}
-      ${status === 'Running' ? 'bg-blue-500/20 text-blue-400' :
-        status === 'Completed' ? 'bg-green-500/20 text-green-400' :
-        status === 'Failed' ? 'bg-red-500/20 text-red-400' :
-        status === 'Cancelled' ? 'bg-orange-500/20 text-orange-400' :
-        'bg-eso-stone/20 text-eso-stone'}`}>
+      ${status === 'Running' ? 'bg-blue-500/10 text-blue-500' :
+        status === 'Completed' ? 'bg-green-500/10 text-green-500' :
+        status === 'Failed' ? 'bg-red-500/10 text-red-500' :
+        status === 'Cancelled' ? 'bg-orange-500/10 text-orange-500' :
+        'bg-eso-stone/10 text-eso-stone'}`}>
       {status}
     </span>
   );
@@ -27,7 +27,7 @@ export function TaskCancelButton({ task, className = '' }: { task: QueueTask, cl
         e.stopPropagation();
         await cancelTask(task.id);
       }}
-      className={`bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded border border-red-500/20 transition-colors ${className}`}
+      className={`bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded border border-red-500/20 transition-colors ${className}`}
     >
       Cancel
     </button>
@@ -47,7 +47,7 @@ export function TaskLogs({ task }: { task: QueueTask | null }) {
 
   if (!task) {
     return (
-      <div className="flex h-full items-center justify-center text-eso-stone/50 italic">
+      <div className="flex h-full items-center justify-center text-eso-stone/70 italic">
         Select a task to view its logs.
       </div>
     );
@@ -66,19 +66,19 @@ export function TaskLogs({ task }: { task: QueueTask | null }) {
         {task.logs && task.logs.length > 0 ? (
           <div className="space-y-1">
             {task.logs.map((log, i) => (
-              <div key={i} className="text-eso-stone/80 hover:text-eso-stone transition-colors">
+              <div key={i} className="text-eso-stone hover:text-eso-light transition-colors">
                 {log}
               </div>
             ))}
             <div ref={logsEndRef} />
           </div>
         ) : (
-          <div className="text-eso-stone/50 italic">No logs available...</div>
+          <div className="text-eso-stone/70 italic">No logs available...</div>
         )}
       </div>
       
       {task.error && (
-        <div className="mt-4 p-3 shrink-0 bg-red-500/10 border border-red-500/20 text-red-400 rounded-lg text-sm font-medium break-words">
+        <div className="mt-4 p-3 shrink-0 bg-red-500/10 border border-red-500/20 text-red-500 rounded-lg text-sm font-medium break-words">
           Error: {task.error}
         </div>
       )}

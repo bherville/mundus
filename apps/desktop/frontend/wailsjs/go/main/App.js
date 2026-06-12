@@ -102,6 +102,10 @@ export function SelectSavedVariablesDir() {
   return window['go']['main']['App']['SelectSavedVariablesDir']();
 }
 
+export function SetWindowTheme(arg1) {
+  return window['go']['main']['App']['SetWindowTheme'](arg1);
+}
+
 export function UpdateAllAddons(arg1) {
   return window['go']['main']['App']['UpdateAllAddons'](arg1);
 }

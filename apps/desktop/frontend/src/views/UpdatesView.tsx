@@ -32,7 +32,7 @@ export function UpdatesView() {
     <div className="space-y-6 max-w-4xl mx-auto">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-display text-white mb-2">Available Updates</h1>
+          <h1 className="text-3xl font-display text-eso-light mb-2">Available Updates</h1>
           <p className="text-eso-stone">New versions are available for the following addons.</p>
           <div className="flex items-center gap-2 mt-1">
             <p className="text-xs text-eso-stone">Last checked: {lastChecked}</p>
@@ -44,7 +44,7 @@ export function UpdatesView() {
           <button 
             onClick={() => checkUpdates()}
             disabled={isLoading}
-            className="px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal/80 text-white rounded-lg transition-colors border border-eso-charcoal disabled:opacity-50 flex items-center"
+            className="px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal/80 text-eso-light rounded-lg transition-colors border border-eso-charcoal disabled:opacity-50 flex items-center"
           >
             {isLoading && <Loader2 className="w-4 h-4 animate-spin mr-2" />}
             {isLoading ? 'Checking...' : 'Refresh'}
@@ -70,7 +70,7 @@ export function UpdatesView() {
           <p className="text-sm text-eso-stone/50 italic mt-2">Note: Unmanaged addons must be linked before they can be checked for updates.</p>
           <button 
             onClick={() => checkUpdates()}
-            className="mt-6 px-6 py-2 bg-eso-charcoal hover:bg-eso-charcoal/80 text-white rounded-lg transition-colors border border-eso-charcoal"
+            className="mt-6 px-6 py-2 bg-eso-charcoal hover:bg-eso-charcoal/80 text-eso-light rounded-lg transition-colors border border-eso-charcoal"
           >
             Check Again
           </button>
@@ -97,7 +97,7 @@ export function UpdatesView() {
 
       {unmanagedAddons.length > 0 && (
         <div className="mt-8 pt-8 border-t border-eso-charcoal">
-          <h2 className="text-xl font-display text-white mb-2">Unmanaged Addons</h2>
+          <h2 className="text-xl font-display text-eso-light mb-2">Unmanaged Addons</h2>
           <p className="text-sm text-eso-stone mb-4">
             These addons are installed but not currently managed by Mundus. They must be linked to ESOUI to receive updates.
           </p>

@@ -21,7 +21,7 @@ func main() {
 		Height:           768,
 		MinWidth:         900,
 		MinHeight:        600,
-		BackgroundColour: &options.RGBA{R: 26, G: 30, B: 36, A: 1},
+		BackgroundColour: &options.RGBA{R: 255, G: 255, B: 255, A: 0},
 		AssetServer: &assetserver.Options{
 			Assets: frontend,
 		},

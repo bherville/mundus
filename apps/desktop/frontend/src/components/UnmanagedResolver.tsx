@@ -48,7 +48,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
   return (
     <>
       <button 
-        className="flex items-center justify-center gap-2 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-white rounded-lg transition-colors border border-transparent focus:border-eso-gold shadow-sm"
+        className="flex items-center justify-center gap-2 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-colors border border-transparent focus:border-eso-gold shadow-sm"
         onClick={() => setExpanded(true)}
         title="Manually link this addon to ESOUI"
       >
@@ -61,7 +61,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
           <div className="bg-eso-navy border border-eso-charcoal rounded-xl shadow-2xl max-w-md w-full flex flex-col">
             <div className="p-6 border-b border-eso-charcoal flex justify-between items-start">
               <div>
-                <h2 className="text-xl font-display text-white mb-1">Link Manually</h2>
+                <h2 className="text-xl font-display text-eso-light mb-1">Link Manually</h2>
                 <p className="text-sm text-eso-stone">
                   Link <strong>{addonName}</strong> to ESOUI to enable updates.
                 </p>
@@ -92,7 +92,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
                   </select>
                   <div className="flex gap-2 justify-end mt-4">
                     <button 
-                      className="px-4 py-2 text-eso-stone hover:text-white rounded-lg transition-colors"
+                      className="px-4 py-2 text-eso-stone hover:text-eso-light rounded-lg transition-colors"
                       onClick={() => setResolution(null)}
                     >
                       Back
@@ -114,7 +114,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
                   <div className="flex flex-col gap-2">
                     <label className="text-sm text-eso-light">Search ESOUI</label>
                     <button 
-                      className="w-full px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-white rounded-lg transition-colors border border-eso-charcoal-light"
+                      className="w-full px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-colors border border-eso-charcoal-light"
                       onClick={handleResolve}
                       disabled={resolving || isInstalling}
                     >
@@ -135,7 +135,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
                         type="text"
                         id={`link-url-${folderName}`}
                         placeholder="https://www.esoui.com/..."
-                        className="flex-1 bg-eso-charcoal border border-eso-charcoal-light text-white rounded-lg px-3 py-2 focus:outline-none focus:border-eso-gold min-w-0"
+                        className="flex-1 bg-eso-charcoal border border-eso-charcoal-light text-eso-light rounded-lg px-3 py-2 focus:outline-none focus:border-eso-gold min-w-0"
                       />
                       <button
                         onClick={() => {
@@ -155,7 +155,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
 
                   <div className="flex justify-end mt-2">
                     <button 
-                      className="px-4 py-2 text-eso-stone hover:text-white rounded-lg transition-colors"
+                      className="px-4 py-2 text-eso-stone hover:text-eso-light rounded-lg transition-colors"
                       onClick={() => setExpanded(false)}
                     >
                       Cancel

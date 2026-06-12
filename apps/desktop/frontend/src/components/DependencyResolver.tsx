@@ -75,7 +75,7 @@ export function DependencyResolver({ depName }: DependencyResolverProps) {
 
   return (
     <button 
-      className="ml-2 px-2 py-0.5 bg-yellow-500/20 hover:bg-yellow-500/40 text-yellow-300 rounded text-xs transition-colors"
+      className="ml-2 px-2 py-0.5 bg-eso-gold/20 hover:bg-eso-gold/40 text-eso-gold rounded text-xs transition-colors font-semibold"
       onClick={handleResolve}
       disabled={resolving}
     >
