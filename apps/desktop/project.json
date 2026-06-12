@@ -7,28 +7,28 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/desktop",
-        "command": "wails dev"
+        "command": "wails dev -tags webkit2_41"
       }
     },
     "build": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/desktop",
-        "command": "wails build"
+        "command": "wails build -tags webkit2_41"
       }
     },
     "build:windows": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/desktop",
-        "command": "wails build -platform windows/amd64"
+        "command": "wails build -tags webkit2_41 -platform windows/amd64"
       }
     },
     "test": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/desktop",
-        "command": "go test ./..."
+        "command": "go test -tags webkit2_41 ./..."
       }
     },
     "lint": {
