@@ -41,7 +41,7 @@ type Task struct {
 	Logs     []string   `json:"logs"`
 
 	// execution is the actual function to run. It's hidden from JSON.
-	execution func(ctx context.Context, progress func(string)) error `json:"-"`
+	execution func(ctx context.Context, updateName func(string), progress func(string)) error `json:"-"`
 	
 	// cancel is the function to trigger context cancellation.
 	cancel context.CancelFunc `json:"-"`
@@ -76,7 +76,7 @@ func (m *Manager) appendLog(task *Task, msg string) {
 }
 
 // Add pushes a new task into the queue.
-func (m *Manager) Add(taskType TaskType, name string, execution func(ctx context.Context, updateProgress func(string)) error) {
+func (m *Manager) Add(taskType TaskType, name string, execution func(ctx context.Context, updateName func(string), updateProgress func(string)) error) {
 	m.mu.Lock()
 	task := &Task{
 		ID:        fmt.Sprintf("%s-%d", taskType, len(m.tasks)+1),
@@ -134,7 +134,13 @@ func (m *Manager) worker() {
 			m.emit()
 
 			// Run the task
-			err := task.execution(taskCtx, func(progress string) {
+			err := task.execution(taskCtx, func(name string) {
+				m.mu.Lock()
+				task.Name = name
+				m.appendLog(task, "Task renamed to: "+name)
+				m.mu.Unlock()
+				m.emit()
+			}, func(progress string) {
 				m.mu.Lock()
 				task.Progress = progress
 				m.appendLog(task, progress)

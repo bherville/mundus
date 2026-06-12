@@ -26,26 +26,26 @@ func New(p provider.AddonProvider, s store.LocalStorer) *AddonManager {
 }
 
 // Install downloads and installs an addon by ID.
-func (m *AddonManager) Install(id string) error {
+func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
 	// Fetch addon metadata from provider
 	metadata, err := m.provider.GetAddon(id)
 	if err != nil {
-		return fmt.Errorf("failed to fetch addon metadata: %w", err)
+		return nil, fmt.Errorf("failed to fetch addon metadata: %w", err)
 	}
 
 	// Download the addon archive
 	archiveBytes, err := m.provider.Download(id)
 	if err != nil {
-		return fmt.Errorf("failed to download addon: %w", err)
+		return nil, fmt.Errorf("failed to download addon: %w", err)
 	}
 
 	// Install to local store — no type conversion needed,
 	// both provider and store use domain.AddonMetadata
 	if err := m.storer.Install(metadata, archiveBytes); err != nil {
-		return fmt.Errorf("failed to install addon: %w", err)
+		return nil, fmt.Errorf("failed to install addon: %w", err)
 	}
 
-	return nil
+	return &metadata, nil
 }
 
 // Remove uninstalls an addon by ID and optionally removes SavedVariables.

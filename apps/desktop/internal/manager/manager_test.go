@@ -55,7 +55,7 @@ func TestManagerInstall(t *testing.T) {
 
 	mgr := manager.New(provider, store)
 
-	err := mgr.Install("1")
+	_, err := mgr.Install("1")
 	if err != nil {
 		t.Fatalf("Failed to install: %v", err)
 	}

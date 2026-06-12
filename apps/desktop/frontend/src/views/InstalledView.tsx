@@ -3,7 +3,7 @@ import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { ResolveConflictModal } from '../components/ResolveConflictModal';
-import { PackageOpen, Download, RefreshCw, Loader2 } from 'lucide-react';
+import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
 import { domain } from '../../wailsjs/go/models';
@@ -12,10 +12,57 @@ import { toast } from 'react-hot-toast';
 export function InstalledView() {
   const { installed, isLoading, error, fetchInstalled, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates } = useAddonStore();
   const [conflictAddon, setConflictAddon] = React.useState<any>(null);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [categoryFilter, setCategoryFilter] = React.useState('');
+  const [sortOption, setSortOption] = React.useState('title-asc');
 
   useEffect(() => {
     fetchInstalled();
   }, [fetchInstalled]);
+
+  const categories = React.useMemo(() => {
+    const cats = new Set<string>();
+    installed.forEach(a => {
+      if (a.metadata?.category) {
+        cats.add(a.metadata.category);
+      }
+    });
+    return Array.from(cats).sort();
+  }, [installed]);
+
+  const filteredAndSorted = React.useMemo(() => {
+    let result = [...installed];
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      result = result.filter(a => {
+        const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+        return (a.metadata?.name?.toLowerCase().includes(q) || folderName.toLowerCase().includes(q));
+      });
+    }
+
+    if (categoryFilter) {
+      result = result.filter(a => a.metadata?.category === categoryFilter);
+    }
+
+    result.sort((a, b) => {
+      if (sortOption === 'updates-first') {
+        const aHasUpdate = updates.some(u => u.id === a.metadata?.id) ? 1 : 0;
+        const bHasUpdate = updates.some(u => u.id === b.metadata?.id) ? 1 : 0;
+        if (aHasUpdate !== bHasUpdate) return bHasUpdate - aHasUpdate;
+      }
+      
+      const nameA = a.metadata?.name || '';
+      const nameB = b.metadata?.name || '';
+      
+      if (sortOption === 'title-desc') {
+        return nameB.localeCompare(nameA);
+      }
+      return nameA.localeCompare(nameB);
+    });
+
+    return result;
+  }, [installed, searchQuery, categoryFilter, sortOption, updates]);
 
   if (isLoading && installed.length === 0) {
     return <LoadingView />;
@@ -129,8 +176,64 @@ export function InstalledView() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-4 pb-10 min-w-0">
-        {installed.map((addon) => {
+      <div className="flex flex-col sm:flex-row gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
+        <div className="relative flex-1">
+          <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone" />
+          <input
+            type="text"
+            placeholder="Search addons by name or folder..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-10 pr-10 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors placeholder:text-eso-stone"
+          />
+          {searchQuery && (
+            <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone hover:text-eso-light">
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+        
+        <div className="flex gap-2">
+          <div className="relative min-w-[150px]">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+            >
+              <option value="">All Categories</option>
+              {categories.map(cat => (
+                <option key={cat} value={cat}>{cat}</option>
+              ))}
+            </select>
+            <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+          </div>
+
+          <div className="relative min-w-[160px]">
+            <select
+              value={sortOption}
+              onChange={(e) => setSortOption(e.target.value)}
+              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+            >
+              <option value="title-asc">Title (A-Z)</option>
+              <option value="title-desc">Title (Z-A)</option>
+              <option value="updates-first">Updates Available</option>
+            </select>
+            <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+          </div>
+        </div>
+      </div>
+
+      {filteredAndSorted.length === 0 ? (
+        <EmptyState 
+          icon={Search}
+          title="No Addons Found"
+          message="Try adjusting your search query or filters."
+        />
+      ) : (
+        <div className="flex flex-col gap-4 pb-10 min-w-0">
+          {filteredAndSorted.map((addon) => {
           // Addon.InstalledPath e.g. "/path/to/AddOns/SkyShards" -> we need "SkyShards"
           const folderName = addon.installed_path ? addon.installed_path.split(/[\\/]/).pop() || '' : '';
           
@@ -196,7 +299,8 @@ export function InstalledView() {
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
       <ResolveConflictModal
         isOpen={conflictAddon !== null}
         onClose={() => setConflictAddon(null)}
