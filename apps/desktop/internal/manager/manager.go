@@ -2,6 +2,8 @@ package manager
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 
 	"github.com/mundus-app/mundus/internal/domain"
 	"github.com/mundus-app/mundus/internal/provider"
@@ -46,8 +48,22 @@ func (m *AddonManager) Install(id string) error {
 	return nil
 }
 
-// Remove uninstalls an addon by ID.
-func (m *AddonManager) Remove(id string) error {
+// Remove uninstalls an addon by ID and optionally removes SavedVariables.
+func (m *AddonManager) Remove(id string, removeSavedVars bool) error {
+	if removeSavedVars {
+		cfg, err := m.storer.GetConfig()
+		if err == nil {
+			svPath := cfg.SavedVariablesPath
+			if svPath == "" && cfg.AddonPath != "" {
+				svPath = filepath.Join(filepath.Dir(cfg.AddonPath), "SavedVariables")
+			}
+			if svPath != "" {
+				// Remove .lua and .bak files
+				os.Remove(filepath.Join(svPath, id+".lua"))
+				os.Remove(filepath.Join(svPath, id+".bak"))
+			}
+		}
+	}
 	return m.storer.Remove(id)
 }
 
