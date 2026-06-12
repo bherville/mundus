@@ -25,7 +25,7 @@ export function SettingsView() {
   return (
     <div className="space-y-8 max-w-3xl mx-auto">
       <div>
-        <h1 className="text-3xl font-display text-white mb-2">Settings</h1>
+        <h1 className="text-3xl font-display text-eso-light mb-2">Settings</h1>
         <p className="text-eso-stone">Configure Mundus and your ESO integration.</p>
       </div>
 
@@ -36,7 +36,7 @@ export function SettingsView() {
               <Palette className="w-5 h-5 text-eso-gold" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Appearance</h2>
+              <h2 className="text-lg font-semibold text-eso-light">Appearance</h2>
               <p className="text-sm text-eso-stone">Customize the look and feel of Mundus.</p>
             </div>
           </div>
@@ -49,7 +49,7 @@ export function SettingsView() {
                 className={`flex-1 capitalize py-3 px-4 rounded-lg font-medium border transition-colors ${
                   config.theme === theme 
                     ? 'bg-eso-gold/10 border-eso-gold text-eso-gold' 
-                    : 'bg-eso-charcoal border-eso-charcoal text-eso-stone hover:text-white hover:border-eso-stone'
+                    : 'bg-eso-charcoal border-eso-charcoal text-eso-stone hover:text-eso-light hover:border-eso-stone'
                 }`}
               >
                 {theme}
@@ -64,7 +64,7 @@ export function SettingsView() {
               <FolderOpen className="w-5 h-5 text-eso-gold" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Addon Directory</h2>
+              <h2 className="text-lg font-semibold text-eso-light">Addon Directory</h2>
               <p className="text-sm text-eso-stone">The folder where ESO loads your addons.</p>
             </div>
           </div>
@@ -78,7 +78,7 @@ export function SettingsView() {
             />
             <button 
               onClick={selectDirectory}
-              className="px-4 py-2.5 bg-eso-charcoal hover:bg-eso-charcoal/80 border border-eso-charcoal rounded-lg text-white font-medium transition-colors whitespace-nowrap"
+              className="px-4 py-2.5 bg-eso-charcoal hover:bg-eso-charcoal/80 border border-eso-charcoal rounded-lg text-eso-light font-medium transition-colors whitespace-nowrap"
             >
               Browse...
             </button>
@@ -91,7 +91,7 @@ export function SettingsView() {
               <Key className="w-5 h-5 text-eso-gold" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Minion Migration</h2>
+              <h2 className="text-lg font-semibold text-eso-light">Minion Migration</h2>
               <p className="text-sm text-eso-stone">Import your addons from Minion by locating minion.xml.</p>
             </div>
           </div>
@@ -126,7 +126,7 @@ export function SettingsView() {
               <RefreshCw className="w-5 h-5 text-eso-gold" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Automation</h2>
+              <h2 className="text-lg font-semibold text-eso-light">Automation</h2>
               <p className="text-sm text-eso-stone">Configure automatic update behaviors.</p>
             </div>
           </div>
@@ -157,7 +157,7 @@ export function SettingsView() {
               <AlertTriangle className="w-5 h-5 text-red-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Troubleshooting</h2>
+              <h2 className="text-lg font-semibold text-eso-light">Troubleshooting</h2>
               <p className="text-sm text-eso-stone">Advanced destructive actions to fix broken configurations.</p>
             </div>
           </div>

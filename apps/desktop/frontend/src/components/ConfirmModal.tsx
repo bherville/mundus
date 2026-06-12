@@ -34,11 +34,11 @@ export function ConfirmModal({
             ) : (
               <HelpCircle className="w-6 h-6 text-eso-gold" />
             )}
-            <h2 className="text-xl font-display text-white">{title}</h2>
+            <h2 className="text-xl font-display text-eso-light">{title}</h2>
           </div>
           <button 
             onClick={onCancel}
-            className="text-eso-stone hover:text-white transition-colors"
+            className="text-eso-stone hover:text-eso-light transition-colors"
           >
             <X className="w-6 h-6" />
           </button>
@@ -51,7 +51,7 @@ export function ConfirmModal({
         <div className="p-4 border-t border-eso-charcoal flex justify-end gap-3 bg-eso-charcoal/10 rounded-b-xl">
           <button
             onClick={onCancel}
-            className="px-4 py-2 text-white bg-eso-charcoal hover:bg-eso-charcoal-light rounded-lg transition-colors border border-eso-charcoal"
+            className="px-4 py-2 text-eso-light bg-eso-charcoal hover:bg-eso-charcoal-light rounded-lg transition-colors border border-eso-charcoal"
           >
             {cancelText}
           </button>
@@ -59,7 +59,7 @@ export function ConfirmModal({
             onClick={onConfirm}
             className={`px-4 py-2 font-semibold rounded-lg transition-colors ${
               isDestructive 
-                ? 'bg-red-500 hover:bg-red-600 text-white border border-red-600'
+                ? 'bg-red-500 hover:bg-red-600 text-eso-light border border-red-600'
                 : 'bg-eso-gold hover:bg-yellow-500 text-eso-navy border border-transparent'
             }`}
           >
