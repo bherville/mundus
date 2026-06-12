@@ -49,4 +49,6 @@ export function SearchDependency(arg1:string):Promise<main.DependencyResolution>
 
 export function SelectAddonDir():Promise<string>;
 
+export function SetWindowTheme(arg1:string):Promise<void>;
+
 export function UpdateAllAddons(arg1:Array<string>):Promise<void>;

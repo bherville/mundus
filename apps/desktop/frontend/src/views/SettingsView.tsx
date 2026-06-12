@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useAddonStore } from '../stores/addonStore';
-import { FolderOpen, Key, Save, Loader2, CheckCircle2, RefreshCw, AlertTriangle } from 'lucide-react';
+import { FolderOpen, Key, Save, Loader2, CheckCircle2, RefreshCw, AlertTriangle, Palette } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { ConfirmModal } from '../components/ConfirmModal';
 
@@ -30,6 +30,34 @@ export function SettingsView() {
       </div>
 
       <div className="bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden">
+        <div className="p-6 border-b border-eso-charcoal">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal rounded-lg">
+              <Palette className="w-5 h-5 text-eso-gold" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-white">Appearance</h2>
+              <p className="text-sm text-eso-stone">Customize the look and feel of Mundus.</p>
+            </div>
+          </div>
+          
+          <div className="flex gap-4">
+            {['system', 'dark', 'light'].map((theme) => (
+              <button
+                key={theme}
+                onClick={() => updateConfig({ theme })}
+                className={`flex-1 capitalize py-3 px-4 rounded-lg font-medium border transition-colors ${
+                  config.theme === theme 
+                    ? 'bg-eso-gold/10 border-eso-gold text-eso-gold' 
+                    : 'bg-eso-charcoal border-eso-charcoal text-eso-stone hover:text-white hover:border-eso-stone'
+                }`}
+              >
+                {theme}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="p-6 border-b border-eso-charcoal">
           <div className="flex items-center gap-3 mb-4">
             <div className="p-2 bg-eso-charcoal rounded-lg">
