@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+@theme {
+  --color-eso-navy: #1a1e24;
+  --color-eso-charcoal: #23272f;
+  --color-eso-gold: #cfa861;
+  --color-eso-gold-dim: #a68143;
+  --color-eso-stone: #8c9096;
+  --color-eso-light: #e5e7eb;
+
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Cinzel", "Trajan Pro", serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-eso-navy);
+    color: var(--color-eso-light);
+    font-family: var(--font-sans);
+  }
+
+  /* Custom scrollbar for desktop app feel */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  
+  ::-webkit-scrollbar-track {
+    background: var(--color-eso-navy);
+  }
+  
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-eso-charcoal);
+    border-radius: 4px;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-eso-stone);
+  }
+}

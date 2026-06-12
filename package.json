@@ -1,0 +1,24 @@
+{
+  "name": "mundus",
+  "private": true,
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev": "nx run-many -t dev --all --parallel",
+    "build": "nx run-many -t build --all",
+    "build:windows": "nx run desktop:build:windows",
+    "test": "nx run-many -t test --all",
+    "lint": "nx run-many -t lint --all",
+    "graph": "nx graph",
+    "format": "prettier --write .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.31.0",
+    "@nx/workspace": "^20.0.0",
+    "@types/node": "^22.0.0",
+    "husky": "^9.1.7",
+    "nx": "^20.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.0.0"
+  }
+}

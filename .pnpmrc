@@ -1,0 +1,2 @@
+# pnpm specific configuration
+strict-peer-dependencies=false
