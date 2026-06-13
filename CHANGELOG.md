@@ -1,5 +1,11 @@
 # mundus
 
+## 0.1.5
+
+### Patch Changes
+
+- a144874: feat: implement queue system settings and concurrency limiters
+
 ## 0.1.4
 
 ### Patch Changes
