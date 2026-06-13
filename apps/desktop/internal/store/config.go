@@ -26,9 +26,12 @@ type Config struct {
 	APIKeys            map[string]string `json:"api_keys"`
 	Version            string            `json:"version"`
 	SetupComplete      bool              `json:"setup_complete"` // True if setup wizard is done
-	AutoCheckUpdates   bool              `json:"auto_check_updates"`
-	LastUpdateCheck    string            `json:"last_update_check"`
-	Theme              string            `json:"theme"`
+	AutoCheckUpdates            bool              `json:"auto_check_updates"`
+	LastUpdateCheck             string            `json:"last_update_check"`
+	Theme                       string            `json:"theme"`
+	QueueConcurrentDownloads    int               `json:"queue_concurrent_downloads"`
+	QueueConcurrentUpdateChecks int               `json:"queue_concurrent_update_checks"`
+	QueueUpdateCheckDelayMs     int               `json:"queue_update_check_delay_ms"`
 }
 
 // GetConfig retrieves the application configuration.
@@ -57,6 +60,15 @@ func (s *LocalStore) GetConfig() (Config, error) {
 	}
 	if config.Theme == "" {
 		config.Theme = "system"
+	}
+	if config.QueueConcurrentDownloads <= 0 {
+		config.QueueConcurrentDownloads = 3
+	}
+	if config.QueueConcurrentUpdateChecks <= 0 {
+		config.QueueConcurrentUpdateChecks = 3
+	}
+	if config.QueueUpdateCheckDelayMs <= 0 {
+		config.QueueUpdateCheckDelayMs = 1000 // 1 second delay by default
 	}
 
 	return config, nil
