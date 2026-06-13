@@ -1,0 +1,89 @@
+import React from 'react';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { useAddonStore } from '../../stores/addonStore';
+import { RefreshCw, Key } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+
+export function GeneralSettings() {
+  const { config, updateConfig } = useSettingsStore();
+
+  if (!config) return null;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-display text-eso-light mb-1">General</h2>
+        <p className="text-eso-stone text-sm">Automation and minion migration tools.</p>
+      </div>
+
+      <div className="bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden">
+        <div className="p-6 border-b border-eso-charcoal">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal rounded-lg">
+              <RefreshCw className="w-5 h-5 text-eso-gold" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-eso-light">Automation</h3>
+              <p className="text-sm text-eso-stone">Configure automatic update behaviors.</p>
+            </div>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-eso-stone">
+                <strong>Automatically Check For Updates</strong><br/>
+                If enabled, Mundus will automatically scan for available updates in the background when the app starts.
+              </span>
+              
+              <button 
+                onClick={async () => {
+                  await updateConfig({ auto_check_updates: !config.auto_check_updates });
+                  toast.success(config.auto_check_updates ? 'Auto-check disabled' : 'Auto-check enabled');
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.auto_check_updates ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.auto_check_updates ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal rounded-lg">
+              <Key className="w-5 h-5 text-eso-gold" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-eso-light">Minion Migration</h3>
+              <p className="text-sm text-eso-stone">Import your addons from Minion by locating minion.xml.</p>
+            </div>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-eso-stone">
+                Select your <strong>minion.xml</strong> file to link all existing addons to Mundus.
+              </span>
+              
+              <button 
+                onClick={async () => {
+                  try {
+                    if ((window as any).go?.main?.App?.ImportMinionConfig) {
+                      await (window as any).go.main.App.ImportMinionConfig();
+                      toast.success('Minion import queued! Check the task queue for progress.');
+                    }
+                  } catch (e: any) {
+                    toast.error('Error: ' + e);
+                  }
+                }}
+                className="flex items-center gap-2 px-6 py-2.5 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors"
+              >
+                <span>Import from Minion</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
