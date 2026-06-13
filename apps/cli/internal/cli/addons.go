@@ -6,6 +6,10 @@ import (
 	"os"
 	"regexp"
 	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/mundus-app/mundus/libs/core/domain"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -173,22 +177,70 @@ var updateCmd = &cobra.Command{
 			fmt.Println("Checking for updates...")
 		}
 
-		updates, err := ctx.AddonManager.CheckUpdates(func(current, total int, name string) {
-			if updateProgressBar && checkBar != nil {
-				checkBar.Describe(fmt.Sprintf("Checking %s...", name))
-				checkBar.Set(current)
+		var updates []domain.AddonMetadata
+		
+		// Ensure concurrency is at least 1
+		if updateConcurrency < 1 {
+			updateConcurrency = 1
+		}
+
+		// Filter unmanaged/ignored addons
+		var toCheck []domain.Addon
+		for _, addon := range installed {
+			if addon.Status == "Unmanaged" || addon.Metadata.ID == "" {
+				continue
 			}
-		})
+			toCheck = append(toCheck, addon)
+		}
+
+		addonChan := make(chan domain.Addon, len(toCheck))
+		for _, addon := range toCheck {
+			addonChan <- addon
+		}
+		close(addonChan)
+
+		numWorkers := updateConcurrency
+		if numWorkers > len(toCheck) {
+			numWorkers = len(toCheck)
+		}
+
+		var checkWg sync.WaitGroup
+		var updatesMu sync.Mutex
+		var checkedCount int32
+
+		for w := 0; w < numWorkers; w++ {
+			checkWg.Add(1)
+			go func() {
+				defer checkWg.Done()
+				for addon := range addonChan {
+					update, err := ctx.AddonManager.CheckUpdateForAddon(addon)
+					curr := atomic.AddInt32(&checkedCount, 1)
+
+					if updateProgressBar && checkBar != nil {
+						checkBar.Describe(fmt.Sprintf("Checking %s...", addon.Metadata.Name))
+						checkBar.Set(int(curr))
+					}
+
+					if err == nil && update != nil {
+						updatesMu.Lock()
+						updates = append(updates, *update)
+						updatesMu.Unlock()
+					}
+
+					if curr < int32(len(toCheck)) {
+						time.Sleep(1000 * time.Millisecond) // Respect rate limits
+					}
+				}
+			}()
+		}
+
+		checkWg.Wait()
 		
 		if updateProgressBar && checkBar != nil {
 			checkBar.Finish()
 			fmt.Println()
 		}
 
-		if err != nil {
-			PrintError(err)
-			return
-		}
 
 		if len(updates) == 0 {
 			fmt.Println("All addons are up to date.")
