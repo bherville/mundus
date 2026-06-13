@@ -14,6 +14,7 @@ import (
 var (
 	updateDryRun      bool
 	updateProgressBar bool
+	updateConcurrency int
 )
 
 // forceWriter completely masks the underlying os.File from progressbar/v3
@@ -28,6 +29,7 @@ func init() {
 	rootCmd.AddCommand(installCmd)
 	updateCmd.Flags().BoolVarP(&updateDryRun, "dry-run", "d", false, "List addons needing an update without installing them")
 	updateCmd.Flags().BoolVarP(&updateProgressBar, "progress-bar", "p", true, "Show progress bar during updates")
+	updateCmd.Flags().IntVarP(&updateConcurrency, "concurrency", "c", 3, "Number of concurrent addon installations")
 	rootCmd.AddCommand(updateCmd)
 }
 
@@ -227,7 +229,12 @@ var updateCmd = &cobra.Command{
 
 		var wg sync.WaitGroup
 		var mu sync.Mutex // Protects non-progressbar printing
-		sem := make(chan struct{}, 3) // Concurrency limit of 3
+		
+		// Ensure concurrency is at least 1
+		if updateConcurrency < 1 {
+			updateConcurrency = 1
+		}
+		sem := make(chan struct{}, updateConcurrency)
 
 		for _, u := range updates {
 			wg.Add(1)
