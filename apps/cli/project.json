@@ -1,0 +1,39 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "apps/cli",
+  "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/cli",
+        "command": "go build -o ../desktop/build/bin/mundus-cli ."
+      },
+      "configurations": {
+        "windows-amd64": {
+          "command": "GOOS=windows GOARCH=amd64 go build -o ../desktop/build/bin/mundus-cli.exe ."
+        },
+        "linux-amd64": {
+          "command": "GOOS=linux GOARCH=amd64 go build -o ../desktop/build/bin/mundus-cli ."
+        },
+        "linux-arm64": {
+          "command": "GOOS=linux GOARCH=arm64 go build -o ../desktop/build/bin/mundus-cli ."
+        }
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/cli",
+        "command": "go test ./..."
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/cli",
+        "command": "go vet ./..."
+      }
+    }
+  }
+}

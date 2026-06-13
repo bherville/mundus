@@ -36,7 +36,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: 'stable'
-          cache-dependency-path: apps/desktop/go.sum
+          cache-dependency-path: "**/go.sum"
 
       - name: Install Wails Dependencies
         run: |
@@ -48,6 +48,9 @@ jobs:
 
       - name: Install Dependencies
         run: pnpm install
+
+      - name: Build Application
+        run: pnpm nx run desktop:build
 
       # pnpm test triggers builds via nx dependency chain (test dependsOn build),
       # so a separate build step is unnecessary.
