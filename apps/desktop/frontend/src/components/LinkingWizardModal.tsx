@@ -3,6 +3,7 @@ import { useAddonStore } from '../stores/addonStore';
 import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check, Loader2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { esoui } from '../../wailsjs/go/models';
+import { AddonUrlInput } from './AddonUrlInput';
 
 export const LinkingWizardModal: React.FC = () => {
   const { unmanagedTasks, isWizardOpen, setWizardOpen, linkUnmanagedAddon, isAnalyzingUnmanaged } = useAddonStore();
@@ -112,6 +113,28 @@ export const LinkingWizardModal: React.FC = () => {
       }
     } catch (err: any) {
       toast.error('Error linking addon: ' + err.message);
+    } finally {
+      setIsLinking(false);
+    }
+  };
+
+  const handleManualUrlSubmit = async (url: string) => {
+    if (!currentTask) return;
+    setIsLinking(true);
+    try {
+      await linkUnmanagedAddon(currentTask.folderName, url);
+      toast.success(`Linked ${currentTask.title} manually`);
+      
+      setCompletedTasks(prev => new Set(prev).add(currentTask.folderName));
+      setSelectedMatch(null);
+      
+      if (manualIndex >= manualTasks.length - 1) {
+        handleClose();
+      } else {
+        setCurrentTaskIndex(currentTaskIndex + 1);
+      }
+    } catch (err: any) {
+      toast.error('Error linking addon manually: ' + err.message);
     } finally {
       setIsLinking(false);
     }
@@ -256,6 +279,17 @@ export const LinkingWizardModal: React.FC = () => {
                     <p className="text-eso-stone">No good matches found on ESOUI.</p>
                   </div>
                 )}
+              </div>
+
+              <div className="mt-4 pt-4 border-t border-eso-charcoal">
+                <label className="block text-sm font-medium text-eso-light mb-2">
+                  Or manually link via ESOUI URL or ID
+                </label>
+                <AddonUrlInput
+                  onSubmit={handleManualUrlSubmit}
+                  isProcessing={isLinking}
+                  buttonText="Link Manually"
+                />
               </div>
             </div>
           ) : null}

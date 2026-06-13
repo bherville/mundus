@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
-import { ResolveConflictModal } from '../components/ResolveConflictModal';
 import { LinkingWizardModal } from '../components/LinkingWizardModal';
 import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2 } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
@@ -11,8 +10,7 @@ import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged } = useAddonStore();
-  const [conflictAddon, setConflictAddon] = React.useState<any>(null);
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
@@ -395,7 +393,7 @@ export function InstalledView() {
                 onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata.id) : undefined}
                 onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata.id) : undefined}
                 onIgnore={updateMetadata ? () => useAddonStore.getState().ignoreUpdate(addon.metadata.id, true) : undefined}
-                onResolveConflict={addon.status === 'Conflict' ? () => setConflictAddon(addon) : undefined}
+                onResolveConflict={addon.status === 'Conflict' || addon.status === 'Unmanaged' ? () => resolveSingleConflict(addon) : undefined}
                 onLink={(url) => {
                   if (folderName) {
                     useAddonStore.getState().linkUnmanagedAddon(folderName, url);
@@ -424,13 +422,6 @@ export function InstalledView() {
           );
         })}
         </div>
-      )}
-      {conflictAddon && (
-        <ResolveConflictModal
-          isOpen={conflictAddon !== null}
-          addon={conflictAddon}
-          onClose={() => setConflictAddon(null)}
-        />
       )}
       <LinkingWizardModal />
     </div>

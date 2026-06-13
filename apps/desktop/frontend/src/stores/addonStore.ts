@@ -52,6 +52,7 @@ interface AddonState {
   isAnalyzingUnmanaged: boolean;
 
   // Actions
+  resolveSingleConflict: (addon: domain.Addon) => void;
   queueAnalyzeUnmanaged: () => Promise<void>;
   setWizardOpen: (open: boolean) => void;
   fetchInstalled: () => Promise<void>;
@@ -98,6 +99,42 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     } catch (err: any) {
       set({ error: err.message || String(err), isAnalyzingUnmanaged: false });
     }
+  },
+
+  resolveSingleConflict: (addon: domain.Addon) => {
+    const folderName = addon.installed_path.split(/[\\/]/).pop() || '';
+    
+    // Convert AddonMetadata conflicts into MatchScore[] 
+    const matches: MatchScore[] = (addon.metadata.conflicts || []).map((c) => {
+      // Create a dummy esoui.APIAddon from the metadata conflict
+      const apiAddon = new esoui.APIAddon({
+        id: c.id,
+        name: c.name,
+        author: c.author,
+        category: c.category
+      });
+      // Set the Wails-generated capitalized fields manually
+      apiAddon.UIID = c.id;
+      apiAddon.UIName = c.name;
+      apiAddon.UIAuthorName = c.author;
+      apiAddon.UICategory = c.category;
+      
+      return {
+        addon: apiAddon,
+        ratio: 0.8 // Arbitrary manual confidence for single conflict items
+      };
+    });
+
+    const task: UnmanagedMatchTask = {
+      folderName,
+      title: addon.metadata.name,
+      author: addon.metadata.author,
+      version: addon.metadata.version,
+      description: addon.metadata.description,
+      matches
+    };
+
+    set({ unmanagedTasks: [task], isWizardOpen: true, isAnalyzingUnmanaged: false });
   },
 
   fetchInstalled: async () => {
