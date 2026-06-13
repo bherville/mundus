@@ -1,5 +1,11 @@
 # mundus
 
+## 0.1.4
+
+### Patch Changes
+
+- 3525736: Implement dependency visualization and orphaned library cleanup tool (issue 25), and fix uninstallation bug.
+
 ## 0.1.3
 
 ### Patch Changes
