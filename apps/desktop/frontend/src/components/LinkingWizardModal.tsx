@@ -1,11 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { useAddonStore } from '../stores/addonStore';
-import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check } from 'lucide-react';
+import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check, Loader2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { esoui } from '../../wailsjs/go/models';
 
 export const LinkingWizardModal: React.FC = () => {
-  const { unmanagedTasks, isWizardOpen, setWizardOpen, linkUnmanagedAddon, queueAnalyzeUnmanaged } = useAddonStore();
+  const { unmanagedTasks, isWizardOpen, setWizardOpen, linkUnmanagedAddon, isAnalyzingUnmanaged } = useAddonStore();
   const [currentTaskIndex, setCurrentTaskIndex] = useState(0);
   const [selectedMatch, setSelectedMatch] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
@@ -43,6 +43,36 @@ export const LinkingWizardModal: React.FC = () => {
   };
 
   if (!isWizardOpen) return null;
+
+  if (isAnalyzingUnmanaged) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div className="bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl p-10 flex flex-col items-center text-center max-w-sm w-full">
+          <Loader2 className="w-12 h-12 text-eso-gold animate-spin mb-4" />
+          <h2 className="text-xl font-bold text-eso-light mb-2">Analyzing Addons...</h2>
+          <p className="text-eso-stone text-sm">Scanning ESOUI for potential matches. This may take a moment.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (manualTasks.length === 0 && !hasConfidentMatches) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div className="bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl p-10 flex flex-col items-center text-center max-w-sm w-full relative">
+          <button 
+            onClick={handleClose}
+            className="absolute top-4 right-4 p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+          <CheckCircle className="w-12 h-12 text-green-400 mb-4" />
+          <h2 className="text-xl font-bold text-eso-light mb-2">All Caught Up!</h2>
+          <p className="text-eso-stone text-sm">No unmanaged addons were found that need resolution.</p>
+        </div>
+      </div>
+    );
+  }
 
   const handleAutoLinkConfident = async () => {
     setIsLinking(true);

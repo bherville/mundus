@@ -49,6 +49,7 @@ interface AddonState {
   error: string | null;
   unmanagedTasks: UnmanagedMatchTask[];
   isWizardOpen: boolean;
+  isAnalyzingUnmanaged: boolean;
 
   // Actions
   queueAnalyzeUnmanaged: () => Promise<void>;
@@ -86,14 +87,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   error: null,
   unmanagedTasks: [],
   isWizardOpen: false,
+  isAnalyzingUnmanaged: false,
 
   setWizardOpen: (open: boolean) => set({ isWizardOpen: open }),
 
   queueAnalyzeUnmanaged: async () => {
+    set({ isAnalyzingUnmanaged: true, isWizardOpen: true, error: null });
     try {
       await QueueAnalyzeUnmanaged();
     } catch (err: any) {
-      set({ error: err.message || String(err) });
+      set({ error: err.message || String(err), isAnalyzingUnmanaged: false });
     }
   },
 
@@ -313,7 +316,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
 
   initAddonListener: () => {
     EventsOn('analyze-unmanaged-complete', (tasks: UnmanagedMatchTask[]) => {
-      set({ unmanagedTasks: tasks || [], isWizardOpen: true });
+      set({ unmanagedTasks: tasks || [], isWizardOpen: true, isAnalyzingUnmanaged: false });
     });
 
     EventsOn('addon-state-changed', (updatedAddon: domain.Addon) => {
