@@ -43,23 +43,23 @@ func ParseManifest(filePath string) (ManifestInfo, error) {
 			continue
 		}
 
-		key := strings.TrimSpace(parts[0])
+		key := strings.ToLower(strings.TrimSpace(parts[0]))
 		val := strings.TrimSpace(parts[1])
 
 		switch key {
-		case "Title":
+		case "title":
 			info.Title = domain.CleanString(val)
-		case "Version":
+		case "version":
 			info.Version = domain.CleanString(val)
-		case "Author":
+		case "author":
 			info.Author = domain.CleanString(val)
-		case "APIVersion":
+		case "apiversion":
 			info.APIVersion = domain.CleanString(val)
-		case "DependsOn":
+		case "dependson":
 			info.DependsOn = domain.CleanString(val)
-		case "SavedVariables":
+		case "savedvariables":
 			info.SavedVariables = domain.CleanString(val)
-		case "Description":
+		case "description":
 			info.Description = domain.CleanString(val)
 		}
 	}
