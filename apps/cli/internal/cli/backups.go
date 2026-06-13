@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -34,17 +33,18 @@ var backupListCmd = &cobra.Command{
 			return
 		}
 
-		err = Print(backups, func(w *tabwriter.Writer) {
-			fmt.Fprintln(w, "FILENAME\tSIZE\tCREATED")
-			for _, b := range backups {
-				sizeStr := fmt.Sprintf("%.2f MB", float64(b.Size)/(1024*1024))
-				fmt.Fprintf(w, "%s\t%s\t%s\n",
-					b.Filename,
-					sizeStr,
-					b.CreatedAt.Format(time.RFC3339), // Format with standard time
-				)
-			}
-		})
+		headers := []string{"FILENAME", "SIZE", "CREATED"}
+		var rows [][]string
+		for _, b := range backups {
+			sizeStr := fmt.Sprintf("%.2f MB", float64(b.Size)/(1024*1024))
+			rows = append(rows, []string{
+				b.Filename,
+				sizeStr,
+				b.CreatedAt.Format(time.RFC3339),
+			})
+		}
+
+		err = Print(backups, headers, rows)
 		if err != nil {
 			PrintError(err)
 		}

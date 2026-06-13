@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"regexp"
-	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 )
@@ -39,18 +38,19 @@ var listCmd = &cobra.Command{
 			return
 		}
 
-		err = Print(addons, func(w *tabwriter.Writer) {
-			fmt.Fprintln(w, "NAME\tVERSION\tSTATUS\tAUTHOR\tID")
-			for _, a := range addons {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
-					a.Metadata.Name,
-					a.Metadata.Version,
-					a.Status,
-					a.Metadata.Author,
-					a.Metadata.ID,
-				)
-			}
-		})
+		headers := []string{"NAME", "VERSION", "STATUS", "AUTHOR", "ID"}
+		var rows [][]string
+		for _, a := range addons {
+			rows = append(rows, []string{
+				a.Metadata.Name,
+				a.Metadata.Version,
+				string(a.Status),
+				a.Metadata.Author,
+				a.Metadata.ID,
+			})
+		}
+
+		err = Print(addons, headers, rows)
 		if err != nil {
 			PrintError(err)
 		}
@@ -80,17 +80,18 @@ var searchCmd = &cobra.Command{
 			return
 		}
 
-		err = Print(results, func(w *tabwriter.Writer) {
-			fmt.Fprintln(w, "ID\tNAME\tVERSION\tAUTHOR")
-			for _, r := range results {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n",
-					r.ID,
-					r.Name,
-					r.Version,
-					r.Author,
-				)
-			}
-		})
+		headers := []string{"ID", "NAME", "VERSION", "AUTHOR"}
+		var rows [][]string
+		for _, r := range results {
+			rows = append(rows, []string{
+				r.ID,
+				r.Name,
+				r.Version,
+				r.Author,
+			})
+		}
+
+		err = Print(results, headers, rows)
 		if err != nil {
 			PrintError(err)
 		}
@@ -149,12 +150,17 @@ var updateCmd = &cobra.Command{
 		}
 
 		if updateDryRun {
-			err = Print(updates, func(w *tabwriter.Writer) {
-				fmt.Fprintln(w, "NAME\tAVAILABLE VERSION\tID")
-				for _, u := range updates {
-					fmt.Fprintf(w, "%s\t%s\t%s\n", u.Name, u.Version, u.ID)
-				}
-			})
+			headers := []string{"NAME", "AVAILABLE VERSION", "ID"}
+			var rows [][]string
+			for _, u := range updates {
+				rows = append(rows, []string{
+					u.Name,
+					u.Version,
+					u.ID,
+				})
+			}
+
+			err = Print(updates, headers, rows)
 			if err != nil {
 				PrintError(err)
 			}
