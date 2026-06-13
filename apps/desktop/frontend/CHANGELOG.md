@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.1.1
+
+### Patch Changes
+
+- c73cfb7: Refactored Settings into subpages and added hash-based routing.
+
 ## 0.0.1
 
 ### Minor Changes
