@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -66,6 +68,9 @@ func (a *App) startup(ctx context.Context) {
 
 	// Initialize queue manager
 	a.queuem = queue.NewManager()
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
+	}
 	a.queuem.Start(ctx)
 }
 
@@ -92,6 +97,10 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	// Re-initialize provider and manager
 	provider := esoui.NewESOUIProvider()
 	a.addonm = manager.New(provider, a.storer)
+	
+	if a.queuem != nil {
+		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
+	}
 
 	return a.storer.SaveConfig(cfg)
 }
@@ -598,7 +607,11 @@ func (a *App) autoLinkUnmanaged(ctx context.Context, progress func(string)) (int
 			}
 
 			// Add a small delay to respect rate limits
-			time.Sleep(1000 * time.Millisecond)
+			delayMs := 1000
+			if cfg, err := a.storer.GetConfig(); err == nil && cfg.QueueUpdateCheckDelayMs > 0 {
+				delayMs = cfg.QueueUpdateCheckDelayMs
+			}
+			time.Sleep(time.Duration(delayMs) * time.Millisecond)
 
 			results, err := client.Search(q)
 			if err != nil || len(results) == 0 {
@@ -885,6 +898,16 @@ func (a *App) QueueUpdateCheck() error {
 			return err
 		}
 
+		cfg, _ := a.storer.GetConfig()
+		concurrency := cfg.QueueConcurrentUpdateChecks
+		if concurrency <= 0 {
+			concurrency = 3
+		}
+		delayMs := cfg.QueueUpdateCheckDelayMs
+		if delayMs <= 0 {
+			delayMs = 1000
+		}
+
 		ignoredMap := make(map[string]bool)
 		for _, inst := range installed {
 			if inst.Metadata.Ignored {
@@ -892,35 +915,64 @@ func (a *App) QueueUpdateCheck() error {
 			}
 		}
 
-		updatesFound := 0
-		for i, addon := range installed {
-			select {
-			case <-ctx.Done():
-				return fmt.Errorf("cancelled")
-			default:
-			}
-
-			if addon.Status == "Unmanaged" {
-				progress(fmt.Sprintf("[%d/%d] Skipping %s (Unmanaged)", i+1, len(installed), addon.Metadata.Name))
+		var updatesFound int32
+		var checkedCount int32
+		totalToCheck := 0
+		
+		var toCheck []manager.Addon
+		for _, addon := range installed {
+			if addon.Status == "Unmanaged" || addon.Metadata.ID == "" || ignoredMap[addon.Metadata.ID] {
 				continue
 			}
-
-			if addon.Metadata.ID == "" || ignoredMap[addon.Metadata.ID] {
-				progress(fmt.Sprintf("[%d/%d] Skipping %s (Ignored/No ID)", i+1, len(installed), addon.Metadata.Name))
-				continue
-			}
-
-			progress(fmt.Sprintf("[%d/%d] Checking %s", i+1, len(installed), addon.Metadata.Name))
-
-			update, err := a.addonm.CheckUpdateForAddon(addon)
-			if err == nil && update != nil {
-				updatesFound++
-				runtime.EventsEmit(a.ctx, "update-found", update)
-			}
-
-			// Delay to respect ESOUI rate limits
-			time.Sleep(1 * time.Second)
+			toCheck = append(toCheck, addon)
 		}
+		totalToCheck = len(toCheck)
+
+		addonChan := make(chan manager.Addon, len(toCheck))
+		for _, addon := range toCheck {
+			addonChan <- addon
+		}
+		close(addonChan)
+
+		numWorkers := concurrency
+		if numWorkers > len(toCheck) {
+			numWorkers = len(toCheck)
+		}
+
+		var wg sync.WaitGroup
+		for w := 0; w < numWorkers; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for addon := range addonChan {
+					select {
+					case <-ctx.Done():
+						return
+					default:
+					}
+					
+					update, err := a.addonm.CheckUpdateForAddon(addon)
+					curr := atomic.AddInt32(&checkedCount, 1)
+					
+					statusMsg := ""
+					if err != nil {
+						statusMsg = fmt.Sprintf(" (Error: %v)", err)
+					} else if update != nil {
+						atomic.AddInt32(&updatesFound, 1)
+						runtime.EventsEmit(a.ctx, "update-found", update)
+						statusMsg = " (Update available!)"
+					}
+
+					progress(fmt.Sprintf("[%d/%d] Checked %s%s", curr, totalToCheck, addon.Metadata.Name, statusMsg))
+
+					if curr < int32(totalToCheck) {
+						time.Sleep(time.Duration(delayMs) * time.Millisecond)
+					}
+				}
+			}()
+		}
+
+		wg.Wait()
 
 		// Update timestamp in config
 		if cfg, err := a.storer.GetConfig(); err == nil {
