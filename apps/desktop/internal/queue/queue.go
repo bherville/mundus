@@ -53,15 +53,36 @@ type Manager struct {
 	tasks    []*Task
 	taskChan chan *Task
 	mu       sync.RWMutex
+
+	maxDownloads int
+	downloadSem  chan struct{}
 }
 
 // NewManager creates and starts a new Task Queue Manager.
 func NewManager() *Manager {
 	m := &Manager{
-		tasks:    make([]*Task, 0),
-		taskChan: make(chan *Task, 100),
+		tasks:        make([]*Task, 0),
+		taskChan:     make(chan *Task, 100),
+		maxDownloads: 3, // Default, will be updated via SetDownloadConcurrency
+		downloadSem:  make(chan struct{}, 3),
 	}
 	return m
+}
+
+// SetDownloadConcurrency updates the maximum number of concurrent downloads allowed.
+func (m *Manager) SetDownloadConcurrency(max int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if max <= 0 {
+		max = 1
+	}
+	if max != m.maxDownloads {
+		m.maxDownloads = max
+		// Recreate the semaphore to respect the new limit
+		// Note: we don't drain the old one, we just replace it.
+		// Active downloads will still finish since they wait on the WaitGroup or just finish independently.
+		m.downloadSem = make(chan struct{}, max)
+	}
 }
 
 // Start begins the background worker to process tasks sequentially.
@@ -110,68 +131,84 @@ func (m *Manager) GetTasks() []Task {
 	return copyTasks
 }
 
-// worker processes tasks one by one.
+// worker processes tasks from the channel.
 func (m *Manager) worker() {
+	var wg sync.WaitGroup
+
 	for {
 		select {
 		case <-m.ctx.Done():
+			wg.Wait()
 			return
 		case task := <-m.taskChan:
 			m.mu.Lock()
 			if task.Status == StatusCancelled {
-				// Task was cancelled before it started running
 				m.mu.Unlock()
 				continue
 			}
 			task.Status = StatusRunning
 			task.Progress = "Starting..."
 			
-			// Create cancellation context for this task
 			taskCtx, cancel := context.WithCancel(m.ctx)
 			task.cancel = cancel
 			m.appendLog(task, "Task started execution")
+			
+			// We need to capture the current semaphore
+			sem := m.downloadSem
 			m.mu.Unlock()
 			m.emit()
 
-			// Run the task
-			err := task.execution(taskCtx, func(name string) {
-				m.mu.Lock()
-				task.Name = name
-				m.appendLog(task, "Task renamed to: "+name)
-				m.mu.Unlock()
-				m.emit()
-			}, func(progress string) {
-				m.mu.Lock()
-				task.Progress = progress
-				m.appendLog(task, progress)
-				m.mu.Unlock()
-				m.emit()
-			})
+			runTask := func(t *Task, ctx context.Context, cancel context.CancelFunc) {
+				err := t.execution(ctx, func(name string) {
+					m.mu.Lock()
+					t.Name = name
+					m.appendLog(t, "Task renamed to: "+name)
+					m.mu.Unlock()
+					m.emit()
+				}, func(progress string) {
+					m.mu.Lock()
+					t.Progress = progress
+					m.appendLog(t, progress)
+					m.mu.Unlock()
+					m.emit()
+				})
 
-			m.mu.Lock()
-			task.cancel = nil // clean up
-			
-			if task.Status == StatusCancelled {
-				// It was cancelled while running
-				task.Progress = "Cancelled"
-				m.appendLog(task, "Task was cancelled by user")
-			} else if err != nil {
-				task.Status = StatusFailed
-				task.Error = err.Error()
-				task.Progress = "Failed"
-				m.appendLog(task, "Task failed: "+err.Error())
-			} else {
-				task.Status = StatusCompleted
-				task.Progress = "Done"
-				m.appendLog(task, "Task completed successfully")
+				m.mu.Lock()
+				t.cancel = nil
+				
+				if t.Status == StatusCancelled {
+					t.Progress = "Cancelled"
+					m.appendLog(t, "Task was cancelled by user")
+				} else if err != nil {
+					t.Status = StatusFailed
+					t.Error = err.Error()
+					t.Progress = "Failed"
+					m.appendLog(t, "Task failed: "+err.Error())
+				} else {
+					t.Status = StatusCompleted
+					t.Progress = "Done"
+					m.appendLog(t, "Task completed successfully")
+				}
+				m.mu.Unlock()
+				
+				m.emit()
+				if m.ctx != nil {
+					runtime.EventsEmit(m.ctx, "queue-task-finished")
+				}
 			}
-			m.mu.Unlock()
-			
-			// Always emit on completion/failure
-			m.emit()
-			// We can also emit a special global event for UI refreshes
-			if m.ctx != nil {
-				runtime.EventsEmit(m.ctx, "queue-task-finished")
+
+			if task.Type == TypeDownload {
+				// Wait for a token
+				sem <- struct{}{}
+				wg.Add(1)
+				go func(t *Task, ctx context.Context, c context.CancelFunc, s chan struct{}) {
+					defer wg.Done()
+					defer func() { <-s }()
+					runTask(t, ctx, c)
+				}(task, taskCtx, cancel, sem)
+			} else {
+				// Run non-download tasks sequentially, blocking the queue
+				runTask(task, taskCtx, cancel)
 			}
 		}
 	}

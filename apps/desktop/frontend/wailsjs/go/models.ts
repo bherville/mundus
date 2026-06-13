@@ -347,6 +347,9 @@ export namespace store {
 	    auto_check_updates: boolean;
 	    last_update_check: string;
 	    theme: string;
+	    queue_concurrent_downloads: number;
+	    queue_concurrent_update_checks: number;
+	    queue_update_check_delay_ms: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -368,6 +371,9 @@ export namespace store {
 	        this.auto_check_updates = source["auto_check_updates"];
 	        this.last_update_check = source["last_update_check"];
 	        this.theme = source["theme"];
+	        this.queue_concurrent_downloads = source["queue_concurrent_downloads"];
+	        this.queue_concurrent_update_checks = source["queue_concurrent_update_checks"];
+	        this.queue_update_check_delay_ms = source["queue_update_check_delay_ms"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
