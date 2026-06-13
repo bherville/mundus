@@ -77,6 +77,66 @@ func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	return m.storer.ListInstalled()
 }
 
+// GetDependencyGraph returns a dependency tree containing node relationships and orphaned libraries.
+func (m *AddonManager) GetDependencyGraph() (domain.DependencyGraph, error) {
+	installed, err := m.storer.ListInstalled()
+	if err != nil {
+		return domain.DependencyGraph{}, err
+	}
+
+	graph := domain.DependencyGraph{
+		Nodes:   make(map[string]domain.DependencyNode),
+		Orphans: make([]domain.Addon, 0),
+	}
+
+	// Initialize nodes mapped by folder name
+	for _, addon := range installed {
+		folderName := filepath.Base(addon.InstalledPath)
+		graph.Nodes[folderName] = domain.DependencyNode{
+			Addon:          addon,
+			DependentDirs:  []string{},
+			DependencyDirs: addon.Metadata.Dependencies,
+		}
+	}
+
+	// Calculate dependents
+	for folderName, node := range graph.Nodes {
+		for _, dep := range node.DependencyDirs {
+			if depNode, ok := graph.Nodes[dep]; ok {
+				depNode.DependentDirs = append(depNode.DependentDirs, folderName)
+				graph.Nodes[dep] = depNode
+			}
+		}
+	}
+
+	// Identify orphans
+	for folderName, node := range graph.Nodes {
+		isLibFolder := false
+		if len(folderName) >= 3 {
+			// Case-insensitive check for "lib" prefix
+			if folderName[:3] == "Lib" || folderName[:3] == "lib" || folderName[:3] == "LIB" {
+				isLibFolder = true
+			}
+		}
+		
+		// Some addons might just specify "library" in Category
+		isLibCategory := false
+		if node.Addon.Metadata.Category != "" {
+			// Simple check, or could use strings.Contains
+			cat := node.Addon.Metadata.Category
+			if cat == "Library" || cat == "library" || cat == "Libraries" {
+				isLibCategory = true
+			}
+		}
+
+		if (isLibFolder || isLibCategory) && len(node.DependentDirs) == 0 {
+			graph.Orphans = append(graph.Orphans, node.Addon)
+		}
+	}
+
+	return graph, nil
+}
+
 // CheckUpdates returns metadata for any installed addons with newer versions available.
 func (m *AddonManager) CheckUpdates() ([]domain.AddonMetadata, error) {
 	installed, err := m.storer.ListInstalled()

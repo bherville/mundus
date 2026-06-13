@@ -840,6 +840,21 @@ func (a *App) RemoveAddon(id string, removeSavedVars bool) error {
 	return a.addonm.Remove(id, removeSavedVars)
 }
 
+// RemoveAddons uninstalls multiple addons by ID or FolderName.
+func (a *App) RemoveAddons(ids []string, removeSavedVars bool) error {
+	for _, id := range ids {
+		if err := a.addonm.Remove(id, removeSavedVars); err != nil {
+			return fmt.Errorf("failed to remove %s: %w", id, err)
+		}
+	}
+	return nil
+}
+
+// GetDependencyGraph returns the dependency tree and orphaned libraries.
+func (a *App) GetDependencyGraph() (domain.DependencyGraph, error) {
+	return a.addonm.GetDependencyGraph()
+}
+
 // ReinstallAddon uninstalls then reinstalls an addon by ID.
 func (a *App) ReinstallAddon(id string, removeSavedVars bool) error {
 	err := a.addonm.Remove(id, removeSavedVars)
