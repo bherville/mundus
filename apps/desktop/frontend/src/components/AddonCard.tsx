@@ -24,6 +24,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
   const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [removeVars, setRemoveVars] = useState(false);
+  const [showDeps, setShowDeps] = useState(false);
 
   const cardStyle = status === 'Conflict' 
     ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
@@ -60,6 +61,50 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
           <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={addon.description}>
             {addon.description || 'No description available.'}
           </p>
+
+          {/* Dependency Visualization */}
+          {(() => {
+            const graph = useAddonStore((state) => state.dependencyGraph);
+            if (!graph || !graph.nodes) return null;
+            const node = graph.nodes[folderName];
+            if (!node) return null;
+
+            const dependsOn = node.dependency_dirs || [];
+            const requiredBy = node.dependent_dirs || [];
+            if (dependsOn.length === 0 && requiredBy.length === 0) return null;
+
+            return (
+              <div className="mt-4">
+                <button 
+                  onClick={() => setShowDeps(!showDeps)}
+                  className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
+                >
+                  {showDeps ? 'Hide Dependencies' : 'Show Dependencies'}
+                </button>
+                
+                {showDeps && (
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-eso-charcoal/20 p-3 rounded-lg border border-eso-charcoal/50">
+                    {dependsOn.length > 0 && (
+                      <div>
+                        <span className="font-semibold text-eso-light block mb-1">Depends On:</span>
+                        <ul className="list-disc list-inside text-eso-stone space-y-0.5">
+                          {dependsOn.map(dep => <li key={dep}>{dep}</li>)}
+                        </ul>
+                      </div>
+                    )}
+                    {requiredBy.length > 0 && (
+                      <div>
+                        <span className="font-semibold text-eso-light block mb-1">Required By:</span>
+                        <ul className="list-disc list-inside text-eso-stone space-y-0.5">
+                          {requiredBy.map(req => <li key={req}>{req}</li>)}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         <div className="flex flex-col gap-2 shrink-0 w-full sm:w-[150px]">

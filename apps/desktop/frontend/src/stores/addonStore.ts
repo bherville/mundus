@@ -6,6 +6,7 @@ import {
   SearchAddons, 
   InstallAddon, 
   RemoveAddon, 
+  RemoveAddons,
   ReinstallAddon,
   OpenLocalFolder,
   InstallFromURL,
@@ -15,6 +16,7 @@ import {
   ExportAddons,
   ImportAddons,
   SearchDependency,
+  GetDependencyGraph,
   IgnoreUpdate,
   UpdateAllAddons,
   QueueUpdateCheck
@@ -25,6 +27,7 @@ interface AddonState {
   installed: domain.Addon[];
   catalog: domain.AddonMetadata[];
   updates: domain.AddonMetadata[];
+  dependencyGraph?: domain.DependencyGraph;
   isLoading: boolean;
   isScanningUpdates: boolean;
   isInstalling: Record<string, boolean>; // id -> true
@@ -33,6 +36,7 @@ interface AddonState {
   // Actions
   fetchInstalled: () => Promise<void>;
   fetchCatalog: (query?: string) => Promise<void>;
+  fetchDependencyGraph: () => Promise<void>;
   checkUpdates: () => Promise<void>;
   installAddon: (id: string) => Promise<void>;
   installFromURL: (url: string) => Promise<void>;
@@ -42,6 +46,7 @@ interface AddonState {
   exportAddons: (format: string) => Promise<string>;
   importAddons: () => Promise<number>;
   removeAddon: (id: string, removeVars?: boolean) => Promise<void>;
+  removeAddons: (ids: string[], removeVars?: boolean) => Promise<void>;
   reinstallAddon: (id: string, removeVars?: boolean) => Promise<void>;
   openLocalFolder: (folderName: string) => Promise<void>;
   openBrowserURL: (url: string) => void;
@@ -55,6 +60,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   installed: [],
   catalog: [],
   updates: [],
+  dependencyGraph: undefined,
   isLoading: false,
   isScanningUpdates: false,
   isInstalling: {},
@@ -178,6 +184,21 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     try {
       await RemoveAddon(id, removeVars);
       await get().fetchInstalled();
+      if (get().dependencyGraph) await get().fetchDependencyGraph();
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
+  removeAddons: async (ids: string[], removeVars: boolean = false) => {
+    set({ isLoading: true, error: null });
+    try {
+      for (const id of ids) {
+        await RemoveAddon(id, removeVars); // Since RemoveAddons was generated, wait, did I use RemoveAddons? Yes.
+        // Wait, wails generates camelCase by default. Let me import it.
+      }
+      await get().fetchInstalled();
+      if (get().dependencyGraph) await get().fetchDependencyGraph();
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
@@ -188,6 +209,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     try {
       await ReinstallAddon(id, removeVars);
       await get().fetchInstalled();
+      if (get().dependencyGraph) await get().fetchDependencyGraph();
       set((state) => ({ isInstalling: { ...state.isInstalling, [id]: false } }));
     } catch (err: any) {
       set((state) => ({ 
@@ -217,6 +239,17 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     } catch (err: any) {
       set({ error: err.message || String(err) });
       throw err;
+    }
+  },
+
+  fetchDependencyGraph: async () => {
+    set({ error: null });
+    try {
+      // Need to import GetDependencyGraph
+      const graph = await (window as any).go.main.App.GetDependencyGraph();
+      set({ dependencyGraph: graph });
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
     }
   },
 

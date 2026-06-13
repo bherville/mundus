@@ -10,7 +10,7 @@ import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates } = useAddonStore();
   const [conflictAddon, setConflictAddon] = React.useState<any>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
@@ -19,7 +19,8 @@ export function InstalledView() {
 
   useEffect(() => {
     fetchInstalled();
-  }, [fetchInstalled]);
+    fetchDependencyGraph();
+  }, [fetchInstalled, fetchDependencyGraph]);
 
   const { categories, authors } = React.useMemo(() => {
     const cats = new Set<string>();

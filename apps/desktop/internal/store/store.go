@@ -209,8 +209,23 @@ func (s *LocalStore) Install(metadata domain.AddonMetadata, archiveBytes []byte)
 
 // Remove uninstalls an addon by deleting its directory.
 func (s *LocalStore) Remove(id string) error {
-	addonDir := filepath.Join(s.addonPath, id)
-	return os.RemoveAll(addonDir)
+	installed, err := s.ListInstalled()
+	if err != nil {
+		return err
+	}
+
+	for _, addon := range installed {
+		// Match by ESOUI ID
+		if addon.Metadata.ID != "" && addon.Metadata.ID == id {
+			return os.RemoveAll(addon.InstalledPath)
+		}
+		// Fallback: match by folder name
+		if filepath.Base(addon.InstalledPath) == id {
+			return os.RemoveAll(addon.InstalledPath)
+		}
+	}
+
+	return fmt.Errorf("addon not found with id or folder name: %s", id)
 }
 
 // UpdateAddonMetadata saves the modified metadata to mundus.json.
