@@ -114,9 +114,11 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 			if err := json.Unmarshal(data, &metadata); err == nil {
 				// Always use the actual installed version from the manifest, 
 				// as mundus.json might have the remote version from the time of linking
-				manifestPath := filepath.Join(addonPath, entry.Name()+".txt")
-				if manifest, err := ParseManifest(manifestPath); err == nil && manifest.Version != "" {
-					metadata.Version = manifest.Version
+				manifestPath := findManifestPath(addonPath, entry.Name())
+				if manifestPath != "" {
+					if manifest, err := ParseManifest(manifestPath); err == nil && manifest.Version != "" {
+						metadata.Version = manifest.Version
+					}
 				}
 
 				status := domain.StatusInstalled
@@ -134,7 +136,10 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		}
 
 		// Fallback: unmanaged addon (no mundus.json)
-		manifestPath := filepath.Join(addonPath, entry.Name()+".txt")
+		manifestPath := findManifestPath(addonPath, entry.Name())
+		if manifestPath == "" {
+			continue
+		}
 		if manifest, err := ParseManifest(manifestPath); err == nil {
 			title := manifest.Title
 			if title == "" {
@@ -239,6 +244,33 @@ func (s *LocalStore) UpdateAddonMetadata(addon domain.Addon) error {
 }
 
 
+
+// findManifestPath attempts to locate the manifest file robustly, handling case sensitivity and .addon extensions.
+func findManifestPath(addonPath, entryName string) string {
+	exact := filepath.Join(addonPath, entryName+".txt")
+	if _, err := os.Stat(exact); err == nil {
+		return exact
+	}
+	
+	addonExt := filepath.Join(addonPath, entryName+".addon")
+	if _, err := os.Stat(addonExt); err == nil {
+		return addonExt
+	}
+	
+	entries, err := os.ReadDir(addonPath)
+	if err == nil {
+		for _, f := range entries {
+			if !f.IsDir() {
+				lname := strings.ToLower(f.Name())
+				if strings.HasSuffix(lname, ".txt") || strings.HasSuffix(lname, ".addon") {
+					return filepath.Join(addonPath, f.Name())
+				}
+			}
+		}
+	}
+	
+	return ""
+}
 
 // extractZip is a helper to extract zip archives to a target directory.
 // It includes ZipSlip path traversal protection.
