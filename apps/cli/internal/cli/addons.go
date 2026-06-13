@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"regexp"
+	"time"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -142,8 +143,34 @@ var updateCmd = &cobra.Command{
 			return
 		}
 
-		fmt.Println("Checking for updates...")
+		var spinBar *progressbar.ProgressBar
+		var done chan bool
+		if updateProgressBar {
+			spinBar = progressbar.DefaultBytes(-1, "Checking for updates")
+			done = make(chan bool)
+			go func() {
+				for {
+					select {
+					case <-done:
+						return
+					case <-time.After(50 * time.Millisecond):
+						spinBar.Add(1)
+					}
+				}
+			}()
+		} else {
+			fmt.Println("Checking for updates...")
+		}
+
 		updates, err := ctx.AddonManager.CheckUpdates()
+		
+		if updateProgressBar {
+			done <- true
+			spinBar.Clear()
+			spinBar.Close()
+			fmt.Println()
+		}
+
 		if err != nil {
 			PrintError(err)
 			return
