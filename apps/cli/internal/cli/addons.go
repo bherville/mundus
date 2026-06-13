@@ -35,6 +35,38 @@ func init() {
 	updateCmd.Flags().BoolVarP(&updateProgressBar, "progress-bar", "p", true, "Show progress bar during updates")
 	updateCmd.Flags().IntVarP(&updateConcurrency, "concurrency", "c", 3, "Number of concurrent addon installations")
 	rootCmd.AddCommand(updateCmd)
+	autolinkCmd.Flags().IntVarP(&autolinkConcurrency, "concurrency", "c", 3, "Number of concurrent addon queries")
+	rootCmd.AddCommand(autolinkCmd)
+}
+
+var autolinkConcurrency int
+
+var autolinkCmd = &cobra.Command{
+	Use:   "autolink",
+	Short: "Auto-link unmanaged addons to ESOUI",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		fmt.Println("Starting Auto-Link process...")
+		resolved, err := ctx.AddonManager.AutoLinkUnmanaged(cmd.Context(), autolinkConcurrency, 1000, func(progress string) {
+			fmt.Println(progress)
+		})
+
+		if err != nil && err.Error() != "cancelled" {
+			PrintError(err)
+			return
+		}
+
+		if resolved > 0 {
+			fmt.Printf("Successfully linked %d addons.\n", resolved)
+		} else {
+			fmt.Println("No unmanaged addons found or matched.")
+		}
+	},
 }
 
 var listCmd = &cobra.Command{

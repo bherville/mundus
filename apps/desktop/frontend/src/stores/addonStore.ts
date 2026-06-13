@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { domain, main } from '../../wailsjs/go/models';
+import { domain, manager } from '../../wailsjs/go/models';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import { 
   ListInstalledAddons, 
@@ -50,7 +50,7 @@ interface AddonState {
   reinstallAddon: (id: string, removeVars?: boolean) => Promise<void>;
   openLocalFolder: (folderName: string) => Promise<void>;
   openBrowserURL: (url: string) => void;
-  searchDependency: (depName: string) => Promise<main.DependencyResolution>;
+  searchDependency: (depName: string) => Promise<manager.DependencyResolution>;
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   initAddonListener: () => void;

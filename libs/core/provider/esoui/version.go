@@ -1,7 +1,6 @@
 package esoui
 
 import (
-	"fmt"
 	"strings"
 
 	"golang.org/x/mod/semver"
@@ -62,12 +61,36 @@ func IsNewerVersion(remote, installed string) bool {
 	return compareNumericParts(remote, installed) > 0
 }
 
-// compareNumericParts compares two strings as dot-separated numbers.
+// getNumericParts extracts all numeric sequences from a string.
+// This properly handles non-standard separators like spaces, 'r', or hyphens.
+func getNumericParts(v string) []int {
+	var parts []int
+	var current int
+	var hasNum bool
+	for _, c := range v {
+		if c >= '0' && c <= '9' {
+			current = current*10 + int(c-'0')
+			hasNum = true
+		} else {
+			if hasNum {
+				parts = append(parts, current)
+				current = 0
+				hasNum = false
+			}
+		}
+	}
+	if hasNum {
+		parts = append(parts, current)
+	}
+	return parts
+}
+
+// compareNumericParts compares two strings as numeric sequences.
 // Returns 1 if v1 > v2, -1 if v1 < v2, and 0 if all numeric parts
 // are equal (regardless of string representation differences).
 func compareNumericParts(v1, v2 string) int {
-	p1 := strings.Split(v1, ".")
-	p2 := strings.Split(v2, ".")
+	p1 := getNumericParts(v1)
+	p2 := getNumericParts(v2)
 
 	maxLen := len(p1)
 	if len(p2) > maxLen {
@@ -77,10 +100,10 @@ func compareNumericParts(v1, v2 string) int {
 	for i := 0; i < maxLen; i++ {
 		var n1, n2 int
 		if i < len(p1) {
-			fmt.Sscanf(p1[i], "%d", &n1)
+			n1 = p1[i]
 		}
 		if i < len(p2) {
-			fmt.Sscanf(p2[i], "%d", &n2)
+			n2 = p2[i]
 		}
 		if n1 < n2 {
 			return -1

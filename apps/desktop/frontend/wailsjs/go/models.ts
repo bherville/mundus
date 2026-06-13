@@ -233,7 +233,7 @@ export namespace esoui {
 
 }
 
-export namespace main {
+export namespace manager {
 	
 	export class DependencyResolution {
 	    results: esoui.APIAddon[];
@@ -349,6 +349,7 @@ export namespace store {
 	    theme: string;
 	    queue_concurrent_downloads: number;
 	    queue_concurrent_update_checks: number;
+	    queue_concurrent_auto_links: number;
 	    queue_update_check_delay_ms: number;
 	
 	    static createFrom(source: any = {}) {
@@ -373,6 +374,7 @@ export namespace store {
 	        this.theme = source["theme"];
 	        this.queue_concurrent_downloads = source["queue_concurrent_downloads"];
 	        this.queue_concurrent_update_checks = source["queue_concurrent_update_checks"];
+	        this.queue_concurrent_auto_links = source["queue_concurrent_auto_links"];
 	        this.queue_update_check_delay_ms = source["queue_update_check_delay_ms"];
 	    }
 	
