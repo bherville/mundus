@@ -38,6 +38,10 @@ export function GetBackups() {
   return window['go']['main']['App']['GetBackups']();
 }
 
+export function GetDependencyGraph() {
+  return window['go']['main']['App']['GetDependencyGraph']();
+}
+
 export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
@@ -108,6 +112,10 @@ export function RelinkAllAddons() {
 
 export function RemoveAddon(arg1, arg2) {
   return window['go']['main']['App']['RemoveAddon'](arg1, arg2);
+}
+
+export function RemoveAddons(arg1, arg2) {
+  return window['go']['main']['App']['RemoveAddons'](arg1, arg2);
 }
 
 export function ResolveConflict(arg1, arg2) {

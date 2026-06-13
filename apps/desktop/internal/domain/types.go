@@ -37,6 +37,19 @@ type Addon struct {
 	InstalledPath string        `json:"installed_path"`
 }
 
+// DependencyNode represents a single addon and its dependency relationships.
+type DependencyNode struct {
+	Addon         Addon    `json:"addon"`
+	DependentDirs []string `json:"dependent_dirs"`  // Folders of addons that depend on this one
+	DependencyDirs []string `json:"dependency_dirs"` // Folders this addon depends on
+}
+
+// DependencyGraph represents the entire dependency tree and any orphaned libraries.
+type DependencyGraph struct {
+	Nodes   map[string]DependencyNode `json:"nodes"`   // Map of Addon Folder Name -> DependencyNode
+	Orphans []Addon                   `json:"orphans"` // List of identified orphaned libraries
+}
+
 var esoColorRegex = regexp.MustCompile(`(?i)\|c[0-9a-f]{6}|\|r`)
 
 // CleanString removes ESO color codes from text, keeping only the raw readable characters.
