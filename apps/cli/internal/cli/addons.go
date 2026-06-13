@@ -4,16 +4,21 @@ import (
 	"fmt"
 	"regexp"
 
+	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
 )
 
-var updateDryRun bool
+var (
+	updateDryRun      bool
+	updateProgressBar bool
+)
 
 func init() {
 	rootCmd.AddCommand(listCmd)
 	rootCmd.AddCommand(searchCmd)
 	rootCmd.AddCommand(installCmd)
 	updateCmd.Flags().BoolVarP(&updateDryRun, "dry-run", "d", false, "List addons needing an update without installing them")
+	updateCmd.Flags().BoolVarP(&updateProgressBar, "progress-bar", "p", true, "Show progress bar during updates")
 	rootCmd.AddCommand(updateCmd)
 }
 
@@ -168,16 +173,35 @@ var updateCmd = &cobra.Command{
 		}
 
 		fmt.Printf("Found %d updates. Installing...\n", len(updates))
+		
+		var bar *progressbar.ProgressBar
+		if updateProgressBar {
+			bar = progressbar.Default(int64(len(updates)), "Updating addons")
+		}
+
 		for _, u := range updates {
-			fmt.Printf("Updating %s to v%s...\n", u.Name, u.Version)
+			if !updateProgressBar {
+				fmt.Printf("Updating %s to v%s...\n", u.Name, u.Version)
+			}
+			
 			_, err := ctx.AddonManager.Install(u.ID)
-			if err != nil {
-				fmt.Printf("Failed to update %s: %v\n", u.Name, err)
+			
+			if updateProgressBar {
+				bar.Add(1)
 			} else {
-				fmt.Printf("Successfully updated %s.\n", u.Name)
+				if err != nil {
+					fmt.Printf("Failed to update %s: %v\n", u.Name, err)
+				} else {
+					fmt.Printf("Successfully updated %s.\n", u.Name)
+				}
 			}
 		}
-		fmt.Println("Update process complete.")
+		
+		if !updateProgressBar {
+			fmt.Println("Update process complete.")
+		} else {
+			fmt.Println() // Add a newline after the progress bar finishes
+		}
 	},
 }
 
