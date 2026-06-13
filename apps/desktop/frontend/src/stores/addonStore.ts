@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { domain, main } from '../../wailsjs/go/models';
+import { domain, manager } from '../../wailsjs/go/models';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import { 
   ListInstalledAddons, 
@@ -50,7 +50,7 @@ interface AddonState {
   reinstallAddon: (id: string, removeVars?: boolean) => Promise<void>;
   openLocalFolder: (folderName: string) => Promise<void>;
   openBrowserURL: (url: string) => void;
-  searchDependency: (depName: string) => Promise<main.DependencyResolution>;
+  searchDependency: (depName: string) => Promise<manager.DependencyResolution>;
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   initAddonListener: () => void;
@@ -281,6 +281,20 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   initAddonListener: () => {
+    EventsOn('addon-state-changed', (updatedAddon: domain.Addon) => {
+      set((state) => {
+        if (updatedAddon.status === 'Uninstalled') {
+          return { installed: state.installed.filter(a => a.installed_path !== updatedAddon.installed_path && a.metadata.id !== updatedAddon.metadata.id) };
+        }
+        
+        const exists = state.installed.find(a => a.installed_path === updatedAddon.installed_path);
+        if (exists) {
+          return { installed: state.installed.map(a => a.installed_path === updatedAddon.installed_path ? updatedAddon : a) };
+        } else {
+          return { installed: [...state.installed, updatedAddon] };
+        }
+      });
+    });
     EventsOn('queue-task-finished', () => {
       get().fetchInstalled();
     });

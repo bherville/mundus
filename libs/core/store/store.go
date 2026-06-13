@@ -112,14 +112,10 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		if err == nil {
 			var metadata domain.AddonMetadata
 			if err := json.Unmarshal(data, &metadata); err == nil {
-				// Always use the actual installed version from the manifest, 
-				// as mundus.json might have the remote version from the time of linking
-				manifestPath := findManifestPath(addonPath, entry.Name())
-				if manifestPath != "" {
-					if manifest, err := ParseManifest(manifestPath); err == nil && manifest.Version != "" {
-						metadata.Version = manifest.Version
-					}
-				}
+				// We no longer override metadata.Version with manifest.Version here.
+				// For managed addons, mundus.json stores the canonical ESOUI version
+				// from the time of installation, which correctly aligns with the remote
+				// version for update detection (unlike the manifest version which may vary).
 
 				status := domain.StatusInstalled
 				if metadata.HasConflict {

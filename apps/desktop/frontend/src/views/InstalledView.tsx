@@ -95,15 +95,23 @@ export function InstalledView() {
       const nameA = (a.metadata?.name || '').toLowerCase();
       const nameB = (b.metadata?.name || '').toLowerCase();
       
+      let cmp = 0;
       if (sortOption === 'title-desc') {
-        return nameB.localeCompare(nameA);
-      }
-      if (sortOption === 'author-asc') {
+        cmp = nameB.localeCompare(nameA);
+      } else if (sortOption === 'author-asc') {
         const authA = a.metadata?.author || '';
         const authB = b.metadata?.author || '';
-        return authA.localeCompare(authB) || nameA.localeCompare(nameB);
+        cmp = authA.localeCompare(authB) || nameA.localeCompare(nameB);
+      } else {
+        cmp = nameA.localeCompare(nameB);
       }
-      return nameA.localeCompare(nameB);
+
+      if (cmp === 0) {
+        const folderA = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+        const folderB = b.installed_path ? b.installed_path.split(/[\\/]/).pop() || '' : '';
+        return folderA.localeCompare(folderB);
+      }
+      return cmp;
     });
 
     return result;
@@ -339,7 +347,7 @@ export function InstalledView() {
           }
 
           return (
-            <div key={addon.metadata.id || folderName} className="flex flex-col gap-2">
+            <div key={`${addon.metadata.id || ''}-${folderName}`} className="flex flex-col gap-2">
               <AddonCard
                 addon={updateMetadata ? { ...addon.metadata, version: `${addon.metadata.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addon.metadata}
                 status={displayStatus}

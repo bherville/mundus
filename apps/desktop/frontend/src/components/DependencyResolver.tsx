@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAddonStore } from '../stores/addonStore';
-import { main } from '../../wailsjs/go/models';
+import { manager } from '../../wailsjs/go/models';
 
 interface DependencyResolverProps {
   depName: string;
@@ -9,7 +9,7 @@ interface DependencyResolverProps {
 export function DependencyResolver({ depName }: DependencyResolverProps) {
   const { searchDependency, installAddon } = useAddonStore();
   const [resolving, setResolving] = useState(false);
-  const [resolution, setResolution] = useState<main.DependencyResolution | null>(null);
+  const [resolution, setResolution] = useState<manager.DependencyResolution | null>(null);
   const [selectedId, setSelectedId] = useState<string>('');
 
   const handleResolve = async () => {

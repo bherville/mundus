@@ -65,6 +65,21 @@ export function AdvancedSettings() {
 
             <div className="flex justify-between items-center">
               <label className="text-sm text-eso-stone">
+                <strong>Concurrent Auto-Links</strong><br/>
+                Max addons matched simultaneously.
+              </label>
+              <input 
+                type="number" 
+                min={1} 
+                max={10} 
+                className="w-24 px-3 py-1.5 bg-eso-charcoal/30 border border-eso-charcoal rounded text-eso-light focus:outline-none focus:border-eso-gold"
+                value={config.queue_concurrent_auto_links || 3}
+                onChange={(e) => useSettingsStore.getState().updateConfig({ queue_concurrent_auto_links: parseInt(e.target.value) || 3 })}
+              />
+            </div>
+
+            <div className="flex justify-between items-center">
+              <label className="text-sm text-eso-stone">
                 <strong>Update Check Delay (ms)</strong><br/>
                 Delay between spawning new update checks.
               </label>
