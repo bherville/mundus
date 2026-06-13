@@ -1,5 +1,5 @@
 ---
-"mundus": patch
+"mundus": minor
 ---
 
 ### Architectural Overhaul: Go Workspace Monorepo & CLI Extraction
@@ -21,3 +21,13 @@ This release introduces a major architectural restructuring of the backend, tran
 3. **CI/CD Pipeline & Nx Enhancements**
    - Updated GitHub Action workflows (`pr.yml` and `release.yml`) to cleanly cross-compile both the Wails UI and the CLI binaries simultaneously using dynamic matrix strategies.
    - Wired up Nx `project.json` configurations (`windows-amd64`, `linux-amd64`, `linux-arm64`) across `apps/desktop` and `apps/cli` to support seamless, unified build execution and checksum generation across both applications.
+   - Transitioned CI runner commands from `npx` to `pnpm` to eliminate internal `.npmrc` configuration warnings during builds.
+
+### UI & UX Standardizations
+1. **`AddonUrlInput` Standardization**
+   - Introduced a highly reusable, centralized React component (`AddonUrlInput.tsx`) to handle ESOUI URL parsing states.
+   - Completely refactored the UI to deploy this component across all applicable interfaces: `DownloadsView`, `UnmanagedResolver`, and `ResolveConflictModal`.
+   - The `Resolve Match` modal now provides users with a direct fallback mechanism to manually paste an Addon URL or ID if auto-resolution fails or no potential matches are found.
+
+### Bug Fixes
+- **Needs Attention False Positives:** Resolved a persistent backend versioning issue where addons containing non-SemVer compliant version formats (e.g., 4-part versions like `2.0.1.9` found in `Shissu's LUA Memory`) were falling back to a fragile string-equality check. Replaced the logic with a robust, dynamically-sized numerical string parser and integrated preemptive whitespace trimming, successfully preventing these addons from being indefinitely flagged as "Needs Attention" or conflicting.

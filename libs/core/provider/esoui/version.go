@@ -1,6 +1,7 @@
 package esoui
 
 import (
+	"fmt"
 	"strings"
 	"golang.org/x/mod/semver"
 )
@@ -8,6 +9,9 @@ import (
 // IsNewerVersion compares two version strings.
 // ESO addons don't strictly adhere to semver, so we try to normalize them first.
 func IsNewerVersion(remote, installed string) bool {
+	remote = strings.TrimSpace(remote)
+	installed = strings.TrimSpace(installed)
+
 	// Fast path for exact matches
 	if remote == installed {
 		return false
@@ -21,9 +25,42 @@ func IsNewerVersion(remote, installed string) bool {
 		return semver.Compare(vRemote, vInstalled) > 0
 	}
 
-	// Fallback to simple string inequality if not valid semver.
-	// If they differ and we can't semver compare them, we assume remote is an update.
-	return remote != installed
+	// Fallback for 4-part versions (e.g. 2.0.1.9) or other non-semver numbers
+	return compareNumericFallback(remote, installed) > 0
+}
+
+// compareNumericFallback compares two strings as dot-separated numbers.
+// Returns 1 if v1 > v2, -1 if v1 < v2, and 0 if equal.
+func compareNumericFallback(v1, v2 string) int {
+	p1 := strings.Split(v1, ".")
+	p2 := strings.Split(v2, ".")
+	
+	maxLen := len(p1)
+	if len(p2) > maxLen {
+		maxLen = len(p2)
+	}
+	
+	for i := 0; i < maxLen; i++ {
+		var n1, n2 int
+		if i < len(p1) {
+			fmt.Sscanf(p1[i], "%d", &n1)
+		}
+		if i < len(p2) {
+			fmt.Sscanf(p2[i], "%d", &n2)
+		}
+		if n1 < n2 {
+			return -1
+		} else if n1 > n2 {
+			return 1
+		}
+	}
+	
+	// If numeric values are identical but string representations differ (e.g., "1.0a" vs "1.0b")
+	// we fallback to basic string comparison, but prioritize the remote string if they aren't identical.
+	if v1 != v2 {
+		return 1 // Assume remote is newer if we can't mathematically prove otherwise but they differ
+	}
+	return 0
 }
 
 // normalizeVersion attempts to convert an ESO addon version to valid semver

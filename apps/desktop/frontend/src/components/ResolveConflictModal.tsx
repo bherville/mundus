@@ -2,6 +2,7 @@ import React from 'react';
 import { domain } from '../../wailsjs/go/models';
 import { X, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { useAddonStore } from '../stores/addonStore';
+import { AddonUrlInput } from './AddonUrlInput';
 
 interface ResolveConflictModalProps {
   isOpen: boolean;
@@ -21,6 +22,18 @@ export function ResolveConflictModal({ isOpen, onClose, addon }: ResolveConflict
     setIsLinking(conflict.id);
     try {
       await linkUnmanagedAddon(folderName, conflict.id);
+      onClose();
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setIsLinking(null);
+    }
+  };
+
+  const handleManualLink = async (url: string) => {
+    setIsLinking("manual");
+    try {
+      await linkUnmanagedAddon(folderName, url);
       onClose();
     } catch (err) {
       console.error(err);
@@ -92,6 +105,17 @@ export function ResolveConflictModal({ isOpen, onClose, addon }: ResolveConflict
               No potential matches provided.
             </div>
           )}
+
+          <div className="mt-4 pt-4 border-t border-eso-charcoal">
+            <label className="block text-sm font-medium text-eso-light mb-2">
+              Or manually link via ESOUI URL or ID
+            </label>
+            <AddonUrlInput
+              onSubmit={handleManualLink}
+              isProcessing={isLinking !== null}
+              buttonText="Link Manually"
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { useAddonStore } from '../stores/addonStore';
 import { main } from '../../wailsjs/go/models';
 
 import { Link2 } from 'lucide-react';
+import { AddonUrlInput } from './AddonUrlInput';
 
 interface UnmanagedResolverProps {
   addonName: string;
@@ -130,27 +131,14 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
 
                   <div className="flex flex-col gap-2">
                     <label className="text-sm text-eso-light">Paste URL or ID</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        id={`link-url-${folderName}`}
-                        placeholder="https://www.esoui.com/..."
-                        className="flex-1 bg-eso-charcoal border border-eso-charcoal-light text-eso-light rounded-lg px-3 py-2 focus:outline-none focus:border-eso-gold min-w-0"
-                      />
-                      <button
-                        onClick={() => {
-                          const input = document.getElementById(`link-url-${folderName}`) as HTMLInputElement;
-                          if (input && input.value && onLink) {
-                            onLink(input.value);
-                            setExpanded(false);
-                          }
-                        }}
-                        className="px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 disabled:opacity-50 shrink-0"
-                        disabled={isInstalling}
-                      >
-                        Link
-                      </button>
-                    </div>
+                    <AddonUrlInput
+                      onSubmit={(url) => {
+                        onLink(url);
+                        setExpanded(false);
+                      }}
+                      isProcessing={isInstalling}
+                      buttonText="Link"
+                    />
                   </div>
 
                   <div className="flex justify-end mt-2">

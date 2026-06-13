@@ -130,8 +130,8 @@ jobs:
 
       - name: Build Application
         run: |
-          npx nx run desktop:build -c ${{ matrix.name_suffix }}
-          npx nx run cli:build -c ${{ matrix.name_suffix }}
+          pnpm nx run desktop:build -c ${{ matrix.name_suffix }}
+          pnpm nx run cli:build -c ${{ matrix.name_suffix }}
 
       - name: Rename and Checksum
         run: |
