@@ -1,5 +1,11 @@
 # mundus
 
+## 0.1.3
+
+### Patch Changes
+
+- 04e991e: Added search, filter, and sort capabilities to the My Addons screen, including Author filters and an optimized Auto-Linker fuzzy matching algorithm.
+
 ## 0.1.2
 
 ### Patch Changes
