@@ -8,10 +8,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
+var updateDryRun bool
+
 func init() {
 	rootCmd.AddCommand(listCmd)
 	rootCmd.AddCommand(searchCmd)
 	rootCmd.AddCommand(installCmd)
+	updateCmd.Flags().BoolVarP(&updateDryRun, "dry-run", "d", false, "List addons needing an update without installing them")
 	rootCmd.AddCommand(updateCmd)
 }
 
@@ -142,6 +145,19 @@ var updateCmd = &cobra.Command{
 
 		if len(updates) == 0 {
 			fmt.Println("All addons are up to date.")
+			return
+		}
+
+		if updateDryRun {
+			err = Print(updates, func(w *tabwriter.Writer) {
+				fmt.Fprintln(w, "NAME\tAVAILABLE VERSION\tID")
+				for _, u := range updates {
+					fmt.Fprintf(w, "%s\t%s\t%s\n", u.Name, u.Version, u.ID)
+				}
+			})
+			if err != nil {
+				PrintError(err)
+			}
 			return
 		}
 
