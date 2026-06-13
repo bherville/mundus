@@ -5,7 +5,7 @@ import {domain} from '../models';
 import {store} from '../models';
 import {esoui} from '../models';
 import {profile} from '../models';
-import {main} from '../models';
+import {manager} from '../models';
 
 export function ApplyProfile(arg1:string):Promise<void>;
 
@@ -75,7 +75,7 @@ export function SaveSettings(arg1:store.Config):Promise<void>;
 
 export function SearchAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
 
-export function SearchDependency(arg1:string):Promise<main.DependencyResolution>;
+export function SearchDependency(arg1:string):Promise<manager.DependencyResolution>;
 
 export function SelectAddonDir():Promise<string>;
 

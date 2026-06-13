@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useAddonStore } from '../stores/addonStore';
-import { main } from '../../wailsjs/go/models';
+import { manager } from '../../wailsjs/go/models';
 
 import { Link2 } from 'lucide-react';
 import { AddonUrlInput } from './AddonUrlInput';
@@ -19,7 +19,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
   const { searchDependency } = useAddonStore();
   const [expanded, setExpanded] = useState(false);
   const [resolving, setResolving] = useState(false);
-  const [resolution, setResolution] = useState<main.DependencyResolution | null>(null);
+  const [resolution, setResolution] = useState<manager.DependencyResolution | null>(null);
   const [selectedId, setSelectedId] = useState<string>('');
 
   const handleResolve = async () => {

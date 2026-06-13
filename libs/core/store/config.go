@@ -31,6 +31,7 @@ type Config struct {
 	Theme                       string            `json:"theme"`
 	QueueConcurrentDownloads    int               `json:"queue_concurrent_downloads"`
 	QueueConcurrentUpdateChecks int               `json:"queue_concurrent_update_checks"`
+	QueueConcurrentAutoLinks    int               `json:"queue_concurrent_auto_links"`
 	QueueUpdateCheckDelayMs     int               `json:"queue_update_check_delay_ms"`
 }
 
@@ -66,6 +67,9 @@ func (s *LocalStore) GetConfig() (Config, error) {
 	}
 	if config.QueueConcurrentUpdateChecks <= 0 {
 		config.QueueConcurrentUpdateChecks = 3
+	}
+	if config.QueueConcurrentAutoLinks <= 0 {
+		config.QueueConcurrentAutoLinks = 3
 	}
 	if config.QueueUpdateCheckDelayMs <= 0 {
 		config.QueueUpdateCheckDelayMs = 1000 // 1 second delay by default
