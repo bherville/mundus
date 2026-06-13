@@ -14,7 +14,15 @@ import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState('installed');
+  const getHashPath = () => {
+    const hash = window.location.hash.replace(/^#\/?/, '');
+    const [view, ...rest] = hash.split('/');
+    return { view: view || 'installed', subView: rest.join('/') };
+  };
+
+  const [currentRoute, setCurrentRoute] = useState(getHashPath());
+  const currentView = currentRoute.view;
+  const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
   const { updates, checkUpdates, initAddonListener } = useAddonStore();
   const { initQueueListener } = useQueueStore();
@@ -24,6 +32,18 @@ export default function App() {
     fetchConfig();
     initQueueListener();
     initAddonListener();
+
+    const handleHashChange = () => {
+      setCurrentRoute(getHashPath());
+    };
+    window.addEventListener('hashchange', handleHashChange);
+    
+    // Initialize hash if empty
+    if (!window.location.hash) {
+      window.location.hash = '#/installed';
+    }
+
+    return () => window.removeEventListener('hashchange', handleHashChange);
   }, [fetchConfig, initQueueListener, initAddonListener]);
 
   useEffect(() => {
@@ -82,7 +102,7 @@ export default function App() {
       case 'queue': return <QueueView />;
       case 'backups': return <BackupsView />;
       case 'profiles': return <ProfilesView />;
-      case 'settings': return <SettingsView />;
+      case 'settings': return <SettingsView subView={subView} />;
       default: return <InstalledView />;
     }
   };
@@ -91,7 +111,7 @@ export default function App() {
     <>
       <Layout 
         currentView={currentView} 
-        onChangeView={setCurrentView}
+        onChangeView={(view) => { window.location.hash = `#/${view}`; }}
         updateCount={updates.length}
       >
         {renderView()}
