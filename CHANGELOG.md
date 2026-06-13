@@ -1,5 +1,12 @@
 # mundus
 
+## 0.1.6
+
+### Patch Changes
+
+- 567dc88: fix: sort function for addons now strictly sorts Needs Attention items at the top and correctly handles case-insensitivity
+- 7d50792: fix: make addon manifest parsing case-insensitive and properly handle extensions
+
 ## 0.1.5
 
 ### Patch Changes
