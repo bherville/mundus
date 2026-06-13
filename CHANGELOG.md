@@ -1,5 +1,12 @@
 # mundus
 
+## 0.2.2
+
+### Patch Changes
+
+- 4604127: Fix addon update detection discrepancy where Mundus reported completely different addons needing updates than Minion due to bugs in version comparison. Also fixed a CI build failure on Windows runners by using cross-platform environment variables.
+- 4604127: fix(desktop): resolve duplicate React keys and unstable sorting for multi-folder addons under Needs Attention
+
 ## 0.2.1
 
 ### Patch Changes
