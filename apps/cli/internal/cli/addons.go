@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"sync"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -224,23 +225,41 @@ var updateCmd = &cobra.Command{
 			)
 		}
 
+		var wg sync.WaitGroup
+		var mu sync.Mutex // Protects non-progressbar printing
+		sem := make(chan struct{}, 3) // Concurrency limit of 3
+
 		for _, u := range updates {
-			if !updateProgressBar {
-				fmt.Printf("Updating %s to v%s...\n", u.Name, u.Version)
-			}
-			
-			_, err := ctx.AddonManager.Install(u.ID)
-			
-			if updateProgressBar {
-				bar.Add(1)
-			} else {
-				if err != nil {
-					fmt.Printf("Failed to update %s: %v\n", u.Name, err)
-				} else {
-					fmt.Printf("Successfully updated %s.\n", u.Name)
+			wg.Add(1)
+			addon := u // Capture for goroutine safety
+			go func() {
+				defer wg.Done()
+				sem <- struct{}{}        // Acquire token
+				defer func() { <-sem }() // Release token
+
+				if !updateProgressBar {
+					mu.Lock()
+					fmt.Printf("Updating %s to v%s...\n", addon.Name, addon.Version)
+					mu.Unlock()
 				}
-			}
+				
+				_, err := ctx.AddonManager.Install(addon.ID)
+				
+				if updateProgressBar {
+					bar.Add(1)
+				} else {
+					mu.Lock()
+					if err != nil {
+						fmt.Printf("Failed to update %s: %v\n", addon.Name, err)
+					} else {
+						fmt.Printf("Successfully updated %s.\n", addon.Name)
+					}
+					mu.Unlock()
+				}
+			}()
 		}
+
+		wg.Wait()
 		
 		if !updateProgressBar {
 			fmt.Println("Update process complete.")
