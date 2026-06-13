@@ -21,6 +21,13 @@
         }
       }
     },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/cli",
+        "command": "go test ./..."
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
