@@ -56,6 +56,10 @@ func (a *App) startup(ctx context.Context) {
 	// Initialize ESOUI provider
 	provider := esoui.NewESOUIProvider()
 	a.addonm = manager.New(provider, a.storer)
+	
+	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
+		runtime.EventsEmit(ctx, eventName, data)
+	})
 
 	// Initialize backup manager
 	a.backupm = backup.NewManager(a.storer)

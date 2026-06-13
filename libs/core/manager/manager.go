@@ -13,8 +13,9 @@ import (
 // AddonManager is the single public API for addon operations.
 // It orchestrates between a provider and a local store.
 type AddonManager struct {
-	provider provider.AddonProvider
-	storer   store.LocalStorer
+	provider      provider.AddonProvider
+	storer        store.LocalStorer
+	eventCallback func(eventName string, data interface{})
 }
 
 // New creates a new AddonManager instance.
@@ -22,6 +23,18 @@ func New(p provider.AddonProvider, s store.LocalStorer) *AddonManager {
 	return &AddonManager{
 		provider: p,
 		storer:   s,
+	}
+}
+
+// SetEventCallback registers a callback for manager events.
+func (m *AddonManager) SetEventCallback(cb func(eventName string, data interface{})) {
+	m.eventCallback = cb
+}
+
+// emit triggers the event callback if it is set.
+func (m *AddonManager) emit(eventName string, data interface{}) {
+	if m.eventCallback != nil {
+		m.eventCallback(eventName, data)
 	}
 }
 
@@ -45,6 +58,15 @@ func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
 		return nil, fmt.Errorf("failed to install addon: %w", err)
 	}
 
+	if addons, err := m.storer.ListInstalled(); err == nil {
+		for _, a := range addons {
+			if a.Metadata.ID == id {
+				m.emit("addon-state-changed", a)
+				break
+			}
+		}
+	}
+
 	return &metadata, nil
 }
 
@@ -64,7 +86,15 @@ func (m *AddonManager) Remove(id string, removeSavedVars bool) error {
 			}
 		}
 	}
-	return m.storer.Remove(id)
+	if err := m.storer.Remove(id); err != nil {
+		return err
+	}
+
+	m.emit("addon-state-changed", domain.Addon{
+		Metadata: domain.AddonMetadata{ID: id},
+		Status:   "Uninstalled",
+	})
+	return nil
 }
 
 // Search returns addons matching a query string.

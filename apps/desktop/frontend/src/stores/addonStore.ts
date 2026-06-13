@@ -281,6 +281,20 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   initAddonListener: () => {
+    EventsOn('addon-state-changed', (updatedAddon: domain.Addon) => {
+      set((state) => {
+        if (updatedAddon.status === 'Uninstalled') {
+          return { installed: state.installed.filter(a => a.installed_path !== updatedAddon.installed_path && a.metadata.id !== updatedAddon.metadata.id) };
+        }
+        
+        const exists = state.installed.find(a => a.installed_path === updatedAddon.installed_path);
+        if (exists) {
+          return { installed: state.installed.map(a => a.installed_path === updatedAddon.installed_path ? updatedAddon : a) };
+        } else {
+          return { installed: [...state.installed, updatedAddon] };
+        }
+      });
+    });
     EventsOn('queue-task-finished', () => {
       get().fetchInstalled();
     });

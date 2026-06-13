@@ -155,7 +155,21 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 		return err
 	}
 
-	return os.WriteFile(metaPath, metaDataBytes, 0644)
+	err = os.WriteFile(metaPath, metaDataBytes, 0644)
+	if err != nil {
+		return err
+	}
+
+	if addons, err := m.storer.ListInstalled(); err == nil {
+		for _, a := range addons {
+			if a.InstalledPath != "" && strings.HasSuffix(a.InstalledPath, string(os.PathSeparator)+folderName) {
+				m.emit("addon-state-changed", a)
+				break
+			}
+		}
+	}
+
+	return nil
 }
 
 // LinkUnmanagedWithConflict links an unmanaged folder marking it as conflicted.
@@ -182,7 +196,21 @@ func (m *AddonManager) LinkUnmanagedWithConflict(folderName string, title string
 		return err
 	}
 
-	return os.WriteFile(metaPath, metaDataBytes, 0644)
+	err = os.WriteFile(metaPath, metaDataBytes, 0644)
+	if err != nil {
+		return err
+	}
+
+	if addons, err := m.storer.ListInstalled(); err == nil {
+		for _, a := range addons {
+			if a.InstalledPath != "" && strings.HasSuffix(a.InstalledPath, string(os.PathSeparator)+folderName) {
+				m.emit("addon-state-changed", a)
+				break
+			}
+		}
+	}
+
+	return nil
 }
 
 // AutoLinkUnmanaged processes all unmanaged addons concurrently.
