@@ -85,13 +85,15 @@ export function InstalledView() {
           return false;
         };
 
-        const aNeedsAtt = checkAttention(a) ? 1 : 0;
-        const bNeedsAtt = checkAttention(b) ? 1 : 0;
-        if (aNeedsAtt !== bNeedsAtt) return bNeedsAtt - aNeedsAtt;
+        const aNeedsAtt = checkAttention(a);
+        const bNeedsAtt = checkAttention(b);
+        
+        if (aNeedsAtt && !bNeedsAtt) return -1;
+        if (!aNeedsAtt && bNeedsAtt) return 1;
       }
       
-      const nameA = a.metadata?.name || '';
-      const nameB = b.metadata?.name || '';
+      const nameA = (a.metadata?.name || '').toLowerCase();
+      const nameB = (b.metadata?.name || '').toLowerCase();
       
       if (sortOption === 'title-desc') {
         return nameB.localeCompare(nameA);
