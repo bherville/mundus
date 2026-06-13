@@ -3,6 +3,7 @@ import { useAddonStore } from '../stores/addonStore';
 import { Download, Loader2 } from 'lucide-react';
 import { QueueDownload } from '../../wailsjs/go/main/App';
 import { ErrorBox } from '../components/UIComponents';
+import { AddonUrlInput } from '../components/AddonUrlInput';
 
 export function DownloadsView() {
   const [url, setUrl] = useState('');
@@ -38,40 +39,20 @@ export function DownloadsView() {
       </div>
 
       <div className="bg-eso-navy/50 p-6 rounded-xl border border-eso-charcoal">
-        <form onSubmit={handleDownload} className="space-y-4">
-          <div>
-            <label htmlFor="url" className="block text-sm font-medium text-eso-light mb-2">
-              ESOUI URL or Addon ID
-            </label>
-            <input
-              id="url"
-              type="text"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="e.g. https://www.esoui.com/downloads/info477..."
-              className="w-full bg-eso-charcoal border border-eso-charcoal-light text-eso-light rounded-lg px-4 py-3 focus:outline-none focus:border-eso-gold transition-colors"
-              disabled={isProcessing}
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={!url.trim() || isProcessing}
-            className="w-full flex items-center justify-center gap-2 bg-eso-gold text-eso-navy px-6 py-3 rounded-lg font-bold hover:bg-yellow-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isProcessing ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                Downloading...
-              </>
-            ) : (
-              <>
-                <Download className="w-5 h-5" />
-                Download & Install
-              </>
-            )}
-          </button>
-        </form>
+        <div className="space-y-4">
+          <label className="block text-sm font-medium text-eso-light mb-2">
+            ESOUI URL or Addon ID
+          </label>
+          <AddonUrlInput
+            onSubmit={(url) => {
+              setLocalError(null);
+              QueueDownload(url).catch(err => setLocalError(err.message || String(err)));
+            }}
+            isProcessing={isProcessing}
+            buttonText={isProcessing ? "Downloading..." : "Download & Install"}
+            buttonIcon={isProcessing ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+          />
+        </div>
 
         {localError && (
           <div className="mt-4">
