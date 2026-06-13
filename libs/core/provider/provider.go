@@ -19,7 +19,7 @@ type AddonProvider interface {
 
 	// GetUpdates checks an installed list against remote versions and returns all updates.
 	// This is the bulk version.
-	GetUpdates(installed []domain.Addon) ([]domain.AddonMetadata, error)
+	GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error)
 
 	// CheckUpdate checks a single installed addon against its remote version.
 	// Returns a pointer to the new metadata if an update is available, or nil if none.

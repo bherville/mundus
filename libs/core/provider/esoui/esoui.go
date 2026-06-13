@@ -43,10 +43,15 @@ func (p *ESOUIProvider) Download(id string) ([]byte, error) {
 }
 
 // GetUpdates checks an installed list against remote versions by scraping them individually with throttling.
-func (p *ESOUIProvider) GetUpdates(installed []domain.Addon) ([]domain.AddonMetadata, error) {
+func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
 	var updates []domain.AddonMetadata
 
+	total := len(installed)
 	for i, local := range installed {
+		if onProgress != nil {
+			onProgress(i+1, total, local.Metadata.Name)
+		}
+		
 		// Only check managed addons
 		if local.Metadata.ID == "" {
 			continue

@@ -5,7 +5,6 @@ import (
 	"io"
 	"os"
 	"regexp"
-	"time"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -151,36 +150,35 @@ var updateCmd = &cobra.Command{
 			return
 		}
 
-		var spinBar *progressbar.ProgressBar
-		var done chan bool
+		installed, err := ctx.AddonManager.ListInstalled()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		var checkBar *progressbar.ProgressBar
 		if updateProgressBar {
-			spinBar = progressbar.NewOptions(-1,
+			checkBar = progressbar.NewOptions(len(installed),
 				progressbar.OptionSetDescription("Checking for updates"),
 				progressbar.OptionSetWriter(&forceWriter{os.Stderr}),
-				progressbar.OptionSpinnerType(14),
+				progressbar.OptionShowCount(),
+				progressbar.OptionFullWidth(),
+				progressbar.OptionSetRenderBlankState(true),
 				progressbar.OptionUseANSICodes(true),
 			)
-			done = make(chan bool)
-			go func() {
-				for {
-					select {
-					case <-done:
-						return
-					case <-time.After(50 * time.Millisecond):
-						spinBar.Add(1)
-					}
-				}
-			}()
 		} else {
 			fmt.Println("Checking for updates...")
 		}
 
-		updates, err := ctx.AddonManager.CheckUpdates()
+		updates, err := ctx.AddonManager.CheckUpdates(func(current, total int, name string) {
+			if updateProgressBar && checkBar != nil {
+				checkBar.Describe(fmt.Sprintf("Checking %s...", name))
+				checkBar.Set(current)
+			}
+		})
 		
-		if updateProgressBar {
-			done <- true
-			spinBar.Clear()
-			spinBar.Close()
+		if updateProgressBar && checkBar != nil {
+			checkBar.Finish()
 			fmt.Println()
 		}
 
@@ -221,6 +219,7 @@ var updateCmd = &cobra.Command{
 				progressbar.OptionSetWriter(&forceWriter{os.Stderr}),
 				progressbar.OptionShowCount(),
 				progressbar.OptionFullWidth(),
+				progressbar.OptionSetRenderBlankState(true),
 				progressbar.OptionUseANSICodes(true),
 			)
 		}

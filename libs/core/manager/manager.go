@@ -138,7 +138,7 @@ func (m *AddonManager) GetDependencyGraph() (domain.DependencyGraph, error) {
 }
 
 // CheckUpdates returns metadata for any installed addons with newer versions available.
-func (m *AddonManager) CheckUpdates() ([]domain.AddonMetadata, error) {
+func (m *AddonManager) CheckUpdates(onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
 	installed, err := m.storer.ListInstalled()
 	if err != nil {
 		return nil, err
@@ -146,7 +146,7 @@ func (m *AddonManager) CheckUpdates() ([]domain.AddonMetadata, error) {
 
 	// No type conversion needed — store returns domain.Addon,
 	// provider accepts domain.Addon
-	return m.provider.GetUpdates(installed)
+	return m.provider.GetUpdates(installed, onProgress)
 }
 
 // CheckUpdateForAddon checks a single addon for an update using the provider.

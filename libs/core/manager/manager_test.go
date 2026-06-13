@@ -18,7 +18,7 @@ func (m *MockProvider) Name() string { return "mock" }
 func (m *MockProvider) Search(q string) ([]domain.AddonMetadata, error) { return nil, nil }
 func (m *MockProvider) GetAddon(id string) (domain.AddonMetadata, error) { return m.addons[id], nil }
 func (m *MockProvider) Download(id string) ([]byte, error) { return []byte("mock-zip"), nil }
-func (m *MockProvider) GetUpdates(installed []domain.Addon) ([]domain.AddonMetadata, error) {
+func (m *MockProvider) GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
 	var result []domain.AddonMetadata
 	for _, inst := range installed {
 		if update, ok := m.updates[inst.Metadata.ID]; ok {
