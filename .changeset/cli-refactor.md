@@ -12,6 +12,9 @@ This release introduces a major architectural restructuring of the backend, tran
    - Extracted the headless CLI functionality from the Wails UI runtime.
    - The CLI is now an independent peer project powered by Cobra and Viper.
    - It supports listing, installing, searching, and managing backups entirely from the terminal, with options for JSON/YAML/Table output formats (`--output`).
+   - Added a highly detailed, real-time progress bar interface for `update` commands with dynamic rendering.
+   - The `update` subcommand now processes both update checks and installations concurrently, governed by a configurable `--concurrency` flag (defaulting to 3) to mirror the UI queue's performance while still enforcing strict API rate-limit delays.
+   - Added `--dry-run` flag support to quickly preview pending updates without initiating the download sequence.
 
 2. **Core Logic Extraction (`libs/core`)**
    - Decoupled all shared business logic (`manager`, `store`, `backup`, `profile`, `provider`, `esoui`) from the `apps/desktop/internal` namespace.
