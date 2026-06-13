@@ -28,6 +28,7 @@ const (
 	TypeAutoLink    TaskType = "AutoLink"
 	TypeUpdateCheck TaskType = "UpdateCheck"
 	TypeMinionImport TaskType = "MinionImport"
+	TypeAnalyzeUnmanaged TaskType = "AnalyzeUnmanaged"
 )
 
 // Task holds information about a queued background job.

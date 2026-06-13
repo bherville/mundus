@@ -90,6 +90,10 @@ export function OpenLocalFolder(arg1) {
   return window['go']['main']['App']['OpenLocalFolder'](arg1);
 }
 
+export function QueueAnalyzeUnmanaged() {
+  return window['go']['main']['App']['QueueAnalyzeUnmanaged']();
+}
+
 export function QueueAutoLink() {
   return window['go']['main']['App']['QueueAutoLink']();
 }

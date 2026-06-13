@@ -3,15 +3,17 @@ import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { ResolveConflictModal } from '../components/ResolveConflictModal';
-import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown } from 'lucide-react';
+import { LinkingWizardModal } from '../components/LinkingWizardModal';
+import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2 } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
 import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged } = useAddonStore();
   const [conflictAddon, setConflictAddon] = React.useState<any>(null);
+  const [showMenu, setShowMenu] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
@@ -155,6 +157,16 @@ export function InstalledView() {
     }
   };
 
+  const handleResolveUnmanaged = async () => {
+    setShowMenu(false);
+    try {
+      await queueAnalyzeUnmanaged();
+      toast.success('Analyzing unmanaged addons... Please wait.');
+    } catch (e: any) {
+      toast.error('Failed to start wizard: ' + e);
+    }
+  };
+
 
   const handleExport = async (format: string) => {
     try {
@@ -234,6 +246,33 @@ export function InstalledView() {
             </select>
             <Download className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none text-eso-light" />
             <div className="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none text-eso-light opacity-50 text-xs">▼</div>
+          </div>
+          
+          <div className="relative">
+            <button
+              onClick={() => setShowMenu(!showMenu)}
+              className="flex items-center gap-2 px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors border border-transparent shadow-sm h-full"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            {showMenu && (
+              <div className="absolute right-0 mt-2 w-56 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl z-10 overflow-hidden">
+                <button
+                  onClick={handleResolveUnmanaged}
+                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-2"
+                >
+                  <Wand2 className="w-4 h-4 text-eso-gold" />
+                  Resolve Matches Wizard
+                </button>
+              </div>
+            )}
+            {/* Close menu when clicking outside (simple implementation) */}
+            {showMenu && (
+              <div 
+                className="fixed inset-0 z-0" 
+                onClick={() => setShowMenu(false)}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -386,11 +425,14 @@ export function InstalledView() {
         })}
         </div>
       )}
-      <ResolveConflictModal
-        isOpen={conflictAddon !== null}
-        onClose={() => setConflictAddon(null)}
-        addon={conflictAddon}
-      />
+      {conflictAddon && (
+        <ResolveConflictModal
+          isOpen={conflictAddon !== null}
+          addon={conflictAddon}
+          onClose={() => setConflictAddon(null)}
+        />
+      )}
+      <LinkingWizardModal />
     </div>
   );
 }

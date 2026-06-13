@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { domain, manager } from '../../wailsjs/go/models';
+import { domain, manager, esoui } from '../../wailsjs/go/models';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import { 
   ListInstalledAddons, 
@@ -19,9 +19,24 @@ import {
   GetDependencyGraph,
   IgnoreUpdate,
   UpdateAllAddons,
-  QueueUpdateCheck
+  QueueUpdateCheck,
+  QueueAnalyzeUnmanaged
 } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
+
+export interface MatchScore {
+  addon: esoui.APIAddon;
+  ratio: number;
+}
+
+export interface UnmanagedMatchTask {
+  folderName: string;
+  title: string;
+  author: string;
+  version: string;
+  description: string;
+  matches: MatchScore[];
+}
 
 interface AddonState {
   installed: domain.Addon[];
@@ -32,8 +47,12 @@ interface AddonState {
   isScanningUpdates: boolean;
   isInstalling: Record<string, boolean>; // id -> true
   error: string | null;
+  unmanagedTasks: UnmanagedMatchTask[];
+  isWizardOpen: boolean;
 
   // Actions
+  queueAnalyzeUnmanaged: () => Promise<void>;
+  setWizardOpen: (open: boolean) => void;
   fetchInstalled: () => Promise<void>;
   fetchCatalog: (query?: string) => Promise<void>;
   fetchDependencyGraph: () => Promise<void>;
@@ -65,6 +84,18 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   isScanningUpdates: false,
   isInstalling: {},
   error: null,
+  unmanagedTasks: [],
+  isWizardOpen: false,
+
+  setWizardOpen: (open: boolean) => set({ isWizardOpen: open }),
+
+  queueAnalyzeUnmanaged: async () => {
+    try {
+      await QueueAnalyzeUnmanaged();
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
 
   fetchInstalled: async () => {
     set({ isLoading: true, error: null });
@@ -281,6 +312,10 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   initAddonListener: () => {
+    EventsOn('analyze-unmanaged-complete', (tasks: UnmanagedMatchTask[]) => {
+      set({ unmanagedTasks: tasks || [], isWizardOpen: true });
+    });
+
     EventsOn('addon-state-changed', (updatedAddon: domain.Addon) => {
       set((state) => {
         if (updatedAddon.status === 'Uninstalled') {
