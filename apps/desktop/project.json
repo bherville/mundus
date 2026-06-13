@@ -16,13 +16,17 @@
       "options": {
         "cwd": "apps/desktop",
         "command": "wails build -tags webkit2_41"
-      }
-    },
-    "build:windows": {
-      "executor": "nx:run-commands",
-      "options": {
-        "cwd": "apps/desktop",
-        "command": "wails build -tags webkit2_41 -platform windows/amd64"
+      },
+      "configurations": {
+        "windows-amd64": {
+          "command": "wails build -tags webkit2_41 -platform windows/amd64 -clean"
+        },
+        "linux-amd64": {
+          "command": "wails build -tags webkit2_41 -platform linux/amd64 -clean"
+        },
+        "linux-arm64": {
+          "command": "wails build -tags webkit2_41 -platform linux/arm64 -clean"
+        }
       }
     },
     "test": {

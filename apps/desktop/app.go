@@ -18,15 +18,15 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/mundus-app/mundus/internal/backup"
-	"github.com/mundus-app/mundus/internal/domain"
-	"github.com/mundus-app/mundus/internal/export"
-	importaddon "github.com/mundus-app/mundus/internal/import"
-	"github.com/mundus-app/mundus/internal/manager"
-	"github.com/mundus-app/mundus/internal/profile"
-	"github.com/mundus-app/mundus/internal/provider/esoui"
-	"github.com/mundus-app/mundus/internal/queue"
-	"github.com/mundus-app/mundus/internal/store"
+	"github.com/mundus-app/mundus/libs/core/backup"
+	"github.com/mundus-app/mundus/libs/core/domain"
+	"github.com/mundus-app/mundus/libs/core/export"
+	importaddon "github.com/mundus-app/mundus/libs/core/import"
+	"github.com/mundus-app/mundus/libs/core/manager"
+	"github.com/mundus-app/mundus/libs/core/profile"
+	"github.com/mundus-app/mundus/libs/core/provider/esoui"
+	"github.com/mundus-app/mundus/libs/core/queue"
+	"github.com/mundus-app/mundus/libs/core/store"
 )
 
 // App is the Go entry point for the Wails desktop host.

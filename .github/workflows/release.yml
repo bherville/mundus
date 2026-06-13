@@ -114,7 +114,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: 'stable'
-          cache-dependency-path: apps/desktop/go.sum
+          cache-dependency-path: "**/go.sum"
 
       - name: Install Wails Dependencies (Linux)
         if: runner.os == 'Linux'
@@ -130,14 +130,16 @@ jobs:
 
       - name: Build Application
         run: |
-          cd apps/desktop
-          wails build -tags webkit2_41 -platform ${{ matrix.platform }} -clean
+          npx nx run desktop:build -c ${{ matrix.name_suffix }}
+          npx nx run cli:build -c ${{ matrix.name_suffix }}
 
       - name: Rename and Checksum
         run: |
           cd apps/desktop/build/bin
           mv mundus${{ matrix.ext }} mundus-${{ matrix.name_suffix }}${{ matrix.ext }}
           sha256sum mundus-${{ matrix.name_suffix }}${{ matrix.ext }} > mundus-${{ matrix.name_suffix }}${{ matrix.ext }}.sha256
+          mv mundus-cli${{ matrix.ext }} mundus-cli-${{ matrix.name_suffix }}${{ matrix.ext }}
+          sha256sum mundus-cli-${{ matrix.name_suffix }}${{ matrix.ext }} > mundus-cli-${{ matrix.name_suffix }}${{ matrix.ext }}.sha256
         shell: bash
 
       - name: Upload Artifact

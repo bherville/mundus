@@ -1,0 +1,176 @@
+package cli
+
+import (
+	"fmt"
+	"regexp"
+	"text/tabwriter"
+
+	"github.com/spf13/cobra"
+)
+
+func init() {
+	rootCmd.AddCommand(listCmd)
+	rootCmd.AddCommand(searchCmd)
+	rootCmd.AddCommand(installCmd)
+	rootCmd.AddCommand(updateCmd)
+}
+
+var listCmd = &cobra.Command{
+	Use:   "list",
+	Short: "List all installed addons",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		addons, err := ctx.AddonManager.ListInstalled()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if len(addons) == 0 {
+			fmt.Println("No addons installed.")
+			return
+		}
+
+		err = Print(addons, func(w *tabwriter.Writer) {
+			fmt.Fprintln(w, "NAME\tVERSION\tSTATUS\tAUTHOR\tID")
+			for _, a := range addons {
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n",
+					a.Metadata.Name,
+					a.Metadata.Version,
+					a.Status,
+					a.Metadata.Author,
+					a.Metadata.ID,
+				)
+			}
+		})
+		if err != nil {
+			PrintError(err)
+		}
+	},
+}
+
+var searchCmd = &cobra.Command{
+	Use:   "search [query]",
+	Short: "Search for an addon on ESOUI",
+	Args:  cobra.MinimumNArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		query := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		results, err := ctx.AddonManager.Search(query)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if len(results) == 0 {
+			fmt.Println("No addons found matching query.")
+			return
+		}
+
+		err = Print(results, func(w *tabwriter.Writer) {
+			fmt.Fprintln(w, "ID\tNAME\tVERSION\tAUTHOR")
+			for _, r := range results {
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\n",
+					r.ID,
+					r.Name,
+					r.Version,
+					r.Author,
+				)
+			}
+		})
+		if err != nil {
+			PrintError(err)
+		}
+	},
+}
+
+var installCmd = &cobra.Command{
+	Use:   "install [id_or_url]",
+	Short: "Install an addon by ESOUI ID or URL",
+	Args:  cobra.MinimumNArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		idOrUrl := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		id := extractIDFromURL(idOrUrl)
+		if id == "" {
+			PrintError(fmt.Errorf("invalid ESOUI URL or ID: %s", idOrUrl))
+			return
+		}
+
+		fmt.Printf("Installing addon ID %s...\n", id)
+		metadata, err := ctx.AddonManager.Install(id)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		fmt.Printf("Successfully installed %s (v%s)\n", metadata.Name, metadata.Version)
+	},
+}
+
+var updateCmd = &cobra.Command{
+	Use:   "update",
+	Short: "Check for updates and install them",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		fmt.Println("Checking for updates...")
+		updates, err := ctx.AddonManager.CheckUpdates()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if len(updates) == 0 {
+			fmt.Println("All addons are up to date.")
+			return
+		}
+
+		fmt.Printf("Found %d updates. Installing...\n", len(updates))
+		for _, u := range updates {
+			fmt.Printf("Updating %s to v%s...\n", u.Name, u.Version)
+			_, err := ctx.AddonManager.Install(u.ID)
+			if err != nil {
+				fmt.Printf("Failed to update %s: %v\n", u.Name, err)
+			} else {
+				fmt.Printf("Successfully updated %s.\n", u.Name)
+			}
+		}
+		fmt.Println("Update process complete.")
+	},
+}
+
+// extractIDFromURL is a helper to pull the ESOUI ID out of a URL or raw ID string.
+func extractIDFromURL(url string) string {
+	if match := regexp.MustCompile(`^\d+$`).FindString(url); match != "" {
+		return match
+	}
+	match := regexp.MustCompile(`info(\d+)`).FindStringSubmatch(url)
+	if len(match) > 1 {
+		return match[1]
+	}
+	match = regexp.MustCompile(`fileid=(\d+)`).FindStringSubmatch(url)
+	if len(match) > 1 {
+		return match[1]
+	}
+	return ""
+}
