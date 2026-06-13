@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"regexp"
 	"time"
 
@@ -13,6 +15,12 @@ var (
 	updateDryRun      bool
 	updateProgressBar bool
 )
+
+// forceWriter completely masks the underlying os.File from progressbar/v3
+// to prevent it from silently turning off inside pseudo-consoles (like VSCode or Git Bash on Windows).
+type forceWriter struct {
+	io.Writer
+}
 
 func init() {
 	rootCmd.AddCommand(listCmd)
@@ -146,7 +154,12 @@ var updateCmd = &cobra.Command{
 		var spinBar *progressbar.ProgressBar
 		var done chan bool
 		if updateProgressBar {
-			spinBar = progressbar.DefaultBytes(-1, "Checking for updates")
+			spinBar = progressbar.NewOptions(-1,
+				progressbar.OptionSetDescription("Checking for updates"),
+				progressbar.OptionSetWriter(&forceWriter{os.Stderr}),
+				progressbar.OptionSpinnerType(14),
+				progressbar.OptionUseANSICodes(true),
+			)
 			done = make(chan bool)
 			go func() {
 				for {
@@ -203,7 +216,13 @@ var updateCmd = &cobra.Command{
 		
 		var bar *progressbar.ProgressBar
 		if updateProgressBar {
-			bar = progressbar.Default(int64(len(updates)), "Updating addons")
+			bar = progressbar.NewOptions(len(updates),
+				progressbar.OptionSetDescription("Updating addons"),
+				progressbar.OptionSetWriter(&forceWriter{os.Stderr}),
+				progressbar.OptionShowCount(),
+				progressbar.OptionFullWidth(),
+				progressbar.OptionUseANSICodes(true),
+			)
 		}
 
 		for _, u := range updates {
