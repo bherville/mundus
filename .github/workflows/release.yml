@@ -44,13 +44,7 @@ jobs:
         with:
           publish: node tools/release.js
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Auto-approve Version PR
-        if: steps.changesets.outputs.pullRequestNumber != ''
-        run: gh pr review ${{ steps.changesets.outputs.pullRequestNumber }} --approve
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+          GITHUB_TOKEN: ${{ secrets.RELEASE_PAT }}
 
       - name: Auto-merge Version PR
         if: steps.changesets.outputs.pullRequestNumber != ''
