@@ -696,3 +696,28 @@ func (a *App) QueueAutoLink() {
 		return nil
 	})
 }
+
+// QueueAnalyzeUnmanaged adds an async task to analyze unmanaged addons and emits the results.
+func (a *App) QueueAnalyzeUnmanaged() {
+	a.queuem.Add(queue.TypeAnalyzeUnmanaged, "Analyzing Unmanaged Addons", func(ctx context.Context, setName func(string), progress func(string)) error {
+		cfg, _ := a.storer.GetConfig()
+		concurrency := cfg.QueueConcurrentAutoLinks
+		if concurrency <= 0 {
+			concurrency = 3
+		}
+		delay := cfg.QueueUpdateCheckDelayMs
+		if delay <= 0 {
+			delay = 1000
+		}
+
+		progress("Starting analysis...")
+		tasks, err := a.addonm.AnalyzeUnmanaged(ctx, concurrency, delay, progress)
+		if err != nil && err.Error() != "cancelled" {
+			return err
+		}
+		
+		runtime.EventsEmit(a.ctx, "analyze-unmanaged-complete", tasks)
+		progress(fmt.Sprintf("Found %d unmanaged addons needing resolution", len(tasks)))
+		return nil
+	})
+}

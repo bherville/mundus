@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { domain, manager } from '../../wailsjs/go/models';
+import { domain, manager, esoui } from '../../wailsjs/go/models';
 import { EventsOn } from '../../wailsjs/runtime/runtime';
 import { 
   ListInstalledAddons, 
@@ -19,9 +19,24 @@ import {
   GetDependencyGraph,
   IgnoreUpdate,
   UpdateAllAddons,
-  QueueUpdateCheck
+  QueueUpdateCheck,
+  QueueAnalyzeUnmanaged
 } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
+
+export interface MatchScore {
+  addon: esoui.APIAddon;
+  ratio: number;
+}
+
+export interface UnmanagedMatchTask {
+  folderName: string;
+  title: string;
+  author: string;
+  version: string;
+  description: string;
+  matches: MatchScore[];
+}
 
 interface AddonState {
   installed: domain.Addon[];
@@ -32,8 +47,14 @@ interface AddonState {
   isScanningUpdates: boolean;
   isInstalling: Record<string, boolean>; // id -> true
   error: string | null;
+  unmanagedTasks: UnmanagedMatchTask[];
+  isWizardOpen: boolean;
+  isAnalyzingUnmanaged: boolean;
 
   // Actions
+  resolveSingleConflict: (addon: domain.Addon) => void;
+  queueAnalyzeUnmanaged: () => Promise<void>;
+  setWizardOpen: (open: boolean) => void;
   fetchInstalled: () => Promise<void>;
   fetchCatalog: (query?: string) => Promise<void>;
   fetchDependencyGraph: () => Promise<void>;
@@ -65,6 +86,56 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   isScanningUpdates: false,
   isInstalling: {},
   error: null,
+  unmanagedTasks: [],
+  isWizardOpen: false,
+  isAnalyzingUnmanaged: false,
+
+  setWizardOpen: (open: boolean) => set({ isWizardOpen: open }),
+
+  queueAnalyzeUnmanaged: async () => {
+    set({ isAnalyzingUnmanaged: true, isWizardOpen: true, error: null });
+    try {
+      await QueueAnalyzeUnmanaged();
+    } catch (err: any) {
+      set({ error: err.message || String(err), isAnalyzingUnmanaged: false });
+    }
+  },
+
+  resolveSingleConflict: (addon: domain.Addon) => {
+    const folderName = addon.installed_path.split(/[\\/]/).pop() || '';
+    
+    // Convert AddonMetadata conflicts into MatchScore[] 
+    const matches: MatchScore[] = (addon.metadata.conflicts || []).map((c) => {
+      // Create a dummy esoui.APIAddon from the metadata conflict
+      const apiAddon = new esoui.APIAddon({
+        id: c.id,
+        name: c.name,
+        author: c.author,
+        category: c.category
+      });
+      // Set the Wails-generated capitalized fields manually
+      apiAddon.UIID = c.id;
+      apiAddon.UIName = c.name;
+      apiAddon.UIAuthorName = c.author;
+      apiAddon.UICategory = c.category;
+      
+      return {
+        addon: apiAddon,
+        ratio: 0.8 // Arbitrary manual confidence for single conflict items
+      };
+    });
+
+    const task: UnmanagedMatchTask = {
+      folderName,
+      title: addon.metadata.name,
+      author: addon.metadata.author,
+      version: addon.metadata.version,
+      description: addon.metadata.description,
+      matches
+    };
+
+    set({ unmanagedTasks: [task], isWizardOpen: true, isAnalyzingUnmanaged: false });
+  },
 
   fetchInstalled: async () => {
     set({ isLoading: true, error: null });
@@ -281,6 +352,10 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   initAddonListener: () => {
+    EventsOn('analyze-unmanaged-complete', (tasks: UnmanagedMatchTask[]) => {
+      set({ unmanagedTasks: tasks || [], isWizardOpen: true, isAnalyzingUnmanaged: false });
+    });
+
     EventsOn('addon-state-changed', (updatedAddon: domain.Addon) => {
       set((state) => {
         if (updatedAddon.status === 'Uninstalled') {

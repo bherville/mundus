@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -118,6 +119,21 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 		return fmt.Errorf("invalid ESOUI URL or ID")
 	}
 
+	// Try to extract ID if it's a URL
+	if strings.Contains(id, "info") {
+		re := regexp.MustCompile(`info(\d+)`)
+		match := re.FindStringSubmatch(id)
+		if len(match) > 1 {
+			id = match[1]
+		}
+	} else if strings.Contains(id, "fileid=") {
+		re := regexp.MustCompile(`fileid=(\d+)`)
+		match := re.FindStringSubmatch(id)
+		if len(match) > 1 {
+			id = match[1]
+		}
+	}
+
 	// Fetch details from ESOUI
 	metadata, err := m.provider.GetAddon(id)
 	if err != nil {
@@ -131,19 +147,11 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 
 	// Try to read the local txt manifest and use its version so we don't assume the user already has the latest remote version
 	addonPath := filepath.Join(cfg.AddonPath, folderName)
-	// We'll search for the .txt file by iterating the folder, or just use folderName.txt
-	entries, _ := os.ReadDir(addonPath)
-	for _, f := range entries {
-		if !f.IsDir() {
-			lname := strings.ToLower(f.Name())
-			if strings.HasSuffix(lname, ".txt") || strings.HasSuffix(lname, ".addon") {
-				manifestPath := filepath.Join(addonPath, f.Name())
-				if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
-					if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil && manifest.Version != "" {
-						metadata.Version = manifest.Version
-					}
-				}
-				break
+	manifestPath := store.FindManifestPath(addonPath, folderName)
+	if manifestPath != "" {
+		if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
+			if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil && manifest.Version != "" {
+				metadata.Version = manifest.Version
 			}
 		}
 	}
@@ -249,6 +257,8 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 	var wg sync.WaitGroup
 	var resolvedCount int
 	var mu sync.Mutex // protects resolvedCount and progress updates
+	analyzedCount := 0
+	totalUnmanaged := len(unmanaged)
 
 	client := esoui.NewClient()
 
@@ -276,7 +286,8 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 			}
 
 			mu.Lock()
-			progress(fmt.Sprintf("Searching for %s...", title))
+			analyzedCount++
+			progress(fmt.Sprintf("[%d/%d] Searching for %s...", analyzedCount, totalUnmanaged, title))
 			mu.Unlock()
 
 			queries := cleanAndGenerateQueries(title, addon.Metadata.Version)
@@ -478,4 +489,221 @@ func (m *AddonManager) SearchDependency(depName string) (*DependencyResolution, 
 		Results:     results,
 		BestMatchID: bestMatchID,
 	}, nil
+}
+
+type MatchScore struct {
+	Addon esoui.APIAddon `json:"addon"`
+	Ratio float64        `json:"ratio"`
+}
+
+type UnmanagedMatchTask struct {
+	FolderName  string       `json:"folderName"`
+	Title       string       `json:"title"`
+	Author      string       `json:"author"`
+	Version     string       `json:"version"`
+	Description string       `json:"description"`
+	Matches     []MatchScore `json:"matches"`
+}
+
+// AnalyzeUnmanaged processes unmanaged addons concurrently and returns matches without linking.
+func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, delayMs int, progress func(string)) ([]UnmanagedMatchTask, error) {
+	addons, err := m.storer.ListInstalled()
+	if err != nil {
+		return nil, err
+	}
+
+	var unmanaged []domain.Addon
+	for _, addon := range addons {
+		if addon.Status == "Unmanaged" {
+			unmanaged = append(unmanaged, addon)
+		}
+	}
+
+	if len(unmanaged) == 0 {
+		return nil, nil
+	}
+
+	if concurrency <= 0 {
+		concurrency = 3
+	}
+	if delayMs <= 0 {
+		delayMs = 1000
+	}
+
+	addonChan := make(chan domain.Addon, len(unmanaged))
+	for _, addon := range unmanaged {
+		addonChan <- addon
+	}
+	close(addonChan)
+
+	var wg sync.WaitGroup
+	var tasks []UnmanagedMatchTask
+	var mu sync.Mutex
+	analyzedCount := 0
+	totalUnmanaged := len(unmanaged)
+
+	client := esoui.NewClient()
+	cfg, _ := m.storer.GetConfig()
+
+	worker := func() {
+		defer wg.Done()
+		for addon := range addonChan {
+			select {
+			case <-ctx.Done():
+				return
+			default:
+			}
+
+			title := addon.Metadata.Name
+			folderName := ""
+			if addon.InstalledPath != "" {
+				parts := strings.Split(addon.InstalledPath, string(os.PathSeparator))
+				folderName = parts[len(parts)-1]
+			}
+
+			if title == "" {
+				title = folderName
+			}
+			if title == "" {
+				continue
+			}
+
+			addonVersion := addon.Metadata.Version
+			addonAuthor := addon.Metadata.Author
+			addonDescription := addon.Metadata.Description
+			
+			if cfg.AddonPath != "" {
+				addonPath := filepath.Join(cfg.AddonPath, folderName)
+				manifestPath := store.FindManifestPath(addonPath, folderName)
+				if manifestPath != "" {
+					if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
+						if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil {
+							if manifest.Version != "" { addonVersion = manifest.Version }
+							if manifest.Author != "" { addonAuthor = manifest.Author }
+							if manifest.Title != "" { title = manifest.Title }
+							if manifest.Description != "" { addonDescription = manifest.Description }
+						}
+					}
+				}
+			}
+
+			mu.Lock()
+			analyzedCount++
+			progress(fmt.Sprintf("[%d/%d] Analyzing matches for %s...", analyzedCount, totalUnmanaged, title))
+			mu.Unlock()
+
+			queries := cleanAndGenerateQueries(title, addonVersion)
+			splitFolder := ""
+			if folderName != "" && !strings.Contains(folderName, " ") {
+				queries = append(queries, folderName)
+				splitFolder = splitCamelCase(folderName)
+				if splitFolder != folderName {
+					queries = append(queries, splitFolder)
+				}
+			}
+
+			type matchScoreInternal struct {
+				addon esoui.APIAddon
+				ratio float64
+			}
+			potentialMatchesMap := make(map[string]matchScoreInternal)
+
+			for _, q := range queries {
+				select {
+				case <-ctx.Done():
+					return
+				default:
+				}
+
+				if q == "" || len(q) < 4 {
+					continue
+				}
+
+				time.Sleep(time.Duration(delayMs) * time.Millisecond)
+
+				results, err := client.Search(q)
+				if err != nil || len(results) == 0 {
+					continue
+				}
+
+				for _, res := range results {
+					ratio := getFuzzyMatchRatio(title, res.UIName)
+					if len(queries) > 1 {
+						cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
+						if cRatio > ratio {
+							ratio = cRatio
+						}
+					}
+					if folderName != "" {
+						fRatio := getFuzzyMatchRatio(folderName, res.UIName)
+						if fRatio > ratio {
+							ratio = fRatio
+						}
+						if splitFolder != "" {
+							sRatio := getFuzzyMatchRatio(splitFolder, res.UIName)
+							if sRatio > ratio {
+								ratio = sRatio
+							}
+						}
+					}
+
+					if addonAuthor != "" && res.UIAuthorName != "" {
+						aRatio := getFuzzyMatchRatio(strings.ToLower(addonAuthor), strings.ToLower(res.UIAuthorName))
+						if aRatio > 0.8 {
+							ratio = ratio + 0.15
+							if ratio > 1.0 { ratio = 1.0 }
+						}
+					}
+
+					if ratio > 0.50 {
+						existing, exists := potentialMatchesMap[res.UIID]
+						if !exists || ratio > existing.ratio {
+							potentialMatchesMap[res.UIID] = matchScoreInternal{addon: res, ratio: ratio}
+						}
+					}
+				}
+			}
+
+			var potentialMatches []matchScoreInternal
+			for _, m := range potentialMatchesMap {
+				potentialMatches = append(potentialMatches, m)
+			}
+
+			sort.Slice(potentialMatches, func(i, j int) bool {
+				return potentialMatches[i].ratio > potentialMatches[j].ratio
+			})
+
+			var topMatches []MatchScore
+			for i, m := range potentialMatches {
+				if i >= 10 {
+					break
+				}
+				topMatches = append(topMatches, MatchScore{
+					Addon: m.addon,
+					Ratio: m.ratio,
+				})
+			}
+
+			if len(topMatches) > 0 || len(queries) > 0 {
+				mu.Lock()
+				tasks = append(tasks, UnmanagedMatchTask{
+					FolderName:  folderName,
+					Title:       title,
+					Author:      addonAuthor,
+					Version:     addonVersion,
+					Description: addonDescription,
+					Matches:     topMatches,
+				})
+				mu.Unlock()
+			}
+		}
+	}
+
+	for i := 0; i < concurrency; i++ {
+		wg.Add(1)
+		go worker()
+	}
+
+	wg.Wait()
+	return tasks, nil
 }
