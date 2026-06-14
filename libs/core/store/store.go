@@ -132,7 +132,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		}
 
 		// Fallback: unmanaged addon (no mundus.json)
-		manifestPath := findManifestPath(addonPath, entry.Name())
+		manifestPath := FindManifestPath(addonPath, entry.Name())
 		if manifestPath == "" {
 			continue
 		}
@@ -241,8 +241,8 @@ func (s *LocalStore) UpdateAddonMetadata(addon domain.Addon) error {
 
 
 
-// findManifestPath attempts to locate the manifest file robustly, handling case sensitivity and .addon extensions.
-func findManifestPath(addonPath, entryName string) string {
+// FindManifestPath attempts to locate the manifest file robustly, handling case sensitivity and .addon extensions.
+func FindManifestPath(addonPath, entryName string) string {
 	exact := filepath.Join(addonPath, entryName+".txt")
 	if _, err := os.Stat(exact); err == nil {
 		return exact
