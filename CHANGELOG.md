@@ -1,5 +1,11 @@
 # mundus
 
+## 0.3.0
+
+### Minor Changes
+
+- 2222ce5: Added a Linking Wizard to interactively help users resolve and link unmanaged addons with ESOUI.
+
 ## 0.2.2
 
 ### Patch Changes
