@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -118,6 +119,21 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 		return fmt.Errorf("invalid ESOUI URL or ID")
 	}
 
+	// Try to extract ID if it's a URL
+	if strings.Contains(id, "info") {
+		re := regexp.MustCompile(`info(\d+)`)
+		match := re.FindStringSubmatch(id)
+		if len(match) > 1 {
+			id = match[1]
+		}
+	} else if strings.Contains(id, "fileid=") {
+		re := regexp.MustCompile(`fileid=(\d+)`)
+		match := re.FindStringSubmatch(id)
+		if len(match) > 1 {
+			id = match[1]
+		}
+	}
+
 	// Fetch details from ESOUI
 	metadata, err := m.provider.GetAddon(id)
 	if err != nil {
@@ -131,19 +147,11 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 
 	// Try to read the local txt manifest and use its version so we don't assume the user already has the latest remote version
 	addonPath := filepath.Join(cfg.AddonPath, folderName)
-	// We'll search for the .txt file by iterating the folder, or just use folderName.txt
-	entries, _ := os.ReadDir(addonPath)
-	for _, f := range entries {
-		if !f.IsDir() {
-			lname := strings.ToLower(f.Name())
-			if strings.HasSuffix(lname, ".txt") || strings.HasSuffix(lname, ".addon") {
-				manifestPath := filepath.Join(addonPath, f.Name())
-				if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
-					if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil && manifest.Version != "" {
-						metadata.Version = manifest.Version
-					}
-				}
-				break
+	manifestPath := store.FindManifestPath(addonPath, folderName)
+	if manifestPath != "" {
+		if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
+			if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil && manifest.Version != "" {
+				metadata.Version = manifest.Version
 			}
 		}
 	}
@@ -249,6 +257,8 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 	var wg sync.WaitGroup
 	var resolvedCount int
 	var mu sync.Mutex // protects resolvedCount and progress updates
+	analyzedCount := 0
+	totalUnmanaged := len(unmanaged)
 
 	client := esoui.NewClient()
 
@@ -276,7 +286,8 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 			}
 
 			mu.Lock()
-			progress(fmt.Sprintf("Searching for %s...", title))
+			analyzedCount++
+			progress(fmt.Sprintf("[%d/%d] Searching for %s...", analyzedCount, totalUnmanaged, title))
 			mu.Unlock()
 
 			queries := cleanAndGenerateQueries(title, addon.Metadata.Version)
@@ -528,6 +539,8 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 	var wg sync.WaitGroup
 	var tasks []UnmanagedMatchTask
 	var mu sync.Mutex
+	analyzedCount := 0
+	totalUnmanaged := len(unmanaged)
 
 	client := esoui.NewClient()
 	cfg, _ := m.storer.GetConfig()
@@ -561,28 +574,22 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 			
 			if cfg.AddonPath != "" {
 				addonPath := filepath.Join(cfg.AddonPath, folderName)
-				entries, _ := os.ReadDir(addonPath)
-				for _, f := range entries {
-					if !f.IsDir() {
-						lname := strings.ToLower(f.Name())
-						if strings.HasSuffix(lname, ".txt") || strings.HasSuffix(lname, ".addon") {
-							manifestPath := filepath.Join(addonPath, f.Name())
-							if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
-								if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil {
-									if manifest.Version != "" { addonVersion = manifest.Version }
-									if manifest.Author != "" { addonAuthor = manifest.Author }
-									if manifest.Title != "" { title = manifest.Title }
-									if manifest.Description != "" { addonDescription = manifest.Description }
-								}
-							}
-							break
+				manifestPath := store.FindManifestPath(addonPath, folderName)
+				if manifestPath != "" {
+					if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
+						if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil {
+							if manifest.Version != "" { addonVersion = manifest.Version }
+							if manifest.Author != "" { addonAuthor = manifest.Author }
+							if manifest.Title != "" { title = manifest.Title }
+							if manifest.Description != "" { addonDescription = manifest.Description }
 						}
 					}
 				}
 			}
 
 			mu.Lock()
-			progress(fmt.Sprintf("Analyzing matches for %s...", title))
+			analyzedCount++
+			progress(fmt.Sprintf("[%d/%d] Analyzing matches for %s...", analyzedCount, totalUnmanaged, title))
 			mu.Unlock()
 
 			queries := cleanAndGenerateQueries(title, addonVersion)

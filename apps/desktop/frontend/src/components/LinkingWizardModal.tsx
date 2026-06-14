@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useAddonStore } from '../stores/addonStore';
+import { useQueueStore } from '../stores/queueStore';
 import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check, Loader2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { esoui } from '../../wailsjs/go/models';
@@ -7,6 +8,10 @@ import { AddonUrlInput } from './AddonUrlInput';
 
 export const LinkingWizardModal: React.FC = () => {
   const { unmanagedTasks, isWizardOpen, setWizardOpen, linkUnmanagedAddon, isAnalyzingUnmanaged } = useAddonStore();
+  const { tasks } = useQueueStore();
+  const analyzingTask = tasks.find(t => t.name === 'Analyzing Unmanaged Addons');
+  const progressText = analyzingTask?.progress || 'Scanning ESOUI for potential matches. This may take a moment.';
+
   const [currentTaskIndex, setCurrentTaskIndex] = useState(0);
   const [selectedMatch, setSelectedMatch] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
@@ -51,7 +56,7 @@ export const LinkingWizardModal: React.FC = () => {
         <div className="bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl p-10 flex flex-col items-center text-center max-w-sm w-full">
           <Loader2 className="w-12 h-12 text-eso-gold animate-spin mb-4" />
           <h2 className="text-xl font-bold text-eso-light mb-2">Analyzing Addons...</h2>
-          <p className="text-eso-stone text-sm">Scanning ESOUI for potential matches. This may take a moment.</p>
+          <p className="text-eso-stone text-sm">{progressText}</p>
         </div>
       </div>
     );
