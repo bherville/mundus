@@ -1,7 +1,5 @@
 ---
-"desktop": minor
-"cli": minor
-"core": minor
+"mundus": minor
 ---
 
 feat: implement multi-context support (#26)
