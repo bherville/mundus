@@ -28,6 +28,7 @@ func (m *MockProvider) GetUpdates(installed []domain.Addon, onProgress func(curr
 	return result, nil
 }
 func (m *MockProvider) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) { return nil, nil }
+func (m *MockProvider) ClearCache() {}
 
 // MockStore implements the LocalStorer interface for testing.
 type MockStore struct {

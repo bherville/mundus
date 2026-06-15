@@ -28,7 +28,7 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
       const res = await searchDependency(addonName);
       if (res.results && res.results.length > 0) {
         setResolution(res);
-        setSelectedId(res.best_match_id || res.results[0].UIID);
+        setSelectedId(res.best_match_id || res.results[0].UID);
       } else {
         alert(`No results found on ESOUI for: ${addonName}`);
       }
@@ -86,8 +86,8 @@ export function UnmanagedResolver({ addonName, folderName, author, version, desc
                     onChange={(e) => setSelectedId(e.target.value)}
                   >
                     {resolution.results.map(r => (
-                      <option key={r.UIID} value={r.UIID}>
-                        {r.UIName} {r.UIID === resolution.best_match_id ? '(Best Match)' : ''}
+                      <option key={r.UID} value={r.UID}>
+                        {r.UIName} {r.UID === resolution.best_match_id ? '(Best Match)' : ''}
                       </option>
                     ))}
                   </select>

@@ -565,7 +565,10 @@ func (a *App) OpenLocalFolder(folderName string) error {
 
 // QueueUpdateCheck adds a task to the queue to check all addons for updates sequentially.
 // It emits "update-found" events to the frontend when an update is discovered.
-func (a *App) QueueUpdateCheck() error {
+func (a *App) QueueUpdateCheck(force bool) error {
+	if force {
+		a.addonm.ClearCache()
+	}
 	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, setName func(string), progress func(string)) error {
 		installed, err := a.ListInstalledAddons()
 		if err != nil {
@@ -640,7 +643,7 @@ func (a *App) QueueUpdateCheck() error {
 					progress(fmt.Sprintf("[%d/%d] Checked %s%s", curr, totalToCheck, addon.Metadata.Name, statusMsg))
 
 					if curr < int32(totalToCheck) {
-						time.Sleep(time.Duration(delayMs) * time.Millisecond)
+						// Removed sleep due to new instantaneous API caching
 					}
 				}
 			}()

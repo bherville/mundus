@@ -85,7 +85,7 @@ export const LinkingWizardModal: React.FC = () => {
     let successCount = 0;
     try {
       for (const cm of confidentMatches) {
-        await linkUnmanagedAddon(cm.folderName, cm.match.UIID);
+        await linkUnmanagedAddon(cm.folderName, cm.match.UID);
         successCount++;
         setCompletedTasks(prev => new Set(prev).add(cm.folderName));
       }
@@ -101,6 +101,10 @@ export const LinkingWizardModal: React.FC = () => {
     } finally {
       setIsLinking(false);
     }
+  };
+
+  const handleSelectMatch = (folderName: string, uid: string) => {
+    setSelectedMatch(uid);
   };
 
   const handleLinkManual = async () => {
@@ -247,9 +251,9 @@ export const LinkingWizardModal: React.FC = () => {
                   <div className="space-y-3">
                     {currentTask.matches.map((m) => (
                       <label 
-                        key={m.addon.UIID} 
+                        key={m.addon.UID} 
                         className={`flex items-start gap-4 p-4 rounded-xl border cursor-pointer transition-all ${
-                          selectedMatch === m.addon.UIID 
+                          selectedMatch === m.addon.UID 
                             ? 'bg-eso-charcoal border-eso-gold shadow-[0_0_15px_rgba(201,164,103,0.15)]' 
                             : 'bg-eso-charcoal/50 border-eso-charcoal-light hover:border-eso-stone hover:bg-eso-charcoal'
                         }`}
@@ -257,9 +261,9 @@ export const LinkingWizardModal: React.FC = () => {
                         <input 
                           type="radio" 
                           name="match" 
-                          value={m.addon.UIID}
-                          checked={selectedMatch === m.addon.UIID}
-                          onChange={(e) => setSelectedMatch(e.target.value)}
+                          value={m.addon.UID}
+                          checked={selectedMatch === m.addon.UID}
+                          onChange={() => handleSelectMatch(currentTask.folderName, m.addon.UID)}
                           className="mt-1 w-4 h-4 text-eso-gold border-eso-stone focus:ring-eso-gold focus:ring-offset-eso-charcoal"
                         />
                         <div className="flex-1 min-w-0">

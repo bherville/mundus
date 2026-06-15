@@ -24,4 +24,7 @@ type AddonProvider interface {
 	// CheckUpdate checks a single installed addon against its remote version.
 	// Returns a pointer to the new metadata if an update is available, or nil if none.
 	CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error)
+
+	// ClearCache invalidates any internally cached data.
+	ClearCache()
 }
