@@ -23,6 +23,8 @@ export function DeleteProfile(arg1:string):Promise<void>;
 
 export function ExportAddons(arg1:string):Promise<string>;
 
+export function GetActiveContext():Promise<string>;
+
 export function GetBackups():Promise<Array<backup.BackupMeta>>;
 
 export function GetDependencyGraph():Promise<domain.DependencyGraph>;
@@ -78,6 +80,8 @@ export function SaveSettings(arg1:store.Config):Promise<void>;
 export function SearchAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
 
 export function SearchDependency(arg1:string):Promise<manager.DependencyResolution>;
+
+export function SetActiveContext(arg1:string):Promise<void>;
 
 export function SelectAddonDir():Promise<string>;
 

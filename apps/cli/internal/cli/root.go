@@ -23,9 +23,11 @@ func init() {
 
 	rootCmd.PersistentFlags().StringP("output", "o", "table", "Output format (table, json, yaml)")
 	rootCmd.PersistentFlags().BoolP("verbose", "v", false, "Enable verbose output")
+	rootCmd.PersistentFlags().StringP("context", "c", "", "Override the active context for this command")
 	
 	viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
 	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
+	viper.BindPFlag("context", rootCmd.PersistentFlags().Lookup("context"))
 }
 
 func initConfig() {

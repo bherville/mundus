@@ -14,9 +14,17 @@ type S3Config struct {
 	SecretKey string `json:"secret_key"`
 }
 
+type Context struct {
+	Name               string `json:"name"`
+	AddonPath          string `json:"addon_path"`
+	SavedVariablesPath string `json:"saved_variables_path"`
+}
+
 type Config struct {
-	AddonPath          string            `json:"addon_path"`
-	SavedVariablesPath string            `json:"saved_variables_path"`
+	AddonPath          string            `json:"addon_path"` // Deprecated: use Contexts
+	SavedVariablesPath string            `json:"saved_variables_path"` // Deprecated: use Contexts
+	Contexts           map[string]Context `json:"contexts"`
+	DefaultContext     string            `json:"default_context"`
 	BackupPath         string            `json:"backup_path"`
 	CloudProvider      string            `json:"cloud_provider"` // "local", "gdrive", "s3"
 	CloudBackupPrefix  string            `json:"cloud_backup_prefix"`
@@ -59,6 +67,20 @@ func (s *LocalStore) GetConfig() (Config, error) {
 	if config.APIKeys == nil {
 		config.APIKeys = make(map[string]string)
 	}
+	if config.Contexts == nil {
+		config.Contexts = make(map[string]Context)
+	}
+
+	// Migrate old AddonPath to a Default context if contexts are empty
+	if len(config.Contexts) == 0 && config.AddonPath != "" {
+		config.Contexts["Live"] = Context{
+			Name:               "Live",
+			AddonPath:          config.AddonPath,
+			SavedVariablesPath: config.SavedVariablesPath,
+		}
+		config.DefaultContext = "Live"
+	}
+
 	if config.Theme == "" {
 		config.Theme = "system"
 	}

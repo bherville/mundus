@@ -332,9 +332,27 @@ export namespace store {
 	        this.secret_key = source["secret_key"];
 	    }
 	}
+	export class Context {
+	    name: string;
+	    addon_path: string;
+	    saved_variables_path: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Context(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.addon_path = source["addon_path"];
+	        this.saved_variables_path = source["saved_variables_path"];
+	    }
+	}
 	export class Config {
 	    addon_path: string;
 	    saved_variables_path: string;
+	    contexts: Record<string, Context>;
+	    default_context: string;
 	    backup_path: string;
 	    cloud_provider: string;
 	    cloud_backup_prefix: string;
@@ -360,6 +378,8 @@ export namespace store {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.addon_path = source["addon_path"];
 	        this.saved_variables_path = source["saved_variables_path"];
+	        this.contexts = this.convertValues(source["contexts"], Context, true);
+	        this.default_context = source["default_context"];
 	        this.backup_path = source["backup_path"];
 	        this.cloud_provider = source["cloud_provider"];
 	        this.cloud_backup_prefix = source["cloud_backup_prefix"];

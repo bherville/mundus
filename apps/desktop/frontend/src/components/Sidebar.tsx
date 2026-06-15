@@ -1,5 +1,6 @@
 import React from 'react';
-import { Package, DownloadCloud, Settings, Database, Layers, Activity } from 'lucide-react';
+import { Package, DownloadCloud, Settings, Database, Layers, Activity, ChevronDown } from 'lucide-react';
+import { useSettingsStore } from '../stores/settingsStore';
 import { useQueueStore, QueueTask } from '../stores/queueStore';
 import { QueueModal } from './QueueModal';
 import { TaskStatusBadge } from './TaskComponents';
@@ -25,9 +26,13 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
   return (
     <>
     <aside className="w-64 bg-eso-navy border-r border-eso-charcoal flex flex-col h-screen select-none">
-      <div className="p-6">
+      <div className="p-6 pb-2">
         <h1 className="text-2xl font-display text-eso-gold tracking-wider uppercase">Mundus</h1>
         <p className="text-xs text-eso-stone mt-1">ESO Addon Manager</p>
+      </div>
+
+      <div className="px-4 mt-2">
+        <ContextSwitcher />
       </div>
 
       <nav className="flex-1 px-4 space-y-2 mt-4">
@@ -116,6 +121,52 @@ function QueueWidget({ onTaskClick }: { onTaskClick: (task: QueueTask) => void }
               <div className="text-eso-stone truncate" title={t.progress}>{t.progress}</div>
               {t.error && <div className="text-red-400 mt-1 break-words line-clamp-1">{t.error}</div>}
             </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ContextSwitcher() {
+  const { config, activeContextName, switchContext } = useSettingsStore();
+  const [isOpen, setIsOpen] = React.useState(false);
+
+  if (!config || !config.contexts || Object.keys(config.contexts).length <= 1) {
+    return null;
+  }
+
+  const contexts = Object.values(config.contexts);
+
+  return (
+    <div className="relative">
+      <button 
+        onClick={() => setIsOpen(!isOpen)}
+        className="w-full flex items-center justify-between px-3 py-2 bg-eso-charcoal/30 border border-eso-charcoal rounded-lg hover:bg-eso-charcoal/50 transition-colors"
+      >
+        <span className="text-sm font-medium text-eso-light truncate">
+          {activeContextName || 'Default'}
+        </span>
+        <ChevronDown className="w-4 h-4 text-eso-stone" />
+      </button>
+
+      {isOpen && (
+        <div className="absolute top-full left-0 w-full mt-1 bg-eso-navy border border-eso-charcoal rounded-lg shadow-xl z-50 overflow-hidden">
+          {contexts.map(ctx => (
+            <button
+              key={ctx.name}
+              onClick={() => {
+                switchContext(ctx.name);
+                setIsOpen(false);
+              }}
+              className={`w-full text-left px-3 py-2 text-sm transition-colors ${
+                activeContextName === ctx.name 
+                  ? 'bg-eso-charcoal text-eso-gold' 
+                  : 'text-eso-light hover:bg-eso-charcoal/50'
+              }`}
+            >
+              {ctx.name}
+            </button>
           ))}
         </div>
       )}

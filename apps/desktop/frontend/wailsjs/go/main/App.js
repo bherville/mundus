@@ -34,6 +34,10 @@ export function ExportAddons(arg1) {
   return window['go']['main']['App']['ExportAddons'](arg1);
 }
 
+export function GetActiveContext() {
+  return window['go']['main']['App']['GetActiveContext']();
+}
+
 export function GetBackups() {
   return window['go']['main']['App']['GetBackups']();
 }
@@ -144,6 +148,10 @@ export function SearchAddons(arg1) {
 
 export function SearchDependency(arg1) {
   return window['go']['main']['App']['SearchDependency'](arg1);
+}
+
+export function SetActiveContext(arg1) {
+  return window['go']['main']['App']['SetActiveContext'](arg1);
 }
 
 export function SelectAddonDir() {

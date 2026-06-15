@@ -34,13 +34,19 @@ type LocalStorer interface {
 
 	// SaveConfig persists the app configuration.
 	SaveConfig(cfg Config) error
+	// GetActiveContext returns the name of the active context.
+	GetActiveContext() string
+
+	// SetActiveContext changes the active context.
+	SetActiveContext(name string) error
 }
 
 // LocalStore implements the LocalStorer interface for filesystem operations.
 type LocalStore struct {
-	basePath   string // Base directory for app data
-	addonPath  string // Directory where addons are installed
-	configPath string // Path to config file
+	basePath      string // Base directory for app data
+	addonPath     string // Directory where addons are installed
+	configPath    string // Path to config file
+	activeContext string // Name of the active context
 }
 
 // NewLocalStore creates a new LocalStore instance.
@@ -71,15 +77,24 @@ func NewLocalStore() (*LocalStore, error) {
 		return nil, err
 	}
 
-	if cfg.AddonPath == "" {
+	if len(cfg.Contexts) == 0 {
 		detected, err := DetectESOAddonPath()
 		if err == nil && detected != "" {
-			cfg.AddonPath = detected
+			cfg.Contexts["Live"] = Context{
+				Name:      "Live",
+				AddonPath: detected,
+			}
+			cfg.DefaultContext = "Live"
 			store.SaveConfig(cfg)
 		}
 	}
 
-	store.addonPath = cfg.AddonPath
+	if cfg.DefaultContext != "" {
+		store.activeContext = cfg.DefaultContext
+		if ctx, ok := cfg.Contexts[cfg.DefaultContext]; ok {
+			store.addonPath = ctx.AddonPath
+		}
+	}
 
 	// Ensure addon path exists if configured
 	if store.addonPath != "" {
@@ -87,6 +102,34 @@ func NewLocalStore() (*LocalStore, error) {
 	}
 
 	return store, nil
+}
+
+// GetActiveContext returns the name of the active context.
+func (s *LocalStore) GetActiveContext() string {
+	return s.activeContext
+}
+
+// SetActiveContext changes the active context and re-evaluates the addon path.
+func (s *LocalStore) SetActiveContext(name string) error {
+	cfg, err := s.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	ctx, ok := cfg.Contexts[name]
+	if !ok {
+		return fmt.Errorf("context not found: %s", name)
+	}
+
+	s.activeContext = name
+	s.addonPath = ctx.AddonPath
+
+	// Ensure addon path exists
+	if s.addonPath != "" {
+		os.MkdirAll(s.addonPath, 0755)
+	}
+
+	return nil
 }
 
 // ListInstalled scans the addon directory and returns installed addons.

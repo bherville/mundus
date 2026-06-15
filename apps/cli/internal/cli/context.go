@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 
+	"github.com/spf13/viper"
+
 	"github.com/mundus-app/mundus/libs/core/backup"
 	"github.com/mundus-app/mundus/libs/core/manager"
 	"github.com/mundus-app/mundus/libs/core/profile"
@@ -23,6 +25,13 @@ func InitContext() (*Context, error) {
 	localStorage, err := store.NewLocalStore()
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize local store: %w", err)
+	}
+
+	ctxName := viper.GetString("context")
+	if ctxName != "" {
+		if err := localStorage.SetActiveContext(ctxName); err != nil {
+			return nil, fmt.Errorf("failed to set active context: %w", err)
+		}
 	}
 
 	provider := esoui.NewESOUIProvider()

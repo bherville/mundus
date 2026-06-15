@@ -106,6 +106,35 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	return a.storer.SaveConfig(cfg)
 }
 
+// GetActiveContext returns the name of the active context.
+func (a *App) GetActiveContext() string {
+	if a.storer == nil {
+		return ""
+	}
+	return a.storer.GetActiveContext()
+}
+
+// SetActiveContext changes the active context and emits an event to refresh.
+func (a *App) SetActiveContext(name string) error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	if err := a.storer.SetActiveContext(name); err != nil {
+		return err
+	}
+	
+	// Re-initialize provider and manager to use new addonPath
+	provider := esoui.NewESOUIProvider()
+	a.addonm = manager.New(provider, a.storer)
+	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
+		runtime.EventsEmit(a.ctx, eventName, data)
+	})
+
+	runtime.EventsEmit(a.ctx, "context-changed", name)
+	runtime.EventsEmit(a.ctx, "update-check-finished")
+	return nil
+}
+
 // SetWindowTheme updates the native window titlebar theme.
 func (a *App) SetWindowTheme(theme string) {
 	switch theme {
