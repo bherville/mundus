@@ -102,16 +102,19 @@ build_windows_amd64:
   rules:
     - if: '$CI_COMMIT_TAG'
   script:
-    - npm install -g pnpm@9.0.0
-    - pnpm install
+    - $env:GOPATH = "$env:CI_PROJECT_DIR\.go"
+    - $env:Path += ";$env:GOPATH\bin"
+    - npx pnpm@9.0.0 install
     - go install github.com/wailsapp/wails/v2/cmd/wails@latest
-    - pnpm nx run desktop:build -c windows-amd64
-    - pnpm nx run cli:build -c windows-amd64
+    - npx pnpm@9.0.0 nx run desktop:build -c windows-amd64
+    - npx pnpm@9.0.0 nx run cli:build -c windows-amd64
     - cd apps\desktop\build\bin
-    - mv mundus.exe mundus-windows-amd64.exe
-    - sha256sum mundus-windows-amd64.exe > mundus-windows-amd64.exe.sha256
-    - mv mundus-cli.exe mundus-cli-windows-amd64.exe
-    - sha256sum mundus-cli-windows-amd64.exe > mundus-cli-windows-amd64.exe.sha256
+    - Move-Item mundus.exe mundus-windows-amd64.exe
+    - $hash1 = (Get-FileHash mundus-windows-amd64.exe -Algorithm SHA256).Hash.ToLower()
+    - Write-Output "$hash1  mundus-windows-amd64.exe" | Out-File -Encoding ASCII mundus-windows-amd64.exe.sha256
+    - Move-Item mundus-cli.exe mundus-cli-windows-amd64.exe
+    - $hash2 = (Get-FileHash mundus-cli-windows-amd64.exe -Algorithm SHA256).Hash.ToLower()
+    - Write-Output "$hash2  mundus-cli-windows-amd64.exe" | Out-File -Encoding ASCII mundus-cli-windows-amd64.exe.sha256
   artifacts:
     paths:
       - apps/desktop/build/bin/mundus-*
