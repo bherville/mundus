@@ -1,5 +1,11 @@
 # mundus
 
+## 0.5.4
+
+### Patch Changes
+
+- e849a7a: The Windows binaries are now generated via linux builder
+
 ## 0.5.3
 
 ### Patch Changes

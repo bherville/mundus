@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.1.3
+
+### Patch Changes
+
+- e849a7a: The Windows binaries are now generated via linux builder
+
 ## 0.1.2
 
 ### Patch Changes
