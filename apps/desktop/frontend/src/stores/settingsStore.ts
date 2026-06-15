@@ -1,23 +1,31 @@
 import { create } from 'zustand';
 import { store } from '../../wailsjs/go/models';
-import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir, SelectBackupDir, AuthenticateGDrive } from '../../wailsjs/go/main/App';
+import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir, SelectBackupDir, AuthenticateGDrive, GetActiveContext, SetActiveContext, AutoDetectContexts, GetAvailableDrives } from '../../wailsjs/go/main/App';
 
 interface SettingsState {
   config: store.Config | null;
   isLoading: boolean;
   error: string | null;
 
+  activeContextName: string | null;
+
   // Actions
   fetchConfig: () => Promise<void>;
   updateConfig: (updates: Partial<store.Config>) => Promise<void>;
-  selectDirectory: () => Promise<void>;
-  selectSavedVariablesDirectory: () => Promise<void>;
+  switchContext: (name: string) => Promise<void>;
+  addContext: (name: string, addonPath: string, svPath?: string) => Promise<void>;
+  removeContext: (name: string) => Promise<void>;
+  selectDirectory: () => Promise<string | null>;
+  selectSavedVariablesDirectory: () => Promise<string | null>;
   selectBackupDirectory: () => Promise<void>;
   authenticateGoogleDrive: () => Promise<void>;
+  autoDetectContexts: (drives: string[]) => Promise<Record<string, string>>;
+  getAvailableDrives: () => Promise<string[]>;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   config: null,
+  activeContextName: null,
   isLoading: false,
   error: null,
 
@@ -25,7 +33,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const config = await GetSettings();
-      set({ config, isLoading: false });
+      const activeCtx = await GetActiveContext();
+      set({ config, activeContextName: activeCtx, isLoading: false });
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
@@ -55,25 +64,73 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     }
   },
 
+  switchContext: async (name: string) => {
+    try {
+      await SetActiveContext(name);
+      set({ activeContextName: name });
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  addContext: async (name: string, addonPath: string, svPath?: string) => {
+    const config = get().config;
+    if (!config) return;
+
+    const newContexts = { ...config.contexts };
+    newContexts[name] = new store.Context({
+      name,
+      addon_path: addonPath,
+      saved_variables_path: svPath || '',
+    });
+
+    const newConfig = new store.Config({
+      ...config,
+      contexts: newContexts,
+      default_context: config.default_context || name
+    });
+
+    await get().updateConfig(newConfig);
+  },
+
+  removeContext: async (name: string) => {
+    const config = get().config;
+    if (!config || !config.contexts) return;
+
+    const newContexts = { ...config.contexts };
+    delete newContexts[name];
+
+    let newDefault = config.default_context;
+    if (newDefault === name) {
+      newDefault = Object.keys(newContexts)[0] || '';
+    }
+
+    const newConfig = new store.Config({
+      ...config,
+      contexts: newContexts,
+      default_context: newDefault
+    });
+
+    await get().updateConfig(newConfig);
+  },
+
   selectDirectory: async () => {
     try {
       const path = await SelectAddonDir();
-      if (path) {
-        await get().updateConfig({ addon_path: path });
-      }
+      return path || null;
     } catch (err: any) {
       set({ error: err.message || String(err) });
+      return null;
     }
   },
 
   selectSavedVariablesDirectory: async () => {
     try {
       const path = await SelectSavedVariablesDir();
-      if (path) {
-        await get().updateConfig({ saved_variables_path: path });
-      }
+      return path || null;
     } catch (err: any) {
       set({ error: err.message || String(err) });
+      return null;
     }
   },
 
@@ -94,6 +151,26 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       await get().fetchConfig();
     } catch (err: any) {
       set({ error: err.message || String(err) });
+    }
+  },
+
+  autoDetectContexts: async (drives: string[]) => {
+    try {
+      const contexts = await AutoDetectContexts(drives);
+      return contexts || {};
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      return {};
+    }
+  },
+
+  getAvailableDrives: async () => {
+    try {
+      const drives = await GetAvailableDrives();
+      return drives || [];
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      return [];
     }
   }
 }));

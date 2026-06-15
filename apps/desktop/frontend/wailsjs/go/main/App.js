@@ -10,6 +10,10 @@ export function AuthenticateGDrive() {
   return window['go']['main']['App']['AuthenticateGDrive']();
 }
 
+export function AutoDetectContexts(arg1) {
+  return window['go']['main']['App']['AutoDetectContexts'](arg1);
+}
+
 export function AutoLinkUnmanaged() {
   return window['go']['main']['App']['AutoLinkUnmanaged']();
 }
@@ -32,6 +36,14 @@ export function DeleteProfile(arg1) {
 
 export function ExportAddons(arg1) {
   return window['go']['main']['App']['ExportAddons'](arg1);
+}
+
+export function GetActiveContext() {
+  return window['go']['main']['App']['GetActiveContext']();
+}
+
+export function GetAvailableDrives() {
+  return window['go']['main']['App']['GetAvailableDrives']();
 }
 
 export function GetBackups() {
@@ -156,6 +168,10 @@ export function SelectBackupDir() {
 
 export function SelectSavedVariablesDir() {
   return window['go']['main']['App']['SelectSavedVariablesDir']();
+}
+
+export function SetActiveContext(arg1) {
+  return window['go']['main']['App']['SetActiveContext'](arg1);
 }
 
 export function SetWindowTheme(arg1) {

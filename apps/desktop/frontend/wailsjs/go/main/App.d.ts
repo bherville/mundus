@@ -11,6 +11,8 @@ export function ApplyProfile(arg1:string):Promise<void>;
 
 export function AuthenticateGDrive():Promise<void>;
 
+export function AutoDetectContexts(arg1:Array<string>):Promise<Record<string, string>>;
+
 export function AutoLinkUnmanaged():Promise<number>;
 
 export function CancelTask(arg1:string):Promise<void>;
@@ -22,6 +24,10 @@ export function DeleteBackup(arg1:string):Promise<void>;
 export function DeleteProfile(arg1:string):Promise<void>;
 
 export function ExportAddons(arg1:string):Promise<string>;
+
+export function GetActiveContext():Promise<string>;
+
+export function GetAvailableDrives():Promise<Array<string>>;
 
 export function GetBackups():Promise<Array<backup.BackupMeta>>;
 
@@ -84,6 +90,8 @@ export function SelectAddonDir():Promise<string>;
 export function SelectBackupDir():Promise<string>;
 
 export function SelectSavedVariablesDir():Promise<string>;
+
+export function SetActiveContext(arg1:string):Promise<void>;
 
 export function SetWindowTheme(arg1:string):Promise<void>;
 

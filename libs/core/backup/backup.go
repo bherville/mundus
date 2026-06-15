@@ -34,11 +34,28 @@ func (m *Manager) getStorage() (Storage, error) {
 		return nil, fmt.Errorf("failed to read config: %w", err)
 	}
 
+	activeContext := m.storer.GetActiveContext()
+	if activeContext == "" {
+		activeContext = "Default"
+	}
+
 	switch cfg.CloudProvider {
 	case "gdrive":
-		return NewGDriveStorage(context.Background(), m.storer, cfg.CloudBackupPrefix)
+		prefix := cfg.CloudBackupPrefix
+		if prefix != "" {
+			prefix += "/" + activeContext
+		} else {
+			prefix = activeContext
+		}
+		return NewGDriveStorage(context.Background(), m.storer, prefix)
 	case "s3":
-		return NewS3Storage(context.Background(), cfg.S3Config, cfg.CloudBackupPrefix)
+		prefix := cfg.CloudBackupPrefix
+		if prefix != "" {
+			prefix += "/" + activeContext
+		} else {
+			prefix = activeContext
+		}
+		return NewS3Storage(context.Background(), cfg.S3Config, prefix)
 	default:
 		backupPath := cfg.BackupPath
 		if backupPath == "" {
@@ -48,7 +65,8 @@ func (m *Manager) getStorage() (Storage, error) {
 			}
 			backupPath = filepath.Join(homeDir, ".mundus", "backups")
 		}
-
+		
+		backupPath = filepath.Join(backupPath, activeContext)
 		return NewLocalStorage(backupPath)
 	}
 }
@@ -64,6 +82,11 @@ func (m *Manager) GetBackupPath() (string, error) {
 		return "", fmt.Errorf("cloud providers do not have a local backup directory")
 	}
 
+	activeContext := m.storer.GetActiveContext()
+	if activeContext == "" {
+		activeContext = "Default"
+	}
+
 	backupPath := cfg.BackupPath
 	if backupPath == "" {
 		homeDir, err := os.UserHomeDir()
@@ -73,6 +96,7 @@ func (m *Manager) GetBackupPath() (string, error) {
 		backupPath = filepath.Join(homeDir, ".mundus", "backups")
 	}
 
+	backupPath = filepath.Join(backupPath, activeContext)
 	return backupPath, nil
 }
 
@@ -93,9 +117,15 @@ func (m *Manager) getSavedVariablesPath() (string, error) {
 		return "", err
 	}
 
-	svPath := cfg.SavedVariablesPath
-	if svPath == "" && cfg.AddonPath != "" {
-		svPath = filepath.Join(filepath.Dir(cfg.AddonPath), "SavedVariables")
+	activeContext := m.storer.GetActiveContext()
+	ctx, ok := cfg.Contexts[activeContext]
+	if !ok {
+		return "", fmt.Errorf("active context not found: %s", activeContext)
+	}
+
+	svPath := ctx.SavedVariablesPath
+	if svPath == "" && ctx.AddonPath != "" {
+		svPath = filepath.Join(filepath.Dir(ctx.AddonPath), "SavedVariables")
 	}
 
 	if svPath == "" {

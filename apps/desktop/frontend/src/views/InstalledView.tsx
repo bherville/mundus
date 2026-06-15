@@ -10,7 +10,7 @@ import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
@@ -193,81 +193,92 @@ export function InstalledView() {
 
   return (
     <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 w-full min-w-0">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
         <div className="flex-1 min-w-0 w-full flex items-center gap-4">
-          <div>
+          <div className="min-w-0 w-full">
             <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
             <p className="text-eso-stone truncate">Manage your currently installed ESO addons.</p>
           </div>
         </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 w-full md:w-auto">
+        <div className="flex flex-row items-center gap-2 shrink-0">
+          <button
+            onClick={() => checkUpdates()}
+            disabled={isScanningUpdates}
+            className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent shadow-sm"
+          >
+            <RefreshCw className={`w-4 h-4 ${isScanningUpdates ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Check Updates</span>
+          </button>
+          
           {updates.length > 0 && (
             <button
               onClick={updateAll}
-              className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap"
+              className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap shadow-sm"
             >
               <Download className="w-4 h-4" />
               Update All ({updates.length})
             </button>
           )}
-          {unmanagedCount > 0 && (
-            <button
-              onClick={handleAutoLink}
-              disabled={isLoading}
-              className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 disabled:opacity-50 whitespace-nowrap"
-            >
-              {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-              Auto-Link Unmanaged ({unmanagedCount})
-            </button>
-          )}
-          <button
-            onClick={handleImport}
-            disabled={isLoading}
-            className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light hover:text-eso-light transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent focus:border-eso-gold shadow-sm"
-          >
-            <Download className="w-4 h-4 rotate-180" />
-            Import
-          </button>
-          <div className="relative">
-            <select
-              value=""
-              onChange={(e) => {
-                if (e.target.value) {
-                  handleExport(e.target.value);
-                }
-              }}
-              className="appearance-none block w-full items-center gap-2 px-4 py-2 pl-10 pr-8 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light hover:text-eso-light transition-colors cursor-pointer outline-none border border-transparent focus:border-eso-gold shadow-sm"
-            >
-              <option value="" disabled hidden>Export As...</option>
-              <option value="json" className="bg-eso-navy text-eso-light">Export as JSON</option>
-              <option value="csv" className="bg-eso-navy text-eso-light">Export as CSV</option>
-            </select>
-            <Download className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none text-eso-light" />
-            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 pointer-events-none text-eso-light opacity-50 text-xs">▼</div>
-          </div>
-          
+
           <div className="relative">
             <button
               onClick={() => setShowMenu(!showMenu)}
-              className="flex items-center gap-2 px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors border border-transparent shadow-sm h-full"
+              className="flex items-center gap-2 px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors shadow-sm h-full"
             >
               <Menu className="w-5 h-5" />
             </button>
             {showMenu && (
-              <div className="absolute right-0 mt-2 w-56 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl z-10 overflow-hidden">
+              <div className="absolute right-0 mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl z-50 overflow-hidden py-1">
+                <button
+                  onClick={() => { setShowMenu(false); handleImport(); }}
+                  disabled={isLoading}
+                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4 text-eso-gold rotate-180" />
+                  Import Addons
+                </button>
+                <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
+                <button
+                  onClick={() => { setShowMenu(false); handleExport('json'); }}
+                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                >
+                  <Download className="w-4 h-4 text-eso-stone" />
+                  Export as JSON
+                </button>
+                <button
+                  onClick={() => { setShowMenu(false); handleExport('csv'); }}
+                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                >
+                  <Download className="w-4 h-4 text-eso-stone" />
+                  Export as CSV
+                </button>
+                
+                <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
+                
+                {unmanagedCount > 0 && (
+                  <button
+                    onClick={() => { setShowMenu(false); handleAutoLink(); }}
+                    disabled={isLoading}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
+                  >
+                    {isLoading ? <Loader2 className="w-4 h-4 text-eso-gold animate-spin" /> : <PackageOpen className="w-4 h-4 text-eso-gold" />}
+                    Auto-Link Unmanaged ({unmanagedCount})
+                  </button>
+                )}
+                
                 <button
                   onClick={handleResolveUnmanaged}
-                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-2"
+                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
                 >
                   <Wand2 className="w-4 h-4 text-eso-gold" />
                   Resolve Matches Wizard
                 </button>
               </div>
             )}
-            {/* Close menu when clicking outside (simple implementation) */}
+            {/* Close menu when clicking outside */}
             {showMenu && (
               <div 
-                className="fixed inset-0 z-0" 
+                className="fixed inset-0 z-40" 
                 onClick={() => setShowMenu(false)}
               />
             )}
