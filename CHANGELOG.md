@@ -1,5 +1,29 @@
 # mundus
 
+## 0.5.0
+
+### Minor Changes
+
+- 162709c: feat: implement multi-context support (#26)
+
+  ### Multi-Environment Support & UI Enhancements
+  - **Auto-Detect**: Scans available local drives and explicitly locates Windows User folders (even under Wine/Proton linux translations) to find "Live" and "PTS" ESO environments.
+  - **Context Management**: Added robust switching between Live and PTS environments, both in the UI Sidebar and via the CLI.
+  - **UI Consolidation**: Removed the redundant "Updates" screen, moving update indicators and checks directly into the "My Addons" view.
+  - **Persistent Defaults**: Context switching now permanently saves your preferred default context across application restarts.
+  - **CLI Parity**: Added `mundus-cli context auto-detect` command to mirror frontend capabilities.
+
+### Patch Changes
+
+- c164696: perf: optimize addon update checks and resolve UI freeze
+
+  ### Update Checking Optimizations
+  - **API Migration**: Migrated ESOUI update checking from HTML scraping to the official JSON API (`api.mmoui.com/v3`).
+  - **Caching**: Implemented in-memory caching for the 2.4MB API file list.
+  - **Speed**: Removed hard-coded sleep delays from the CLI and Desktop update loops, as network delays are no longer necessary.
+  - **Force Update**: Added force-update functionality with a cache clearing interface (`--force` in CLI, `force` arg in UI).
+  - **Stability**: Implemented IPC event throttling (max 10fps) in the queue manager to resolve React UI freezes caused by high-throughput synchronous progress emissions.
+
 ## 0.4.0
 
 ### Minor Changes
