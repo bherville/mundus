@@ -11,6 +11,8 @@ export function ApplyProfile(arg1:string):Promise<void>;
 
 export function AuthenticateGDrive():Promise<void>;
 
+export function AutoDetectContexts(arg1:Array<string>):Promise<Record<string, string>>;
+
 export function AutoLinkUnmanaged():Promise<number>;
 
 export function CancelTask(arg1:string):Promise<void>;
@@ -24,6 +26,8 @@ export function DeleteProfile(arg1:string):Promise<void>;
 export function ExportAddons(arg1:string):Promise<string>;
 
 export function GetActiveContext():Promise<string>;
+
+export function GetAvailableDrives():Promise<Array<string>>;
 
 export function GetBackups():Promise<Array<backup.BackupMeta>>;
 

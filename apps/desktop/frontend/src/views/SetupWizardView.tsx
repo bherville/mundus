@@ -1,11 +1,28 @@
 import React, { useState } from 'react';
 import { useSettingsStore } from '../stores/settingsStore';
-import { FolderOpen, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { FolderOpen, Plus, Trash2, CheckCircle2, Search } from 'lucide-react';
+import { AutoDetectModal } from '../components/AutoDetectModal';
 
 export function SetupWizardView() {
-  const { config, updateConfig, selectDirectory, addContext, switchContext } = useSettingsStore();
+  const { updateConfig, selectDirectory, addContext, switchContext } = useSettingsStore();
   
-  const [contexts, setContexts] = useState([{ name: 'Live', addonPath: '' }]);
+  const [contexts, setContexts] = useState<{name: string, addonPath: string}[]>([{ name: 'Live', addonPath: '' }]);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const handleAutoDetectSuccess = (detected: Record<string, string>) => {
+    const newContexts: {name: string, addonPath: string}[] = [];
+    if (detected['Live']) {
+      newContexts.push({ name: 'Live', addonPath: detected['Live'] });
+    }
+    if (detected['PTS']) {
+      newContexts.push({ name: 'PTS', addonPath: detected['PTS'] });
+    }
+    
+    if (newContexts.length > 0) {
+      setContexts(newContexts);
+    }
+    setIsModalOpen(false);
+  };
 
   const handleSelectDir = async (index: number) => {
     const path = await selectDirectory();
@@ -57,17 +74,27 @@ export function SetupWizardView() {
             <div className="p-6 bg-eso-charcoal/50 rounded-xl border border-eso-charcoal space-y-4">
               <div className="flex justify-between items-end mb-4">
                 <div>
-                  <h2 className="text-xl font-semibold text-eso-light mb-1">Configure Contexts</h2>
+                  <h2 className="flex items-center gap-2 text-xl font-semibold text-eso-light mb-1">
+                    Configure Contexts
+                  </h2>
                   <p className="text-sm text-eso-stone">
                     Mundus uses "Contexts" to manage addons for multiple installations (e.g. Live, PTS, EU). Add at least one.
                   </p>
                 </div>
-                <button
-                  onClick={handleAddContextLine}
-                  className="flex items-center gap-2 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-sm font-medium rounded-lg transition-colors border border-eso-charcoal"
-                >
-                  <Plus className="w-4 h-4" /> Add
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setIsModalOpen(true)}
+                    className="flex items-center gap-2 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-gold text-sm font-bold rounded-lg transition-colors border border-eso-gold"
+                  >
+                    <Search className="w-4 h-4" /> Auto-Detect
+                  </button>
+                  <button
+                    onClick={handleAddContextLine}
+                    className="flex items-center gap-2 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-sm font-medium rounded-lg transition-colors border border-eso-charcoal"
+                  >
+                    <Plus className="w-4 h-4" /> Add
+                  </button>
+                </div>
               </div>
 
               {contexts.map((ctx, index) => (
@@ -129,6 +156,11 @@ export function SetupWizardView() {
           </div>
         </div>
       </div>
+      <AutoDetectModal 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={handleAutoDetectSuccess}
+      />
     </div>
   );
 }

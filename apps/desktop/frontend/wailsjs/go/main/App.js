@@ -10,6 +10,10 @@ export function AuthenticateGDrive() {
   return window['go']['main']['App']['AuthenticateGDrive']();
 }
 
+export function AutoDetectContexts(arg1) {
+  return window['go']['main']['App']['AutoDetectContexts'](arg1);
+}
+
 export function AutoLinkUnmanaged() {
   return window['go']['main']['App']['AutoLinkUnmanaged']();
 }
@@ -36,6 +40,10 @@ export function ExportAddons(arg1) {
 
 export function GetActiveContext() {
   return window['go']['main']['App']['GetActiveContext']();
+}
+
+export function GetAvailableDrives() {
+  return window['go']['main']['App']['GetAvailableDrives']();
 }
 
 export function GetBackups() {

@@ -1,11 +1,14 @@
 import React, { useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { useSettingsStore } from '../../stores/settingsStore';
-import { FolderOpen, Plus, Trash2, ShieldAlert } from 'lucide-react';
+import { FolderOpen, Plus, Trash2, ShieldAlert, Search } from 'lucide-react';
 import { store } from '../../../wailsjs/go/models';
+import { AutoDetectModal } from '../../components/AutoDetectModal';
 
 export function DirectorySettings() {
   const { config, activeContextName, switchContext, addContext, removeContext, selectDirectory, selectSavedVariablesDirectory, updateConfig } = useSettingsStore();
   const [showAddForm, setShowAddForm] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [newCtxName, setNewCtxName] = useState('');
   const [newCtxAddon, setNewCtxAddon] = useState('');
   const [newCtxSV, setNewCtxSV] = useState('');
@@ -53,6 +56,27 @@ export function DirectorySettings() {
     await updateConfig({ contexts: newContexts });
   };
 
+  const handleAutoDetectSuccess = async (detected: Record<string, string>) => {
+    let addedCount = 0;
+    for (const [name, path] of Object.entries(detected)) {
+      const existingCtx = config.contexts?.[name];
+      if (!existingCtx) {
+        await addContext(name, path);
+        addedCount++;
+      } else if (!existingCtx.addon_path || existingCtx.addon_path !== path) {
+        await addContext(name, path, existingCtx.saved_variables_path);
+        addedCount++;
+      }
+    }
+    
+    if (addedCount > 0) {
+      toast.success(`Auto-detect found and updated ${addedCount} environment(s)!`);
+    } else {
+      toast('Scan complete. No new environments found.', { icon: '🔍' });
+    }
+    setIsModalOpen(false);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-end">
@@ -60,12 +84,21 @@ export function DirectorySettings() {
           <h2 className="text-2xl font-display text-eso-light mb-1">Game Directories & Contexts</h2>
           <p className="text-eso-stone text-sm">Configure multiple ESO installations or accounts.</p>
         </div>
-        <button
-          onClick={() => setShowAddForm(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-eso-gold-light transition-colors"
-        >
-          <Plus className="w-4 h-4" /> Add Context
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setIsModalOpen(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal border border-eso-gold text-eso-gold font-bold rounded-lg hover:bg-eso-gold hover:text-eso-navy transition-colors justify-center"
+          >
+            <Search className="w-4 h-4" />
+            Auto-Detect
+          </button>
+          <button
+            onClick={() => setShowAddForm(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-eso-gold-light transition-colors"
+          >
+            <Plus className="w-4 h-4" /> Add Context
+          </button>
+        </div>
       </div>
 
       {showAddForm && (
@@ -210,6 +243,12 @@ export function DirectorySettings() {
           </div>
         </div>
       ))}
+
+      <AutoDetectModal 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSuccess={handleAutoDetectSuccess}
+      />
     </div>
   );
 }

@@ -129,7 +129,9 @@ func (s *LocalStore) SetActiveContext(name string) error {
 		os.MkdirAll(s.addonPath, 0755)
 	}
 
-	return nil
+	// Persist as the default context for next startup
+	cfg.DefaultContext = name
+	return s.SaveConfig(cfg)
 }
 
 // ListInstalled scans the addon directory and returns installed addons.

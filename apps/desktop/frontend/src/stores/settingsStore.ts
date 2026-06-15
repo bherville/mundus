@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { store } from '../../wailsjs/go/models';
-import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir, SelectBackupDir, AuthenticateGDrive, GetActiveContext, SetActiveContext } from '../../wailsjs/go/main/App';
+import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir, SelectBackupDir, AuthenticateGDrive, GetActiveContext, SetActiveContext, AutoDetectContexts, GetAvailableDrives } from '../../wailsjs/go/main/App';
 
 interface SettingsState {
   config: store.Config | null;
@@ -19,6 +19,8 @@ interface SettingsState {
   selectSavedVariablesDirectory: () => Promise<string | null>;
   selectBackupDirectory: () => Promise<void>;
   authenticateGoogleDrive: () => Promise<void>;
+  autoDetectContexts: (drives: string[]) => Promise<Record<string, string>>;
+  getAvailableDrives: () => Promise<string[]>;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -149,6 +151,26 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       await get().fetchConfig();
     } catch (err: any) {
       set({ error: err.message || String(err) });
+    }
+  },
+
+  autoDetectContexts: async (drives: string[]) => {
+    try {
+      const contexts = await AutoDetectContexts(drives);
+      return contexts || {};
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      return {};
+    }
+  },
+
+  getAvailableDrives: async () => {
+    try {
+      const drives = await GetAvailableDrives();
+      return drives || [];
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      return [];
     }
   }
 }));

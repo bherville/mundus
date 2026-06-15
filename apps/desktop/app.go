@@ -135,6 +135,17 @@ func (a *App) SetActiveContext(name string) error {
 	return nil
 }
 
+// AutoDetectContexts scans common install locations for Live and PTS environments.
+func (a *App) AutoDetectContexts(drives []string) map[string]string {
+	return store.DetectContexts(drives)
+}
+
+// GetAvailableDrives returns a list of available system drives.
+func (a *App) GetAvailableDrives() []string {
+	return store.GetAvailableDrives()
+}
+
+
 // SetWindowTheme updates the native window titlebar theme.
 func (a *App) SetWindowTheme(theme string) {
 	switch theme {

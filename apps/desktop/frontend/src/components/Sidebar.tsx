@@ -15,9 +15,8 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
 
   const navItems = [
-    { id: 'installed', label: 'My Addons', icon: Package },
+    { id: 'installed', label: 'My Addons', icon: Package, badge: updateCount > 0 ? updateCount : undefined },
     { id: 'downloads', label: 'Downloads', icon: DownloadCloud },
-    { id: 'updates', label: 'Updates', icon: DownloadCloud, badge: updateCount },
     { id: 'backups', label: 'Backups', icon: Database },
     { id: 'profiles', label: 'Profiles', icon: Layers },
     { id: 'queue', label: 'Task Queue', icon: Activity },
