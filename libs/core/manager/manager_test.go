@@ -44,6 +44,8 @@ func (m *MockStore) Remove(id string) error { return nil }
 func (m *MockStore) GetConfig() (store.Config, error) { return store.Config{}, nil }
 func (m *MockStore) SaveConfig(cfg store.Config) error { return nil }
 func (m *MockStore) UpdateAddonMetadata(addon domain.Addon) error { return nil }
+func (m *MockStore) GetActiveContext() string { return "Default" }
+func (m *MockStore) SetActiveContext(name string) error { return nil }
 
 func TestManagerInstall(t *testing.T) {
 	provider := &MockProvider{

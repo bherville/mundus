@@ -3,7 +3,6 @@ import { Toaster, toast } from 'react-hot-toast';
 import { Layout } from './components/Layout';
 import { InstalledView } from './views/InstalledView';
 import { DownloadsView } from './views/DownloadsView';
-import { UpdatesView } from './views/UpdatesView';
 import { SettingsView } from './views/SettingsView';
 import { SetupWizardView } from './views/SetupWizardView';
 import { QueueView } from './views/QueueView';
@@ -98,7 +97,6 @@ export default function App() {
     switch (currentView) {
       case 'installed': return <InstalledView />;
       case 'downloads': return <DownloadsView />;
-      case 'updates': return <UpdatesView />;
       case 'queue': return <QueueView />;
       case 'backups': return <BackupsView />;
       case 'profiles': return <ProfilesView />;
