@@ -192,7 +192,7 @@ export function InstalledView() {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto h-full flex flex-col pt-10">
+    <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 w-full min-w-0">
         <div className="flex-1 min-w-0 w-full flex items-center gap-4">
           <div>

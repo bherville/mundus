@@ -36,7 +36,7 @@ export function BackupsView() {
   }, [fetchBackups]);
 
   return (
-    <div className="space-y-6 h-full flex flex-col max-w-5xl mx-auto">
+    <div className="space-y-6 h-full flex flex-col w-full max-w-[1600px] mx-auto">
       <div className="flex justify-between items-end">
         <div>
           <h1 className="text-3xl font-display text-eso-light mb-2">Data Management</h1>
