@@ -3,7 +3,7 @@ package importaddon
 import (
 	"encoding/json"
 
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // JSONImporter implements Importer for JSON format.

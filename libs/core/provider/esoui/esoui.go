@@ -1,7 +1,7 @@
 package esoui
 
 import (
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // ESOUIProvider implements the AddonProvider interface for ESOUI.com

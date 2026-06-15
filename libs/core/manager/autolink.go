@@ -12,9 +12,9 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/mundus-app/mundus/libs/core/domain"
-	"github.com/mundus-app/mundus/libs/core/provider/esoui"
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 // normalizeTokens breaks a string into tokens and normalizes them for comparison.

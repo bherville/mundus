@@ -1,12 +1,12 @@
-module github.com/mundus-app/mundus/apps/cli
+module gitlab.com/bherville/mundus/apps/cli
 
 go 1.25.8
 
 require (
-	github.com/mundus-app/mundus/libs/core v0.0.0
 	github.com/schollz/progressbar/v3 v3.19.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
+	gitlab.com/bherville/mundus/libs/core v0.0.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -14,8 +14,6 @@ require (
 	cloud.google.com/go/auth v0.20.0 // indirect
 	cloud.google.com/go/auth/oauth2adapt v0.2.8 // indirect
 	cloud.google.com/go/compute/metadata v0.9.0 // indirect
-	github.com/PuerkitoBio/goquery v1.12.0 // indirect
-	github.com/andybalholm/cascadia v1.3.3 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.42.0 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.13 // indirect
 	github.com/aws/aws-sdk-go-v2/config v1.32.25 // indirect
@@ -74,4 +72,4 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 )
 
-replace github.com/mundus-app/mundus/libs/core => ../../libs/core
+replace gitlab.com/bherville/mundus/libs/core => ../../libs/core

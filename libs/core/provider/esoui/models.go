@@ -1,6 +1,6 @@
 package esoui
 
-import "github.com/mundus-app/mundus/libs/core/domain"
+import "gitlab.com/bherville/mundus/libs/core/domain"
 
 type APICompatibility struct {
 	Version string `json:"version"`

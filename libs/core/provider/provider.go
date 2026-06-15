@@ -1,6 +1,6 @@
 package provider
 
-import "github.com/mundus-app/mundus/libs/core/domain"
+import "gitlab.com/bherville/mundus/libs/core/domain"
 
 // AddonProvider is the interface that all addon backends must implement.
 // No other layer in the application imports a concrete provider type.

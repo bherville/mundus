@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // ManifestInfo holds the metadata parsed from an ESO addon manifest (.txt file).

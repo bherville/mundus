@@ -2,7 +2,7 @@ package export
 
 import (
 	"fmt"
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // Format represents an export file format.

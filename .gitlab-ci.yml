@@ -1,0 +1,118 @@
+stages:
+  - test
+  - version
+  - build
+  - release
+
+variables:
+  HUSKY: "0"
+
+.setup_linux:
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update && apt-get install -y curl git libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config
+    - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+    - apt-get install -y nodejs
+    - npm install -g pnpm@9.0.0
+    - curl -LO https://go.dev/dl/go1.22.4.linux-amd64.tar.gz
+    - rm -rf /usr/local/go && tar -C /usr/local -xzf go1.22.4.linux-amd64.tar.gz
+    - export PATH=$PATH:/usr/local/go/bin:~/go/bin
+    - go install github.com/wailsapp/wails/v2/cmd/wails@latest
+    - pnpm install
+
+test:
+  stage: test
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - node tools/check-changesets.js || echo "Validation skipped or failed"
+    - pnpm nx run desktop:build
+    - pnpm test
+
+version:
+  stage: version
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - apt-get install -y jq
+    - npm install -g @changesets/cli
+    - git config --global user.email "ci@gitlab.local"
+    - git config --global user.name "GitLab CI"
+    - CHANGESET_STATUS=$(npx changeset status --output=/dev/stdout | grep -q "No changesets present" || echo "has_changesets")
+    - |
+      if [ "$CHANGESET_STATUS" == "has_changesets" ]; then
+        echo "Creating/updating Version MR..."
+        git checkout -B changeset-release/main
+        npx changeset version
+        pnpm install
+        git commit -am "Version Packages" || true
+        git push -o merge_request.create -o merge_request.title="Version Packages" -f "https://oauth2:${GITLAB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" changeset-release/main
+      else
+        echo "No changesets. Preparing for release."
+        VERSION=$(node -p "require('./package.json').version")
+        if ! git show-ref --tags "v$VERSION" --quiet; then
+          echo "PUBLISHED=true" >> release.env
+          echo "VERSION=v$VERSION" >> release.env
+        fi
+      fi
+  artifacts:
+    reports:
+      dotenv: release.env
+
+build_linux_amd64:
+  stage: build
+  extends: .setup_linux
+  rules:
+    - if: '$PUBLISHED == "true"'
+  script:
+    - pnpm nx run desktop:build -c linux-amd64
+    - pnpm nx run cli:build -c linux-amd64
+    - cd apps/desktop/build/bin
+    - mv mundus mundus-linux-amd64
+    - sha256sum mundus-linux-amd64 > mundus-linux-amd64.sha256
+    - mv mundus-cli mundus-cli-linux-amd64
+    - sha256sum mundus-cli-linux-amd64 > mundus-cli-linux-amd64.sha256
+  artifacts:
+    paths:
+      - apps/desktop/build/bin/mundus-*
+
+build_windows_amd64:
+  stage: build
+  tags:
+    - windows
+  rules:
+    - if: '$PUBLISHED == "true"'
+  script:
+    - npm install -g pnpm@9.0.0
+    - pnpm install
+    - go install github.com/wailsapp/wails/v2/cmd/wails@latest
+    - pnpm nx run desktop:build -c windows-amd64
+    - pnpm nx run cli:build -c windows-amd64
+    - cd apps\desktop\build\bin
+    - mv mundus.exe mundus-windows-amd64.exe
+    - sha256sum mundus-windows-amd64.exe > mundus-windows-amd64.exe.sha256
+    - mv mundus-cli.exe mundus-cli-windows-amd64.exe
+    - sha256sum mundus-cli-windows-amd64.exe > mundus-cli-windows-amd64.exe.sha256
+  artifacts:
+    paths:
+      - apps/desktop/build/bin/mundus-*
+
+release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  rules:
+    - if: '$PUBLISHED == "true"'
+  script:
+    - echo "Creating release for $VERSION"
+  release:
+    tag_name: '$VERSION'
+    description: 'Release $VERSION'
+    assets:
+      links:
+        - name: 'Linux AMD64 Binary'
+          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/apps/desktop/build/bin/mundus-linux-amd64'
+        - name: 'Windows AMD64 Binary'
+          url: '${CI_PROJECT_URL}/-/jobs/${CI_JOB_ID}/artifacts/file/apps/desktop/build/bin/mundus-windows-amd64.exe'

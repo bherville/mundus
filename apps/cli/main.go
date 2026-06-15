@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/mundus-app/mundus/apps/cli/internal/cli"
+	"gitlab.com/bherville/mundus/apps/cli/internal/cli"
 )
 
 func main() {
