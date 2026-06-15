@@ -97,47 +97,17 @@ build_linux_amd64:
 
 build_windows_amd64:
   stage: build
-  tags:
-    - saas-windows-medium-amd64
+  extends: .setup_linux
   rules:
     - if: "$CI_COMMIT_TAG"
-  cache:
-    key:
-      files:
-        - pnpm-lock.yaml
-      prefix: windows
-    paths:
-      - .go/pkg/mod/
-      - .go/bin/
-      - .pnpm-store/
-      - .nx/cache/
-  before_script:
-    # 1. Install fnm
-    - choco install fnm -y
-    # 2. Add fnm to PowerShell path
-    - $env:Path += ";$env:USERPROFILE\AppData\Roaming\fnm"
-    # 3. Initialize fnm
-    - fnm env --use-on-cd | Out-String | Invoke-Expression
-    # 4. Explicitly pass your required version here:
-    - fnm install 22.11.0
-    - fnm use 22.11.0
   script:
-    - node -v
-    - npm install
-    - $env:GOPATH = "$env:CI_PROJECT_DIR\.go"
-    - $env:Path += ";$env:GOPATH\bin"
-    - New-Item -ItemType Directory -Force -Path "$env:APPDATA\npm"
-    - npx pnpm@9.0.0 install
-    - go install github.com/wailsapp/wails/v2/cmd/wails@latest
-    - npx pnpm@9.0.0 nx run desktop:build -c windows-amd64
-    - npx pnpm@9.0.0 nx run cli:build -c windows-amd64
-    - cd apps\desktop\build\bin
-    - Move-Item mundus.exe mundus-windows-amd64.exe
-    - $hash1 = (Get-FileHash mundus-windows-amd64.exe -Algorithm SHA256).Hash.ToLower()
-    - Write-Output "$hash1  mundus-windows-amd64.exe" | Out-File -Encoding ASCII mundus-windows-amd64.exe.sha256
-    - Move-Item mundus-cli.exe mundus-cli-windows-amd64.exe
-    - $hash2 = (Get-FileHash mundus-cli-windows-amd64.exe -Algorithm SHA256).Hash.ToLower()
-    - Write-Output "$hash2  mundus-cli-windows-amd64.exe" | Out-File -Encoding ASCII mundus-cli-windows-amd64.exe.sha256
+    - pnpm nx run desktop:build -c windows-amd64
+    - pnpm nx run cli:build -c windows-amd64
+    - cd apps/desktop/build/bin
+    - mv mundus.exe mundus-windows-amd64.exe
+    - sha256sum mundus-windows-amd64.exe > mundus-windows-amd64.exe.sha256
+    - mv mundus-cli.exe mundus-cli-windows-amd64.exe
+    - sha256sum mundus-cli-windows-amd64.exe > mundus-cli-windows-amd64.sha256
   artifacts:
     paths:
       - apps/desktop/build/bin/mundus-*
