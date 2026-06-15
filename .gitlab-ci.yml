@@ -16,15 +16,14 @@ cache:
     - .go/bin/
     - .go-sdk/
     - .pnpm-store/
+    - .nx/cache/
 
 .setup_linux:
-  image: ubuntu:24.04
+  image: node:22-bookworm
   before_script:
     - export GOPATH=$CI_PROJECT_DIR/.go
     - export PATH=$PATH:$CI_PROJECT_DIR/.go-sdk/bin:$GOPATH/bin
-    - apt-get update && apt-get install -y curl git libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config
-    - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-    - apt-get install -y nodejs
+    - apt-get update && apt-get install -y --no-install-recommends curl git libgtk-3-dev libwebkit2gtk-4.1-dev build-essential pkg-config
     - npm install -g pnpm@9.0.0
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - if [ ! -d $CI_PROJECT_DIR/.go-sdk ]; then curl -LO https://go.dev/dl/go1.22.4.linux-amd64.tar.gz && mkdir -p $CI_PROJECT_DIR/.go-sdk && tar -C $CI_PROJECT_DIR/.go-sdk --strip-components=1 -xzf go1.22.4.linux-amd64.tar.gz; fi
