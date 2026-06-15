@@ -98,7 +98,7 @@ build_linux_amd64:
 build_windows_amd64:
   stage: build
   tags:
-    - windows
+    - saas-windows-medium-amd64
   rules:
     - if: '$CI_COMMIT_TAG'
   script:
