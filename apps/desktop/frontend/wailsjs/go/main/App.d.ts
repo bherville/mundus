@@ -81,13 +81,13 @@ export function SearchAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
 
 export function SearchDependency(arg1:string):Promise<manager.DependencyResolution>;
 
-export function SetActiveContext(arg1:string):Promise<void>;
-
 export function SelectAddonDir():Promise<string>;
 
 export function SelectBackupDir():Promise<string>;
 
 export function SelectSavedVariablesDir():Promise<string>;
+
+export function SetActiveContext(arg1:string):Promise<void>;
 
 export function SetWindowTheme(arg1:string):Promise<void>;
 

@@ -150,10 +150,6 @@ export function SearchDependency(arg1) {
   return window['go']['main']['App']['SearchDependency'](arg1);
 }
 
-export function SetActiveContext(arg1) {
-  return window['go']['main']['App']['SetActiveContext'](arg1);
-}
-
 export function SelectAddonDir() {
   return window['go']['main']['App']['SelectAddonDir']();
 }
@@ -164,6 +160,10 @@ export function SelectBackupDir() {
 
 export function SelectSavedVariablesDir() {
   return window['go']['main']['App']['SelectSavedVariablesDir']();
+}
+
+export function SetActiveContext(arg1) {
+  return window['go']['main']['App']['SetActiveContext'](arg1);
 }
 
 export function SetWindowTheme(arg1) {
