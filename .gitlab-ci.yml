@@ -59,6 +59,7 @@ version:
     - git config --global user.email "ci@gitlab.local"
     - git config --global user.name "GitLab CI"
     - CHANGESET_STATUS=$(npx changeset status --output=/dev/stdout | grep -q "No changesets present" || echo "has_changesets")
+    - touch release.env
     - |
       if [ "$CHANGESET_STATUS" == "has_changesets" ]; then
         echo "Creating/updating Version MR..."
