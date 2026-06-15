@@ -1,5 +1,11 @@
 # mundus
 
+## 0.5.2
+
+### Patch Changes
+
+- 94936ca: Fixed Incorrect NPM Install Method
+
 ## 0.5.1
 
 ### Patch Changes
