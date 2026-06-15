@@ -1,7 +1,5 @@
 ---
-"desktop": patch
-"cli": patch
-"core": minor
+"mundus": patch
 ---
 
 perf: optimize addon update checks and resolve UI freeze
