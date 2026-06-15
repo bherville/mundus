@@ -111,6 +111,10 @@ build_windows_amd64:
       - .go/bin/
       - .pnpm-store/
       - .nx/cache/
+  before_script:
+    # Install and switch to your required version (e.g., LTS 22)
+    - nvm install 22.11.0
+    - nvm use 22.11.0
   script:
     - $env:GOPATH = "$env:CI_PROJECT_DIR\.go"
     - $env:Path += ";$env:GOPATH\bin"
