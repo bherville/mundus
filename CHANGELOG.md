@@ -1,5 +1,11 @@
 # mundus
 
+## 0.5.5
+
+### Patch Changes
+
+- 4094420: Added Missing Release Artifacts
+
 ## 0.5.4
 
 ### Patch Changes
