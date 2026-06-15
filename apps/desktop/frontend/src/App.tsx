@@ -82,7 +82,7 @@ export default function App() {
 
   if (configLoading && !config) {
     return (
-      <div className="flex h-screen bg-eso-charcoal items-center justify-center">
+      <div className="flex h-full bg-eso-charcoal items-center justify-center">
         <div className="text-eso-gold font-display text-xl animate-pulse">Loading Mundus...</div>
       </div>
     );
