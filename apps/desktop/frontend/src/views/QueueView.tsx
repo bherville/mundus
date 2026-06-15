@@ -12,7 +12,7 @@ export function QueueView() {
   const historyTasks = tasks.filter(t => t.status !== 'Running' && t.status !== 'Queued').slice().reverse();
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto h-full flex flex-col pt-10">
+    <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
       <div>
         <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
           <Activity className="w-8 h-8 text-eso-gold" />
