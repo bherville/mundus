@@ -10,7 +10,7 @@ interface LayoutProps {
 
 export function Layout({ currentView, onChangeView, updateCount, children }: LayoutProps) {
   return (
-    <div className="flex h-screen bg-eso-charcoal text-eso-light overflow-hidden">
+    <div className="flex h-full bg-eso-charcoal text-eso-light overflow-hidden">
       <Sidebar 
         currentView={currentView} 
         onChangeView={onChangeView} 
@@ -18,7 +18,7 @@ export function Layout({ currentView, onChangeView, updateCount, children }: Lay
       />
       
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col h-screen overflow-hidden relative">
+      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
         <div className="absolute inset-0 bg-gradient-to-br from-eso-navy/40 to-transparent pointer-events-none" />
         <div className="flex-1 overflow-y-auto p-8 relative z-10">
           {children}
