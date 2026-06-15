@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/store"
 	"github.com/spf13/cobra"
 )
 

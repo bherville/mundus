@@ -3,9 +3,9 @@ package manager_test
 import (
 	"testing"
 
-	"github.com/mundus-app/mundus/libs/core/domain"
-	"github.com/mundus-app/mundus/libs/core/manager"
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 // MockProvider implements the AddonProvider interface for testing.
@@ -28,6 +28,7 @@ func (m *MockProvider) GetUpdates(installed []domain.Addon, onProgress func(curr
 	return result, nil
 }
 func (m *MockProvider) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) { return nil, nil }
+func (m *MockProvider) ClearCache() {}
 
 // MockStore implements the LocalStorer interface for testing.
 type MockStore struct {

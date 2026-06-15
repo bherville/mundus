@@ -6,7 +6,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/store"
 	"google.golang.org/api/drive/v3"
 	"google.golang.org/api/option"
 )

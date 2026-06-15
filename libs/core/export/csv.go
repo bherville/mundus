@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"strings"
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // CSVExporter implements Exporter for CSV format.

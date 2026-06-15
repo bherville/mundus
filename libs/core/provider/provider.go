@@ -1,6 +1,6 @@
 package provider
 
-import "github.com/mundus-app/mundus/libs/core/domain"
+import "gitlab.com/bherville/mundus/libs/core/domain"
 
 // AddonProvider is the interface that all addon backends must implement.
 // No other layer in the application imports a concrete provider type.
@@ -24,4 +24,7 @@ type AddonProvider interface {
 	// CheckUpdate checks a single installed addon against its remote version.
 	// Returns a pointer to the new metadata if an update is available, or nil if none.
 	CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error)
+
+	// ClearCache invalidates any internally cached data.
+	ClearCache()
 }

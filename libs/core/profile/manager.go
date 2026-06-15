@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 type Profile struct {

@@ -1,6 +1,6 @@
 package manager
 
-import "github.com/mundus-app/mundus/libs/core/domain"
+import "gitlab.com/bherville/mundus/libs/core/domain"
 
 // Re-export domain types to maintain consistent public API.
 // Consumers of the manager package can use these types directly.

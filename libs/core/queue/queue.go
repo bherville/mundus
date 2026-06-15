@@ -57,6 +57,10 @@ type Manager struct {
 
 	maxDownloads int
 	downloadSem  chan struct{}
+
+	lastEmit      time.Time
+	emitScheduled bool
+	emitMu        sync.Mutex
 }
 
 // NewManager creates and starts a new Task Queue Manager.
@@ -216,7 +220,28 @@ func (m *Manager) worker() {
 }
 
 // emit broadcasts the current task state to the Wails frontend.
+// It is throttled to emit at most once per 100ms to prevent UI freezing.
 func (m *Manager) emit() {
+	m.emitMu.Lock()
+	defer m.emitMu.Unlock()
+
+	now := time.Now()
+	if now.Sub(m.lastEmit) >= 100*time.Millisecond {
+		m.lastEmit = now
+		m.doEmit()
+	} else if !m.emitScheduled {
+		m.emitScheduled = true
+		time.AfterFunc(100*time.Millisecond, func() {
+			m.emitMu.Lock()
+			m.emitScheduled = false
+			m.lastEmit = time.Now()
+			m.emitMu.Unlock()
+			m.doEmit()
+		})
+	}
+}
+
+func (m *Manager) doEmit() {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 

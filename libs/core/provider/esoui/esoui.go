@@ -1,9 +1,7 @@
 package esoui
 
 import (
-	"time"
-
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // ESOUIProvider implements the AddonProvider interface for ESOUI.com
@@ -21,6 +19,11 @@ func NewESOUIProvider() *ESOUIProvider {
 // Name returns the identifier for this provider.
 func (p *ESOUIProvider) Name() string {
 	return "esoui"
+}
+
+// ClearCache clears the underlying client cache.
+func (p *ESOUIProvider) ClearCache() {
+	p.client.ClearCache()
 }
 
 // Search is disabled in the decentralized architecture.
@@ -42,9 +45,20 @@ func (p *ESOUIProvider) Download(id string) ([]byte, error) {
 	return p.client.Download(id)
 }
 
-// GetUpdates checks an installed list against remote versions by scraping them individually with throttling.
+// GetUpdates checks an installed list against remote versions using the global filelist cache.
 func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
 	var updates []domain.AddonMetadata
+
+	list, err := p.client.GetFileList()
+	if err != nil {
+		return nil, err
+	}
+
+	// Create a map for O(1) lookups
+	addonMap := make(map[string]APIAddon)
+	for _, a := range list {
+		addonMap[a.UIID] = a
+	}
 
 	total := len(installed)
 	for i, local := range installed {
@@ -57,18 +71,13 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(cur
 			continue
 		}
 
-		remote, err := p.client.GetDetails(local.Metadata.ID)
-		if err != nil || remote == nil {
+		remote, exists := addonMap[local.Metadata.ID]
+		if !exists {
 			continue
 		}
 
 		if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
 			updates = append(updates, remote.ToAddonMetadata())
-		}
-
-		// Enforce strict 1000ms delay between requests to avoid bans
-		if i < len(installed)-1 {
-			time.Sleep(1000 * time.Millisecond)
 		}
 	}
 
@@ -81,14 +90,19 @@ func (p *ESOUIProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, 
 		return nil, nil // Unmanaged
 	}
 
-	remote, err := p.client.GetDetails(local.Metadata.ID)
-	if err != nil || remote == nil {
+	list, err := p.client.GetFileList()
+	if err != nil {
 		return nil, err
 	}
 
-	if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
-		meta := remote.ToAddonMetadata()
-		return &meta, nil
+	for _, remote := range list {
+		if remote.UIID == local.Metadata.ID {
+			if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
+				meta := remote.ToAddonMetadata()
+				return &meta, nil
+			}
+			return nil, nil
+		}
 	}
 
 	return nil, nil

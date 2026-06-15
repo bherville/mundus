@@ -5,9 +5,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mundus-app/mundus/libs/core/domain"
-	"github.com/mundus-app/mundus/libs/core/provider"
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/provider"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 // AddonManager is the single public API for addon operations.
@@ -97,7 +97,12 @@ func (m *AddonManager) Remove(id string, removeSavedVars bool) error {
 	return nil
 }
 
-// Search returns addons matching a query string.
+// ClearCache clears the underlying provider cache.
+func (m *AddonManager) ClearCache() {
+	m.provider.ClearCache()
+}
+
+// Search queries the provider for addons. matching a query string.
 func (m *AddonManager) Search(query string) ([]domain.AddonMetadata, error) {
 	return m.provider.Search(query)
 }

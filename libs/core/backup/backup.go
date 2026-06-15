@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 // Manager coordinates backup operations.

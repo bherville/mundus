@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // Importer defines the interface for parsing addon files.

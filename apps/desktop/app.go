@@ -15,15 +15,15 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
-	"github.com/mundus-app/mundus/libs/core/backup"
-	"github.com/mundus-app/mundus/libs/core/domain"
-	"github.com/mundus-app/mundus/libs/core/export"
-	importaddon "github.com/mundus-app/mundus/libs/core/import"
-	"github.com/mundus-app/mundus/libs/core/manager"
-	"github.com/mundus-app/mundus/libs/core/profile"
-	"github.com/mundus-app/mundus/libs/core/provider/esoui"
-	"github.com/mundus-app/mundus/libs/core/queue"
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/export"
+	importaddon "gitlab.com/bherville/mundus/libs/core/import"
+	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
+	"gitlab.com/bherville/mundus/libs/core/queue"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 // App is the Go entry point for the Wails desktop host.
@@ -565,7 +565,10 @@ func (a *App) OpenLocalFolder(folderName string) error {
 
 // QueueUpdateCheck adds a task to the queue to check all addons for updates sequentially.
 // It emits "update-found" events to the frontend when an update is discovered.
-func (a *App) QueueUpdateCheck() error {
+func (a *App) QueueUpdateCheck(force bool) error {
+	if force {
+		a.addonm.ClearCache()
+	}
 	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, setName func(string), progress func(string)) error {
 		installed, err := a.ListInstalledAddons()
 		if err != nil {
@@ -640,7 +643,7 @@ func (a *App) QueueUpdateCheck() error {
 					progress(fmt.Sprintf("[%d/%d] Checked %s%s", curr, totalToCheck, addon.Metadata.Name, statusMsg))
 
 					if curr < int32(totalToCheck) {
-						time.Sleep(time.Duration(delayMs) * time.Millisecond)
+						// Removed sleep due to new instantaneous API caching
 					}
 				}
 			}()

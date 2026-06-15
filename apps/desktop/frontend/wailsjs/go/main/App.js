@@ -114,8 +114,8 @@ export function QueueDownload(arg1) {
   return window['go']['main']['App']['QueueDownload'](arg1);
 }
 
-export function QueueUpdateCheck() {
-  return window['go']['main']['App']['QueueUpdateCheck']();
+export function QueueUpdateCheck(arg1) {
+  return window['go']['main']['App']['QueueUpdateCheck'](arg1);
 }
 
 export function ReinstallAddon(arg1, arg2) {

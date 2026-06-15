@@ -5,11 +5,11 @@ import (
 
 	"github.com/spf13/viper"
 
-	"github.com/mundus-app/mundus/libs/core/backup"
-	"github.com/mundus-app/mundus/libs/core/manager"
-	"github.com/mundus-app/mundus/libs/core/profile"
-	"github.com/mundus-app/mundus/libs/core/provider/esoui"
-	"github.com/mundus-app/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 // Context holds the backend dependencies for CLI commands

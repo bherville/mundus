@@ -7,9 +7,8 @@ import (
 	"regexp"
 	"sync"
 	"sync/atomic"
-	"time"
 
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -19,6 +18,7 @@ var (
 	updateDryRun      bool
 	updateProgressBar bool
 	updateConcurrency int
+	updateForce       bool
 )
 
 // forceWriter completely masks the underlying os.File from progressbar/v3
@@ -34,6 +34,7 @@ func init() {
 	updateCmd.Flags().BoolVarP(&updateDryRun, "dry-run", "d", false, "List addons needing an update without installing them")
 	updateCmd.Flags().BoolVarP(&updateProgressBar, "progress-bar", "p", true, "Show progress bar during updates")
 	updateCmd.Flags().IntVarP(&updateConcurrency, "concurrency", "c", 3, "Number of concurrent addon installations")
+	updateCmd.Flags().BoolVarP(&updateForce, "force", "f", false, "Force metadata recache")
 	rootCmd.AddCommand(updateCmd)
 	autolinkCmd.Flags().IntVarP(&autolinkConcurrency, "concurrency", "c", 3, "Number of concurrent addon queries")
 	rootCmd.AddCommand(autolinkCmd)
@@ -189,6 +190,10 @@ var updateCmd = &cobra.Command{
 			return
 		}
 
+		if updateForce {
+			ctx.AddonManager.ClearCache()
+		}
+
 		installed, err := ctx.AddonManager.ListInstalled()
 		if err != nil {
 			PrintError(err)
@@ -260,7 +265,7 @@ var updateCmd = &cobra.Command{
 					}
 
 					if curr < int32(len(toCheck)) {
-						time.Sleep(1000 * time.Millisecond) // Respect rate limits
+						// Removed sleep due to new instantaneous API caching
 					}
 				}
 			}()

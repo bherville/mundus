@@ -18,10 +18,10 @@ export function DependencyResolver({ depName }: DependencyResolverProps) {
       const res = await searchDependency(depName);
       if (res.results && res.results.length === 1) {
         // Auto install if only one result
-        await installAddon(res.results[0].UIID);
+        await installAddon(res.results[0].UID);
       } else if (res.results && res.results.length > 1) {
         setResolution(res);
-        setSelectedId(res.best_match_id || res.results[0].UIID);
+        setSelectedId(res.best_match_id || res.results[0].UID);
       } else {
         // No results
         alert(`No results found for dependency: ${depName}`);
@@ -50,8 +50,8 @@ export function DependencyResolver({ depName }: DependencyResolverProps) {
           onChange={(e) => setSelectedId(e.target.value)}
         >
           {resolution.results.map(r => (
-            <option key={r.UIID} value={r.UIID}>
-              {r.UIName} {r.UIID === resolution.best_match_id ? '(Best Match)' : ''}
+            <option key={r.UID} value={r.UID}>
+              {r.UIName} {r.UID === resolution.best_match_id ? '(Best Match)' : ''}
             </option>
           ))}
         </select>

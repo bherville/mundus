@@ -2,7 +2,7 @@ package export
 
 import (
 	"encoding/json"
-	"github.com/mundus-app/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // JSONExporter implements Exporter for JSON format.
