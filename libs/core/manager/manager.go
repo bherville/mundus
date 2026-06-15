@@ -97,7 +97,12 @@ func (m *AddonManager) Remove(id string, removeSavedVars bool) error {
 	return nil
 }
 
-// Search returns addons matching a query string.
+// ClearCache clears the underlying provider cache.
+func (m *AddonManager) ClearCache() {
+	m.provider.ClearCache()
+}
+
+// Search queries the provider for addons. matching a query string.
 func (m *AddonManager) Search(query string) ([]domain.AddonMetadata, error) {
 	return m.provider.Search(query)
 }

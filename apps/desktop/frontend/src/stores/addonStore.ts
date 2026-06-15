@@ -58,7 +58,7 @@ interface AddonState {
   fetchInstalled: () => Promise<void>;
   fetchCatalog: (query?: string) => Promise<void>;
   fetchDependencyGraph: () => Promise<void>;
-  checkUpdates: () => Promise<void>;
+  checkUpdates: (force?: boolean) => Promise<void>;
   installAddon: (id: string) => Promise<void>;
   installFromURL: (url: string) => Promise<void>;
   linkUnmanagedAddon: (folderName: string, url: string) => Promise<void>;
@@ -114,10 +114,10 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         category: c.category
       });
       // Set the Wails-generated capitalized fields manually
-      apiAddon.UIID = c.id;
+      apiAddon.UID = c.id;
       apiAddon.UIName = c.name;
       apiAddon.UIAuthorName = c.author;
-      apiAddon.UICategory = c.category;
+      apiAddon.UICATID = c.category;
       
       return {
         addon: apiAddon,
@@ -157,10 +157,10 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
-  checkUpdates: async () => {
+  checkUpdates: async (force: boolean = false) => {
     set({ isScanningUpdates: true, error: null, updates: [] });
     try {
-      await QueueUpdateCheck();
+      await QueueUpdateCheck(force);
       // State is now updated via events
     } catch (err: any) {
       set({ error: err.message || String(err), isScanningUpdates: false });

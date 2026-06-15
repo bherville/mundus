@@ -2,20 +2,25 @@ package esoui
 
 import "github.com/mundus-app/mundus/libs/core/domain"
 
-// APIAddon represents an addon as returned by the ESOUI list.json endpoint.
+type APICompatibility struct {
+	Version string `json:"version"`
+	Name    string `json:"name"`
+}
+
+// APIAddon represents an addon as returned by the ESOUI filelist.json and filedetails.json endpoints.
 type APIAddon struct {
-	UIID            string `json:"UIID"`
+	UIID            string `json:"UID"`
 	UIName          string `json:"UIName"`
 	UIAuthorName    string `json:"UIAuthorName"`
 	UIVersion       string `json:"UIVersion"`
 	UIDescription   string `json:"UIDescription"`
-	UICategory      string `json:"UICategory"`
-	UICompatibility string `json:"UICompatibility"`
-	UIDate          string `json:"UIDate"`
-	UIDownloadTotal string `json:"UIDownloadTotal"`
-	UIFileInfoURL   string `json:"UIFileInfoURL"`
-	UIDownload      string `json:"UIDownload"`
-	UIDir           string `json:"UIDir"`
+	UICategory      string `json:"UICATID"`
+	UICompatibility []APICompatibility `json:"UICompatibility"`
+	UIDate          int64    `json:"UIDate"`
+	UIDownloadTotal string   `json:"UIDownloadTotal"`
+	UIFileInfoURL   string   `json:"UIFileInfoURL"`
+	UIDownload      string   `json:"UIDownload"`
+	UIDir           []string `json:"UIDir"`
 }
 
 // ToAddonMetadata converts the API response structure to the domain entity.

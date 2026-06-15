@@ -10,7 +10,6 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 	"unicode"
 
 	"github.com/mundus-app/mundus/libs/core/domain"
@@ -322,7 +321,7 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 				}
 
 				// Add a small delay to respect rate limits
-				time.Sleep(time.Duration(delayMs) * time.Millisecond)
+				// Removed delay due to instantaneous API list cache
 
 				results, err := client.Search(q)
 				if err != nil || len(results) == 0 {
@@ -619,7 +618,7 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 					continue
 				}
 
-				time.Sleep(time.Duration(delayMs) * time.Millisecond)
+				// Removed delay due to instantaneous API list cache
 
 				results, err := client.Search(q)
 				if err != nil || len(results) == 0 {
