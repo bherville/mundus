@@ -1,5 +1,11 @@
 # mundus
 
+## 0.5.3
+
+### Patch Changes
+
+- 9d503d4: Fixed Tailwind v4 Build Issue
+
 ## 0.5.2
 
 ### Patch Changes
