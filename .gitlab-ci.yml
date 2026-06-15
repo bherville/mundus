@@ -104,6 +104,7 @@ build_windows_amd64:
   script:
     - $env:GOPATH = "$env:CI_PROJECT_DIR\.go"
     - $env:Path += ";$env:GOPATH\bin"
+    - New-Item -ItemType Directory -Force -Path "$env:APPDATA\npm"
     - npx pnpm@9.0.0 install
     - go install github.com/wailsapp/wails/v2/cmd/wails@latest
     - npx pnpm@9.0.0 nx run desktop:build -c windows-amd64
