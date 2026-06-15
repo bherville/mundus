@@ -27,7 +27,7 @@ export function DownloadsView() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto pt-10">
+    <div className="space-y-6 w-full max-w-[1600px] mx-auto pt-10">
       <div>
         <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
           <Download className="w-8 h-8 text-eso-gold" />
