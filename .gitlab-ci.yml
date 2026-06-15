@@ -101,6 +101,16 @@ build_windows_amd64:
     - saas-windows-medium-amd64
   rules:
     - if: '$CI_COMMIT_TAG'
+  cache:
+    key:
+      files:
+        - pnpm-lock.yaml
+      prefix: windows
+    paths:
+      - .go/pkg/mod/
+      - .go/bin/
+      - .pnpm-store/
+      - .nx/cache/
   script:
     - $env:GOPATH = "$env:CI_PROJECT_DIR\.go"
     - $env:Path += ";$env:GOPATH\bin"
