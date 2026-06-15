@@ -58,10 +58,12 @@ version:
     - npm install -g @changesets/cli
     - git config --global user.email "ci@gitlab.local"
     - git config --global user.name "GitLab CI"
-    - CHANGESET_STATUS=$(npx changeset status --output=/dev/stdout | grep -q "No changesets present" || echo "has_changesets")
+    - git fetch origin main
+    - git checkout -B main origin/main
+    - CHANGESET_COUNT=$(npx changeset status --output=/dev/stdout 2>/dev/null | jq '.changesets | length')
     - touch release.env
     - |
-      if [ "$CHANGESET_STATUS" == "has_changesets" ]; then
+      if [ "$CHANGESET_COUNT" != "0" ] && [ -n "$CHANGESET_COUNT" ]; then
         echo "Creating/updating Version MR..."
         git checkout -B changeset-release/main
         npx changeset version
