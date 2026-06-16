@@ -7,19 +7,23 @@ stages:
 variables:
   HUSKY: "0"
 
-cache:
-  key:
-    files:
-      - pnpm-lock.yaml
-  paths:
-    - .go/pkg/mod/
-    - .go/bin/
-    - .go-sdk/
-    - .pnpm-store/
-    - .nx/cache/
+# cache:
+#   key:
+#     files:
+#       - pnpm-lock.yaml
+#   paths:
+#     - .go/pkg/mod/
+#     - .go/bin/
+#     - .go-sdk/
+#     - .pnpm-store/
+#     - .nx/cache/
 
 .setup_linux:
   image: node:22-bookworm
+  tags:
+    - node
+    - linux
+    - shared
   before_script:
     - export GOPATH=$CI_PROJECT_DIR/.go
     - export PATH=$PATH:$CI_PROJECT_DIR/.go-sdk/bin:$GOPATH/bin
@@ -32,6 +36,10 @@ cache:
 
 .setup_node:
   image: node:22-bookworm
+  tags:
+    - node
+    - linux
+    - shared
   before_script:
     - apt-get update && apt-get install -y jq git
     - npm install -g pnpm@9.0.0
