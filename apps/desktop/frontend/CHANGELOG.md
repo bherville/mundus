@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.1.4
+
+### Patch Changes
+
+- 4094420: Added Missing Release Artifacts
+
 ## 0.1.3
 
 ### Patch Changes
