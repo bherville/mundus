@@ -1,5 +1,11 @@
 # mundus
 
+## 0.5.6
+
+### Patch Changes
+
+- fdc9ec2: Added LICENSE
+
 ## 0.5.5
 
 ### Patch Changes
