@@ -1,0 +1,5 @@
+---
+"mundus": patch
+---
+
+Added LICENSE
