@@ -19,13 +19,13 @@
       },
       "configurations": {
         "windows-amd64": {
-          "command": "wails build -tags webkit2_41 -platform windows/amd64 -clean"
+          "command": "wails build -tags webkit2_41 -platform windows/amd64"
         },
         "linux-amd64": {
-          "command": "wails build -tags webkit2_41 -platform linux/amd64 -clean"
+          "command": "wails build -tags webkit2_41 -platform linux/amd64"
         },
         "linux-arm64": {
-          "command": "wails build -tags webkit2_41 -platform linux/arm64 -clean"
+          "command": "wails build -tags webkit2_41 -platform linux/arm64"
         }
       }
     },
