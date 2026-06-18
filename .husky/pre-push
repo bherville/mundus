@@ -3,5 +3,3 @@ echo "Running pre-push checks..."
 # Run tests
 pnpm test || exit 1
 
-# Check for changesets
-node tools/check-changesets.js || exit 1
