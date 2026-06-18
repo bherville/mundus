@@ -1,3 +1,10 @@
+## [0.6.1](https://gitlab.com/bherville/mundus/compare/v0.6.0...v0.6.1) (2026-06-18)
+
+
+### Bug Fixes
+
+* remove wails clean flag to preserve linux binaries during windows build ([6afed49](https://gitlab.com/bherville/mundus/commit/6afed499ae55bdffb4ba8f289aec88c565d325d7))
+
 # [0.6.0](https://gitlab.com/bherville/mundus/compare/v0.5.6...v0.6.0) (2026-06-18)
 
 
