@@ -1,3 +1,10 @@
+## [0.6.2](https://gitlab.com/bherville/mundus/compare/v0.6.1...v0.6.2) (2026-06-18)
+
+
+### Bug Fixes
+
+* trigger release to apply new asset configuration ([687487b](https://gitlab.com/bherville/mundus/commit/687487b3151c4c5eeb86f76a94e305e2d386240c))
+
 ## [0.6.1](https://gitlab.com/bherville/mundus/compare/v0.6.0...v0.6.1) (2026-06-18)
 
 
