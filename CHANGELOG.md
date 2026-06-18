@@ -1,3 +1,10 @@
+# [0.6.0](https://gitlab.com/bherville/mundus/compare/v0.5.6...v0.6.0) (2026-06-18)
+
+
+### Features
+
+* migrate from changesets to semantic-release ([078ad53](https://gitlab.com/bherville/mundus/commit/078ad53d389e34c4b2c5e86cd7a22fbdb9676a6f))
+
 # mundus
 
 ## 0.5.6
