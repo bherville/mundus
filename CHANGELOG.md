@@ -1,3 +1,8 @@
+## <small>0.6.3 (2026-06-18)</small>
+
+* fix: trigger release to apply changesets config ([8139208](https://gitlab.com/bherville/mundus/commit/8139208))
+* chore(release): group changeset commits into a dedicated section ([b788cc3](https://gitlab.com/bherville/mundus/commit/b788cc3))
+
 ## [0.6.2](https://gitlab.com/bherville/mundus/compare/v0.6.1...v0.6.2) (2026-06-18)
 
 
