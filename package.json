@@ -16,12 +16,21 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.31.0",
+    "@commitlint/cli": "19",
+    "@commitlint/config-conventional": "19",
     "@nx/workspace": "^20.0.0",
+    "@semantic-release/changelog": "6",
+    "@semantic-release/commit-analyzer": "13",
+    "@semantic-release/exec": "6",
+    "@semantic-release/git": "10",
+    "@semantic-release/gitlab": "13",
+    "@semantic-release/npm": "12",
+    "@semantic-release/release-notes-generator": "14",
     "@types/node": "^22.0.0",
     "husky": "^9.1.7",
     "nx": "^20.0.0",
     "prettier": "^3.0.0",
+    "semantic-release": "24",
     "typescript": "^5.0.0"
   },
   "nx": {
