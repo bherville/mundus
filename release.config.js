@@ -37,6 +37,10 @@ module.exports = {
       assets: [
         { path: 'apps/desktop/build/bin/mundus-linux-amd64', label: 'Linux (AMD64) - UI Binary', type: 'package' },
         { path: 'apps/desktop/build/bin/mundus-linux-amd64.sha256', label: 'Linux (AMD64) - UI Checksum', type: 'other' },
+        { path: 'apps/desktop/build/bin/mundus-linux-amd64.deb', label: 'Linux (AMD64) - Debian Package', type: 'package' },
+        { path: 'apps/desktop/build/bin/mundus-linux-amd64.deb.sha256', label: 'Linux (AMD64) - Debian Checksum', type: 'other' },
+        { path: 'apps/desktop/build/bin/mundus-linux-amd64.rpm', label: 'Linux (AMD64) - RPM Package', type: 'package' },
+        { path: 'apps/desktop/build/bin/mundus-linux-amd64.rpm.sha256', label: 'Linux (AMD64) - RPM Checksum', type: 'other' },
         { path: 'apps/desktop/build/bin/mundus-cli-linux-amd64', label: 'Linux (AMD64) - CLI Binary', type: 'package' },
         { path: 'apps/desktop/build/bin/mundus-cli-linux-amd64.sha256', label: 'Linux (AMD64) - CLI Checksum', type: 'other' },
         { path: 'apps/desktop/build/bin/mundus-windows-amd64.exe', label: 'Windows (AMD64) - UI Binary', type: 'package' },
