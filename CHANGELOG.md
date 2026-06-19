@@ -1,3 +1,10 @@
+## <small>0.9.2 (2026-06-19)</small>
+
+* Merge branch '9-nsis-ui-launch-fix' into 'main' ([e4bd828](https://gitlab.com/bherville/mundus/commit/e4bd828)), closes [#9](https://gitlab.com/bherville/mundus/issues/9)
+* Merge branch 'chore/optimize-ci-builds' into 'main' ([c27a8a7](https://gitlab.com/bherville/mundus/commit/c27a8a7))
+* fix: use /oname in NSIS script to avoid AV file locking issues during Rename ([4be13e4](https://gitlab.com/bherville/mundus/commit/4be13e4))
+* ci: organize release artifacts by categorizing checksums as other ([abab5f0](https://gitlab.com/bherville/mundus/commit/abab5f0))
+
 ## <small>0.9.1 (2026-06-19)</small>
 
 * Merge branch '7-ci-move-builds' into 'main' ([2730ec0](https://gitlab.com/bherville/mundus/commit/2730ec0)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
