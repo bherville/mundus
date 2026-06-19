@@ -11,7 +11,7 @@
       "License": ""
     },
     "webview2": {
-      "runtime": "embedded",
+      "runtime": "download",
       "browser": ""
     }
   }
