@@ -13,6 +13,10 @@
     },
     "build": {
       "executor": "nx:run-commands",
+      "outputs": [
+        "{projectRoot}/build/bin/mundus",
+        "{projectRoot}/build/bin/mundus.exe"
+      ],
       "options": {
         "cwd": "apps/desktop",
         "command": "wails build -tags webkit2_41"
@@ -34,7 +38,8 @@
       "options": {
         "cwd": "apps/desktop",
         "command": "go test -tags webkit2_41 ./..."
-      }
+      },
+      "dependsOn": ["desktop-frontend:build"]
     },
     "lint": {
       "executor": "nx:run-commands",

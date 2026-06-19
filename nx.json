@@ -27,7 +27,6 @@
     },
     "test": {
       "cache": true,
-      "dependsOn": ["build"],
       "inputs": ["default", "^default"]
     },
     "lint": {
