@@ -1,3 +1,10 @@
+## 0.9.0 (2026-06-19)
+
+* Merge branch '6-feat-windows-nsis-installer-for-mundus-ui-and-cli' into 'main' ([828e301](https://gitlab.com/bherville/mundus/commit/828e301)), closes [#6](https://gitlab.com/bherville/mundus/issues/6)
+* Fix: Intermediate layers of the builder image are now pushed so Kaniko doesnt have to completely reb ([1420f4a](https://gitlab.com/bherville/mundus/commit/1420f4a))
+* feat: Windows NSIS Installer for Mundus UI and CLI ([5a2f814](https://gitlab.com/bherville/mundus/commit/5a2f814))
+* feat: Windows NSIS Installer for Mundus UI and CLI ([bbc5718](https://gitlab.com/bherville/mundus/commit/bbc5718))
+
 ## 0.8.0 (2026-06-19)
 
 * Merge branch '5-add-cobra-logging-flags' into 'main' ([02d014f](https://gitlab.com/bherville/mundus/commit/02d014f)), closes [#5](https://gitlab.com/bherville/mundus/issues/5)
