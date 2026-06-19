@@ -659,3 +659,11 @@ specific requirements.
 if any, to sign a "copyright disclaimer" for the program, if necessary.
 For more information on this, and how to apply and follow the GNU AGPL, see
 <https://www.gnu.org/licenses/>.
+
+--------------------------------------------------------------------------------
+
+THIRD-PARTY DEPENDENCIES & COMPONENTS
+
+This application requires the Microsoft Edge WebView2 Runtime to render its desktop user interface on Windows. 
+
+If the Microsoft Edge WebView2 Runtime is not detected on your system, the application may prompt you for permission to install it using the official Microsoft WebView2 bootstrapper. By accepting the installation, you agree to Microsoft's terms and conditions regarding the installation and use of the WebView2 Runtime.
