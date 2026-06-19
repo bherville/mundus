@@ -1,3 +1,8 @@
+## 0.10.0 (2026-06-19)
+
+* Merge branch '8-implement-linux-installer' into 'main' ([2e1b03a](https://gitlab.com/bherville/mundus/commit/2e1b03a)), closes [#8](https://gitlab.com/bherville/mundus/issues/8)
+* feat: implement linux installer build process for deb and rpm ([9ef5a2f](https://gitlab.com/bherville/mundus/commit/9ef5a2f))
+
 ## <small>0.9.3 (2026-06-19)</small>
 
 * Merge branch '9-nsis-ui-launch-fix' into 'main' ([4f60a1f](https://gitlab.com/bherville/mundus/commit/4f60a1f))
