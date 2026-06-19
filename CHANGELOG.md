@@ -1,3 +1,13 @@
+## <small>0.9.1 (2026-06-19)</small>
+
+* Merge branch '7-ci-move-builds' into 'main' ([2730ec0](https://gitlab.com/bherville/mundus/commit/2730ec0)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
+* Merge branch 'chore/optimize-ci-builds' into 'main' ([822ea77](https://gitlab.com/bherville/mundus/commit/822ea77))
+* ci: delegate wails frontend build to nx to utilize caching ([695a1e9](https://gitlab.com/bherville/mundus/commit/695a1e9))
+* ci: eliminate redundant builds in test pipeline ([d561b1b](https://gitlab.com/bherville/mundus/commit/d561b1b))
+* ci: move Linux and Windows package builds to separate build stages ([5d86036](https://gitlab.com/bherville/mundus/commit/5d86036)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
+* ci: specify cache outputs for build targets to properly cache binaries ([d28aa04](https://gitlab.com/bherville/mundus/commit/d28aa04))
+* fix: trigger patch release ([a25a740](https://gitlab.com/bherville/mundus/commit/a25a740))
+
 ## 0.9.0 (2026-06-19)
 
 * Merge branch '6-feat-windows-nsis-installer-for-mundus-ui-and-cli' into 'main' ([828e301](https://gitlab.com/bherville/mundus/commit/828e301)), closes [#6](https://gitlab.com/bherville/mundus/issues/6)
