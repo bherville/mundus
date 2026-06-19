@@ -38,6 +38,21 @@ func (s *slogAdapter) Error(message string)   { s.logger.Error(message) }
 func (s *slogAdapter) Fatal(message string)   { s.logger.Error(message); os.Exit(1) }
 
 func main() {
+	defer func() {
+		if r := recover(); r != nil {
+			msg := fmt.Sprintf("Fatal panic: %v", r)
+			if logPath != "" {
+				if f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666); err == nil {
+					fmt.Fprintln(f, msg)
+					f.Close()
+				}
+			} else {
+				fmt.Fprintln(os.Stderr, msg)
+			}
+			os.Exit(1)
+		}
+	}()
+
 	rootCmd := &cobra.Command{
 		Use:   "desktop",
 		Short: "Mundus Addon Manager",
@@ -103,7 +118,14 @@ func main() {
 	rootCmd.Flags().StringVar(&logFormat, "log-format", "json", "Format of the logs: 'json' or 'text'")
 
 	if err := rootCmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		if logPath != "" {
+			if f, openErr := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666); openErr == nil {
+				fmt.Fprintf(f, "Execution error: %v\n", err)
+				f.Close()
+			}
+		} else {
+			fmt.Fprintln(os.Stderr, err)
+		}
 		os.Exit(1)
 	}
 }
