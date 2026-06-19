@@ -34,7 +34,8 @@
       "options": {
         "cwd": "apps/desktop",
         "command": "go test -tags webkit2_41 ./..."
-      }
+      },
+      "dependsOn": ["desktop-frontend:build"]
     },
     "lint": {
       "executor": "nx:run-commands",
