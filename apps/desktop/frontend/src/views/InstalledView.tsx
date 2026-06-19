@@ -15,7 +15,7 @@ export function InstalledView() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
-  const [sortOption, setSortOption] = React.useState('title-asc');
+  const [sortOption, setSortOption] = React.useState('needs-attention');
 
   useEffect(() => {
     fetchInstalled();
@@ -117,13 +117,13 @@ export function InstalledView() {
     return result;
   }, [installed, searchQuery, categoryFilter, authorFilter, sortOption, updates, installedNamesAndFolders]);
 
-  const hasActiveFilters = searchQuery !== '' || categoryFilter !== '' || authorFilter !== '' || sortOption !== 'title-asc';
+  const hasActiveFilters = searchQuery !== '' || categoryFilter !== '' || authorFilter !== '' || sortOption !== 'needs-attention';
   
   const clearFilters = () => {
     setSearchQuery('');
     setCategoryFilter('');
     setAuthorFilter('');
-    setSortOption('title-asc');
+    setSortOption('needs-attention');
   };
 
   if (isLoading && installed.length === 0) {

@@ -21,14 +21,17 @@
   },
   "targetDefaults": {
     "build": {
+      "cache": true,
       "dependsOn": ["^build"],
       "inputs": ["production", "^production"]
     },
     "test": {
+      "cache": true,
       "dependsOn": ["build"],
       "inputs": ["default", "^default"]
     },
     "lint": {
+      "cache": true,
       "inputs": ["default", "^default"]
     },
     "dev": {
