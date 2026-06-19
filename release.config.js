@@ -45,7 +45,9 @@ module.exports = {
         { path: 'apps/desktop/build/bin/mundus-windows-amd64.exe', label: 'Windows (AMD64) - UI Binary', type: 'package' },
         { path: 'apps/desktop/build/bin/mundus-windows-amd64.exe.sha256', label: 'Windows (AMD64) - UI Checksum', type: 'package' },
         { path: 'apps/desktop/build/bin/mundus-cli-windows-amd64.exe', label: 'Windows (AMD64) - CLI Binary', type: 'package' },
-        { path: 'apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256', label: 'Windows (AMD64) - CLI Checksum', type: 'package' }
+        { path: 'apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256', label: 'Windows (AMD64) - CLI Checksum', type: 'package' },
+        { path: 'apps/desktop/build/bin/MundusSetup.exe', label: 'Windows (AMD64) - Setup Installer', type: 'package' },
+        { path: 'apps/desktop/build/bin/MundusSetup.exe.sha256', label: 'Windows (AMD64) - Setup Checksum', type: 'package' }
       ]
     }]
   ]
