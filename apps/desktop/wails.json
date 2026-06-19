@@ -10,9 +10,6 @@
       "insideNSIS": false,
       "License": ""
     },
-    "webview2": {
-      "runtime": "download",
-      "browser": ""
-    }
+    "webview2": "download"
   }
 }
