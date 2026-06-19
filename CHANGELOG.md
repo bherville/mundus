@@ -1,3 +1,9 @@
+## 0.7.0 (2026-06-19)
+
+* Merge branch '4-streamline-gitlab-ci-build' into 'main' ([6784333](https://gitlab.com/bherville/mundus/commit/6784333)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
+* fix(desktop): sort by Needs Attention by default in My Addons ([6df764e](https://gitlab.com/bherville/mundus/commit/6df764e))
+* feat: streamline gitlab ci build and release process ([c6d5e7d](https://gitlab.com/bherville/mundus/commit/c6d5e7d)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
+
 ## <small>0.6.3 (2026-06-18)</small>
 
 * fix: trigger release to apply changesets config ([8139208](https://gitlab.com/bherville/mundus/commit/8139208))
