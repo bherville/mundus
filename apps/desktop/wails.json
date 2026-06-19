@@ -2,7 +2,7 @@
   "name": "Mundus",
   "outputfilename": "mundus",
   "frontend:dir": "frontend",
-  "frontend:build": "pnpm build",
+  "frontend:build": "pnpm exec nx run desktop-frontend:build",
   "frontend:install": "pnpm install",
   "build": {
     "nsis": {
