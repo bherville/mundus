@@ -1,3 +1,10 @@
+## <small>0.10.1 (2026-06-19)</small>
+
+* Fix Windows UI startup and fully implement logging flags ([3e54852](https://gitlab.com/bherville/mundus/commit/3e54852))
+* Merge branch 'fix-linux-packages-release' into 'main' ([8b333b9](https://gitlab.com/bherville/mundus/commit/8b333b9))
+* Merge branch 'fix-windows-startup' into 'main' ([b929959](https://gitlab.com/bherville/mundus/commit/b929959))
+* fix(release): add linux deb and rpm packages to release assets ([5d73f00](https://gitlab.com/bherville/mundus/commit/5d73f00))
+
 ## 0.10.0 (2026-06-19)
 
 * Merge branch '8-implement-linux-installer' into 'main' ([2e1b03a](https://gitlab.com/bherville/mundus/commit/2e1b03a)), closes [#8](https://gitlab.com/bherville/mundus/issues/8)
