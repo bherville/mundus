@@ -61,6 +61,8 @@ type Manager struct {
 	lastEmit      time.Time
 	emitScheduled bool
 	emitMu        sync.Mutex
+
+	eventsEmit func(ctx context.Context, eventName string, optionalData ...interface{})
 }
 
 // NewManager creates and starts a new Task Queue Manager.
@@ -70,6 +72,7 @@ func NewManager() *Manager {
 		taskChan:     make(chan *Task, 100),
 		maxDownloads: 3, // Default, will be updated via SetDownloadConcurrency
 		downloadSem:  make(chan struct{}, 3),
+		eventsEmit:   runtime.EventsEmit,
 	}
 	return m
 }
@@ -197,8 +200,8 @@ func (m *Manager) worker() {
 				m.mu.Unlock()
 				
 				m.emit()
-				if m.ctx != nil {
-					runtime.EventsEmit(m.ctx, "queue-task-finished")
+				if m.ctx != nil && m.eventsEmit != nil {
+					m.eventsEmit(m.ctx, "queue-task-finished")
 				}
 			}
 
@@ -245,8 +248,8 @@ func (m *Manager) doEmit() {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
-	if m.ctx != nil {
-		runtime.EventsEmit(m.ctx, "queue-update", m.tasks)
+	if m.ctx != nil && m.eventsEmit != nil {
+		m.eventsEmit(m.ctx, "queue-update", m.tasks)
 	}
 }
 
