@@ -1,0 +1,154 @@
+!include "MUI2.nsh"
+!include "FileFunc.nsh"
+
+;--------------------------------
+;General
+
+  ;Name and file
+  Name "Mundus"
+  OutFile "MundusSetup.exe"
+
+  ;Default installation folder
+  InstallDir "$PROGRAMFILES64\Mundus"
+
+  ;Get installation folder from registry if available
+  InstallDirRegKey HKCU "Software\Mundus" ""
+
+  ;Request application privileges for Windows Vista/7/8/10
+  RequestExecutionLevel admin
+
+  ;Icon
+  !define MUI_ICON "../../apps/desktop/build/windows/icon.ico"
+  !define MUI_UNICON "../../apps/desktop/build/windows/icon.ico"
+
+;--------------------------------
+;Version Information
+  
+  VIProductVersion "1.0.0.0"
+  VIAddVersionKey "ProductName" "Mundus"
+  VIAddVersionKey "CompanyName" "Mundus Project"
+  VIAddVersionKey "FileDescription" "Mundus Desktop and CLI"
+  VIAddVersionKey "FileVersion" "1.0.0.0"
+
+;--------------------------------
+;Interface Settings
+
+  !define MUI_ABORTWARNING
+
+;--------------------------------
+;Pages
+
+  !insertmacro MUI_PAGE_WELCOME
+  !insertmacro MUI_PAGE_LICENSE "../../LICENSE"
+  !insertmacro MUI_PAGE_COMPONENTS
+  !insertmacro MUI_PAGE_DIRECTORY
+  !insertmacro MUI_PAGE_INSTFILES
+  
+  !insertmacro MUI_UNPAGE_WELCOME
+  !insertmacro MUI_UNPAGE_CONFIRM
+  !insertmacro MUI_UNPAGE_INSTFILES
+
+;--------------------------------
+;Languages
+
+  !insertmacro MUI_LANGUAGE "English"
+
+;--------------------------------
+;Installer Sections
+
+;--------------------------------
+; Required Section: Setup Documents & Config
+Section "Core Setup (Required)" SecCore
+  SectionIn RO
+
+  ; Create Documents directory
+  CreateDirectory "$DOCUMENTS\Mundus"
+
+  ; Copy base_config.json without overwriting
+  SetOverwrite off
+  SetOutPath "$DOCUMENTS\Mundus"
+  File "/oname=config.json" "base_config.json"
+  SetOverwrite on
+
+  ; Set output path to the installation directory
+  SetOutPath "$INSTDIR"
+  
+  ; Write the installation path into the registry
+  WriteRegStr HKCU "Software\Mundus" "" $INSTDIR
+  
+  ; Write the uninstall keys for Windows
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayName" "Mundus"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "NoModify" 1
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "NoRepair" 1
+  WriteUninstaller "uninstall.exe"
+  
+SectionEnd
+
+;--------------------------------
+; Desktop UI Section
+Section "Mundus Desktop UI" SecUI
+  
+  SetOutPath "$INSTDIR"
+  
+  ; We use the binaries from the build directory. We assume build-windows.sh copies them or we point to them directly.
+  File "..\..\apps\desktop\build\bin\mundus-windows-amd64.exe"
+  
+  ; Rename the file if needed or use /oname
+  Rename "$INSTDIR\mundus-windows-amd64.exe" "$INSTDIR\mundus.exe"
+
+  ; Create Start Menu shortcuts
+  CreateDirectory "$SMPROGRAMS\Mundus"
+  CreateShortcut "$SMPROGRAMS\Mundus\Mundus.lnk" "$INSTDIR\mundus.exe" "" "$INSTDIR\mundus.exe" 0
+  CreateShortcut "$SMPROGRAMS\Mundus\Uninstall Mundus.lnk" "$INSTDIR\uninstall.exe"
+
+SectionEnd
+
+;--------------------------------
+; CLI Section
+Section "Mundus CLI" SecCLI
+  
+  SetOutPath "$INSTDIR"
+  File "..\..\apps\desktop\build\bin\mundus-cli-windows-amd64.exe"
+  Rename "$INSTDIR\mundus-cli-windows-amd64.exe" "$INSTDIR\mundus-cli.exe"
+  
+SectionEnd
+
+;--------------------------------
+;Descriptions
+
+  ;Language strings
+  LangString DESC_SecCore ${LANG_ENGLISH} "Core setup including My Documents folders and base configuration."
+  LangString DESC_SecUI ${LANG_ENGLISH} "The Mundus Desktop UI."
+  LangString DESC_SecCLI ${LANG_ENGLISH} "The Mundus Command Line Interface."
+
+  ;Assign language strings to sections
+  !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} $(DESC_SecCore)
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecUI} $(DESC_SecUI)
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecCLI} $(DESC_SecCLI)
+  !insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+;--------------------------------
+;Uninstaller Section
+
+Section "Uninstall"
+
+  ; Remove Desktop UI and CLI files
+  Delete "$INSTDIR\mundus.exe"
+  Delete "$INSTDIR\mundus-cli.exe"
+  Delete "$INSTDIR\uninstall.exe"
+
+  ; Remove shortcuts
+  Delete "$SMPROGRAMS\Mundus\Mundus.lnk"
+  Delete "$SMPROGRAMS\Mundus\Uninstall Mundus.lnk"
+  RMDir "$SMPROGRAMS\Mundus"
+
+  ; Remove installation directory
+  RMDir "$INSTDIR"
+
+  ; Remove registry keys
+  DeleteRegKey HKCU "Software\Mundus"
+  DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus"
+
+SectionEnd

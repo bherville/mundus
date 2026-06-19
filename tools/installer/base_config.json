@@ -1,0 +1,15 @@
+{
+  "active_backend": "esoui",
+  "version": "1.0",
+  "theme": "system",
+  "api_keys": {},
+  "contexts": {
+    "Live": {
+      "name": "Live",
+      "addon_path": "",
+      "saved_variables_path": ""
+    }
+  },
+  "default_context": "Live",
+  "setup_complete": false
+}
