@@ -92,10 +92,7 @@ Section "Mundus Desktop UI" SecUI
   SetOutPath "$INSTDIR"
   
   ; We use the binaries from the build directory. We assume build-windows.sh copies them or we point to them directly.
-  File "..\..\apps\desktop\build\bin\mundus-windows-amd64.exe"
-  
-  ; Rename the file if needed or use /oname
-  Rename "$INSTDIR\mundus-windows-amd64.exe" "$INSTDIR\mundus.exe"
+  File "/oname=mundus.exe" "..\..\apps\desktop\build\bin\mundus-windows-amd64.exe"
 
   ; Create Start Menu shortcuts
   CreateDirectory "$SMPROGRAMS\Mundus"
@@ -109,8 +106,7 @@ SectionEnd
 Section "Mundus CLI" SecCLI
   
   SetOutPath "$INSTDIR"
-  File "..\..\apps\desktop\build\bin\mundus-cli-windows-amd64.exe"
-  Rename "$INSTDIR\mundus-cli-windows-amd64.exe" "$INSTDIR\mundus-cli.exe"
+  File "/oname=mundus-cli.exe" "..\..\apps\desktop\build\bin\mundus-cli-windows-amd64.exe"
   
 SectionEnd
 
