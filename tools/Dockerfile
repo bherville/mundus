@@ -10,6 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     jq \
     nsis \
+    rpm \
     && rm -rf /var/lib/apt/lists/*
 
 # Install pnpm
@@ -26,3 +27,6 @@ RUN curl -fsSL -O https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz \
 
 # Install Wails CLI
 RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+# Install nfpm
+RUN go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest

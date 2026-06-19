@@ -83,6 +83,10 @@ build-linux:
       - apps/desktop/build/bin/mundus-linux-amd64.sha256
       - apps/desktop/build/bin/mundus-cli-linux-amd64
       - apps/desktop/build/bin/mundus-cli-linux-amd64.sha256
+      - apps/desktop/build/bin/mundus-linux-amd64.deb
+      - apps/desktop/build/bin/mundus-linux-amd64.deb.sha256
+      - apps/desktop/build/bin/mundus-linux-amd64.rpm
+      - apps/desktop/build/bin/mundus-linux-amd64.rpm.sha256
     expire_in: 1 week
 
 build-windows:
