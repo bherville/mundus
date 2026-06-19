@@ -1,3 +1,8 @@
+## 0.8.0 (2026-06-19)
+
+* Merge branch '5-add-cobra-logging-flags' into 'main' ([02d014f](https://gitlab.com/bherville/mundus/commit/02d014f)), closes [#5](https://gitlab.com/bherville/mundus/issues/5)
+* feat: add Cobra CLI logging flags to UI binary ([653884d](https://gitlab.com/bherville/mundus/commit/653884d))
+
 ## <small>0.7.1 (2026-06-19)</small>
 
 * Merge branch '3-implement-more-unit-tests' into 'main' ([4a31f9a](https://gitlab.com/bherville/mundus/commit/4a31f9a)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
