@@ -37,7 +37,7 @@ build-builder:
         - tools/Dockerfile
   script:
     - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    - /kaniko/executor --context $CI_PROJECT_DIR/tools --dockerfile $CI_PROJECT_DIR/tools/Dockerfile --destination $CI_REGISTRY_IMAGE/ci-builder:latest
+    - /kaniko/executor --context $CI_PROJECT_DIR/tools --dockerfile $CI_PROJECT_DIR/tools/Dockerfile --destination $CI_REGISTRY_IMAGE/ci-builder:latest --cache=true --cache-repo=$CI_REGISTRY_IMAGE/ci-builder-cache
 
 .setup_linux:
   image: $CI_REGISTRY_IMAGE/ci-builder:latest
