@@ -69,6 +69,42 @@ test:
     - pnpm nx run desktop:build
     - pnpm test
 
+build-linux:
+  stage: build
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - bash tools/build-linux.sh
+  artifacts:
+    name: "mundus-linux-$CI_COMMIT_REF_SLUG"
+    paths:
+      - apps/desktop/build/bin/mundus-linux-amd64
+      - apps/desktop/build/bin/mundus-linux-amd64.sha256
+      - apps/desktop/build/bin/mundus-cli-linux-amd64
+      - apps/desktop/build/bin/mundus-cli-linux-amd64.sha256
+    expire_in: 1 week
+
+build-windows:
+  stage: build
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - bash tools/build-windows.sh
+  artifacts:
+    name: "mundus-windows-$CI_COMMIT_REF_SLUG"
+    paths:
+      - apps/desktop/build/bin/mundus-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
+      - apps/desktop/build/bin/MundusSetup.exe
+      - apps/desktop/build/bin/MundusSetup.exe.sha256
+    expire_in: 1 week
+
 release:
   stage: release
   extends: .setup_linux
