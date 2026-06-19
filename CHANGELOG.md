@@ -1,3 +1,10 @@
+## <small>0.7.1 (2026-06-19)</small>
+
+* Merge branch '3-implement-more-unit-tests' into 'main' ([4a31f9a](https://gitlab.com/bherville/mundus/commit/4a31f9a)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
+* fix: incorrect webview2 runtime ([d30f429](https://gitlab.com/bherville/mundus/commit/d30f429))
+* ci: cache Go modules in GitLab CI to resolve cache warning ([3de467f](https://gitlab.com/bherville/mundus/commit/3de467f))
+* test: implement core, cli, and frontend unit testing (#3) ([cce2a80](https://gitlab.com/bherville/mundus/commit/cce2a80)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
+
 ## 0.7.0 (2026-06-19)
 
 * Merge branch '4-streamline-gitlab-ci-build' into 'main' ([6784333](https://gitlab.com/bherville/mundus/commit/6784333)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
