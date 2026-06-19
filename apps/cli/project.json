@@ -5,6 +5,10 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
+      "outputs": [
+        "{workspaceRoot}/apps/desktop/build/bin/mundus-cli",
+        "{workspaceRoot}/apps/desktop/build/bin/mundus-cli.exe"
+      ],
       "options": {
         "cwd": "apps/cli",
         "command": "go build -o ../desktop/build/bin/mundus-cli ."
