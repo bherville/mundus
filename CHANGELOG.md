@@ -1,3 +1,8 @@
+## <small>0.9.3 (2026-06-19)</small>
+
+* Merge branch '9-nsis-ui-launch-fix' into 'main' ([4f60a1f](https://gitlab.com/bherville/mundus/commit/4f60a1f))
+* fix: set webview2 user data path to appdata to allow UI to launch when installed in Program Files ([59f9a69](https://gitlab.com/bherville/mundus/commit/59f9a69))
+
 ## <small>0.9.2 (2026-06-19)</small>
 
 * Merge branch '9-nsis-ui-launch-fix' into 'main' ([e4bd828](https://gitlab.com/bherville/mundus/commit/e4bd828)), closes [#9](https://gitlab.com/bherville/mundus/issues/9)
