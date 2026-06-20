@@ -2,6 +2,11 @@
 !include "FileFunc.nsh"
 
 ;--------------------------------
+;Icon Cache Refresh Constants
+  !define SHCNE_ASSOCCHANGED 0x08000000
+  !define SHCNF_IDLIST 0
+
+;--------------------------------
 ;General
 
   ;Name and file
@@ -103,6 +108,10 @@ Section "Mundus Desktop UI" SecUI
   CreateDirectory "$SMPROGRAMS\Mundus"
   CreateShortcut "$SMPROGRAMS\Mundus\Mundus.lnk" "$INSTDIR\mundus.exe" "" "$INSTDIR\mundus.exe" 0
   CreateShortcut "$SMPROGRAMS\Mundus\Uninstall Mundus.lnk" "$INSTDIR\uninstall.exe"
+
+  ; Refresh Windows icon cache so Explorer shows the correct icon immediately
+  System::Call 'shell32.dll::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, i 0, i 0)'
+  ExecWait '"$WINDIR\System32\ie4uinit.exe" -show'
 
 SectionEnd
 

@@ -19,17 +19,17 @@
       ],
       "options": {
         "cwd": "apps/desktop",
-        "command": "wails build -tags webkit2_41"
+        "command": "wails build -tags webkit2_41 -webview2 download"
       },
       "configurations": {
         "windows-amd64": {
-          "command": "wails build -tags webkit2_41 -platform windows/amd64"
+          "command": "wails build -tags webkit2_41 -webview2 download -platform windows/amd64"
         },
         "linux-amd64": {
-          "command": "wails build -tags webkit2_41 -platform linux/amd64"
+          "command": "wails build -tags webkit2_41 -webview2 download -platform linux/amd64"
         },
         "linux-arm64": {
-          "command": "wails build -tags webkit2_41 -platform linux/arm64"
+          "command": "wails build -tags webkit2_41 -webview2 download -platform linux/arm64"
         }
       }
     },

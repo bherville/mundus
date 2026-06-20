@@ -17,8 +17,8 @@ node -e "
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
 "
 
-pnpm nx run desktop:build -c linux-amd64
-pnpm nx run cli:build -c linux-amd64
+pnpm nx run desktop:build -c linux-amd64 --skip-nx-cache
+pnpm nx run cli:build -c linux-amd64 --skip-nx-cache
 
 cd apps/desktop/build/bin
 
