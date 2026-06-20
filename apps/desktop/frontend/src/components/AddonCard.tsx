@@ -7,6 +7,18 @@ import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { useAddonStore } from '../stores/addonStore';
 
+function cleanDescription(desc: string): string {
+  if (!desc) return '';
+  // Strip BBCode tags
+  let cleaned = desc.replace(/\[\/?([a-zA-Z0-9]+)(?:="?[^"]*"?)?\]/g, '');
+  // Decode numeric HTML entities
+  cleaned = cleaned.replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
+  cleaned = cleaned.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  // Decode common named entities
+  cleaned = cleaned.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  return cleaned;
+}
+
 interface AddonCardProps {
   addon: domain.AddonMetadata;
   status: string; // 'installed', 'available', 'update_ready', 'Unmanaged', 'Conflict'
@@ -58,8 +70,8 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             )}
           </div>
           
-          <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={addon.description}>
-            {addon.description || 'No description available.'}
+          <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={cleanDescription(addon.description)}>
+            {cleanDescription(addon.description) || 'No description available.'}
           </p>
 
           {/* Dependency Visualization */}
@@ -164,7 +176,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 folderName={folderName}
                 author={addon.author}
                 version={addon.version}
-                description={addon.description}
+                description={cleanDescription(addon.description)}
                 onLink={(url: string) => {
                   if (onLink) onLink(url);
                 }}
