@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Info, Github, ExternalLink } from 'lucide-react';
+import { Info, Gitlab, ExternalLink } from 'lucide-react';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 
 export function AboutView() {
@@ -50,7 +50,7 @@ export function AboutView() {
               onClick={openRepo}
               className="flex items-center gap-2 px-6 py-3 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-eso-gold/10 group"
             >
-              <Github className="w-5 h-5 group-hover:text-eso-gold transition-colors" />
+              <Gitlab className="w-5 h-5 group-hover:text-eso-gold transition-colors" />
               <span>View Repository</span>
               <ExternalLink className="w-4 h-4 ml-2 opacity-50" />
             </button>
