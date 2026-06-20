@@ -30,3 +30,6 @@ RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
 
 # Install nfpm
 RUN go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+
+# Install goversioninfo (Windows exe icon + version info embedding)
+RUN go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest

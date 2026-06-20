@@ -2,6 +2,11 @@
 !include "FileFunc.nsh"
 
 ;--------------------------------
+;Icon Cache Refresh Constants
+  !define SHCNE_ASSOCCHANGED 0x08000000
+  !define SHCNF_IDLIST 0
+
+;--------------------------------
 ;General
 
   ;Name and file
@@ -23,12 +28,17 @@
 
 ;--------------------------------
 ;Version Information
-  
-  VIProductVersion "1.0.0.0"
-  VIAddVersionKey "ProductName" "Mundus"
-  VIAddVersionKey "CompanyName" "Mundus Project"
-  VIAddVersionKey "FileDescription" "Mundus Desktop and CLI"
-  VIAddVersionKey "FileVersion" "1.0.0.0"
+
+  !ifndef VERSION
+    !define VERSION "0.0.0"
+  !endif
+
+  VIProductVersion "${VERSION}.0"
+  VIAddVersionKey "ProductName" "Mundus Addon Manager"
+  VIAddVersionKey "CompanyName" "Bherville"
+  VIAddVersionKey "FileDescription" "Mundus Addon Manager Setup"
+  VIAddVersionKey "FileVersion" "${VERSION}.0"
+  VIAddVersionKey "LegalCopyright" "© 2026 Bherville"
 
 ;--------------------------------
 ;Interface Settings
@@ -44,6 +54,11 @@
   !insertmacro MUI_PAGE_DIRECTORY
   !insertmacro MUI_PAGE_INSTFILES
   
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
+  !define MUI_FINISHPAGE_RUN "$INSTDIR\mundus.exe"
+  !define MUI_FINISHPAGE_RUN_TEXT "Launch Mundus"
+  !insertmacro MUI_PAGE_FINISH
+  
   !insertmacro MUI_UNPAGE_WELCOME
   !insertmacro MUI_UNPAGE_CONFIRM
   !insertmacro MUI_UNPAGE_INSTFILES
@@ -55,6 +70,19 @@
 
 ;--------------------------------
 ;Installer Sections
+
+;--------------------------------
+;Initialization Function (Upgrade Handler)
+Function .onInit
+  ReadRegStr $R0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "UninstallString"
+  StrCmp $R0 "" done
+  
+  ; Run the previous uninstaller silently and wait for it to finish.
+  ; The _?=$INSTDIR flag prevents the NSIS uninstaller from copying itself to the temp directory and returning immediately.
+  ExecWait '$R0 /S _?=$INSTDIR'
+  
+done:
+FunctionEnd
 
 ;--------------------------------
 ; Required Section: Setup Documents & Config
@@ -79,6 +107,9 @@ Section "Core Setup (Required)" SecCore
   ; Write the uninstall keys for Windows
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayName" "Mundus"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayIcon" "$INSTDIR\mundus.exe"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "Publisher" "Bherville"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayVersion" "${VERSION}"
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "NoModify" 1
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "NoRepair" 1
   WriteUninstaller "uninstall.exe"
@@ -89,6 +120,9 @@ SectionEnd
 ; Desktop UI Section
 Section "Mundus Desktop UI" SecUI
   
+  ; Kill any running instances of mundus.exe (e.g. from a silent crash zombie process) so we can overwrite it
+  ExecWait 'taskkill /F /IM mundus.exe'
+  
   SetOutPath "$INSTDIR"
   
   ; We use the binaries from the build directory. We assume build-windows.sh copies them or we point to them directly.
@@ -98,6 +132,10 @@ Section "Mundus Desktop UI" SecUI
   CreateDirectory "$SMPROGRAMS\Mundus"
   CreateShortcut "$SMPROGRAMS\Mundus\Mundus.lnk" "$INSTDIR\mundus.exe" "" "$INSTDIR\mundus.exe" 0
   CreateShortcut "$SMPROGRAMS\Mundus\Uninstall Mundus.lnk" "$INSTDIR\uninstall.exe"
+
+  ; Refresh Windows icon cache so Explorer shows the correct icon immediately
+  System::Call 'shell32.dll::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, i 0, i 0)'
+  ExecWait '"$WINDIR\System32\ie4uinit.exe" -show'
 
 SectionEnd
 
@@ -126,6 +164,15 @@ SectionEnd
   !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ;--------------------------------
+;Post Installation Section
+
+Section -Post
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "EstimatedSize" "$0"
+SectionEnd
+
+;--------------------------------
 ;Uninstaller Section
 
 Section "Uninstall"
@@ -148,3 +195,12 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus"
 
 SectionEnd
+
+;--------------------------------
+; Custom Finish Page Show Function
+Function FinishShow
+  IfFileExists "$INSTDIR\mundus.exe" done hide
+hide:
+  ShowWindow $mui.FinishPage.Run ${SW_HIDE}
+done:
+FunctionEnd

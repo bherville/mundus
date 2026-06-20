@@ -333,20 +333,81 @@ func (a *App) ImportMinionConfig() error {
 	}
 
 	a.queuem.Add(queue.TypeMinionImport, "Importing from Minion", func(ctx context.Context, setName func(string), progress func(string)) error {
+		client := esoui.NewClient()
+		list, _ := client.GetFileList()
+		
+		addonMap := make(map[string]esoui.APIAddon)
+		for _, a := range list {
+			addonMap[a.UIID] = a
+		}
+
+		cfg, _ := a.storer.GetConfig()
+		concurrency := cfg.QueueConcurrentAutoLinks
+		if concurrency <= 0 {
+			concurrency = 3
+		}
+
+		var wg sync.WaitGroup
+		var mu sync.Mutex
 		var errs []string
-		for i, match := range matches {
-			select {
-			case <-ctx.Done():
-				return fmt.Errorf("cancelled")
-			default:
-			}
+		var processedCount int
+		
+		matchChan := make(chan string, len(matches))
+		for _, match := range matches {
+			matchChan <- match[1]
+		}
+		close(matchChan)
 
-			uid := match[1]
-			progress(fmt.Sprintf("[%d/%d] Importing Addon ID: %s", i+1, len(matches), uid))
+		worker := func() {
+			defer wg.Done()
+			for uid := range matchChan {
+				select {
+				case <-ctx.Done():
+					return
+				default:
+				}
 
-			if err := a.InstallAddon(uid); err != nil {
-				errs = append(errs, fmt.Sprintf("ID %s: %v", uid, err))
+				apiAddon, ok := addonMap[uid]
+				var err error
+
+				if ok && len(apiAddon.UIDir) > 0 {
+					// Link all directories associated with this addon
+					for _, dir := range apiAddon.UIDir {
+						if linkErr := a.LinkUnmanagedAddon(dir, uid); linkErr != nil {
+							err = linkErr
+						}
+					}
+				} else {
+					// Fallback to downloading/installing if directory info is missing
+					err = a.InstallAddon(uid)
+				}
+
+				mu.Lock()
+				processedCount++
+				name := uid
+				if ok && apiAddon.UIName != "" {
+					name = apiAddon.UIName
+				}
+				progress(fmt.Sprintf("[%d/%d] Imported %s", processedCount, len(matches), name))
+				
+				if err != nil {
+					errs = append(errs, fmt.Sprintf("ID %s: %v", uid, err))
+				}
+				mu.Unlock()
 			}
+		}
+
+		for i := 0; i < concurrency; i++ {
+			wg.Add(1)
+			go worker()
+		}
+
+		wg.Wait()
+
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("cancelled")
+		default:
 		}
 
 		runtime.EventsEmit(a.ctx, "update-check-finished")
@@ -695,7 +756,12 @@ func (a *App) CancelTask(id string) error {
 }
 
 // QueueDownload adds a download task to the background queue.
-func (a *App) QueueDownload(id string) error {
+func (a *App) QueueDownload(urlOrID string) error {
+	id := extractIDFromURL(urlOrID)
+	if id == "" {
+		return fmt.Errorf("invalid ESOUI URL or ID")
+	}
+
 	a.queuem.Add(queue.TypeDownload, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
 		select {
 		case <-ctx.Done():

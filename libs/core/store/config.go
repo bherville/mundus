@@ -52,6 +52,7 @@ func (s *LocalStore) GetConfig() (Config, error) {
 			return Config{
 				ActiveBackend: "esoui",
 				APIKeys:       make(map[string]string),
+				Contexts:      make(map[string]Context),
 				Version:       "1.0",
 				Theme:         "system",
 			}, nil
@@ -95,6 +96,16 @@ func (s *LocalStore) GetConfig() (Config, error) {
 	}
 	if config.QueueUpdateCheckDelayMs <= 0 {
 		config.QueueUpdateCheckDelayMs = 1000 // 1 second delay by default
+	}
+
+	// Populate deprecated fields with the active context for backwards compatibility
+	activeCtx := s.activeContext
+	if activeCtx == "" {
+		activeCtx = config.DefaultContext
+	}
+	if ctx, ok := config.Contexts[activeCtx]; ok {
+		config.AddonPath = ctx.AddonPath
+		config.SavedVariablesPath = ctx.SavedVariablesPath
 	}
 
 	return config, nil

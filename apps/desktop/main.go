@@ -21,7 +21,7 @@ var frontend embed.FS
 
 var (
 	logEnabled bool
-	logPath    string
+	logPath    string = filepath.Join(os.Getenv("APPDATA"), "Mundus", "mundus-crash.log")
 	logFormat  string
 )
 
@@ -38,6 +38,18 @@ func (s *slogAdapter) Error(message string)   { s.logger.Error(message) }
 func (s *slogAdapter) Fatal(message string)   { s.logger.Error(message); os.Exit(1) }
 
 func main() {
+	cobra.MousetrapHelpText = ""
+	
+	if logPath != "" {
+		os.MkdirAll(filepath.Dir(logPath), 0755)
+		// We temporarily disable redirecting stdout/stderr so we can see raw loader panics in CMD
+		// f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
+		// if err == nil {
+		// 	os.Stdout = f
+		// 	os.Stderr = f
+		// }
+	}
+
 	defer func() {
 		if r := recover(); r != nil {
 			msg := fmt.Sprintf("Fatal panic: %v", r)
@@ -49,6 +61,8 @@ func main() {
 			} else {
 				fmt.Fprintln(os.Stderr, msg)
 			}
+			fmt.Println("\n[DEBUG] Fatal panic caught. Press Enter to close this window...")
+			fmt.Scanln()
 			os.Exit(1)
 		}
 	}()
@@ -114,7 +128,7 @@ func main() {
 	}
 
 	rootCmd.Flags().BoolVar(&logEnabled, "log", false, "Enable logging")
-	rootCmd.Flags().StringVar(&logPath, "log-path", "", "Path to the log file (default is stdout)")
+	rootCmd.Flags().StringVar(&logPath, "log-path", logPath, "Path to the log file")
 	rootCmd.Flags().StringVar(&logFormat, "log-format", "json", "Format of the logs: 'json' or 'text'")
 
 	if err := rootCmd.Execute(); err != nil {
@@ -126,6 +140,11 @@ func main() {
 		} else {
 			fmt.Fprintln(os.Stderr, err)
 		}
+		fmt.Println("\n[DEBUG] Execution error. Press Enter to close this window...")
+		fmt.Scanln()
 		os.Exit(1)
 	}
+
+	fmt.Println("\n[DEBUG] App execution finished normally. Press Enter to close this window...")
+	fmt.Scanln()
 }

@@ -1,10 +1,46 @@
 #!/bin/bash
 set -e
 
+export GOFLAGS="-buildvcs=false"
+
 echo "Building Windows AMD64 binaries..."
 
-pnpm nx run desktop:build -c windows-amd64
-pnpm nx run cli:build -c windows-amd64
+# Extract version from package.json for consistent versioning
+VERSION=$(node -p "require('./package.json').version")
+echo "Building version: $VERSION"
+
+# Sync version into wails.json info block
+node -e "
+  const fs = require('fs');
+  const wj = JSON.parse(fs.readFileSync('apps/desktop/wails.json', 'utf8'));
+  wj.info.productVersion = '$VERSION';
+  fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
+"
+
+# Sync version into CLI versioninfo.json
+node -e "
+  const fs = require('fs');
+  const vi = JSON.parse(fs.readFileSync('apps/cli/versioninfo.json', 'utf8'));
+  const parts = '$VERSION'.split('.').map(Number);
+  vi.FixedFileInfo.FileVersion = { Major: parts[0]||0, Minor: parts[1]||0, Patch: parts[2]||0, Build: 0 };
+  vi.FixedFileInfo.ProductVersion = { Major: parts[0]||0, Minor: parts[1]||0, Patch: parts[2]||0, Build: 0 };
+  vi.StringFileInfo.FileVersion = '$VERSION.0';
+  vi.StringFileInfo.ProductVersion = '$VERSION.0';
+  fs.writeFileSync('apps/cli/versioninfo.json', JSON.stringify(vi, null, 2) + '\n');
+"
+
+# Build desktop first — this generates build/windows/icon.ico from appicon.png
+rm -f apps/desktop/build/windows/icon.ico
+pnpm nx run desktop:build -c windows-amd64 --skip-nx-cache
+
+# Generate Windows resources for CLI (icon + version info)
+# Must happen after desktop build since it references build/windows/icon.ico
+echo "Generating CLI Windows resources..."
+cd apps/cli
+go generate
+cd ../..
+
+pnpm nx run cli:build -c windows-amd64 --skip-nx-cache
 
 cd apps/desktop/build/bin
 
@@ -16,7 +52,7 @@ sha256sum mundus-cli-windows-amd64.exe > mundus-cli-windows-amd64.exe.sha256
 
 echo "Building NSIS Installer..."
 cd ../../../../tools/installer
-makensis mundus.nsi
+makensis -DVERSION=$VERSION mundus.nsi
 mv MundusSetup.exe ../../apps/desktop/build/bin/MundusSetup.exe
 
 cd ../../apps/desktop/build/bin

@@ -1,0 +1,38 @@
+{
+  "FixedFileInfo": {
+    "FileVersion": {
+      "Major": 0,
+      "Minor": 10,
+      "Patch": 1,
+      "Build": 0
+    },
+    "ProductVersion": {
+      "Major": 0,
+      "Minor": 10,
+      "Patch": 1,
+      "Build": 0
+    },
+    "FileFlagsMask": "3f",
+    "FileFlags": "",
+    "FileOS": "040004",
+    "FileType": "01",
+    "FileSubType": "00"
+  },
+  "StringFileInfo": {
+    "Comments": "Mundus CLI for managing ESO addons",
+    "CompanyName": "Bherville",
+    "FileDescription": "Mundus CLI",
+    "FileVersion": "0.10.1.0",
+    "LegalCopyright": "© 2026 Bherville",
+    "ProductName": "Mundus CLI",
+    "ProductVersion": "0.10.1.0"
+  },
+  "VarFileInfo": {
+    "Translation": {
+      "LangID": "0409",
+      "CharsetID": "04B0"
+    }
+  },
+  "IconPath": "../desktop/build/windows/icon.ico",
+  "ManifestPath": ""
+}
