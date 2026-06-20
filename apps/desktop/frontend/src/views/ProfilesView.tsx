@@ -4,6 +4,7 @@ import { Layers, Plus, Save, Play, Trash2, AlertTriangle, Loader2 } from 'lucide
 import { format } from 'date-fns';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { toast } from 'react-hot-toast';
+import { ErrorBox, EmptyState, LoadingView } from '../components/UIComponents';
 
 export const ProfilesView: React.FC = () => {
   const { profiles, loading, error, fetchProfiles, saveProfile, applyProfile, deleteProfile } = useProfileStore();
@@ -60,20 +61,16 @@ export const ProfilesView: React.FC = () => {
   if (error) {
     return (
       <div className="p-8">
-        <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-6 text-center">
-          <AlertTriangle className="w-12 h-12 text-red-400 mx-auto mb-4" />
-          <h2 className="text-xl font-bold text-red-400 mb-2">Error Loading Profiles</h2>
-          <p className="text-red-300">{error}</p>
-        </div>
+        <ErrorBox error={error} prefix="Error Loading Profiles" />
       </div>
     );
   }
 
   return (
-    <div className="flex-1 flex flex-col h-screen bg-eso-navy overflow-hidden">
+    <div className="flex-1 flex flex-col h-screen overflow-hidden">
       <div className="p-8 border-b border-eso-charcoal bg-eso-navy/95 backdrop-blur-sm z-10 flex flex-col gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2 flex items-center gap-3">
+          <h1 className="text-3xl font-bold text-eso-light mb-2 flex items-center gap-3">
             <Layers className="w-8 h-8 text-eso-gold" />
             Addon Profiles
           </h1>
@@ -84,7 +81,7 @@ export const ProfilesView: React.FC = () => {
 
         <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-yellow-500 flex-shrink-0 mt-0.5" />
-          <p className="text-sm text-yellow-200/80">
+          <p className="text-sm text-eso-light">
             <strong>Important:</strong> ESO writes to its settings file when you log out or `/reloadui`. 
             Make sure to save your profile <em>after</em> doing so, and <strong>close the game</strong> before applying a new profile.
           </p>
@@ -116,25 +113,23 @@ export const ProfilesView: React.FC = () => {
 
       <div className="flex-1 overflow-y-auto p-8">
         {loading && profiles.length === 0 ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="w-8 h-8 animate-spin text-eso-gold" />
+          <div className="py-12">
+            <LoadingView />
           </div>
         ) : profiles.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="w-24 h-24 mb-6 rounded-full bg-eso-charcoal flex items-center justify-center">
-              <Layers className="w-12 h-12 text-eso-stone" />
-            </div>
-            <h2 className="text-2xl font-bold text-white mb-3">No Profiles Found</h2>
-            <p className="text-eso-stone max-w-md">
-              You haven't saved any addon loadouts yet. Configure your addons in-game, then use the form above to save your first profile!
-            </p>
+          <div className="py-20">
+            <EmptyState 
+              icon={Layers}
+              title="No Profiles Found"
+              message="You haven't saved any addon loadouts yet. Configure your addons in-game, then use the form above to save your first profile!"
+            />
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {profiles.map((p) => (
               <div key={p.id} className="bg-eso-charcoal/50 border border-eso-charcoal rounded-xl overflow-hidden hover:border-eso-gold/30 transition-colors">
                 <div className="p-5 border-b border-eso-charcoal/50 bg-eso-navy/30">
-                  <h3 className="font-semibold text-white text-lg mb-1 truncate">{p.name}</h3>
+                  <h3 className="font-semibold text-eso-light text-lg mb-1 truncate">{p.name}</h3>
                   <p className="text-xs text-eso-stone">
                     Created {format(new Date(p.created_at as string), 'MMM d, yyyy h:mm a')}
                   </p>
