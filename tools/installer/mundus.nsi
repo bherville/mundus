@@ -54,6 +54,7 @@
   !insertmacro MUI_PAGE_DIRECTORY
   !insertmacro MUI_PAGE_INSTFILES
   
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
   !define MUI_FINISHPAGE_RUN "$INSTDIR\mundus.exe"
   !define MUI_FINISHPAGE_RUN_TEXT "Launch Mundus"
   !insertmacro MUI_PAGE_FINISH
@@ -181,3 +182,12 @@ Section "Uninstall"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus"
 
 SectionEnd
+
+;--------------------------------
+; Custom Finish Page Show Function
+Function FinishShow
+  IfFileExists "$INSTDIR\mundus.exe" done hide
+hide:
+  ShowWindow $mui.FinishPage.Run ${SW_HIDE}
+done:
+FunctionEnd
