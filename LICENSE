@@ -664,6 +664,10 @@ For more information on this, and how to apply and follow the GNU AGPL, see
 
 THIRD-PARTY DEPENDENCIES & COMPONENTS
 
-This application requires the Microsoft Edge WebView2 Runtime to render its desktop user interface on Windows. 
+This application bundles the Microsoft Edge WebView2 Evergreen Bootstrapper to render its desktop user interface on Windows. 
 
-If the Microsoft Edge WebView2 Runtime is not detected on your system, the application may prompt you for permission to install it using the official Microsoft WebView2 bootstrapper. By accepting the installation, you agree to Microsoft's terms and conditions regarding the installation and use of the WebView2 Runtime.
+By installing this application, the Microsoft Edge WebView2 Runtime may be automatically installed or repaired on your system. By using this software, you agree to Microsoft's terms and conditions regarding the installation and use of the WebView2 Runtime.
+
+Additionally, as required by Microsoft for the redistribution of the WebView2 Runtime:
+1. This software includes Microsoft Defender SmartScreen, which collects and sends information to Microsoft to evaluate the safety of websites.
+2. The WebView2 Runtime may periodically check for and install updates from Microsoft without additional notice.
