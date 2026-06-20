@@ -8,6 +8,7 @@ stages:
 variables:
   HUSKY: "0"
   GOPATH: "$CI_PROJECT_DIR/.go"
+  GOCACHE: "$CI_PROJECT_DIR/.go/cache"
   GIT_DEPTH: "0"
 
 
@@ -17,6 +18,7 @@ cache:
       - pnpm-lock.yaml
   paths:
     - .go/pkg/mod/
+    - .go/cache/
     - .pnpm-store/
     - .nx/cache/
 
@@ -48,7 +50,7 @@ build-builder:
     - shared
   before_script:
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
-    - pnpm install --frozen-lockfile
+    - pnpm install --frozen-lockfile --prefer-offline
 
 .setup_node:
   image: $CI_REGISTRY_IMAGE/ci-builder:latest
@@ -58,7 +60,7 @@ build-builder:
     - shared
   before_script:
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
-    - pnpm install --frozen-lockfile
+    - pnpm install --frozen-lockfile --prefer-offline
 
 test:
   stage: test
@@ -68,6 +70,15 @@ test:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - pnpm test
+
+build-frontend:
+  stage: test
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - pnpm nx run desktop-frontend:build
 
 build-linux:
   stage: build
