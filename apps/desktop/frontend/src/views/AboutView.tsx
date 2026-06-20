@@ -1,10 +1,18 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Info, Github, ExternalLink } from 'lucide-react';
-import packageJson from '../../package.json';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 
 export function AboutView() {
-  const version = packageJson.version;
+  const [version, setVersion] = useState<string>('...');
+
+  useEffect(() => {
+    const getVer = (window as any).go?.main?.App?.GetVersion;
+    if (getVer) {
+      getVer().then((v: string) => setVersion(v)).catch(() => setVersion('unknown'));
+    } else {
+      setVersion('unknown');
+    }
+  }, []);
 
   const openRepo = () => {
     BrowserOpenURL('https://gitlab.com/bherville/mundus');
