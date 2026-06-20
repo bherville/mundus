@@ -38,6 +38,8 @@ func (s *slogAdapter) Error(message string)   { s.logger.Error(message) }
 func (s *slogAdapter) Fatal(message string)   { s.logger.Error(message); os.Exit(1) }
 
 func main() {
+	cobra.MousetrapHelpText = ""
+	
 	if logPath != "" {
 		os.MkdirAll(filepath.Dir(logPath), 0755)
 		f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
