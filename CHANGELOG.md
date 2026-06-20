@@ -1,3 +1,8 @@
+## 0.11.0 (2026-06-20)
+
+* Merge branch '10-branding-and-about-screen' into 'main' ([c111f1c](https://gitlab.com/bherville/mundus/commit/c111f1c)), closes [#10](https://gitlab.com/bherville/mundus/issues/10) [#10](https://gitlab.com/bherville/mundus/issues/10)
+* feat: Add branding and about screen for work item 10 ([b46a582](https://gitlab.com/bherville/mundus/commit/b46a582))
+
 ## <small>0.10.1 (2026-06-19)</small>
 
 * Fix Windows UI startup and fully implement logging flags ([3e54852](https://gitlab.com/bherville/mundus/commit/3e54852))
