@@ -17,6 +17,17 @@
         "{projectRoot}/build/bin/mundus",
         "{projectRoot}/build/bin/mundus.exe"
       ],
+      "inputs": [
+        "production",
+        "^production",
+        { "env": "GOOS" },
+        { "env": "GOARCH" },
+        { "env": "GOFLAGS" },
+        "{workspaceRoot}/go.work",
+        "{workspaceRoot}/go.work.sum",
+        "{workspaceRoot}/libs/**/*.go",
+        "{projectRoot}/**/*.go"
+      ],
       "options": {
         "cwd": "apps/desktop",
         "command": "wails build -tags webkit2_41 -webview2 download"
