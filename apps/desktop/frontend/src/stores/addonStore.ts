@@ -50,8 +50,10 @@ interface AddonState {
   unmanagedTasks: UnmanagedMatchTask[];
   isWizardOpen: boolean;
   isAnalyzingUnmanaged: boolean;
+  activeAddonDetails: domain.Addon | domain.AddonMetadata | null;
 
   // Actions
+  setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => void;
   resolveSingleConflict: (addon: domain.Addon) => void;
   queueAnalyzeUnmanaged: () => Promise<void>;
   setWizardOpen: (open: boolean) => void;
@@ -89,6 +91,9 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   unmanagedTasks: [],
   isWizardOpen: false,
   isAnalyzingUnmanaged: false,
+  activeAddonDetails: null,
+
+  setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => set({ activeAddonDetails: addon }),
 
   setWizardOpen: (open: boolean) => set({ isWizardOpen: open }),
 

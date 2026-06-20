@@ -10,7 +10,7 @@ import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
@@ -410,6 +410,7 @@ export function InstalledView() {
                     useAddonStore.getState().linkUnmanagedAddon(folderName, url);
                   }
                 }}
+                onClick={() => setActiveAddonDetails(addon)}
               />
               {missingDeps.length > 0 && (
                 <div className="mx-4 px-4 py-2 bg-eso-gold/10 border border-eso-gold/20 text-eso-gold rounded-lg text-sm flex flex-col gap-1">
