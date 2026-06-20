@@ -23,7 +23,7 @@
       },
       "configurations": {
         "windows-amd64": {
-          "command": "wails build -tags webkit2_41 -webview2 embed -platform windows/amd64"
+          "command": "wails build -debug -tags webkit2_41 -webview2 embed -platform windows/amd64"
         },
         "linux-amd64": {
           "command": "wails build -tags webkit2_41 -webview2 download -platform linux/amd64"

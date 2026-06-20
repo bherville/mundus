@@ -42,12 +42,12 @@ func main() {
 	
 	if logPath != "" {
 		os.MkdirAll(filepath.Dir(logPath), 0755)
-		f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
-		if err == nil {
-			os.Stdout = f
-			os.Stderr = f
-			// We don't import "log" but we can redirect standard streams
-		}
+		// We temporarily disable redirecting stdout/stderr so we can see raw loader panics in CMD
+		// f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
+		// if err == nil {
+		// 	os.Stdout = f
+		// 	os.Stderr = f
+		// }
 	}
 
 	defer func() {
