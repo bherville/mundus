@@ -98,6 +98,16 @@ func (s *LocalStore) GetConfig() (Config, error) {
 		config.QueueUpdateCheckDelayMs = 1000 // 1 second delay by default
 	}
 
+	// Populate deprecated fields with the active context for backwards compatibility
+	activeCtx := s.activeContext
+	if activeCtx == "" {
+		activeCtx = config.DefaultContext
+	}
+	if ctx, ok := config.Contexts[activeCtx]; ok {
+		config.AddonPath = ctx.AddonPath
+		config.SavedVariablesPath = ctx.SavedVariablesPath
+	}
+
 	return config, nil
 }
 
