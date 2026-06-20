@@ -54,6 +54,10 @@
   !insertmacro MUI_PAGE_DIRECTORY
   !insertmacro MUI_PAGE_INSTFILES
   
+  !define MUI_FINISHPAGE_RUN "$INSTDIR\mundus.exe"
+  !define MUI_FINISHPAGE_RUN_TEXT "Launch Mundus"
+  !insertmacro MUI_PAGE_FINISH
+  
   !insertmacro MUI_UNPAGE_WELCOME
   !insertmacro MUI_UNPAGE_CONFIRM
   !insertmacro MUI_UNPAGE_INSTFILES
@@ -89,6 +93,9 @@ Section "Core Setup (Required)" SecCore
   ; Write the uninstall keys for Windows
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayName" "Mundus"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayIcon" '"$INSTDIR\mundus.exe,0"'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "Publisher" "Bherville"
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayVersion" "${VERSION}"
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "NoModify" 1
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "NoRepair" 1
   WriteUninstaller "uninstall.exe"
@@ -141,6 +148,15 @@ SectionEnd
     !insertmacro MUI_DESCRIPTION_TEXT ${SecUI} $(DESC_SecUI)
     !insertmacro MUI_DESCRIPTION_TEXT ${SecCLI} $(DESC_SecCLI)
   !insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+;--------------------------------
+;Post Installation Section
+
+Section -Post
+  ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
+  IntFmt $0 "0x%08X" $0
+  WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "EstimatedSize" "$0"
+SectionEnd
 
 ;--------------------------------
 ;Uninstaller Section
