@@ -99,6 +99,9 @@ SectionEnd
 ; Desktop UI Section
 Section "Mundus Desktop UI" SecUI
   
+  ; Kill any running instances of mundus.exe (e.g. from a silent crash zombie process) so we can overwrite it
+  ExecWait 'taskkill /F /IM mundus.exe'
+  
   SetOutPath "$INSTDIR"
   
   ; We use the binaries from the build directory. We assume build-windows.sh copies them or we point to them directly.
