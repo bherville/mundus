@@ -94,7 +94,7 @@ Section "Core Setup (Required)" SecCore
   ; Write the uninstall keys for Windows
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayName" "Mundus"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "UninstallString" '"$INSTDIR\uninstall.exe"'
-  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayIcon" '"$INSTDIR\mundus.exe,0"'
+  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayIcon" "$INSTDIR\mundus.exe"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "Publisher" "Bherville"
   WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "DisplayVersion" "${VERSION}"
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "NoModify" 1
