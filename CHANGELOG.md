@@ -1,3 +1,13 @@
+## 0.14.0 (2026-06-20)
+
+* Merge branch '11-addon-details-view-ui' into 'main' ([672a3ec](https://gitlab.com/bherville/mundus/commit/672a3ec)), closes [#11](https://gitlab.com/bherville/mundus/issues/11) [#11](https://gitlab.com/bherville/mundus/issues/11)
+* fix: use custom appicon in about page ([c4063b4](https://gitlab.com/bherville/mundus/commit/c4063b4))
+* fix: use GitLab icon instead of GitHub on About page ([cc62b30](https://gitlab.com/bherville/mundus/commit/cc62b30))
+* chore: update wails bindings for GetVersion ([7aa12e0](https://gitlab.com/bherville/mundus/commit/7aa12e0))
+* feat: Add addon details view slide-over drawer UI (resolves #11) ([b803b7e](https://gitlab.com/bherville/mundus/commit/b803b7e)), closes [#11](https://gitlab.com/bherville/mundus/issues/11)
+* feat: determine version dynamically from backend via embedded wails.json ([948b97b](https://gitlab.com/bherville/mundus/commit/948b97b))
+* style: update Profiles page to use app-wide themes and components ([cbb88cb](https://gitlab.com/bherville/mundus/commit/cbb88cb))
+
 ## 0.13.0 (2026-06-20)
 
 * chore: add stdin pause to debug build to prevent console from closing immediately on exit ([713f32e](https://gitlab.com/bherville/mundus/commit/713f32e))
