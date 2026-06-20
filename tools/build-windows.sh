@@ -30,6 +30,7 @@ node -e "
 "
 
 # Build desktop first — this generates build/windows/icon.ico from appicon.png
+rm -f apps/desktop/build/windows/icon.ico
 pnpm nx run desktop:build -c windows-amd64 --skip-nx-cache
 
 # Generate Windows resources for CLI (icon + version info)

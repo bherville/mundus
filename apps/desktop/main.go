@@ -21,7 +21,7 @@ var frontend embed.FS
 
 var (
 	logEnabled bool
-	logPath    string
+	logPath    string = filepath.Join(os.Getenv("APPDATA"), "Mundus", "mundus-crash.log")
 	logFormat  string
 )
 
@@ -38,6 +38,10 @@ func (s *slogAdapter) Error(message string)   { s.logger.Error(message) }
 func (s *slogAdapter) Fatal(message string)   { s.logger.Error(message); os.Exit(1) }
 
 func main() {
+	if logPath != "" {
+		os.MkdirAll(filepath.Dir(logPath), 0755)
+	}
+
 	defer func() {
 		if r := recover(); r != nil {
 			msg := fmt.Sprintf("Fatal panic: %v", r)
@@ -114,7 +118,7 @@ func main() {
 	}
 
 	rootCmd.Flags().BoolVar(&logEnabled, "log", false, "Enable logging")
-	rootCmd.Flags().StringVar(&logPath, "log-path", "", "Path to the log file (default is stdout)")
+	rootCmd.Flags().StringVar(&logPath, "log-path", logPath, "Path to the log file")
 	rootCmd.Flags().StringVar(&logFormat, "log-format", "json", "Format of the logs: 'json' or 'text'")
 
 	if err := rootCmd.Execute(); err != nil {
