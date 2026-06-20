@@ -8,6 +8,7 @@ stages:
 variables:
   HUSKY: "0"
   GOPATH: "$CI_PROJECT_DIR/.go"
+  GIT_DEPTH: "0"
 
 
 cache:
