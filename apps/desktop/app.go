@@ -756,7 +756,12 @@ func (a *App) CancelTask(id string) error {
 }
 
 // QueueDownload adds a download task to the background queue.
-func (a *App) QueueDownload(id string) error {
+func (a *App) QueueDownload(urlOrID string) error {
+	id := extractIDFromURL(urlOrID)
+	if id == "" {
+		return fmt.Errorf("invalid ESOUI URL or ID")
+	}
+
 	a.queuem.Add(queue.TypeDownload, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
 		select {
 		case <-ctx.Done():
