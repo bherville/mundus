@@ -4,6 +4,13 @@
   "frontend:dir": "frontend",
   "frontend:build": "pnpm exec nx run desktop-frontend:build",
   "frontend:install": "pnpm install",
+  "info": {
+    "companyName": "Bherville",
+    "productName": "Mundus Addon Manager",
+    "productVersion": "0.10.1",
+    "copyright": "© 2026 Bherville",
+    "comments": "Mundus Addon Manager for ESO"
+  },
   "build": {
     "nsis": {
       "noIcon": false,

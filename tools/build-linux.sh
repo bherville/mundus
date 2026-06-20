@@ -1,7 +1,21 @@
 #!/bin/bash
 set -e
 
+export GOFLAGS="-buildvcs=false"
+
 echo "Building Linux AMD64 binaries..."
+
+# Extract version from package.json for consistent versioning
+VERSION=$(node -p "require('./package.json').version")
+echo "Building version: $VERSION"
+
+# Sync version into wails.json info block
+node -e "
+  const fs = require('fs');
+  const wj = JSON.parse(fs.readFileSync('apps/desktop/wails.json', 'utf8'));
+  if (wj.info) { wj.info.productVersion = '$VERSION'; }
+  fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
+"
 
 pnpm nx run desktop:build -c linux-amd64
 pnpm nx run cli:build -c linux-amd64
@@ -17,8 +31,8 @@ sha256sum mundus-cli-linux-amd64 > mundus-cli-linux-amd64.sha256
 # Build deb and rpm packages
 cd ../../../../tools/installer
 
-# Ensure version is set, default to 1.0.0 if not
-export VERSION=${VERSION:-1.0.0}
+# Use the version already extracted at the top of the script
+export VERSION
 
 echo "Building deb package..."
 nfpm package --config nfpm.yaml --packager deb --target ../../apps/desktop/build/bin/mundus-linux-amd64.deb

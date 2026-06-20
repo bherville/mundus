@@ -23,12 +23,17 @@
 
 ;--------------------------------
 ;Version Information
-  
-  VIProductVersion "1.0.0.0"
-  VIAddVersionKey "ProductName" "Mundus"
-  VIAddVersionKey "CompanyName" "Mundus Project"
-  VIAddVersionKey "FileDescription" "Mundus Desktop and CLI"
-  VIAddVersionKey "FileVersion" "1.0.0.0"
+
+  !ifndef VERSION
+    !define VERSION "0.0.0"
+  !endif
+
+  VIProductVersion "${VERSION}.0"
+  VIAddVersionKey "ProductName" "Mundus Addon Manager"
+  VIAddVersionKey "CompanyName" "Bherville"
+  VIAddVersionKey "FileDescription" "Mundus Addon Manager Setup"
+  VIAddVersionKey "FileVersion" "${VERSION}.0"
+  VIAddVersionKey "LegalCopyright" "© 2026 Bherville"
 
 ;--------------------------------
 ;Interface Settings

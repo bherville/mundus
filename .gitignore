@@ -10,6 +10,7 @@ bin
 *.exe
 *.test
 *.out
+*.syso
 
 # Wails / frontend build artifacts
 apps/**/frontend/dist
