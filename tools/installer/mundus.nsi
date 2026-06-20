@@ -72,6 +72,19 @@
 ;Installer Sections
 
 ;--------------------------------
+;Initialization Function (Upgrade Handler)
+Function .onInit
+  ReadRegStr $R0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "UninstallString"
+  StrCmp $R0 "" done
+  
+  ; Run the previous uninstaller silently and wait for it to finish.
+  ; The _?=$INSTDIR flag prevents the NSIS uninstaller from copying itself to the temp directory and returning immediately.
+  ExecWait '$R0 /S _?=$INSTDIR'
+  
+done:
+FunctionEnd
+
+;--------------------------------
 ; Required Section: Setup Documents & Config
 Section "Core Setup (Required)" SecCore
   SectionIn RO
