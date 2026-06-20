@@ -10,7 +10,8 @@ import { useAddonStore } from '../stores/addonStore';
 function cleanDescription(desc: string): string {
   if (!desc) return '';
   // Strip BBCode tags
-  let cleaned = desc.replace(/\[\/?([a-zA-Z0-9]+)(?:="?[^"]*"?)?\]/g, '');
+  let cleaned = desc.replace(/\[\/?([a-zA-Z0-9*]+)(?:="?[^"]*"?)?\]/g, '');
+  cleaned = cleaned.replace(/\[\]/g, '');
   // Decode numeric HTML entities
   cleaned = cleaned.replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
   cleaned = cleaned.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
@@ -30,23 +31,28 @@ interface AddonCardProps {
   onIgnore?: () => void;
   onLink?: (url: string) => void;
   onResolveConflict?: () => void;
+  onClick?: () => void;
 }
 
-export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict }: AddonCardProps) {
+export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick }: AddonCardProps) {
   const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [removeVars, setRemoveVars] = useState(false);
   const [showDeps, setShowDeps] = useState(false);
 
-  const cardStyle = status === 'Conflict' 
+  let cardStyle = status === 'Conflict' 
     ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
     : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
+
+  if (onClick) {
+    cardStyle += " cursor-pointer";
+  }
 
   // For unmanaged addons, the 'id' is often empty or missing, but we still have a folderName representing it.
   const folderName = propFolderName || addon.id || addon.name || '';
 
   return (
-    <div className={cardStyle}>
+    <div className={cardStyle} onClick={onClick}>
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 min-w-0 w-full">
         <div className="flex-1 min-w-0 w-full">
           <div className="flex items-start sm:items-center gap-3 mb-1 min-w-0 w-full">
@@ -88,7 +94,10 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             return (
               <div className="mt-4">
                 <button 
-                  onClick={() => setShowDeps(!showDeps)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowDeps(!showDeps);
+                  }}
                   className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
                 >
                   {showDeps ? 'Hide Dependencies' : 'Show Dependencies'}
@@ -119,7 +128,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
           })()}
         </div>
 
-        <div className="flex flex-col gap-2 shrink-0 w-full sm:w-[150px]">
+        <div className="flex flex-col gap-2 shrink-0 w-full sm:w-[150px]" onClick={(e) => e.stopPropagation()}>
           {status === 'available' && onInstall && (
             <button
               onClick={onInstall}

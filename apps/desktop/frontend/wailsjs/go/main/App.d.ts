@@ -35,6 +35,8 @@ export function GetDependencyGraph():Promise<domain.DependencyGraph>;
 
 export function GetSettings():Promise<store.Config>;
 
+export function GetVersion():Promise<string>;
+
 export function IgnoreUpdate(arg1:string,arg2:boolean):Promise<void>;
 
 export function ImportAddons():Promise<number>;

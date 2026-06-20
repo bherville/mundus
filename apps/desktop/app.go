@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -80,6 +82,22 @@ func (a *App) shutdown(ctx context.Context) {
 }
 
 // === Wails-Exposed Methods ===
+
+//go:embed wails.json
+var wailsJSON []byte
+
+// GetVersion returns the application version from the embedded wails.json
+func (a *App) GetVersion() string {
+	var config struct {
+		Info struct {
+			ProductVersion string `json:"productVersion"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(wailsJSON, &config); err == nil && config.Info.ProductVersion != "" {
+		return config.Info.ProductVersion
+	}
+	return "dev"
+}
 
 // GetSettings returns the current application configuration.
 func (a *App) GetSettings() (store.Config, error) {

@@ -12,6 +12,7 @@ import { AboutView } from './views/AboutView';
 import { useSettingsStore } from './stores/settingsStore';
 import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
+import { AddonDetailsModal } from './components/AddonDetailsModal';
 
 export default function App() {
   const getHashPath = () => {
@@ -116,6 +117,7 @@ export default function App() {
       >
         {renderView()}
       </Layout>
+      <AddonDetailsModal />
       <Toaster position="bottom-right" toastOptions={{
         style: {
           background: '#2A2D34',
