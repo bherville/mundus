@@ -1,3 +1,8 @@
+## <small>0.14.1 (2026-06-20)</small>
+
+* Merge branch '15-perf-optimize-gitlab-ci-pipeline-and-kubernetes-runner-performance' into 'main' ([3fd09bc](https://gitlab.com/bherville/mundus/commit/3fd09bc)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
+* perf: optimize GitLab CI pipeline and Kubernetes runner performance ([42fed1a](https://gitlab.com/bherville/mundus/commit/42fed1a)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
+
 ## 0.14.0 (2026-06-20)
 
 * Merge branch '11-addon-details-view-ui' into 'main' ([672a3ec](https://gitlab.com/bherville/mundus/commit/672a3ec)), closes [#11](https://gitlab.com/bherville/mundus/issues/11) [#11](https://gitlab.com/bherville/mundus/issues/11)
