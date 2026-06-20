@@ -52,6 +52,7 @@ func (s *LocalStore) GetConfig() (Config, error) {
 			return Config{
 				ActiveBackend: "esoui",
 				APIKeys:       make(map[string]string),
+				Contexts:      make(map[string]Context),
 				Version:       "1.0",
 				Theme:         "system",
 			}, nil
