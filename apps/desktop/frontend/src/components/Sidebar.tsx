@@ -1,5 +1,5 @@
 import React from 'react';
-import { Package, DownloadCloud, Settings, Database, Layers, Activity, ChevronDown } from 'lucide-react';
+import { Package, DownloadCloud, Settings, Database, Layers, Activity, ChevronDown, Info } from 'lucide-react';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useQueueStore, QueueTask } from '../stores/queueStore';
 import { QueueModal } from './QueueModal';
@@ -71,6 +71,18 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
         >
           <Settings className="w-5 h-5" />
           <span className="font-medium">Settings</span>
+        </button>
+
+        <button
+          onClick={() => onChangeView('about')}
+          className={`w-full flex items-center gap-3 px-4 py-3 mt-2 rounded-lg transition-colors
+            ${currentView === 'about' 
+              ? 'bg-eso-charcoal text-eso-gold' 
+              : 'text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light'
+            }`}
+        >
+          <Info className="w-5 h-5" />
+          <span className="font-medium">About Mundus</span>
         </button>
       </div>
     </aside>

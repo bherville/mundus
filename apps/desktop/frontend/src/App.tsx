@@ -8,6 +8,7 @@ import { SetupWizardView } from './views/SetupWizardView';
 import { QueueView } from './views/QueueView';
 import { BackupsView } from './views/BackupsView';
 import { ProfilesView } from './views/ProfilesView';
+import { AboutView } from './views/AboutView';
 import { useSettingsStore } from './stores/settingsStore';
 import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
@@ -100,6 +101,7 @@ export default function App() {
       case 'queue': return <QueueView />;
       case 'backups': return <BackupsView />;
       case 'profiles': return <ProfilesView />;
+      case 'about': return <AboutView />;
       case 'settings': return <SettingsView subView={subView} />;
       default: return <InstalledView />;
     }
