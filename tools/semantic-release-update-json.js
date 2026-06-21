@@ -29,15 +29,15 @@ async function prepare(pluginConfig, context) {
         release_notes: nextRelease.notes,
         platforms: {
             "windows-amd64": {
-                url: `https://gitlab.com/bherville/mundus/-/releases/v${nextRelease.version}/downloads/MundusSetup.exe`,
+                url: `https://bherville.gitlab.io/mundus/downloads/MundusSetup.exe`,
                 checksum: readChecksum('MundusSetup.exe.sha256')
             },
             "linux-amd64-deb": {
-                url: `https://gitlab.com/bherville/mundus/-/releases/v${nextRelease.version}/downloads/mundus-linux-amd64.deb`,
+                url: `https://bherville.gitlab.io/mundus/downloads/mundus-linux-amd64.deb`,
                 checksum: readChecksum('mundus-linux-amd64.deb.sha256')
             },
             "linux-amd64-rpm": {
-                url: `https://gitlab.com/bherville/mundus/-/releases/v${nextRelease.version}/downloads/mundus-linux-amd64.rpm`,
+                url: `https://bherville.gitlab.io/mundus/downloads/mundus-linux-amd64.rpm`,
                 checksum: readChecksum('mundus-linux-amd64.rpm.sha256')
             }
         }
