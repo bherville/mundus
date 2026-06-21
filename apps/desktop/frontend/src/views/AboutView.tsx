@@ -3,12 +3,14 @@ import { Info, Gitlab, ExternalLink, RefreshCw, Download } from 'lucide-react';
 import { BrowserOpenURL, EventsOn, EventsOff } from '../../wailsjs/runtime/runtime';
 import { toast } from 'react-hot-toast';
 import { UpdateInfo } from '../components/UpdateBanner';
+import { ChangelogModal } from '../components/ChangelogModal';
 
 export function AboutView() {
   const [version, setVersion] = useState<string>('...');
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isChangelogOpen, setIsChangelogOpen] = useState(false);
 
   useEffect(() => {
     const getVer = (window as any).go?.main?.App?.GetVersion;
@@ -108,13 +110,21 @@ export function AboutView() {
                   <span className="font-bold">Version {updateInfo.version} Available</span>
                 </div>
                 <p className="text-sm text-eso-stone line-clamp-2">{updateInfo.release_notes || 'A new version of Mundus is available.'}</p>
-                <button
-                  onClick={handleApplyUpdate}
-                  disabled={isUpdating}
-                  className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-eso-gold text-eso-charcoal font-bold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50"
-                >
-                  {isUpdating ? 'Installing...' : 'Install Update'}
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setIsChangelogOpen(true)}
+                    className="flex-1 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-colors border border-eso-stone/30 hover:border-eso-gold/50"
+                  >
+                    View Changelog
+                  </button>
+                  <button
+                    onClick={handleApplyUpdate}
+                    disabled={isUpdating}
+                    className="flex-1 flex justify-center items-center gap-2 px-4 py-2 bg-eso-gold text-eso-charcoal font-bold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50"
+                  >
+                    {isUpdating ? 'Installing...' : 'Install Update'}
+                  </button>
+                </div>
               </div>
             ) : (
               <button
@@ -149,6 +159,15 @@ export function AboutView() {
           Not affiliated with ZeniMax Online Studios or Bethesda Softworks.
         </p>
       </div>
+
+      {updateInfo && (
+        <ChangelogModal 
+          isOpen={isChangelogOpen} 
+          version={updateInfo.version} 
+          releaseNotes={updateInfo.release_notes} 
+          onClose={() => setIsChangelogOpen(false)} 
+        />
+      )}
     </div>
   );
 }

@@ -10,7 +10,9 @@ variables:
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
   GIT_DEPTH: "0"
-
+  KUBERNETES_CPU_REQUEST: "500m"
+  KUBERNETES_MEMORY_REQUEST: "1Gi"
+  KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
 
 cache:
   key:
@@ -65,6 +67,7 @@ build-builder:
 test:
   stage: test
   extends: .setup_linux
+  resource_group: mundus-testing
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -74,6 +77,7 @@ test:
 build-frontend:
   stage: test
   extends: .setup_linux
+  resource_group: mundus-testing
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -83,6 +87,7 @@ build-frontend:
 build-linux:
   stage: build
   extends: .setup_linux
+  resource_group: mundus-building
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -104,6 +109,7 @@ build-linux:
 build-windows:
   stage: build
   extends: .setup_linux
+  resource_group: mundus-building
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
