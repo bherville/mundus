@@ -324,10 +324,10 @@ func (m *AddonManager) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error
 
 		// 5. Add measured load time if available
 		if ms, ok := profilerData[folderName]; ok {
-			metrics.MeasuredLoadMs = ms
+			metrics.MeasuredLoadMs = &ms
 		} else if ms, ok := profilerData[addon.Metadata.Name]; ok {
 			// Some addons might load under their display name depending on ESO internals
-			metrics.MeasuredLoadMs = ms
+			metrics.MeasuredLoadMs = &ms
 		}
 
 		results[folderName] = metrics

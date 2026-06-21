@@ -48,8 +48,7 @@ export const PerformanceAnalysisModal: React.FC<Props> = ({ isOpen, onClose, add
   if (metricsMap) {
     addons.forEach((addon) => {
       if (addon.is_enabled) {
-        const pathParts = addon.installed_path.split('/');
-        const folderName = pathParts[pathParts.length - 1];
+        const folderName = addon.installed_path ? addon.installed_path.split(/[\\/]/).pop() || '' : '';
         const metrics = metricsMap[folderName];
         if (metrics) {
           totalScore += metrics.impact_score;
@@ -61,10 +60,8 @@ export const PerformanceAnalysisModal: React.FC<Props> = ({ isOpen, onClose, add
   // Sort addons by impact score
   const sortedAddons = [...addons].sort((a, b) => {
     if (!metricsMap) return 0;
-    const aPath = a.installed_path.split('/');
-    const bPath = b.installed_path.split('/');
-    const aFolder = aPath[aPath.length - 1];
-    const bFolder = bPath[bPath.length - 1];
+    const aFolder = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+    const bFolder = b.installed_path ? b.installed_path.split(/[\\/]/).pop() || '' : '';
     const scoreA = metricsMap[aFolder]?.impact_score || 0;
     const scoreB = metricsMap[bFolder]?.impact_score || 0;
     return scoreB - scoreA;
@@ -130,8 +127,7 @@ export const PerformanceAnalysisModal: React.FC<Props> = ({ isOpen, onClose, add
                   </thead>
                   <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
                     {sortedAddons.map(addon => {
-                      const pathParts = addon.installed_path.split('/');
-                      const folderName = pathParts[pathParts.length - 1];
+                      const folderName = addon.installed_path ? addon.installed_path.split(/[\\/]/).pop() || '' : '';
                       const metrics = metricsMap[folderName];
                       
                       if (!metrics) return null;
@@ -156,7 +152,7 @@ export const PerformanceAnalysisModal: React.FC<Props> = ({ isOpen, onClose, add
                             {metrics.lua_file_count}
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-300">
-                            {metrics.measured_load_ms ? `${metrics.measured_load_ms} ms` : 'N/A'}
+                            {metrics.measured_load_ms !== undefined ? `${metrics.measured_load_ms} ms` : 'N/A'}
                           </td>
                         </tr>
                       );

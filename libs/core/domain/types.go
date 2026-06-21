@@ -47,7 +47,7 @@ type LoadMetrics struct {
 	SVSizeBytes     int64  `json:"sv_size_bytes"`
 	ImpactScore     int    `json:"impact_score"`
 	ImpactLevel     string `json:"impact_level"` // "Low", "Medium", "High", "Very High"
-	MeasuredLoadMs  int64  `json:"measured_load_ms,omitempty"`
+	MeasuredLoadMs  *int64  `json:"measured_load_ms,omitempty"`
 }
 
 // DependencyNode represents a single addon and its dependency relationships.
