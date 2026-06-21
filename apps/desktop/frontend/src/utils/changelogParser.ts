@@ -9,6 +9,7 @@ export interface ChangelogEntry {
  * based on common formatting heuristics (e.g. [B]v1.2.3[/B], 1.2.3 - Date, 2021-07-24).
  * 
  * If it cannot find any version headers, it returns a single entry with version "Full Changelog".
+ * Supports inline descriptions/metadata on the same line as the version/date header.
  */
 export function parseChangelogVersions(text: string): ChangelogEntry[] {
   if (!text) return [];
