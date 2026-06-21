@@ -342,9 +342,13 @@ export function AddonDetailsModal() {
                       onChange={(e) => setSelectedVersionIndex(Number(e.target.value))}
                     >
                       {parsedChangelog.map((entry, idx) => {
-                        const isCurrent = addon.version === entry.version;
-                        const isUpdate = updateMetadata?.version === entry.version;
-                        let label = entry.version;
+                        let displayVersion = entry.version;
+                        if (displayVersion === 'Overview' && idx === 0) {
+                          displayVersion = updateMetadata ? updateMetadata.version : addon.version;
+                        }
+                        const isCurrent = addon.version === displayVersion;
+                        const isUpdate = updateMetadata?.version === displayVersion;
+                        let label = displayVersion;
                         if (isCurrent) label += ' (Current)';
                         if (isUpdate) label += ' (Update)';
                         return (
@@ -354,13 +358,22 @@ export function AddonDetailsModal() {
                         );
                       })}
                     </select>
-                    {parsedChangelog[selectedVersionIndex] && (
-                      addon.version === parsedChangelog[selectedVersionIndex].version ? (
-                        <span className="ml-2 text-xs bg-eso-charcoal-light text-eso-stone px-2 py-0.5 rounded border border-eso-charcoal">Current Version</span>
-                      ) : updateMetadata?.version === parsedChangelog[selectedVersionIndex].version ? (
-                        <span className="ml-2 text-xs bg-eso-gold/20 text-eso-gold px-2 py-0.5 rounded border border-eso-gold/30">Next Update</span>
-                      ) : null
-                    )}
+                    {(() => {
+                      const selectedEntry = parsedChangelog[selectedVersionIndex];
+                      if (!selectedEntry) return null;
+                      
+                      let displayVersion = selectedEntry.version;
+                      if (displayVersion === 'Overview' && selectedVersionIndex === 0) {
+                        displayVersion = updateMetadata ? updateMetadata.version : addon.version;
+                      }
+
+                      if (addon.version === displayVersion) {
+                        return <span className="ml-2 text-xs bg-eso-charcoal-light text-eso-stone px-2 py-0.5 rounded border border-eso-charcoal">Current Version</span>;
+                      } else if (updateMetadata?.version === displayVersion) {
+                        return <span className="ml-2 text-xs bg-eso-gold/20 text-eso-gold px-2 py-0.5 rounded border border-eso-gold/30">Next Update</span>;
+                      }
+                      return null;
+                    })()}
                   </>
                 )}
                 <div className="ml-auto flex items-center">
