@@ -12,14 +12,14 @@ interface UpdateBannerProps {
   updateInfo: UpdateInfo;
   onUpdate: () => void;
   onDismiss: () => void;
+  onSkip: () => void;
+  isUpdating: boolean;
 }
 
-export function UpdateBanner({ updateInfo, onUpdate, onDismiss }: UpdateBannerProps) {
-  const [isUpdating, setIsUpdating] = useState(false);
+export function UpdateBanner({ updateInfo, onUpdate, onDismiss, onSkip, isUpdating }: UpdateBannerProps) {
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
 
   const handleUpdate = () => {
-    setIsUpdating(true);
     onUpdate();
   };
 
@@ -28,8 +28,8 @@ export function UpdateBanner({ updateInfo, onUpdate, onDismiss }: UpdateBannerPr
       <div className="bg-eso-gold text-eso-charcoal px-4 py-3 flex items-center justify-between shadow-md">
         <div className="flex-1 pr-4">
           <h3 className="font-display font-bold text-lg mb-1">Update Available: {updateInfo.version}</h3>
-          <p className="text-sm opacity-90 line-clamp-2">
-            {updateInfo.release_notes || 'A new version of Mundus is available.'}
+          <p className="text-sm opacity-90">
+            A new version of Mundus is available.
           </p>
           <button 
             onClick={() => setIsChangelogOpen(true)}
@@ -39,6 +39,13 @@ export function UpdateBanner({ updateInfo, onUpdate, onDismiss }: UpdateBannerPr
           </button>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            onClick={onSkip}
+            disabled={isUpdating}
+            className="text-sm px-3 py-1.5 hover:bg-black/10 rounded transition-colors disabled:opacity-50"
+          >
+            Skip This Version
+          </button>
           <button
             onClick={onDismiss}
             disabled={isUpdating}

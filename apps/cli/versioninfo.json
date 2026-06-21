@@ -33,6 +33,6 @@
       "CharsetID": "04B0"
     }
   },
-  "IconPath": "../desktop/build/windows/icon.ico",
+  "IconPath": "",
   "ManifestPath": ""
 }
