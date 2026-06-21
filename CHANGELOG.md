@@ -1,3 +1,8 @@
+## <small>0.18.1 (2026-06-21)</small>
+
+* Merge branch '17-change-log' into 'main' ([cf6cfab](https://gitlab.com/bherville/mundus/commit/cf6cfab))
+* fix: resolve duplicate changelogs, update UI, fix Windows updater elevation, and correct installer b ([3f8f933](https://gitlab.com/bherville/mundus/commit/3f8f933))
+
 ## 0.18.0 (2026-06-21)
 
 * Merge branch '17-change-log' into 'main' ([9e891b6](https://gitlab.com/bherville/mundus/commit/9e891b6)), closes [#17](https://gitlab.com/bherville/mundus/issues/17)
