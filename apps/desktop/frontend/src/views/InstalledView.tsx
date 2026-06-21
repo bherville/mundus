@@ -3,8 +3,9 @@ import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { LinkingWizardModal } from '../components/LinkingWizardModal';
-import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2 } from 'lucide-react';
+import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2, Activity } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
+import { PerformanceAnalysisModal } from '../components/PerformanceAnalysisModal';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
 import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
@@ -16,6 +17,7 @@ export function InstalledView() {
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
   const [sortOption, setSortOption] = React.useState('needs-attention');
+  const [showPerformanceModal, setShowPerformanceModal] = React.useState(false);
 
   useEffect(() => {
     fetchInstalled();
@@ -242,6 +244,14 @@ export function InstalledView() {
             {showMenu && (
               <div className="absolute right-0 mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl z-50 overflow-hidden py-1">
                 <button
+                  onClick={() => { setShowMenu(false); setShowPerformanceModal(true); }}
+                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                >
+                  <Activity className="w-4 h-4 text-eso-gold" />
+                  Analyze Load Impact
+                </button>
+                <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
+                <button
                   onClick={() => { setShowMenu(false); handleImport(); }}
                   disabled={isLoading}
                   className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
@@ -451,6 +461,11 @@ export function InstalledView() {
         </div>
       )}
       <LinkingWizardModal />
+      <PerformanceAnalysisModal 
+        isOpen={showPerformanceModal} 
+        onClose={() => setShowPerformanceModal(false)} 
+        addons={installed} 
+      />
     </div>
   );
 }

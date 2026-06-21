@@ -40,6 +40,28 @@ export namespace backup {
 
 export namespace domain {
 	
+	export class LoadMetrics {
+	    folder_size_bytes: number;
+	    lua_file_count: number;
+	    sv_size_bytes: number;
+	    impact_score: number;
+	    impact_level: string;
+	    measured_load_ms?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new LoadMetrics(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.folder_size_bytes = source["folder_size_bytes"];
+	        this.lua_file_count = source["lua_file_count"];
+	        this.sv_size_bytes = source["sv_size_bytes"];
+	        this.impact_score = source["impact_score"];
+	        this.impact_level = source["impact_level"];
+	        this.measured_load_ms = source["measured_load_ms"];
+	    }
+	}
 	export class AddonMetadata {
 	    id: string;
 	    name: string;
@@ -97,6 +119,7 @@ export namespace domain {
 	    status: string;
 	    installed_path: string;
 	    is_enabled: boolean;
+	    load_metrics?: LoadMetrics;
 	
 	    static createFrom(source: any = {}) {
 	        return new Addon(source);
@@ -108,6 +131,7 @@ export namespace domain {
 	        this.status = source["status"];
 	        this.installed_path = source["installed_path"];
 	        this.is_enabled = source["is_enabled"];
+	        this.load_metrics = this.convertValues(source["load_metrics"], LoadMetrics);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -195,6 +219,7 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
 
 }
 

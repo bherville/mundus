@@ -203,6 +203,45 @@ export function AdvancedSettings() {
         </div>
       </div>
 
+      <div className="bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden mt-6">
+        <div className="p-6 border-b border-eso-charcoal">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal/50 rounded-lg">
+              <svg className="w-5 h-5 text-eso-light" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-eso-light">Mundus Companion Profiler</h3>
+              <p className="text-sm text-eso-stone">Install the in-game profiler to measure actual addon load times.</p>
+            </div>
+          </div>
+          
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-eso-stone">
+                <strong>Install Profiler Addon</strong><br/>
+                This will copy the !MundusProfiler addon directly into your ESO AddOns directory.
+              </span>
+              
+              <button 
+                onClick={async () => {
+                  try {
+                    await (window as any).go.main.App.InstallMundusProfiler();
+                    toast.success('Profiler installed successfully! Reload your UI in-game.');
+                  } catch (e: any) {
+                    toast.error('Failed to install profiler: ' + e);
+                  }
+                }}
+                className="flex items-center gap-2 px-6 py-2.5 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors whitespace-nowrap"
+              >
+                <span>Install Profiler</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <ConfirmModal
         isOpen={showResetConfirm}
         title="Reset All Addon Links"

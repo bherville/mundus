@@ -631,6 +631,20 @@ func (a *App) GetDependencyGraph() (domain.DependencyGraph, error) {
 	return a.addonm.GetDependencyGraph()
 }
 
+// AnalyzeLoadImpact calculates heuristic load metrics for all installed addons.
+func (a *App) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
+	return a.addonm.AnalyzeLoadImpact()
+}
+
+// InstallMundusProfiler installs the companion profiler addon
+func (a *App) InstallMundusProfiler() error {
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	return InstallMundusProfiler(cfg.AddonPath)
+}
+
 // ReinstallAddon uninstalls then reinstalls an addon by ID.
 func (a *App) ReinstallAddon(id string, removeSavedVars bool) error {
 	err := a.addonm.Remove(id, removeSavedVars)
