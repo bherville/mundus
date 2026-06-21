@@ -13,6 +13,7 @@ import { useSettingsStore } from './stores/settingsStore';
 import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
 import { AddonDetailsModal } from './components/AddonDetailsModal';
+import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
 
 export default function App() {
   const getHashPath = () => {
@@ -22,6 +23,8 @@ export default function App() {
   };
 
   const [currentRoute, setCurrentRoute] = useState(getHashPath());
+  const [appUpdateInfo, setAppUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [appUpdateDismissed, setAppUpdateDismissed] = useState(false);
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
@@ -79,6 +82,15 @@ export default function App() {
       hasCheckedUpdates.current = true;
       toast('Scanning for addon updates...', { icon: '🔍' });
       checkUpdates();
+
+      // Also check for app updates
+      if ((window as any).go?.main?.App?.CheckForAppUpdates) {
+        (window as any).go.main.App.CheckForAppUpdates().then((info: any) => {
+          if (info) {
+            setAppUpdateInfo(info);
+          }
+        }).catch((err: any) => console.error("Failed to check for app updates:", err));
+      }
     }
   }, [config, checkUpdates]);
 
@@ -110,6 +122,18 @@ export default function App() {
 
   return (
     <>
+      {!appUpdateDismissed && appUpdateInfo && (
+        <UpdateBanner
+          updateInfo={appUpdateInfo}
+          onUpdate={() => {
+            if ((window as any).go?.main?.App?.ApplyAppUpdate) {
+              (window as any).go.main.App.ApplyAppUpdate(appUpdateInfo)
+                .catch((err: any) => toast.error(`Failed to apply update: ${err}`));
+            }
+          }}
+          onDismiss={() => setAppUpdateDismissed(true)}
+        />
+      )}
       <Layout 
         currentView={currentView} 
         onChangeView={(view) => { window.location.hash = `#/${view}`; }}

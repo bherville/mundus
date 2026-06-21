@@ -127,3 +127,17 @@ release:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - npx semantic-release
+  artifacts:
+    paths:
+      - public
+    expire_in: 1 week
+
+pages:
+  stage: .post
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - echo "Deploying pages"
+  artifacts:
+    paths:
+      - public
