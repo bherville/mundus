@@ -14,6 +14,7 @@ import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
 import { AddonDetailsModal } from './components/AddonDetailsModal';
 import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
+import { UpdateConsentModal } from './components/UpdateConsentModal';
 
 export default function App() {
   const getHashPath = () => {
@@ -25,6 +26,7 @@ export default function App() {
   const [currentRoute, setCurrentRoute] = useState(getHashPath());
   const [appUpdateInfo, setAppUpdateInfo] = useState<UpdateInfo | null>(null);
   const [appUpdateDismissed, setAppUpdateDismissed] = useState(false);
+  const [showConsentModal, setShowConsentModal] = useState(false);
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
@@ -37,6 +39,11 @@ export default function App() {
     initQueueListener();
     initAddonListener();
 
+    // Listen for app updates found by the queue manager
+    (window as any).go?.runtime?.EventsOn?.('app-update-found', (info: any) => {
+      setAppUpdateInfo(info);
+    });
+
     const handleHashChange = () => {
       setCurrentRoute(getHashPath());
     };
@@ -47,7 +54,10 @@ export default function App() {
       window.location.hash = '#/installed';
     }
 
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+      (window as any).go?.runtime?.EventsOff?.('app-update-found');
+    };
   }, [fetchConfig, initQueueListener, initAddonListener]);
 
   useEffect(() => {
@@ -76,20 +86,25 @@ export default function App() {
     }
   }, [config?.theme]);
 
+  const runUpdateChecks = () => {
+    toast('Scanning for addon updates...', { icon: '🔍' });
+    checkUpdates();
+
+    // Also queue check for app updates
+    if ((window as any).go?.main?.App?.QueueAppUpdateCheck) {
+      (window as any).go.main.App.QueueAppUpdateCheck().catch((err: any) => console.error("Failed to queue app update check:", err));
+    }
+  };
+
   // Run update check once on startup if enabled
   useEffect(() => {
-    if (config && config.auto_check_updates && !hasCheckedUpdates.current) {
-      hasCheckedUpdates.current = true;
-      toast('Scanning for addon updates...', { icon: '🔍' });
-      checkUpdates();
-
-      // Also check for app updates
-      if ((window as any).go?.main?.App?.CheckForAppUpdates) {
-        (window as any).go.main.App.CheckForAppUpdates().then((info: any) => {
-          if (info) {
-            setAppUpdateInfo(info);
-          }
-        }).catch((err: any) => console.error("Failed to check for app updates:", err));
+    if (config && !hasCheckedUpdates.current) {
+      if (!config.update_check_prompted) {
+        setShowConsentModal(true);
+        hasCheckedUpdates.current = true;
+      } else if (config.auto_check_updates) {
+        hasCheckedUpdates.current = true;
+        runUpdateChecks();
       }
     }
   }, [config, checkUpdates]);
@@ -133,6 +148,16 @@ export default function App() {
           }}
           onDismiss={() => setAppUpdateDismissed(true)}
         />
+      )}
+      {showConsentModal && (
+        <UpdateConsentModal onComplete={() => {
+          setShowConsentModal(false);
+          // If enabled, run the checks now
+          const updatedConfig = useSettingsStore.getState().config;
+          if (updatedConfig?.auto_check_updates) {
+             runUpdateChecks();
+          }
+        }} />
       )}
       <Layout 
         currentView={currentView} 

@@ -118,6 +118,10 @@ export function QueueAnalyzeUnmanaged() {
   return window['go']['main']['App']['QueueAnalyzeUnmanaged']();
 }
 
+export function QueueAppUpdateCheck() {
+  return window['go']['main']['App']['QueueAppUpdateCheck']();
+}
+
 export function QueueAutoLink() {
   return window['go']['main']['App']['QueueAutoLink']();
 }

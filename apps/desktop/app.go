@@ -654,6 +654,8 @@ func (a *App) QueueUpdateCheck(force bool) error {
 		a.addonm.ClearCache()
 	}
 	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Starting update check...")
+		time.Sleep(1 * time.Second) // Ensure visibility in the queue UI
 		installed, err := a.ListInstalledAddons()
 		if err != nil {
 			return err

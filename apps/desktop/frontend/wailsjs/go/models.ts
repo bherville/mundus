@@ -451,6 +451,7 @@ export namespace store {
 	    api_keys: Record<string, string>;
 	    version: string;
 	    setup_complete: boolean;
+	    update_check_prompted: boolean;
 	    auto_check_updates: boolean;
 	    last_update_check: string;
 	    theme: string;
@@ -478,6 +479,7 @@ export namespace store {
 	        this.api_keys = source["api_keys"];
 	        this.version = source["version"];
 	        this.setup_complete = source["setup_complete"];
+	        this.update_check_prompted = source["update_check_prompted"];
 	        this.auto_check_updates = source["auto_check_updates"];
 	        this.last_update_check = source["last_update_check"];
 	        this.theme = source["theme"];

@@ -1,10 +1,12 @@
 import React from 'react';
 import { useQueueStore, QueueTask } from '../stores/queueStore';
-import { Activity, Terminal } from 'lucide-react';
+import { useAddonStore } from '../stores/addonStore';
+import { Activity, Terminal, RefreshCw } from 'lucide-react';
 import { TaskStatusBadge, TaskCancelButton, TaskLogs } from '../components/TaskComponents';
 
 export function QueueView() {
   const { tasks, cancelTask } = useQueueStore();
+  const { isScanningUpdates, checkUpdates } = useAddonStore();
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
   const selectedTask = tasks.find(t => t.id === selectedTaskId) || null;
 
@@ -13,14 +15,31 @@ export function QueueView() {
 
   return (
     <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
-      <div>
-        <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
-          <Activity className="w-8 h-8 text-eso-gold" />
-          Task Queue
-        </h1>
-        <p className="text-eso-stone">
-          View the complete history of all background operations.
-        </p>
+      <div className="flex justify-between items-start">
+        <div>
+          <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
+            <Activity className="w-8 h-8 text-eso-gold" />
+            Task Queue
+          </h1>
+          <p className="text-eso-stone">
+            View the complete history of all background operations.
+          </p>
+        </div>
+        
+        <button
+          onClick={() => {
+            if (!isScanningUpdates) checkUpdates(true);
+          }}
+          disabled={isScanningUpdates}
+          className={`flex items-center gap-2 px-4 py-2 mt-1 rounded-lg font-medium transition-colors ${
+            isScanningUpdates 
+              ? 'bg-eso-charcoal text-eso-stone cursor-not-allowed' 
+              : 'bg-eso-gold text-eso-navy hover:bg-eso-gold-dim shadow-lg hover:shadow-eso-gold/20'
+          }`}
+        >
+          <RefreshCw className={`w-4 h-4 ${isScanningUpdates ? 'animate-spin' : ''}`} />
+          {isScanningUpdates ? 'Checking...' : 'Check Addon Updates'}
+        </button>
       </div>
 
       <div className="flex gap-6 flex-1 min-h-0 overflow-hidden pb-6">
