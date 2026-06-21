@@ -9,11 +9,16 @@ echo "Building Linux AMD64 binaries..."
 VERSION=$(node -p "require('./package.json').version")
 echo "Building version: $VERSION"
 
-# Sync version into wails.json info block
+# Sync version and base URL into wails.json info block
 node -e "
   const fs = require('fs');
   const wj = JSON.parse(fs.readFileSync('apps/desktop/wails.json', 'utf8'));
-  if (wj.info) { wj.info.productVersion = '$VERSION'; }
+  if (wj.info) { 
+    wj.info.productVersion = '$VERSION';
+    if (process.env.UPDATE_BASE_URL) {
+      wj.info.updateBaseUrl = process.env.UPDATE_BASE_URL;
+    }
+  }
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
 "
 

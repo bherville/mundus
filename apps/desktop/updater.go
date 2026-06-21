@@ -28,10 +28,23 @@ type UpdateInfo struct {
 	Platforms    map[string]PlatformUpdateInfo `json:"platforms"`
 }
 
-const updateURL = "https://bherville.gitlab.io/mundus/latest-version.json"
+func (a *App) getUpdateBaseURL() string {
+	var config struct {
+		Info struct {
+			UpdateBaseUrl string `json:"updateBaseUrl"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(wailsJSON, &config); err == nil && config.Info.UpdateBaseUrl != "" {
+		return config.Info.UpdateBaseUrl
+	}
+	return "https://f004.backblazeb2.com/file/mundus-releases" // default fallback
+}
 
 // CheckForAppUpdates fetches the latest version info and returns it if a newer version is available.
 func (a *App) CheckForAppUpdates() (*UpdateInfo, error) {
+	baseUrl := a.getUpdateBaseURL()
+	updateURL := strings.TrimRight(baseUrl, "/") + "/latest-version.json"
+	
 	resp, err := http.Get(updateURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch update info: %w", err)

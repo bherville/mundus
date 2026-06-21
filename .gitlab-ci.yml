@@ -132,16 +132,4 @@ release:
       - public
     expire_in: 1 week
 
-pages:
-  stage: .post
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-  script:
-    - echo "Deploying pages"
-    - mkdir -p public/downloads
-    - cp apps/desktop/build/bin/MundusSetup.exe public/downloads/ || true
-    - cp apps/desktop/build/bin/mundus-linux-amd64.deb public/downloads/ || true
-    - cp apps/desktop/build/bin/mundus-linux-amd64.rpm public/downloads/ || true
-  artifacts:
-    paths:
-      - public
+
