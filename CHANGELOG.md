@@ -1,3 +1,8 @@
+## <small>0.15.1 (2026-06-21)</small>
+
+* Merge branch 'fix-addon-toggling-ui' into 'main' ([dd1971c](https://gitlab.com/bherville/mundus/commit/dd1971c))
+* fix: resolve addon toggle UI state and add enabled/disabled sort ([ce66c18](https://gitlab.com/bherville/mundus/commit/ce66c18))
+
 ## 0.15.0 (2026-06-21)
 
 * Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
