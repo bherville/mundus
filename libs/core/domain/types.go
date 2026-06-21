@@ -35,6 +35,7 @@ type Addon struct {
 	Metadata      AddonMetadata `json:"metadata"`
 	Status        AddonStatus   `json:"status"`
 	InstalledPath string        `json:"installed_path"`
+	IsEnabled     bool          `json:"is_enabled"`
 }
 
 // DependencyNode represents a single addon and its dependency relationships.

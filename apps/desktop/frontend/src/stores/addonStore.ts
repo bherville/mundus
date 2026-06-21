@@ -76,6 +76,7 @@ interface AddonState {
   searchDependency: (depName: string) => Promise<manager.DependencyResolution>;
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
+  setAddonEnabled: (folderName: string, enabled: boolean) => Promise<void>;
   initAddonListener: () => void;
 }
 
@@ -351,6 +352,15 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         set((state) => ({ updates: state.updates.filter(u => u.id !== id) }));
       }
       await get().fetchInstalled();
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
+  setAddonEnabled: async (folderName: string, enabled: boolean) => {
+    set({ isLoading: true, error: null });
+    try {
+      await (window as any).go.main.App.SetAddonEnabled(folderName, enabled);
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
