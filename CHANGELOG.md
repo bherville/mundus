@@ -1,6 +1,18 @@
 ## 0.15.0 (2026-06-21)
 
 * Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
+* Merge branch '14-addon-toggling' into 'main' ([ef9f871](https://gitlab.com/bherville/mundus/commit/ef9f871)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
+* fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
+* fix(ci): remove unused public artifact from release job ([bf84ff4](https://gitlab.com/bherville/mundus/commit/bf84ff4))
+* feat: implement addon toggling from UI (#14) ([de6f329](https://gitlab.com/bherville/mundus/commit/de6f329)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
+* feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
+* feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
+* feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
+* chore(release): 0.15.0 [skip ci] ([5663866](https://gitlab.com/bherville/mundus/commit/5663866))
+
+## 0.15.0 (2026-06-21)
+
+* Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
 * feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
 * feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
 * feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
