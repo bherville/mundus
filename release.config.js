@@ -33,6 +33,7 @@ module.exports = {
       assets: ['CHANGELOG.md', 'package.json', 'pnpm-lock.yaml'],
       message: 'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}'
     }],
+    './tools/semantic-release-b2-upload.js',
     ['@semantic-release/gitlab', {
       assets: [
         { path: 'apps/desktop/build/bin/mundus-linux-amd64', label: 'Linux (AMD64) - UI Binary', type: 'package' },

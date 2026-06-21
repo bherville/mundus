@@ -127,3 +127,9 @@ release:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - npx semantic-release
+  artifacts:
+    paths:
+      - public
+    expire_in: 1 week
+
+
