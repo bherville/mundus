@@ -23,7 +23,9 @@ import (
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/provider/composite"
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
+	"gitlab.com/bherville/mundus/libs/core/provider/mundus"
 	"gitlab.com/bherville/mundus/libs/core/queue"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -114,7 +116,7 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	}
 
 	// Re-initialize provider and manager
-	provider := esoui.NewESOUIProvider()
+	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
 	a.addonm = manager.New(provider, a.storer)
 
 	if a.queuem != nil {
@@ -142,7 +144,7 @@ func (a *App) SetActiveContext(name string) error {
 	}
 	
 	// Re-initialize provider and manager to use new addonPath
-	provider := esoui.NewESOUIProvider()
+	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
 	a.addonm = manager.New(provider, a.storer)
 	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
 		runtime.EventsEmit(a.ctx, eventName, data)
@@ -634,15 +636,6 @@ func (a *App) GetDependencyGraph() (domain.DependencyGraph, error) {
 // AnalyzeLoadImpact calculates heuristic load metrics for all installed addons.
 func (a *App) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
 	return a.addonm.AnalyzeLoadImpact()
-}
-
-// InstallMundusProfiler installs the companion profiler addon
-func (a *App) InstallMundusProfiler() error {
-	cfg, err := a.storer.GetConfig()
-	if err != nil {
-		return err
-	}
-	return InstallMundusProfiler(cfg.AddonPath)
 }
 
 // ReinstallAddon uninstalls then reinstalls an addon by ID.

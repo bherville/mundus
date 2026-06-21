@@ -1,0 +1,22 @@
+feat: implement addon load time analysis and companion profiler
+
+This commit implements a feature to determine Elder Scrolls Online addon load
+times to identify which addons cause long loading screens. This includes a
+static heuristics engine and a companion Lua profiler addon.
+
+Backend Changes:
+- `libs/core/domain/types.go`: Added `LoadMetrics` type to represent static heuristics and runtime profiling metrics.
+- `libs/core/manager/manager.go`: Implemented `AnalyzeLoadImpact` to calculate heuristics (files/sizes/counts) and parse runtime profiling data from `MundusProfiler_SavedVars.lua`.
+- `apps/desktop/app.go`: Exposed `InstallMundusProfiler` to Wails.
+- `apps/desktop/profiler.go`: Packaged the profiler addon using `//go:embed` and implemented the extraction/installation function.
+
+Profiler Changes:
+- `apps/mundus-profiler/`: Created the `!MundusProfiler` companion addon. It hooks `EVENT_ADD_ON_LOADED` to measure load time in milliseconds via `GetGameTimeMilliseconds()`.
+- `apps/desktop/embed_profiler/`: Embed copy of the profiler.
+
+Frontend Changes:
+- `apps/desktop/frontend/src/components/PerformanceAnalysisModal.tsx`: New component to view detailed load statistics, alerts, and recommendations.
+- `apps/desktop/frontend/src/components/AddonDetailsModal.tsx`: Visualized load impact rating and profiling status inside the addon details view.
+- `apps/desktop/frontend/src/views/settings/AdvancedSettings.tsx`: Added a button to install/reinstall the companion profiler.
+- `apps/desktop/frontend/src/views/InstalledView.tsx`: Integrated the Performance Analysis modal view.
+- Wails bindings: Updated bindings to expose new installation API.

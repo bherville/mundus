@@ -1,5 +1,5 @@
 ## Title: Mundus Profiler
-## Author: Mundus App
+## Author: Bherville
 ## Version: 1.0.0
 ## APIVersion: 101041
 ## SavedVariables: MundusProfiler_SavedVars

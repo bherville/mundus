@@ -227,7 +227,7 @@ export function AdvancedSettings() {
               <button 
                 onClick={async () => {
                   try {
-                    await (window as any).go.main.App.InstallMundusProfiler();
+                    await useAddonStore.getState().installAddon('mundus:profiler');
                     toast.success('Profiler installed successfully! Reload your UI in-game.');
                   } catch (e: any) {
                     toast.error('Failed to install profiler: ' + e);
