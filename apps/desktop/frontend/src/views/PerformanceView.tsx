@@ -174,15 +174,19 @@ export function PerformanceView() {
           </div>
         ) : metricsMap ? (
           <div className="space-y-6">
-            <div className="bg-eso-charcoal rounded-lg p-6 border border-eso-charcoal-light flex justify-between items-center">
-              <div>
+            <div className="bg-eso-charcoal rounded-lg p-6 border border-eso-charcoal-light flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+              <div className="flex-1 max-w-3xl">
                 <h3 className="text-lg font-bold text-eso-light mb-1">Total Impact Score</h3>
-                <p className="text-sm text-eso-stone">Based on currently enabled addons</p>
+                <p className="text-sm text-eso-stone mb-3">Based on currently enabled addons</p>
+                <p className="text-xs text-eso-stone/80 leading-relaxed">
+                  The <strong>Impact Score</strong> is a heuristic value calculated from each addon's folder size, number of Lua files, and SavedVariables size. 
+                  A higher score indicates the addon is more likely to increase your loading screen times and memory usage. Disabling high-impact addons that you do not actively use can improve overall performance.
+                </p>
               </div>
-              <div className="text-4xl font-display text-eso-gold">{totalScore}</div>
+              <div className="text-4xl font-display text-eso-gold font-bold">{totalScore}</div>
             </div>
 
-            <div className="bg-eso-charcoal rounded-lg border border-eso-charcoal-light overflow-hidden">
+            <div className="bg-eso-charcoal rounded-lg border border-eso-charcoal-light overflow-x-auto">
               <table className="min-w-full divide-y divide-eso-charcoal-light">
                 <thead className="bg-eso-navy/50">
                   <tr>
