@@ -25,6 +25,9 @@ type AddonProvider interface {
 	// Returns a pointer to the new metadata if an update is available, or nil if none.
 	CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error)
 
+	// GetChangeLog fetches the changelog text for a specific addon by ID.
+	GetChangeLog(id string) (string, error)
+
 	// ClearCache invalidates any internally cached data.
 	ClearCache()
 }

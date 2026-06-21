@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw } from 'lucide-react';
+import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight } from 'lucide-react';
 import { useAddonStore } from '../stores/addonStore';
 import { domain } from '../../wailsjs/go/models';
 import { StatusBadge } from './StatusBadge';
 import { DependencyResolver } from './DependencyResolver';
+import { parseChangelogVersions, ChangelogEntry } from '../utils/changelogParser';
 import ReactMarkdown from 'react-markdown';
 
 function bbCodeToMarkdown(desc: string): string {
@@ -70,6 +71,13 @@ export function AddonDetailsModal() {
   } = useAddonStore();
 
   const [isVisible, setIsVisible] = useState(false);
+  const [changeLog, setChangeLog] = useState<string | null>(null);
+  const [parsedChangelog, setParsedChangelog] = useState<ChangelogEntry[]>([]);
+  const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
+  const [isLoadingChangelog, setIsLoadingChangelog] = useState(false);
+  const [isChangeLogExpanded, setIsChangeLogExpanded] = useState(true);
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
+  const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(true);
 
   useEffect(() => {
     if (activeAddonDetails) {
@@ -78,6 +86,42 @@ export function AddonDetailsModal() {
     } else {
       setIsVisible(false);
     }
+  }, [activeAddonDetails]);
+
+  // Fetch changelog when the details pane opens
+  useEffect(() => {
+    if (!activeAddonDetails) {
+      setChangeLog(null);
+      return;
+    }
+
+    const addonId = 'metadata' in activeAddonDetails && (activeAddonDetails as domain.Addon).metadata
+      ? (activeAddonDetails as domain.Addon).metadata.id
+      : (activeAddonDetails as domain.AddonMetadata).id;
+
+    if (!addonId) return;
+
+    setIsLoadingChangelog(true);
+    setChangeLog(null);
+
+    // Call the Wails-bound GetChangeLog method
+    (window as any).go.main.App.GetChangeLog(addonId)
+      .then((log: string) => {
+        setChangeLog(log || '');
+        if (log) {
+          const parsed = parseChangelogVersions(log);
+          setParsedChangelog(parsed);
+          setSelectedVersionIndex(0);
+        } else {
+          setParsedChangelog([]);
+        }
+        setIsLoadingChangelog(false);
+      })
+      .catch(() => {
+        setChangeLog('');
+        setParsedChangelog([]);
+        setIsLoadingChangelog(false);
+      });
   }, [activeAddonDetails]);
 
   const handleClose = () => {
@@ -191,112 +235,229 @@ export function AddonDetailsModal() {
 
         <div className="flex-1 overflow-y-auto p-6 space-y-8">
           {/* Action Bar */}
-          <div className="flex flex-wrap gap-3">
-            {status === 'available' && (
-              <button
-                onClick={() => { if (addon.id) installAddon(addon.id); }}
-                disabled={isAddonInstalling || !addon.id}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
-              >
-                {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                Install Addon
-              </button>
-            )}
-
-            {status === 'update_ready' && updateMetadata && (
-              <button
-                onClick={() => { if (addon.id) installAddon(addon.id); }}
-                disabled={isAddonInstalling}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
-              >
-                {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
-                Update to v{updateMetadata.version}
-              </button>
-            )}
-
-            {status === 'Conflict' && installedAddon && (
-              <button
-                onClick={() => {
-                  resolveSingleConflict(installedAddon);
-                  handleClose();
-                }}
-                disabled={isAddonInstalling}
-                className="flex items-center gap-2 px-4 py-2 bg-yellow-500 text-eso-navy font-semibold rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50"
-              >
-                <AlertTriangle className="w-4 h-4" />
-                Resolve Match
-              </button>
-            )}
-
-            {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && (
-              <>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light">
+            <div className="flex flex-wrap gap-3">
+              {status === 'available' && (
                 <button
-                  onClick={() => { if (addon.id) reinstallAddon(addon.id, false); }}
-                  disabled={isAddonInstalling}
-                  className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
+                  onClick={() => { if (addon.id) installAddon(addon.id); }}
+                  disabled={isAddonInstalling || !addon.id}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
                 >
-                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                  Reinstall
+                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  Install Addon
                 </button>
+              )}
+
+              {status === 'update_ready' && updateMetadata && (
+                <button
+                  onClick={() => { if (addon.id) installAddon(addon.id); }}
+                  disabled={isAddonInstalling}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
+                >
+                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                  Update to v{updateMetadata.version}
+                </button>
+              )}
+
+              {status === 'Conflict' && installedAddon && (
                 <button
                   onClick={() => {
-                    if (addon.id) {
-                      removeAddon(addon.id, false);
-                      handleClose();
-                    }
+                    resolveSingleConflict(installedAddon);
+                    handleClose();
                   }}
                   disabled={isAddonInstalling}
-                  className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-semibold rounded-lg hover:bg-red-500/20 transition-colors border border-red-500/20 disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2 bg-yellow-500 text-eso-navy font-semibold rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50"
                 >
-                  <Trash2 className="w-4 h-4" />
-                  Uninstall
+                  <AlertTriangle className="w-4 h-4" />
+                  Resolve Match
                 </button>
-              </>
-            )}
+              )}
 
-            {addon.id && (
-              <button
-                onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`)}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
-              >
-                <ExternalLink className="w-4 h-4" />
-                ESOUI
-              </button>
-            )}
+              {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && (
+                <>
+                  <button
+                    onClick={() => { if (addon.id) reinstallAddon(addon.id, false); }}
+                    disabled={isAddonInstalling}
+                    className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
+                  >
+                    {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                    Reinstall
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (addon.id) {
+                        removeAddon(addon.id, false);
+                        handleClose();
+                      }
+                    }}
+                    disabled={isAddonInstalling}
+                    className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-semibold rounded-lg hover:bg-red-500/20 transition-colors border border-red-500/20 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Uninstall
+                  </button>
+                </>
+              )}
+            </div>
 
-            {(isInstalledAddon || status !== 'available') && folderName && (
-              <button
-                onClick={() => openLocalFolder(folderName)}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
-              >
-                <FolderOpen className="w-4 h-4" />
-                Local Folder
-              </button>
-            )}
+            <div className="flex flex-wrap gap-3">
+              {addon.id && (
+                <button
+                  onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`)}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  ESOUI
+                </button>
+              )}
+
+              {(isInstalledAddon || status !== 'available') && folderName && (
+                <button
+                  onClick={() => openLocalFolder(folderName)}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                  Local Folder
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Change Log */}
+          {addon.id && (
+            <section>
+              <div className="flex items-center gap-2 mb-3">
+                <button
+                  onClick={() => setIsChangeLogExpanded(!isChangeLogExpanded)}
+                  className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors"
+                >
+                  <FileText className="w-5 h-5 text-eso-gold" />
+                  <span>Change Log</span>
+                  {isChangeLogExpanded
+                    ? <ChevronDown className="w-4 h-4 text-eso-stone" />
+                    : <ChevronRight className="w-4 h-4 text-eso-stone" />
+                  }
+                </button>
+                {parsedChangelog.length > 1 && (
+                  <>
+                    <select
+                      className="ml-2 bg-eso-navy border border-eso-charcoal-light text-eso-light text-sm rounded px-2 py-1 focus:outline-none focus:border-eso-gold transition-colors"
+                      value={selectedVersionIndex}
+                      onChange={(e) => setSelectedVersionIndex(Number(e.target.value))}
+                    >
+                      {parsedChangelog.map((entry, idx) => {
+                        let displayVersion = entry.version;
+                        if (displayVersion === 'Overview' && idx === 0) {
+                          displayVersion = updateMetadata ? updateMetadata.version : addon.version;
+                        }
+                        const isCurrent = addon.version === displayVersion;
+                        const isUpdate = updateMetadata?.version === displayVersion;
+                        let label = displayVersion;
+                        if (isCurrent) label += ' (Current)';
+                        if (isUpdate) label += ' (Update)';
+                        return (
+                          <option key={idx} value={idx}>
+                            {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {(() => {
+                      const selectedEntry = parsedChangelog[selectedVersionIndex];
+                      if (!selectedEntry) return null;
+                      
+                      let displayVersion = selectedEntry.version;
+                      if (displayVersion === 'Overview' && selectedVersionIndex === 0) {
+                        displayVersion = updateMetadata ? updateMetadata.version : addon.version;
+                      }
+
+                      if (addon.version === displayVersion) {
+                        return <span className="ml-2 text-xs bg-eso-charcoal-light text-eso-stone px-2 py-0.5 rounded border border-eso-charcoal">Current Version</span>;
+                      } else if (updateMetadata?.version === displayVersion) {
+                        return <span className="ml-2 text-xs bg-eso-gold/20 text-eso-gold px-2 py-0.5 rounded border border-eso-gold/30">Next Update</span>;
+                      }
+                      return null;
+                    })()}
+                  </>
+                )}
+                <div className="ml-auto flex items-center">
+                  <button
+                    onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html#changelog`)}
+                    className="text-eso-stone hover:text-eso-light transition-colors"
+                    title="View on ESOUI"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              {isChangeLogExpanded && (
+                <div className="text-sm text-eso-stone/90 leading-relaxed bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light break-words space-y-4">
+                  {isLoadingChangelog ? (
+                    <div className="flex items-center gap-2 text-eso-stone py-2">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Loading changelog...</span>
+                    </div>
+                  ) : parsedChangelog.length > 0 ? (
+                    <ReactMarkdown
+                      components={{
+                        a: ({ node, ...props }) => <a className="text-eso-gold hover:underline font-medium" target="_blank" rel="noopener noreferrer" {...props} />,
+                        ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-1" {...props} />,
+                        ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-1" {...props} />,
+                        h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-eso-light mt-4 mb-2" {...props} />,
+                        h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-eso-light mt-4 mb-2" {...props} />,
+                        h3: ({ node, ...props }) => <h3 className="text-md font-bold text-eso-light mt-3 mb-1" {...props} />,
+                        p: ({ node, ...props }) => <p className="whitespace-pre-wrap" {...props} />,
+                        blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-eso-charcoal-light pl-4 italic opacity-80" {...props} />,
+                        code: ({ node, ...props }) => <code className="bg-eso-charcoal px-1 py-0.5 rounded text-eso-gold/90 font-mono text-xs" {...props} />,
+                        pre: ({ node, ...props }) => <pre className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs" {...props} />,
+                        img: ({ node, ...props }) => <img className="max-w-full h-auto rounded" {...props} />
+                      }}
+                    >
+                      {bbCodeToMarkdown(parsedChangelog[selectedVersionIndex]?.content || changeLog || '')}
+                    </ReactMarkdown>
+                  ) : (
+                    <p className="text-eso-stone/60 italic">No changelog available for this addon.</p>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Description */}
           <section>
-            <h3 className="text-lg font-semibold text-eso-light mb-3">Description</h3>
-            <div className="text-sm text-eso-stone/90 leading-relaxed bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light break-words space-y-4">
-              <ReactMarkdown
-                components={{
-                  a: ({ node, ...props }) => <a className="text-eso-gold hover:underline font-medium" target="_blank" rel="noopener noreferrer" {...props} />,
-                  ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-1" {...props} />,
-                  ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-1" {...props} />,
-                  h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-eso-light mt-4 mb-2" {...props} />,
-                  h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-eso-light mt-4 mb-2" {...props} />,
-                  h3: ({ node, ...props }) => <h3 className="text-md font-bold text-eso-light mt-3 mb-1" {...props} />,
-                  p: ({ node, ...props }) => <p className="whitespace-pre-wrap" {...props} />,
-                  blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-eso-charcoal-light pl-4 italic opacity-80" {...props} />,
-                  code: ({ node, ...props }) => <code className="bg-eso-charcoal px-1 py-0.5 rounded text-eso-gold/90 font-mono text-xs" {...props} />,
-                  pre: ({ node, ...props }) => <pre className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs" {...props} />,
-                  img: ({ node, ...props }) => <img className="max-w-full h-auto rounded" {...props} />
-                }}
+            <div className="flex items-center gap-2 mb-3">
+              <button
+                onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
+                className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors"
               >
-                {bbCodeToMarkdown(addon.description) || 'No description provided.'}
-              </ReactMarkdown>
+                <span>Description</span>
+                {isDescriptionExpanded
+                  ? <ChevronDown className="w-4 h-4 text-eso-stone" />
+                  : <ChevronRight className="w-4 h-4 text-eso-stone" />
+                }
+              </button>
             </div>
+            {isDescriptionExpanded && (
+              <div className="text-sm text-eso-stone/90 leading-relaxed bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light break-words space-y-4">
+                <ReactMarkdown
+                  components={{
+                    a: ({ node, ...props }) => <a className="text-eso-gold hover:underline font-medium" target="_blank" rel="noopener noreferrer" {...props} />,
+                    ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-1" {...props} />,
+                    ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-1" {...props} />,
+                    h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-eso-light mt-4 mb-2" {...props} />,
+                    h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-eso-light mt-4 mb-2" {...props} />,
+                    h3: ({ node, ...props }) => <h3 className="text-md font-bold text-eso-light mt-3 mb-1" {...props} />,
+                    p: ({ node, ...props }) => <p className="whitespace-pre-wrap" {...props} />,
+                    blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-eso-charcoal-light pl-4 italic opacity-80" {...props} />,
+                    code: ({ node, ...props }) => <code className="bg-eso-charcoal px-1 py-0.5 rounded text-eso-gold/90 font-mono text-xs" {...props} />,
+                    pre: ({ node, ...props }) => <pre className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs" {...props} />,
+                    img: ({ node, ...props }) => <img className="max-w-full h-auto rounded" {...props} />
+                  }}
+                >
+                  {bbCodeToMarkdown(addon.description) || 'No description provided.'}
+                </ReactMarkdown>
+              </div>
+            )}
           </section>
 
           {/* Dependencies & Dependents Grid */}
@@ -350,21 +511,34 @@ export function AddonDetailsModal() {
           {/* Local Metadata */}
           {localInfo && (
             <section>
-              <h3 className="text-lg font-semibold text-eso-light mb-3">Local Details</h3>
-              <div className="bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light space-y-3 text-sm">
-                <div className="grid grid-cols-3 gap-2">
-                  <span className="text-eso-stone">Installation Path:</span>
-                  <span className="col-span-2 text-eso-light font-mono truncate" title={localInfo.installed_path}>
-                    {localInfo.installed_path}
-                  </span>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <span className="text-eso-stone">Management Status:</span>
-                  <span className="col-span-2 text-eso-light">
-                    {localInfo.status !== 'Unmanaged' ? 'Managed by Mundus' : 'Unmanaged (External)'}
-                  </span>
-                </div>
+              <div className="flex items-center gap-2 mb-3">
+                <button
+                  onClick={() => setIsLocalDetailsExpanded(!isLocalDetailsExpanded)}
+                  className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors"
+                >
+                  <span>Local Details</span>
+                  {isLocalDetailsExpanded
+                    ? <ChevronDown className="w-4 h-4 text-eso-stone" />
+                    : <ChevronRight className="w-4 h-4 text-eso-stone" />
+                  }
+                </button>
               </div>
+              {isLocalDetailsExpanded && (
+                <div className="bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light space-y-3 text-sm">
+                  <div className="grid grid-cols-3 gap-2">
+                    <span className="text-eso-stone">Installation Path:</span>
+                    <span className="col-span-2 text-eso-light font-mono truncate" title={localInfo.installed_path}>
+                      {localInfo.installed_path}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <span className="text-eso-stone">Management Status:</span>
+                    <span className="col-span-2 text-eso-light">
+                      {localInfo.status !== 'Unmanaged' ? 'Managed by Mundus' : 'Unmanaged (External)'}
+                    </span>
+                  </div>
+                </div>
+              )}
             </section>
           )}
         </div>

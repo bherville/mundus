@@ -83,7 +83,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 <button
                   onClick={handleToggle}
                   title={isEnabled ? "Disable Addon" : "Enable Addon"}
-                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
                 >
                   <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
                 </button>
@@ -169,15 +169,28 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
           )}
 
           {status === 'update_ready' && onUpdate && (
-            <div className="flex gap-2">
-              <button
-                onClick={onUpdate}
-                disabled={isInstalling}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
-                <span>Update</span>
-              </button>
+            <div className="flex flex-col gap-1">
+              <div className="flex gap-2">
+                <button
+                  onClick={onUpdate}
+                  disabled={isInstalling}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                  <span>Update</span>
+                </button>
+              </div>
+              {onClick && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClick();
+                  }}
+                  className="text-xs text-eso-gold/80 hover:text-eso-gold transition-colors text-center"
+                >
+                  View Changes
+                </button>
+              )}
             </div>
           )}
 

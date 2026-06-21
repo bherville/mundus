@@ -21,10 +21,16 @@ type APIAddon struct {
 	UIFileInfoURL   string   `json:"UIFileInfoURL"`
 	UIDownload      string   `json:"UIDownload"`
 	UIDir           []string `json:"UIDir"`
+	UIChangeLog     string   `json:"UIChangeLog"`
 }
 
 // ToAddonMetadata converts the API response structure to the domain entity.
 func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
+	changeLog := a.UIChangeLog
+	if changeLog == "None" {
+		changeLog = ""
+	}
+
 	return domain.AddonMetadata{
 		ID:          a.UIID,
 		Name:        domain.CleanString(a.UIName),
@@ -33,6 +39,7 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 		Description: domain.CleanString(a.UIDescription),
 		Category:    a.UICategory,
 		DownloadURL: a.UIDownload,
+		ChangeLog:   changeLog,
 		// ESOUI API doesn't provide structured dependencies in list.json
 		// These typically need to be parsed from the addon manifest inside the ZIP.
 		Dependencies: []string{},

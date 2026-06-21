@@ -267,6 +267,11 @@ func (a *App) SearchAddons(query string) ([]manager.AddonMetadata, error) {
 	return a.addonm.Search(query)
 }
 
+// GetChangeLog fetches the changelog text for a specific addon by ID.
+func (a *App) GetChangeLog(id string) (string, error) {
+	return a.addonm.GetChangeLog(id)
+}
+
 // ListInstalledAddons returns all locally installed addons.
 func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
 	return a.addonm.ListInstalled()

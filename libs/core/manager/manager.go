@@ -239,3 +239,8 @@ func (m *AddonManager) CheckUpdates(onProgress func(current, total int, name str
 func (m *AddonManager) CheckUpdateForAddon(local domain.Addon) (*domain.AddonMetadata, error) {
 	return m.provider.CheckUpdate(local)
 }
+
+// GetChangeLog fetches the changelog text for a specific addon by ID.
+func (m *AddonManager) GetChangeLog(id string) (string, error) {
+	return m.provider.GetChangeLog(id)
+}

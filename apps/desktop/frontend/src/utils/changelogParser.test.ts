@@ -1,0 +1,110 @@
+import { describe, it, expect } from 'vitest';
+import { parseChangelogVersions } from './changelogParser';
+
+describe('changelogParser', () => {
+  it('should handle empty or null input', () => {
+    expect(parseChangelogVersions('')).toEqual([]);
+    expect(parseChangelogVersions(null as any)).toEqual([]);
+  });
+
+  it('should fallback to Full Changelog if no headers found', () => {
+    const text = 'Just some text\nwith no versions\nanywhere.';
+    const result = parseChangelogVersions(text);
+    
+    expect(result).toHaveLength(1);
+    expect(result[0].version).toBe('Full Changelog');
+    expect(result[0].content).toBe(text);
+  });
+
+  it('should parse simple version headers', () => {
+    const text = `
+v1.0.0
+Initial release
+v1.1.0
+Added features
+`;
+    const result = parseChangelogVersions(text);
+    
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('1.0.0');
+    expect(result[0].content).toBe('Initial release');
+    expect(result[1].version).toBe('1.1.0');
+    expect(result[1].content).toBe('Added features');
+  });
+
+  it('should parse BBCode formatted headers', () => {
+    const text = `
+[B]v2.0.0[/B]
+[LIST]
+[*][NEW] Something
+[/LIST]
+
+[B]v1.13.6[/B]
+[LIST]
+[*][FIX] Something else
+[/LIST]
+`;
+    const result = parseChangelogVersions(text);
+    
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('2.0.0');
+    expect(result[0].originalHeader).toBe('[B]v2.0.0[/B]');
+    expect(result[0].content).toBe('[LIST]\n[*][NEW] Something\n[/LIST]');
+    expect(result[1].version).toBe('1.13.6');
+  });
+
+  it('should handle prefix text as Overview', () => {
+    const text = `
+[b]Important[/b]
+Update from 0.9 to 1.0!
+
+0.9.6.3 - Baertram - 2026-01-14
+-Updated version
+
+0.9.6.2 - Baertram - 2025-08-03
+-Updated versions
+`;
+    const result = parseChangelogVersions(text);
+    
+    expect(result).toHaveLength(3);
+    expect(result[0].version).toBe('Overview');
+    expect(result[0].content.includes('[b]Important[/b]')).toBe(true);
+    
+    expect(result[1].version).toBe('0.9.6.3');
+    expect(result[1].originalHeader).toBe('0.9.6.3 - Baertram - 2026-01-14');
+    expect(result[1].content).toBe('Baertram - 2026-01-14\n-Updated version');
+    
+    expect(result[2].version).toBe('0.9.6.2');
+  });
+
+  it('should parse date-only headers', () => {
+    const text = `
+[list]
+  [*]2021-07-24
+[/list]
+Added zip stuff
+`;
+    const result = parseChangelogVersions(text);
+    
+    // In this weird case, the list item is a date, but [list] acts as the overview
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('Overview');
+    expect(result[1].version).toBe('2021-07-24');
+    expect(result[1].originalHeader).toBe('[*]2021-07-24');
+    expect(result[1].content).toBe('[/list]\nAdded zip stuff');
+  });
+
+  it('should parse version headers with long inline descriptions on the same line', () => {
+    const text = `
+v1.3.0 - Fixed world boss detection in zones where bosses are not reported as the current subzone, Fixed Account Bound Settings so each character can choose account wide or character specific settings independently
+- Some other minor fix
+v1.2.9 - Added a new setting for Dragons and disabled announcements on cities / towns
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('1.3.0');
+    expect(result[0].content).toBe('Fixed world boss detection in zones where bosses are not reported as the current subzone, Fixed Account Bound Settings so each character can choose account wide or character specific settings independently\n- Some other minor fix');
+    expect(result[1].version).toBe('1.2.9');
+    expect(result[1].content).toBe('Added a new setting for Dragons and disabled announcements on cities / towns');
+  });
+});
