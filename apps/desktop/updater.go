@@ -17,7 +17,7 @@ import (
 )
 
 type PlatformUpdateInfo struct {
-	URL      string `json:"url"`
+	Filename string `json:"filename"`
 	Checksum string `json:"checksum"`
 }
 
@@ -28,24 +28,71 @@ type UpdateInfo struct {
 	Platforms    map[string]PlatformUpdateInfo `json:"platforms"`
 }
 
-func (a *App) getUpdateBaseURL() string {
+func (a *App) getB2Credentials() (string, string, string) {
 	var config struct {
 		Info struct {
-			UpdateBaseUrl string `json:"updateBaseUrl"`
+			B2ReadKeyId   string `json:"b2ReadKeyId"`
+			B2ReadAppKey  string `json:"b2ReadAppKey"`
+			B2BucketName  string `json:"b2BucketName"`
 		} `json:"info"`
 	}
-	if err := json.Unmarshal(wailsJSON, &config); err == nil && config.Info.UpdateBaseUrl != "" {
-		return config.Info.UpdateBaseUrl
+	if err := json.Unmarshal(wailsJSON, &config); err == nil {
+		return config.Info.B2ReadKeyId, config.Info.B2ReadAppKey, config.Info.B2BucketName
 	}
-	return "https://f004.backblazeb2.com/file/mundus-releases" // default fallback
+	return "", "", ""
+}
+
+type b2AuthResponse struct {
+	AuthorizationToken string `json:"authorizationToken"`
+	DownloadUrl        string `json:"downloadUrl"`
+}
+
+func (a *App) authorizeB2() (*b2AuthResponse, error) {
+	keyID, appKey, _ := a.getB2Credentials()
+	if keyID == "" || appKey == "" {
+		return nil, fmt.Errorf("b2 credentials not found in wails.json")
+	}
+
+	req, err := http.NewRequest("GET", "https://api.backblazeb2.com/b2api/v3/b2_authorize_account", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth(keyID, appKey)
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to authorize b2: %d", resp.StatusCode)
+	}
+
+	var auth b2AuthResponse
+	if err := json.NewDecoder(resp.Body).Decode(&auth); err != nil {
+		return nil, err
+	}
+	return &auth, nil
 }
 
 // CheckForAppUpdates fetches the latest version info and returns it if a newer version is available.
 func (a *App) CheckForAppUpdates() (*UpdateInfo, error) {
-	baseUrl := a.getUpdateBaseURL()
-	updateURL := strings.TrimRight(baseUrl, "/") + "/latest-version.json"
+	auth, err := a.authorizeB2()
+	if err != nil {
+		return nil, fmt.Errorf("failed to authorize b2: %w", err)
+	}
+
+	_, _, bucketName := a.getB2Credentials()
+	updateURL := fmt.Sprintf("%s/file/%s/latest-version.json", auth.DownloadUrl, bucketName)
 	
-	resp, err := http.Get(updateURL)
+	req, err := http.NewRequest("GET", updateURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", auth.AuthorizationToken)
+
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch update info: %w", err)
 	}
@@ -108,7 +155,20 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 
 		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Downloading update...")
 		
-		resp, err := http.Get(platformInfo.URL)
+		auth, err := a.authorizeB2()
+		if err != nil {
+			return fmt.Errorf("failed to authorize b2: %w", err)
+		}
+		_, _, bucketName := a.getB2Credentials()
+		downloadURL := fmt.Sprintf("%s/file/%s/%s", auth.DownloadUrl, bucketName, platformInfo.Filename)
+
+		req, err := http.NewRequest("GET", downloadURL, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", auth.AuthorizationToken)
+
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			return fmt.Errorf("failed to download update: %w", err)
 		}

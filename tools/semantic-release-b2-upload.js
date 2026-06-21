@@ -6,11 +6,7 @@ async function prepare(pluginConfig, context) {
     const { nextRelease, logger } = context;
     const binDir = path.resolve(__dirname, '../apps/desktop/build/bin');
     
-    // We expect the user to provide the base URL for downloads via UPDATE_BASE_URL.
-    // If not, we will default to a placeholder.
-    const baseUrl = process.env.UPDATE_BASE_URL || 'https://f004.backblazeb2.com/file/mundus-releases';
-    // Remove trailing slash if present
-    const cleanBaseUrl = baseUrl.replace(/\/$/, '');
+
 
     // Helper to safely read checksums
     const readChecksum = (filename) => {
@@ -29,15 +25,15 @@ async function prepare(pluginConfig, context) {
         release_notes: nextRelease.notes,
         platforms: {
             "windows-amd64": {
-                url: `${cleanBaseUrl}/MundusSetup.exe`,
+                filename: 'MundusSetup.exe',
                 checksum: readChecksum('MundusSetup.exe.sha256')
             },
             "linux-amd64-deb": {
-                url: `${cleanBaseUrl}/mundus-linux-amd64.deb`,
+                filename: 'mundus-linux-amd64.deb',
                 checksum: readChecksum('mundus-linux-amd64.deb.sha256')
             },
             "linux-amd64-rpm": {
-                url: `${cleanBaseUrl}/mundus-linux-amd64.rpm`,
+                filename: 'mundus-linux-amd64.rpm',
                 checksum: readChecksum('mundus-linux-amd64.rpm.sha256')
             }
         }
