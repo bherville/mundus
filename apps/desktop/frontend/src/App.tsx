@@ -13,6 +13,7 @@ import { useSettingsStore } from './stores/settingsStore';
 import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
 import { AddonDetailsModal } from './components/AddonDetailsModal';
+import { PerformanceView } from './views/PerformanceView';
 import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
 import { UpdateConsentModal } from './components/UpdateConsentModal';
 import { UpdateProgressModal } from './components/UpdateProgressModal';
@@ -137,6 +138,7 @@ export default function App() {
     switch (currentView) {
       case 'installed': return <InstalledView />;
       case 'downloads': return <DownloadsView />;
+      case 'performance': return <PerformanceView />;
       case 'queue': return <QueueView />;
       case 'backups': return <BackupsView />;
       case 'profiles': return <ProfilesView />;
