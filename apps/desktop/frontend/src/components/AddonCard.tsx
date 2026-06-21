@@ -6,6 +6,7 @@ import { UnmanagedResolver } from './UnmanagedResolver';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { useAddonStore } from '../stores/addonStore';
+import { toast } from 'react-hot-toast';
 
 function cleanDescription(desc: string): string {
   if (!desc) return '';
@@ -50,6 +51,23 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
 
   // For unmanaged addons, the 'id' is often empty or missing, but we still have a folderName representing it.
   const folderName = propFolderName || addon.id || addon.name || '';
+  const isEnabled = (addon as any).is_enabled ?? true;
+
+  if (!isEnabled) {
+    cardStyle += " opacity-60 hover:opacity-80";
+  }
+
+  const handleToggle = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const store = useAddonStore.getState();
+    const newStatus = !isEnabled;
+    try {
+      await store.setAddonEnabled(folderName, newStatus);
+      toast.success(`${newStatus ? 'Enabled' : 'Disabled'} ${addon.name}. Type /reloadui in-game to apply.`);
+    } catch (err: any) {
+      toast.error(`Failed to toggle addon: ${err.message || err}`);
+    }
+  };
 
   return (
     <div className={cardStyle} onClick={onClick}>
@@ -59,7 +77,16 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             <h3 className="text-lg font-semibold text-eso-light truncate flex-1 min-w-0" title={addon.name}>
               {addon.name}
             </h3>
-            <div className="shrink-0 mt-1 sm:mt-0">
+            <div className="shrink-0 mt-1 sm:mt-0 flex items-center gap-3">
+              {status !== 'available' && (
+                <button
+                  onClick={handleToggle}
+                  title={isEnabled ? "Disable Addon" : "Enable Addon"}
+                  className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                >
+                  <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                </button>
+              )}
               <StatusBadge status={status} />
             </div>
           </div>

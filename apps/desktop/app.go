@@ -606,6 +606,11 @@ func (a *App) RemoveAddon(id string, removeSavedVars bool) error {
 	return a.addonm.Remove(id, removeSavedVars)
 }
 
+// SetAddonEnabled enables or disables an addon.
+func (a *App) SetAddonEnabled(folderName string, enabled bool) error {
+	return a.addonm.SetAddonEnabled(folderName, enabled)
+}
+
 // RemoveAddons uninstalls multiple addons by ID or FolderName.
 func (a *App) RemoveAddons(ids []string, removeSavedVars bool) error {
 	for _, id := range ids {

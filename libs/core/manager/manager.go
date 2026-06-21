@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/provider"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -109,7 +110,57 @@ func (m *AddonManager) Search(query string) ([]domain.AddonMetadata, error) {
 
 // ListInstalled returns all locally installed addons.
 func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
-	return m.storer.ListInstalled()
+	addons, err := m.storer.ListInstalled()
+	if err != nil {
+		return nil, err
+	}
+
+	cfg, err := m.storer.GetConfig()
+	if err == nil && cfg.AddonPath != "" {
+		settingsPath := filepath.Join(filepath.Dir(cfg.AddonPath), "AddOnSettings.txt")
+		enabledMap, parseErr := profile.ParseAddOnSettings(settingsPath)
+		if parseErr == nil {
+			for i, addon := range addons {
+				folderName := filepath.Base(addon.InstalledPath)
+				if enabled, ok := enabledMap[folderName]; ok {
+					addons[i].IsEnabled = enabled
+				} else {
+					addons[i].IsEnabled = true
+				}
+			}
+		} else {
+			for i := range addons {
+				addons[i].IsEnabled = true
+			}
+		}
+	} else {
+		for i := range addons {
+			addons[i].IsEnabled = true
+		}
+	}
+
+	return addons, nil
+}
+
+// SetAddonEnabled updates the enabled state of an addon in AddOnSettings.txt.
+func (m *AddonManager) SetAddonEnabled(folderName string, enabled bool) error {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return fmt.Errorf("failed to get config: %w", err)
+	}
+	if cfg.AddonPath == "" {
+		return fmt.Errorf("addon path not configured")
+	}
+
+	settingsPath := filepath.Join(filepath.Dir(cfg.AddonPath), "AddOnSettings.txt")
+	err = profile.SetAddonEnabledInSettings(settingsPath, folderName, enabled)
+	if err != nil {
+		return fmt.Errorf("failed to modify AddOnSettings.txt: %w", err)
+	}
+	
+	// Emit event to trigger UI refresh (the app will reload the installed addons list)
+	m.emit("queue-task-finished", nil)
+	return nil
 }
 
 // GetDependencyGraph returns a dependency tree containing node relationships and orphaned libraries.
