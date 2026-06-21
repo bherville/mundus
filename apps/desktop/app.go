@@ -57,8 +57,8 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.storer = localStorage
 
-	// Initialize ESOUI provider
-	provider := esoui.NewESOUIProvider()
+	// Initialize provider and manager
+	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
 	a.addonm = manager.New(provider, a.storer)
 	
 	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
