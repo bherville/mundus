@@ -235,88 +235,92 @@ export function AddonDetailsModal() {
 
         <div className="flex-1 overflow-y-auto p-6 space-y-8">
           {/* Action Bar */}
-          <div className="flex flex-wrap gap-3">
-            {status === 'available' && (
-              <button
-                onClick={() => { if (addon.id) installAddon(addon.id); }}
-                disabled={isAddonInstalling || !addon.id}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
-              >
-                {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-                Install Addon
-              </button>
-            )}
-
-            {status === 'update_ready' && updateMetadata && (
-              <button
-                onClick={() => { if (addon.id) installAddon(addon.id); }}
-                disabled={isAddonInstalling}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
-              >
-                {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
-                Update to v{updateMetadata.version}
-              </button>
-            )}
-
-            {status === 'Conflict' && installedAddon && (
-              <button
-                onClick={() => {
-                  resolveSingleConflict(installedAddon);
-                  handleClose();
-                }}
-                disabled={isAddonInstalling}
-                className="flex items-center gap-2 px-4 py-2 bg-yellow-500 text-eso-navy font-semibold rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50"
-              >
-                <AlertTriangle className="w-4 h-4" />
-                Resolve Match
-              </button>
-            )}
-
-            {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && (
-              <>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light">
+            <div className="flex flex-wrap gap-3">
+              {status === 'available' && (
                 <button
-                  onClick={() => { if (addon.id) reinstallAddon(addon.id, false); }}
-                  disabled={isAddonInstalling}
-                  className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
+                  onClick={() => { if (addon.id) installAddon(addon.id); }}
+                  disabled={isAddonInstalling || !addon.id}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
                 >
-                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                  Reinstall
+                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  Install Addon
                 </button>
+              )}
+
+              {status === 'update_ready' && updateMetadata && (
+                <button
+                  onClick={() => { if (addon.id) installAddon(addon.id); }}
+                  disabled={isAddonInstalling}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
+                >
+                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                  Update to v{updateMetadata.version}
+                </button>
+              )}
+
+              {status === 'Conflict' && installedAddon && (
                 <button
                   onClick={() => {
-                    if (addon.id) {
-                      removeAddon(addon.id, false);
-                      handleClose();
-                    }
+                    resolveSingleConflict(installedAddon);
+                    handleClose();
                   }}
                   disabled={isAddonInstalling}
-                  className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-semibold rounded-lg hover:bg-red-500/20 transition-colors border border-red-500/20 disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2 bg-yellow-500 text-eso-navy font-semibold rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50"
                 >
-                  <Trash2 className="w-4 h-4" />
-                  Uninstall
+                  <AlertTriangle className="w-4 h-4" />
+                  Resolve Match
                 </button>
-              </>
-            )}
+              )}
 
-            {addon.id && (
-              <button
-                onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`)}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
-              >
-                <ExternalLink className="w-4 h-4" />
-                ESOUI
-              </button>
-            )}
+              {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && (
+                <>
+                  <button
+                    onClick={() => { if (addon.id) reinstallAddon(addon.id, false); }}
+                    disabled={isAddonInstalling}
+                    className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
+                  >
+                    {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                    Reinstall
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (addon.id) {
+                        removeAddon(addon.id, false);
+                        handleClose();
+                      }
+                    }}
+                    disabled={isAddonInstalling}
+                    className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-semibold rounded-lg hover:bg-red-500/20 transition-colors border border-red-500/20 disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Uninstall
+                  </button>
+                </>
+              )}
+            </div>
 
-            {(isInstalledAddon || status !== 'available') && folderName && (
-              <button
-                onClick={() => openLocalFolder(folderName)}
-                className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
-              >
-                <FolderOpen className="w-4 h-4" />
-                Local Folder
-              </button>
-            )}
+            <div className="flex flex-wrap gap-3">
+              {addon.id && (
+                <button
+                  onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`)}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  ESOUI
+                </button>
+              )}
+
+              {(isInstalledAddon || status !== 'available') && folderName && (
+                <button
+                  onClick={() => openLocalFolder(folderName)}
+                  className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
+                >
+                  <FolderOpen className="w-4 h-4" />
+                  Local Folder
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Change Log */}
