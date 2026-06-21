@@ -72,7 +72,7 @@ Update from 0.9 to 1.0!
     
     expect(result[1].version).toBe('0.9.6.3');
     expect(result[1].originalHeader).toBe('0.9.6.3 - Baertram - 2026-01-14');
-    expect(result[1].content).toBe('-Updated version');
+    expect(result[1].content).toBe('Baertram - 2026-01-14\n-Updated version');
     
     expect(result[2].version).toBe('0.9.6.2');
   });
@@ -92,5 +92,19 @@ Added zip stuff
     expect(result[1].version).toBe('2021-07-24');
     expect(result[1].originalHeader).toBe('[*]2021-07-24');
     expect(result[1].content).toBe('[/list]\nAdded zip stuff');
+  });
+
+  it('should parse version headers with long inline descriptions on the same line', () => {
+    const text = `
+v1.3.0 - Fixed world boss detection in zones where bosses are not reported as the current subzone, Fixed Account Bound Settings so each character can choose account wide or character specific settings independently
+- Some other minor fix
+v1.2.9 - Added a new setting for Dragons and disabled announcements on cities / towns
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('1.3.0');
+    expect(result[0].content).toBe('Fixed world boss detection in zones where bosses are not reported as the current subzone, Fixed Account Bound Settings so each character can choose account wide or character specific settings independently\n- Some other minor fix');
+    expect(result[1].version).toBe('1.2.9');
+    expect(result[1].content).toBe('Added a new setting for Dragons and disabled announcements on cities / towns');
   });
 });

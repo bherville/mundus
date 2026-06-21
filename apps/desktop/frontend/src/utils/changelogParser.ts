@@ -20,20 +20,19 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
   let currentHeader = '';
   let currentContent: string[] = [];
   
-  // Regex to match typical version strings with optional BBCode tags
-  // Matches: [B]v1.0.0[/B], 1.2.3, Version 2.0, [b]2.0.0[/b]
-  // Capture group 1 is the actual version string/number
-  const versionRegex = /^(?:\[.*?\]\s*)*(?:v|version\s+)?(\d+\.\d+(?:\.\d+)*[a-zA-Z0-9-]*)(?:\s*(?:-|–).*?)?(?:\[\/.*?\])*\s*$/i;
+  // Regex to match typical version strings with optional BBCode tags and optional following text
+  // Matches: [B]v1.0.0[/B], 1.2.3 - Fixed bug, Version 2.0: Added feature, [b]2.0.0[/b]
+  // Capture group 1 is the actual version string/number, Capture group 2 is the optional description on the same line
+  const versionRegex = /^(?:\[.*?\]\s*)*(?:v|version\s+)?(\d+\.\d+(?:\.\d+)*[a-zA-Z0-9-]*)(?:\s*\[\/.*?\])*\s*(?:[-–:]\s*(.*))?$/i;
   
-  // Regex to match dates often used as version headers (e.g. 2021-07-24)
-  const dateRegex = /^(?:\[.*?\]\s*)*(\d{4}-\d{2}-\d{2})(?:\s*(?:-|–).*?)?(?:\[\/.*?\])*\s*$/i;
+  // Regex to match dates often used as version headers (e.g. 2021-07-24 - Fixed bug)
+  const dateRegex = /^(?:\[.*?\]\s*)*(\d{4}-\d{2}-\d{2})(?:\s*\[\/.*?\])*\s*(?:[-–:]\s*(.*))?$/i;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimLine = line.trim();
     
-    // Only attempt to match if the line is relatively short (prevent matching middle of sentences)
-    if (trimLine.length > 0 && trimLine.length < 100) {
+    if (trimLine.length > 0) {
       let match = trimLine.match(versionRegex);
       if (!match) {
         match = trimLine.match(dateRegex);
@@ -56,6 +55,11 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
         currentVersion = match[1];
         currentHeader = trimLine;
         currentContent = [];
+        
+        // If there was extra description text on the same line, add it as the first line of content
+        if (match[2] && match[2].trim()) {
+          currentContent.push(match[2].trim());
+        }
         continue;
       }
     }
