@@ -26,6 +26,7 @@ interface AddonCardProps {
   status: string; // 'installed', 'available', 'update_ready', 'Unmanaged', 'Conflict'
   isInstalling?: boolean;
   folderName?: string;
+  isEnabled?: boolean;
   onInstall?: () => void;
   onRemove?: () => void;
   onUpdate?: () => void;
@@ -35,7 +36,7 @@ interface AddonCardProps {
   onClick?: () => void;
 }
 
-export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick }: AddonCardProps) {
+export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, isEnabled: propIsEnabled, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick }: AddonCardProps) {
   const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [removeVars, setRemoveVars] = useState(false);
@@ -51,7 +52,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
 
   // For unmanaged addons, the 'id' is often empty or missing, but we still have a folderName representing it.
   const folderName = propFolderName || addon.id || addon.name || '';
-  const isEnabled = (addon as any).is_enabled ?? true;
+  const isEnabled = propIsEnabled ?? true;
 
   if (!isEnabled) {
     cardStyle += " opacity-60 hover:opacity-80";

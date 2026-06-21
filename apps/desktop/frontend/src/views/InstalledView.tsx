@@ -102,6 +102,18 @@ export function InstalledView() {
         const authA = a.metadata?.author || '';
         const authB = b.metadata?.author || '';
         cmp = authA.localeCompare(authB) || nameA.localeCompare(nameB);
+      } else if (sortOption === 'enabled-first') {
+        const aEnabled = (a as any).is_enabled ?? true;
+        const bEnabled = (b as any).is_enabled ?? true;
+        if (aEnabled && !bEnabled) return -1;
+        if (!aEnabled && bEnabled) return 1;
+        cmp = nameA.localeCompare(nameB);
+      } else if (sortOption === 'disabled-first') {
+        const aEnabled = (a as any).is_enabled ?? true;
+        const bEnabled = (b as any).is_enabled ?? true;
+        if (!aEnabled && bEnabled) return -1;
+        if (aEnabled && !bEnabled) return 1;
+        cmp = nameA.localeCompare(nameB);
       } else {
         cmp = nameA.localeCompare(nameB);
       }
@@ -344,6 +356,8 @@ export function InstalledView() {
               <option value="title-desc">Title (Z-A)</option>
               <option value="author-asc">Author (A-Z)</option>
               <option value="needs-attention">Needs Attention</option>
+              <option value="enabled-first">Enabled First</option>
+              <option value="disabled-first">Disabled First</option>
             </select>
             <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
             <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
@@ -400,6 +414,7 @@ export function InstalledView() {
                 addon={updateMetadata ? { ...addon.metadata, version: `${addon.metadata.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addon.metadata}
                 status={displayStatus}
                 folderName={folderName}
+                isEnabled={(addon as any).is_enabled ?? true}
                 isInstalling={isInstalling[addon.metadata.id || folderName]}
                 onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata.id) : undefined}
                 onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata.id) : undefined}
