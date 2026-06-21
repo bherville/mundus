@@ -1,3 +1,12 @@
+## 0.18.0 (2026-06-21)
+
+* Merge branch '17-change-log' into 'main' ([9e891b6](https://gitlab.com/bherville/mundus/commit/9e891b6)), closes [#17](https://gitlab.com/bherville/mundus/issues/17)
+* style: organize action bar buttons into primary and external groups ([2abb575](https://gitlab.com/bherville/mundus/commit/2abb575))
+* fix: support changelog version headers with inline descriptions ([918747c](https://gitlab.com/bherville/mundus/commit/918747c))
+* fix: toggle alignment and changelog overview version display ([c80c24d](https://gitlab.com/bherville/mundus/commit/c80c24d))
+* docs: update changelogParser comment ([cbf805d](https://gitlab.com/bherville/mundus/commit/cbf805d))
+* feat: implement addon changelog display, version selector, and bbcode parser ([68ce91a](https://gitlab.com/bherville/mundus/commit/68ce91a))
+
 ## 0.17.0 (2026-06-21)
 
 * Merge branch '17-change-log' into 'main' ([089cceb](https://gitlab.com/bherville/mundus/commit/089cceb))
