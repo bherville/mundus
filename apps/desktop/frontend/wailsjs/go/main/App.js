@@ -98,10 +98,6 @@ export function InstallFromURL(arg1) {
   return window['go']['main']['App']['InstallFromURL'](arg1);
 }
 
-export function InstallMundusProfiler() {
-  return window['go']['main']['App']['InstallMundusProfiler']();
-}
-
 export function LinkUnmanagedAddon(arg1, arg2) {
   return window['go']['main']['App']['LinkUnmanagedAddon'](arg1, arg2);
 }

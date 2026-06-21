@@ -56,8 +56,6 @@ export function InstallAddon(arg1:string):Promise<void>;
 
 export function InstallFromURL(arg1:string):Promise<void>;
 
-export function InstallMundusProfiler():Promise<void>;
-
 export function LinkUnmanagedAddon(arg1:string,arg2:string):Promise<void>;
 
 export function LinkUnmanagedWithConflict(arg1:string,arg2:string,arg3:Array<esoui.APIAddon>):Promise<void>;
