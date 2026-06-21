@@ -1,9 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Info, Gitlab, ExternalLink } from 'lucide-react';
-import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
+import { Info, Gitlab, ExternalLink, RefreshCw, Download } from 'lucide-react';
+import { BrowserOpenURL, EventsOn, EventsOff } from '../../wailsjs/runtime/runtime';
+import { toast } from 'react-hot-toast';
+import { UpdateInfo } from '../components/UpdateBanner';
 
 export function AboutView() {
   const [version, setVersion] = useState<string>('...');
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
     const getVer = (window as any).go?.main?.App?.GetVersion;
@@ -12,10 +17,60 @@ export function AboutView() {
     } else {
       setVersion('unknown');
     }
+
+    EventsOn('app-update-found', (info: any) => {
+      setUpdateInfo(info);
+      setIsCheckingUpdate(false);
+      toast.success(`Update ${info.version} is available!`, { id: 'app-update' });
+    });
+
+    EventsOn('app-update-not-found', () => {
+      setUpdateInfo(null);
+      setIsCheckingUpdate(false);
+      toast.success('Mundus is up to date.', { id: 'app-update' });
+    });
+
+    return () => {
+      EventsOff('app-update-found');
+      EventsOff('app-update-not-found');
+    };
   }, []);
 
   const openRepo = () => {
     BrowserOpenURL('https://gitlab.com/bherville/mundus');
+  };
+
+  const handleCheckUpdate = async () => {
+    if (isCheckingUpdate) return;
+    setIsCheckingUpdate(true);
+    toast('Checking for application updates...', { icon: '🔍', id: 'app-update' });
+    try {
+      const queueFunc = (window as any).go?.main?.App?.QueueAppUpdateCheck;
+      if (queueFunc) {
+        await queueFunc();
+      } else {
+        toast.error('Update check not supported on this platform.', { id: 'app-update' });
+        setIsCheckingUpdate(false);
+      }
+    } catch (e: any) {
+      toast.error('Failed to queue update check: ' + e, { id: 'app-update' });
+      setIsCheckingUpdate(false);
+    }
+  };
+
+  const handleApplyUpdate = async () => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    toast('Applying update. Mundus will restart shortly...', { icon: '⚙️', duration: 5000 });
+    try {
+      const applyFunc = (window as any).go?.main?.App?.ApplyAppUpdate;
+      if (applyFunc) {
+        await applyFunc();
+      }
+    } catch (e: any) {
+      toast.error('Failed to apply update: ' + e);
+      setIsUpdating(false);
+    }
   };
 
   return (
@@ -45,6 +100,34 @@ export function AboutView() {
             Mundus is a modern, open-source addon manager for <span className="text-eso-gold font-semibold">The Elder Scrolls Online</span>.
           </p>
           
+          <div className="bg-eso-charcoal/30 rounded-lg p-4 border border-eso-charcoal mx-auto max-w-md">
+            {updateInfo ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-center gap-2 text-eso-gold">
+                  <Download className="w-5 h-5" />
+                  <span className="font-bold">Version {updateInfo.version} Available</span>
+                </div>
+                <p className="text-sm text-eso-stone line-clamp-2">{updateInfo.release_notes || 'A new version of Mundus is available.'}</p>
+                <button
+                  onClick={handleApplyUpdate}
+                  disabled={isUpdating}
+                  className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-eso-gold text-eso-charcoal font-bold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50"
+                >
+                  {isUpdating ? 'Installing...' : 'Install Update'}
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={handleCheckUpdate}
+                disabled={isCheckingUpdate}
+                className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-colors border border-eso-stone/30 hover:border-eso-gold/50 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+                {isCheckingUpdate ? 'Checking...' : 'Check for App Update'}
+              </button>
+            )}
+          </div>
+
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4 border-t border-eso-charcoal/50">
             <button
               onClick={openRepo}

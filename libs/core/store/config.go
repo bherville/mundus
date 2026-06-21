@@ -34,6 +34,7 @@ type Config struct {
 	APIKeys            map[string]string `json:"api_keys"`
 	Version            string            `json:"version"`
 	SetupComplete      bool              `json:"setup_complete"` // True if setup wizard is done
+	UpdateCheckPrompted bool              `json:"update_check_prompted"`
 	AutoCheckUpdates            bool              `json:"auto_check_updates"`
 	LastUpdateCheck             string            `json:"last_update_check"`
 	Theme                       string            `json:"theme"`

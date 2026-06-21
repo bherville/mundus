@@ -66,6 +66,8 @@ export function OpenLocalFolder(arg1:string):Promise<void>;
 
 export function QueueAnalyzeUnmanaged():Promise<void>;
 
+export function QueueAppUpdateCheck():Promise<void>;
+
 export function QueueAutoLink():Promise<void>;
 
 export function QueueDownload(arg1:string):Promise<void>;

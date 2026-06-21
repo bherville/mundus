@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -11,9 +12,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/mod/semver"
+	"gitlab.com/bherville/mundus/libs/core/queue"
 )
 
 type PlatformUpdateInfo struct {
@@ -76,44 +79,88 @@ func (a *App) authorizeB2() (*b2AuthResponse, error) {
 	return &auth, nil
 }
 
+func reportProgress(progress func(string), msg string) {
+	if progress != nil {
+		progress(msg)
+	}
+}
+
 // CheckForAppUpdates fetches the latest version info and returns it if a newer version is available.
 func (a *App) CheckForAppUpdates() (*UpdateInfo, error) {
-	auth, err := a.authorizeB2()
-	if err != nil {
-		return nil, fmt.Errorf("failed to authorize b2: %w", err)
+	return a.checkForAppUpdatesWithProgress(nil)
+}
+
+func (a *App) checkForAppUpdatesWithProgress(progress func(string)) (*UpdateInfo, error) {
+	currentVersion := a.GetVersion()
+	reportProgress(progress, "Checking local application version...")
+	time.Sleep(200 * time.Millisecond)
+	reportProgress(progress, fmt.Sprintf("Local version: %s", currentVersion))
+	time.Sleep(200 * time.Millisecond)
+
+	if currentVersion == "dev" {
+		reportProgress(progress, "Development mode detected. Skipping update check.")
+		return nil, nil
 	}
 
-	_, _, bucketName := a.getB2Credentials()
-	updateURL := fmt.Sprintf("%s/file/%s/latest-version.json", auth.DownloadUrl, bucketName)
-	
-	req, err := http.NewRequest("GET", updateURL, nil)
+	keyID, appKey, _ := a.getB2Credentials()
+	var info *UpdateInfo
+	var err error
+
+	if keyID == "" || appKey == "" {
+		reportProgress(progress, "B2 credentials not configured. Using GitLab Releases API fallback...")
+		time.Sleep(200 * time.Millisecond)
+		info, err = a.checkGitLabUpdatesWithProgress(progress)
+	} else {
+		reportProgress(progress, "Authenticating with Backblaze B2...")
+		time.Sleep(200 * time.Millisecond)
+		var auth *b2AuthResponse
+		auth, err = a.authorizeB2()
+		if err != nil {
+			reportProgress(progress, fmt.Sprintf("B2 authorization failed: %v. Using GitLab Releases API fallback...", err))
+			time.Sleep(200 * time.Millisecond)
+			info, err = a.checkGitLabUpdatesWithProgress(progress)
+		} else {
+			_, _, bucketName := a.getB2Credentials()
+			updateURL := fmt.Sprintf("%s/file/%s/latest-version.json", auth.DownloadUrl, bucketName)
+			reportProgress(progress, "Fetching latest release manifest from B2 bucket...")
+			
+			req, errReq := http.NewRequest("GET", updateURL, nil)
+			if errReq != nil {
+				return nil, errReq
+			}
+			req.Header.Set("Authorization", auth.AuthorizationToken)
+
+			resp, errResp := http.DefaultClient.Do(req)
+			if errResp != nil {
+				return nil, fmt.Errorf("failed to fetch update info: %w", errResp)
+			}
+			defer resp.Body.Close()
+
+			if resp.StatusCode != http.StatusOK {
+				return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
+			}
+
+			var decodedInfo UpdateInfo
+			if errDec := json.NewDecoder(resp.Body).Decode(&decodedInfo); errDec != nil {
+				return nil, fmt.Errorf("failed to decode update info: %w", errDec)
+			}
+			info = &decodedInfo
+			reportProgress(progress, fmt.Sprintf("Retrieved latest version manifest: %s", info.Version))
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", auth.AuthorizationToken)
 
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to fetch update info: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
-	}
-
-	var info UpdateInfo
-	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
-		return nil, fmt.Errorf("failed to decode update info: %w", err)
-	}
-
-	currentVersion := a.GetVersion()
-	if currentVersion == "dev" {
-		// In dev mode, we might want to test updates. For now, pretend no update to avoid dev annoyance,
-		// or log it. Let's just return nil.
-		// return &info, nil // Uncomment to test in dev
+	if info == nil {
+		reportProgress(progress, "No release information retrieved.")
 		return nil, nil
 	}
+
+	reportProgress(progress, "Comparing versions...")
+	time.Sleep(200 * time.Millisecond)
 
 	// semver requires "v" prefix
 	vCurrent := currentVersion
@@ -126,10 +173,101 @@ func (a *App) CheckForAppUpdates() (*UpdateInfo, error) {
 	}
 
 	if semver.Compare(vLatest, vCurrent) > 0 {
-		return &info, nil
+		reportProgress(progress, fmt.Sprintf("New version available: %s", info.Version))
+		time.Sleep(200 * time.Millisecond)
+		return info, nil
 	}
 
+	reportProgress(progress, "App is up to date.")
+	time.Sleep(200 * time.Millisecond)
 	return nil, nil
+}
+
+func (a *App) checkGitLabUpdates() (*UpdateInfo, error) {
+	info, err := a.checkGitLabUpdatesWithProgress(nil)
+	if err != nil {
+		return nil, err
+	}
+	if info == nil {
+		return nil, nil
+	}
+
+	currentVersion := a.GetVersion()
+	if currentVersion == "dev" {
+		return nil, nil
+	}
+
+	vCurrent := currentVersion
+	if !strings.HasPrefix(vCurrent, "v") {
+		vCurrent = "v" + vCurrent
+	}
+	vLatest := info.Version
+	if !strings.HasPrefix(vLatest, "v") {
+		vLatest = "v" + vLatest
+	}
+
+	if semver.Compare(vLatest, vCurrent) > 0 {
+		return info, nil
+	}
+	return nil, nil
+}
+
+func (a *App) checkGitLabUpdatesWithProgress(progress func(string)) (*UpdateInfo, error) {
+	reportProgress(progress, "Contacting GitLab Releases API...")
+	req, err := http.NewRequest("GET", "https://gitlab.com/api/v4/projects/bherville%2Fmundus/releases/permalink/latest", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch gitlab release: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		reportProgress(progress, fmt.Sprintf("No latest release found on GitLab (status: %d)", resp.StatusCode))
+		return nil, nil // No release found or error
+	}
+
+	var release struct {
+		TagName     string `json:"tag_name"`
+		ReleasedAt  string `json:"released_at"`
+		Description string `json:"description"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
+		return nil, err
+	}
+
+	reportProgress(progress, fmt.Sprintf("Retrieved latest release tag from GitLab: %s", release.TagName))
+	time.Sleep(200 * time.Millisecond)
+
+	return &UpdateInfo{
+		Version:      release.TagName,
+		ReleaseDate:  release.ReleasedAt,
+		ReleaseNotes: release.Description,
+		Platforms: map[string]PlatformUpdateInfo{
+			"windows-amd64": {
+				Filename: "MundusSetup.exe",
+				Checksum: "", 
+			},
+		},
+	}, nil
+}
+
+// QueueAppUpdateCheck adds a task to the queue to check for application updates.
+func (a *App) QueueAppUpdateCheck() error {
+	a.queuem.Add(queue.TypeUpdateCheck, "Checking App Version", func(ctx context.Context, setName func(string), progress func(string)) error {
+		info, err := a.checkForAppUpdatesWithProgress(progress)
+		if err != nil {
+			return err
+		}
+		if info != nil {
+			wailsruntime.EventsEmit(a.ctx, "app-update-found", info)
+		} else {
+			wailsruntime.EventsEmit(a.ctx, "app-update-not-found", nil)
+		}
+		return nil
+	})
+	return nil
 }
 
 // ApplyAppUpdate downloads the update and applies it depending on the OS.
@@ -155,18 +293,23 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 
 		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Downloading update...")
 		
+		var downloadURL string
 		auth, err := a.authorizeB2()
 		if err != nil {
-			return fmt.Errorf("failed to authorize b2: %w", err)
+			// Fallback to gitlab download
+			downloadURL = fmt.Sprintf("https://gitlab.com/bherville/mundus/-/releases/%s/downloads/%s", info.Version, platformInfo.Filename)
+		} else {
+			_, _, bucketName := a.getB2Credentials()
+			downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.DownloadUrl, bucketName, platformInfo.Filename)
 		}
-		_, _, bucketName := a.getB2Credentials()
-		downloadURL := fmt.Sprintf("%s/file/%s/%s", auth.DownloadUrl, bucketName, platformInfo.Filename)
 
 		req, err := http.NewRequest("GET", downloadURL, nil)
 		if err != nil {
 			return err
 		}
-		req.Header.Set("Authorization", auth.AuthorizationToken)
+		if auth != nil {
+			req.Header.Set("Authorization", auth.AuthorizationToken)
+		}
 
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
