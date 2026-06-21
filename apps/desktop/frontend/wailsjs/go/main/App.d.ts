@@ -36,6 +36,8 @@ export function GetAvailableDrives():Promise<Array<string>>;
 
 export function GetBackups():Promise<Array<backup.BackupMeta>>;
 
+export function GetChangeLog(arg1:string):Promise<string>;
+
 export function GetDependencyGraph():Promise<domain.DependencyGraph>;
 
 export function GetSettings():Promise<store.Config>;

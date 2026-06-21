@@ -169,15 +169,28 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
           )}
 
           {status === 'update_ready' && onUpdate && (
-            <div className="flex gap-2">
-              <button
-                onClick={onUpdate}
-                disabled={isInstalling}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
-                <span>Update</span>
-              </button>
+            <div className="flex flex-col gap-1">
+              <div className="flex gap-2">
+                <button
+                  onClick={onUpdate}
+                  disabled={isInstalling}
+                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                  <span>Update</span>
+                </button>
+              </div>
+              {onClick && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onClick();
+                  }}
+                  className="text-xs text-eso-gold/80 hover:text-eso-gold transition-colors text-center"
+                >
+                  View Changes
+                </button>
+              )}
             </div>
           )}
 

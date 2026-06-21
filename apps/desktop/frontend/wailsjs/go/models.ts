@@ -49,6 +49,7 @@ export namespace domain {
 	    category: string;
 	    download_url: string;
 	    dependencies: string[];
+	    changelog?: string;
 	    ignored?: boolean;
 	    has_conflict?: boolean;
 	    conflicts?: AddonMetadata[];
@@ -67,6 +68,7 @@ export namespace domain {
 	        this.category = source["category"];
 	        this.download_url = source["download_url"];
 	        this.dependencies = source["dependencies"];
+	        this.changelog = source["changelog"];
 	        this.ignored = source["ignored"];
 	        this.has_conflict = source["has_conflict"];
 	        this.conflicts = this.convertValues(source["conflicts"], AddonMetadata);
@@ -225,6 +227,7 @@ export namespace esoui {
 	    UIFileInfoURL: string;
 	    UIDownload: string;
 	    UIDir: string[];
+	    UIChangeLog: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new APIAddon(source);
@@ -244,6 +247,7 @@ export namespace esoui {
 	        this.UIFileInfoURL = source["UIFileInfoURL"];
 	        this.UIDownload = source["UIDownload"];
 	        this.UIDir = source["UIDir"];
+	        this.UIChangeLog = source["UIChangeLog"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

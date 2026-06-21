@@ -107,3 +107,18 @@ func (p *ESOUIProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, 
 
 	return nil, nil
 }
+
+// GetChangeLog fetches the changelog text for a specific addon by ID.
+func (p *ESOUIProvider) GetChangeLog(id string) (string, error) {
+	apiAddon, err := p.client.GetDetails(id)
+	if err != nil {
+		return "", err
+	}
+
+	changeLog := apiAddon.UIChangeLog
+	if changeLog == "" || changeLog == "None" {
+		return "", nil
+	}
+
+	return changeLog, nil
+}

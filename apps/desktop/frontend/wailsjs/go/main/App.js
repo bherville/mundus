@@ -58,6 +58,10 @@ export function GetBackups() {
   return window['go']['main']['App']['GetBackups']();
 }
 
+export function GetChangeLog(arg1) {
+  return window['go']['main']['App']['GetChangeLog'](arg1);
+}
+
 export function GetDependencyGraph() {
   return window['go']['main']['App']['GetDependencyGraph']();
 }
