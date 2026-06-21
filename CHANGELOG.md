@@ -1,3 +1,28 @@
+## <small>0.18.1 (2026-06-21)</small>
+
+* Merge branch '17-change-log' into 'main' ([cf6cfab](https://gitlab.com/bherville/mundus/commit/cf6cfab))
+* fix: resolve duplicate changelogs, update UI, fix Windows updater elevation, and correct installer b ([3f8f933](https://gitlab.com/bherville/mundus/commit/3f8f933))
+
+## 0.18.0 (2026-06-21)
+
+* Merge branch '17-change-log' into 'main' ([9e891b6](https://gitlab.com/bherville/mundus/commit/9e891b6)), closes [#17](https://gitlab.com/bherville/mundus/issues/17)
+* style: organize action bar buttons into primary and external groups ([2abb575](https://gitlab.com/bherville/mundus/commit/2abb575))
+* fix: support changelog version headers with inline descriptions ([918747c](https://gitlab.com/bherville/mundus/commit/918747c))
+* fix: toggle alignment and changelog overview version display ([c80c24d](https://gitlab.com/bherville/mundus/commit/c80c24d))
+* docs: update changelogParser comment ([cbf805d](https://gitlab.com/bherville/mundus/commit/cbf805d))
+* feat: implement addon changelog display, version selector, and bbcode parser ([68ce91a](https://gitlab.com/bherville/mundus/commit/68ce91a))
+
+## 0.17.0 (2026-06-21)
+
+* Merge branch '17-change-log' into 'main' ([089cceb](https://gitlab.com/bherville/mundus/commit/089cceb))
+* ci: optimize resource requests and limit concurrency ([0141bb2](https://gitlab.com/bherville/mundus/commit/0141bb2))
+* feat: add changelog modal to view release notes ([ec62f4f](https://gitlab.com/bherville/mundus/commit/ec62f4f))
+
+## 0.16.0 (2026-06-21)
+
+* Merge branch '16-update-check-transparency' into 'main' ([7e95b50](https://gitlab.com/bherville/mundus/commit/7e95b50)), closes [#16](https://gitlab.com/bherville/mundus/issues/16)
+* feat: enhance app update check with detailed progress logging ([8b5323b](https://gitlab.com/bherville/mundus/commit/8b5323b))
+
 ## <small>0.15.1 (2026-06-21)</small>
 
 * Merge branch 'fix-addon-toggling-ui' into 'main' ([dd1971c](https://gitlab.com/bherville/mundus/commit/dd1971c))
