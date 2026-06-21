@@ -1,3 +1,9 @@
+## 0.17.0 (2026-06-21)
+
+* Merge branch '17-change-log' into 'main' ([089cceb](https://gitlab.com/bherville/mundus/commit/089cceb))
+* ci: optimize resource requests and limit concurrency ([0141bb2](https://gitlab.com/bherville/mundus/commit/0141bb2))
+* feat: add changelog modal to view release notes ([ec62f4f](https://gitlab.com/bherville/mundus/commit/ec62f4f))
+
 ## 0.16.0 (2026-06-21)
 
 * Merge branch '16-update-check-transparency' into 'main' ([7e95b50](https://gitlab.com/bherville/mundus/commit/7e95b50)), closes [#16](https://gitlab.com/bherville/mundus/issues/16)
