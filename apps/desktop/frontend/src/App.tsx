@@ -15,6 +15,7 @@ import { useQueueStore } from './stores/queueStore';
 import { AddonDetailsModal } from './components/AddonDetailsModal';
 import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
 import { UpdateConsentModal } from './components/UpdateConsentModal';
+import { UpdateProgressModal } from './components/UpdateProgressModal';
 
 export default function App() {
   const getHashPath = () => {
@@ -27,6 +28,8 @@ export default function App() {
   const [appUpdateInfo, setAppUpdateInfo] = useState<UpdateInfo | null>(null);
   const [appUpdateDismissed, setAppUpdateDismissed] = useState(false);
   const [showConsentModal, setShowConsentModal] = useState(false);
+  const [isUpdatingApp, setIsUpdatingApp] = useState(false);
+  const [updateProgressMessage, setUpdateProgressMessage] = useState('');
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
@@ -40,8 +43,15 @@ export default function App() {
     initAddonListener();
 
     // Listen for app updates found by the queue manager
-    (window as any).go?.runtime?.EventsOn?.('app-update-found', (info: any) => {
-      setAppUpdateInfo(info);
+    (window as any).runtime?.EventsOn?.('app-update-found', (info: any) => {
+      const state = useSettingsStore.getState();
+      if (state.config?.ignored_app_version !== info.version) {
+        setAppUpdateInfo(info);
+      }
+    });
+
+    (window as any).runtime?.EventsOn?.('app-update-progress', (message: string) => {
+      setUpdateProgressMessage(message);
     });
 
     const handleHashChange = () => {
@@ -56,7 +66,8 @@ export default function App() {
 
     return () => {
       window.removeEventListener('hashchange', handleHashChange);
-      (window as any).go?.runtime?.EventsOff?.('app-update-found');
+      (window as any).runtime?.EventsOff?.('app-update-found');
+      (window as any).runtime?.EventsOff?.('app-update-progress');
     };
   }, [fetchConfig, initQueueListener, initAddonListener]);
 
@@ -140,15 +151,25 @@ export default function App() {
       {!appUpdateDismissed && appUpdateInfo && (
         <UpdateBanner
           updateInfo={appUpdateInfo}
+          isUpdating={isUpdatingApp}
           onUpdate={() => {
+            setIsUpdatingApp(true);
             if ((window as any).go?.main?.App?.ApplyAppUpdate) {
               (window as any).go.main.App.ApplyAppUpdate(appUpdateInfo)
-                .catch((err: any) => toast.error(`Failed to apply update: ${err}`));
+                .catch((err: any) => {
+                  toast.error(`Failed to apply update: ${err}`);
+                  setIsUpdatingApp(false);
+                });
             }
           }}
           onDismiss={() => setAppUpdateDismissed(true)}
+          onSkip={() => {
+            setAppUpdateDismissed(true);
+            useSettingsStore.getState().updateConfig({ ignored_app_version: appUpdateInfo.version });
+          }}
         />
       )}
+      <UpdateProgressModal isOpen={isUpdatingApp} message={updateProgressMessage} />
       {showConsentModal && (
         <UpdateConsentModal onComplete={() => {
           setShowConsentModal(false);

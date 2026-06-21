@@ -32,6 +32,14 @@ type UpdateInfo struct {
 }
 
 func (a *App) getB2Credentials() (string, string, string) {
+	keyID := os.Getenv("B2_READ_KEY_ID")
+	appKey := os.Getenv("B2_READ_APP_KEY")
+	bucketName := os.Getenv("B2_BUCKET_NAME")
+
+	if keyID != "" && appKey != "" && bucketName != "" {
+		return keyID, appKey, bucketName
+	}
+
 	var config struct {
 		Info struct {
 			B2ReadKeyId   string `json:"b2ReadKeyId"`
@@ -40,14 +48,26 @@ func (a *App) getB2Credentials() (string, string, string) {
 		} `json:"info"`
 	}
 	if err := json.Unmarshal(wailsJSON, &config); err == nil {
-		return config.Info.B2ReadKeyId, config.Info.B2ReadAppKey, config.Info.B2BucketName
+		if keyID == "" {
+			keyID = config.Info.B2ReadKeyId
+		}
+		if appKey == "" {
+			appKey = config.Info.B2ReadAppKey
+		}
+		if bucketName == "" {
+			bucketName = config.Info.B2BucketName
+		}
 	}
-	return "", "", ""
+	return keyID, appKey, bucketName
 }
 
 type b2AuthResponse struct {
 	AuthorizationToken string `json:"authorizationToken"`
-	DownloadUrl        string `json:"downloadUrl"`
+	ApiInfo            struct {
+		StorageApi struct {
+			DownloadUrl string `json:"downloadUrl"`
+		} `json:"storageApi"`
+	} `json:"apiInfo"`
 }
 
 func (a *App) authorizeB2() (*b2AuthResponse, error) {
@@ -92,12 +112,15 @@ func (a *App) CheckForAppUpdates() (*UpdateInfo, error) {
 
 func (a *App) checkForAppUpdatesWithProgress(progress func(string)) (*UpdateInfo, error) {
 	currentVersion := a.GetVersion()
+	if simVer := os.Getenv("MUNDUS_SIMULATED_VERSION"); simVer != "" {
+		currentVersion = simVer
+	}
 	reportProgress(progress, "Checking local application version...")
 	time.Sleep(200 * time.Millisecond)
 	reportProgress(progress, fmt.Sprintf("Local version: %s", currentVersion))
 	time.Sleep(200 * time.Millisecond)
 
-	if currentVersion == "dev" {
+	if currentVersion == "dev" && os.Getenv("MUNDUS_FORCE_UPDATE_CHECK") != "1" {
 		reportProgress(progress, "Development mode detected. Skipping update check.")
 		return nil, nil
 	}
@@ -121,7 +144,7 @@ func (a *App) checkForAppUpdatesWithProgress(progress func(string)) (*UpdateInfo
 			info, err = a.checkGitLabUpdatesWithProgress(progress)
 		} else {
 			_, _, bucketName := a.getB2Credentials()
-			updateURL := fmt.Sprintf("%s/file/%s/latest-version.json", auth.DownloadUrl, bucketName)
+			updateURL := fmt.Sprintf("%s/file/%s/latest-version.json", auth.ApiInfo.StorageApi.DownloadUrl, bucketName)
 			reportProgress(progress, "Fetching latest release manifest from B2 bucket...")
 			
 			req, errReq := http.NewRequest("GET", updateURL, nil)
@@ -193,7 +216,10 @@ func (a *App) checkGitLabUpdates() (*UpdateInfo, error) {
 	}
 
 	currentVersion := a.GetVersion()
-	if currentVersion == "dev" {
+	if simVer := os.Getenv("MUNDUS_SIMULATED_VERSION"); simVer != "" {
+		currentVersion = simVer
+	}
+	if currentVersion == "dev" && os.Getenv("MUNDUS_FORCE_UPDATE_CHECK") != "1" {
 		return nil, nil
 	}
 
@@ -300,7 +326,7 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 			downloadURL = fmt.Sprintf("https://gitlab.com/bherville/mundus/-/releases/%s/downloads/%s", info.Version, platformInfo.Filename)
 		} else {
 			_, _, bucketName := a.getB2Credentials()
-			downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.DownloadUrl, bucketName, platformInfo.Filename)
+			downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.ApiInfo.StorageApi.DownloadUrl, bucketName, platformInfo.Filename)
 		}
 
 		req, err := http.NewRequest("GET", downloadURL, nil)
@@ -343,8 +369,8 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 
 		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Installing update...")
 
-		// Launch the installer
-		cmd := exec.Command(setupPath)
+		// Launch the installer using cmd.exe so ShellExecute triggers the UAC prompt
+		cmd := exec.Command("cmd.exe", "/c", "start", "", setupPath)
 		if err := cmd.Start(); err != nil {
 			return fmt.Errorf("failed to start installer: %w", err)
 		}

@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight } from 'lucide-react';
+import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { useAddonStore } from '../stores/addonStore';
 import { domain } from '../../wailsjs/go/models';
 import { StatusBadge } from './StatusBadge';
 import { DependencyResolver } from './DependencyResolver';
 import { parseChangelogVersions, ChangelogEntry } from '../utils/changelogParser';
 import ReactMarkdown from 'react-markdown';
+import { toast } from 'react-hot-toast';
 
 function bbCodeToMarkdown(desc: string): string {
   if (!desc) return '';
@@ -14,11 +16,11 @@ function bbCodeToMarkdown(desc: string): string {
   // Basic BBCode replacements
   md = md.replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '**$1**');
   md = md.replace(/\[i\]([\s\S]*?)\[\/i\]/gi, '*$1*');
-  
+
   // Strip unsupported tags safely
   md = md.replace(/\[color="?(.*?)"?\]([\s\S]*?)\[\/color\]/gi, '$2');
   md = md.replace(/\[u\]([\s\S]*?)\[\/u\]/gi, '$1');
-  
+
   // URLs
   md = md.replace(/\[url\](.*?)\[\/url\]/gi, '[$1]($1)');
   md = md.replace(/\[url="?(.*?)"?\]([\s\S]*?)\[\/url\]/gi, '[$2]($1)');
@@ -55,10 +57,10 @@ function bbCodeToMarkdown(desc: string): string {
 }
 
 export function AddonDetailsModal() {
-  const { 
-    activeAddonDetails, 
-    setActiveAddonDetails, 
-    installed, 
+  const {
+    activeAddonDetails,
+    setActiveAddonDetails,
+    installed,
     updates,
     isInstalling,
     installAddon,
@@ -147,13 +149,31 @@ export function AddonDetailsModal() {
   const addon = isInstalledAddon ? (activeAddonDetails as domain.Addon).metadata : (activeAddonDetails as domain.AddonMetadata);
   const localInfo = isInstalledAddon ? (activeAddonDetails as domain.Addon) : null;
   const folderName = localInfo ? localInfo.installed_path.split(/[\\/]/).pop() || '' : addon.name || addon.id || '';
+  const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
+
+  const handleToggle = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    const newStatus = !isEnabled;
+    try {
+      await useAddonStore.getState().setAddonEnabled(folderName, newStatus);
+      toast.success(`${newStatus ? 'Enabled' : 'Disabled'} ${addon.name}. Type /reloadui in-game to apply.`);
+      
+      // Update the active item state directly so the toggle updates immediately
+      setActiveAddonDetails({
+        ...activeAddonDetails,
+        is_enabled: newStatus
+      } as any);
+    } catch (err: any) {
+      toast.error(`Failed to toggle addon: ${err.message || err}`);
+    }
+  };
 
   // Calculate status and update info
   let status = localInfo ? localInfo.status : 'available';
   let updateMetadata: domain.AddonMetadata | undefined;
 
-  const installedAddon = installed.find(a => 
-    a.metadata.id === addon.id || 
+  const installedAddon = installed.find(a =>
+    a.metadata.id === addon.id ||
     (a.installed_path && a.installed_path.split(/[\\/]/).pop() === folderName)
   );
 
@@ -195,19 +215,37 @@ export function AddonDetailsModal() {
   return (
     <div className="fixed inset-0 z-[100] flex justify-end overflow-hidden">
       {/* Backdrop */}
-      <div 
+      <div
         className={`absolute inset-0 bg-eso-navy/80 backdrop-blur-sm transition-opacity duration-300 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
         onClick={handleClose}
       />
 
       {/* Drawer */}
-      <div 
+      <div
         className={`relative w-full max-w-2xl h-full bg-eso-charcoal shadow-2xl border-l border-eso-charcoal-light flex flex-col transition-transform duration-300 ease-in-out transform ${isVisible ? 'translate-x-0' : 'translate-x-full'}`}
       >
         <div className="flex justify-between items-start p-6 border-b border-eso-charcoal-light bg-eso-navy/50">
           <div className="min-w-0 pr-4">
             <div className="flex items-center gap-3 mb-2">
               <h2 className="text-2xl font-display text-eso-light truncate">{addon.name}</h2>
+              {addon.id && (
+                <button
+                  onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`)}
+                  className="text-eso-stone hover:text-eso-light transition-colors shrink-0 mt-1"
+                  title="View on ESOUI"
+                >
+                  <ExternalLink className="w-5 h-5" />
+                </button>
+              )}
+              {status !== 'available' && (
+                <button
+                  onClick={handleToggle}
+                  title={isEnabled ? "Disable Addon" : "Enable Addon"}
+                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none mt-1 ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                >
+                  <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                </button>
+              )}
               <StatusBadge status={status} />
             </div>
             <div className="text-sm text-eso-stone flex flex-wrap items-center gap-2">
@@ -225,7 +263,7 @@ export function AddonDetailsModal() {
               )}
             </div>
           </div>
-          <button 
+          <button
             onClick={handleClose}
             className="p-2 text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors shrink-0"
           >
@@ -301,16 +339,6 @@ export function AddonDetailsModal() {
             </div>
 
             <div className="flex flex-wrap gap-3">
-              {addon.id && (
-                <button
-                  onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`)}
-                  className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  ESOUI
-                </button>
-              )}
-
               {(isInstalledAddon || status !== 'available') && folderName && (
                 <button
                   onClick={() => openLocalFolder(folderName)}
@@ -348,7 +376,11 @@ export function AddonDetailsModal() {
                       {parsedChangelog.map((entry, idx) => {
                         let displayVersion = entry.version;
                         if (displayVersion === 'Overview' && idx === 0) {
-                          displayVersion = updateMetadata ? updateMetadata.version : addon.version;
+                          const targetVersion = updateMetadata ? updateMetadata.version : addon.version;
+                          const targetExists = parsedChangelog.some((e, i) => i !== 0 && e.version === targetVersion);
+                          if (!targetExists) {
+                            displayVersion = targetVersion;
+                          }
                         }
                         const isCurrent = addon.version === displayVersion;
                         const isUpdate = updateMetadata?.version === displayVersion;
@@ -365,10 +397,14 @@ export function AddonDetailsModal() {
                     {(() => {
                       const selectedEntry = parsedChangelog[selectedVersionIndex];
                       if (!selectedEntry) return null;
-                      
+
                       let displayVersion = selectedEntry.version;
                       if (displayVersion === 'Overview' && selectedVersionIndex === 0) {
-                        displayVersion = updateMetadata ? updateMetadata.version : addon.version;
+                        const targetVersion = updateMetadata ? updateMetadata.version : addon.version;
+                        const targetExists = parsedChangelog.some((e, i) => i !== 0 && e.version === targetVersion);
+                        if (!targetExists) {
+                          displayVersion = targetVersion;
+                        }
                       }
 
                       if (addon.version === displayVersion) {

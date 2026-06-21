@@ -1,5 +1,7 @@
 package main
 
+//go:generate wails generate module
+
 import (
 	"context"
 	"embed"

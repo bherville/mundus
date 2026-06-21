@@ -21,6 +21,32 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
   let currentHeader = '';
   let currentContent: string[] = [];
   
+  const pushOrMergeEntry = (version: string, header: string, contentArray: string[]) => {
+    const contentStr = contentArray.join('\n').trim();
+    
+    // Ignore Overview if it contains only formatting characters (dashes, asterisks, equals, spaces)
+    if (version === 'Overview' && contentStr.replace(/[-=_*\s]/g, '').length === 0) {
+      return;
+    }
+
+    if (contentStr.length > 0 || header !== '') {
+      if (version !== 'Overview' || contentStr.length > 0) {
+        const existingEntry = entries.find(e => e.version === version);
+        if (existingEntry) {
+          if (contentStr.length > 0) {
+            existingEntry.content += (existingEntry.content.length > 0 ? '\n\n' : '') + contentStr;
+          }
+        } else {
+          entries.push({
+            version: version,
+            originalHeader: header,
+            content: contentStr
+          });
+        }
+      }
+    }
+  };
+  
   // Regex to match typical version strings with optional BBCode tags and optional following text
   // Matches: [B]v1.0.0[/B], 1.2.3 - Fixed bug, Version 2.0: Added feature, [b]2.0.0[/b]
   // Capture group 1 is the actual version string/number, Capture group 2 is the optional description on the same line
@@ -42,16 +68,7 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
       if (match) {
         // We found a new version header!
         // Push the previous entry if it has content or was a real version
-        if (currentContent.length > 0 || currentHeader !== '') {
-          // Ignore completely empty Overview
-          if (currentVersion !== 'Overview' || currentContent.join('').trim().length > 0) {
-            entries.push({
-              version: currentVersion,
-              originalHeader: currentHeader,
-              content: currentContent.join('\n').trim()
-            });
-          }
-        }
+        pushOrMergeEntry(currentVersion, currentHeader, currentContent);
         
         currentVersion = match[1];
         currentHeader = trimLine;
@@ -70,15 +87,7 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
   }
   
   // Push the final entry
-  if (currentContent.length > 0 || currentHeader !== '') {
-    if (currentVersion !== 'Overview' || currentContent.join('').trim().length > 0) {
-      entries.push({
-        version: currentVersion,
-        originalHeader: currentHeader,
-        content: currentContent.join('\n').trim()
-      });
-    }
-  }
+  pushOrMergeEntry(currentVersion, currentHeader, currentContent);
   
   // If we only found "Overview", it means the parser didn't identify any version headers.
   // Rename it to "Full Changelog" for better UX.

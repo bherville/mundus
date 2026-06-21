@@ -2,6 +2,7 @@ import React from 'react';
 import { X, FileText } from 'lucide-react';
 import { Dialog, DialogPanel, DialogTitle, DialogBackdrop } from '@headlessui/react';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 
 export interface ChangelogModalProps {
   isOpen: boolean;
@@ -39,9 +40,9 @@ export function ChangelogModal({ isOpen, version, releaseNotes, onClose }: Chang
           </div>
 
           <div className="p-6 text-eso-stone overflow-y-auto">
-            <div className="markdown-body">
+            <div className="prose prose-invert prose-eso max-w-none">
               {releaseNotes ? (
-                <ReactMarkdown>{releaseNotes}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{releaseNotes}</ReactMarkdown>
               ) : (
                 <p>No release notes available for this update.</p>
               )}

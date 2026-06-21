@@ -23,8 +23,8 @@
   RequestExecutionLevel admin
 
   ;Icon
-  !define MUI_ICON "../../apps/desktop/build/windows/icon.ico"
-  !define MUI_UNICON "../../apps/desktop/build/windows/icon.ico"
+  ;!define MUI_ICON "../../apps/desktop/build/windows/icon.ico"
+  ;!define MUI_UNICON "../../apps/desktop/build/windows/icon.ico"
 
 ;--------------------------------
 ;Version Information
