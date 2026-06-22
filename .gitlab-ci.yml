@@ -26,13 +26,16 @@ cache:
 
 build-builder:
   stage: prepare
-  image:
-    name: gcr.io/kaniko-project/executor:v1.23.1-debug
-    entrypoint: [""]
+  image: docker:cli
+  services:
+    - docker:dind
   tags:
     - node
     - linux
     - shared
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -41,8 +44,10 @@ build-builder:
       changes:
         - tools/Dockerfile
   script:
-    - echo "{\"auths\":{\"$CI_REGISTRY\":{\"username\":\"$CI_REGISTRY_USER\",\"password\":\"$CI_REGISTRY_PASSWORD\"}}}" > /kaniko/.docker/config.json
-    - /kaniko/executor --context $CI_PROJECT_DIR/tools --dockerfile $CI_PROJECT_DIR/tools/Dockerfile --destination $CI_REGISTRY_IMAGE/ci-builder:latest --cache=true --cache-repo=$CI_REGISTRY_IMAGE/ci-builder-cache
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+    - docker run --privileged --rm tonistiigi/binfmt --install all
+    - docker buildx create --use
+    - docker buildx build --platform linux/amd64,linux/arm64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
 
 .setup_linux:
   image: $CI_REGISTRY_IMAGE/ci-builder:latest
