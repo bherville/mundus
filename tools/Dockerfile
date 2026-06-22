@@ -1,3 +1,19 @@
+# Cross-compile Go tools using the native host architecture
+FROM --platform=$BUILDPLATFORM golang:bookworm AS go-builder
+
+ARG TARGETARCH
+
+# Set up cross-compilation environment
+ENV CGO_ENABLED=0
+ENV GOOS=linux
+ENV GOARCH=$TARGETARCH
+
+# Install tools cross-compiled for the target architecture
+RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest \
+    && go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest \
+    && go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
+
+# Final builder image
 FROM node:22-bookworm
 
 # Install required system dependencies
@@ -28,11 +44,5 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; 
     && rm go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg
 
-# Install Wails CLI
-RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
-
-# Install nfpm
-RUN go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
-
-# Install goversioninfo (Windows exe icon + version info embedding)
-RUN go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
+# Copy the cross-compiled CLI tools into the final image
+COPY --from=go-builder /go/bin/* $GOPATH/bin/

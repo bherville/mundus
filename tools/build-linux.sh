@@ -3,7 +3,17 @@ set -e
 
 export GOFLAGS="-buildvcs=false"
 
-echo "Building Linux AMD64 binaries..."
+# Detect architecture
+DPKG_ARCH=$(dpkg --print-architecture)
+if [ "$DPKG_ARCH" = "arm64" ]; then
+  export ARCH="arm64"
+  NX_CONFIG="linux-arm64"
+else
+  export ARCH="amd64"
+  NX_CONFIG="linux-amd64"
+fi
+
+echo "Building Linux $ARCH binaries..."
 
 # Extract version from package.json for consistent versioning
 if [ -n "$APP_VERSION" ]; then
@@ -26,31 +36,29 @@ node -e "
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
 "
 
-pnpm nx run desktop:build -c linux-amd64
-pnpm nx run cli:build -c linux-amd64
+pnpm nx run desktop:build -c $NX_CONFIG
+pnpm nx run cli:build -c $NX_CONFIG
 
-cd apps/desktop/build/bin
-
-mv mundus mundus-linux-amd64
-sha256sum mundus-linux-amd64 > mundus-linux-amd64.sha256
-
-mv mundus-cli mundus-cli-linux-amd64
-sha256sum mundus-cli-linux-amd64 > mundus-cli-linux-amd64.sha256
-
-# Build deb and rpm packages
-cd ../../../../tools/installer
-
-# Use the version already extracted at the top of the script
+# Build deb and rpm packages using original binary names (mundus and mundus-cli)
+cd tools/installer
 export VERSION
 
 echo "Building deb package..."
-nfpm package --config nfpm.yaml --packager deb --target ../../apps/desktop/build/bin/mundus-linux-amd64.deb
+nfpm package --config nfpm.yaml --packager deb --target ../../apps/desktop/build/bin/mundus-linux-$ARCH.deb
 
 echo "Building rpm package..."
-nfpm package --config nfpm.yaml --packager rpm --target ../../apps/desktop/build/bin/mundus-linux-amd64.rpm
+nfpm package --config nfpm.yaml --packager rpm --target ../../apps/desktop/build/bin/mundus-linux-$ARCH.rpm
 
+# Now rename the binaries and generate sha256 sums
 cd ../../apps/desktop/build/bin
-sha256sum mundus-linux-amd64.deb > mundus-linux-amd64.deb.sha256
-sha256sum mundus-linux-amd64.rpm > mundus-linux-amd64.rpm.sha256
 
-echo "Linux AMD64 build complete."
+mv mundus mundus-linux-$ARCH
+sha256sum mundus-linux-$ARCH > mundus-linux-$ARCH.sha256
+
+mv mundus-cli mundus-cli-linux-$ARCH
+sha256sum mundus-cli-linux-$ARCH > mundus-cli-linux-$ARCH.sha256
+
+sha256sum mundus-linux-$ARCH.deb > mundus-linux-$ARCH.deb.sha256
+sha256sum mundus-linux-$ARCH.rpm > mundus-linux-$ARCH.rpm.sha256
+
+echo "Linux $ARCH build complete."

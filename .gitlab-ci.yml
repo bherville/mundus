@@ -72,7 +72,7 @@ build-builder:
 test:
   stage: test
   extends: .setup_linux
-  resource_group: mundus-testing
+  resource_group: mundus-testing-v2
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -82,7 +82,7 @@ test:
 build-frontend:
   stage: test
   extends: .setup_linux
-  resource_group: mundus-testing
+  resource_group: mundus-testing-v2
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -104,7 +104,7 @@ determine-version:
 build-linux:
   stage: build
   extends: .setup_linux
-  resource_group: mundus-building
+  resource_group: mundus-building-v2
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -113,20 +113,14 @@ build-linux:
   artifacts:
     name: "mundus-linux-$CI_COMMIT_REF_SLUG"
     paths:
-      - apps/desktop/build/bin/mundus-linux-amd64
-      - apps/desktop/build/bin/mundus-linux-amd64.sha256
-      - apps/desktop/build/bin/mundus-cli-linux-amd64
-      - apps/desktop/build/bin/mundus-cli-linux-amd64.sha256
-      - apps/desktop/build/bin/mundus-linux-amd64.deb
-      - apps/desktop/build/bin/mundus-linux-amd64.deb.sha256
-      - apps/desktop/build/bin/mundus-linux-amd64.rpm
-      - apps/desktop/build/bin/mundus-linux-amd64.rpm.sha256
+      - apps/desktop/build/bin/mundus-linux-*
+      - apps/desktop/build/bin/mundus-cli-linux-*
     expire_in: 1 week
 
 build-windows:
   stage: build
   extends: .setup_linux
-  resource_group: mundus-building
+  resource_group: mundus-building-v2
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -159,13 +153,18 @@ release:
         git config --global user.name "CI Bot"
         git config --global user.email "ci-bot@bherville.com"
         git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
-        git checkout main
+        git checkout -B main $CI_COMMIT_SHA
         
         pnpm changeset version
         git add .
-        git commit -m "chore(release): version packages"
-        git push --no-verify origin main
-        echo "Version bumped and pushed to main. The new pipeline will handle the release."
+        # Only commit if there are changes
+        if ! git diff --cached --quiet; then
+          git commit -m "chore(release): version packages"
+          git push --no-verify origin main
+          echo "Version bumped and pushed to main. The new pipeline will handle the release."
+        else
+          echo "No changes were made by changeset version."
+        fi
         exit 0
       fi
     - |
@@ -183,14 +182,8 @@ release:
   artifacts:
     name: "mundus-release-$CI_COMMIT_REF_SLUG"
     paths:
-      - apps/desktop/build/bin/mundus-linux-amd64
-      - apps/desktop/build/bin/mundus-linux-amd64.sha256
-      - apps/desktop/build/bin/mundus-cli-linux-amd64
-      - apps/desktop/build/bin/mundus-cli-linux-amd64.sha256
-      - apps/desktop/build/bin/mundus-linux-amd64.deb
-      - apps/desktop/build/bin/mundus-linux-amd64.deb.sha256
-      - apps/desktop/build/bin/mundus-linux-amd64.rpm
-      - apps/desktop/build/bin/mundus-linux-amd64.rpm.sha256
+      - apps/desktop/build/bin/mundus-linux-*
+      - apps/desktop/build/bin/mundus-cli-linux-*
       - apps/desktop/build/bin/mundus-windows-amd64.exe
       - apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
       - apps/desktop/build/bin/mundus-cli-windows-amd64.exe
