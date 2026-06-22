@@ -274,6 +274,16 @@ export function InstalledView() {
             </button>
           )}
 
+          {allMissingDeps.length > 0 && (
+            <button
+              onClick={() => handleResolveMissingDeps()}
+              className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap shadow-sm"
+            >
+              <Wand2 className="w-4 h-4" />
+              Resolve Missing Dependencies ({allMissingDeps.length})
+            </button>
+          )}
+
           <div className="relative">
             <button
               onClick={() => setShowMenu(!showMenu)}
@@ -308,16 +318,6 @@ export function InstalledView() {
                 </button>
                 
                 <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
-                
-                {allMissingDeps.length > 0 && (
-                  <button
-                    onClick={() => handleResolveMissingDeps()}
-                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                  >
-                    <Wand2 className="w-4 h-4 text-eso-gold" />
-                    Resolve Missing Dependencies ({allMissingDeps.length})
-                  </button>
-                )}
 
                 {unmanagedCount > 0 && (
                   <button
