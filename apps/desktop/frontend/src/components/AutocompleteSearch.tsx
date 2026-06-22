@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Combobox } from '@headlessui/react';
+import { Combobox, Popover } from '@headlessui/react';
 import { Search, X, Info } from 'lucide-react';
 import { domain } from '../../wailsjs/go/models';
 
@@ -103,9 +103,19 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed }: A
                 <X className="w-4 h-4" />
               </button>
             )}
-            <div title="Advanced Search Options:&#10;• depends:<library> (e.g. depends:LibAddonMenu-2.0)&#10;• has:deps or has:dependencies&#10;• depends:* or depends:any" className="hover:text-eso-light cursor-help">
-              <Info className="w-4 h-4" />
-            </div>
+            <Popover className="relative flex items-center">
+              <Popover.Button className="hover:text-eso-light focus:outline-none">
+                <Info className="w-4 h-4" />
+              </Popover.Button>
+              <Popover.Panel className="absolute right-0 top-full mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl p-4 z-50 text-sm text-eso-light">
+                <h4 className="font-semibold text-eso-gold mb-2">Advanced Search Options:</h4>
+                <ul className="space-y-2 list-disc pl-4">
+                  <li><code className="text-eso-stone">depends:&lt;library&gt;</code> (e.g. depends:LibAddonMenu-2.0)</li>
+                  <li><code className="text-eso-stone">has:deps</code> or <code className="text-eso-stone">has:dependencies</code></li>
+                  <li><code className="text-eso-stone">depends:*</code> or <code className="text-eso-stone">depends:any</code></li>
+                </ul>
+              </Popover.Panel>
+            </Popover>
           </div>
         </div>
         <Combobox.Options className="absolute z-50 w-full mt-1 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl overflow-hidden max-h-64 overflow-y-auto">
