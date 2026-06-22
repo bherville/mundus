@@ -90,9 +90,8 @@ determine-version:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
-    - export NEXT_VERSION=$(npx semantic-release --dry-run | grep -oP 'The next release version is \K[0-9]+\.[0-9]+\.[0-9]+' || echo "")
-    - if [ -z "$NEXT_VERSION" ]; then NEXT_VERSION=$(node -p "require('./package.json').version"); fi
-    - echo "APP_VERSION=$NEXT_VERSION" > version.env
+    - export APP_VERSION=$(node -p "require('./package.json').version")
+    - echo "APP_VERSION=$APP_VERSION" > version.env
   artifacts:
     reports:
       dotenv: version.env
@@ -147,7 +146,35 @@ release:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
-    - npx semantic-release
+    - export APP_VERSION=$(node -p "require('./package.json').version")
+    - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+    - |
+      if [ -n "$CHANGESETS" ]; then
+        echo "Found changesets. Bumping version..."
+        git config --global user.name "CI Bot"
+        git config --global user.email "ci-bot@bherville.com"
+        git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+        git checkout main
+        
+        pnpm changeset version
+        git add .
+        git commit -m "chore(release): version packages"
+        git push origin main
+        echo "Version bumped and pushed to main. The new pipeline will handle the release."
+        exit 0
+      fi
+    - |
+      if git ls-remote --tags origin | grep -q "refs/tags/v$APP_VERSION"; then
+        echo "Tag v$APP_VERSION already exists on remote. Skipping release."
+        exit 0
+      fi
+    - echo "No changesets found and tag doesn't exist. Releasing v$APP_VERSION..."
+    - node tools/b2-upload.js
+    - echo "Extracting release notes..."
+    - node -e "const fs=require('fs'); const txt=fs.readFileSync('CHANGELOG.md', 'utf8'); const m=txt.match(/## \\d+\\.\\d+\\.\\d+.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)/s); fs.writeFileSync('notes.md', m?m[1].trim():'');"
+    - echo "Creating GitLab release..."
+    - glab auth status || echo "glab not authenticated, relying on CI_JOB_TOKEN"
+    - glab release create "v$APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
   artifacts:
     name: "mundus-release-$CI_COMMIT_REF_SLUG"
     paths:

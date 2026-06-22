@@ -2,27 +2,40 @@ const fs = require('fs');
 const path = require('path');
 const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
 
-async function prepare(pluginConfig, context) {
-    const { nextRelease, logger } = context;
+async function main() {
     const binDir = path.resolve(__dirname, '../apps/desktop/build/bin');
+    const packageJsonPath = path.resolve(__dirname, '../package.json');
+    const changelogPath = path.resolve(__dirname, '../CHANGELOG.md');
+
+    // Read version from package.json
+    const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+    const version = packageJson.version;
+
+    // Read latest release notes from CHANGELOG.md
+    let releaseNotes = "";
+    if (fs.existsSync(changelogPath)) {
+        const changelog = fs.readFileSync(changelogPath, 'utf8');
+        // Changesets format: ## x.y.z
+        const matches = changelog.match(/## \d+\.\d+\.\d+.*?\n(.*?)(?=## \d+\.\d+\.\d+|$)/s);
+        if (matches && matches[1]) {
+            releaseNotes = matches[1].trim();
+        }
+    }
     
-
-
-    // Helper to safely read checksums
     const readChecksum = (filename) => {
         const filePath = path.join(binDir, filename);
         if (fs.existsSync(filePath)) {
             const content = fs.readFileSync(filePath, 'utf8').trim();
             return content.split(/\s+/)[0];
         }
-        logger.warn(`Checksum file not found: ${filePath}`);
+        console.warn(`Checksum file not found: ${filePath}`);
         return '';
     };
 
     const updateInfo = {
-        version: nextRelease.version,
+        version: version,
         release_date: new Date().toISOString(),
-        release_notes: nextRelease.notes,
+        release_notes: releaseNotes,
         platforms: {
             "windows-amd64": {
                 filename: 'MundusSetup.exe',
@@ -41,17 +54,17 @@ async function prepare(pluginConfig, context) {
 
     const latestVersionJsonPath = path.join(binDir, 'latest-version.json');
     fs.writeFileSync(latestVersionJsonPath, JSON.stringify(updateInfo, null, 2));
-    logger.log(`Wrote update JSON to ${latestVersionJsonPath}`);
+    console.log(`Wrote update JSON to ${latestVersionJsonPath}`);
 
     // B2 Upload Process
     if (!process.env.B2_ENDPOINT || !process.env.B2_BUCKET_NAME || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
-        logger.log("B2 credentials not found in environment, skipping B2 upload.");
+        console.log("B2 credentials not found in environment, skipping B2 upload.");
         return;
     }
 
     const s3Client = new S3Client({
         endpoint: process.env.B2_ENDPOINT,
-        region: process.env.B2_REGION || 'us-west-004', // B2 region
+        region: process.env.B2_REGION || 'us-west-004',
         credentials: {
             accessKeyId: process.env.AWS_ACCESS_KEY_ID,
             secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
@@ -60,7 +73,7 @@ async function prepare(pluginConfig, context) {
 
     const uploadFile = async (filePath, objectKey, contentType) => {
         if (!fs.existsSync(filePath)) {
-            logger.warn(`File not found for upload: ${filePath}`);
+            console.warn(`File not found for upload: ${filePath}`);
             return;
         }
         const fileStream = fs.createReadStream(filePath);
@@ -71,18 +84,18 @@ async function prepare(pluginConfig, context) {
             ContentType: contentType
         });
 
-        logger.log(`Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME}...`);
+        console.log(`Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME}...`);
         await s3Client.send(command);
-        logger.log(`Successfully uploaded ${objectKey}.`);
+        console.log(`Successfully uploaded ${objectKey}.`);
     };
 
-    // Upload latest-version.json
     await uploadFile(latestVersionJsonPath, 'latest-version.json', 'application/json');
-
-    // Upload binaries
     await uploadFile(path.join(binDir, 'MundusSetup.exe'), 'MundusSetup.exe', 'application/x-msdownload');
     await uploadFile(path.join(binDir, 'mundus-linux-amd64.deb'), 'mundus-linux-amd64.deb', 'application/vnd.debian.binary-package');
     await uploadFile(path.join(binDir, 'mundus-linux-amd64.rpm'), 'mundus-linux-amd64.rpm', 'application/x-rpm');
 }
 
-module.exports = { prepare };
+main().catch(err => {
+    console.error(err);
+    process.exit(1);
+});
