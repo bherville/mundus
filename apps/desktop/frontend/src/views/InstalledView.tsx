@@ -4,6 +4,7 @@ import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { LinkingWizardModal } from '../components/LinkingWizardModal';
 import { AutocompleteSearch } from '../components/AutocompleteSearch';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2, Activity, Info } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
@@ -29,7 +30,7 @@ export function InstalledView() {
       if (a.metadata?.category) {
         cats.add(a.metadata.category);
       }
-      if (a.metadata?.author) {
+      if (a.metadata?.author && typeof a.metadata.author === 'string') {
         // Handle comma-separated authors or just raw string
         const authorList = a.metadata.author.split(',').map(s => s.trim()).filter(Boolean);
         authorList.forEach(auth => auths.add(auth));
@@ -44,9 +45,9 @@ export function InstalledView() {
   const installedNamesAndFolders = React.useMemo(() => {
     const set = new Set<string>();
     installed.forEach(inst => {
-      if (inst.metadata?.name) set.add(inst.metadata.name.toLowerCase());
-      const instFolder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-      if (instFolder) set.add(instFolder.toLowerCase());
+      if (inst?.metadata?.name) set.add(String(inst.metadata.name).toLowerCase());
+      const instFolder = inst?.installed_path ? String(inst.installed_path).split(/[\\/]/).pop() || '' : '';
+      if (instFolder) set.add(String(instFolder).toLowerCase());
     });
     return set;
   }, [installed]);
@@ -62,19 +63,19 @@ export function InstalledView() {
 
       result = result.filter(a => {
         if (hasDepsMatch) {
-          return a.metadata?.dependencies && a.metadata.dependencies.length > 0;
+          return Array.isArray(a.metadata?.dependencies) && a.metadata.dependencies.length > 0;
         } else if (isLibMatch) {
           const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
           const node = dependencyGraph?.nodes?.[folderName];
           return node && node.dependent_dirs && node.dependent_dirs.length > 0;
         } else if (dependsMatch) {
           const targetDep = dependsMatch[1].trim();
-          if (!a.metadata?.dependencies || a.metadata.dependencies.length === 0) return false;
+          if (!Array.isArray(a.metadata?.dependencies) || a.metadata.dependencies.length === 0) return false;
           if (targetDep === '*' || targetDep === 'any' || targetDep === '') return true;
-          return a.metadata.dependencies.some((dep: string) => dep && dep.toLowerCase().includes(targetDep));
+          return a.metadata.dependencies.some((dep: string) => typeof dep === 'string' && dep.toLowerCase().includes(targetDep));
         } else {
           const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
-          return (a.metadata?.name?.toLowerCase().includes(q) || folderName.toLowerCase().includes(q));
+          return (String(a?.metadata?.name || '').toLowerCase().includes(q) || String(folderName).toLowerCase().includes(q));
         }
       });
     }
@@ -85,7 +86,7 @@ export function InstalledView() {
 
     if (authorFilter) {
       result = result.filter(a => {
-        if (!a.metadata?.author) return false;
+        if (!a.metadata?.author || typeof a.metadata.author !== 'string') return false;
         const authorList = a.metadata.author.split(',').map(s => s.trim());
         return authorList.includes(authorFilter);
       });
@@ -94,10 +95,10 @@ export function InstalledView() {
     result.sort((a, b) => {
       if (sortOption === 'needs-attention') {
         const checkAttention = (addon: any) => {
-          if (updates.some(u => u.id === addon.metadata?.id)) return true;
+          if (updates && updates.some(u => u.id === addon.metadata?.id)) return true;
           if (addon.status === 'Conflict' || addon.status === 'Unmanaged') return true;
-          if (addon.metadata?.dependencies && addon.metadata.dependencies.length > 0) {
-            return addon.metadata.dependencies.some((dep: string) => dep && !installedNamesAndFolders.has(dep.toLowerCase()));
+          if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
+            return addon.metadata.dependencies.some((dep: string) => typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase()));
           }
           return false;
         };
@@ -109,8 +110,8 @@ export function InstalledView() {
         if (!aNeedsAtt && bNeedsAtt) return 1;
       }
       
-      const nameA = (a.metadata?.name || '').toLowerCase();
-      const nameB = (b.metadata?.name || '').toLowerCase();
+      const nameA = String(a?.metadata?.name || '').toLowerCase();
+      const nameB = String(b?.metadata?.name || '').toLowerCase();
       
       let cmp = 0;
       if (sortOption === 'title-desc') {
@@ -155,6 +156,20 @@ export function InstalledView() {
     setSortOption('needs-attention');
   };
 
+  const allMissingDeps = React.useMemo(() => {
+    const missing = new Set<string>();
+    installed.forEach(addon => {
+      if (Array.isArray(addon.metadata?.dependencies)) {
+        addon.metadata.dependencies.forEach((dep: string) => {
+          if (typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase())) {
+            missing.add(dep);
+          }
+        });
+      }
+    });
+    return Array.from(missing);
+  }, [installed, installedNamesAndFolders]);
+
   if (isLoading && installed.length === 0) {
     return <LoadingView />;
   }
@@ -174,20 +189,6 @@ export function InstalledView() {
   }
 
   const unmanagedCount = installed.filter(a => a.status === 'Unmanaged').length;
-
-  const allMissingDeps = React.useMemo(() => {
-    const missing = new Set<string>();
-    installed.forEach(addon => {
-      if (addon.metadata?.dependencies) {
-        addon.metadata.dependencies.forEach((dep: string) => {
-          if (dep && !installedNamesAndFolders.has(dep.toLowerCase())) {
-            missing.add(dep);
-          }
-        });
-      }
-    });
-    return Array.from(missing);
-  }, [installed, installedNamesAndFolders]);
 
   const handleResolveMissingDeps = async () => {
     setShowMenu(false);
@@ -245,8 +246,9 @@ export function InstalledView() {
   };
 
   return (
-    <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
+    <ErrorBoundary>
+      <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
         <div className="flex-1 min-w-0 w-full flex items-center gap-4">
           <div className="min-w-0 w-full">
             <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
@@ -263,7 +265,7 @@ export function InstalledView() {
             <span className="hidden sm:inline">Check Updates</span>
           </button>
           
-          {updates.length > 0 && (
+          {updates && updates.length > 0 && (
             <button
               onClick={updateAll}
               className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap shadow-sm"
@@ -428,20 +430,21 @@ export function InstalledView() {
       ) : (
         <div className="flex flex-col gap-4 pb-10 min-w-0">
           {filteredAndSorted.map((addon) => {
+          if (!addon) return null;
           // Addon.InstalledPath e.g. "/path/to/AddOns/SkyShards" -> we need "SkyShards"
-          const folderName = addon.installed_path ? addon.installed_path.split(/[\\/]/).pop() || '' : '';
+          const folderName = addon.installed_path ? String(addon.installed_path).split(/[\\/]/).pop() || '' : '';
           
           // Check for missing dependencies
           let missingDeps: string[] = [];
-          if (addon.metadata.dependencies && addon.metadata.dependencies.length > 0) {
-            missingDeps = addon.metadata.dependencies.filter(dep => dep && !installedNamesAndFolders.has(dep.toLowerCase()));
+          if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
+            missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase()));
           }
 
           // Merge updates into installed addon status
           let displayStatus = addon.status;
           let updateMetadata = undefined;
           
-          if (addon.metadata.id) {
+          if (addon.metadata?.id && Array.isArray(updates)) {
             const availableUpdate = updates.find(u => u.id === addon.metadata.id);
             if (availableUpdate) {
               displayStatus = 'update_ready';
@@ -449,17 +452,19 @@ export function InstalledView() {
             }
           }
 
+          const addonData = addon.metadata || ({} as domain.AddonMetadata);
+
           return (
-            <div key={`${addon.metadata.id || ''}-${folderName}`} className="flex flex-col gap-2">
+            <div key={`${addon.metadata?.id || ''}-${folderName}`} className="flex flex-col gap-2">
               <AddonCard
-                addon={updateMetadata ? { ...addon.metadata, version: `${addon.metadata.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addon.metadata}
+                addon={updateMetadata ? { ...addonData, version: `${addonData.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addonData}
                 status={displayStatus}
                 folderName={folderName}
                 isEnabled={(addon as any).is_enabled ?? true}
-                isInstalling={isInstalling[addon.metadata.id || folderName]}
-                onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata.id) : undefined}
-                onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata.id) : undefined}
-                onIgnore={updateMetadata ? () => useAddonStore.getState().ignoreUpdate(addon.metadata.id, true) : undefined}
+                isInstalling={isInstalling[addon.metadata?.id || folderName]}
+                onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata?.id) : undefined}
+                onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata?.id) : undefined}
+                onIgnore={updateMetadata ? () => useAddonStore.getState().ignoreUpdate(addon.metadata?.id, true) : undefined}
                 onResolveConflict={addon.status === 'Conflict' || addon.status === 'Unmanaged' ? () => resolveSingleConflict(addon) : undefined}
                 onLink={(url) => {
                   if (folderName) {
@@ -492,6 +497,7 @@ export function InstalledView() {
         </div>
       )}
       <LinkingWizardModal />
-    </div>
+      </div>
+    </ErrorBoundary>
   );
 }
