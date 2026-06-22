@@ -182,6 +182,9 @@ export function PerformanceView() {
                   The <strong>Impact Score</strong> is a heuristic value calculated from each addon's folder size, number of Lua files, and SavedVariables size. 
                   A higher score indicates the addon is more likely to increase your loading screen times and memory usage. Disabling high-impact addons that you do not actively use can improve overall performance.
                 </p>
+                <p className="text-xs text-eso-stone/80 leading-relaxed mt-2">
+                  <strong>Note on Measured Load:</strong> Times will display as "N/A" until you type <code>/reloadui</code> in-game or log out to save the profiler data.
+                </p>
               </div>
               <div className="text-4xl font-display text-eso-gold font-bold">{totalScore}</div>
             </div>
