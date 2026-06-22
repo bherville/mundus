@@ -24,11 +24,12 @@ const (
 type TaskType string
 
 const (
-	TypeDownload    TaskType = "Download"
-	TypeAutoLink    TaskType = "AutoLink"
-	TypeUpdateCheck TaskType = "UpdateCheck"
-	TypeMinionImport TaskType = "MinionImport"
-	TypeAnalyzeUnmanaged TaskType = "AnalyzeUnmanaged"
+	TypeDownload            TaskType = "Download"
+	TypeAutoLink            TaskType = "AutoLink"
+	TypeUpdateCheck         TaskType = "UpdateCheck"
+	TypeMinionImport        TaskType = "MinionImport"
+	TypeAnalyzeUnmanaged    TaskType = "AnalyzeUnmanaged"
+	TypeResolveDependencies TaskType = "ResolveDependencies"
 )
 
 // Task holds information about a queued background job.

@@ -57,6 +57,18 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.storer = localStorage
 
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		if cfg.WindowWidth > 0 && cfg.WindowHeight > 0 {
+			runtime.WindowSetSize(ctx, cfg.WindowWidth, cfg.WindowHeight)
+		}
+		if cfg.WindowPosX != 0 || cfg.WindowPosY != 0 {
+			runtime.WindowSetPosition(ctx, cfg.WindowPosX, cfg.WindowPosY)
+		}
+		if cfg.WindowMaximized {
+			runtime.WindowMaximise(ctx)
+		}
+	}
+
 	// Initialize provider and manager
 	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
 	a.addonm = manager.New(provider, a.storer)
@@ -77,6 +89,24 @@ func (a *App) startup(ctx context.Context) {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
 	}
 	a.queuem.Start(ctx)
+}
+
+// beforeClose is called right before the window closes.
+func (a *App) beforeClose(ctx context.Context) bool {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			width, height := runtime.WindowGetSize(ctx)
+			x, y := runtime.WindowGetPosition(ctx)
+			maximized := runtime.WindowIsMaximised(ctx)
+			cfg.WindowWidth = width
+			cfg.WindowHeight = height
+			cfg.WindowPosX = x
+			cfg.WindowPosY = y
+			cfg.WindowMaximized = maximized
+			a.storer.SaveConfig(cfg)
+		}
+	}
+	return false // Don't prevent closing
 }
 
 // shutdown is called when the app shuts down.
@@ -513,6 +543,64 @@ func (a *App) ExportAddons(format string) (string, error) {
 	return savePath, nil
 }
 
+// ExportWizardTasks exports a list of UnmanagedMatchTask objects to a user-selected file.
+func (a *App) ExportWizardTasks(tasks []manager.UnmanagedMatchTask, format string) (string, error) {
+	var addons []domain.Addon
+	for _, t := range tasks {
+		status := "Unmanaged"
+		if t.IsMissingDependency {
+			status = "MissingDependency"
+		}
+		addons = append(addons, domain.Addon{
+			Metadata: domain.AddonMetadata{
+				Name:        t.Title,
+				Author:      t.Author,
+				Version:     t.Version,
+				Description: t.Description,
+			},
+			Status:        domain.AddonStatus(status),
+			InstalledPath: t.FolderName,
+		})
+	}
+
+	exporter, err := export.GetExporter(format)
+	if err != nil {
+		return "", err
+	}
+
+	opts := runtime.SaveDialogOptions{
+		Title:           "Export Wizard List",
+		DefaultFilename: fmt.Sprintf("mundus-wizard-list.%s", format),
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: exporter.DisplayName(),
+				Pattern:     exporter.Extension(),
+			},
+		},
+	}
+
+	savePath, err := runtime.SaveFileDialog(a.ctx, opts)
+	if err != nil {
+		return "", fmt.Errorf("failed to open save dialog: %w", err)
+	}
+
+	if savePath == "" {
+		return "", nil // User cancelled
+	}
+
+	data, err := exporter.Export(addons)
+	if err != nil {
+		return "", fmt.Errorf("failed to export tasks: %w", err)
+	}
+
+	err = os.WriteFile(savePath, data, 0644)
+	if err != nil {
+		return "", fmt.Errorf("failed to write export file: %w", err)
+	}
+
+	return savePath, nil
+}
+
 // ImportAddons prompts the user to select an export file and automatically installs the addons.
 // Returns the number of addons successfully queued for installation.
 func (a *App) ImportAddons() (int, error) {
@@ -864,6 +952,67 @@ func (a *App) QueueAnalyzeUnmanaged() {
 		
 		runtime.EventsEmit(a.ctx, "analyze-unmanaged-complete", tasks)
 		progress(fmt.Sprintf("Found %d unmanaged addons needing resolution", len(tasks)))
+		return nil
+	})
+}
+
+// QueueResolveDependencies adds an async task to find and download missing dependencies.
+func (a *App) QueueResolveDependencies(deps []string) {
+	a.queuem.Add(queue.TypeResolveDependencies, "Resolving Dependencies", func(ctx context.Context, setName func(string), progress func(string)) error {
+		var resolvedCount, errorCount int
+		var tasks []manager.UnmanagedMatchTask
+
+		for i, dep := range deps {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("cancelled")
+			default:
+			}
+
+			progress(fmt.Sprintf("[%d/%d] Resolving %s...", i+1, len(deps), dep))
+			res, err := a.SearchDependency(dep)
+			if err != nil || res == nil || len(res.Results) == 0 {
+				errorCount++
+				tasks = append(tasks, manager.UnmanagedMatchTask{
+					FolderName:          dep,
+					Title:               dep,
+					IsMissingDependency: true,
+				})
+				continue
+			}
+
+			idToInstall := res.BestMatchID
+			if idToInstall == "" && len(res.Results) == 1 {
+				idToInstall = res.Results[0].UIID
+			}
+
+			if idToInstall != "" {
+				a.QueueDownload(idToInstall)
+				resolvedCount++
+			} else {
+				// Multiple matches, no clear best match
+				errorCount++
+				var topMatches []manager.MatchScore
+				for _, r := range res.Results {
+					topMatches = append(topMatches, manager.MatchScore{
+						Addon: r,
+						Ratio: 0.8, // arbitrary confidence for UI
+					})
+				}
+				tasks = append(tasks, manager.UnmanagedMatchTask{
+					FolderName:          dep,
+					Title:               dep,
+					Matches:             topMatches,
+					IsMissingDependency: true,
+				})
+			}
+		}
+
+		if len(tasks) > 0 {
+			runtime.EventsEmit(a.ctx, "analyze-unmanaged-complete", tasks)
+		}
+
+		progress(fmt.Sprintf("Finished. Queued %d downloads (%d unresolved).", resolvedCount, errorCount))
 		return nil
 	})
 }

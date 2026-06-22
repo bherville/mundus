@@ -30,6 +30,7 @@ type forceWriter struct {
 func init() {
 	rootCmd.AddCommand(listCmd)
 	rootCmd.AddCommand(searchCmd)
+	rootCmd.AddCommand(dependentsCmd)
 	rootCmd.AddCommand(installCmd)
 	updateCmd.Flags().BoolVarP(&updateDryRun, "dry-run", "d", false, "List addons needing an update without installing them")
 	updateCmd.Flags().BoolVarP(&updateProgressBar, "progress-bar", "p", true, "Show progress bar during updates")
@@ -145,6 +146,49 @@ var searchCmd = &cobra.Command{
 		}
 
 		err = Print(results, headers, rows)
+		if err != nil {
+			PrintError(err)
+		}
+	},
+}
+
+var dependentsCmd = &cobra.Command{
+	Use:     "dependents [library-name]",
+	Aliases: []string{"dependent", "deps-by", "used-by"},
+	Short:   "List addons that depend on a specific library",
+	Args:    cobra.MinimumNArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		libraryName := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		dependents, err := ctx.AddonManager.GetDependents(libraryName)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if len(dependents) == 0 {
+			fmt.Printf("No addons found depending on '%s'.\n", libraryName)
+			return
+		}
+
+		headers := []string{"NAME", "VERSION", "STATUS", "AUTHOR", "ID"}
+		var rows [][]string
+		for _, a := range dependents {
+			rows = append(rows, []string{
+				a.Metadata.Name,
+				a.Metadata.Version,
+				string(a.Status),
+				a.Metadata.Author,
+				a.Metadata.ID,
+			})
+		}
+
+		err = Print(dependents, headers, rows)
 		if err != nil {
 			PrintError(err)
 		}

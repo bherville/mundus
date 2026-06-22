@@ -260,6 +260,10 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 	totalUnmanaged := len(unmanaged)
 
 	client := esoui.NewClient()
+	results, err := client.GetFileList()
+	if err != nil {
+		return 0, err
+	}
 
 	worker := func(workerID int) {
 		defer wg.Done()
@@ -309,62 +313,50 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 			matchedID := ""
 			hasConflict := false
 
-			for _, q := range queries {
+			for _, res := range results {
 				select {
 				case <-ctx.Done():
 					return
 				default:
 				}
 
-				if q == "" || len(q) < 4 {
-					continue
-				}
-
-				// Add a small delay to respect rate limits
-				// Removed delay due to instantaneous API list cache
-
-				results, err := client.Search(q)
-				if err != nil || len(results) == 0 {
-					continue
-				}
-
-				// Try to find an exact or fuzzy match
-				for _, res := range results {
+				isExact := false
+				for _, q := range queries {
 					if strings.EqualFold(res.UIName, q) || strings.EqualFold(res.UIName, title) {
-						matchedID = res.UIID
+						isExact = true
 						break
 					}
+				}
+				if isExact {
+					matchedID = res.UIID
+					break
+				}
 
-					ratio := getFuzzyMatchRatio(title, res.UIName)
-					if len(queries) > 1 {
-						cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
-						if cRatio > ratio {
-							ratio = cRatio
-						}
+				ratio := getFuzzyMatchRatio(title, res.UIName)
+				if len(queries) > 1 {
+					cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
+					if cRatio > ratio {
+						ratio = cRatio
 					}
-					if folderName != "" {
-						fRatio := getFuzzyMatchRatio(folderName, res.UIName)
-						if fRatio > ratio {
-							ratio = fRatio
-						}
-						if splitFolder != "" {
-							sRatio := getFuzzyMatchRatio(splitFolder, res.UIName)
-							if sRatio > ratio {
-								ratio = sRatio
-							}
-						}
+				}
+				if folderName != "" {
+					fRatio := getFuzzyMatchRatio(folderName, res.UIName)
+					if fRatio > ratio {
+						ratio = fRatio
 					}
-
-					if ratio > 0.50 {
-						existing, exists := potentialMatchesMap[res.UIID]
-						if !exists || ratio > existing.ratio {
-							potentialMatchesMap[res.UIID] = matchScore{addon: res, ratio: ratio}
+					if splitFolder != "" {
+						sRatio := getFuzzyMatchRatio(splitFolder, res.UIName)
+						if sRatio > ratio {
+							ratio = sRatio
 						}
 					}
 				}
 
-				if matchedID != "" {
-					break
+				if ratio > 0.50 {
+					existing, exists := potentialMatchesMap[res.UIID]
+					if !exists || ratio > existing.ratio {
+						potentialMatchesMap[res.UIID] = matchScore{addon: res, ratio: ratio}
+					}
 				}
 			}
 
@@ -445,25 +437,15 @@ func (m *AddonManager) SearchDependency(depName string) (*DependencyResolution, 
 	
 	queries := cleanAndGenerateQueries(depName, "")
 	
-	var results []esoui.APIAddon
-	var err error
-	
-	for _, q := range queries {
-		if len(q) < 4 {
-			continue
-		}
-		results, err = client.Search(q)
-		if err == nil && len(results) > 0 {
-			break
-		}
-	}
-	
-	if err != nil && len(results) == 0 {
+	results, err := client.GetFileList()
+	if err != nil {
 		return nil, err
 	}
 
 	bestMatchID := ""
 	bestMatchRatio := -1.0
+	var potentialMatches []esoui.APIAddon
+
 	for _, res := range results {
 		if strings.EqualFold(res.UIName, depName) {
 			bestMatchID = res.UIID
@@ -478,14 +460,28 @@ func (m *AddonManager) SearchDependency(depName string) (*DependencyResolution, 
 			}
 		}
 		
+		if ratio > 0.50 {
+			potentialMatches = append(potentialMatches, res)
+		}
+
 		if ratio >= 0.70 && ratio > bestMatchRatio {
 			bestMatchRatio = ratio
 			bestMatchID = res.UIID
 		}
 	}
 
+	sort.Slice(potentialMatches, func(i, j int) bool {
+		rI := getFuzzyMatchRatio(depName, potentialMatches[i].UIName)
+		rJ := getFuzzyMatchRatio(depName, potentialMatches[j].UIName)
+		return rI > rJ
+	})
+
+	if len(potentialMatches) > 10 {
+		potentialMatches = potentialMatches[:10]
+	}
+
 	return &DependencyResolution{
-		Results:     results,
+		Results:     potentialMatches,
 		BestMatchID: bestMatchID,
 	}, nil
 }
@@ -496,12 +492,13 @@ type MatchScore struct {
 }
 
 type UnmanagedMatchTask struct {
-	FolderName  string       `json:"folderName"`
-	Title       string       `json:"title"`
-	Author      string       `json:"author"`
-	Version     string       `json:"version"`
-	Description string       `json:"description"`
-	Matches     []MatchScore `json:"matches"`
+	FolderName          string       `json:"folderName"`
+	Title               string       `json:"title"`
+	Author              string       `json:"author"`
+	Version             string       `json:"version"`
+	Description         string       `json:"description"`
+	Matches             []MatchScore `json:"matches"`
+	IsMissingDependency bool         `json:"isMissingDependency,omitempty"`
 }
 
 // AnalyzeUnmanaged processes unmanaged addons concurrently and returns matches without linking.
@@ -543,6 +540,11 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 
 	client := esoui.NewClient()
 	cfg, _ := m.storer.GetConfig()
+
+	results, err := client.GetFileList()
+	if err != nil {
+		return nil, err
+	}
 
 	worker := func() {
 		defer wg.Done()
@@ -607,58 +609,45 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 			}
 			potentialMatchesMap := make(map[string]matchScoreInternal)
 
-			for _, q := range queries {
+			for _, res := range results {
 				select {
 				case <-ctx.Done():
 					return
 				default:
 				}
 
-				if q == "" || len(q) < 4 {
-					continue
+				ratio := getFuzzyMatchRatio(title, res.UIName)
+				if len(queries) > 1 {
+					cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
+					if cRatio > ratio {
+						ratio = cRatio
+					}
+				}
+				if folderName != "" {
+					fRatio := getFuzzyMatchRatio(folderName, res.UIName)
+					if fRatio > ratio {
+						ratio = fRatio
+					}
+					if splitFolder != "" {
+						sRatio := getFuzzyMatchRatio(splitFolder, res.UIName)
+						if sRatio > ratio {
+							ratio = sRatio
+						}
+					}
 				}
 
-				// Removed delay due to instantaneous API list cache
-
-				results, err := client.Search(q)
-				if err != nil || len(results) == 0 {
-					continue
+				if addonAuthor != "" && res.UIAuthorName != "" {
+					aRatio := getFuzzyMatchRatio(strings.ToLower(addonAuthor), strings.ToLower(res.UIAuthorName))
+					if aRatio > 0.8 {
+						ratio = ratio + 0.15
+						if ratio > 1.0 { ratio = 1.0 }
+					}
 				}
 
-				for _, res := range results {
-					ratio := getFuzzyMatchRatio(title, res.UIName)
-					if len(queries) > 1 {
-						cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
-						if cRatio > ratio {
-							ratio = cRatio
-						}
-					}
-					if folderName != "" {
-						fRatio := getFuzzyMatchRatio(folderName, res.UIName)
-						if fRatio > ratio {
-							ratio = fRatio
-						}
-						if splitFolder != "" {
-							sRatio := getFuzzyMatchRatio(splitFolder, res.UIName)
-							if sRatio > ratio {
-								ratio = sRatio
-							}
-						}
-					}
-
-					if addonAuthor != "" && res.UIAuthorName != "" {
-						aRatio := getFuzzyMatchRatio(strings.ToLower(addonAuthor), strings.ToLower(res.UIAuthorName))
-						if aRatio > 0.8 {
-							ratio = ratio + 0.15
-							if ratio > 1.0 { ratio = 1.0 }
-						}
-					}
-
-					if ratio > 0.50 {
-						existing, exists := potentialMatchesMap[res.UIID]
-						if !exists || ratio > existing.ratio {
-							potentialMatchesMap[res.UIID] = matchScoreInternal{addon: res, ratio: ratio}
-						}
+				if ratio > 0.50 {
+					existing, exists := potentialMatchesMap[res.UIID]
+					if !exists || ratio > existing.ratio {
+						potentialMatchesMap[res.UIID] = matchScoreInternal{addon: res, ratio: ratio}
 					}
 				}
 			}

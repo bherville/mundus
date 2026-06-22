@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useAddonStore } from '../stores/addonStore';
 import { useQueueStore } from '../stores/queueStore';
-import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check, Loader2 } from 'lucide-react';
+import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check, Loader2, Download } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { esoui } from '../../wailsjs/go/models';
 import { AddonUrlInput } from './AddonUrlInput';
@@ -24,7 +24,7 @@ export const LinkingWizardModal: React.FC = () => {
       if (completedTasks.has(task.folderName)) return false;
       const bestMatch = task.matches && task.matches.length > 0 ? task.matches[0] : null;
       if (bestMatch && bestMatch.ratio >= 0.9) {
-        confident.push({ folderName: task.folderName, title: task.title, match: bestMatch.addon });
+        confident.push({ folderName: task.folderName, title: task.title || '', match: bestMatch.addon });
         return false;
       }
       return true;
@@ -46,6 +46,17 @@ export const LinkingWizardModal: React.FC = () => {
       setSelectedMatch(null);
       setCompletedTasks(new Set());
     }, 200);
+  };
+
+  const handleExport = async (format: string) => {
+    try {
+      const savePath = await useAddonStore.getState().exportWizardTasks(format);
+      if (savePath) {
+        toast.success(`Exported list successfully!`);
+      }
+    } catch (err: any) {
+      toast.error("Export failed: " + err.message);
+    }
   };
 
   if (!isWizardOpen) return null;
@@ -111,8 +122,13 @@ export const LinkingWizardModal: React.FC = () => {
     if (!currentTask || !selectedMatch) return;
     setIsLinking(true);
     try {
-      await linkUnmanagedAddon(currentTask.folderName, selectedMatch);
-      toast.success(`Linked ${currentTask.title}`);
+      if (currentTask.isMissingDependency) {
+        await useAddonStore.getState().installAddon(selectedMatch);
+        toast.success(`Installed ${currentTask.title}`);
+      } else {
+        await linkUnmanagedAddon(currentTask.folderName, selectedMatch);
+        toast.success(`Linked ${currentTask.title}`);
+      }
       
       setCompletedTasks(prev => new Set(prev).add(currentTask.folderName));
       setSelectedMatch(null);
@@ -121,7 +137,7 @@ export const LinkingWizardModal: React.FC = () => {
         handleClose();
       }
     } catch (err: any) {
-      toast.error('Error linking addon: ' + err.message);
+      toast.error(`Error ${currentTask.isMissingDependency ? 'installing' : 'linking'} addon: ` + err.message);
     } finally {
       setIsLinking(false);
     }
@@ -131,8 +147,18 @@ export const LinkingWizardModal: React.FC = () => {
     if (!currentTask) return;
     setIsLinking(true);
     try {
-      await linkUnmanagedAddon(currentTask.folderName, url);
-      toast.success(`Linked ${currentTask.title} manually`);
+      if (currentTask.isMissingDependency) {
+        const idMatch = url.match(/id=(\d+)/);
+        if (idMatch && idMatch[1]) {
+          await useAddonStore.getState().installAddon(idMatch[1]);
+          toast.success(`Installed ${currentTask.title} manually`);
+        } else {
+          throw new Error("Could not find addon ID in the URL. Please ensure it is a valid ESOUI addon URL.");
+        }
+      } else {
+        await linkUnmanagedAddon(currentTask.folderName, url);
+        toast.success(`Linked ${currentTask.title} manually`);
+      }
       
       setCompletedTasks(prev => new Set(prev).add(currentTask.folderName));
       setSelectedMatch(null);
@@ -143,7 +169,7 @@ export const LinkingWizardModal: React.FC = () => {
         setCurrentTaskIndex(currentTaskIndex + 1);
       }
     } catch (err: any) {
-      toast.error('Error linking addon manually: ' + err.message);
+      toast.error(`Error ${currentTask.isMissingDependency ? 'installing' : 'linking'} addon manually: ` + err.message);
     } finally {
       setIsLinking(false);
     }
@@ -175,7 +201,7 @@ export const LinkingWizardModal: React.FC = () => {
           <div>
             <h2 className="text-2xl font-display text-eso-light flex items-center gap-2">
               <Link2 className="w-6 h-6 text-eso-gold" />
-              Resolve Unmanaged Addons
+              {currentTask?.isMissingDependency ? 'Resolve Missing Dependencies' : 'Resolve Unmanaged Addons'}
             </h2>
             <p className="text-eso-stone text-sm mt-1">
               Step {currentStep} of {totalSteps}
@@ -220,7 +246,7 @@ export const LinkingWizardModal: React.FC = () => {
               <div className="bg-eso-charcoal p-5 rounded-xl border border-eso-charcoal-light">
                 <h3 className="text-sm uppercase tracking-wider text-eso-stone font-bold mb-4 flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-yellow-500" />
-                  Local Unmanaged Addon
+                  {currentTask.isMissingDependency ? 'Missing Dependency' : 'Local Unmanaged Addon'}
                 </h3>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
@@ -297,7 +323,7 @@ export const LinkingWizardModal: React.FC = () => {
                 <AddonUrlInput
                   onSubmit={handleManualUrlSubmit}
                   isProcessing={isLinking}
-                  buttonText="Link Manually"
+                  buttonText={currentTask.isMissingDependency ? "Install Manually" : "Link Manually"}
                 />
               </div>
             </div>
@@ -313,25 +339,41 @@ export const LinkingWizardModal: React.FC = () => {
           >
             Skip for now
           </button>
-          
-          {isConfidentStep ? (
-            <button
-              onClick={handleAutoLinkConfident}
-              disabled={isLinking}
-              className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
+          <div className="flex items-center gap-3">
+            <select
+              className="bg-eso-charcoal border border-eso-charcoal-light text-eso-stone hover:text-eso-light px-3 py-2 rounded-lg text-sm font-medium focus:outline-none transition-colors cursor-pointer appearance-none"
+              style={{ backgroundImage: 'none' }}
+              onChange={(e) => {
+                if (e.target.value) {
+                  handleExport(e.target.value);
+                  e.target.value = '';
+                }
+              }}
             >
-              {isLinking ? 'Linking...' : `Auto-Link All Confident (${confidentMatches.length})`}
-            </button>
-          ) : (
-            <button
-              onClick={handleLinkManual}
-              disabled={isLinking || !selectedMatch}
-              className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
-            >
-              {isLinking ? 'Linking...' : 'Link Selected'}
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
+              <option value="">Export List...</option>
+              <option value="json">Export as JSON</option>
+              <option value="csv">Export as CSV</option>
+            </select>
+
+            {isConfidentStep ? (
+              <button
+                onClick={handleAutoLinkConfident}
+                disabled={isLinking}
+                className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
+              >
+                {isLinking ? 'Linking...' : `Auto-Link All Confident (${confidentMatches.length})`}
+              </button>
+            ) : (
+              <button
+                onClick={handleLinkManual}
+                disabled={isLinking || !selectedMatch}
+                className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
+              >
+                {isLinking ? 'Processing...' : (currentTask?.isMissingDependency ? 'Install Selected' : 'Link Selected')}
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

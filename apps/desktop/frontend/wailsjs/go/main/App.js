@@ -50,6 +50,10 @@ export function ExportAddons(arg1) {
   return window['go']['main']['App']['ExportAddons'](arg1);
 }
 
+export function ExportWizardTasks(arg1, arg2) {
+  return window['go']['main']['App']['ExportWizardTasks'](arg1, arg2);
+}
+
 export function GetActiveContext() {
   return window['go']['main']['App']['GetActiveContext']();
 }
@@ -136,6 +140,10 @@ export function QueueAutoLink() {
 
 export function QueueDownload(arg1) {
   return window['go']['main']['App']['QueueDownload'](arg1);
+}
+
+export function QueueResolveDependencies(arg1) {
+  return window['go']['main']['App']['QueueResolveDependencies'](arg1);
 }
 
 export function QueueUpdateCheck(arg1) {

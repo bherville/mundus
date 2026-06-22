@@ -9,6 +9,18 @@ export function AdvancedSettings() {
   const { config } = useSettingsStore();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
+  const graph = useAddonStore((state) => state.dependencyGraph);
+  const orphans = graph?.orphans || [];
+  const isChecking = useAddonStore((state) => state.isLoading);
+  const fetchGraph = useAddonStore((state) => state.fetchDependencyGraph);
+  const removeAddons = useAddonStore((state) => state.removeAddons);
+
+  React.useEffect(() => {
+    if (!graph && !isChecking) {
+      fetchGraph();
+    }
+  }, [graph, isChecking, fetchGraph]);
+
   if (!config) return null;
 
   return (
@@ -142,63 +154,42 @@ export function AdvancedSettings() {
           </div>
           
           <div className="space-y-4">
-            {(() => {
-              const graph = useAddonStore((state) => state.dependencyGraph);
-              const orphans = graph?.orphans || [];
-              const isChecking = useAddonStore((state) => state.isLoading);
-              const fetchGraph = useAddonStore((state) => state.fetchDependencyGraph);
-              const removeAddons = useAddonStore((state) => state.removeAddons);
-
-              // Auto-fetch if missing
-              React.useEffect(() => {
-                if (!graph && !isChecking) {
-                  fetchGraph();
-                }
-              }, [graph, isChecking, fetchGraph]);
-
-              if (!graph && isChecking) {
-                return <p className="text-sm text-eso-stone">Scanning libraries...</p>;
-              }
-
-              if (orphans.length === 0) {
-                return (
-                  <div className="p-4 bg-eso-charcoal/20 border border-eso-charcoal/50 rounded-lg text-center">
-                    <p className="text-sm text-eso-stone">No orphaned libraries detected. Your addons are clean!</p>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="space-y-3">
-                  <div className="p-4 bg-eso-charcoal/20 border border-eso-charcoal/50 rounded-lg">
-                    <p className="text-sm text-eso-light mb-2"><strong>Found {orphans.length} orphaned libraries:</strong></p>
-                    <ul className="list-disc list-inside text-sm text-eso-stone max-h-32 overflow-y-auto">
-                      {orphans.map(o => (
-                        <li key={o.metadata.id || o.installed_path}>{o.metadata.name || o.installed_path}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="flex justify-end">
-                    <button 
-                      onClick={async () => {
-                        const ids = orphans.map(o => o.metadata.id || o.installed_path);
-                        if (confirm(`Are you sure you want to uninstall ${ids.length} orphaned libraries?`)) {
-                          try {
-                            await removeAddons(ids);
-                            toast.success(`Successfully removed ${ids.length} orphaned libraries.`);
-                          } catch (e: any) {
-                            toast.error('Failed to remove orphans: ' + e);
-                          }
-                        }
-                      }}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors"
-                    >
-                      Clean Up Orphans
-                    </button>
-                  </div>
+            {(!graph && isChecking) ? (
+              <p className="text-sm text-eso-stone">Scanning libraries...</p>
+            ) : orphans.length === 0 ? (
+              <div className="p-4 bg-eso-charcoal/20 border border-eso-charcoal/50 rounded-lg text-center">
+                <p className="text-sm text-eso-stone">No orphaned libraries detected. Your addons are clean!</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="p-4 bg-eso-charcoal/20 border border-eso-charcoal/50 rounded-lg">
+                  <p className="text-sm text-eso-light mb-2"><strong>Found {orphans.length} orphaned libraries:</strong></p>
+                  <ul className="list-disc list-inside text-sm text-eso-stone max-h-32 overflow-y-auto">
+                    {orphans.map(o => (
+                      <li key={o.metadata.id || o.installed_path}>{o.metadata.name || o.installed_path}</li>
+                    ))}
+                  </ul>
                 </div>
-              );
-            })()}
+                <div className="flex justify-end">
+                  <button 
+                    onClick={async () => {
+                      const ids = orphans.map(o => o.metadata.id || o.installed_path);
+                      if (confirm(`Are you sure you want to uninstall ${ids.length} orphaned libraries?`)) {
+                        try {
+                          await removeAddons(ids);
+                          toast.success(`Successfully removed ${ids.length} orphaned libraries.`);
+                        } catch (e: any) {
+                          toast.error('Failed to remove orphans: ' + e);
+                        }
+                      }
+                    }}
+                    className="flex items-center gap-2 px-6 py-2.5 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors"
+                  >
+                    Clean Up Orphans
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

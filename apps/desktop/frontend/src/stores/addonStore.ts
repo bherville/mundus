@@ -31,11 +31,12 @@ export interface MatchScore {
 
 export interface UnmanagedMatchTask {
   folderName: string;
-  title: string;
-  author: string;
-  version: string;
-  description: string;
+  title?: string;
+  author?: string;
+  version?: string;
+  description?: string;
   matches: MatchScore[];
+  isMissingDependency?: boolean;
 }
 
 interface AddonState {
@@ -51,8 +52,10 @@ interface AddonState {
   isWizardOpen: boolean;
   isAnalyzingUnmanaged: boolean;
   activeAddonDetails: domain.Addon | domain.AddonMetadata | null;
+  searchQuery: string;
 
   // Actions
+  setSearchQuery: (query: string) => void;
   setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => void;
   resolveSingleConflict: (addon: domain.Addon) => void;
   queueAnalyzeUnmanaged: () => Promise<void>;
@@ -67,6 +70,7 @@ interface AddonState {
   autoLinkUnmanaged: () => Promise<number>;
   relinkAllAddons: () => Promise<void>;
   exportAddons: (format: string) => Promise<string>;
+  exportWizardTasks: (format: string) => Promise<string>;
   importAddons: () => Promise<number>;
   removeAddon: (id: string, removeVars?: boolean) => Promise<void>;
   removeAddons: (ids: string[], removeVars?: boolean) => Promise<void>;
@@ -74,6 +78,7 @@ interface AddonState {
   openLocalFolder: (folderName: string) => Promise<void>;
   openBrowserURL: (url: string) => void;
   searchDependency: (depName: string) => Promise<manager.DependencyResolution>;
+  queueResolveDependencies: (deps: string[]) => Promise<void>;
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   setAddonEnabled: (folderName: string, enabled: boolean) => Promise<void>;
@@ -93,6 +98,9 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   isWizardOpen: false,
   isAnalyzingUnmanaged: false,
   activeAddonDetails: null,
+  searchQuery: '',
+
+  setSearchQuery: (query: string) => set({ searchQuery: query }),
 
   setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => set({ activeAddonDetails: addon }),
 
@@ -104,6 +112,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       await QueueAnalyzeUnmanaged();
     } catch (err: any) {
       set({ error: err.message || String(err), isAnalyzingUnmanaged: false });
+    }
+  },
+
+  queueResolveDependencies: async (deps: string[]) => {
+    set({ error: null });
+    try {
+      // Use any to bypass TS error since wails bindings aren't regenerated
+      await (window as any).go.main.App.QueueResolveDependencies(deps);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
     }
   },
 
@@ -237,6 +255,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   exportAddons: async (format: string) => {
     try {
       return await ExportAddons(format);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      return "";
+    }
+  },
+
+  exportWizardTasks: async (format: string) => {
+    try {
+      const { unmanagedTasks } = get();
+      return await (window as any).go.main.App.ExportWizardTasks(unmanagedTasks, format);
     } catch (err: any) {
       set({ error: err.message || String(err) });
       return "";

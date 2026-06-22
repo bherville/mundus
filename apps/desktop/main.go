@@ -113,6 +113,9 @@ func main() {
 				OnStartup: func(ctx context.Context) {
 					app.startup(ctx)
 				},
+				OnBeforeClose: func(ctx context.Context) (prevent bool) {
+					return app.beforeClose(ctx)
+				},
 				OnShutdown: func(ctx context.Context) {
 					app.shutdown(ctx)
 				},

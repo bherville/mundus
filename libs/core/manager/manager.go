@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/profile"
@@ -142,6 +143,27 @@ func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	}
 
 	return addons, nil
+}
+
+// GetDependents returns a list of installed addons that depend on the specified library name.
+func (m *AddonManager) GetDependents(libraryName string) ([]domain.Addon, error) {
+	installed, err := m.ListInstalled()
+	if err != nil {
+		return nil, err
+	}
+
+	var dependents []domain.Addon
+	searchName := strings.ToLower(libraryName)
+	for _, addon := range installed {
+		for _, dep := range addon.Metadata.Dependencies {
+			if strings.Contains(strings.ToLower(dep), searchName) {
+				dependents = append(dependents, addon)
+				break
+			}
+		}
+	}
+
+	return dependents, nil
 }
 
 // SetAddonEnabled updates the enabled state of an addon in AddOnSettings.txt.
