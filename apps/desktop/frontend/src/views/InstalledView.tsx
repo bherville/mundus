@@ -65,13 +65,13 @@ export function InstalledView() {
           return a.metadata?.dependencies && a.metadata.dependencies.length > 0;
         } else if (isLibMatch) {
           const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
-          const node = dependencyGraph?.nodes[folderName];
+          const node = dependencyGraph?.nodes?.[folderName];
           return node && node.dependent_dirs && node.dependent_dirs.length > 0;
         } else if (dependsMatch) {
           const targetDep = dependsMatch[1].trim();
           if (!a.metadata?.dependencies || a.metadata.dependencies.length === 0) return false;
           if (targetDep === '*' || targetDep === 'any' || targetDep === '') return true;
-          return a.metadata.dependencies.some((dep: string) => dep.toLowerCase().includes(targetDep));
+          return a.metadata.dependencies.some((dep: string) => dep && dep.toLowerCase().includes(targetDep));
         } else {
           const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
           return (a.metadata?.name?.toLowerCase().includes(q) || folderName.toLowerCase().includes(q));
@@ -97,7 +97,7 @@ export function InstalledView() {
           if (updates.some(u => u.id === addon.metadata?.id)) return true;
           if (addon.status === 'Conflict' || addon.status === 'Unmanaged') return true;
           if (addon.metadata?.dependencies && addon.metadata.dependencies.length > 0) {
-            return addon.metadata.dependencies.some((dep: string) => !installedNamesAndFolders.has(dep.toLowerCase()));
+            return addon.metadata.dependencies.some((dep: string) => dep && !installedNamesAndFolders.has(dep.toLowerCase()));
           }
           return false;
         };
@@ -180,7 +180,7 @@ export function InstalledView() {
     installed.forEach(addon => {
       if (addon.metadata?.dependencies) {
         addon.metadata.dependencies.forEach((dep: string) => {
-          if (!installedNamesAndFolders.has(dep.toLowerCase())) {
+          if (dep && !installedNamesAndFolders.has(dep.toLowerCase())) {
             missing.add(dep);
           }
         });

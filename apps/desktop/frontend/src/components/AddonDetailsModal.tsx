@@ -206,7 +206,7 @@ export function AddonDetailsModal() {
 
   let missingDeps: string[] = [];
   if (addon.dependencies && addon.dependencies.length > 0) {
-    missingDeps = addon.dependencies.filter(dep => !installedNamesAndFolders.has(dep.toLowerCase()));
+    missingDeps = addon.dependencies.filter(dep => dep && !installedNamesAndFolders.has(dep.toLowerCase()));
   }
 
   // Dependents (from graph)
