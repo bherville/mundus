@@ -496,12 +496,13 @@ type MatchScore struct {
 }
 
 type UnmanagedMatchTask struct {
-	FolderName  string       `json:"folderName"`
-	Title       string       `json:"title"`
-	Author      string       `json:"author"`
-	Version     string       `json:"version"`
-	Description string       `json:"description"`
-	Matches     []MatchScore `json:"matches"`
+	FolderName          string       `json:"folderName"`
+	Title               string       `json:"title"`
+	Author              string       `json:"author"`
+	Version             string       `json:"version"`
+	Description         string       `json:"description"`
+	Matches             []MatchScore `json:"matches"`
+	IsMissingDependency bool         `json:"isMissingDependency,omitempty"`
 }
 
 // AnalyzeUnmanaged processes unmanaged addons concurrently and returns matches without linking.

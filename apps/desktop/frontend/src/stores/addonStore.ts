@@ -31,11 +31,12 @@ export interface MatchScore {
 
 export interface UnmanagedMatchTask {
   folderName: string;
-  title: string;
-  author: string;
-  version: string;
-  description: string;
+  title?: string;
+  author?: string;
+  version?: string;
+  description?: string;
   matches: MatchScore[];
+  isMissingDependency?: boolean;
 }
 
 interface AddonState {

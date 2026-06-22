@@ -872,6 +872,7 @@ func (a *App) QueueAnalyzeUnmanaged() {
 func (a *App) QueueResolveDependencies(deps []string) {
 	a.queuem.Add(queue.TypeResolveDependencies, "Resolving Dependencies", func(ctx context.Context, setName func(string), progress func(string)) error {
 		var resolvedCount, errorCount int
+		var tasks []manager.UnmanagedMatchTask
 
 		for i, dep := range deps {
 			select {
@@ -884,6 +885,11 @@ func (a *App) QueueResolveDependencies(deps []string) {
 			res, err := a.SearchDependency(dep)
 			if err != nil || res == nil || len(res.Results) == 0 {
 				errorCount++
+				tasks = append(tasks, manager.UnmanagedMatchTask{
+					FolderName:          dep,
+					Title:               dep,
+					IsMissingDependency: true,
+				})
 				continue
 			}
 
@@ -898,7 +904,24 @@ func (a *App) QueueResolveDependencies(deps []string) {
 			} else {
 				// Multiple matches, no clear best match
 				errorCount++
+				var topMatches []manager.MatchScore
+				for _, r := range res.Results {
+					topMatches = append(topMatches, manager.MatchScore{
+						Addon: r,
+						Ratio: 0.8, // arbitrary confidence for UI
+					})
+				}
+				tasks = append(tasks, manager.UnmanagedMatchTask{
+					FolderName:          dep,
+					Title:               dep,
+					Matches:             topMatches,
+					IsMissingDependency: true,
+				})
 			}
+		}
+
+		if len(tasks) > 0 {
+			runtime.EventsEmit(a.ctx, "analyze-unmanaged-complete", tasks)
 		}
 
 		progress(fmt.Sprintf("Finished. Queued %d downloads (%d unresolved).", resolvedCount, errorCount))
