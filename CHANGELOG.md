@@ -1,3 +1,9 @@
+## 0.21.0 (2026-06-22)
+
+* Merge branch '28-enhance-logging' into 'main' ([b919d81](https://gitlab.com/bherville/mundus/commit/b919d81)), closes [#28](https://gitlab.com/bherville/mundus/issues/28)
+* feat: implement comprehensive logging across core packages ([bedb6b7](https://gitlab.com/bherville/mundus/commit/bedb6b7))
+* feat: migrate configuration to Viper, unify storage to AppData, and add auto-migration ([28a1943](https://gitlab.com/bherville/mundus/commit/28a1943))
+
 ## 0.20.0 (2026-06-22)
 
 * Merge branch '22-addon-dependency-tracking' into 'main' ([e1af883](https://gitlab.com/bherville/mundus/commit/e1af883))
