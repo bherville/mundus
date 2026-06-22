@@ -84,12 +84,26 @@ build-frontend:
   script:
     - pnpm nx run desktop-frontend:build
 
+determine-version:
+  stage: version
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - export NEXT_VERSION=$(npx semantic-release --dry-run | grep -oP 'The next release version is \K[0-9]+\.[0-9]+\.[0-9]+' || echo "")
+    - if [ -z "$NEXT_VERSION" ]; then NEXT_VERSION=$(node -p "require('./package.json').version"); fi
+    - echo "APP_VERSION=$NEXT_VERSION" > version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+
 build-linux:
   stage: build
   extends: .setup_linux
   resource_group: mundus-building
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - bash tools/build-linux.sh
   artifacts:
@@ -111,6 +125,7 @@ build-windows:
   resource_group: mundus-building
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - bash tools/build-windows.sh
   artifacts:
@@ -122,6 +137,8 @@ build-windows:
       - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
       - apps/desktop/build/bin/MundusSetup.exe
       - apps/desktop/build/bin/MundusSetup.exe.sha256
+      - apps/desktop/wails.json
+      - apps/cli/versioninfo.json
     expire_in: 1 week
 
 release:
