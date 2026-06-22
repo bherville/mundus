@@ -6,16 +6,17 @@ import (
 	"context"
 	"embed"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
 	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/logger"
+	wailslogger "github.com/wailsapp/wails/v2/pkg/logger"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
+
+	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
 //go:embed all:frontend/dist
@@ -23,21 +24,10 @@ var frontend embed.FS
 
 var (
 	logEnabled bool
-	logPath    string = filepath.Join(os.Getenv("APPDATA"), "Mundus", "mundus-crash.log")
+	logPath    string = filepath.Join(os.Getenv("APPDATA"), "Mundus", "mundus.log")
 	logFormat  string
+	logLevel   string
 )
-
-type slogAdapter struct {
-	logger *slog.Logger
-}
-
-func (s *slogAdapter) Print(message string)   { s.logger.Info(message) }
-func (s *slogAdapter) Trace(message string)   { s.logger.Debug(message) }
-func (s *slogAdapter) Debug(message string)   { s.logger.Debug(message) }
-func (s *slogAdapter) Info(message string)    { s.logger.Info(message) }
-func (s *slogAdapter) Warning(message string) { s.logger.Warn(message) }
-func (s *slogAdapter) Error(message string)   { s.logger.Error(message) }
-func (s *slogAdapter) Fatal(message string)   { s.logger.Error(message); os.Exit(1) }
 
 func main() {
 	cobra.MousetrapHelpText = ""
@@ -71,27 +61,15 @@ func main() {
 		Use:   "desktop",
 		Short: "Mundus Addon Manager",
 		Run: func(cmd *cobra.Command, args []string) {
-			var wailsLogger logger.Logger
+			var wailsLogger wailslogger.Logger
+
+			// Initialize global logger
+			if err := logger.InitLogger(logEnabled, logPath, logFormat, logLevel); err != nil {
+				fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
+			}
+
 			if logEnabled {
-				var handler slog.Handler
-				var writer = os.Stdout
-
-				if logPath != "" {
-					file, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0666)
-					if err != nil {
-						fmt.Fprintf(os.Stderr, "failed to open log file: %v\n", err)
-						os.Exit(1)
-					}
-					writer = file
-				}
-
-				if logFormat == "text" {
-					handler = slog.NewTextHandler(writer, &slog.HandlerOptions{Level: slog.LevelDebug})
-				} else {
-					handler = slog.NewJSONHandler(writer, &slog.HandlerOptions{Level: slog.LevelDebug})
-				}
-
-				wailsLogger = &slogAdapter{logger: slog.New(handler)}
+				wailsLogger = logger.Wails()
 			}
 
 			app := NewApp()
@@ -130,9 +108,10 @@ func main() {
 		},
 	}
 
-	rootCmd.Flags().BoolVar(&logEnabled, "log", false, "Enable logging")
+	rootCmd.Flags().BoolVar(&logEnabled, "log", true, "Enable logging")
 	rootCmd.Flags().StringVar(&logPath, "log-path", logPath, "Path to the log file")
 	rootCmd.Flags().StringVar(&logFormat, "log-format", "json", "Format of the logs: 'json' or 'text'")
+	rootCmd.Flags().StringVar(&logLevel, "log-level", "info", "Log level (debug, info, warn, error)")
 
 	if err := rootCmd.Execute(); err != nil {
 		if logPath != "" {

@@ -21,6 +21,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
+	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/provider/composite"
@@ -48,6 +49,7 @@ func NewApp() *App {
 // startup is called when the app starts.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	logger.Info("Starting application. Wails context initialized.")
 
 	// Initialize local storage
 	localStorage, err := store.NewLocalStore()
@@ -70,6 +72,7 @@ func (a *App) startup(ctx context.Context) {
 	}
 
 	// Initialize provider and manager
+	logger.Info("Initializing providers and addon manager...")
 	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
 	a.addonm = manager.New(provider, a.storer)
 	
@@ -111,6 +114,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 
 // shutdown is called when the app shuts down.
 func (a *App) shutdown(ctx context.Context) {
+	logger.Info("Application shutting down...")
 }
 
 // === Wails-Exposed Methods ===
@@ -239,6 +243,7 @@ func (a *App) GetBackups() ([]backup.BackupMeta, error) {
 
 // CreateBackup creates a new backup of the SavedVariables directory.
 func (a *App) CreateBackup(name string) error {
+	logger.Infof("Creating backup with name: %s", name)
 	return a.backupm.CreateBackup(name)
 }
 
@@ -311,6 +316,7 @@ func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
 
 // InstallAddon downloads and installs an addon by ID.
 func (a *App) InstallAddon(id string) error {
+	logger.Infof("Installing addon with ID: %s", id)
 	_, err := a.addonm.Install(id)
 	return err
 }
@@ -478,11 +484,13 @@ func (a *App) ImportMinionConfig() error {
 
 // SearchDependency searches for a dependency and returns potential matches and the best fuzzy match ID.
 func (a *App) SearchDependency(depName string) (*manager.DependencyResolution, error) {
+	logger.Infof("Searching for dependency: %s", depName)
 	return a.addonm.SearchDependency(depName)
 }
 
 // AutoLinkUnmanaged runs a synchronous auto-link. (Deprecated: use QueueAutoLink)
 func (a *App) AutoLinkUnmanaged() (int, error) {
+	logger.Info("Starting auto-link for unmanaged addons")
 	cfg, _ := a.storer.GetConfig()
 	concurrency := cfg.QueueConcurrentAutoLinks
 	if concurrency <= 0 {
@@ -671,6 +679,7 @@ func (a *App) ImportAddons() (int, error) {
 
 // ResolveConflict manually links an addon after user selected the correct match.
 func (a *App) ResolveConflict(folderName string, matchedID string) error {
+	logger.Infof("Resolving conflict for folder '%s' with ID '%s'", folderName, matchedID)
 	err := a.LinkUnmanagedAddon(folderName, matchedID)
 	if err == nil {
 		runtime.EventsEmit(a.ctx, "update-check-finished") // triggers a frontend refresh
@@ -689,7 +698,7 @@ func (a *App) RelinkAllAddons() error {
 		metaPath := filepath.Join(addon.InstalledPath, "mundus.json")
 		err := os.Remove(metaPath)
 		if err != nil && !os.IsNotExist(err) {
-			fmt.Printf("Error removing %s: %v\n", metaPath, err)
+			logger.Errorf("Error removing %s: %v", metaPath, err)
 		}
 	}
 
@@ -698,6 +707,7 @@ func (a *App) RelinkAllAddons() error {
 
 // RemoveAddon uninstalls an addon by ID.
 func (a *App) RemoveAddon(id string, removeSavedVars bool) error {
+	logger.Infof("Removing addon with ID: %s (removeSavedVars: %v)", id, removeSavedVars)
 	return a.addonm.Remove(id, removeSavedVars)
 }
 
@@ -750,6 +760,7 @@ func (a *App) OpenLocalFolder(folderName string) error {
 // QueueUpdateCheck adds a task to the queue to check all addons for updates sequentially.
 // It emits "update-found" events to the frontend when an update is discovered.
 func (a *App) QueueUpdateCheck(force bool) error {
+	logger.Infof("Queueing update check (force: %v)", force)
 	if force {
 		a.addonm.ClearCache()
 	}
@@ -836,6 +847,8 @@ func (a *App) QueueUpdateCheck(force bool) error {
 		}
 
 		wg.Wait()
+
+		logger.Infof("Finished update check. Found %d updates.", updatesFound)
 
 		// Update timestamp in config
 		if cfg, err := a.storer.GetConfig(); err == nil {

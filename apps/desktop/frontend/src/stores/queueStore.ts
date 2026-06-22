@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { EventsOn, EventsOff } from '../../wailsjs/runtime/runtime';
+import { EventsOn, EventsOff, LogError } from '../../wailsjs/runtime/runtime';
+import { CancelTask } from '../../wailsjs/go/main/App';
 
 export interface QueueTask {
   id: string;
@@ -32,11 +33,9 @@ export const useQueueStore = create<QueueState>((set) => ({
 
   cancelTask: async (id: string) => {
     try {
-      if ((window as any).go?.main?.App?.CancelTask) {
-        await (window as any).go.main.App.CancelTask(id);
-      }
+      await CancelTask(id);
     } catch (e) {
-      console.error("Failed to cancel task:", e);
+      LogError(`Failed to cancel task: ${e}`);
     }
   }
 }));

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+
+	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
 // TaskStatus represents the current state of a task in the queue.
@@ -68,6 +70,7 @@ type Manager struct {
 
 // NewManager creates and starts a new Task Queue Manager.
 func NewManager() *Manager {
+	logger.Info("Initializing Queue Manager")
 	m := &Manager{
 		tasks:        make([]*Task, 0),
 		taskChan:     make(chan *Task, 100),
@@ -86,6 +89,7 @@ func (m *Manager) SetDownloadConcurrency(max int) {
 		max = 1
 	}
 	if max != m.maxDownloads {
+		logger.Infof("Updated queue download concurrency to %d", max)
 		m.maxDownloads = max
 		// Recreate the semaphore to respect the new limit
 		// Note: we don't drain the old one, we just replace it.
@@ -96,6 +100,7 @@ func (m *Manager) SetDownloadConcurrency(max int) {
 
 // Start begins the background worker to process tasks sequentially.
 func (m *Manager) Start(ctx context.Context) {
+	logger.Info("Starting Queue background worker")
 	m.ctx = ctx
 	go m.worker()
 }
@@ -161,6 +166,7 @@ func (m *Manager) worker() {
 			taskCtx, cancel := context.WithCancel(m.ctx)
 			task.cancel = cancel
 			m.appendLog(task, "Task started execution")
+			logger.Debugf("Queue picked up task: [%s] %s", task.ID, task.Name)
 			
 			// We need to capture the current semaphore
 			sem := m.downloadSem
@@ -188,15 +194,18 @@ func (m *Manager) worker() {
 				if t.Status == StatusCancelled {
 					t.Progress = "Cancelled"
 					m.appendLog(t, "Task was cancelled by user")
+					logger.Infof("Task [%s] was cancelled", t.ID)
 				} else if err != nil {
 					t.Status = StatusFailed
 					t.Error = err.Error()
 					t.Progress = "Failed"
 					m.appendLog(t, "Task failed: "+err.Error())
+					logger.Errorf("Task [%s] failed: %v", t.ID, err)
 				} else {
 					t.Status = StatusCompleted
 					t.Progress = "Done"
 					m.appendLog(t, "Task completed successfully")
+					logger.Infof("Task [%s] completed successfully", t.ID)
 				}
 				m.mu.Unlock()
 				

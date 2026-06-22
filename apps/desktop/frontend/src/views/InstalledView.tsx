@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { LogInfo, LogError } from '../../wailsjs/runtime/runtime';
 import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
@@ -225,9 +226,9 @@ export function InstalledView() {
       if (savePath) {
         toast.success(`Exported addons successfully!`);
       }
-    } catch (err: any) {
-      toast.error("Export failed: " + err.message);
-      console.error("Export failed:", err);
+    } catch (err) {
+      LogError(`Export failed: ${err}`);
+      toast.error(`Export failed: ${err}`);
     }
   };
 
@@ -236,11 +237,11 @@ export function InstalledView() {
       const count = await importAddons();
       if (count > 0) {
         toast.success(`Successfully queued ${count} addons for import.`);
-        console.log(`Successfully queued ${count} addons for import.`);
+        LogInfo(`Successfully queued ${count} addons for import.`);
       }
-    } catch (err: any) {
-      toast.error("Import failed: " + err.message);
-      console.error("Import failed:", err);
+    } catch (err) {
+      LogError(`Import failed: ${err}`);
+      toast.error(`Import failed: ${err}`);
     }
   };
 

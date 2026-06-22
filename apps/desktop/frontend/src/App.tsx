@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Toaster, toast } from 'react-hot-toast';
+import { LogError } from '../wailsjs/runtime/runtime';
 import { Layout } from './components/Layout';
 import { InstalledView } from './views/InstalledView';
 import { DownloadsView } from './views/DownloadsView';
@@ -104,7 +105,7 @@ export default function App() {
 
     // Also queue check for app updates
     if ((window as any).go?.main?.App?.QueueAppUpdateCheck) {
-      (window as any).go.main.App.QueueAppUpdateCheck().catch((err: any) => console.error("Failed to queue app update check:", err));
+      (window as any).go.main.App.QueueAppUpdateCheck().catch((err: any) => LogError(`Failed to queue app update check: ${err}`));
     }
   };
 
