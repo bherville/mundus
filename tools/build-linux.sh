@@ -6,7 +6,11 @@ export GOFLAGS="-buildvcs=false"
 echo "Building Linux AMD64 binaries..."
 
 # Extract version from package.json for consistent versioning
-VERSION=$(node -p "require('./package.json').version")
+if [ -n "$APP_VERSION" ]; then
+  VERSION="$APP_VERSION"
+else
+  VERSION=$(node -p "require('./package.json').version")
+fi
 echo "Building version: $VERSION"
 
 # Sync version and B2 credentials into wails.json info block

@@ -29,9 +29,6 @@ module.exports = {
     ['@semantic-release/npm', {
       npmPublish: false
     }],
-    ['@semantic-release/exec', {
-      prepareCmd: 'bash tools/build-linux.sh && bash tools/build-windows.sh'
-    }],
     ['@semantic-release/git', {
       assets: [
         'CHANGELOG.md', 
