@@ -51,8 +51,10 @@ interface AddonState {
   isWizardOpen: boolean;
   isAnalyzingUnmanaged: boolean;
   activeAddonDetails: domain.Addon | domain.AddonMetadata | null;
+  searchQuery: string;
 
   // Actions
+  setSearchQuery: (query: string) => void;
   setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => void;
   resolveSingleConflict: (addon: domain.Addon) => void;
   queueAnalyzeUnmanaged: () => Promise<void>;
@@ -93,6 +95,9 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   isWizardOpen: false,
   isAnalyzingUnmanaged: false,
   activeAddonDetails: null,
+  searchQuery: '',
+
+  setSearchQuery: (query: string) => set({ searchQuery: query }),
 
   setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => set({ activeAddonDetails: addon }),
 

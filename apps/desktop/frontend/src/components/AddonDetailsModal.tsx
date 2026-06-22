@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy } from 'lucide-react';
+import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy, Search } from 'lucide-react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { useAddonStore } from '../stores/addonStore';
 import { domain } from '../../wailsjs/go/models';
@@ -69,7 +69,8 @@ export function AddonDetailsModal() {
     openLocalFolder,
     openBrowserURL,
     dependencyGraph,
-    resolveSingleConflict
+    resolveSingleConflict,
+    setSearchQuery
   } = useAddonStore();
 
   const [isVisible, setIsVisible] = useState(false);
@@ -514,11 +515,19 @@ export function AddonDetailsModal() {
                               </span>
                               {isMissing && <span className="text-xs text-red-500">Missing</span>}
                             </div>
-                            {isMissing && (
-                              <div className="shrink-0">
-                                <DependencyResolver depName={dep} />
-                              </div>
-                            )}
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                onClick={() => {
+                                  setSearchQuery(`depends:${dep}`);
+                                  handleClose();
+                                }}
+                                className="text-eso-stone hover:text-eso-gold transition-colors"
+                                title={`Search for addons depending on ${dep}`}
+                              >
+                                <Search className="w-4 h-4" />
+                              </button>
+                              {isMissing && <DependencyResolver depName={dep} />}
+                            </div>
                           </li>
                         );
                       })}

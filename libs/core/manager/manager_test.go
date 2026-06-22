@@ -68,3 +68,25 @@ func TestManagerInstall(t *testing.T) {
 		t.Errorf("Expected 1 addon installed, got %d", store.installedCount)
 	}
 }
+
+func TestManagerGetDependents(t *testing.T) {
+	provider := &MockProvider{}
+	store := &MockStore{
+		installed: []domain.Addon{
+			{Metadata: domain.AddonMetadata{ID: "1", Name: "Addon A", Dependencies: []string{"LibAddonMenu-2.0"}}},
+			{Metadata: domain.AddonMetadata{ID: "2", Name: "Addon B", Dependencies: []string{"LibCustomMenu", "LibAddonMenu-2.0"}}},
+			{Metadata: domain.AddonMetadata{ID: "3", Name: "Addon C", Dependencies: []string{"LibGPS"}}},
+		},
+	}
+
+	mgr := manager.New(provider, store)
+	
+	deps, err := mgr.GetDependents("libaddonmenu-2.0")
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if len(deps) != 2 {
+		t.Errorf("Expected 2 dependents, got %d", len(deps))
+	}
+}

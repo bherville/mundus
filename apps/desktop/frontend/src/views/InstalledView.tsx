@@ -3,16 +3,16 @@ import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { LinkingWizardModal } from '../components/LinkingWizardModal';
-import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2, Activity } from 'lucide-react';
+import { AutocompleteSearch } from '../components/AutocompleteSearch';
+import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2, Activity, Info } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
 import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
-  const [searchQuery, setSearchQuery] = React.useState('');
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
   const [sortOption, setSortOption] = React.useState('needs-attention');
@@ -56,9 +56,21 @@ export function InstalledView() {
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
+      const dependsMatch = q.match(/^(?:depends|dep):(.+)$/);
+      const hasDepsMatch = q.match(/^(?:has:deps|has:dependencies)$/);
+
       result = result.filter(a => {
-        const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
-        return (a.metadata?.name?.toLowerCase().includes(q) || folderName.toLowerCase().includes(q));
+        if (hasDepsMatch) {
+          return a.metadata?.dependencies && a.metadata.dependencies.length > 0;
+        } else if (dependsMatch) {
+          const targetDep = dependsMatch[1].trim();
+          if (!a.metadata?.dependencies || a.metadata.dependencies.length === 0) return false;
+          if (targetDep === '*' || targetDep === 'any') return true;
+          return a.metadata.dependencies.some((dep: string) => dep.toLowerCase().includes(targetDep));
+        } else {
+          const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+          return (a.metadata?.name?.toLowerCase().includes(q) || folderName.toLowerCase().includes(q));
+        }
       });
     }
 
@@ -299,21 +311,11 @@ export function InstalledView() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
-        <div className="relative flex-1">
-          <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone" />
-          <input
-            type="text"
-            placeholder="Search addons by name or folder..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-10 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors placeholder:text-eso-stone"
-          />
-          {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone hover:text-eso-light">
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        <AutocompleteSearch 
+          searchQuery={searchQuery} 
+          setSearchQuery={setSearchQuery} 
+          installed={installed} 
+        />
         
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-[140px] flex-1">
