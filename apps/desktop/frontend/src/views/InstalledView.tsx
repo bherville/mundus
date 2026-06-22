@@ -11,7 +11,7 @@ import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, queueResolveDependencies } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, dependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, queueResolveDependencies } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
@@ -58,10 +58,15 @@ export function InstalledView() {
       const q = searchQuery.toLowerCase();
       const dependsMatch = q.match(/^(?:depends|dep):(.*)$/);
       const hasDepsMatch = q.match(/^(?:has:deps|has:dependencies)$/);
+      const isLibMatch = q.match(/^(?:is:lib|is:library|is:dependency)$/);
 
       result = result.filter(a => {
         if (hasDepsMatch) {
           return a.metadata?.dependencies && a.metadata.dependencies.length > 0;
+        } else if (isLibMatch) {
+          const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+          const node = dependencyGraph?.nodes[folderName];
+          return node && node.dependent_dirs && node.dependent_dirs.length > 0;
         } else if (dependsMatch) {
           const targetDep = dependsMatch[1].trim();
           if (!a.metadata?.dependencies || a.metadata.dependencies.length === 0) return false;
@@ -139,7 +144,7 @@ export function InstalledView() {
     });
 
     return result;
-  }, [installed, searchQuery, categoryFilter, authorFilter, sortOption, updates, installedNamesAndFolders]);
+  }, [installed, searchQuery, categoryFilter, authorFilter, sortOption, updates, installedNamesAndFolders, dependencyGraph]);
 
   const hasActiveFilters = searchQuery !== '' || categoryFilter !== '' || authorFilter !== '' || sortOption !== 'needs-attention';
   

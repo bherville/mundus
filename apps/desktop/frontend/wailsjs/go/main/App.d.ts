@@ -76,6 +76,8 @@ export function QueueAutoLink():Promise<void>;
 
 export function QueueDownload(arg1:string):Promise<void>;
 
+export function QueueResolveDependencies(arg1:Array<string>):Promise<void>;
+
 export function QueueUpdateCheck(arg1:boolean):Promise<void>;
 
 export function ReinstallAddon(arg1:string,arg2:boolean):Promise<void>;

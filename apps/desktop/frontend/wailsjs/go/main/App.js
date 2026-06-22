@@ -138,6 +138,10 @@ export function QueueDownload(arg1) {
   return window['go']['main']['App']['QueueDownload'](arg1);
 }
 
+export function QueueResolveDependencies(arg1) {
+  return window['go']['main']['App']['QueueResolveDependencies'](arg1);
+}
+
 export function QueueUpdateCheck(arg1) {
   return window['go']['main']['App']['QueueUpdateCheck'](arg1);
 }
