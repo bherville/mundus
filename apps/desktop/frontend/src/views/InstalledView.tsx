@@ -4,7 +4,6 @@ import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { LinkingWizardModal } from '../components/LinkingWizardModal';
 import { AutocompleteSearch } from '../components/AutocompleteSearch';
-import { ErrorBoundary } from '../components/ErrorBoundary';
 import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2, Activity, Info } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
@@ -246,7 +245,7 @@ export function InstalledView() {
   };
 
   return (
-    <ErrorBoundary>
+    <>
       <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
         <div className="flex-1 min-w-0 w-full flex items-center gap-4">
@@ -498,6 +497,6 @@ export function InstalledView() {
       )}
       <LinkingWizardModal />
       </div>
-    </ErrorBoundary>
+    </>
   );
 }
