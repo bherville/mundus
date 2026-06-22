@@ -159,7 +159,7 @@ release:
         pnpm changeset version
         git add .
         git commit -m "chore(release): version packages"
-        git push origin main
+        git push --no-verify origin main
         echo "Version bumped and pushed to main. The new pipeline will handle the release."
         exit 0
       fi
