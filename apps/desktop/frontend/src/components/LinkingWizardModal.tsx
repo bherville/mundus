@@ -148,9 +148,18 @@ export const LinkingWizardModal: React.FC = () => {
     setIsLinking(true);
     try {
       if (currentTask.isMissingDependency) {
-        const idMatch = url.match(/id=(\d+)/);
-        if (idMatch && idMatch[1]) {
-          await useAddonStore.getState().installAddon(idMatch[1]);
+        let extractedId = null;
+        if (/^\d+$/.test(url)) {
+          extractedId = url;
+        } else {
+          const infoMatch = url.match(/info(\d+)/);
+          const idMatch = url.match(/id=(\d+)/);
+          if (infoMatch) extractedId = infoMatch[1];
+          else if (idMatch) extractedId = idMatch[1];
+        }
+
+        if (extractedId) {
+          await useAddonStore.getState().installAddon(extractedId);
           toast.success(`Installed ${currentTask.title} manually`);
         } else {
           throw new Error("Could not find addon ID in the URL. Please ensure it is a valid ESOUI addon URL.");

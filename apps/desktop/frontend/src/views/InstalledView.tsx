@@ -56,7 +56,7 @@ export function InstalledView() {
     let result = [...installed];
 
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       const dependsMatch = q.match(/^(?:depends|dep):(.*)$/);
       const hasDepsMatch = q.match(/^(?:has:deps|has:dependencies)$/);
       const isLibMatch = q.match(/^(?:is:lib|is:library|is:dependency)$/);

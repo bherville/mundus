@@ -1,5 +1,12 @@
 echo "Running pre-push checks..."
 
+# Check if a changeset is present
+echo "Checking for changesets..."
+pnpm exec changeset status --since=origin/main || {
+  echo "Error: Missing changeset! Please run 'pnpm changeset' to document your changes."
+  exit 1
+}
+
 # Run tests
 pnpm test || exit 1
 

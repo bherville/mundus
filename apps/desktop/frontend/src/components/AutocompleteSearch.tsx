@@ -29,6 +29,7 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed }: A
       { id: 'syn-has-deps', type: 'syntax', value: 'has:deps', label: 'has:deps', description: 'Addons with any dependencies' },
       { id: 'syn-depends-any', type: 'syntax', value: 'depends:any', label: 'depends:any', description: 'Addons with any dependencies' },
       { id: 'syn-depends', type: 'syntax', value: 'depends:', label: 'depends:', description: 'Search by specific dependency' },
+      { id: 'syn-is-lib', type: 'syntax', value: 'is:lib', label: 'is:lib', description: 'Show only library/dependency addons' },
     ];
 
     syntaxes.forEach(s => {
@@ -113,6 +114,7 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed }: A
                   <li><code className="text-eso-stone">depends:&lt;library&gt;</code> (e.g. depends:LibAddonMenu-2.0)</li>
                   <li><code className="text-eso-stone">has:deps</code> or <code className="text-eso-stone">has:dependencies</code></li>
                   <li><code className="text-eso-stone">depends:*</code> or <code className="text-eso-stone">depends:any</code></li>
+                  <li><code className="text-eso-stone">is:lib</code> or <code className="text-eso-stone">is:dependency</code></li>
                 </ul>
               </Popover.Panel>
             </Popover>
