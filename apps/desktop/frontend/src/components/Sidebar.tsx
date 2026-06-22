@@ -82,7 +82,7 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
             }`}
         >
           <Info className="w-5 h-5" />
-          <span className="font-medium">About Mundus</span>
+          <span className="font-medium">About</span>
         </button>
       </div>
     </aside>
