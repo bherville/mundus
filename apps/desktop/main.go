@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 	"github.com/wailsapp/wails/v2"
 	wailslogger "github.com/wailsapp/wails/v2/pkg/logger"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -17,6 +18,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"gitlab.com/bherville/mundus/libs/core/logger"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 //go:embed all:frontend/dist
@@ -24,10 +26,18 @@ var frontend embed.FS
 
 var (
 	logEnabled bool
-	logPath    string = filepath.Join(os.Getenv("APPDATA"), "Mundus", "mundus.log")
+	logPath    string
 	logFormat  string
 	logLevel   string
 )
+
+func init() {
+	if configDir, err := os.UserConfigDir(); err == nil {
+		logPath = filepath.Join(configDir, "Mundus", "mundus.log")
+	} else {
+		logPath = filepath.Join(os.TempDir(), "mundus.log")
+	}
+}
 
 func main() {
 	cobra.MousetrapHelpText = ""
@@ -61,10 +71,25 @@ func main() {
 		Use:   "desktop",
 		Short: "Mundus Addon Manager",
 		Run: func(cmd *cobra.Command, args []string) {
+			if err := store.InitViper(); err != nil {
+				fmt.Fprintf(os.Stderr, "Failed to initialize configuration: %v\n", err)
+			}
+
 			var wailsLogger wailslogger.Logger
 
-			// Initialize global logger
-			if err := logger.InitLogger(logEnabled, logPath, logFormat, logLevel); err != nil {
+			// Bind Cobra flags to Viper
+			viper.BindPFlag("log", cmd.Flags().Lookup("log"))
+			viper.BindPFlag("log-path", cmd.Flags().Lookup("log-path"))
+			viper.BindPFlag("log-format", cmd.Flags().Lookup("log-format"))
+			viper.BindPFlag("log-level", cmd.Flags().Lookup("log-level"))
+
+			// Initialize global logger using Viper
+			if err := logger.InitLogger(
+				viper.GetBool("log"),
+				viper.GetString("log-path"),
+				viper.GetString("log-format"),
+				viper.GetString("log-level"),
+			); err != nil {
 				fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
 			}
 
@@ -85,7 +110,7 @@ func main() {
 					Assets: frontend,
 				},
 				Windows: &windows.Options{
-					WebviewUserDataPath: filepath.Join(os.Getenv("APPDATA"), "Mundus"),
+					WebviewUserDataPath: filepath.Dir(logPath),
 				},
 				Logger: wailsLogger,
 				OnStartup: func(ctx context.Context) {

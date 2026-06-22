@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 	"gitlab.com/bherville/mundus/libs/core/logger"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 var rootCmd = &cobra.Command{
@@ -43,8 +44,9 @@ func init() {
 }
 
 func initConfig() {
-	viper.SetEnvPrefix("MUNDUS")
-	viper.AutomaticEnv() // read in environment variables that match
+	if err := store.InitViper(); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize configuration: %v\n", err)
+	}
 	
 	logEnabled := viper.GetBool("log")
 	logPath := viper.GetString("log-path")
