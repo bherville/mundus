@@ -57,6 +57,18 @@ func (a *App) startup(ctx context.Context) {
 	}
 	a.storer = localStorage
 
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		if cfg.WindowWidth > 0 && cfg.WindowHeight > 0 {
+			runtime.WindowSetSize(ctx, cfg.WindowWidth, cfg.WindowHeight)
+		}
+		if cfg.WindowPosX != 0 || cfg.WindowPosY != 0 {
+			runtime.WindowSetPosition(ctx, cfg.WindowPosX, cfg.WindowPosY)
+		}
+		if cfg.WindowMaximized {
+			runtime.WindowMaximise(ctx)
+		}
+	}
+
 	// Initialize provider and manager
 	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
 	a.addonm = manager.New(provider, a.storer)
@@ -81,6 +93,19 @@ func (a *App) startup(ctx context.Context) {
 
 // shutdown is called when the app shuts down.
 func (a *App) shutdown(ctx context.Context) {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			width, height := runtime.WindowGetSize(ctx)
+			x, y := runtime.WindowGetPosition(ctx)
+			maximized := runtime.WindowIsMaximised(ctx)
+			cfg.WindowWidth = width
+			cfg.WindowHeight = height
+			cfg.WindowPosX = x
+			cfg.WindowPosY = y
+			cfg.WindowMaximized = maximized
+			a.storer.SaveConfig(cfg)
+		}
+	}
 }
 
 // === Wails-Exposed Methods ===
@@ -503,6 +528,64 @@ func (a *App) ExportAddons(format string) (string, error) {
 	data, err := exporter.Export(addons)
 	if err != nil {
 		return "", fmt.Errorf("failed to export addons: %w", err)
+	}
+
+	err = os.WriteFile(savePath, data, 0644)
+	if err != nil {
+		return "", fmt.Errorf("failed to write export file: %w", err)
+	}
+
+	return savePath, nil
+}
+
+// ExportWizardTasks exports a list of UnmanagedMatchTask objects to a user-selected file.
+func (a *App) ExportWizardTasks(tasks []manager.UnmanagedMatchTask, format string) (string, error) {
+	var addons []domain.Addon
+	for _, t := range tasks {
+		status := "Unmanaged"
+		if t.IsMissingDependency {
+			status = "MissingDependency"
+		}
+		addons = append(addons, domain.Addon{
+			Metadata: domain.AddonMetadata{
+				Name:        t.Title,
+				Author:      t.Author,
+				Version:     t.Version,
+				Description: t.Description,
+			},
+			Status:        domain.AddonStatus(status),
+			InstalledPath: t.FolderName,
+		})
+	}
+
+	exporter, err := export.GetExporter(format)
+	if err != nil {
+		return "", err
+	}
+
+	opts := runtime.SaveDialogOptions{
+		Title:           "Export Wizard List",
+		DefaultFilename: fmt.Sprintf("mundus-wizard-list.%s", format),
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: exporter.DisplayName(),
+				Pattern:     exporter.Extension(),
+			},
+		},
+	}
+
+	savePath, err := runtime.SaveFileDialog(a.ctx, opts)
+	if err != nil {
+		return "", fmt.Errorf("failed to open save dialog: %w", err)
+	}
+
+	if savePath == "" {
+		return "", nil // User cancelled
+	}
+
+	data, err := exporter.Export(addons)
+	if err != nil {
+		return "", fmt.Errorf("failed to export tasks: %w", err)
 	}
 
 	err = os.WriteFile(savePath, data, 0644)

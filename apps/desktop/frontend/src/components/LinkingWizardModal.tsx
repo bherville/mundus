@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useAddonStore } from '../stores/addonStore';
 import { useQueueStore } from '../stores/queueStore';
-import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check, Loader2 } from 'lucide-react';
+import { X, CheckCircle, Search, AlertTriangle, ExternalLink, Link2, ChevronRight, Check, Loader2, Download } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { esoui } from '../../wailsjs/go/models';
 import { AddonUrlInput } from './AddonUrlInput';
@@ -46,6 +46,17 @@ export const LinkingWizardModal: React.FC = () => {
       setSelectedMatch(null);
       setCompletedTasks(new Set());
     }, 200);
+  };
+
+  const handleExport = async (format: string) => {
+    try {
+      const savePath = await useAddonStore.getState().exportWizardTasks(format);
+      if (savePath) {
+        toast.success(`Exported list successfully!`);
+      }
+    } catch (err: any) {
+      toast.error("Export failed: " + err.message);
+    }
   };
 
   if (!isWizardOpen) return null;
@@ -196,12 +207,31 @@ export const LinkingWizardModal: React.FC = () => {
               Step {currentStep} of {totalSteps}
             </p>
           </div>
-          <button 
-            onClick={handleClose}
-            className="p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => handleExport('json')}
+              title="Export as JSON"
+              className="flex items-center p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
+            >
+              <Download className="w-4 h-4" />
+              <span className="text-xs font-bold ml-1">JSON</span>
+            </button>
+            <button
+              onClick={() => handleExport('csv')}
+              title="Export as CSV"
+              className="flex items-center p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
+            >
+              <Download className="w-4 h-4" />
+              <span className="text-xs font-bold ml-1">CSV</span>
+            </button>
+            <div className="w-px h-6 bg-eso-charcoal-light mx-2" />
+            <button 
+              onClick={handleClose}
+              className="p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {/* Content */}

@@ -43,6 +43,11 @@ type Config struct {
 	QueueConcurrentUpdateChecks int               `json:"queue_concurrent_update_checks"`
 	QueueConcurrentAutoLinks    int               `json:"queue_concurrent_auto_links"`
 	QueueUpdateCheckDelayMs     int               `json:"queue_update_check_delay_ms"`
+	WindowWidth                 int               `json:"window_width,omitempty"`
+	WindowHeight                int               `json:"window_height,omitempty"`
+	WindowPosX                  int               `json:"window_pos_x,omitempty"`
+	WindowPosY                  int               `json:"window_pos_y,omitempty"`
+	WindowMaximized             bool              `json:"window_maximized,omitempty"`
 }
 
 // GetConfig retrieves the application configuration.

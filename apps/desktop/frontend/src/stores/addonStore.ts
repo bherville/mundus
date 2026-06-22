@@ -70,6 +70,7 @@ interface AddonState {
   autoLinkUnmanaged: () => Promise<number>;
   relinkAllAddons: () => Promise<void>;
   exportAddons: (format: string) => Promise<string>;
+  exportWizardTasks: (format: string) => Promise<string>;
   importAddons: () => Promise<number>;
   removeAddon: (id: string, removeVars?: boolean) => Promise<void>;
   removeAddons: (ids: string[], removeVars?: boolean) => Promise<void>;
@@ -254,6 +255,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   exportAddons: async (format: string) => {
     try {
       return await ExportAddons(format);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      return "";
+    }
+  },
+
+  exportWizardTasks: async (format: string) => {
+    try {
+      const { unmanagedTasks } = get();
+      return await (window as any).go.main.App.ExportWizardTasks(unmanagedTasks, format);
     } catch (err: any) {
       set({ error: err.message || String(err) });
       return "";
