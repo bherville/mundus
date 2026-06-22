@@ -56,7 +56,7 @@ export function InstalledView() {
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const dependsMatch = q.match(/^(?:depends|dep):(.+)$/);
+      const dependsMatch = q.match(/^(?:depends|dep):(.*)$/);
       const hasDepsMatch = q.match(/^(?:has:deps|has:dependencies)$/);
 
       result = result.filter(a => {
@@ -65,7 +65,7 @@ export function InstalledView() {
         } else if (dependsMatch) {
           const targetDep = dependsMatch[1].trim();
           if (!a.metadata?.dependencies || a.metadata.dependencies.length === 0) return false;
-          if (targetDep === '*' || targetDep === 'any') return true;
+          if (targetDep === '*' || targetDep === 'any' || targetDep === '') return true;
           return a.metadata.dependencies.some((dep: string) => dep.toLowerCase().includes(targetDep));
         } else {
           const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
