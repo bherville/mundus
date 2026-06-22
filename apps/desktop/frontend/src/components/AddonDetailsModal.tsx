@@ -81,6 +81,7 @@ export function AddonDetailsModal() {
   const [isChangeLogExpanded, setIsChangeLogExpanded] = useState(true);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(true);
+  const [isRequiredByExpanded, setIsRequiredByExpanded] = useState(false);
 
   useEffect(() => {
     if (activeAddonDetails) {
@@ -538,16 +539,27 @@ export function AddonDetailsModal() {
 
               {requiredBy.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-semibold text-eso-light mb-3">Required By</h3>
-                  <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light overflow-hidden">
-                    <ul className="divide-y divide-eso-charcoal-light">
-                      {requiredBy.map(req => (
-                        <li key={req} className="p-3 text-eso-light truncate">
-                          {req}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <button
+                    onClick={() => setIsRequiredByExpanded(!isRequiredByExpanded)}
+                    className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors mb-3"
+                  >
+                    <span>Required By</span>
+                    {isRequiredByExpanded
+                      ? <ChevronDown className="w-4 h-4 text-eso-stone" />
+                      : <ChevronRight className="w-4 h-4 text-eso-stone" />
+                    }
+                  </button>
+                  {isRequiredByExpanded && (
+                    <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light overflow-hidden">
+                      <ul className="divide-y divide-eso-charcoal-light">
+                        {requiredBy.map(req => (
+                          <li key={req} className="p-3 text-eso-light truncate">
+                            {req}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
             </section>
