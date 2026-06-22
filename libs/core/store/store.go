@@ -153,54 +153,83 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 
 		addonPath := filepath.Join(s.addonPath, entry.Name())
 		metaPath := filepath.Join(addonPath, "mundus.json")
+		
+		var metadata domain.AddonMetadata
+		isManaged := false
+
 		data, err := os.ReadFile(metaPath)
 		if err == nil {
-			var metadata domain.AddonMetadata
 			if err := json.Unmarshal(data, &metadata); err == nil {
-				// We no longer override metadata.Version with manifest.Version here.
-				// For managed addons, mundus.json stores the canonical ESOUI version
-				// from the time of installation, which correctly aligns with the remote
-				// version for update detection (unlike the manifest version which may vary).
+				isManaged = true
+			}
+		}
 
+		manifestPath := FindManifestPath(addonPath, entry.Name())
+		if manifestPath == "" {
+			if isManaged {
 				status := domain.StatusInstalled
 				if metadata.HasConflict {
 					status = domain.StatusConflict
 				}
-
 				addons = append(addons, domain.Addon{
 					Metadata:      metadata,
 					Status:        status,
 					InstalledPath: addonPath,
 				})
-				continue
+			}
+			continue
+		}
+
+		manifest, err := ParseManifest(manifestPath)
+		if err != nil {
+			if isManaged {
+				status := domain.StatusInstalled
+				if metadata.HasConflict {
+					status = domain.StatusConflict
+				}
+				addons = append(addons, domain.Addon{
+					Metadata:      metadata,
+					Status:        status,
+					InstalledPath: addonPath,
+				})
+			}
+			continue
+		}
+
+		// Parse DependsOn
+		var deps []string
+		if manifest.DependsOn != "" {
+			for _, dep := range strings.Fields(manifest.DependsOn) {
+				// Remove version bounds like >=31
+				cleanDep := strings.Split(dep, ">=")[0]
+				cleanDep = strings.Split(cleanDep, "<=")[0]
+				cleanDep = strings.Split(cleanDep, "==")[0]
+				if cleanDep != "" {
+					deps = append(deps, cleanDep)
+				}
 			}
 		}
 
-		// Fallback: unmanaged addon (no mundus.json)
-		manifestPath := FindManifestPath(addonPath, entry.Name())
-		if manifestPath == "" {
-			continue
-		}
-		if manifest, err := ParseManifest(manifestPath); err == nil {
+		if isManaged {
+			// ESOUI API doesn't provide dependencies, so we always populate them from the manifest
+			metadata.Dependencies = deps
+
+			status := domain.StatusInstalled
+			if metadata.HasConflict {
+				status = domain.StatusConflict
+			}
+
+			addons = append(addons, domain.Addon{
+				Metadata:      metadata,
+				Status:        status,
+				InstalledPath: addonPath,
+			})
+		} else {
 			title := manifest.Title
 			if title == "" {
 				title = entry.Name()
 			}
 			
-			// Parse DependsOn
-			var deps []string
-			if manifest.DependsOn != "" {
-				for _, dep := range strings.Fields(manifest.DependsOn) {
-					// Remove version bounds like >=31
-					cleanDep := strings.Split(dep, ">=")[0]
-					cleanDep = strings.Split(cleanDep, "<=")[0]
-					cleanDep = strings.Split(cleanDep, "==")[0]
-					if cleanDep != "" {
-						deps = append(deps, cleanDep)
-					}
-				}
-			}
-
 			addons = append(addons, domain.Addon{
 				Metadata: domain.AddonMetadata{
 					ID:           "", // Empty ID means Unmanaged
