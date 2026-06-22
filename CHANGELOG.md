@@ -1,3 +1,26 @@
+## <small>0.19.1 (2026-06-22)</small>
+
+* Merge branch '20-version-fix' into 'main' ([ddb5506](https://gitlab.com/bherville/mundus/commit/ddb5506)), closes [#20](https://gitlab.com/bherville/mundus/issues/20)
+* style: remove inline changelog rendering in about screen ([eb42229](https://gitlab.com/bherville/mundus/commit/eb42229))
+* chore: remove debug prompts blocking execution termination ([08f0490](https://gitlab.com/bherville/mundus/commit/08f0490))
+* chore: rename About Mundus to About in Sidebar ([a1ac248](https://gitlab.com/bherville/mundus/commit/a1ac248))
+* chore: update wails frontend bindings for load metrics ([5de864e](https://gitlab.com/bherville/mundus/commit/5de864e))
+* fix: build artifacts using correctly bumped version during release ([b2d22c5](https://gitlab.com/bherville/mundus/commit/b2d22c5))
+
+## 0.19.0 (2026-06-22)
+
+* Merge branch '19-addon-load-time-analysis' into 'main' ([f12aea5](https://gitlab.com/bherville/mundus/commit/f12aea5))
+* Merge branch 'main' into 19-addon-load-time-analysis ([a54b462](https://gitlab.com/bherville/mundus/commit/a54b462))
+* style: improve PerformanceView responsiveness and explain Impact Score ([d529d70](https://gitlab.com/bherville/mundus/commit/d529d70))
+* chore: clean up old PerformanceAnalysisModal.tsx and update version manifests ([870a97d](https://gitlab.com/bherville/mundus/commit/870a97d))
+* chore: remove InstallMundusProfiler from wails bindings ([3296e5a](https://gitlab.com/bherville/mundus/commit/3296e5a))
+* feat: implement addon load time analysis and companion profiler ([31e6ed3](https://gitlab.com/bherville/mundus/commit/31e6ed3))
+* feat: internal mundus addon provider for managed profiler ([d3cbe25](https://gitlab.com/bherville/mundus/commit/d3cbe25))
+* feat: move Impact Analysis to dedicated view tab ([de3b064](https://gitlab.com/bherville/mundus/commit/de3b064))
+* fix: change profiler version to 0.0.1 ([81f665d](https://gitlab.com/bherville/mundus/commit/81f665d))
+* fix: correctly handle 0ms load times and N/A states in UI ([d886cf0](https://gitlab.com/bherville/mundus/commit/d886cf0))
+* fix: use composite provider in app startup and throw error in installAddon ([15c62e8](https://gitlab.com/bherville/mundus/commit/15c62e8))
+
 ## <small>0.18.1 (2026-06-21)</small>
 
 * Merge branch '17-change-log' into 'main' ([cf6cfab](https://gitlab.com/bherville/mundus/commit/cf6cfab))

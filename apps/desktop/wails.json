@@ -7,9 +7,12 @@
   "info": {
     "companyName": "Bherville",
     "productName": "Mundus Addon Manager",
-    "productVersion": "0.18.1",
+    "productVersion": "0.19.1",
     "copyright": "© 2026 Bherville",
-    "comments": "Mundus Addon Manager for ESO"
+    "comments": "Mundus Addon Manager for ESO",
+    "b2ReadKeyId": "004b2f2337309ad0000000002",
+    "b2ReadAppKey": "K004R3+DdkacGJ9A+Ek1DJRHp3QhJ10",
+    "b2BucketName": "mundus-releases"
   },
   "build": {
     "nsis": {

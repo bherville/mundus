@@ -109,7 +109,6 @@ export function AboutView() {
                   <Download className="w-5 h-5" />
                   <span className="font-bold">Version {updateInfo.version} Available</span>
                 </div>
-                <p className="text-sm text-eso-stone line-clamp-2">{updateInfo.release_notes || 'A new version of Mundus is available.'}</p>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setIsChangelogOpen(true)}

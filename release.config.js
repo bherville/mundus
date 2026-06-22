@@ -29,8 +29,17 @@ module.exports = {
     ['@semantic-release/npm', {
       npmPublish: false
     }],
+    ['@semantic-release/exec', {
+      prepareCmd: 'bash tools/build-linux.sh && bash tools/build-windows.sh'
+    }],
     ['@semantic-release/git', {
-      assets: ['CHANGELOG.md', 'package.json', 'pnpm-lock.yaml'],
+      assets: [
+        'CHANGELOG.md', 
+        'package.json', 
+        'pnpm-lock.yaml',
+        'apps/desktop/wails.json',
+        'apps/cli/versioninfo.json'
+      ],
       message: 'chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}'
     }],
     './tools/semantic-release-b2-upload.js',
