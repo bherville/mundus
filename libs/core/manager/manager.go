@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/provider"
@@ -44,6 +45,7 @@ func (m *AddonManager) emit(eventName string, data interface{}) {
 
 // Install downloads and installs an addon by ID.
 func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
+	logger.Infof("Installing addon %s", id)
 	// Fetch addon metadata from provider
 	metadata, err := m.provider.GetAddon(id)
 	if err != nil {
@@ -61,6 +63,8 @@ func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
 	if err := m.storer.Install(metadata, archiveBytes); err != nil {
 		return nil, fmt.Errorf("failed to install addon: %w", err)
 	}
+	
+	logger.Infof("Successfully installed addon %s", id)
 
 	if addons, err := m.storer.ListInstalled(); err == nil {
 		for _, a := range addons {
@@ -76,6 +80,7 @@ func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
 
 // Remove uninstalls an addon by ID and optionally removes SavedVariables.
 func (m *AddonManager) Remove(id string, removeSavedVars bool) error {
+	logger.Infof("Uninstalling addon %s (removeSavedVars: %v)", id, removeSavedVars)
 	if removeSavedVars {
 		cfg, err := m.storer.GetConfig()
 		if err == nil {
@@ -189,6 +194,7 @@ func (m *AddonManager) SetAddonEnabled(folderName string, enabled bool) error {
 
 // GetDependencyGraph returns a dependency tree containing node relationships and orphaned libraries.
 func (m *AddonManager) GetDependencyGraph() (domain.DependencyGraph, error) {
+	logger.Info("Rebuilding dependency graph")
 	installed, err := m.storer.ListInstalled()
 	if err != nil {
 		return domain.DependencyGraph{}, err

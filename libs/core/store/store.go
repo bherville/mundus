@@ -52,13 +52,12 @@ type LocalStore struct {
 // NewLocalStore creates a new LocalStore instance.
 // It initializes directories under the user's home directory.
 func NewLocalStore() (*LocalStore, error) {
-	// Use a standard app data location (expandable to ~/.config/mundus on Linux, etc.)
-	homeDir, err := os.UserHomeDir()
+	configDir, err := os.UserConfigDir()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("could not find user config directory: %w", err)
 	}
 
-	basePath := filepath.Join(homeDir, ".mundus")
+	basePath := filepath.Join(configDir, "Mundus")
 	configPath := filepath.Join(basePath, "config.json")
 
 	// Create base directory if it doesn't exist
@@ -117,6 +116,16 @@ func (s *LocalStore) SetActiveContext(name string) error {
 	}
 
 	ctx, ok := cfg.Contexts[name]
+	if !ok {
+		// Fallback for case-insensitivity since Viper lowercases map keys
+		for k, v := range cfg.Contexts {
+			if strings.EqualFold(k, name) {
+				ctx = v
+				ok = true
+				break
+			}
+		}
+	}
 	if !ok {
 		return fmt.Errorf("context not found: %s", name)
 	}

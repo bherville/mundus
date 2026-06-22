@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -82,6 +83,7 @@ func (m *Manager) ListProfiles() ([]Profile, error) {
 }
 
 func (m *Manager) SaveProfile(name string) error {
+	logger.Infof("Saving new profile: %s", name)
 	targetFile, err := m.getTargetFile()
 	if err != nil {
 		return err
@@ -102,6 +104,7 @@ func (m *Manager) SaveProfile(name string) error {
 	if err := copyFile(targetFile, destPath); err != nil {
 		return fmt.Errorf("failed to copy settings file: %w", err)
 	}
+	logger.Debugf("Copied settings file to %s", destPath)
 
 	profiles, err := m.ListProfiles()
 	if err != nil {
@@ -118,6 +121,7 @@ func (m *Manager) SaveProfile(name string) error {
 }
 
 func (m *Manager) ApplyProfile(id string) error {
+	logger.Infof("Applying profile ID: %s", id)
 	profilesDir, err := m.getProfilesDir()
 	if err != nil {
 		return err
@@ -136,6 +140,8 @@ func (m *Manager) ApplyProfile(id string) error {
 	if err := copyFile(sourcePath, targetFile); err != nil {
 		return fmt.Errorf("failed to apply profile: %w", err)
 	}
+
+	logger.Debugf("Successfully applied profile %s to %s", id, targetFile)
 
 	return nil
 }

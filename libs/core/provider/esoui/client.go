@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
 var (
@@ -45,9 +47,11 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 
 	// Cache for 1 hour
 	if globalFileList != nil && time.Since(lastFetch) < time.Hour {
+		logger.Debugf("Returning global filelist from memory cache (cached %v ago)", time.Since(lastFetch).Round(time.Second))
 		return globalFileList, nil
 	}
 
+	logger.Infof("Fetching global addon filelist from ESOUI API...")
 	req, err := http.NewRequest(http.MethodGet, "https://api.mmoui.com/v3/game/ESO/filelist.json", nil)
 	if err != nil {
 		return nil, err
@@ -74,6 +78,8 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 		return nil, err
 	}
 
+	logger.Debugf("Fetched global filelist with %d entries", len(list))
+
 	globalFileList = list
 	lastFetch = time.Now()
 
@@ -82,6 +88,7 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 
 // GetDetails gets full metadata for a single addon by ID.
 func (c *Client) GetDetails(id string) (*APIAddon, error) {
+	logger.Debugf("Fetching details for addon ID %s from ESOUI API", id)
 	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("https://api.mmoui.com/v3/game/ESO/filedetails/%s.json", id), nil)
 	if err != nil {
 		return nil, err
@@ -130,6 +137,8 @@ func (c *Client) Download(id string) ([]byte, error) {
 		return nil, fmt.Errorf("no download URL found for addon %s", id)
 	}
 
+	logger.Infof("Downloading addon ID %s from ESOUI CDN: %s", id, details.UIDownload)
+
 	dlReq, err := http.NewRequest(http.MethodGet, details.UIDownload, nil)
 	if err != nil {
 		return nil, err
@@ -146,7 +155,11 @@ func (c *Client) Download(id string) ([]byte, error) {
 		return nil, fmt.Errorf("CDN download failed with status: %d", dlResp.StatusCode)
 	}
 
-	return io.ReadAll(dlResp.Body)
+	data, err := io.ReadAll(dlResp.Body)
+	if err == nil {
+		logger.Debugf("Successfully downloaded %d bytes for addon %s", len(data), id)
+	}
+	return data, err
 }
 
 // Search queries the cached filelist and returns a list of potential matches.

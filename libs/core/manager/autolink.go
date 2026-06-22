@@ -12,6 +12,7 @@ import (
 	"sync"
 	"unicode"
 
+	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
 	"gitlab.com/bherville/mundus/libs/core/store"
@@ -114,6 +115,7 @@ func cleanAndGenerateQueries(title string, version string) []string {
 
 // LinkUnmanagedAddon links an unmanaged addon to an ESOUI ID.
 func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
+	logger.Debugf("Linking unmanaged addon '%s' to ESOUI ID: %s", folderName, id)
 	if id == "" {
 		return fmt.Errorf("invalid ESOUI URL or ID")
 	}
@@ -181,6 +183,7 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 
 // LinkUnmanagedWithConflict links an unmanaged folder marking it as conflicted.
 func (m *AddonManager) LinkUnmanagedWithConflict(folderName string, title string, matches []esoui.APIAddon) error {
+	logger.Debugf("Linking unmanaged folder '%s' with conflict (found %d matches)", folderName, len(matches))
 	cfg, err := m.storer.GetConfig()
 	if err != nil {
 		return err
@@ -294,6 +297,7 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 			mu.Unlock()
 
 			queries := cleanAndGenerateQueries(title, addon.Metadata.Version)
+			logger.Debugf("Auto-link evaluating %s (queries: %v)", title, queries)
 
 			splitFolder := ""
 			if folderName != "" && !strings.Contains(folderName, " ") {

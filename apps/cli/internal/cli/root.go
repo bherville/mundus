@@ -2,9 +2,12 @@ package cli
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
+	"gitlab.com/bherville/mundus/libs/core/logger"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 var rootCmd = &cobra.Command{
@@ -25,16 +28,43 @@ func init() {
 	rootCmd.PersistentFlags().BoolP("verbose", "v", false, "Enable verbose output")
 	rootCmd.PersistentFlags().StringP("context", "c", "", "Override the active context for this command")
 	
+	rootCmd.PersistentFlags().Bool("log", false, "Enable logging to file or standard out")
+	rootCmd.PersistentFlags().String("log-path", "", "Path to the log file")
+	rootCmd.PersistentFlags().String("log-format", "text", "Format of the logs: 'json' or 'text'")
+	rootCmd.PersistentFlags().String("log-level", "info", "Log level (debug, info, warn, error)")
+
 	viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
 	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
 	viper.BindPFlag("context", rootCmd.PersistentFlags().Lookup("context"))
+	
+	viper.BindPFlag("log", rootCmd.PersistentFlags().Lookup("log"))
+	viper.BindPFlag("log-path", rootCmd.PersistentFlags().Lookup("log-path"))
+	viper.BindPFlag("log-format", rootCmd.PersistentFlags().Lookup("log-format"))
+	viper.BindPFlag("log-level", rootCmd.PersistentFlags().Lookup("log-level"))
 }
 
 func initConfig() {
-	viper.SetEnvPrefix("MUNDUS")
-	viper.AutomaticEnv() // read in environment variables that match
+	if err := store.InitViper(); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize configuration: %v\n", err)
+	}
 	
+	logEnabled := viper.GetBool("log")
+	logPath := viper.GetString("log-path")
+	logFormat := viper.GetString("log-format")
+	logLevel := viper.GetString("log-level")
+
 	if viper.GetBool("verbose") {
-		fmt.Println("Verbose mode enabled")
+		logLevel = "debug"
+		if !viper.IsSet("log") {
+			logEnabled = true
+		}
+	}
+
+	if err := logger.InitLogger(logEnabled, logPath, logFormat, logLevel); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
+	}
+
+	if viper.GetBool("verbose") {
+		logger.Debug("Verbose mode enabled")
 	}
 }

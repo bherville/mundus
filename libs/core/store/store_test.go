@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/spf13/viper"
 )
 
 func TestParseManifest(t *testing.T) {
@@ -58,6 +60,10 @@ func TestConfigSaveLoad(t *testing.T) {
 		configPath: configPath,
 	}
 
+	viper.Reset()
+	viper.SetConfigFile(configPath)
+	viper.SetDefault("active_backend", "esoui")
+
 	// Should return default if missing
 	cfg, err := store.GetConfig()
 	if err != nil {
@@ -95,9 +101,13 @@ func TestContextManagement(t *testing.T) {
 	}
 	defer os.RemoveAll(tmpDir)
 
+	configPath := filepath.Join(tmpDir, "config.json")
 	store := &LocalStore{
-		configPath: filepath.Join(tmpDir, "config.json"),
+		configPath: configPath,
 	}
+
+	viper.Reset()
+	viper.SetConfigFile(configPath)
 
 	cfg, _ := store.GetConfig()
 	if cfg.Contexts == nil {

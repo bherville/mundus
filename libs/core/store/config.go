@@ -3,6 +3,8 @@ package store
 import (
 	"encoding/json"
 	"os"
+
+	"github.com/spf13/viper"
 )
 
 // Config holds the application configuration.
@@ -15,47 +17,47 @@ type S3Config struct {
 }
 
 type Context struct {
-	Name               string `json:"name"`
-	AddonPath          string `json:"addon_path"`
-	SavedVariablesPath string `json:"saved_variables_path"`
+	Name               string `json:"name" mapstructure:"name"`
+	AddonPath          string `json:"addon_path" mapstructure:"addon_path"`
+	SavedVariablesPath string `json:"saved_variables_path" mapstructure:"saved_variables_path"`
 }
 
 type Config struct {
-	AddonPath          string            `json:"addon_path"` // Deprecated: use Contexts
-	SavedVariablesPath string            `json:"saved_variables_path"` // Deprecated: use Contexts
-	Contexts           map[string]Context `json:"contexts"`
-	DefaultContext     string            `json:"default_context"`
-	BackupPath         string            `json:"backup_path"`
-	CloudProvider      string            `json:"cloud_provider"` // "local", "gdrive", "s3"
-	CloudBackupPrefix  string            `json:"cloud_backup_prefix"`
-	S3Config           S3Config          `json:"s3_config"`
-	GDriveToken        string            `json:"gdrive_token"`
-	ActiveBackend      string            `json:"active_backend"`
-	APIKeys            map[string]string `json:"api_keys"`
-	Version            string            `json:"version"`
-	SetupComplete      bool              `json:"setup_complete"` // True if setup wizard is done
-	IgnoredAppVersion  string            `json:"ignored_app_version"`
-	UpdateCheckPrompted bool              `json:"update_check_prompted"`
-	AutoCheckUpdates            bool              `json:"auto_check_updates"`
-	LastUpdateCheck             string            `json:"last_update_check"`
-	Theme                       string            `json:"theme"`
-	QueueConcurrentDownloads    int               `json:"queue_concurrent_downloads"`
-	QueueConcurrentUpdateChecks int               `json:"queue_concurrent_update_checks"`
-	QueueConcurrentAutoLinks    int               `json:"queue_concurrent_auto_links"`
-	QueueUpdateCheckDelayMs     int               `json:"queue_update_check_delay_ms"`
-	WindowWidth                 int               `json:"window_width,omitempty"`
-	WindowHeight                int               `json:"window_height,omitempty"`
-	WindowPosX                  int               `json:"window_pos_x,omitempty"`
-	WindowPosY                  int               `json:"window_pos_y,omitempty"`
-	WindowMaximized             bool              `json:"window_maximized,omitempty"`
+	AddonPath                   string             `json:"addon_path" mapstructure:"addon_path"` // Deprecated: use Contexts
+	SavedVariablesPath          string             `json:"saved_variables_path" mapstructure:"saved_variables_path"` // Deprecated: use Contexts
+	Contexts                    map[string]Context `json:"contexts" mapstructure:"contexts"`
+	DefaultContext              string             `json:"default_context" mapstructure:"default_context"`
+	BackupPath                  string             `json:"backup_path" mapstructure:"backup_path"`
+	CloudProvider               string             `json:"cloud_provider" mapstructure:"cloud_provider"` // "local", "gdrive", "s3"
+	CloudBackupPrefix           string             `json:"cloud_backup_prefix" mapstructure:"cloud_backup_prefix"`
+	S3Config                    S3Config           `json:"s3_config" mapstructure:"s3_config"`
+	GDriveToken                 string             `json:"gdrive_token" mapstructure:"gdrive_token"`
+	ActiveBackend               string             `json:"active_backend" mapstructure:"active_backend"`
+	APIKeys                     map[string]string  `json:"api_keys" mapstructure:"api_keys"`
+	Version                     string             `json:"version" mapstructure:"version"`
+	SetupComplete               bool               `json:"setup_complete" mapstructure:"setup_complete"` // True if setup wizard is done
+	IgnoredAppVersion           string             `json:"ignored_app_version" mapstructure:"ignored_app_version"`
+	UpdateCheckPrompted         bool               `json:"update_check_prompted" mapstructure:"update_check_prompted"`
+	AutoCheckUpdates            bool               `json:"auto_check_updates" mapstructure:"auto_check_updates"`
+	LastUpdateCheck             string             `json:"last_update_check" mapstructure:"last_update_check"`
+	Theme                       string             `json:"theme" mapstructure:"theme"`
+	QueueConcurrentDownloads    int                `json:"queue_concurrent_downloads" mapstructure:"queue_concurrent_downloads"`
+	QueueConcurrentUpdateChecks int                `json:"queue_concurrent_update_checks" mapstructure:"queue_concurrent_update_checks"`
+	QueueConcurrentAutoLinks    int                `json:"queue_concurrent_auto_links" mapstructure:"queue_concurrent_auto_links"`
+	QueueUpdateCheckDelayMs     int                `json:"queue_update_check_delay_ms" mapstructure:"queue_update_check_delay_ms"`
+	WindowWidth                 int                `json:"window_width,omitempty" mapstructure:"window_width"`
+	WindowHeight                int                `json:"window_height,omitempty" mapstructure:"window_height"`
+	WindowPosX                  int                `json:"window_pos_x,omitempty" mapstructure:"window_pos_x"`
+	WindowPosY                  int                `json:"window_pos_y,omitempty" mapstructure:"window_pos_y"`
+	WindowMaximized             bool               `json:"window_maximized,omitempty" mapstructure:"window_maximized"`
 }
 
-// GetConfig retrieves the application configuration.
+// GetConfig retrieves the application configuration using Viper.
 func (s *LocalStore) GetConfig() (Config, error) {
-	data, err := os.ReadFile(s.configPath)
-	if err != nil {
-		if os.IsNotExist(err) {
-			// Return default config if missing
+	viper.SetConfigFile(s.configPath)
+	if err := viper.ReadInConfig(); err != nil {
+		if _, ok := err.(viper.ConfigFileNotFoundError); ok || os.IsNotExist(err) {
+			// fallback to return default struct if file missing, viper defaults handle the rest
 			return Config{
 				ActiveBackend: "esoui",
 				APIKeys:       make(map[string]string),
@@ -64,11 +66,12 @@ func (s *LocalStore) GetConfig() (Config, error) {
 				Theme:         "system",
 			}, nil
 		}
-		return Config{}, err
 	}
 
 	var config Config
-	if err := json.Unmarshal(data, &config); err != nil {
+	
+	// Viper reads from the config file and applies env/flag overrides
+	if err := viper.Unmarshal(&config); err != nil {
 		return Config{}, err
 	}
 
@@ -77,6 +80,16 @@ func (s *LocalStore) GetConfig() (Config, error) {
 	}
 	if config.Contexts == nil {
 		config.Contexts = make(map[string]Context)
+	} else {
+		// Restore the original casing of the map keys using ctx.Name,
+		// because Viper forcibly lowercases all map keys during Unmarshal.
+		fixedContexts := make(map[string]Context)
+		for _, ctx := range config.Contexts {
+			if ctx.Name != "" {
+				fixedContexts[ctx.Name] = ctx
+			}
+		}
+		config.Contexts = fixedContexts
 	}
 
 	// Migrate old AddonPath to a Default context if contexts are empty
@@ -129,5 +142,10 @@ func (s *LocalStore) SaveConfig(cfg Config) error {
 		return err
 	}
 
-	return os.WriteFile(s.configPath, data, 0644)
+	// Write directly to file so it's clean, then tell Viper to re-read it
+	err = os.WriteFile(s.configPath, data, 0644)
+	if err == nil {
+		_ = viper.ReadInConfig() // refresh viper state
+	}
+	return err
 }

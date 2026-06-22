@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -149,6 +150,8 @@ func (m *Manager) CreateBackup(name string) error {
 		name += ".zip"
 	}
 
+	logger.Infof("Starting creation of backup: %s", name)
+
 	// Buffer the zip in memory (SavedVariables is usually small enough, ~10-50MB)
 	// If it gets too large, we could write to a temp file first, then use storage.Write.
 	var buf bytes.Buffer
@@ -188,6 +191,7 @@ func (m *Manager) CreateBackup(name string) error {
 		}
 
 		if !info.IsDir() {
+			logger.Debugf("Adding file to backup: %s", relPath)
 			file, err := os.Open(path)
 			if err != nil {
 				return err
@@ -209,6 +213,8 @@ func (m *Manager) CreateBackup(name string) error {
 	if err := zipWriter.Close(); err != nil {
 		return fmt.Errorf("failed to finalize zip: %w", err)
 	}
+
+	logger.Infof("Successfully generated backup archive, writing to storage...")
 
 	storage, err := m.getStorage()
 	if err != nil {
@@ -239,6 +245,7 @@ func (m *Manager) ListBackups() ([]BackupMeta, error) {
 
 // RestoreBackup restores a backup, overwriting current SavedVariables.
 func (m *Manager) RestoreBackup(filename string) error {
+	logger.Infof("Starting restore of backup: %s", filename)
 	storage, err := m.getStorage()
 	if err != nil {
 		return err
@@ -307,6 +314,8 @@ func (m *Manager) RestoreBackup(filename string) error {
 			return err
 		}
 
+		logger.Debugf("Restoring file: %s", file.Name)
+
 		outFile, err := os.OpenFile(fpath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, file.Mode())
 		if err != nil {
 			return err
@@ -327,6 +336,7 @@ func (m *Manager) RestoreBackup(filename string) error {
 		}
 	}
 
+	logger.Infof("Successfully restored backup: %s", filename)
 	return nil
 }
 

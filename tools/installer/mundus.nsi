@@ -89,14 +89,7 @@ FunctionEnd
 Section "Core Setup (Required)" SecCore
   SectionIn RO
 
-  ; Create Documents directory
-  CreateDirectory "$DOCUMENTS\Mundus"
-
-  ; Copy base_config.json without overwriting
-  SetOverwrite off
-  SetOutPath "$DOCUMENTS\Mundus"
-  File "/oname=config.json" "base_config.json"
-  SetOverwrite on
+  ; Core Setup Complete
 
   ; Set output path to the installation directory
   SetOutPath "$INSTDIR"
