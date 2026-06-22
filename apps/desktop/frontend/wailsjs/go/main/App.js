@@ -50,6 +50,10 @@ export function ExportAddons(arg1) {
   return window['go']['main']['App']['ExportAddons'](arg1);
 }
 
+export function ExportWizardTasks(arg1, arg2) {
+  return window['go']['main']['App']['ExportWizardTasks'](arg1, arg2);
+}
+
 export function GetActiveContext() {
   return window['go']['main']['App']['GetActiveContext']();
 }

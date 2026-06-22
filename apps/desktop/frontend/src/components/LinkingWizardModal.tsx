@@ -207,31 +207,12 @@ export const LinkingWizardModal: React.FC = () => {
               Step {currentStep} of {totalSteps}
             </p>
           </div>
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => handleExport('json')}
-              title="Export as JSON"
-              className="flex items-center p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              <span className="text-xs font-bold ml-1">JSON</span>
-            </button>
-            <button
-              onClick={() => handleExport('csv')}
-              title="Export as CSV"
-              className="flex items-center p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              <span className="text-xs font-bold ml-1">CSV</span>
-            </button>
-            <div className="w-px h-6 bg-eso-charcoal-light mx-2" />
-            <button 
-              onClick={handleClose}
-              className="p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <button 
+            onClick={handleClose}
+            className="p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
         {/* Content */}
@@ -358,25 +339,41 @@ export const LinkingWizardModal: React.FC = () => {
           >
             Skip for now
           </button>
-          
-          {isConfidentStep ? (
-            <button
-              onClick={handleAutoLinkConfident}
-              disabled={isLinking}
-              className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
+          <div className="flex items-center gap-3">
+            <select
+              className="bg-eso-charcoal border border-eso-charcoal-light text-eso-stone hover:text-eso-light px-3 py-2 rounded-lg text-sm font-medium focus:outline-none transition-colors cursor-pointer appearance-none"
+              style={{ backgroundImage: 'none' }}
+              onChange={(e) => {
+                if (e.target.value) {
+                  handleExport(e.target.value);
+                  e.target.value = '';
+                }
+              }}
             >
-              {isLinking ? 'Linking...' : `Auto-Link All Confident (${confidentMatches.length})`}
-            </button>
-          ) : (
-            <button
-              onClick={handleLinkManual}
-              disabled={isLinking || !selectedMatch}
-              className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
-            >
-              {isLinking ? 'Processing...' : (currentTask?.isMissingDependency ? 'Install Selected' : 'Link Selected')}
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          )}
+              <option value="">Export List...</option>
+              <option value="json">Export as JSON</option>
+              <option value="csv">Export as CSV</option>
+            </select>
+
+            {isConfidentStep ? (
+              <button
+                onClick={handleAutoLinkConfident}
+                disabled={isLinking}
+                className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
+              >
+                {isLinking ? 'Linking...' : `Auto-Link All Confident (${confidentMatches.length})`}
+              </button>
+            ) : (
+              <button
+                onClick={handleLinkManual}
+                disabled={isLinking || !selectedMatch}
+                className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
+              >
+                {isLinking ? 'Processing...' : (currentTask?.isMissingDependency ? 'Install Selected' : 'Link Selected')}
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>
