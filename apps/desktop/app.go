@@ -91,8 +91,8 @@ func (a *App) startup(ctx context.Context) {
 	a.queuem.Start(ctx)
 }
 
-// shutdown is called when the app shuts down.
-func (a *App) shutdown(ctx context.Context) {
+// beforeClose is called right before the window closes.
+func (a *App) beforeClose(ctx context.Context) bool {
 	if a.storer != nil {
 		if cfg, err := a.storer.GetConfig(); err == nil {
 			width, height := runtime.WindowGetSize(ctx)
@@ -106,6 +106,11 @@ func (a *App) shutdown(ctx context.Context) {
 			a.storer.SaveConfig(cfg)
 		}
 	}
+	return false // Don't prevent closing
+}
+
+// shutdown is called when the app shuts down.
+func (a *App) shutdown(ctx context.Context) {
 }
 
 // === Wails-Exposed Methods ===
