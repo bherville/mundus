@@ -63,8 +63,6 @@ func main() {
 			} else {
 				fmt.Fprintln(os.Stderr, msg)
 			}
-			fmt.Println("\n[DEBUG] Fatal panic caught. Press Enter to close this window...")
-			fmt.Scanln()
 			os.Exit(1)
 		}
 	}()
@@ -142,11 +140,7 @@ func main() {
 		} else {
 			fmt.Fprintln(os.Stderr, err)
 		}
-		fmt.Println("\n[DEBUG] Execution error. Press Enter to close this window...")
-		fmt.Scanln()
 		os.Exit(1)
 	}
 
-	fmt.Println("\n[DEBUG] App execution finished normally. Press Enter to close this window...")
-	fmt.Scanln()
 }
