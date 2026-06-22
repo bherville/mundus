@@ -1,3 +1,8 @@
+## <small>0.19.2 (2026-06-22)</small>
+
+* Merge branch '23-fix-profiller-load-times' into 'main' ([ed08b66](https://gitlab.com/bherville/mundus/commit/ed08b66)), closes [#23](https://gitlab.com/bherville/mundus/issues/23)
+* fix: add /reloadui warning for Measured Load times ([b52debb](https://gitlab.com/bherville/mundus/commit/b52debb))
+
 ## <small>0.19.1 (2026-06-22)</small>
 
 * Merge branch '20-version-fix' into 'main' ([ddb5506](https://gitlab.com/bherville/mundus/commit/ddb5506)), closes [#20](https://gitlab.com/bherville/mundus/issues/20)
