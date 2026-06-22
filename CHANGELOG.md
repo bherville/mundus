@@ -1,3 +1,28 @@
+## 0.20.0 (2026-06-22)
+
+* Merge branch '22-addon-dependency-tracking' into 'main' ([e1af883](https://gitlab.com/bherville/mundus/commit/e1af883))
+* Merge branch 'main' into 22-addon-dependency-tracking ([fc3c2f8](https://gitlab.com/bherville/mundus/commit/fc3c2f8))
+* fix: allow empty depends query to show all dependencies ([a7314f1](https://gitlab.com/bherville/mundus/commit/a7314f1))
+* fix: handle falsy dependencies in render loop ([36eb94a](https://gitlab.com/bherville/mundus/commit/36eb94a))
+* fix: handle falsy dependencies to prevent UI crash ([86ccf60](https://gitlab.com/bherville/mundus/commit/86ccf60))
+* fix: make info icon clickable popover ([2849812](https://gitlab.com/bherville/mundus/commit/2849812))
+* fix: parse manifest for dependencies on managed addons ([b8eb2c0](https://gitlab.com/bherville/mundus/commit/b8eb2c0))
+* fix: remove leftover ErrorBoundary wrapper from InstalledView ([11a2ea8](https://gitlab.com/bherville/mundus/commit/11a2ea8))
+* fix: resolve React hooks ordering violation in AdvancedSettings ([1916d57](https://gitlab.com/bherville/mundus/commit/1916d57))
+* fix: resolve React hooks ordering violation in InstalledView ([5cb66af](https://gitlab.com/bherville/mundus/commit/5cb66af)), closes [#310](https://gitlab.com/bherville/mundus/issues/310)
+* fix: use OnBeforeClose instead of OnShutdown to accurately capture window bounds ([462c079](https://gitlab.com/bherville/mundus/commit/462c079))
+* feat: add is:library search filter ([b05a5eb](https://gitlab.com/bherville/mundus/commit/b05a5eb))
+* feat: add missing dependency exporter and preserve window state ([98f0a1e](https://gitlab.com/bherville/mundus/commit/98f0a1e))
+* feat: bulk auto-install missing dependencies ([1f03410](https://gitlab.com/bherville/mundus/commit/1f03410))
+* feat: bypass strict search filter in autolink by fuzzy matching against cached list ([fedb3ad](https://gitlab.com/bherville/mundus/commit/fedb3ad))
+* feat: make dependencies section collapsible ([a6fcee1](https://gitlab.com/bherville/mundus/commit/a6fcee1))
+* feat: make required by section collapsible ([bebdf5b](https://gitlab.com/bherville/mundus/commit/bebdf5b))
+* feat(dependency-tracking): implement addon dependency tracking and universal autocomplete ([47dd625](https://gitlab.com/bherville/mundus/commit/47dd625))
+* feat(ui): move Resolve Missing Dependencies to primary header actions ([42f6958](https://gitlab.com/bherville/mundus/commit/42f6958))
+* feat(ui): move wizard export to footer dropdown ([dad312e](https://gitlab.com/bherville/mundus/commit/dad312e))
+* feat(ui): repurpose unmanaged wizard to support missing dependencies ([4cadd6f](https://gitlab.com/bherville/mundus/commit/4cadd6f))
+* chore: add ESLint configuration for React Hooks ([9babff5](https://gitlab.com/bherville/mundus/commit/9babff5))
+
 ## <small>0.19.2 (2026-06-22)</small>
 
 * Merge branch '23-fix-profiller-load-times' into 'main' ([ed08b66](https://gitlab.com/bherville/mundus/commit/ed08b66)), closes [#23](https://gitlab.com/bherville/mundus/issues/23)
