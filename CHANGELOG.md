@@ -1,3 +1,12 @@
+## <small>0.19.1 (2026-06-22)</small>
+
+* Merge branch '20-version-fix' into 'main' ([ddb5506](https://gitlab.com/bherville/mundus/commit/ddb5506)), closes [#20](https://gitlab.com/bherville/mundus/issues/20)
+* style: remove inline changelog rendering in about screen ([eb42229](https://gitlab.com/bherville/mundus/commit/eb42229))
+* chore: remove debug prompts blocking execution termination ([08f0490](https://gitlab.com/bherville/mundus/commit/08f0490))
+* chore: rename About Mundus to About in Sidebar ([a1ac248](https://gitlab.com/bherville/mundus/commit/a1ac248))
+* chore: update wails frontend bindings for load metrics ([5de864e](https://gitlab.com/bherville/mundus/commit/5de864e))
+* fix: build artifacts using correctly bumped version during release ([b2d22c5](https://gitlab.com/bherville/mundus/commit/b2d22c5))
+
 ## 0.19.0 (2026-06-22)
 
 * Merge branch '19-addon-load-time-analysis' into 'main' ([f12aea5](https://gitlab.com/bherville/mundus/commit/f12aea5))
