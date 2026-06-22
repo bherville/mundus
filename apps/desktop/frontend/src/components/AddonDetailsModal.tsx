@@ -82,6 +82,7 @@ export function AddonDetailsModal() {
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(true);
   const [isRequiredByExpanded, setIsRequiredByExpanded] = useState(false);
+  const [isDependenciesExpanded, setIsDependenciesExpanded] = useState(false);
 
   useEffect(() => {
     if (activeAddonDetails) {
@@ -503,37 +504,48 @@ export function AddonDetailsModal() {
             <section className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {addon.dependencies && addon.dependencies.length > 0 && (
                 <div>
-                  <h3 className="text-lg font-semibold text-eso-light mb-3">Dependencies</h3>
-                  <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light overflow-hidden">
-                    <ul className="divide-y divide-eso-charcoal-light">
-                      {addon.dependencies.map(dep => {
-                        const isMissing = missingDeps.includes(dep);
-                        return (
-                          <li key={dep} className="p-3 flex items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <span className={`block truncate ${isMissing ? 'text-red-400' : 'text-eso-light'}`}>
-                                {dep}
-                              </span>
-                              {isMissing && <span className="text-xs text-red-500">Missing</span>}
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                onClick={() => {
-                                  setSearchQuery(`depends:${dep}`);
-                                  handleClose();
-                                }}
-                                className="text-eso-stone hover:text-eso-gold transition-colors"
-                                title={`Search for addons depending on ${dep}`}
-                              >
-                                <Search className="w-4 h-4" />
-                              </button>
-                              {isMissing && <DependencyResolver depName={dep} />}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
+                  <button
+                    onClick={() => setIsDependenciesExpanded(!isDependenciesExpanded)}
+                    className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors mb-3"
+                  >
+                    <span>Dependencies</span>
+                    {isDependenciesExpanded
+                      ? <ChevronDown className="w-4 h-4 text-eso-stone" />
+                      : <ChevronRight className="w-4 h-4 text-eso-stone" />
+                    }
+                  </button>
+                  {isDependenciesExpanded && (
+                    <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light overflow-hidden">
+                      <ul className="divide-y divide-eso-charcoal-light">
+                        {addon.dependencies.map(dep => {
+                          const isMissing = missingDeps.includes(dep);
+                          return (
+                            <li key={dep} className="p-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <span className={`block truncate ${isMissing ? 'text-red-400' : 'text-eso-light'}`}>
+                                  {dep}
+                                </span>
+                                {isMissing && <span className="text-xs text-red-500">Missing</span>}
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <button
+                                  onClick={() => {
+                                    setSearchQuery(`depends:${dep}`);
+                                    handleClose();
+                                  }}
+                                  className="text-eso-stone hover:text-eso-gold transition-colors"
+                                  title={`Search for addons depending on ${dep}`}
+                                >
+                                  <Search className="w-4 h-4" />
+                                </button>
+                                {isMissing && <DependencyResolver depName={dep} />}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
 
