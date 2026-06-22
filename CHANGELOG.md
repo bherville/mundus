@@ -1,3 +1,8 @@
+## 0.22.0 (2026-06-22)
+
+* Merge branch '21-parallel-builds' into 'main' ([1781450](https://gitlab.com/bherville/mundus/commit/1781450))
+* feat(ci): restore parallel linux and windows builds ([715a32a](https://gitlab.com/bherville/mundus/commit/715a32a))
+
 ## 0.21.0 (2026-06-22)
 
 * Merge branch '28-enhance-logging' into 'main' ([b919d81](https://gitlab.com/bherville/mundus/commit/b919d81)), closes [#28](https://gitlab.com/bherville/mundus/issues/28)
