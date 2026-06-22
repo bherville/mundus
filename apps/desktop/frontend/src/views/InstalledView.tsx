@@ -11,7 +11,7 @@ import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, queueResolveDependencies } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
@@ -170,6 +170,30 @@ export function InstalledView() {
 
   const unmanagedCount = installed.filter(a => a.status === 'Unmanaged').length;
 
+  const allMissingDeps = React.useMemo(() => {
+    const missing = new Set<string>();
+    installed.forEach(addon => {
+      if (addon.metadata?.dependencies) {
+        addon.metadata.dependencies.forEach((dep: string) => {
+          if (!installedNamesAndFolders.has(dep.toLowerCase())) {
+            missing.add(dep);
+          }
+        });
+      }
+    });
+    return Array.from(missing);
+  }, [installed, installedNamesAndFolders]);
+
+  const handleResolveMissingDeps = async () => {
+    setShowMenu(false);
+    try {
+      await queueResolveDependencies(allMissingDeps);
+      toast.success('Queued missing dependencies for bulk resolution!');
+    } catch (e: any) {
+      toast.error('Failed to queue dependencies: ' + e);
+    }
+  };
+
   const handleAutoLink = async () => {
     try {
       await QueueAutoLink();
@@ -279,6 +303,16 @@ export function InstalledView() {
                 
                 <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
                 
+                {allMissingDeps.length > 0 && (
+                  <button
+                    onClick={() => handleResolveMissingDeps()}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                  >
+                    <Wand2 className="w-4 h-4 text-eso-gold" />
+                    Resolve Missing Dependencies ({allMissingDeps.length})
+                  </button>
+                )}
+
                 {unmanagedCount > 0 && (
                   <button
                     onClick={() => { setShowMenu(false); handleAutoLink(); }}

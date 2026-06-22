@@ -867,3 +867,41 @@ func (a *App) QueueAnalyzeUnmanaged() {
 		return nil
 	})
 }
+
+// QueueResolveDependencies adds an async task to find and download missing dependencies.
+func (a *App) QueueResolveDependencies(deps []string) {
+	a.queuem.Add(queue.TypeResolveDependencies, "Resolving Dependencies", func(ctx context.Context, setName func(string), progress func(string)) error {
+		var resolvedCount, errorCount int
+
+		for i, dep := range deps {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("cancelled")
+			default:
+			}
+
+			progress(fmt.Sprintf("[%d/%d] Resolving %s...", i+1, len(deps), dep))
+			res, err := a.SearchDependency(dep)
+			if err != nil || res == nil || len(res.Results) == 0 {
+				errorCount++
+				continue
+			}
+
+			idToInstall := res.BestMatchID
+			if idToInstall == "" && len(res.Results) == 1 {
+				idToInstall = res.Results[0].UIID
+			}
+
+			if idToInstall != "" {
+				a.QueueDownload(idToInstall)
+				resolvedCount++
+			} else {
+				// Multiple matches, no clear best match
+				errorCount++
+			}
+		}
+
+		progress(fmt.Sprintf("Finished. Queued %d downloads (%d unresolved).", resolvedCount, errorCount))
+		return nil
+	})
+}

@@ -76,6 +76,7 @@ interface AddonState {
   openLocalFolder: (folderName: string) => Promise<void>;
   openBrowserURL: (url: string) => void;
   searchDependency: (depName: string) => Promise<manager.DependencyResolution>;
+  queueResolveDependencies: (deps: string[]) => Promise<void>;
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   setAddonEnabled: (folderName: string, enabled: boolean) => Promise<void>;
@@ -109,6 +110,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       await QueueAnalyzeUnmanaged();
     } catch (err: any) {
       set({ error: err.message || String(err), isAnalyzingUnmanaged: false });
+    }
+  },
+
+  queueResolveDependencies: async (deps: string[]) => {
+    set({ error: null });
+    try {
+      // Use any to bypass TS error since wails bindings aren't regenerated
+      await (window as any).go.main.App.QueueResolveDependencies(deps);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
     }
   },
 
