@@ -3,7 +3,7 @@ import { useAddonStore } from '../stores/addonStore';
 import { AddonCard } from '../components/AddonCard';
 import { DependencyResolver } from '../components/DependencyResolver';
 import { LinkingWizardModal } from '../components/LinkingWizardModal';
-import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2 } from 'lucide-react';
+import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2, Activity } from 'lucide-react';
 import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
 import { domain } from '../../wailsjs/go/models';

@@ -188,6 +188,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         error: err.message || String(err), 
         isInstalling: { ...state.isInstalling, [id]: false } 
       }));
+      throw err;
     }
   },
 

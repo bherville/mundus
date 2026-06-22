@@ -573,6 +573,34 @@ export function AddonDetailsModal() {
                       {localInfo.status !== 'Unmanaged' ? 'Managed by Mundus' : 'Unmanaged (External)'}
                     </span>
                   </div>
+                  
+                  {/* Performance Metrics */}
+                  {(localInfo as any).load_metrics && (
+                    <div className="mt-4 pt-3 border-t border-eso-charcoal-light">
+                      <h4 className="text-sm font-semibold text-eso-gold mb-2">Performance Impact Metrics</h4>
+                      <div className="grid grid-cols-3 gap-2">
+                        <span className="text-eso-stone">Impact Level:</span>
+                        <span className="col-span-2 font-bold text-eso-light">
+                          {(localInfo as any).load_metrics.impact_level} (Score: {(localInfo as any).load_metrics.impact_score})
+                        </span>
+                        
+                        <span className="text-eso-stone">SavedVars Size:</span>
+                        <span className="col-span-2 text-eso-light">
+                          {((localInfo as any).load_metrics.sv_size_bytes / 1024).toFixed(1)} KB
+                        </span>
+
+                        <span className="text-eso-stone">Lua File Count:</span>
+                        <span className="col-span-2 text-eso-light">
+                          {(localInfo as any).load_metrics.lua_file_count}
+                        </span>
+
+                        <span className="text-eso-stone">Measured Load Time:</span>
+                        <span className="col-span-2 text-eso-light">
+                          {(localInfo as any).load_metrics.measured_load_ms ? `${(localInfo as any).load_metrics.measured_load_ms} ms` : 'N/A (Profiler not installed)'}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </section>

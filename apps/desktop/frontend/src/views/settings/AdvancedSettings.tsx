@@ -203,6 +203,8 @@ export function AdvancedSettings() {
         </div>
       </div>
 
+
+
       <ConfirmModal
         isOpen={showResetConfirm}
         title="Reset All Addon Links"

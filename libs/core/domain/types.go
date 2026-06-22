@@ -37,6 +37,17 @@ type Addon struct {
 	Status        AddonStatus   `json:"status"`
 	InstalledPath string        `json:"installed_path"`
 	IsEnabled     bool          `json:"is_enabled"`
+	LoadMetrics   *LoadMetrics  `json:"load_metrics,omitempty"`
+}
+
+// LoadMetrics contains profiling data for an addon.
+type LoadMetrics struct {
+	FolderSizeBytes int64  `json:"folder_size_bytes"`
+	LuaFileCount    int    `json:"lua_file_count"`
+	SVSizeBytes     int64  `json:"sv_size_bytes"`
+	ImpactScore     int    `json:"impact_score"`
+	ImpactLevel     string `json:"impact_level"` // "Low", "Medium", "High", "Very High"
+	MeasuredLoadMs  *int64  `json:"measured_load_ms,omitempty"`
 }
 
 // DependencyNode represents a single addon and its dependency relationships.

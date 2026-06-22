@@ -17,6 +17,7 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
   const navItems = [
     { id: 'installed', label: 'My Addons', icon: Package, badge: updateCount > 0 ? updateCount : undefined },
     { id: 'downloads', label: 'Downloads', icon: DownloadCloud },
+    { id: 'performance', label: 'Impact Analysis', icon: Activity },
     { id: 'backups', label: 'Backups', icon: Database },
     { id: 'profiles', label: 'Profiles', icon: Layers },
     { id: 'queue', label: 'Task Queue', icon: Activity },

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/profile"
@@ -243,4 +245,93 @@ func (m *AddonManager) CheckUpdateForAddon(local domain.Addon) (*domain.AddonMet
 // GetChangeLog fetches the changelog text for a specific addon by ID.
 func (m *AddonManager) GetChangeLog(id string) (string, error) {
 	return m.provider.GetChangeLog(id)
+}
+
+// AnalyzeLoadImpact calculates heuristic load metrics for all installed addons.
+func (m *AddonManager) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
+	installed, err := m.storer.ListInstalled()
+	if err != nil {
+		return nil, err
+	}
+
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	svPath := cfg.SavedVariablesPath
+	if svPath == "" && cfg.AddonPath != "" {
+		svPath = filepath.Join(filepath.Dir(cfg.AddonPath), "SavedVariables")
+	}
+
+	profilerData := make(map[string]int64)
+	if svPath != "" {
+		profFilePath := filepath.Join(svPath, "!MundusProfiler.lua")
+		if data, err := os.ReadFile(profFilePath); err == nil {
+			re := regexp.MustCompile(`\["([^"]+)"\]\s*=\s*(\d+)`)
+			matches := re.FindAllStringSubmatch(string(data), -1)
+			for _, match := range matches {
+				if len(match) == 3 {
+					ms, _ := strconv.ParseInt(match[2], 10, 64)
+					profilerData[match[1]] = ms
+				}
+			}
+		}
+	}
+
+	results := make(map[string]domain.LoadMetrics)
+
+	for _, addon := range installed {
+		folderName := filepath.Base(addon.InstalledPath)
+		metrics := domain.LoadMetrics{}
+
+		// 1. Walk the addon directory
+		filepath.Walk(addon.InstalledPath, func(path string, info os.FileInfo, err error) error {
+			if err != nil || info.IsDir() {
+				return nil
+			}
+			metrics.FolderSizeBytes += info.Size()
+			if filepath.Ext(path) == ".lua" {
+				metrics.LuaFileCount++
+			}
+			return nil
+		})
+
+		// 2. Check SavedVariables file size
+		if svPath != "" {
+			svFilePath := filepath.Join(svPath, folderName+".lua")
+			if info, err := os.Stat(svFilePath); err == nil {
+				metrics.SVSizeBytes = info.Size()
+			}
+		}
+
+		// 3. Compute score
+		svKB := float64(metrics.SVSizeBytes) / 1024.0
+		folderMB := float64(metrics.FolderSizeBytes) / (1024.0 * 1024.0)
+		score := (svKB * 0.5) + (float64(metrics.LuaFileCount) * 0.3) + (folderMB * 0.2)
+		metrics.ImpactScore = int(score)
+
+		// 4. Determine Level
+		if metrics.ImpactScore > 500 {
+			metrics.ImpactLevel = "Very High"
+		} else if metrics.ImpactScore > 100 {
+			metrics.ImpactLevel = "High"
+		} else if metrics.ImpactScore > 20 {
+			metrics.ImpactLevel = "Medium"
+		} else {
+			metrics.ImpactLevel = "Low"
+		}
+
+		// 5. Add measured load time if available
+		if ms, ok := profilerData[folderName]; ok {
+			metrics.MeasuredLoadMs = &ms
+		} else if ms, ok := profilerData[addon.Metadata.Name]; ok {
+			// Some addons might load under their display name depending on ESO internals
+			metrics.MeasuredLoadMs = &ms
+		}
+
+		results[folderName] = metrics
+	}
+
+	return results, nil
 }
