@@ -1,6 +1,8 @@
 package esoui
 
-import "gitlab.com/bherville/mundus/libs/core/domain"
+import (
+	"gitlab.com/bherville/mundus/libs/core/domain"
+)
 
 type APICompatibility struct {
 	Version string `json:"version"`
@@ -9,19 +11,19 @@ type APICompatibility struct {
 
 // APIAddon represents an addon as returned by the ESOUI filelist.json and filedetails.json endpoints.
 type APIAddon struct {
-	UIID            string `json:"UID"`
-	UIName          string `json:"UIName"`
-	UIAuthorName    string `json:"UIAuthorName"`
-	UIVersion       string `json:"UIVersion"`
-	UIDescription   string `json:"UIDescription"`
-	UICategory      string `json:"UICATID"`
+	UIID            string             `json:"UID"`
+	UIName          string             `json:"UIName"`
+	UIAuthorName    string             `json:"UIAuthorName"`
+	UIVersion       string             `json:"UIVersion"`
+	UIDescription   string             `json:"UIDescription"`
+	UICategory      string             `json:"UICATID"`
 	UICompatibility []APICompatibility `json:"UICompatibility"`
-	UIDate          int64    `json:"UIDate"`
-	UIDownloadTotal string   `json:"UIDownloadTotal"`
-	UIFileInfoURL   string   `json:"UIFileInfoURL"`
-	UIDownload      string   `json:"UIDownload"`
-	UIDir           []string `json:"UIDir"`
-	UIChangeLog     string   `json:"UIChangeLog"`
+	UIDate          int64              `json:"UIDate"`
+	UIDownloadTotal string             `json:"UIDownloadTotal"`
+	UIFileInfoURL   string             `json:"UIFileInfoURL"`
+	UIDownload      string             `json:"UIDownload"`
+	UIDir           []string           `json:"UIDir"`
+	UIChangeLog     string             `json:"UIChangeLog"`
 }
 
 // ToAddonMetadata converts the API response structure to the domain entity.
@@ -43,5 +45,7 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 		// ESOUI API doesn't provide structured dependencies in list.json
 		// These typically need to be parsed from the addon manifest inside the ZIP.
 		Dependencies: []string{},
+		// Return Parsed Date
+		LastUpdated: a.UIDate,
 	}
 }

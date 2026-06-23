@@ -1,6 +1,8 @@
 package domain
 
-import "regexp"
+import (
+	"regexp"
+)
 
 // AddonStatus represents the installation state of an addon.
 type AddonStatus string
@@ -28,6 +30,7 @@ type AddonMetadata struct {
 	Ignored      bool            `json:"ignored,omitempty"`
 	HasConflict  bool            `json:"has_conflict,omitempty"`
 	Conflicts    []AddonMetadata `json:"conflicts,omitempty"`
+	LastUpdated  int64           `json:"last_updated,omitempty"`
 }
 
 // Addon represents an addon as tracked by the application.

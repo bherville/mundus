@@ -43,7 +43,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
   const [showDependsOn, setShowDependsOn] = useState(false);
   const [showRequiredBy, setShowRequiredBy] = useState(false);
 
-  let cardStyle = status === 'Conflict' 
+  let cardStyle = status === 'Conflict'
     ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
     : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
 
@@ -92,7 +92,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
               <StatusBadge status={status} />
             </div>
           </div>
-          
+
           <div className="text-sm text-eso-stone mb-3 flex flex-wrap items-center gap-2">
             <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
             <span>•</span>
@@ -103,8 +103,12 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 <span>{addon.category}</span>
               </>
             )}
+            {addon.last_updated && <>
+              <span>•</span>
+              <span>{new Date(addon.last_updated).toLocaleDateString()}</span>
+            </>}
           </div>
-          
+
           <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={cleanDescription(addon.description)}>
             {cleanDescription(addon.description) || 'No description available.'}
           </p>
@@ -124,7 +128,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
               <div className="mt-4 flex flex-col gap-2">
                 {dependsOn.length > 0 && (
                   <div>
-                    <button 
+                    <button
                       onClick={(e) => { e.stopPropagation(); setShowDependsOn(!showDependsOn); }}
                       className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
                     >
@@ -142,7 +146,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
 
                 {requiredBy.length > 0 && (
                   <div>
-                    <button 
+                    <button
                       onClick={(e) => { e.stopPropagation(); setShowRequiredBy(!showRequiredBy); }}
                       className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
                     >
@@ -260,9 +264,9 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
         onCancel={() => setShowUninstallModal(false)}
       >
         <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
-          <input 
-            type="checkbox" 
-            checked={removeVars} 
+          <input
+            type="checkbox"
+            checked={removeVars}
             onChange={(e) => setRemoveVars(e.target.checked)}
             className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
           />
@@ -283,9 +287,9 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
         onCancel={() => setShowReinstallModal(false)}
       >
         <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
-          <input 
-            type="checkbox" 
-            checked={removeVars} 
+          <input
+            type="checkbox"
+            checked={removeVars}
             onChange={(e) => setRemoveVars(e.target.checked)}
             className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
           />
