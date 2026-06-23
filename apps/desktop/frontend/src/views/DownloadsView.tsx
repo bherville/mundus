@@ -5,6 +5,7 @@ import { QueueDownload } from '../../wailsjs/go/main/App';
 import { ErrorBox } from '../components/UIComponents';
 import { AddonUrlInput } from '../components/AddonUrlInput';
 import { AddonCard } from '../components/AddonCard';
+import { AutocompleteSearch } from '../components/AutocompleteSearch';
 
 export function DownloadsView() {
   const [url, setUrl] = useState('');
@@ -65,18 +66,11 @@ export function DownloadsView() {
             Search Addons Catalog
           </label>
           <div className="flex gap-2">
-            <div className="relative flex-1">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Search className="h-5 w-5 text-eso-stone" />
-              </div>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by name..."
-                className="w-full pl-10 pr-4 py-2 bg-eso-charcoal border border-eso-stone/20 rounded-lg text-eso-light focus:outline-none focus:border-eso-gold focus:ring-1 focus:ring-eso-gold transition-colors"
-              />
-            </div>
+            <AutocompleteSearch
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              installed={installed}
+            />
             <button
               type="submit"
               disabled={isLoading || !searchQuery.trim()}
