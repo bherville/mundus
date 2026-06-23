@@ -351,6 +351,7 @@ export function InstalledView() {
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             installed={installed}
+            showSyntaxes={true}
           />
 
           <div className="flex flex-wrap gap-2">

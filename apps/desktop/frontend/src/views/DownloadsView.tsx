@@ -11,31 +11,17 @@ export function DownloadsView() {
   const [url, setUrl] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  
-  const { 
-    catalog, 
+
+  const {
+    catalog,
     installed,
-    isLoading, 
-    searchQuery, 
-    setSearchQuery, 
+    isLoading,
+    searchQuery,
+    setSearchQuery,
     fetchCatalog,
     installAddon,
     isInstalling
   } = useAddonStore();
-
-  const handleDownload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!url.trim()) return;
-
-    setLocalError(null);
-
-    try {
-      await QueueDownload(url.trim());
-      setUrl('');
-    } catch (err: any) {
-      setLocalError(err.message || String(err));
-    }
-  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,6 +56,7 @@ export function DownloadsView() {
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
               installed={installed}
+              showSyntaxes={false}
             />
             <button
               type="submit"
