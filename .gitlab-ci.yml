@@ -95,6 +95,12 @@ determine-version:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
+    - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+    - |
+      if [ -n "$CHANGESETS" ]; then
+        echo "Found changesets. Bumping version locally to calculate the next version..."
+        pnpm changeset version
+      fi
     - export APP_VERSION=$(node -p "require('./package.json').version")
     - echo "APP_VERSION=$APP_VERSION" > version.env
   artifacts:
@@ -160,8 +166,8 @@ release:
         # Only commit if there are changes
         if ! git diff --cached --quiet; then
           git commit -m "chore(release): version packages"
-          git push --no-verify origin main
-          echo "Version bumped and pushed to main. The new pipeline will handle the release."
+          git push -o ci.skip --no-verify origin main
+          echo "Version bumped and pushed to main without triggering a new pipeline."
         else
           echo "No changes were made by changeset version."
         fi
@@ -191,5 +197,3 @@ release:
       - apps/desktop/build/bin/MundusSetup.exe
       - apps/desktop/build/bin/MundusSetup.exe.sha256
     expire_in: 1 week
-
-
