@@ -1,3 +1,9 @@
+## 0.23.2
+
+### Patch Changes
+
+- 943c750: Testing release pipeline
+
 ## 0.23.1
 
 ### Patch Changes

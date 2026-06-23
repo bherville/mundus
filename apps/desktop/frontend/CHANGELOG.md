@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.1.7
+
+### Patch Changes
+
+- 943c750: Testing release pipeline
+
 ## 0.1.6
 
 ### Patch Changes
