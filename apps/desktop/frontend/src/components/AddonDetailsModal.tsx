@@ -6,6 +6,7 @@ import { domain } from '../../wailsjs/go/models';
 import { StatusBadge } from './StatusBadge';
 import { DependencyResolver } from './DependencyResolver';
 import { parseChangelogVersions, ChangelogEntry } from '../utils/changelogParser';
+import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
 import ReactMarkdown from 'react-markdown';
 import { toast } from 'react-hot-toast';
 
@@ -160,7 +161,7 @@ export function AddonDetailsModal() {
     try {
       await useAddonStore.getState().setAddonEnabled(folderName, newStatus);
       toast.success(`${newStatus ? 'Enabled' : 'Disabled'} ${addon.name}. Type /reloadui in-game to apply.`);
-      
+
       // Update the active item state directly so the toggle updates immediately
       setActiveAddonDetails({
         ...activeAddonDetails,
@@ -197,16 +198,11 @@ export function AddonDetailsModal() {
   const isAddonInstalling = isInstalling[addon.id || folderName];
 
   // Dependencies
-  const installedNamesAndFolders = new Set<string>();
-  installed.forEach(inst => {
-    if (inst.metadata?.name) installedNamesAndFolders.add(inst.metadata.name.toLowerCase());
-    const instFolder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-    if (instFolder) installedNamesAndFolders.add(instFolder.toLowerCase());
-  });
+  const installedNamesAndFolders = buildInstalledDependencyKeys(installed);
 
   let missingDeps: string[] = [];
   if (addon.dependencies && addon.dependencies.length > 0) {
-    missingDeps = addon.dependencies.filter(dep => dep && !installedNamesAndFolders.has(dep.toLowerCase()));
+    missingDeps = addon.dependencies.filter(dep => dep && !isDependencySatisfied(dep, installedNamesAndFolders));
   }
 
   // Dependents (from graph)
@@ -606,7 +602,7 @@ export function AddonDetailsModal() {
                       {localInfo.status !== 'Unmanaged' ? 'Managed by Mundus' : 'Unmanaged (External)'}
                     </span>
                   </div>
-                  
+
                   {/* Performance Metrics */}
                   {(localInfo as any).load_metrics && (
                     <div className="mt-4 pt-3 border-t border-eso-charcoal-light">
@@ -616,7 +612,7 @@ export function AddonDetailsModal() {
                         <span className="col-span-2 font-bold text-eso-light">
                           {(localInfo as any).load_metrics.impact_level} (Score: {(localInfo as any).load_metrics.impact_score})
                         </span>
-                        
+
                         <span className="text-eso-stone">SavedVars Size:</span>
                         <span className="col-span-2 text-eso-light">
                           {((localInfo as any).load_metrics.sv_size_bytes / 1024).toFixed(1)} KB

@@ -44,3 +44,56 @@ func TestCleanString(t *testing.T) {
 		})
 	}
 }
+
+func TestNormalizeDependencyName(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "strips single api version suffix",
+			input:    "LibMediaProvider-1.0",
+			expected: "LibMediaProvider",
+		},
+		{
+			name:     "strips two-component version",
+			input:    "LibAddonMenu-2.0",
+			expected: "LibAddonMenu",
+		},
+		{
+			name:     "strips integer-only suffix",
+			input:    "SomeLib-100",
+			expected: "SomeLib",
+		},
+		{
+			name:     "no suffix is unchanged",
+			input:    "LibMediaProvider",
+			expected: "LibMediaProvider",
+		},
+		{
+			name:     "internal hyphen without trailing version is unchanged",
+			input:    "Lib-Stub",
+			expected: "Lib-Stub",
+		},
+		{
+			name:     "only strips the trailing suffix",
+			input:    "Lib-1.0-2.0",
+			expected: "Lib-1.0",
+		},
+		{
+			name:     "empty string",
+			input:    "",
+			expected: "",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			actual := NormalizeDependencyName(tc.input)
+			if actual != tc.expected {
+				t.Errorf("NormalizeDependencyName(%q) = %q, expected %q", tc.input, actual, tc.expected)
+			}
+		})
+	}
+}

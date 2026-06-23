@@ -6,14 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
-
-
 
 // LocalStorer defines the interface for local addon storage.
 type LocalStorer interface {
@@ -144,6 +143,17 @@ func (s *LocalStore) SetActiveContext(name string) error {
 }
 
 // ListInstalled scans the addon directory and returns installed addons.
+//
+// Dependency resolution uses a two-pass approach to avoid false positives:
+//
+//  1. First pass — collect every top-level folder name present in the AddOns
+//     directory (both raw and API-version-normalized forms) into an installed
+//     key set.
+//
+//  2. Second pass — parse each addon's manifest and filter its DependsOn list
+//     so that only names that are NOT already present as a top-level folder are
+//     kept. This eliminates bundled sub-folders (e.g. a helper library shipped
+//     inside the same ZIP) without requiring any hardcoded name lists.
 func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 	var addons []domain.Addon
 
@@ -155,6 +165,56 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		return nil, err
 	}
 
+	// --- Pass 1: build the set of known folder names ---
+	// We index both the raw lowercased name and the API-version-normalized form
+	// so that a dependency declared as "LibFoo-1.0" is recognised when the
+	// folder is simply named "LibFoo", and vice-versa.
+	//
+	// Two sources are indexed:
+	//   a) Every top-level folder in the AddOns directory (separately installed addons/libs).
+	//   b) Every immediate sub-folder of each top-level addon folder (bundled helpers
+	//      that are shipped inside the same ZIP and extracted alongside the main addon,
+	//      e.g. CombatMetronome/DariansUtilities/ or CombatMetronome/LibCInteraction/).
+	//
+	// Any DependsOn token that matches either source is considered "known" and is
+	// filtered out — it is either already tracked by the dependency graph (case a)
+	// or is a bundled component that is not a separately installable addon (case b).
+	knownFolders := make(map[string]struct{})
+
+	addName := func(name string) {
+		knownFolders[strings.ToLower(name)] = struct{}{}
+		knownFolders[strings.ToLower(domain.NormalizeDependencyName(name))] = struct{}{}
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		addName(entry.Name())
+
+		// Index all sub-folder names at any depth within this addon's directory.
+		// Some addons nest bundled libraries under a sub-directory (e.g.
+		// CQuestTracker/libs/LibCInteraction/), so a single-level scan is not
+		// sufficient. We only add the directory *name* (not the full path) so
+		// that "libs/LibCInteraction" registers as "LibCInteraction".
+		filepath.WalkDir(filepath.Join(s.addonPath, entry.Name()), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || !d.IsDir() {
+				return nil
+			}
+			addName(d.Name())
+			return nil
+		})
+	}
+
+	// isKnown reports whether a declared dependency name is already accounted for —
+	// either as a top-level installed folder or as a bundled sub-folder.
+	isKnown := func(dep string) bool {
+		_, rawMatch := knownFolders[strings.ToLower(dep)]
+		_, normMatch := knownFolders[strings.ToLower(domain.NormalizeDependencyName(dep))]
+		return rawMatch || normMatch
+	}
+
+	// --- Pass 2: parse each addon and build the result list ---
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -162,7 +222,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 
 		addonPath := filepath.Join(s.addonPath, entry.Name())
 		metaPath := filepath.Join(addonPath, "mundus.json")
-		
+
 		var metadata domain.AddonMetadata
 		isManaged := false
 
@@ -205,26 +265,17 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 			continue
 		}
 
-		// Parse DependsOn
+		// Parse DependsOn and filter out any name that is already known
+		// (top-level installed folder or bundled sub-folder).
 		var deps []string
-		if manifest.DependsOn != "" {
-			for _, dep := range strings.Fields(manifest.DependsOn) {
-				// Remove version bounds like >=31
-				cleanDep := strings.Split(dep, ">=")[0]
-				cleanDep = strings.Split(cleanDep, "<=")[0]
-				cleanDep = strings.Split(cleanDep, "==")[0]
-				if cleanDep != "" {
-					lowerDep := strings.ToLower(cleanDep)
-					if strings.HasSuffix(lowerDep, "fightdata") || strings.HasSuffix(lowerDep, "data") && (strings.Contains(lowerDep, "combatmetrics") || strings.Contains(lowerDep, "aui")) {
-						continue
-					}
-					deps = append(deps, cleanDep)
-				}
+		for _, dep := range ParseDependsOnField(manifest.DependsOn) {
+			if !isKnown(dep) {
+				deps = append(deps, dep)
 			}
 		}
 
 		if isManaged {
-			// ESOUI API doesn't provide dependencies, so we always populate them from the manifest
+			// ESOUI API doesn't provide dependencies, so we always populate them from the manifest.
 			metadata.Dependencies = deps
 
 			status := domain.StatusInstalled
@@ -236,13 +287,14 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 				Metadata:      metadata,
 				Status:        status,
 				InstalledPath: addonPath,
+				ManifestName:  manifest.Title,
 			})
 		} else {
 			title := manifest.Title
 			if title == "" {
 				title = entry.Name()
 			}
-			
+
 			addons = append(addons, domain.Addon{
 				Metadata: domain.AddonMetadata{
 					ID:           "", // Empty ID means Unmanaged
@@ -252,8 +304,9 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 					Description:  manifest.Description,
 					Dependencies: deps,
 				},
-				Status:        "Unmanaged",
+				Status:        domain.StatusUnmanaged,
 				InstalledPath: addonPath,
+				ManifestName:  manifest.Title,
 			})
 		}
 	}
@@ -326,20 +379,18 @@ func (s *LocalStore) UpdateAddonMetadata(addon domain.Addon) error {
 	return os.WriteFile(metaPath, metaDataBytes, 0644)
 }
 
-
-
 // FindManifestPath attempts to locate the manifest file robustly, handling case sensitivity and .addon extensions.
 func FindManifestPath(addonPath, entryName string) string {
 	exact := filepath.Join(addonPath, entryName+".txt")
 	if _, err := os.Stat(exact); err == nil {
 		return exact
 	}
-	
+
 	addonExt := filepath.Join(addonPath, entryName+".addon")
 	if _, err := os.Stat(addonExt); err == nil {
 		return addonExt
 	}
-	
+
 	entries, err := os.ReadDir(addonPath)
 	if err == nil {
 		for _, f := range entries {
@@ -351,7 +402,7 @@ func FindManifestPath(addonPath, entryName string) string {
 			}
 		}
 	}
-	
+
 	return ""
 }
 

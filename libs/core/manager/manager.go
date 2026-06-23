@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/provider"
 	"gitlab.com/bherville/mundus/libs/core/store"
@@ -63,7 +63,7 @@ func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
 	if err := m.storer.Install(metadata, archiveBytes); err != nil {
 		return nil, fmt.Errorf("failed to install addon: %w", err)
 	}
-	
+
 	logger.Infof("Successfully installed addon %s", id)
 
 	if addons, err := m.storer.ListInstalled(); err == nil {
@@ -186,7 +186,7 @@ func (m *AddonManager) SetAddonEnabled(folderName string, enabled bool) error {
 	if err != nil {
 		return fmt.Errorf("failed to modify AddOnSettings.txt: %w", err)
 	}
-	
+
 	// Emit event to trigger UI refresh (the app will reload the installed addons list)
 	m.emit("queue-task-finished", nil)
 	return nil
@@ -205,7 +205,11 @@ func (m *AddonManager) GetDependencyGraph() (domain.DependencyGraph, error) {
 		Orphans: make([]domain.Addon, 0),
 	}
 
-	// Initialize nodes mapped by folder name
+	// Initialize nodes mapped by folder name, and build a lookup of installed
+	// folders keyed by their normalized name so that dependencies declared with
+	// an API-version suffix (e.g. "LibMediaProvider-1.0") still resolve to the
+	// actual folder ("LibMediaProvider").
+	normalizedToFolder := make(map[string]string)
 	for _, addon := range installed {
 		folderName := filepath.Base(addon.InstalledPath)
 		graph.Nodes[folderName] = domain.DependencyNode{
@@ -213,14 +217,23 @@ func (m *AddonManager) GetDependencyGraph() (domain.DependencyGraph, error) {
 			DependentDirs:  []string{},
 			DependencyDirs: addon.Metadata.Dependencies,
 		}
+		normalizedToFolder[strings.ToLower(domain.NormalizeDependencyName(folderName))] = folderName
 	}
 
 	// Calculate dependents
 	for folderName, node := range graph.Nodes {
 		for _, dep := range node.DependencyDirs {
-			if depNode, ok := graph.Nodes[dep]; ok {
+			// Try an exact folder match first, then fall back to matching on the
+			// normalized (API-version stripped) name.
+			depFolder := dep
+			if _, ok := graph.Nodes[depFolder]; !ok {
+				if resolved, ok := normalizedToFolder[strings.ToLower(domain.NormalizeDependencyName(dep))]; ok {
+					depFolder = resolved
+				}
+			}
+			if depNode, ok := graph.Nodes[depFolder]; ok {
 				depNode.DependentDirs = append(depNode.DependentDirs, folderName)
-				graph.Nodes[dep] = depNode
+				graph.Nodes[depFolder] = depNode
 			}
 		}
 	}
@@ -234,7 +247,7 @@ func (m *AddonManager) GetDependencyGraph() (domain.DependencyGraph, error) {
 				isLibFolder = true
 			}
 		}
-		
+
 		// Some addons might just specify "library" in Category
 		isLibCategory := false
 		if node.Addon.Metadata.Category != "" {
