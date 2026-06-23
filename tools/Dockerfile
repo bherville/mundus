@@ -12,7 +12,8 @@ ENV GOARCH=$TARGETARCH
 RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest \
     && go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest \
     && go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest \
-    && go install gitlab.com/gitlab-org/cli/cmd/glab@latest
+    && go install gitlab.com/gitlab-org/cli/cmd/glab@latest \
+    && go install gotest.tools/gotestsum@latest
 
 # Final builder image
 FROM node:22-bookworm
