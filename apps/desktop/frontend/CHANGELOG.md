@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.1.6
+
+### Patch Changes
+
+- 42f47ce: Fixed Build Flow
+
 ## 0.1.5
 
 ### Patch Changes

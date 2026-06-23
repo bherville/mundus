@@ -1,3 +1,9 @@
+## 0.23.1
+
+### Patch Changes
+
+- 42f47ce: Fixed Build Flow
+
 ## 0.23.0
 
 ### Minor Changes
