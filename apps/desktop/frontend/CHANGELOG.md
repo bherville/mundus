@@ -1,5 +1,15 @@
 # desktop-frontend
 
+## 0.1.11
+
+### Patch Changes
+
+- 0bc846e: Optional Syntax Helper
+
+  ## Changes
+  - The Autocomplete Search bar now has the ability to show/not show the syntax helper.
+  - The Autocomplete Search instance in the DownloadsView no longer shows the syntax helper as its not useful
+
 ## 0.1.10
 
 ### Patch Changes
