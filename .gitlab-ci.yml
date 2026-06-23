@@ -78,7 +78,7 @@ test:
   script:
     - pnpm test
   after_script:
-    - gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 ./libs/... ./apps/... || true
+    - gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
   artifacts:
     when: always
     reports:
