@@ -1,3 +1,9 @@
+## 0.23.3
+
+### Patch Changes
+
+- 4251c28: Added Automatic Test Plan Publishing
+
 ## 0.23.2
 
 ### Patch Changes
