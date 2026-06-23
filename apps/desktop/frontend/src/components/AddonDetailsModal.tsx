@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy, Search } from 'lucide-react';
+import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy, Search, ScrollText, HardDrive } from 'lucide-react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { useAddonStore } from '../stores/addonStore';
 import { domain } from '../../wailsjs/go/models';
@@ -358,7 +358,7 @@ export function AddonDetailsModal() {
                   onClick={() => setIsChangeLogExpanded(!isChangeLogExpanded)}
                   className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors"
                 >
-                  <FileText className="w-5 h-5 text-eso-gold" />
+                  <ScrollText className="w-5 h-5 text-eso-gold" />
                   <span>Change Log</span>
                   {isChangeLogExpanded
                     ? <ChevronDown className="w-4 h-4 text-eso-stone" />
@@ -421,7 +421,10 @@ export function AddonDetailsModal() {
                     className="text-eso-stone hover:text-eso-light transition-colors"
                     title="View on ESOUI"
                   >
-                    <ExternalLink className="w-4 h-4" />
+                    <span className="ml-2 text-eso-stone/80 text-sm flex items-center gap-1">
+                      Last Updated: {addon.last_updated ? new Date(addon.last_updated).toLocaleDateString() : 'Unknown'}
+                      <ExternalLink className="w-4 h-4 shrink-0 cursor-pointer" />
+                    </span>
                   </button>
                 </div>
               </div>
@@ -465,6 +468,7 @@ export function AddonDetailsModal() {
                 onClick={() => setIsDescriptionExpanded(!isDescriptionExpanded)}
                 className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors"
               >
+                <FileText className="w-5 h-5 text-eso-gold" />
                 <span>Description</span>
                 {isDescriptionExpanded
                   ? <ChevronDown className="w-4 h-4 text-eso-stone" />
@@ -581,6 +585,7 @@ export function AddonDetailsModal() {
                   onClick={() => setIsLocalDetailsExpanded(!isLocalDetailsExpanded)}
                   className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors"
                 >
+                  <HardDrive className="w-5 h-5 text-eso-gold" />
                   <span>Local Details</span>
                   {isLocalDetailsExpanded
                     ? <ChevronDown className="w-4 h-4 text-eso-stone" />
