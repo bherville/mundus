@@ -352,11 +352,23 @@ export function InstalledView() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
-        <AutocompleteSearch 
-          searchQuery={searchQuery} 
-          setSearchQuery={setSearchQuery} 
-          installed={installed} 
-        />
+        <div className="flex-1 flex gap-2 min-w-0">
+          <div className="flex-1 min-w-0">
+            <AutocompleteSearch 
+              searchQuery={searchQuery} 
+              setSearchQuery={setSearchQuery} 
+              installed={installed} 
+            />
+          </div>
+          <button
+            onClick={() => { window.location.hash = '#/downloads'; }}
+            className="px-4 py-2 bg-eso-charcoal border border-eso-stone/20 text-eso-light rounded-lg hover:border-eso-gold/50 transition-colors shrink-0 flex items-center gap-2 text-sm"
+            title="Search for new addons in the catalog"
+          >
+            <Search className="w-4 h-4 text-eso-gold" />
+            <span className="hidden sm:inline">Advanced Search</span>
+          </button>
+        </div>
         
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-[140px] flex-1">

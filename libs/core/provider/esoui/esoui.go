@@ -26,9 +26,18 @@ func (p *ESOUIProvider) ClearCache() {
 	p.client.ClearCache()
 }
 
-// Search is disabled in the decentralized architecture.
+// Search queries the ESOUI API filelist.
 func (p *ESOUIProvider) Search(query string) ([]domain.AddonMetadata, error) {
-	return []domain.AddonMetadata{}, nil
+	apiAddons, err := p.client.Search(query)
+	if err != nil {
+		return nil, err
+	}
+	
+	var results []domain.AddonMetadata
+	for _, a := range apiAddons {
+		results = append(results, a.ToAddonMetadata())
+	}
+	return results, nil
 }
 
 // GetAddon retrieves full metadata for a specific addon by scraping its info page.
