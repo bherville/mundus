@@ -1,3 +1,9 @@
+## 0.23.4
+
+### Patch Changes
+
+- b021574: Fixed Tests Command
+
 ## 0.23.3
 
 ### Patch Changes

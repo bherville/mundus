@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.1.8
+
+### Patch Changes
+
+- b021574: Fixed Tests Command
+
 ## 0.1.7
 
 ### Patch Changes
