@@ -119,6 +119,7 @@ export namespace domain {
 	    status: string;
 	    installed_path: string;
 	    is_enabled: boolean;
+	    manifest_name?: string;
 	    load_metrics?: LoadMetrics;
 	
 	    static createFrom(source: any = {}) {
@@ -131,6 +132,7 @@ export namespace domain {
 	        this.status = source["status"];
 	        this.installed_path = source["installed_path"];
 	        this.is_enabled = source["is_enabled"];
+	        this.manifest_name = source["manifest_name"];
 	        this.load_metrics = this.convertValues(source["load_metrics"], LoadMetrics);
 	    }
 	

@@ -10,6 +10,7 @@ import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
 import { QueueAutoLink } from '../../wailsjs/go/main/App';
 import { domain } from '../../wailsjs/go/models';
 import { toast } from 'react-hot-toast';
+import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
 
 export function InstalledView() {
   const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, dependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, queueResolveDependencies } = useAddonStore();
@@ -43,13 +44,7 @@ export function InstalledView() {
   }, [installed]);
 
   const installedNamesAndFolders = React.useMemo(() => {
-    const set = new Set<string>();
-    installed.forEach(inst => {
-      if (inst?.metadata?.name) set.add(String(inst.metadata.name).toLowerCase());
-      const instFolder = inst?.installed_path ? String(inst.installed_path).split(/[\\/]/).pop() || '' : '';
-      if (instFolder) set.add(String(instFolder).toLowerCase());
-    });
-    return set;
+    return buildInstalledDependencyKeys(installed);
   }, [installed]);
 
   const filteredAndSorted = React.useMemo(() => {
@@ -98,21 +93,21 @@ export function InstalledView() {
           if (updates && updates.some(u => u.id === addon.metadata?.id)) return true;
           if (addon.status === 'Conflict' || addon.status === 'Unmanaged') return true;
           if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
-            return addon.metadata.dependencies.some((dep: string) => typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase()));
+            return addon.metadata.dependencies.some((dep: string) => typeof dep === 'string' && !isDependencySatisfied(dep, installedNamesAndFolders));
           }
           return false;
         };
 
         const aNeedsAtt = checkAttention(a);
         const bNeedsAtt = checkAttention(b);
-        
+
         if (aNeedsAtt && !bNeedsAtt) return -1;
         if (!aNeedsAtt && bNeedsAtt) return 1;
       }
-      
+
       const nameA = String(a?.metadata?.name || '').toLowerCase();
       const nameB = String(b?.metadata?.name || '').toLowerCase();
-      
+
       let cmp = 0;
       if (sortOption === 'title-desc') {
         cmp = nameB.localeCompare(nameA);
@@ -148,7 +143,7 @@ export function InstalledView() {
   }, [installed, searchQuery, categoryFilter, authorFilter, sortOption, updates, installedNamesAndFolders, dependencyGraph]);
 
   const hasActiveFilters = searchQuery !== '' || categoryFilter !== '' || authorFilter !== '' || sortOption !== 'needs-attention';
-  
+
   const clearFilters = () => {
     setSearchQuery('');
     setCategoryFilter('');
@@ -161,7 +156,7 @@ export function InstalledView() {
     installed.forEach(addon => {
       if (Array.isArray(addon.metadata?.dependencies)) {
         addon.metadata.dependencies.forEach((dep: string) => {
-          if (typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase())) {
+          if (typeof dep === 'string' && !isDependencySatisfied(dep, installedNamesAndFolders)) {
             missing.add(dep);
           }
         });
@@ -180,7 +175,7 @@ export function InstalledView() {
 
   if (installed.length === 0) {
     return (
-      <EmptyState 
+      <EmptyState
         icon={PackageOpen}
         title="No Addons Installed"
         message="Head over to the Downloads tab to install addons."
@@ -249,254 +244,254 @@ export function InstalledView() {
     <>
       <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
-        <div className="flex-1 min-w-0 w-full flex items-center gap-4">
-          <div className="min-w-0 w-full">
-            <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
-            <p className="text-eso-stone truncate">Manage your currently installed ESO addons.</p>
+          <div className="flex-1 min-w-0 w-full flex items-center gap-4">
+            <div className="min-w-0 w-full">
+              <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
+              <p className="text-eso-stone truncate">Manage your currently installed ESO addons.</p>
+            </div>
           </div>
-        </div>
-        <div className="flex flex-row items-center gap-2 shrink-0">
-          <button
-            onClick={() => checkUpdates()}
-            disabled={isScanningUpdates}
-            className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent shadow-sm"
-          >
-            <RefreshCw className={`w-4 h-4 ${isScanningUpdates ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Check Updates</span>
-          </button>
-          
-          {updates && updates.length > 0 && (
+          <div className="flex flex-row items-center gap-2 shrink-0">
             <button
-              onClick={updateAll}
-              className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap shadow-sm"
+              onClick={() => checkUpdates()}
+              disabled={isScanningUpdates}
+              className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent shadow-sm"
             >
-              <Download className="w-4 h-4" />
-              Update All ({updates.length})
+              <RefreshCw className={`w-4 h-4 ${isScanningUpdates ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Check Updates</span>
             </button>
-          )}
 
-          {allMissingDeps.length > 0 && (
-            <button
-              onClick={() => handleResolveMissingDeps()}
-              className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap shadow-sm"
-            >
-              <Wand2 className="w-4 h-4" />
-              Resolve Missing Dependencies ({allMissingDeps.length})
-            </button>
-          )}
+            {updates && updates.length > 0 && (
+              <button
+                onClick={updateAll}
+                className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap shadow-sm"
+              >
+                <Download className="w-4 h-4" />
+                Update All ({updates.length})
+              </button>
+            )}
 
-          <div className="relative">
-            <button
-              onClick={() => setShowMenu(!showMenu)}
-              className="flex items-center gap-2 px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors shadow-sm h-full"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            {showMenu && (
-              <div className="absolute right-0 mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl z-50 overflow-hidden py-1">
-                <button
-                  onClick={() => { setShowMenu(false); handleImport(); }}
-                  disabled={isLoading}
-                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
-                >
-                  <Download className="w-4 h-4 text-eso-gold rotate-180" />
-                  Import Addons
-                </button>
-                <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
-                <button
-                  onClick={() => { setShowMenu(false); handleExport('json'); }}
-                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                >
-                  <Download className="w-4 h-4 text-eso-stone" />
-                  Export as JSON
-                </button>
-                <button
-                  onClick={() => { setShowMenu(false); handleExport('csv'); }}
-                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                >
-                  <Download className="w-4 h-4 text-eso-stone" />
-                  Export as CSV
-                </button>
-                
-                <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
+            {allMissingDeps.length > 0 && (
+              <button
+                onClick={() => handleResolveMissingDeps()}
+                className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 whitespace-nowrap shadow-sm"
+              >
+                <Wand2 className="w-4 h-4" />
+                Resolve Missing Dependencies ({allMissingDeps.length})
+              </button>
+            )}
 
-                {unmanagedCount > 0 && (
+            <div className="relative">
+              <button
+                onClick={() => setShowMenu(!showMenu)}
+                className="flex items-center gap-2 px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors shadow-sm h-full"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              {showMenu && (
+                <div className="absolute right-0 mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl z-50 overflow-hidden py-1">
                   <button
-                    onClick={() => { setShowMenu(false); handleAutoLink(); }}
+                    onClick={() => { setShowMenu(false); handleImport(); }}
                     disabled={isLoading}
                     className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
                   >
-                    {isLoading ? <Loader2 className="w-4 h-4 text-eso-gold animate-spin" /> : <PackageOpen className="w-4 h-4 text-eso-gold" />}
-                    Auto-Link Unmanaged ({unmanagedCount})
+                    <Download className="w-4 h-4 text-eso-gold rotate-180" />
+                    Import Addons
                   </button>
-                )}
-                
-                <button
-                  onClick={handleResolveUnmanaged}
-                  className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                >
-                  <Wand2 className="w-4 h-4 text-eso-gold" />
-                  Resolve Matches Wizard
-                </button>
-              </div>
-            )}
-            {/* Close menu when clicking outside */}
-            {showMenu && (
-              <div 
-                className="fixed inset-0 z-40" 
-                onClick={() => setShowMenu(false)}
-              />
-            )}
-          </div>
-        </div>
-      </div>
+                  <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
+                  <button
+                    onClick={() => { setShowMenu(false); handleExport('json'); }}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                  >
+                    <Download className="w-4 h-4 text-eso-stone" />
+                    Export as JSON
+                  </button>
+                  <button
+                    onClick={() => { setShowMenu(false); handleExport('csv'); }}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                  >
+                    <Download className="w-4 h-4 text-eso-stone" />
+                    Export as CSV
+                  </button>
 
-      <div className="flex flex-col sm:flex-row gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
-        <AutocompleteSearch 
-          searchQuery={searchQuery} 
-          setSearchQuery={setSearchQuery} 
-          installed={installed} 
-        />
-        
-        <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-[140px] flex-1">
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
-            >
-              <option value="">All Categories</option>
-              {categories.map(cat => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
-            <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
-            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
-          </div>
+                  <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
 
-          <div className="relative min-w-[140px] flex-1">
-            <select
-              value={authorFilter}
-              onChange={(e) => setAuthorFilter(e.target.value)}
-              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
-            >
-              <option value="">All Authors</option>
-              {authors.map(auth => (
-                <option key={auth} value={auth}>{auth}</option>
-              ))}
-            </select>
-            <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
-            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
-          </div>
+                  {unmanagedCount > 0 && (
+                    <button
+                      onClick={() => { setShowMenu(false); handleAutoLink(); }}
+                      disabled={isLoading}
+                      className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
+                    >
+                      {isLoading ? <Loader2 className="w-4 h-4 text-eso-gold animate-spin" /> : <PackageOpen className="w-4 h-4 text-eso-gold" />}
+                      Auto-Link Unmanaged ({unmanagedCount})
+                    </button>
+                  )}
 
-          <div className="relative min-w-[160px] flex-1">
-            <select
-              value={sortOption}
-              onChange={(e) => setSortOption(e.target.value)}
-              className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
-            >
-              <option value="title-asc">Title (A-Z)</option>
-              <option value="title-desc">Title (Z-A)</option>
-              <option value="author-asc">Author (A-Z)</option>
-              <option value="needs-attention">Needs Attention</option>
-              <option value="enabled-first">Enabled First</option>
-              <option value="disabled-first">Disabled First</option>
-            </select>
-            <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
-            <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
-          </div>
-        </div>
-      </div>
-
-      {hasActiveFilters && (
-        <div className="flex justify-between items-center text-sm px-2 -mt-2">
-          <span className="text-eso-stone">Showing {filteredAndSorted.length} of {installed.length} addons</span>
-          <button 
-            onClick={clearFilters}
-            className="flex items-center gap-1 text-eso-gold hover:text-yellow-400 transition-colors"
-          >
-            <X className="w-4 h-4" />
-            Clear Filters
-          </button>
-        </div>
-      )}
-
-      {filteredAndSorted.length === 0 ? (
-        <EmptyState 
-          icon={Search}
-          title="No Addons Found"
-          message="Try adjusting your search query or filters."
-        />
-      ) : (
-        <div className="flex flex-col gap-4 pb-10 min-w-0">
-          {filteredAndSorted.map((addon) => {
-          if (!addon) return null;
-          // Addon.InstalledPath e.g. "/path/to/AddOns/SkyShards" -> we need "SkyShards"
-          const folderName = addon.installed_path ? String(addon.installed_path).split(/[\\/]/).pop() || '' : '';
-          
-          // Check for missing dependencies
-          let missingDeps: string[] = [];
-          if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
-            missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase()));
-          }
-
-          // Merge updates into installed addon status
-          let displayStatus = addon.status;
-          let updateMetadata = undefined;
-          
-          if (addon.metadata?.id && Array.isArray(updates)) {
-            const availableUpdate = updates.find(u => u.id === addon.metadata.id);
-            if (availableUpdate) {
-              displayStatus = 'update_ready';
-              updateMetadata = availableUpdate;
-            }
-          }
-
-          const addonData = addon.metadata || ({} as domain.AddonMetadata);
-
-          return (
-            <div key={`${addon.metadata?.id || ''}-${folderName}`} className="flex flex-col gap-2">
-              <AddonCard
-                addon={updateMetadata ? { ...addonData, version: `${addonData.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addonData}
-                status={displayStatus}
-                folderName={folderName}
-                isEnabled={(addon as any).is_enabled ?? true}
-                isInstalling={isInstalling[addon.metadata?.id || folderName]}
-                onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata?.id) : undefined}
-                onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata?.id) : undefined}
-                onIgnore={updateMetadata ? () => useAddonStore.getState().ignoreUpdate(addon.metadata?.id, true) : undefined}
-                onResolveConflict={addon.status === 'Conflict' || addon.status === 'Unmanaged' ? () => resolveSingleConflict(addon) : undefined}
-                onLink={(url) => {
-                  if (folderName) {
-                    useAddonStore.getState().linkUnmanagedAddon(folderName, url);
-                  }
-                }}
-                onClick={() => setActiveAddonDetails(addon)}
-              />
-              {missingDeps.length > 0 && (
-                <div className="mx-4 px-4 py-2 bg-eso-gold/10 border border-eso-gold/20 text-eso-gold rounded-lg text-sm flex flex-col gap-1">
-                  <strong>Missing Dependencies:</strong>
-                  <ul className="list-disc pl-5">
-                    {missingDeps.map(dep => (
-                      <li key={dep} className="mt-2 text-sm">
-                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                          <span className="truncate flex-1 min-w-0" title={dep}>{dep}</span>
-                          <div className="shrink-0">
-                            <DependencyResolver depName={dep} />
-                          </div>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-eso-gold/70 text-xs mt-2">Click Auto-Install to search and install missing dependencies directly.</p>
+                  <button
+                    onClick={handleResolveUnmanaged}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                  >
+                    <Wand2 className="w-4 h-4 text-eso-gold" />
+                    Resolve Matches Wizard
+                  </button>
                 </div>
               )}
+              {/* Close menu when clicking outside */}
+              {showMenu && (
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowMenu(false)}
+                />
+              )}
             </div>
-          );
-        })}
+          </div>
         </div>
-      )}
-      <LinkingWizardModal />
+
+        <div className="flex flex-col sm:flex-row gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
+          <AutocompleteSearch
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            installed={installed}
+          />
+
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-[140px] flex-1">
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+              >
+                <option value="">All Categories</option>
+                {categories.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+              <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+            </div>
+
+            <div className="relative min-w-[140px] flex-1">
+              <select
+                value={authorFilter}
+                onChange={(e) => setAuthorFilter(e.target.value)}
+                className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+              >
+                <option value="">All Authors</option>
+                {authors.map(auth => (
+                  <option key={auth} value={auth}>{auth}</option>
+                ))}
+              </select>
+              <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+            </div>
+
+            <div className="relative min-w-[160px] flex-1">
+              <select
+                value={sortOption}
+                onChange={(e) => setSortOption(e.target.value)}
+                className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+              >
+                <option value="title-asc">Title (A-Z)</option>
+                <option value="title-desc">Title (Z-A)</option>
+                <option value="author-asc">Author (A-Z)</option>
+                <option value="needs-attention">Needs Attention</option>
+                <option value="enabled-first">Enabled First</option>
+                <option value="disabled-first">Disabled First</option>
+              </select>
+              <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+            </div>
+          </div>
+        </div>
+
+        {hasActiveFilters && (
+          <div className="flex justify-between items-center text-sm px-2 -mt-2">
+            <span className="text-eso-stone">Showing {filteredAndSorted.length} of {installed.length} addons</span>
+            <button
+              onClick={clearFilters}
+              className="flex items-center gap-1 text-eso-gold hover:text-yellow-400 transition-colors"
+            >
+              <X className="w-4 h-4" />
+              Clear Filters
+            </button>
+          </div>
+        )}
+
+        {filteredAndSorted.length === 0 ? (
+          <EmptyState
+            icon={Search}
+            title="No Addons Found"
+            message="Try adjusting your search query or filters."
+          />
+        ) : (
+          <div className="flex flex-col gap-4 pb-10 min-w-0">
+            {filteredAndSorted.map((addon) => {
+              if (!addon) return null;
+              // Addon.InstalledPath e.g. "/path/to/AddOns/SkyShards" -> we need "SkyShards"
+              const folderName = addon.installed_path ? String(addon.installed_path).split(/[\\/]/).pop() || '' : '';
+
+              // Check for missing dependencies
+              let missingDeps: string[] = [];
+              if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
+                missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase()));
+              }
+
+              // Merge updates into installed addon status
+              let displayStatus = addon.status;
+              let updateMetadata = undefined;
+
+              if (addon.metadata?.id && Array.isArray(updates)) {
+                const availableUpdate = updates.find(u => u.id === addon.metadata.id);
+                if (availableUpdate) {
+                  displayStatus = 'update_ready';
+                  updateMetadata = availableUpdate;
+                }
+              }
+
+              const addonData = addon.metadata || ({} as domain.AddonMetadata);
+
+              return (
+                <div key={`${addon.metadata?.id || ''}-${folderName}`} className="flex flex-col gap-2">
+                  <AddonCard
+                    addon={updateMetadata ? { ...addonData, version: `${addonData.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addonData}
+                    status={displayStatus}
+                    folderName={folderName}
+                    isEnabled={(addon as any).is_enabled ?? true}
+                    isInstalling={isInstalling[addon.metadata?.id || folderName]}
+                    onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata?.id) : undefined}
+                    onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata?.id) : undefined}
+                    onIgnore={updateMetadata ? () => useAddonStore.getState().ignoreUpdate(addon.metadata?.id, true) : undefined}
+                    onResolveConflict={addon.status === 'Conflict' || addon.status === 'Unmanaged' ? () => resolveSingleConflict(addon) : undefined}
+                    onLink={(url) => {
+                      if (folderName) {
+                        useAddonStore.getState().linkUnmanagedAddon(folderName, url);
+                      }
+                    }}
+                    onClick={() => setActiveAddonDetails(addon)}
+                  />
+                  {missingDeps.length > 0 && (
+                    <div className="mx-4 px-4 py-2 bg-eso-gold/10 border border-eso-gold/20 text-eso-gold rounded-lg text-sm flex flex-col gap-1">
+                      <strong>Missing Dependencies:</strong>
+                      <ul className="list-disc pl-5">
+                        {missingDeps.map(dep => (
+                          <li key={dep} className="mt-2 text-sm">
+                            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                              <span className="truncate flex-1 min-w-0" title={dep}>{dep}</span>
+                              <div className="shrink-0">
+                                <DependencyResolver depName={dep} />
+                              </div>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-eso-gold/70 text-xs mt-2">Click Auto-Install to search and install missing dependencies directly.</p>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <LinkingWizardModal />
       </div>
     </>
   );

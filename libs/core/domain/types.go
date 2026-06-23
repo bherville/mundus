@@ -16,17 +16,17 @@ const (
 // AddonMetadata represents addon information from any source (provider or local store).
 // This is the single source of truth for addon metadata across all layers.
 type AddonMetadata struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Author       string   `json:"author"`
-	Version      string   `json:"version"`
-	Description  string   `json:"description"`
-	Category     string   `json:"category"`
-	DownloadURL  string   `json:"download_url"`
-	Dependencies []string `json:"dependencies"`
-	ChangeLog    string   `json:"changelog,omitempty"`
-	Ignored      bool     `json:"ignored,omitempty"`
-	HasConflict  bool     `json:"has_conflict,omitempty"`
+	ID           string          `json:"id"`
+	Name         string          `json:"name"`
+	Author       string          `json:"author"`
+	Version      string          `json:"version"`
+	Description  string          `json:"description"`
+	Category     string          `json:"category"`
+	DownloadURL  string          `json:"download_url"`
+	Dependencies []string        `json:"dependencies"`
+	ChangeLog    string          `json:"changelog,omitempty"`
+	Ignored      bool            `json:"ignored,omitempty"`
+	HasConflict  bool            `json:"has_conflict,omitempty"`
 	Conflicts    []AddonMetadata `json:"conflicts,omitempty"`
 }
 
@@ -37,6 +37,7 @@ type Addon struct {
 	Status        AddonStatus   `json:"status"`
 	InstalledPath string        `json:"installed_path"`
 	IsEnabled     bool          `json:"is_enabled"`
+	ManifestName  string        `json:"manifest_name,omitempty"`
 	LoadMetrics   *LoadMetrics  `json:"load_metrics,omitempty"`
 }
 
@@ -47,13 +48,13 @@ type LoadMetrics struct {
 	SVSizeBytes     int64  `json:"sv_size_bytes"`
 	ImpactScore     int    `json:"impact_score"`
 	ImpactLevel     string `json:"impact_level"` // "Low", "Medium", "High", "Very High"
-	MeasuredLoadMs  *int64  `json:"measured_load_ms,omitempty"`
+	MeasuredLoadMs  *int64 `json:"measured_load_ms,omitempty"`
 }
 
 // DependencyNode represents a single addon and its dependency relationships.
 type DependencyNode struct {
-	Addon         Addon    `json:"addon"`
-	DependentDirs []string `json:"dependent_dirs"`  // Folders of addons that depend on this one
+	Addon          Addon    `json:"addon"`
+	DependentDirs  []string `json:"dependent_dirs"`  // Folders of addons that depend on this one
 	DependencyDirs []string `json:"dependency_dirs"` // Folders this addon depends on
 }
 
@@ -68,4 +69,26 @@ var esoColorRegex = regexp.MustCompile(`(?i)\|c[0-9a-f]{6}|\|r`)
 // CleanString removes ESO color codes from text, keeping only the raw readable characters.
 func CleanString(s string) string {
 	return esoColorRegex.ReplaceAllString(s, "")
+}
+
+// libAPIVersionSuffixRegex matches the trailing ESO library API-version suffix,
+// e.g. "-1.0", "-2.0", "-100" in names like "LibMediaProvider-1.0".
+var libAPIVersionSuffixRegex = regexp.MustCompile(`-[0-9]+(\.[0-9]+)*$`)
+
+// NormalizeDependencyName returns the canonical form of an addon/dependency name
+// for matching purposes.
+//
+// ESO addon manifests frequently declare dependencies using the library's
+// embedded API version, for example "## DependsOn: LibMediaProvider-1.0", while
+// the library is actually installed in a folder named "LibMediaProvider"
+// (without the suffix). Comparing the raw strings causes the dependency to be
+// reported as permanently "missing", and any manual link fails to "stick"
+// because the next scan re-derives the same mismatched name.
+//
+// This helper strips a single trailing API-version suffix so that
+// "LibMediaProvider-1.0" and "LibMediaProvider" compare as equal. Libraries
+// whose folders legitimately include the suffix (e.g. "LibAddonMenu-2.0") still
+// match, because callers should compare both the raw and normalized forms.
+func NormalizeDependencyName(name string) string {
+	return libAPIVersionSuffixRegex.ReplaceAllString(name, "")
 }

@@ -8,6 +8,39 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
+// versionBoundSeparators are the operators used in ESO DependsOn version constraints,
+// e.g. "LibFoo>=100" or "LibBar==42". We strip everything from the operator onward
+// to recover the bare addon name.
+var versionBoundSeparators = []string{">=", "<=", "==", ">", "<"}
+
+// ParseDependsOnField parses the raw value of a "## DependsOn:" manifest line into
+// a slice of clean dependency names.
+//
+// ESO manifests list dependencies as a whitespace-separated list of tokens, each of
+// which may carry an optional version constraint suffix (e.g. "LibFoo>=100"). This
+// function:
+//  1. Splits on whitespace.
+//  2. Strips any version-constraint suffix.
+//  3. Discards empty tokens.
+//
+// It does NOT filter by name pattern — callers are responsible for deciding which
+// dependencies are relevant (e.g. by cross-referencing installed folder names).
+func ParseDependsOnField(raw string) []string {
+	var deps []string
+	for _, token := range strings.Fields(raw) {
+		name := token
+		for _, sep := range versionBoundSeparators {
+			if idx := strings.Index(name, sep); idx != -1 {
+				name = name[:idx]
+			}
+		}
+		if name != "" {
+			deps = append(deps, name)
+		}
+	}
+	return deps
+}
+
 // ManifestInfo holds the metadata parsed from an ESO addon manifest (.txt file).
 type ManifestInfo struct {
 	Title          string
