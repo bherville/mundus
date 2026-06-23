@@ -1,5 +1,11 @@
 # @wailsapp/runtime
 
+## 2.0.3
+
+### Patch Changes
+
+- b021574: Fixed Tests Command
+
 ## 2.0.2
 
 ### Patch Changes
