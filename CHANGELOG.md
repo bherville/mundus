@@ -1,242 +1,270 @@
+## 0.23.0
+
+### Minor Changes
+
+- 858c628: ### ✨ Feature: Migrated Release Pipeline to Changesets
+
+  We have completely overhauled our release notes and versioning pipeline, migrating away from `semantic-release` to **Changesets**.
+
+  **Why the change?**
+  Previously, our release notes were automatically generated directly from developer commit messages. While this provided technical accuracy, it resulted in "ugly", jargon-heavy changelogs that failed to tell the story of what a feature actually accomplishes for the end-user.
+
+  By migrating to Changesets, we have decoupled our git commit history from our release notes. Developers are now prompted to write human-readable, detailed summaries (like this one!) whenever a feature is completed, which are then compiled into the final `CHANGELOG.md`.
+
+  **Pipeline Improvements:**
+  - Refactored `.gitlab-ci.yml` to support a two-stage release flow: consuming changesets via an automated Version Bump, and then publishing the release natively with the GitLab CLI.
+  - Rewrote the B2 binary upload script (`tools/b2-upload.js`) to operate independently of semantic-release plugins.
+  - Implemented a Husky `pre-push` hook that explicitly requires developers to document their changes with a changeset before pushing code to the remote repository.
+
+  ### 🐛 Bug Fix: Universal Search `is:lib` Helper
+  - Fixed an issue where the `is:lib` (and `is:dependency`) universal search filter was failing to trigger due to trailing whitespaces in the search input query.
+  - Added the `is:lib` syntax to the `AutocompleteSearch` dropdown and the Advanced Search help popover so users are aware of the filter's existence.
+
+  ### 🐛 Bug Fix: Manual ESOUI URL Extraction
+  - Resolved an issue in the Linking Wizard that caused manual installations to fail with the error: _"Could not find addon ID in the URL."_
+  - The wizard now uses robust regex extraction logic, allowing you to manually link or install addons using standard ESOUI URLs (containing `infoXXXX`), ID-parameterized URLs (`id=XXXX`), or just the raw numerical ID.
+
+### Patch Changes
+
+- 2280a18: ### 🐛 Bug Fix: Ampere Build Support
+- b423e50: ### 🐛 Bug Fix: Ampere golang Build Stability issue
+
 ## 0.22.0 (2026-06-22)
 
-* Merge branch '21-parallel-builds' into 'main' ([1781450](https://gitlab.com/bherville/mundus/commit/1781450))
-* feat(ci): restore parallel linux and windows builds ([715a32a](https://gitlab.com/bherville/mundus/commit/715a32a))
+- Merge branch '21-parallel-builds' into 'main' ([1781450](https://gitlab.com/bherville/mundus/commit/1781450))
+- feat(ci): restore parallel linux and windows builds ([715a32a](https://gitlab.com/bherville/mundus/commit/715a32a))
 
 ## 0.21.0 (2026-06-22)
 
-* Merge branch '28-enhance-logging' into 'main' ([b919d81](https://gitlab.com/bherville/mundus/commit/b919d81)), closes [#28](https://gitlab.com/bherville/mundus/issues/28)
-* feat: implement comprehensive logging across core packages ([bedb6b7](https://gitlab.com/bherville/mundus/commit/bedb6b7))
-* feat: migrate configuration to Viper, unify storage to AppData, and add auto-migration ([28a1943](https://gitlab.com/bherville/mundus/commit/28a1943))
+- Merge branch '28-enhance-logging' into 'main' ([b919d81](https://gitlab.com/bherville/mundus/commit/b919d81)), closes [#28](https://gitlab.com/bherville/mundus/issues/28)
+- feat: implement comprehensive logging across core packages ([bedb6b7](https://gitlab.com/bherville/mundus/commit/bedb6b7))
+- feat: migrate configuration to Viper, unify storage to AppData, and add auto-migration ([28a1943](https://gitlab.com/bherville/mundus/commit/28a1943))
 
 ## 0.20.0 (2026-06-22)
 
-* Merge branch '22-addon-dependency-tracking' into 'main' ([e1af883](https://gitlab.com/bherville/mundus/commit/e1af883))
-* Merge branch 'main' into 22-addon-dependency-tracking ([fc3c2f8](https://gitlab.com/bherville/mundus/commit/fc3c2f8))
-* fix: allow empty depends query to show all dependencies ([a7314f1](https://gitlab.com/bherville/mundus/commit/a7314f1))
-* fix: handle falsy dependencies in render loop ([36eb94a](https://gitlab.com/bherville/mundus/commit/36eb94a))
-* fix: handle falsy dependencies to prevent UI crash ([86ccf60](https://gitlab.com/bherville/mundus/commit/86ccf60))
-* fix: make info icon clickable popover ([2849812](https://gitlab.com/bherville/mundus/commit/2849812))
-* fix: parse manifest for dependencies on managed addons ([b8eb2c0](https://gitlab.com/bherville/mundus/commit/b8eb2c0))
-* fix: remove leftover ErrorBoundary wrapper from InstalledView ([11a2ea8](https://gitlab.com/bherville/mundus/commit/11a2ea8))
-* fix: resolve React hooks ordering violation in AdvancedSettings ([1916d57](https://gitlab.com/bherville/mundus/commit/1916d57))
-* fix: resolve React hooks ordering violation in InstalledView ([5cb66af](https://gitlab.com/bherville/mundus/commit/5cb66af)), closes [#310](https://gitlab.com/bherville/mundus/issues/310)
-* fix: use OnBeforeClose instead of OnShutdown to accurately capture window bounds ([462c079](https://gitlab.com/bherville/mundus/commit/462c079))
-* feat: add is:library search filter ([b05a5eb](https://gitlab.com/bherville/mundus/commit/b05a5eb))
-* feat: add missing dependency exporter and preserve window state ([98f0a1e](https://gitlab.com/bherville/mundus/commit/98f0a1e))
-* feat: bulk auto-install missing dependencies ([1f03410](https://gitlab.com/bherville/mundus/commit/1f03410))
-* feat: bypass strict search filter in autolink by fuzzy matching against cached list ([fedb3ad](https://gitlab.com/bherville/mundus/commit/fedb3ad))
-* feat: make dependencies section collapsible ([a6fcee1](https://gitlab.com/bherville/mundus/commit/a6fcee1))
-* feat: make required by section collapsible ([bebdf5b](https://gitlab.com/bherville/mundus/commit/bebdf5b))
-* feat(dependency-tracking): implement addon dependency tracking and universal autocomplete ([47dd625](https://gitlab.com/bherville/mundus/commit/47dd625))
-* feat(ui): move Resolve Missing Dependencies to primary header actions ([42f6958](https://gitlab.com/bherville/mundus/commit/42f6958))
-* feat(ui): move wizard export to footer dropdown ([dad312e](https://gitlab.com/bherville/mundus/commit/dad312e))
-* feat(ui): repurpose unmanaged wizard to support missing dependencies ([4cadd6f](https://gitlab.com/bherville/mundus/commit/4cadd6f))
-* chore: add ESLint configuration for React Hooks ([9babff5](https://gitlab.com/bherville/mundus/commit/9babff5))
+- Merge branch '22-addon-dependency-tracking' into 'main' ([e1af883](https://gitlab.com/bherville/mundus/commit/e1af883))
+- Merge branch 'main' into 22-addon-dependency-tracking ([fc3c2f8](https://gitlab.com/bherville/mundus/commit/fc3c2f8))
+- fix: allow empty depends query to show all dependencies ([a7314f1](https://gitlab.com/bherville/mundus/commit/a7314f1))
+- fix: handle falsy dependencies in render loop ([36eb94a](https://gitlab.com/bherville/mundus/commit/36eb94a))
+- fix: handle falsy dependencies to prevent UI crash ([86ccf60](https://gitlab.com/bherville/mundus/commit/86ccf60))
+- fix: make info icon clickable popover ([2849812](https://gitlab.com/bherville/mundus/commit/2849812))
+- fix: parse manifest for dependencies on managed addons ([b8eb2c0](https://gitlab.com/bherville/mundus/commit/b8eb2c0))
+- fix: remove leftover ErrorBoundary wrapper from InstalledView ([11a2ea8](https://gitlab.com/bherville/mundus/commit/11a2ea8))
+- fix: resolve React hooks ordering violation in AdvancedSettings ([1916d57](https://gitlab.com/bherville/mundus/commit/1916d57))
+- fix: resolve React hooks ordering violation in InstalledView ([5cb66af](https://gitlab.com/bherville/mundus/commit/5cb66af)), closes [#310](https://gitlab.com/bherville/mundus/issues/310)
+- fix: use OnBeforeClose instead of OnShutdown to accurately capture window bounds ([462c079](https://gitlab.com/bherville/mundus/commit/462c079))
+- feat: add is:library search filter ([b05a5eb](https://gitlab.com/bherville/mundus/commit/b05a5eb))
+- feat: add missing dependency exporter and preserve window state ([98f0a1e](https://gitlab.com/bherville/mundus/commit/98f0a1e))
+- feat: bulk auto-install missing dependencies ([1f03410](https://gitlab.com/bherville/mundus/commit/1f03410))
+- feat: bypass strict search filter in autolink by fuzzy matching against cached list ([fedb3ad](https://gitlab.com/bherville/mundus/commit/fedb3ad))
+- feat: make dependencies section collapsible ([a6fcee1](https://gitlab.com/bherville/mundus/commit/a6fcee1))
+- feat: make required by section collapsible ([bebdf5b](https://gitlab.com/bherville/mundus/commit/bebdf5b))
+- feat(dependency-tracking): implement addon dependency tracking and universal autocomplete ([47dd625](https://gitlab.com/bherville/mundus/commit/47dd625))
+- feat(ui): move Resolve Missing Dependencies to primary header actions ([42f6958](https://gitlab.com/bherville/mundus/commit/42f6958))
+- feat(ui): move wizard export to footer dropdown ([dad312e](https://gitlab.com/bherville/mundus/commit/dad312e))
+- feat(ui): repurpose unmanaged wizard to support missing dependencies ([4cadd6f](https://gitlab.com/bherville/mundus/commit/4cadd6f))
+- chore: add ESLint configuration for React Hooks ([9babff5](https://gitlab.com/bherville/mundus/commit/9babff5))
 
 ## <small>0.19.2 (2026-06-22)</small>
 
-* Merge branch '23-fix-profiller-load-times' into 'main' ([ed08b66](https://gitlab.com/bherville/mundus/commit/ed08b66)), closes [#23](https://gitlab.com/bherville/mundus/issues/23)
-* fix: add /reloadui warning for Measured Load times ([b52debb](https://gitlab.com/bherville/mundus/commit/b52debb))
+- Merge branch '23-fix-profiller-load-times' into 'main' ([ed08b66](https://gitlab.com/bherville/mundus/commit/ed08b66)), closes [#23](https://gitlab.com/bherville/mundus/issues/23)
+- fix: add /reloadui warning for Measured Load times ([b52debb](https://gitlab.com/bherville/mundus/commit/b52debb))
 
 ## <small>0.19.1 (2026-06-22)</small>
 
-* Merge branch '20-version-fix' into 'main' ([ddb5506](https://gitlab.com/bherville/mundus/commit/ddb5506)), closes [#20](https://gitlab.com/bherville/mundus/issues/20)
-* style: remove inline changelog rendering in about screen ([eb42229](https://gitlab.com/bherville/mundus/commit/eb42229))
-* chore: remove debug prompts blocking execution termination ([08f0490](https://gitlab.com/bherville/mundus/commit/08f0490))
-* chore: rename About Mundus to About in Sidebar ([a1ac248](https://gitlab.com/bherville/mundus/commit/a1ac248))
-* chore: update wails frontend bindings for load metrics ([5de864e](https://gitlab.com/bherville/mundus/commit/5de864e))
-* fix: build artifacts using correctly bumped version during release ([b2d22c5](https://gitlab.com/bherville/mundus/commit/b2d22c5))
+- Merge branch '20-version-fix' into 'main' ([ddb5506](https://gitlab.com/bherville/mundus/commit/ddb5506)), closes [#20](https://gitlab.com/bherville/mundus/issues/20)
+- style: remove inline changelog rendering in about screen ([eb42229](https://gitlab.com/bherville/mundus/commit/eb42229))
+- chore: remove debug prompts blocking execution termination ([08f0490](https://gitlab.com/bherville/mundus/commit/08f0490))
+- chore: rename About Mundus to About in Sidebar ([a1ac248](https://gitlab.com/bherville/mundus/commit/a1ac248))
+- chore: update wails frontend bindings for load metrics ([5de864e](https://gitlab.com/bherville/mundus/commit/5de864e))
+- fix: build artifacts using correctly bumped version during release ([b2d22c5](https://gitlab.com/bherville/mundus/commit/b2d22c5))
 
 ## 0.19.0 (2026-06-22)
 
-* Merge branch '19-addon-load-time-analysis' into 'main' ([f12aea5](https://gitlab.com/bherville/mundus/commit/f12aea5))
-* Merge branch 'main' into 19-addon-load-time-analysis ([a54b462](https://gitlab.com/bherville/mundus/commit/a54b462))
-* style: improve PerformanceView responsiveness and explain Impact Score ([d529d70](https://gitlab.com/bherville/mundus/commit/d529d70))
-* chore: clean up old PerformanceAnalysisModal.tsx and update version manifests ([870a97d](https://gitlab.com/bherville/mundus/commit/870a97d))
-* chore: remove InstallMundusProfiler from wails bindings ([3296e5a](https://gitlab.com/bherville/mundus/commit/3296e5a))
-* feat: implement addon load time analysis and companion profiler ([31e6ed3](https://gitlab.com/bherville/mundus/commit/31e6ed3))
-* feat: internal mundus addon provider for managed profiler ([d3cbe25](https://gitlab.com/bherville/mundus/commit/d3cbe25))
-* feat: move Impact Analysis to dedicated view tab ([de3b064](https://gitlab.com/bherville/mundus/commit/de3b064))
-* fix: change profiler version to 0.0.1 ([81f665d](https://gitlab.com/bherville/mundus/commit/81f665d))
-* fix: correctly handle 0ms load times and N/A states in UI ([d886cf0](https://gitlab.com/bherville/mundus/commit/d886cf0))
-* fix: use composite provider in app startup and throw error in installAddon ([15c62e8](https://gitlab.com/bherville/mundus/commit/15c62e8))
+- Merge branch '19-addon-load-time-analysis' into 'main' ([f12aea5](https://gitlab.com/bherville/mundus/commit/f12aea5))
+- Merge branch 'main' into 19-addon-load-time-analysis ([a54b462](https://gitlab.com/bherville/mundus/commit/a54b462))
+- style: improve PerformanceView responsiveness and explain Impact Score ([d529d70](https://gitlab.com/bherville/mundus/commit/d529d70))
+- chore: clean up old PerformanceAnalysisModal.tsx and update version manifests ([870a97d](https://gitlab.com/bherville/mundus/commit/870a97d))
+- chore: remove InstallMundusProfiler from wails bindings ([3296e5a](https://gitlab.com/bherville/mundus/commit/3296e5a))
+- feat: implement addon load time analysis and companion profiler ([31e6ed3](https://gitlab.com/bherville/mundus/commit/31e6ed3))
+- feat: internal mundus addon provider for managed profiler ([d3cbe25](https://gitlab.com/bherville/mundus/commit/d3cbe25))
+- feat: move Impact Analysis to dedicated view tab ([de3b064](https://gitlab.com/bherville/mundus/commit/de3b064))
+- fix: change profiler version to 0.0.1 ([81f665d](https://gitlab.com/bherville/mundus/commit/81f665d))
+- fix: correctly handle 0ms load times and N/A states in UI ([d886cf0](https://gitlab.com/bherville/mundus/commit/d886cf0))
+- fix: use composite provider in app startup and throw error in installAddon ([15c62e8](https://gitlab.com/bherville/mundus/commit/15c62e8))
 
 ## <small>0.18.1 (2026-06-21)</small>
 
-* Merge branch '17-change-log' into 'main' ([cf6cfab](https://gitlab.com/bherville/mundus/commit/cf6cfab))
-* fix: resolve duplicate changelogs, update UI, fix Windows updater elevation, and correct installer b ([3f8f933](https://gitlab.com/bherville/mundus/commit/3f8f933))
+- Merge branch '17-change-log' into 'main' ([cf6cfab](https://gitlab.com/bherville/mundus/commit/cf6cfab))
+- fix: resolve duplicate changelogs, update UI, fix Windows updater elevation, and correct installer b ([3f8f933](https://gitlab.com/bherville/mundus/commit/3f8f933))
 
 ## 0.18.0 (2026-06-21)
 
-* Merge branch '17-change-log' into 'main' ([9e891b6](https://gitlab.com/bherville/mundus/commit/9e891b6)), closes [#17](https://gitlab.com/bherville/mundus/issues/17)
-* style: organize action bar buttons into primary and external groups ([2abb575](https://gitlab.com/bherville/mundus/commit/2abb575))
-* fix: support changelog version headers with inline descriptions ([918747c](https://gitlab.com/bherville/mundus/commit/918747c))
-* fix: toggle alignment and changelog overview version display ([c80c24d](https://gitlab.com/bherville/mundus/commit/c80c24d))
-* docs: update changelogParser comment ([cbf805d](https://gitlab.com/bherville/mundus/commit/cbf805d))
-* feat: implement addon changelog display, version selector, and bbcode parser ([68ce91a](https://gitlab.com/bherville/mundus/commit/68ce91a))
+- Merge branch '17-change-log' into 'main' ([9e891b6](https://gitlab.com/bherville/mundus/commit/9e891b6)), closes [#17](https://gitlab.com/bherville/mundus/issues/17)
+- style: organize action bar buttons into primary and external groups ([2abb575](https://gitlab.com/bherville/mundus/commit/2abb575))
+- fix: support changelog version headers with inline descriptions ([918747c](https://gitlab.com/bherville/mundus/commit/918747c))
+- fix: toggle alignment and changelog overview version display ([c80c24d](https://gitlab.com/bherville/mundus/commit/c80c24d))
+- docs: update changelogParser comment ([cbf805d](https://gitlab.com/bherville/mundus/commit/cbf805d))
+- feat: implement addon changelog display, version selector, and bbcode parser ([68ce91a](https://gitlab.com/bherville/mundus/commit/68ce91a))
 
 ## 0.17.0 (2026-06-21)
 
-* Merge branch '17-change-log' into 'main' ([089cceb](https://gitlab.com/bherville/mundus/commit/089cceb))
-* ci: optimize resource requests and limit concurrency ([0141bb2](https://gitlab.com/bherville/mundus/commit/0141bb2))
-* feat: add changelog modal to view release notes ([ec62f4f](https://gitlab.com/bherville/mundus/commit/ec62f4f))
+- Merge branch '17-change-log' into 'main' ([089cceb](https://gitlab.com/bherville/mundus/commit/089cceb))
+- ci: optimize resource requests and limit concurrency ([0141bb2](https://gitlab.com/bherville/mundus/commit/0141bb2))
+- feat: add changelog modal to view release notes ([ec62f4f](https://gitlab.com/bherville/mundus/commit/ec62f4f))
 
 ## 0.16.0 (2026-06-21)
 
-* Merge branch '16-update-check-transparency' into 'main' ([7e95b50](https://gitlab.com/bherville/mundus/commit/7e95b50)), closes [#16](https://gitlab.com/bherville/mundus/issues/16)
-* feat: enhance app update check with detailed progress logging ([8b5323b](https://gitlab.com/bherville/mundus/commit/8b5323b))
+- Merge branch '16-update-check-transparency' into 'main' ([7e95b50](https://gitlab.com/bherville/mundus/commit/7e95b50)), closes [#16](https://gitlab.com/bherville/mundus/issues/16)
+- feat: enhance app update check with detailed progress logging ([8b5323b](https://gitlab.com/bherville/mundus/commit/8b5323b))
 
 ## <small>0.15.1 (2026-06-21)</small>
 
-* Merge branch 'fix-addon-toggling-ui' into 'main' ([dd1971c](https://gitlab.com/bherville/mundus/commit/dd1971c))
-* fix: resolve addon toggle UI state and add enabled/disabled sort ([ce66c18](https://gitlab.com/bherville/mundus/commit/ce66c18))
+- Merge branch 'fix-addon-toggling-ui' into 'main' ([dd1971c](https://gitlab.com/bherville/mundus/commit/dd1971c))
+- fix: resolve addon toggle UI state and add enabled/disabled sort ([ce66c18](https://gitlab.com/bherville/mundus/commit/ce66c18))
 
 ## 0.15.0 (2026-06-21)
 
-* Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-* Merge branch '14-addon-toggling' into 'main' ([ef9f871](https://gitlab.com/bherville/mundus/commit/ef9f871)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
-* fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
-* fix(ci): remove unused public artifact from release job ([bf84ff4](https://gitlab.com/bherville/mundus/commit/bf84ff4))
-* feat: implement addon toggling from UI (#14) ([de6f329](https://gitlab.com/bherville/mundus/commit/de6f329)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
-* feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-* feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
-* feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
-* chore(release): 0.15.0 [skip ci] ([5663866](https://gitlab.com/bherville/mundus/commit/5663866))
+- Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
+- Merge branch '14-addon-toggling' into 'main' ([ef9f871](https://gitlab.com/bherville/mundus/commit/ef9f871)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
+- fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
+- fix(ci): remove unused public artifact from release job ([bf84ff4](https://gitlab.com/bherville/mundus/commit/bf84ff4))
+- feat: implement addon toggling from UI (#14) ([de6f329](https://gitlab.com/bherville/mundus/commit/de6f329)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
+- feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
+- feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
+- feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
+- chore(release): 0.15.0 [skip ci] ([5663866](https://gitlab.com/bherville/mundus/commit/5663866))
 
 ## 0.15.0 (2026-06-21)
 
-* Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-* feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-* feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
-* feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
-* fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
+- Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
+- feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
+- feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
+- feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
+- fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
 
 ## <small>0.14.1 (2026-06-20)</small>
 
-* Merge branch '15-perf-optimize-gitlab-ci-pipeline-and-kubernetes-runner-performance' into 'main' ([3fd09bc](https://gitlab.com/bherville/mundus/commit/3fd09bc)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
-* perf: optimize GitLab CI pipeline and Kubernetes runner performance ([42fed1a](https://gitlab.com/bherville/mundus/commit/42fed1a)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
+- Merge branch '15-perf-optimize-gitlab-ci-pipeline-and-kubernetes-runner-performance' into 'main' ([3fd09bc](https://gitlab.com/bherville/mundus/commit/3fd09bc)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
+- perf: optimize GitLab CI pipeline and Kubernetes runner performance ([42fed1a](https://gitlab.com/bherville/mundus/commit/42fed1a)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
 
 ## 0.14.0 (2026-06-20)
 
-* Merge branch '11-addon-details-view-ui' into 'main' ([672a3ec](https://gitlab.com/bherville/mundus/commit/672a3ec)), closes [#11](https://gitlab.com/bherville/mundus/issues/11) [#11](https://gitlab.com/bherville/mundus/issues/11)
-* fix: use custom appicon in about page ([c4063b4](https://gitlab.com/bherville/mundus/commit/c4063b4))
-* fix: use GitLab icon instead of GitHub on About page ([cc62b30](https://gitlab.com/bherville/mundus/commit/cc62b30))
-* chore: update wails bindings for GetVersion ([7aa12e0](https://gitlab.com/bherville/mundus/commit/7aa12e0))
-* feat: Add addon details view slide-over drawer UI (resolves #11) ([b803b7e](https://gitlab.com/bherville/mundus/commit/b803b7e)), closes [#11](https://gitlab.com/bherville/mundus/issues/11)
-* feat: determine version dynamically from backend via embedded wails.json ([948b97b](https://gitlab.com/bherville/mundus/commit/948b97b))
-* style: update Profiles page to use app-wide themes and components ([cbb88cb](https://gitlab.com/bherville/mundus/commit/cbb88cb))
+- Merge branch '11-addon-details-view-ui' into 'main' ([672a3ec](https://gitlab.com/bherville/mundus/commit/672a3ec)), closes [#11](https://gitlab.com/bherville/mundus/issues/11) [#11](https://gitlab.com/bherville/mundus/issues/11)
+- fix: use custom appicon in about page ([c4063b4](https://gitlab.com/bherville/mundus/commit/c4063b4))
+- fix: use GitLab icon instead of GitHub on About page ([cc62b30](https://gitlab.com/bherville/mundus/commit/cc62b30))
+- chore: update wails bindings for GetVersion ([7aa12e0](https://gitlab.com/bherville/mundus/commit/7aa12e0))
+- feat: Add addon details view slide-over drawer UI (resolves #11) ([b803b7e](https://gitlab.com/bherville/mundus/commit/b803b7e)), closes [#11](https://gitlab.com/bherville/mundus/issues/11)
+- feat: determine version dynamically from backend via embedded wails.json ([948b97b](https://gitlab.com/bherville/mundus/commit/948b97b))
+- style: update Profiles page to use app-wide themes and components ([cbb88cb](https://gitlab.com/bherville/mundus/commit/cbb88cb))
 
 ## 0.13.0 (2026-06-20)
 
-* chore: add stdin pause to debug build to prevent console from closing immediately on exit ([713f32e](https://gitlab.com/bherville/mundus/commit/713f32e))
-* chore: temporarily enable debug build and console stdout to diagnose silent crash on user machine ([2ae45ee](https://gitlab.com/bherville/mundus/commit/2ae45ee))
-* chore: trigger release pipeline ([f5b0f25](https://gitlab.com/bherville/mundus/commit/f5b0f25))
-* chore(ci): set GIT_DEPTH to 0 for full tag history in semantic-release ([cf12fa9](https://gitlab.com/bherville/mundus/commit/cf12fa9))
-* Merge branch '10-branding-and-about-screen' into 'main' ([414d07e](https://gitlab.com/bherville/mundus/commit/414d07e)), closes [#10](https://gitlab.com/bherville/mundus/issues/10)
-* fix(core): initialize contexts map in default config to prevent nil map panic on first launch ([ae4fb5f](https://gitlab.com/bherville/mundus/commit/ae4fb5f))
-* fix(core): populate active context paths into legacy config structure to resolve relative path bugs ([5341abf](https://gitlab.com/bherville/mundus/commit/5341abf))
-* fix(desktop): extract numeric ESOUI ID from URL before queuing downloads to prevent 404 errors ([28563a0](https://gitlab.com/bherville/mundus/commit/28563a0))
-* fix(desktop): improve Minion import performance and remove debug window ([fbf90c3](https://gitlab.com/bherville/mundus/commit/fbf90c3))
-* fix(installer): remove quotes around DisplayIcon registry value to fix generic icon bug in windows i ([2208a44](https://gitlab.com/bherville/mundus/commit/2208a44))
-* fix(ui): strip BBCode tags and decode HTML entities in addon descriptions ([55be75e](https://gitlab.com/bherville/mundus/commit/55be75e))
-* fix(windows): force icon regeneration and add silent crash logging ([7f3749b](https://gitlab.com/bherville/mundus/commit/7f3749b))
-* fix(windows): force kill running mundus.exe in setup and redirect stdout for Windows GUI crash loggi ([f6fd954](https://gitlab.com/bherville/mundus/commit/f6fd954))
-* fix(windows): resolve stale icon caching and WebView2 runtime errors ([d5fedc0](https://gitlab.com/bherville/mundus/commit/d5fedc0))
-* fix(windows): revert to pure Go WebView2Loader to avoid missing C++ DLL dependencies on non-dev mach ([5c239fa](https://gitlab.com/bherville/mundus/commit/5c239fa))
-* fix(windows): switch to -webview2 embed to force silent WebView2 deployment/repair on corrupt target ([350a89e](https://gitlab.com/bherville/mundus/commit/350a89e))
-* fix(windows): switch to native_webview2loader to resolve silent crash on Explorer launch ([6b82734](https://gitlab.com/bherville/mundus/commit/6b82734))
-* feat: Add branding and about screen for work item 10 ([65467b7](https://gitlab.com/bherville/mundus/commit/65467b7))
-* feat(installer): add .onInit function to silently uninstall previous version for clean upgrades ([1b17400](https://gitlab.com/bherville/mundus/commit/1b17400))
-* feat(installer): add publisher, icon, and size metadata to registry and add finish page to launch UI ([0ce01c2](https://gitlab.com/bherville/mundus/commit/0ce01c2))
-* feat(installer): dynamically hide launch checkbox if desktop UI is not installed ([5471d07](https://gitlab.com/bherville/mundus/commit/5471d07))
-* feat(windows): fix exe icons, version info metadata, and Explorer launching issues ([a4abc5b](https://gitlab.com/bherville/mundus/commit/a4abc5b))
-* docs: update EULA to adhere to Microsoft Edge WebView2 redistribution terms and disclosures ([e8f0355](https://gitlab.com/bherville/mundus/commit/e8f0355))
+- chore: add stdin pause to debug build to prevent console from closing immediately on exit ([713f32e](https://gitlab.com/bherville/mundus/commit/713f32e))
+- chore: temporarily enable debug build and console stdout to diagnose silent crash on user machine ([2ae45ee](https://gitlab.com/bherville/mundus/commit/2ae45ee))
+- chore: trigger release pipeline ([f5b0f25](https://gitlab.com/bherville/mundus/commit/f5b0f25))
+- chore(ci): set GIT_DEPTH to 0 for full tag history in semantic-release ([cf12fa9](https://gitlab.com/bherville/mundus/commit/cf12fa9))
+- Merge branch '10-branding-and-about-screen' into 'main' ([414d07e](https://gitlab.com/bherville/mundus/commit/414d07e)), closes [#10](https://gitlab.com/bherville/mundus/issues/10)
+- fix(core): initialize contexts map in default config to prevent nil map panic on first launch ([ae4fb5f](https://gitlab.com/bherville/mundus/commit/ae4fb5f))
+- fix(core): populate active context paths into legacy config structure to resolve relative path bugs ([5341abf](https://gitlab.com/bherville/mundus/commit/5341abf))
+- fix(desktop): extract numeric ESOUI ID from URL before queuing downloads to prevent 404 errors ([28563a0](https://gitlab.com/bherville/mundus/commit/28563a0))
+- fix(desktop): improve Minion import performance and remove debug window ([fbf90c3](https://gitlab.com/bherville/mundus/commit/fbf90c3))
+- fix(installer): remove quotes around DisplayIcon registry value to fix generic icon bug in windows i ([2208a44](https://gitlab.com/bherville/mundus/commit/2208a44))
+- fix(ui): strip BBCode tags and decode HTML entities in addon descriptions ([55be75e](https://gitlab.com/bherville/mundus/commit/55be75e))
+- fix(windows): force icon regeneration and add silent crash logging ([7f3749b](https://gitlab.com/bherville/mundus/commit/7f3749b))
+- fix(windows): force kill running mundus.exe in setup and redirect stdout for Windows GUI crash loggi ([f6fd954](https://gitlab.com/bherville/mundus/commit/f6fd954))
+- fix(windows): resolve stale icon caching and WebView2 runtime errors ([d5fedc0](https://gitlab.com/bherville/mundus/commit/d5fedc0))
+- fix(windows): revert to pure Go WebView2Loader to avoid missing C++ DLL dependencies on non-dev mach ([5c239fa](https://gitlab.com/bherville/mundus/commit/5c239fa))
+- fix(windows): switch to -webview2 embed to force silent WebView2 deployment/repair on corrupt target ([350a89e](https://gitlab.com/bherville/mundus/commit/350a89e))
+- fix(windows): switch to native_webview2loader to resolve silent crash on Explorer launch ([6b82734](https://gitlab.com/bherville/mundus/commit/6b82734))
+- feat: Add branding and about screen for work item 10 ([65467b7](https://gitlab.com/bherville/mundus/commit/65467b7))
+- feat(installer): add .onInit function to silently uninstall previous version for clean upgrades ([1b17400](https://gitlab.com/bherville/mundus/commit/1b17400))
+- feat(installer): add publisher, icon, and size metadata to registry and add finish page to launch UI ([0ce01c2](https://gitlab.com/bherville/mundus/commit/0ce01c2))
+- feat(installer): dynamically hide launch checkbox if desktop UI is not installed ([5471d07](https://gitlab.com/bherville/mundus/commit/5471d07))
+- feat(windows): fix exe icons, version info metadata, and Explorer launching issues ([a4abc5b](https://gitlab.com/bherville/mundus/commit/a4abc5b))
+- docs: update EULA to adhere to Microsoft Edge WebView2 redistribution terms and disclosures ([e8f0355](https://gitlab.com/bherville/mundus/commit/e8f0355))
 
 ## <small>0.10.1 (2026-06-19)</small>
 
-* Fix Windows UI startup and fully implement logging flags ([3e54852](https://gitlab.com/bherville/mundus/commit/3e54852))
-* Merge branch 'fix-linux-packages-release' into 'main' ([8b333b9](https://gitlab.com/bherville/mundus/commit/8b333b9))
-* Merge branch 'fix-windows-startup' into 'main' ([b929959](https://gitlab.com/bherville/mundus/commit/b929959))
-* fix(release): add linux deb and rpm packages to release assets ([5d73f00](https://gitlab.com/bherville/mundus/commit/5d73f00))
+- Fix Windows UI startup and fully implement logging flags ([3e54852](https://gitlab.com/bherville/mundus/commit/3e54852))
+- Merge branch 'fix-linux-packages-release' into 'main' ([8b333b9](https://gitlab.com/bherville/mundus/commit/8b333b9))
+- Merge branch 'fix-windows-startup' into 'main' ([b929959](https://gitlab.com/bherville/mundus/commit/b929959))
+- fix(release): add linux deb and rpm packages to release assets ([5d73f00](https://gitlab.com/bherville/mundus/commit/5d73f00))
 
 ## 0.10.0 (2026-06-19)
 
-* Merge branch '8-implement-linux-installer' into 'main' ([2e1b03a](https://gitlab.com/bherville/mundus/commit/2e1b03a)), closes [#8](https://gitlab.com/bherville/mundus/issues/8)
-* feat: implement linux installer build process for deb and rpm ([9ef5a2f](https://gitlab.com/bherville/mundus/commit/9ef5a2f))
+- Merge branch '8-implement-linux-installer' into 'main' ([2e1b03a](https://gitlab.com/bherville/mundus/commit/2e1b03a)), closes [#8](https://gitlab.com/bherville/mundus/issues/8)
+- feat: implement linux installer build process for deb and rpm ([9ef5a2f](https://gitlab.com/bherville/mundus/commit/9ef5a2f))
 
 ## <small>0.9.3 (2026-06-19)</small>
 
-* Merge branch '9-nsis-ui-launch-fix' into 'main' ([4f60a1f](https://gitlab.com/bherville/mundus/commit/4f60a1f))
-* fix: set webview2 user data path to appdata to allow UI to launch when installed in Program Files ([59f9a69](https://gitlab.com/bherville/mundus/commit/59f9a69))
+- Merge branch '9-nsis-ui-launch-fix' into 'main' ([4f60a1f](https://gitlab.com/bherville/mundus/commit/4f60a1f))
+- fix: set webview2 user data path to appdata to allow UI to launch when installed in Program Files ([59f9a69](https://gitlab.com/bherville/mundus/commit/59f9a69))
 
 ## <small>0.9.2 (2026-06-19)</small>
 
-* Merge branch '9-nsis-ui-launch-fix' into 'main' ([e4bd828](https://gitlab.com/bherville/mundus/commit/e4bd828)), closes [#9](https://gitlab.com/bherville/mundus/issues/9)
-* Merge branch 'chore/optimize-ci-builds' into 'main' ([c27a8a7](https://gitlab.com/bherville/mundus/commit/c27a8a7))
-* fix: use /oname in NSIS script to avoid AV file locking issues during Rename ([4be13e4](https://gitlab.com/bherville/mundus/commit/4be13e4))
-* ci: organize release artifacts by categorizing checksums as other ([abab5f0](https://gitlab.com/bherville/mundus/commit/abab5f0))
+- Merge branch '9-nsis-ui-launch-fix' into 'main' ([e4bd828](https://gitlab.com/bherville/mundus/commit/e4bd828)), closes [#9](https://gitlab.com/bherville/mundus/issues/9)
+- Merge branch 'chore/optimize-ci-builds' into 'main' ([c27a8a7](https://gitlab.com/bherville/mundus/commit/c27a8a7))
+- fix: use /oname in NSIS script to avoid AV file locking issues during Rename ([4be13e4](https://gitlab.com/bherville/mundus/commit/4be13e4))
+- ci: organize release artifacts by categorizing checksums as other ([abab5f0](https://gitlab.com/bherville/mundus/commit/abab5f0))
 
 ## <small>0.9.1 (2026-06-19)</small>
 
-* Merge branch '7-ci-move-builds' into 'main' ([2730ec0](https://gitlab.com/bherville/mundus/commit/2730ec0)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
-* Merge branch 'chore/optimize-ci-builds' into 'main' ([822ea77](https://gitlab.com/bherville/mundus/commit/822ea77))
-* ci: delegate wails frontend build to nx to utilize caching ([695a1e9](https://gitlab.com/bherville/mundus/commit/695a1e9))
-* ci: eliminate redundant builds in test pipeline ([d561b1b](https://gitlab.com/bherville/mundus/commit/d561b1b))
-* ci: move Linux and Windows package builds to separate build stages ([5d86036](https://gitlab.com/bherville/mundus/commit/5d86036)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
-* ci: specify cache outputs for build targets to properly cache binaries ([d28aa04](https://gitlab.com/bherville/mundus/commit/d28aa04))
-* fix: trigger patch release ([a25a740](https://gitlab.com/bherville/mundus/commit/a25a740))
+- Merge branch '7-ci-move-builds' into 'main' ([2730ec0](https://gitlab.com/bherville/mundus/commit/2730ec0)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
+- Merge branch 'chore/optimize-ci-builds' into 'main' ([822ea77](https://gitlab.com/bherville/mundus/commit/822ea77))
+- ci: delegate wails frontend build to nx to utilize caching ([695a1e9](https://gitlab.com/bherville/mundus/commit/695a1e9))
+- ci: eliminate redundant builds in test pipeline ([d561b1b](https://gitlab.com/bherville/mundus/commit/d561b1b))
+- ci: move Linux and Windows package builds to separate build stages ([5d86036](https://gitlab.com/bherville/mundus/commit/5d86036)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
+- ci: specify cache outputs for build targets to properly cache binaries ([d28aa04](https://gitlab.com/bherville/mundus/commit/d28aa04))
+- fix: trigger patch release ([a25a740](https://gitlab.com/bherville/mundus/commit/a25a740))
 
 ## 0.9.0 (2026-06-19)
 
-* Merge branch '6-feat-windows-nsis-installer-for-mundus-ui-and-cli' into 'main' ([828e301](https://gitlab.com/bherville/mundus/commit/828e301)), closes [#6](https://gitlab.com/bherville/mundus/issues/6)
-* Fix: Intermediate layers of the builder image are now pushed so Kaniko doesnt have to completely reb ([1420f4a](https://gitlab.com/bherville/mundus/commit/1420f4a))
-* feat: Windows NSIS Installer for Mundus UI and CLI ([5a2f814](https://gitlab.com/bherville/mundus/commit/5a2f814))
-* feat: Windows NSIS Installer for Mundus UI and CLI ([bbc5718](https://gitlab.com/bherville/mundus/commit/bbc5718))
+- Merge branch '6-feat-windows-nsis-installer-for-mundus-ui-and-cli' into 'main' ([828e301](https://gitlab.com/bherville/mundus/commit/828e301)), closes [#6](https://gitlab.com/bherville/mundus/issues/6)
+- Fix: Intermediate layers of the builder image are now pushed so Kaniko doesnt have to completely reb ([1420f4a](https://gitlab.com/bherville/mundus/commit/1420f4a))
+- feat: Windows NSIS Installer for Mundus UI and CLI ([5a2f814](https://gitlab.com/bherville/mundus/commit/5a2f814))
+- feat: Windows NSIS Installer for Mundus UI and CLI ([bbc5718](https://gitlab.com/bherville/mundus/commit/bbc5718))
 
 ## 0.8.0 (2026-06-19)
 
-* Merge branch '5-add-cobra-logging-flags' into 'main' ([02d014f](https://gitlab.com/bherville/mundus/commit/02d014f)), closes [#5](https://gitlab.com/bherville/mundus/issues/5)
-* feat: add Cobra CLI logging flags to UI binary ([653884d](https://gitlab.com/bherville/mundus/commit/653884d))
+- Merge branch '5-add-cobra-logging-flags' into 'main' ([02d014f](https://gitlab.com/bherville/mundus/commit/02d014f)), closes [#5](https://gitlab.com/bherville/mundus/issues/5)
+- feat: add Cobra CLI logging flags to UI binary ([653884d](https://gitlab.com/bherville/mundus/commit/653884d))
 
 ## <small>0.7.1 (2026-06-19)</small>
 
-* Merge branch '3-implement-more-unit-tests' into 'main' ([4a31f9a](https://gitlab.com/bherville/mundus/commit/4a31f9a)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
-* fix: incorrect webview2 runtime ([d30f429](https://gitlab.com/bherville/mundus/commit/d30f429))
-* ci: cache Go modules in GitLab CI to resolve cache warning ([3de467f](https://gitlab.com/bherville/mundus/commit/3de467f))
-* test: implement core, cli, and frontend unit testing (#3) ([cce2a80](https://gitlab.com/bherville/mundus/commit/cce2a80)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
+- Merge branch '3-implement-more-unit-tests' into 'main' ([4a31f9a](https://gitlab.com/bherville/mundus/commit/4a31f9a)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
+- fix: incorrect webview2 runtime ([d30f429](https://gitlab.com/bherville/mundus/commit/d30f429))
+- ci: cache Go modules in GitLab CI to resolve cache warning ([3de467f](https://gitlab.com/bherville/mundus/commit/3de467f))
+- test: implement core, cli, and frontend unit testing (#3) ([cce2a80](https://gitlab.com/bherville/mundus/commit/cce2a80)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
 
 ## 0.7.0 (2026-06-19)
 
-* Merge branch '4-streamline-gitlab-ci-build' into 'main' ([6784333](https://gitlab.com/bherville/mundus/commit/6784333)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
-* fix(desktop): sort by Needs Attention by default in My Addons ([6df764e](https://gitlab.com/bherville/mundus/commit/6df764e))
-* feat: streamline gitlab ci build and release process ([c6d5e7d](https://gitlab.com/bherville/mundus/commit/c6d5e7d)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
+- Merge branch '4-streamline-gitlab-ci-build' into 'main' ([6784333](https://gitlab.com/bherville/mundus/commit/6784333)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
+- fix(desktop): sort by Needs Attention by default in My Addons ([6df764e](https://gitlab.com/bherville/mundus/commit/6df764e))
+- feat: streamline gitlab ci build and release process ([c6d5e7d](https://gitlab.com/bherville/mundus/commit/c6d5e7d)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
 
 ## <small>0.6.3 (2026-06-18)</small>
 
-* fix: trigger release to apply changesets config ([8139208](https://gitlab.com/bherville/mundus/commit/8139208))
-* chore(release): group changeset commits into a dedicated section ([b788cc3](https://gitlab.com/bherville/mundus/commit/b788cc3))
+- fix: trigger release to apply changesets config ([8139208](https://gitlab.com/bherville/mundus/commit/8139208))
+- chore(release): group changeset commits into a dedicated section ([b788cc3](https://gitlab.com/bherville/mundus/commit/b788cc3))
 
 ## [0.6.2](https://gitlab.com/bherville/mundus/compare/v0.6.1...v0.6.2) (2026-06-18)
 
-
 ### Bug Fixes
 
-* trigger release to apply new asset configuration ([687487b](https://gitlab.com/bherville/mundus/commit/687487b3151c4c5eeb86f76a94e305e2d386240c))
+- trigger release to apply new asset configuration ([687487b](https://gitlab.com/bherville/mundus/commit/687487b3151c4c5eeb86f76a94e305e2d386240c))
 
 ## [0.6.1](https://gitlab.com/bherville/mundus/compare/v0.6.0...v0.6.1) (2026-06-18)
 
-
 ### Bug Fixes
 
-* remove wails clean flag to preserve linux binaries during windows build ([6afed49](https://gitlab.com/bherville/mundus/commit/6afed499ae55bdffb4ba8f289aec88c565d325d7))
+- remove wails clean flag to preserve linux binaries during windows build ([6afed49](https://gitlab.com/bherville/mundus/commit/6afed499ae55bdffb4ba8f289aec88c565d325d7))
 
 # [0.6.0](https://gitlab.com/bherville/mundus/compare/v0.5.6...v0.6.0) (2026-06-18)
 
-
 ### Features
 
-* migrate from changesets to semantic-release ([078ad53](https://gitlab.com/bherville/mundus/commit/078ad53d389e34c4b2c5e86cd7a22fbdb9676a6f))
+- migrate from changesets to semantic-release ([078ad53](https://gitlab.com/bherville/mundus/commit/078ad53d389e34c4b2c5e86cd7a22fbdb9676a6f))
 
 # mundus
 
