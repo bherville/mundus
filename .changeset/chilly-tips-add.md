@@ -4,6 +4,8 @@
 
 Add security scanning stage to CI pipeline
 
+## New Features
+
 Introduces a dedicated `security` stage to the GitLab CI pipeline that runs on all merge requests and pushes to `main`. All tools are open-source and free-tier compatible — no GitLab managed templates are used.
 
 - **sast**: static analysis via `gosec` (Go) and `semgrep` (TypeScript/React)

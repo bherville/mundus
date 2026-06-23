@@ -1,28 +1,73 @@
-# Cross-compile Go tools using the native host architecture
+# Global build args — must be declared before the first FROM.
+# Redeclare with bare ARG (no value) inside any stage that needs them.
+ARG BUILDPLATFORM_ARCH=linux/amd64
+
+# ---------------------------------------------------------------------------
+# Stage 1: Cross-compile build tools for the target platform
+# ---------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM golang:bookworm AS go-builder
 
 ARG TARGETARCH
 
-# Set up cross-compilation environment
 ENV CGO_ENABLED=0
 ENV GOOS=linux
 ENV GOARCH=$TARGETARCH
 
-# Install tools cross-compiled for the target architecture
-RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest \
-    && go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest \
-    && go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest \
-    && go install gitlab.com/gitlab-org/cli/cmd/glab@latest \
-    && go install gotest.tools/gotestsum@latest
+# Build tools only — security tools are in their own stage below.
+# Each on its own RUN layer for better cache granularity.
+RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
+RUN go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+RUN go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
+RUN go install gitlab.com/gitlab-org/cli/cmd/glab@latest
+RUN go install gotest.tools/gotestsum@latest
 
-# Install security scanning tools
-RUN go install github.com/securego/gosec/v2/cmd/gosec@latest \
-    && go install golang.org/x/vuln/cmd/govulncheck@latest \
-    && go install github.com/zricethezav/gitleaks/v8@latest \
-    && go install github.com/google/go-licenses@latest \
-    && go install github.com/google/osv-scanner/cmd/osv-scanner@latest
+# ---------------------------------------------------------------------------
+# Stage 2: Security tools — always built natively on the CI runner platform.
+# Using $BUILDPLATFORM means these compile natively (no cross-compilation),
+# so binaries land in /go/bin rather than /go/linux_<arch>/.
+# Tools with prebuilt binaries use curl to avoid compile time entirely.
+# Tools without prebuilt binaries use go install with module cache mounts.
+# ---------------------------------------------------------------------------
+FROM --platform=$BUILDPLATFORM golang:bookworm AS security-builder
 
-# Final builder image
+# Resolve the runner arch (arm64 → arm64, amd64 → amd64) for download URLs.
+# This makes prebuilt binary downloads work correctly on both arm64 and amd64 runners.
+ARG TARGETPLATFORM
+ARG BUILDPLATFORM
+
+RUN dpkg --print-architecture > /tmp/arch.txt && cat /tmp/arch.txt
+
+# gitleaks v8.30.1 — publishes arm64 + amd64 prebuilt binaries
+RUN ARCH=$(dpkg --print-architecture) \
+    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${ARCH}.tar.gz" \
+    | tar -xz -C /usr/local/bin gitleaks
+
+# gosec v2.24.7 — publishes arm64 + amd64 prebuilt binaries
+RUN ARCH=$(dpkg --print-architecture) \
+    && curl -fsSL "https://github.com/securego/gosec/releases/download/v2.24.7/gosec_2.24.7_linux_${ARCH}.tar.gz" \
+    | tar -xz -C /usr/local/bin gosec
+
+# osv-scanner v2.3.5 — publishes arm64 + amd64 prebuilt binaries
+# Note: osv-scanner uses uname-style arch names (arm64, amd64) not Debian-style
+RUN ARCH=$(dpkg --print-architecture) \
+    && curl -fsSL "https://github.com/google/osv-scanner/releases/download/v2.3.5/osv-scanner_linux_${ARCH}" \
+    -o /usr/local/bin/osv-scanner \
+    && chmod +x /usr/local/bin/osv-scanner
+
+# govulncheck — no prebuilt binary, use go install with module cache mount
+# to avoid redownloading on every build
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go install golang.org/x/vuln/cmd/govulncheck@latest
+
+# go-licenses — no prebuilt binary, use go install with module cache mount
+RUN --mount=type=cache,target=/root/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go install github.com/google/go-licenses@latest
+
+# ---------------------------------------------------------------------------
+# Stage 3: Final CI builder image
+# ---------------------------------------------------------------------------
 FROM node:22-bookworm
 
 # Install required system dependencies.
@@ -42,13 +87,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rpm \
     && rm -rf /var/lib/apt/lists/*
 
-# Install semgrep as a prebuilt binary (avoids adding Python + pip + venv ~80MB)
-RUN curl -fsSL https://github.com/semgrep/semgrep/releases/latest/download/semgrep-linux-$(dpkg --print-architecture) \
-    -o /usr/local/bin/semgrep \
-    && chmod +x /usr/local/bin/semgrep
-
-# Install pnpm
-RUN npm install -g pnpm@9.0.0
+# Enable pnpm via Corepack (ships with node:22, no npm install needed).
+RUN corepack enable && corepack prepare pnpm@9.0.0 --activate
 
 ARG TARGETARCH
 
@@ -62,5 +102,12 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; 
     && rm go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg
 
-# Copy the cross-compiled CLI tools into the final image
+# Copy cross-compiled build tools
 COPY --from=go-builder /go/bin/* $GOPATH/bin/
+
+# Copy prebuilt security binaries from security-builder
+COPY --from=security-builder /usr/local/bin/gitleaks /usr/local/bin/gitleaks
+COPY --from=security-builder /usr/local/bin/gosec /usr/local/bin/gosec
+COPY --from=security-builder /usr/local/bin/osv-scanner /usr/local/bin/osv-scanner
+COPY --from=security-builder /go/bin/govulncheck $GOPATH/bin/govulncheck
+COPY --from=security-builder /go/bin/go-licenses $GOPATH/bin/go-licenses
