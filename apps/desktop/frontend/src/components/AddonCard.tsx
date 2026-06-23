@@ -40,7 +40,8 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
   const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [removeVars, setRemoveVars] = useState(false);
-  const [showDeps, setShowDeps] = useState(false);
+  const [showDependsOn, setShowDependsOn] = useState(false);
+  const [showRequiredBy, setShowRequiredBy] = useState(false);
 
   let cardStyle = status === 'Conflict' 
     ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
@@ -120,30 +121,35 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             if (dependsOn.length === 0 && requiredBy.length === 0) return null;
 
             return (
-              <div className="mt-4">
-                <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setShowDeps(!showDeps);
-                  }}
-                  className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
-                >
-                  {showDeps ? 'Hide Dependencies' : 'Show Dependencies'}
-                </button>
-                
-                {showDeps && (
-                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-eso-charcoal/20 p-3 rounded-lg border border-eso-charcoal/50">
-                    {dependsOn.length > 0 && (
-                      <div>
-                        <span className="font-semibold text-eso-light block mb-1">Depends On:</span>
+              <div className="mt-4 flex flex-col gap-2">
+                {dependsOn.length > 0 && (
+                  <div>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); setShowDependsOn(!showDependsOn); }}
+                      className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
+                    >
+                      {showDependsOn ? 'Hide Depends On' : `Show Depends On (${dependsOn.length})`}
+                    </button>
+                    {showDependsOn && (
+                      <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
                           {dependsOn.map(dep => <li key={dep}>{dep}</li>)}
                         </ul>
                       </div>
                     )}
-                    {requiredBy.length > 0 && (
-                      <div>
-                        <span className="font-semibold text-eso-light block mb-1">Required By:</span>
+                  </div>
+                )}
+
+                {requiredBy.length > 0 && (
+                  <div>
+                    <button 
+                      onClick={(e) => { e.stopPropagation(); setShowRequiredBy(!showRequiredBy); }}
+                      className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
+                    >
+                      {showRequiredBy ? 'Hide Required By' : `Show Required By (${requiredBy.length})`}
+                    </button>
+                    {showRequiredBy && (
+                      <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
                           {requiredBy.map(req => <li key={req}>{req}</li>)}
                         </ul>

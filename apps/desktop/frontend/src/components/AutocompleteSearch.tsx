@@ -100,12 +100,12 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed }: A
           />
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-2 text-eso-stone z-10">
             {searchQuery && (
-              <button onClick={() => setSearchQuery('')} className="hover:text-eso-light">
+              <button type="button" onClick={() => setSearchQuery('')} className="hover:text-eso-light">
                 <X className="w-4 h-4" />
               </button>
             )}
             <Popover className="relative flex items-center">
-              <Popover.Button className="hover:text-eso-light focus:outline-none">
+              <Popover.Button type="button" className="hover:text-eso-light focus:outline-none">
                 <Info className="w-4 h-4" />
               </Popover.Button>
               <Popover.Panel className="absolute right-0 top-full mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl p-4 z-50 text-sm text-eso-light">

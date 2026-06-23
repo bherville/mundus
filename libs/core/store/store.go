@@ -214,6 +214,10 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 				cleanDep = strings.Split(cleanDep, "<=")[0]
 				cleanDep = strings.Split(cleanDep, "==")[0]
 				if cleanDep != "" {
+					lowerDep := strings.ToLower(cleanDep)
+					if strings.HasSuffix(lowerDep, "fightdata") || strings.HasSuffix(lowerDep, "data") && (strings.Contains(lowerDep, "combatmetrics") || strings.Contains(lowerDep, "aui")) {
+						continue
+					}
 					deps = append(deps, cleanDep)
 				}
 			}
