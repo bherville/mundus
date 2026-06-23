@@ -11,7 +11,8 @@ ENV GOARCH=$TARGETARCH
 # Install tools cross-compiled for the target architecture
 RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest \
     && go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest \
-    && go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
+    && go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest \
+    && go install gitlab.com/gitlab-org/cli/cmd/glab@latest
 
 # Final builder image
 FROM node:22-bookworm
