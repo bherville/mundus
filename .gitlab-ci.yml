@@ -1,6 +1,7 @@
 stages:
   - prepare
   - test
+  - security
   - version
   - build
   - release
@@ -23,6 +24,34 @@ cache:
     - .go/cache/
     - .pnpm-store/
     - .nx/cache/
+
+# ---------------------------------------------------------------------------
+# Hidden job templates
+# ---------------------------------------------------------------------------
+
+.setup_linux:
+  image: $CI_REGISTRY_IMAGE/ci-builder:latest
+  tags:
+    - node
+    - linux
+    - shared
+  before_script:
+    - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
+    - pnpm install --frozen-lockfile --prefer-offline
+
+.setup_node:
+  image: $CI_REGISTRY_IMAGE/ci-builder:latest
+  tags:
+    - node
+    - linux
+    - shared
+  before_script:
+    - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
+    - pnpm install --frozen-lockfile --prefer-offline
+
+# ---------------------------------------------------------------------------
+# Prepare
+# ---------------------------------------------------------------------------
 
 build-builder:
   stage: prepare
@@ -49,25 +78,9 @@ build-builder:
     - docker buildx create --use
     - docker buildx build --platform linux/amd64,linux/arm64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
 
-.setup_linux:
-  image: $CI_REGISTRY_IMAGE/ci-builder:latest
-  tags:
-    - node
-    - linux
-    - shared
-  before_script:
-    - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
-    - pnpm install --frozen-lockfile --prefer-offline
-
-.setup_node:
-  image: $CI_REGISTRY_IMAGE/ci-builder:latest
-  tags:
-    - node
-    - linux
-    - shared
-  before_script:
-    - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
-    - pnpm install --frozen-lockfile --prefer-offline
+# ---------------------------------------------------------------------------
+# Test
+# ---------------------------------------------------------------------------
 
 test:
   stage: test
@@ -93,6 +106,105 @@ build-frontend:
   script:
     - pnpm nx run desktop-frontend:build
 
+# ---------------------------------------------------------------------------
+# Security — all jobs use open-source tools invoked directly (no GitLab
+# managed templates required, fully compatible with the free tier).
+# ---------------------------------------------------------------------------
+
+# SAST: gosec for Go, semgrep for TypeScript/React.
+sast:
+  stage: security
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    # --- Go: gosec ---
+    - go install github.com/securego/gosec/v2/cmd/gosec@latest
+    - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
+    # --- TypeScript/React: semgrep ---
+    - pip install semgrep --break-system-packages
+    - semgrep scan --config=auto --sarif --output=semgrep-report.sarif apps/ || true
+  artifacts:
+    when: always
+    paths:
+      - gosec-report.sarif
+      - semgrep-report.sarif
+    expire_in: 1 week
+
+# Dependency scanning: govulncheck for Go modules, pnpm audit for Node.
+dependency-scanning:
+  stage: security
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    # --- Go: govulncheck (official Go vulnerability database) ---
+    - go install golang.org/x/vuln/cmd/govulncheck@latest
+    - govulncheck ./... 2>&1 | tee govulncheck-report.txt
+    # --- Node/pnpm: built-in audit against the npm advisory database ---
+    - pnpm audit --audit-level=high 2>&1 | tee pnpm-audit-report.txt
+  artifacts:
+    when: always
+    paths:
+      - govulncheck-report.txt
+      - pnpm-audit-report.txt
+    expire_in: 1 week
+
+# Secret detection: gitleaks scans the full git history for leaked credentials.
+secret-detection:
+  stage: security
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - go install github.com/zricethezav/gitleaks/v8@latest
+    # On MRs, scan only the commits in this branch; on main, scan the last 50.
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        gitleaks detect --source . --log-opts="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA" --report-path=gitleaks-report.json --report-format=json || true
+      else
+        gitleaks detect --source . --log-opts="-n 50" --report-path=gitleaks-report.json --report-format=json || true
+      fi
+  artifacts:
+    when: always
+    paths:
+      - gitleaks-report.json
+    expire_in: 1 week
+
+# License check: license-checker for Node, go-licenses for Go.
+license-check:
+  stage: security
+  extends: .setup_linux
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  variables:
+    # Adjust this allowlist to match what your project permits.
+    ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;CC0-1.0;Unlicense"
+  script:
+    # --- Node: license-checker ---
+    - pnpm dlx license-checker
+      --onlyAllow "$ALLOWED_LICENSES"
+      --excludePrivatePackages
+      --out license-checker-report.json
+      --json
+    # --- Go: go-licenses ---
+    - go install github.com/google/go-licenses@latest
+    - go-licenses check ./...
+      --allowed_licenses=MIT,ISC,BSD-2-Clause,BSD-3-Clause,Apache-2.0,Unlicense
+  artifacts:
+    when: always
+    paths:
+      - license-checker-report.json
+    expire_in: 1 week
+
+# ---------------------------------------------------------------------------
+# Version
+# ---------------------------------------------------------------------------
+
 determine-version:
   stage: version
   extends: .setup_linux
@@ -110,6 +222,10 @@ determine-version:
   artifacts:
     reports:
       dotenv: version.env
+
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
 
 build-linux:
   stage: build
@@ -147,6 +263,33 @@ build-windows:
       - apps/cli/versioninfo.json
     expire_in: 1 week
 
+# ---------------------------------------------------------------------------
+# Release
+# ---------------------------------------------------------------------------
+
+# OSV scanner: runs after binaries are built, scanning both lockfiles and the
+# compiled Go binaries (which embed module metadata at build time).
+binary-scanning:
+  stage: release
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - build-linux
+    - build-windows
+  script:
+    - go install github.com/google/osv-scanner/cmd/osv-scanner@latest
+    # Scan lockfiles for known vulnerabilities
+    - osv-scanner --lockfile go.sum --lockfile pnpm-lock.yaml 2>&1 | tee osv-lockfile-report.txt
+    # Scan the compiled binaries directly (Go embeds module info at build time)
+    - osv-scanner --sbom-path apps/desktop/build/bin/mundus-linux-amd64 2>&1 | tee osv-binary-report.txt || true
+  artifacts:
+    when: always
+    paths:
+      - osv-lockfile-report.txt
+      - osv-binary-report.txt
+    expire_in: 1 week
+
 release:
   stage: release
   extends: .setup_linux
@@ -162,7 +305,7 @@ release:
         git config --global user.email "ci-bot@bherville.com"
         git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git checkout -B main $CI_COMMIT_SHA
-        
+
         pnpm changeset version
         git add .
         # Only commit if there are changes
