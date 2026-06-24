@@ -22,10 +22,10 @@
     "Comments": "Mundus CLI for managing ESO addons",
     "CompanyName": "Bherville",
     "FileDescription": "Mundus CLI",
-    "FileVersion": "0.23.10",
+    "FileVersion": "0.23.13",
     "LegalCopyright": "© 2026 Bherville",
     "ProductName": "Mundus CLI",
-    "ProductVersion": "0.23.10"
+    "ProductVersion": "0.23.13"
   },
   "VarFileInfo": {
     "Translation": {
