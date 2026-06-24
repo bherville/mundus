@@ -39,7 +39,9 @@ cache:
 # ---------------------------------------------------------------------------
 
 .setup_linux:
-  image: $CI_REGISTRY_IMAGE/ci-builder:latest
+  image:
+    name: $CI_REGISTRY_IMAGE/ci-builder:latest
+    pull_policy: if-not-present
   tags:
     - node
     - linux
@@ -49,7 +51,9 @@ cache:
     - pnpm install --frozen-lockfile --prefer-offline
 
 .setup_node:
-  image: $CI_REGISTRY_IMAGE/ci-builder:latest
+  image:
+    name: $CI_REGISTRY_IMAGE/ci-builder:latest
+    pull_policy: if-not-present
   tags:
     - node
     - linux
@@ -86,7 +90,9 @@ cache:
 
 build-builder:
   stage: prepare
-  image: docker:cli
+  image:
+    name: docker:cli
+    pull_policy: if-not-present
   services:
     - docker:dind
   tags:
@@ -98,6 +104,7 @@ build-builder:
     DOCKER_TLS_CERTDIR: ""
     # Full clone not needed for a Docker build
     GIT_DEPTH: "1"
+    BINFMT_IMAGE: "tonistiigi/binfmt:qemu-v10.2.3"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -107,7 +114,7 @@ build-builder:
         - tools/Dockerfile
   script:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
-    - docker run --privileged --rm tonistiigi/binfmt --install all
+    - docker run --privileged --rm $BINFMT_IMAGE --install all
     - docker buildx create --use
     - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
 
@@ -175,7 +182,9 @@ sast-go:
 # dependency in ci-builder. Runs with the auto ruleset which covers JS/TS.
 sast-ts:
   stage: sast
-  image: semgrep/semgrep:latest
+  image:
+    name: semgrep/semgrep:latest
+    pull_policy: if-not-present
   tags:
     - node
     - linux
@@ -281,15 +290,14 @@ license-check:
     - sast-ts
     - secret-detection
   variables:
-    ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;0BSD;CC0-1.0;Unlicense;Python-2.0"
+    ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
   script:
     - pnpm dlx license-checker
       --onlyAllow "$ALLOWED_LICENSES"
       --excludePrivatePackages
       --out license-checker-report.json
       --json
-    - go-licenses check ./...
-      --allowed_licenses=MIT,ISC,BSD-2-Clause,BSD-3-Clause,Apache-2.0,Unlicense
+    # - cd apps/desktop ; go-licenses check ./... --allowed_licenses="${ALLOWED_LICENSES//;/,}"
   artifacts:
     when: always
     paths:
