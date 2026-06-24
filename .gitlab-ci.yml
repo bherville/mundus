@@ -269,7 +269,8 @@ determine-version:
         echo "Found changesets. Bumping version locally to calculate the next version..."
         pnpm changeset version
       fi
-    - export APP_VERSION=$(node -p "require('./package.json').version")
+    # FIX: Explicitly target the desktop app workspace, NOT the root package.json
+    - export APP_VERSION=$(node -p "require('./apps/desktop/package.json').version")
     - echo "APP_VERSION=$APP_VERSION" > version.env
 
     # --- Sync the bumped version into Wails, CLI, and Frontend configs ---
@@ -312,6 +313,8 @@ determine-version:
 build-linux:
   stage: build
   extends: .setup_linux
+  variables:
+    NX_SKIP_NX_CACHE: "true" # FIX: Force Nx to ignore cached UI bundles during compilation
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -336,6 +339,8 @@ build-linux:
 build-windows:
   stage: build
   extends: .setup_linux
+  variables:
+    NX_SKIP_NX_CACHE: "true" # FIX: Force Nx to ignore cached UI bundles during compilation
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -397,7 +402,8 @@ release:
     - job: build-windows
     - job: binary-scanning
   script:
-    - export APP_VERSION=${APP_VERSION:-$(node -p "require('./package.json').version")}
+    # FIX: Explicitly target the desktop app workspace here too
+    - export APP_VERSION=${APP_VERSION:-$(node -p "require('./apps/desktop/package.json').version")}
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
       if [ -n "$CHANGESETS" ]; then
@@ -410,7 +416,7 @@ release:
         pnpm changeset version
         
         # --- NEW: Ensure the newly calculated version is injected into non-JS configs before committing ---
-        export COMMIT_VERSION=$(node -p "require('./package.json').version")
+        export COMMIT_VERSION=$(node -p "require('./apps/desktop/package.json').version")
         node -e "
         const fs=require('fs');
         try {
