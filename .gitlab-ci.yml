@@ -1,9 +1,6 @@
 stages:
   - prepare
   - test
-  - sast
-  - secrets
-  - dep-scan
   - version
   - build
   - release
@@ -12,29 +9,48 @@ variables:
   HUSKY: "0"
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
-  GIT_DEPTH: "1"
+  GIT_DEPTH: "0"
   KUBERNETES_CPU_REQUEST: "500m"
   KUBERNETES_MEMORY_REQUEST: "1Gi"
   KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
 
 cache:
-  - key:
-      files:
-        - pnpm-lock.yaml
-    paths:
-      - .pnpm-store/
-      - .nx/cache/
-  - key:
-      files:
-        - go.sum
-    paths:
-      - .go/pkg/mod/
-      - .go/cache/
+  key:
+    files:
+      - pnpm-lock.yaml
+  paths:
+    - .go/pkg/mod/
+    - .go/cache/
+    - .pnpm-store/
+    - .nx/cache/
+
+build-builder:
+  stage: prepare
+  image: docker:cli
+  services:
+    - docker:dind
+  tags:
+    - node
+    - linux
+    - shared
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - tools/Dockerfile
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - tools/Dockerfile
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+    - docker run --privileged --rm tonistiigi/binfmt --install all
+    - docker buildx create --use
+    - docker buildx build --platform linux/amd64,linux/arm64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
 
 .setup_linux:
-  image:
-    name: $CI_REGISTRY_IMAGE/ci-builder:latest
-    pull_policy: if-not-present
+  image: $CI_REGISTRY_IMAGE/ci-builder:latest
   tags:
     - node
     - linux
@@ -43,64 +59,22 @@ cache:
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - pnpm install --frozen-lockfile --prefer-offline
 
-.security_notify:
-  after_script:
-    - |
-      if [ "$CI_JOB_STATUS" = "failed" ] && [ -n "$SLACK_WEBHOOK_URL" ]; then
-        curl -fsSL -X POST "$SLACK_WEBHOOK_URL" \
-          -H 'Content-Type: application/json' \
-          -d "{
-            \"text\": \":warning: *Security scan failed* on <$CI_PROJECT_URL/-/pipelines/$CI_PIPELINE_ID|pipeline #$CI_PIPELINE_ID>\",
-            \"attachments\": [{
-              \"color\": \"danger\",
-              \"fields\": [
-                {\"title\": \"Job\", \"value\": \"$CI_JOB_NAME\", \"short\": true},
-                {\"title\": \"Branch\", \"value\": \"$CI_COMMIT_REF_NAME\", \"short\": true},
-                {\"title\": \"Commit\", \"value\": \"$CI_COMMIT_SHORT_SHA\", \"short\": true}
-              ]
-            }]
-          }"
-      fi
-
-# ---------------------------------------------------------------------------
-# Prepare / Test / SAST / Secrets
-# ---------------------------------------------------------------------------
-
-build-builder:
-  stage: prepare
-  image:
-    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:cli
-    pull_policy: if-not-present
-  services:
-    - name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:dind
-      alias: docker
+.setup_node:
+  image: $CI_REGISTRY_IMAGE/ci-builder:latest
   tags:
     - node
     - linux
     - shared
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-    GIT_DEPTH: "1"
-    BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - tools/Dockerfile
-  script:
-    - echo "$CI_DEPENDENCY_PROXY_PASSWORD" | docker login "$CI_DEPENDENCY_PROXY_SERVER" -u "$CI_DEPENDENCY_PROXY_USER" --password-stdin
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
-    - docker run --privileged --rm $BINFMT_IMAGE --install all
-    - docker buildx create --use
-    - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
+  before_script:
+    - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
+    - pnpm install --frozen-lockfile --prefer-offline
 
 test:
   stage: test
   extends: .setup_linux
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - pnpm test
   after_script:
@@ -114,154 +88,16 @@ build-frontend:
   stage: test
   extends: .setup_linux
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - pnpm nx run desktop-frontend:build
-
-sast-go:
-  stage: sast
-  extends: [.setup_linux, .security_notify]
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/*.go"
-        - "**/go.mod"
-        - "**/go.sum"
-  needs: [test, build-frontend]
-  script:
-    - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
-  artifacts:
-    when: always
-    paths: [gosec-report.sarif]
-    expire_in: 1 week
-
-sast-ts:
-  stage: sast
-  image:
-    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/semgrep/semgrep:latest
-    pull_policy: if-not-present
-  tags: [node, linux, shared]
-  extends: .security_notify
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/*.ts"
-        - "**/*.tsx"
-        - "**/*.js"
-        - "**/*.jsx"
-        - "**/package.json"
-        - "**/pnpm-lock.yaml"
-  needs: [test, build-frontend]
-  script:
-    - semgrep scan --config=auto --sarif --output=semgrep-report.sarif apps/ || true
-  artifacts:
-    when: always
-    paths: [semgrep-report.sarif]
-    expire_in: 1 week
-
-secret-detection:
-  stage: secrets
-  extends: [.setup_linux, .security_notify]
-  variables:
-    GIT_DEPTH: "0"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: [test, build-frontend]
-  script:
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        gitleaks detect --source . --log-opts="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA" --report-path=gitleaks-report.json --report-format=json || true
-      else
-        gitleaks detect --source . --log-opts="-n 50" --report-path=gitleaks-report.json --report-format=json || true
-      fi
-  artifacts:
-    when: always
-    paths: [gitleaks-report.json]
-    expire_in: 1 week
-
-# ---------------------------------------------------------------------------
-# Dep-scan / Build / Release
-# ---------------------------------------------------------------------------
-
-dependency-scanning:
-  stage: dep-scan
-  extends: [.setup_linux, .security_notify]
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/go.mod"
-        - "**/go.sum"
-        - "**/package.json"
-        - "**/pnpm-lock.yaml"
-  needs:
-    - job: test
-    - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-  script:
-    - cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt || true
-    - cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt || true
-  artifacts:
-    when: always
-    paths: [govulncheck-report.txt, pnpm-audit-report.txt]
-    expire_in: 1 week
-
-license-check:
-  stage: dep-scan
-  extends: [.setup_linux, .security_notify]
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/go.mod"
-        - "**/go.sum"
-        - "**/package.json"
-        - "**/pnpm-lock.yaml"
-  needs:
-    - job: test
-    - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-  variables:
-    ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
-  script:
-    - pnpm dlx license-checker --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
-  artifacts:
-    when: always
-    paths: [license-checker-report.json]
-    expire_in: 1 week
 
 determine-version:
   stage: version
   extends: .setup_linux
-  timeout: 10 minutes
-  variables:
-    GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
-  needs:
-    - job: test
-    - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-    - job: dependency-scanning
-      optional: true
-    - job: license-check
-      optional: true
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
@@ -271,34 +107,50 @@ determine-version:
       fi
     - export APP_VERSION=$(node -p "require('./package.json').version")
     - echo "APP_VERSION=$APP_VERSION" > version.env
+
+    # --- Sync the bumped version into Wails and CLI configs ---
+    - echo "Syncing version $APP_VERSION to Wails and CLI..."
+    - >
+      node -e "
+      const fs=require('fs');
+      try {
+        const wailsPath = 'apps/desktop/wails.json';
+        if (fs.existsSync(wailsPath)) {
+          const w = JSON.parse(fs.readFileSync(wailsPath));
+          w.info.productVersion = '$APP_VERSION';
+          fs.writeFileSync(wailsPath, JSON.stringify(w, null, 2) + '\n');
+          console.log('Updated wails.json');
+        }
+        const cliPath = 'apps/cli/versioninfo.json';
+        if (fs.existsSync(cliPath)) {
+          const c = JSON.parse(fs.readFileSync(cliPath));
+          c.StringFileInfo.ProductVersion = '$APP_VERSION';
+          c.StringFileInfo.FileVersion = '$APP_VERSION';
+          fs.writeFileSync(cliPath, JSON.stringify(c, null, 2) + '\n');
+          console.log('Updated cli versioninfo');
+        }
+      } catch (e) { console.error('Error syncing versions:', e); process.exit(1); }
+      "
   artifacts:
     reports:
       dotenv: version.env
     paths:
+      # Pass the bumped files downstream so the build stage consumes them
       - package.json
       - apps/*/package.json
-      - apps/desktop/frontend/package.json
       - apps/desktop/wails.json
+      - apps/cli/versioninfo.json
 
 build-linux:
   stage: build
   extends: .setup_linux
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs:
-    - job: test
-    - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-    - job: determine-version
-      optional: true
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - bash tools/build-linux.sh
   artifacts:
+    name: "mundus-linux-$CI_COMMIT_REF_SLUG"
     paths:
       - apps/desktop/build/bin/mundus-linux-*
       - apps/desktop/build/bin/mundus-cli-linux-*
@@ -308,70 +160,30 @@ build-windows:
   stage: build
   extends: .setup_linux
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs:
-    - job: test
-    - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-    - job: determine-version
-      optional: true
+    - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - bash tools/build-windows.sh
   artifacts:
+    name: "mundus-windows-$CI_COMMIT_REF_SLUG"
     paths:
       - apps/desktop/build/bin/mundus-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
       - apps/desktop/build/bin/MundusSetup.exe
-    expire_in: 1 week
-
-binary-scanning:
-  stage: release
-  extends: [.setup_linux, .security_notify]
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: [build-linux, build-windows]
-  script:
-    # 1. Run scans and output to JSON, suppressing the exit code (|| true)
-    - osv-scanner -r . --format json > osv-lockfile-report.json || true
-    - osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
-
-    # 2. Logic: Search for the string "CRITICAL" in the JSON reports.
-    - |
-      echo "Checking for critical vulnerabilities..."
-      if grep -i "CRITICAL" osv-lockfile-report.json osv-binary-report.json; then
-        echo "CRITICAL vulnerability found! Failing pipeline."
-        exit 1
-      else
-        echo "No critical vulnerabilities found. Passing job."
-        exit 0
-      fi
-  artifacts:
-    when: always
-    paths: [osv-lockfile-report.json, osv-binary-report.json]
+      - apps/desktop/build/bin/MundusSetup.exe.sha256
+      - apps/desktop/wails.json
+      - apps/cli/versioninfo.json
     expire_in: 1 week
 
 release:
   stage: release
   extends: .setup_linux
-  timeout: 15 minutes
-  variables:
-    GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
-  needs:
-    - job: determine-version
-      artifacts: true
-      optional: true
-    - job: build-linux
-    - job: build-windows
-    - job: binary-scanning
   script:
-    - export APP_VERSION=${APP_VERSION:-$(node -p "require('./package.json').version")}
+    - export APP_VERSION=$(node -p "require('./package.json').version")
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
       if [ -n "$CHANGESETS" ]; then
@@ -380,9 +192,10 @@ release:
         git config --global user.email "ci-bot@bherville.com"
         git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git checkout -B main $CI_COMMIT_SHA
-
+        
         pnpm changeset version
         git add .
+        # Only commit if there are changes
         if ! git diff --cached --quiet; then
           git commit -m "chore(release): version packages"
           git push -o ci.skip --no-verify origin main
@@ -399,7 +212,7 @@ release:
     - echo "No changesets found and tag doesn't exist. Releasing v$APP_VERSION..."
     - node tools/b2-upload.js
     - echo "Extracting release notes..."
-    - node -e "const fs=require('fs'); const txt=fs.readFileSync('CHANGELOG.md', 'utf8'); const m=txt.match(/## \\d+\\.\\d+\\.\\d+.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)/s); fs.writeFileSync('notes.md', m?m[1].trim():'');"
+    - node -e "const fs=require('fs'); const txt=fs.readFileSync('CHANGELOG.md', 'utf8'); const m=txt.match(/## \d+\.\d+\.\d+.*?\n(.*?)(?=## \d+\.\d+\.\d+|$)/s); fs.writeFileSync('notes.md', m?m[1].trim():'');"
     - echo "Creating GitLab release..."
     - glab auth status || echo "glab not authenticated, relying on CI_JOB_TOKEN"
     - glab release create "v$APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md

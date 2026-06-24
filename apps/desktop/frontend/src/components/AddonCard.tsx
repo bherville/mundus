@@ -97,16 +97,16 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
             <span>•</span>
             <span className="font-mono text-xs">v{addon.version}</span>
+            {addon.last_updated && <>
+              <span>•</span>
+              <span className="font-mono text-xs">{new Date(addon.last_updated).toLocaleDateString()}</span>
+            </>}
             {addon.category && (
               <>
                 <span>•</span>
-                <span>{addon.category}</span>
+                <span className="text-eso-light">{addon.category}</span>
               </>
             )}
-            {addon.last_updated && <>
-              <span>•</span>
-              <span>{new Date(addon.last_updated).toLocaleDateString()}</span>
-            </>}
           </div>
 
           <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={cleanDescription(addon.description)}>

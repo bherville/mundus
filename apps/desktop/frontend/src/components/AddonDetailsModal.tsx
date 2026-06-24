@@ -254,10 +254,16 @@ export function AddonDetailsModal() {
                 v{addon.version}
                 {updateMetadata && <span className="text-eso-gold ml-1">→ {updateMetadata.version}</span>}
               </span>
+              {addon.last_updated && (
+                <>
+                  <span>•</span>
+                  <span className="font-mono text-xs">{new Date(addon.last_updated).toLocaleDateString()}</span>
+                </>
+              )}
               {addon.category && (
                 <>
                   <span>•</span>
-                  <span>{addon.category}</span>
+                  <span className="text-eso-light">{addon.category}</span>
                 </>
               )}
             </div>
