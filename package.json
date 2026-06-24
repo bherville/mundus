@@ -30,15 +30,5 @@
   },
   "nx": {
     "includedScripts": []
-  },
-  "pnpm": {
-    "overrides": {
-      "form-data": "^4.0.6",
-      "js-yaml": "^4.2.0",
-      "read-yaml-file>js-yaml": "3.14.1",
-      "@changesets/parse>js-yaml": "3.14.1",
-      "minimatch": "^9.0.7",
-      "picomatch": "^4.0.4"
-    }
   }
 }
