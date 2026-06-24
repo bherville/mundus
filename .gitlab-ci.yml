@@ -272,8 +272,8 @@ determine-version:
     - export APP_VERSION=$(node -p "require('./package.json').version")
     - echo "APP_VERSION=$APP_VERSION" > version.env
 
-    # --- Sync the bumped version into Wails and CLI configs ---
-    - echo "Syncing version $APP_VERSION to Wails and CLI..."
+    # --- Sync the bumped version into Wails, CLI, and Frontend configs ---
+    - echo "Syncing version $APP_VERSION to configs to bust Nx cache..."
     - >
       node -e "
       const fs=require('fs');
@@ -283,7 +283,6 @@ determine-version:
           const w = JSON.parse(fs.readFileSync(wailsPath));
           w.info.productVersion = '$APP_VERSION';
           fs.writeFileSync(wailsPath, JSON.stringify(w, null, 2) + '\n');
-          console.log('Updated wails.json');
         }
         const cliPath = 'apps/cli/versioninfo.json';
         if (fs.existsSync(cliPath)) {
@@ -291,7 +290,12 @@ determine-version:
           c.StringFileInfo.ProductVersion = '$APP_VERSION';
           c.StringFileInfo.FileVersion = '$APP_VERSION';
           fs.writeFileSync(cliPath, JSON.stringify(c, null, 2) + '\n');
-          console.log('Updated cli versioninfo');
+        }
+        const fePath = 'apps/desktop/frontend/package.json';
+        if (fs.existsSync(fePath)) {
+          const f = JSON.parse(fs.readFileSync(fePath));
+          f.version = '$APP_VERSION';
+          fs.writeFileSync(fePath, JSON.stringify(f, null, 2) + '\n');
         }
       } catch (e) { console.error('Error syncing versions:', e); process.exit(1); }
       "
@@ -301,6 +305,7 @@ determine-version:
     paths:
       - package.json
       - apps/*/package.json
+      - apps/desktop/frontend/package.json
       - apps/desktop/wails.json
       - apps/cli/versioninfo.json
 
@@ -403,6 +408,34 @@ release:
         git checkout -B main $CI_COMMIT_SHA
 
         pnpm changeset version
+        
+        # --- NEW: Ensure the newly calculated version is injected into non-JS configs before committing ---
+        export COMMIT_VERSION=$(node -p "require('./package.json').version")
+        node -e "
+        const fs=require('fs');
+        try {
+          const wailsPath = 'apps/desktop/wails.json';
+          if (fs.existsSync(wailsPath)) {
+            const w = JSON.parse(fs.readFileSync(wailsPath));
+            w.info.productVersion = process.env.COMMIT_VERSION;
+            fs.writeFileSync(wailsPath, JSON.stringify(w, null, 2) + '\n');
+          }
+          const cliPath = 'apps/cli/versioninfo.json';
+          if (fs.existsSync(cliPath)) {
+            const c = JSON.parse(fs.readFileSync(cliPath));
+            c.StringFileInfo.ProductVersion = process.env.COMMIT_VERSION;
+            c.StringFileInfo.FileVersion = process.env.COMMIT_VERSION;
+            fs.writeFileSync(cliPath, JSON.stringify(c, null, 2) + '\n');
+          }
+          const fePath = 'apps/desktop/frontend/package.json';
+          if (fs.existsSync(fePath)) {
+            const f = JSON.parse(fs.readFileSync(fePath));
+            f.version = process.env.COMMIT_VERSION;
+            fs.writeFileSync(fePath, JSON.stringify(f, null, 2) + '\n');
+          }
+        } catch (e) { console.error('Error syncing versions:', e); }
+        "
+
         git add .
         if ! git diff --cached --quiet; then
           git commit -m "chore(release): version packages"
