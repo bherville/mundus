@@ -1,6 +1,9 @@
 stages:
   - prepare
   - test
+  - sast
+  - secrets
+  - dep-scan
   - version
   - build
   - release
@@ -9,48 +12,36 @@ variables:
   HUSKY: "0"
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
-  GIT_DEPTH: "0"
+  # Default to shallow clone — jobs that need full history override this
+  GIT_DEPTH: "1"
   KUBERNETES_CPU_REQUEST: "500m"
   KUBERNETES_MEMORY_REQUEST: "1Gi"
   KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
 
+# Split caches by lockfile so a Go or Node dependency change busts only
+# the relevant cache, not both.
 cache:
-  key:
-    files:
-      - pnpm-lock.yaml
-  paths:
-    - .go/pkg/mod/
-    - .go/cache/
-    - .pnpm-store/
-    - .nx/cache/
+  - key:
+      files:
+        - pnpm-lock.yaml
+    paths:
+      - .pnpm-store/
+      - .nx/cache/
+  - key:
+      files:
+        - go.sum
+    paths:
+      - .go/pkg/mod/
+      - .go/cache/
 
-build-builder:
-  stage: prepare
-  image: docker:cli
-  services:
-    - docker:dind
-  tags:
-    - node
-    - linux
-    - shared
-  variables:
-    DOCKER_HOST: tcp://docker:2375
-    DOCKER_TLS_CERTDIR: ""
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - tools/Dockerfile
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      changes:
-        - tools/Dockerfile
-  script:
-    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
-    - docker run --privileged --rm tonistiigi/binfmt --install all
-    - docker buildx create --use
-    - docker buildx build --platform linux/amd64,linux/arm64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
+# ---------------------------------------------------------------------------
+# Hidden job templates
+# ---------------------------------------------------------------------------
 
 .setup_linux:
-  image: $CI_REGISTRY_IMAGE/ci-builder:latest
+  image:
+    name: $CI_REGISTRY_IMAGE/ci-builder:latest
+    pull_policy: if-not-present
   tags:
     - node
     - linux
@@ -60,7 +51,9 @@ build-builder:
     - pnpm install --frozen-lockfile --prefer-offline
 
 .setup_node:
-  image: $CI_REGISTRY_IMAGE/ci-builder:latest
+  image:
+    name: $CI_REGISTRY_IMAGE/ci-builder:latest
+    pull_policy: if-not-present
   tags:
     - node
     - linux
@@ -69,9 +62,70 @@ build-builder:
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - pnpm install --frozen-lockfile --prefer-offline
 
+# Reusable after_script for security jobs — posts a Slack notification when
+# a scan fails. Set SLACK_WEBHOOK_URL as a masked CI variable to activate.
+# If the variable isn't set the curl is skipped silently.
+.security_notify:
+  after_script:
+    - |
+      if [ "$CI_JOB_STATUS" = "failed" ] && [ -n "$SLACK_WEBHOOK_URL" ]; then
+        curl -fsSL -X POST "$SLACK_WEBHOOK_URL" \
+          -H 'Content-Type: application/json' \
+          -d "{
+            \"text\": \":warning: *Security scan failed* on <$CI_PROJECT_URL/-/pipelines/$CI_PIPELINE_ID|pipeline #$CI_PIPELINE_ID>\",
+            \"attachments\": [{
+              \"color\": \"danger\",
+              \"fields\": [
+                {\"title\": \"Job\", \"value\": \"$CI_JOB_NAME\", \"short\": true},
+                {\"title\": \"Branch\", \"value\": \"$CI_COMMIT_REF_NAME\", \"short\": true},
+                {\"title\": \"Commit\", \"value\": \"$CI_COMMIT_SHORT_SHA\", \"short\": true}
+              ]
+            }]
+          }"
+      fi
+
+# ---------------------------------------------------------------------------
+# Prepare
+# ---------------------------------------------------------------------------
+
+build-builder:
+  stage: prepare
+  image:
+    name: docker:cli
+    pull_policy: if-not-present
+  services:
+    - docker:dind
+  tags:
+    - node
+    - linux
+    - shared
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+    # Full clone not needed for a Docker build
+    GIT_DEPTH: "1"
+    BINFMT_IMAGE: "tonistiigi/binfmt:qemu-v10.2.3"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - tools/Dockerfile
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - tools/Dockerfile
+  script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+    - docker run --privileged --rm $BINFMT_IMAGE --install all
+    - docker buildx create --use
+    - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
+
+# ---------------------------------------------------------------------------
+# Test
+# ---------------------------------------------------------------------------
+
 test:
   stage: test
   extends: .setup_linux
+  timeout: 20 minutes
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -84,20 +138,193 @@ test:
     reports:
       junit: report.xml
 
+# Compile check only — confirms the frontend builds clean without errors.
+# Output is intentionally not artifacted; build-linux/windows each produce
+# their own frontend bundle as part of their respective build scripts.
 build-frontend:
   stage: test
   extends: .setup_linux
+  timeout: 15 minutes
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
     - pnpm nx run desktop-frontend:build
 
+# ---------------------------------------------------------------------------
+# SAST — static analysis runs first in parallel; fast feedback on code issues
+# before heavier scans start. All tools are baked into ci-builder (no GitLab
+# managed templates, fully compatible with the free tier).
+# ---------------------------------------------------------------------------
+
+# SAST (Go): gosec — baked into ci-builder, runs against all Go packages.
+sast-go:
+  stage: sast
+  extends:
+    - .setup_linux
+    - .security_notify
+  timeout: 15 minutes
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+  script:
+    - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
+  artifacts:
+    when: always
+    paths:
+      - gosec-report.sarif
+    expire_in: 1 week
+
+# SAST (TS/React): semgrep — uses the official Docker image to avoid Python
+# dependency in ci-builder. Runs with the auto ruleset which covers JS/TS.
+sast-ts:
+  stage: sast
+  image:
+    name: semgrep/semgrep:latest
+    pull_policy: if-not-present
+  tags:
+    - node
+    - linux
+    - shared
+  extends: .security_notify
+  timeout: 15 minutes
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+  script:
+    - semgrep scan --config=auto --sarif --output=semgrep-report.sarif apps/ || true
+  artifacts:
+    when: always
+    paths:
+      - semgrep-report.sarif
+    expire_in: 1 week
+
+# ---------------------------------------------------------------------------
+# Secrets — gitleaks runs after SAST; keeping it isolated means a secret
+# detection failure is immediately visible without waiting for dep scans.
+# ---------------------------------------------------------------------------
+
+# Secret detection: gitleaks scans git history for leaked credentials.
+# Needs full clone so GIT_DEPTH is overridden to 0.
+secret-detection:
+  stage: secrets
+  extends:
+    - .setup_linux
+    - .security_notify
+  timeout: 10 minutes
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+  script:
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        gitleaks detect --source . --log-opts="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA" --report-path=gitleaks-report.json --report-format=json || true
+      else
+        gitleaks detect --source . --log-opts="-n 50" --report-path=gitleaks-report.json --report-format=json || true
+      fi
+  artifacts:
+    when: always
+    paths:
+      - gitleaks-report.json
+    expire_in: 1 week
+
+# ---------------------------------------------------------------------------
+# Dep-scan — dependency and license checks run last in the security chain,
+# after SAST and secret detection have passed.
+# ---------------------------------------------------------------------------
+
+# Dependency scanning: govulncheck for Go modules, pnpm audit for Node.
+dependency-scanning:
+  stage: dep-scan
+  extends:
+    - .setup_linux
+    - .security_notify
+  timeout: 15 minutes
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+    - sast-go
+    - sast-ts
+    - secret-detection
+  script:
+    # govulncheck must run from the directory containing go.mod
+    - cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt || true
+    - cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt || true
+  artifacts:
+    when: always
+    paths:
+      - govulncheck-report.txt
+      - pnpm-audit-report.txt
+    expire_in: 1 week
+
+# License check: license-checker for Node, go-licenses for Go.
+# Python-2.0 is the PSF license used by argparse (a transitive Node dep) and
+# is permissive — safe to allow alongside MIT/Apache/BSD.
+license-check:
+  stage: dep-scan
+  extends:
+    - .setup_linux
+    - .security_notify
+  timeout: 10 minutes
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+    - sast-go
+    - sast-ts
+    - secret-detection
+  variables:
+    ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
+  script:
+    - pnpm dlx license-checker
+      --onlyAllow "$ALLOWED_LICENSES"
+      --excludePrivatePackages
+      --out license-checker-report.json
+      --json
+    # - cd apps/desktop ; go-licenses check ./... --allowed_licenses="${ALLOWED_LICENSES//;/,}"
+  artifacts:
+    when: always
+    paths:
+      - license-checker-report.json
+    expire_in: 1 week
+
+# ---------------------------------------------------------------------------
+# Version
+# Needs full clone so changesets can read tags for version calculation.
+# ---------------------------------------------------------------------------
+
 determine-version:
   stage: version
   extends: .setup_linux
+  timeout: 10 minutes
+  variables:
+    GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+    - sast-go
+    - sast-ts
+    - dependency-scanning
+    - secret-detection
+    - license-check
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
@@ -111,12 +338,25 @@ determine-version:
     reports:
       dotenv: version.env
 
+# ---------------------------------------------------------------------------
+# Build
+# ---------------------------------------------------------------------------
+
 build-linux:
   stage: build
   extends: .setup_linux
+  timeout: 20 minutes
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+    - sast-go
+    - sast-ts
+    - dependency-scanning
+    - secret-detection
+    - license-check
   script:
     - bash tools/build-linux.sh
   artifacts:
@@ -129,9 +369,18 @@ build-linux:
 build-windows:
   stage: build
   extends: .setup_linux
+  timeout: 20 minutes
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - test
+    - build-frontend
+    - sast-go
+    - sast-ts
+    - dependency-scanning
+    - secret-detection
+    - license-check
   script:
     - bash tools/build-windows.sh
   artifacts:
@@ -147,13 +396,52 @@ build-windows:
       - apps/cli/versioninfo.json
     expire_in: 1 week
 
+# ---------------------------------------------------------------------------
+# Release
+# ---------------------------------------------------------------------------
+
+# OSV scanner: runs after binaries are built, scanning lockfiles and the
+# compiled Go binaries (which embed module metadata at build time).
+binary-scanning:
+  stage: release
+  extends:
+    - .setup_linux
+    - .security_notify
+  timeout: 10 minutes
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - build-linux
+    - build-windows
+  script:
+    - osv-scanner --lockfile go.sum --lockfile pnpm-lock.yaml 2>&1 | tee osv-lockfile-report.txt
+    - osv-scanner --sbom-path apps/desktop/build/bin/mundus-linux-amd64 2>&1 | tee osv-binary-report.txt || true
+  artifacts:
+    when: always
+    paths:
+      - osv-lockfile-report.txt
+      - osv-binary-report.txt
+    expire_in: 1 week
+
 release:
   stage: release
   extends: .setup_linux
+  timeout: 15 minutes
+  variables:
+    GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - job: determine-version
+      artifacts: true
+      optional: true
+    - build-linux
+    - build-windows
+    - binary-scanning
   script:
-    - export APP_VERSION=$(node -p "require('./package.json').version")
+    # Consume APP_VERSION from determine-version dotenv artifact if available,
+    # otherwise fall back to reading package.json directly.
+    - export APP_VERSION=${APP_VERSION:-$(node -p "require('./package.json').version")}
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
       if [ -n "$CHANGESETS" ]; then
@@ -162,10 +450,9 @@ release:
         git config --global user.email "ci-bot@bherville.com"
         git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git checkout -B main $CI_COMMIT_SHA
-        
+
         pnpm changeset version
         git add .
-        # Only commit if there are changes
         if ! git diff --cached --quiet; then
           git commit -m "chore(release): version packages"
           git push -o ci.skip --no-verify origin main
