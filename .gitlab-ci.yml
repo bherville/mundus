@@ -214,6 +214,72 @@ dependency-scanning:
     paths: [govulncheck-report.txt, pnpm-audit-report.txt]
     expire_in: 1 week
 
+license-check:
+  stage: dep-scan
+  extends: [.setup_linux, .security_notify]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - "**/go.mod"
+        - "**/go.sum"
+        - "**/package.json"
+        - "**/pnpm-lock.yaml"
+  needs:
+    - job: test
+    - job: build-frontend
+    - job: secret-detection
+    - job: sast-go
+      optional: true
+    - job: sast-ts
+      optional: true
+  variables:
+    ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
+  script:
+    - pnpm dlx license-checker --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
+  artifacts:
+    when: always
+    paths: [license-checker-report.json]
+    expire_in: 1 week
+
+determine-version:
+  stage: version
+  extends: .setup_linux
+  timeout: 10 minutes
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - job: test
+    - job: build-frontend
+    - job: secret-detection
+    - job: sast-go
+      optional: true
+    - job: sast-ts
+      optional: true
+    - job: dependency-scanning
+      optional: true
+    - job: license-check
+      optional: true
+  script:
+    - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+    - |
+      if [ -n "$CHANGESETS" ]; then
+        echo "Found changesets. Bumping version locally to calculate the next version..."
+        pnpm changeset version
+      fi
+    - export APP_VERSION=$(node -p "require('./package.json').version")
+    - echo "APP_VERSION=$APP_VERSION" > version.env
+  artifacts:
+    reports:
+      dotenv: version.env
+    paths:
+      - package.json
+      - apps/*/package.json
+      - apps/desktop/frontend/package.json
+      - apps/desktop/wails.json
+
 build-linux:
   stage: build
   extends: .setup_linux
@@ -228,14 +294,14 @@ build-linux:
       optional: true
     - job: sast-ts
       optional: true
+    - job: determine-version
+      optional: true
   script:
     - bash tools/build-linux.sh
   artifacts:
     paths:
-      [
-        apps/desktop/build/bin/mundus-linux-*,
-        apps/desktop/build/bin/mundus-cli-linux-*,
-      ]
+      - apps/desktop/build/bin/mundus-linux-*
+      - apps/desktop/build/bin/mundus-cli-linux-*
     expire_in: 1 week
 
 build-windows:
@@ -252,14 +318,14 @@ build-windows:
       optional: true
     - job: sast-ts
       optional: true
+    - job: determine-version
+      optional: true
   script:
     - bash tools/build-windows.sh
   artifacts:
     paths:
-      [
-        apps/desktop/build/bin/mundus-windows-amd64.exe,
-        apps/desktop/build/bin/MundusSetup.exe,
-      ]
+      - apps/desktop/build/bin/mundus-windows-amd64.exe
+      - apps/desktop/build/bin/MundusSetup.exe
     expire_in: 1 week
 
 binary-scanning:
@@ -275,8 +341,6 @@ binary-scanning:
     - osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
 
     # 2. Logic: Search for the string "CRITICAL" in the JSON reports.
-    # We use jq to specifically look for "CRITICAL" in the severity field.
-    # If found, the command exits with code 1, failing the job.
     - |
       echo "Checking for critical vulnerabilities..."
       if grep -i "CRITICAL" osv-lockfile-report.json osv-binary-report.json; then
@@ -289,4 +353,65 @@ binary-scanning:
   artifacts:
     when: always
     paths: [osv-lockfile-report.json, osv-binary-report.json]
+    expire_in: 1 week
+
+release:
+  stage: release
+  extends: .setup_linux
+  timeout: 15 minutes
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - job: determine-version
+      artifacts: true
+      optional: true
+    - job: build-linux
+    - job: build-windows
+    - job: binary-scanning
+  script:
+    - export APP_VERSION=${APP_VERSION:-$(node -p "require('./package.json').version")}
+    - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+    - |
+      if [ -n "$CHANGESETS" ]; then
+        echo "Found changesets. Bumping version..."
+        git config --global user.name "CI Bot"
+        git config --global user.email "ci-bot@bherville.com"
+        git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+        git checkout -B main $CI_COMMIT_SHA
+
+        pnpm changeset version
+        git add .
+        if ! git diff --cached --quiet; then
+          git commit -m "chore(release): version packages"
+          git push -o ci.skip --no-verify origin main
+          echo "Version bumped and pushed to main without triggering a new pipeline."
+        else
+          echo "No changes were made by changeset version."
+        fi
+      fi
+    - |
+      if git ls-remote --tags origin | grep -q "refs/tags/v$APP_VERSION"; then
+        echo "Tag v$APP_VERSION already exists on remote. Skipping release."
+        exit 0
+      fi
+    - echo "No changesets found and tag doesn't exist. Releasing v$APP_VERSION..."
+    - node tools/b2-upload.js
+    - echo "Extracting release notes..."
+    - node -e "const fs=require('fs'); const txt=fs.readFileSync('CHANGELOG.md', 'utf8'); const m=txt.match(/## \\d+\\.\\d+\\.\\d+.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)/s); fs.writeFileSync('notes.md', m?m[1].trim():'');"
+    - echo "Creating GitLab release..."
+    - glab auth status || echo "glab not authenticated, relying on CI_JOB_TOKEN"
+    - glab release create "v$APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
+  artifacts:
+    name: "mundus-release-$CI_COMMIT_REF_SLUG"
+    paths:
+      - apps/desktop/build/bin/mundus-linux-*
+      - apps/desktop/build/bin/mundus-cli-linux-*
+      - apps/desktop/build/bin/mundus-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
+      - apps/desktop/build/bin/MundusSetup.exe
+      - apps/desktop/build/bin/MundusSetup.exe.sha256
     expire_in: 1 week
