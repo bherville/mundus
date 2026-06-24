@@ -91,10 +91,11 @@ cache:
 build-builder:
   stage: prepare
   image:
-    name: docker:cli
+    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:cli
     pull_policy: if-not-present
   services:
-    - docker:dind
+    - name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:dind
+      alias: docker
   tags:
     - node
     - linux
@@ -102,9 +103,8 @@ build-builder:
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
-    # Full clone not needed for a Docker build
     GIT_DEPTH: "1"
-    BINFMT_IMAGE: "tonistiigi/binfmt:qemu-v10.2.3"
+    BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -113,7 +113,13 @@ build-builder:
       changes:
         - tools/Dockerfile
   script:
+    # 1. Login to the Dependency Proxy so Docker-in-Docker can pull the binfmt image
+    - echo "$CI_DEPENDENCY_PROXY_PASSWORD" | docker login "$CI_DEPENDENCY_PROXY_SERVER" -u "$CI_DEPENDENCY_PROXY_USER" --password-stdin
+
+    # 2. Login to your own registry to push the final built image
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
+
+    # 3. Now the pull will succeed
     - docker run --privileged --rm $BINFMT_IMAGE --install all
     - docker buildx create --use
     - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
@@ -183,7 +189,7 @@ sast-go:
 sast-ts:
   stage: sast
   image:
-    name: semgrep/semgrep:latest
+    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/semgrep/semgrep:latest
     pull_policy: if-not-present
   tags:
     - node
