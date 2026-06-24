@@ -91,10 +91,11 @@ cache:
 build-builder:
   stage: prepare
   image:
-    name: docker:cli
+    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:cli
     pull_policy: if-not-present
   services:
-    - docker:dind
+    - name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:dind
+      alias: docker
   tags:
     - node
     - linux
@@ -104,7 +105,7 @@ build-builder:
     DOCKER_TLS_CERTDIR: ""
     # Full clone not needed for a Docker build
     GIT_DEPTH: "1"
-    BINFMT_IMAGE: "tonistiigi/binfmt:qemu-v10.2.3"
+    BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
@@ -183,7 +184,7 @@ sast-go:
 sast-ts:
   stage: sast
   image:
-    name: semgrep/semgrep:latest
+    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/semgrep/semgrep:latest
     pull_policy: if-not-present
   tags:
     - node
