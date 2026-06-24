@@ -414,8 +414,18 @@ binary-scanning:
     - build-linux
     - build-windows
   script:
-    - osv-scanner --lockfile go.sum --lockfile pnpm-lock.yaml 2>&1 | tee osv-lockfile-report.txt
-    - osv-scanner --sbom-path apps/desktop/build/bin/mundus-linux-amd64 2>&1 | tee osv-binary-report.txt || true
+    # 1. Recursively scan the entire repo for all supported lockfiles (go.sum, pnpm-lock.yaml)
+    - osv-scanner -r . 2>&1 | tee osv-lockfile-report.txt
+
+    # 2. Scan all compiled Go binaries at once.
+    # We use wildcards for Linux and explicit paths for Windows to avoid scanning
+    # the .sha256 files or the setup installer wrapper.
+    - osv-scanner \
+      apps/desktop/build/bin/mundus-linux-* \
+      apps/desktop/build/bin/mundus-cli-linux-* \
+      apps/desktop/build/bin/mundus-windows-amd64.exe \
+      apps/desktop/build/bin/mundus-cli-windows-amd64.exe \
+      2>&1 | tee osv-binary-report.txt || true
   artifacts:
     when: always
     paths:
