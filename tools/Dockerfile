@@ -39,7 +39,10 @@ RUN dpkg --print-architecture > /tmp/arch.txt && cat /tmp/arch.txt
 
 # gitleaks v8.30.1 — publishes arm64 + amd64 prebuilt binaries
 RUN ARCH=$(dpkg --print-architecture) \
-    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${ARCH}.tar.gz" \
+    && echo "Installing for ${ARCH}" \
+    && ARCH2=$(echo $ARCH | sed 's/amd64/x64/') \
+    && echo "Installing for ${ARCH2}" \
+    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${ARCH2}.tar.gz" \
     | tar -xz -C /usr/local/bin gitleaks
 
 # gosec v2.24.7 — publishes arm64 + amd64 prebuilt binaries

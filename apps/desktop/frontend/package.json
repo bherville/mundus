@@ -14,9 +14,10 @@
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",
+    "@icons-pack/react-simple-icons": "^13.13.0",
     "@tailwindcss/typography": "^0.5.20",
     "date-fns": "^4.4.0",
-    "lucide-react": "^0.366.0",
+    "lucide-react": "^1.21.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hot-toast": "^2.6.0",
