@@ -1,3 +1,33 @@
+## 0.23.9
+
+### Patch Changes
+
+- 675d495: Add security scanning stage to CI pipeline
+
+  ## New Features
+
+  Introduces a dedicated `security` stage to the GitLab CI pipeline that runs on all merge requests and pushes to `main`. All tools are open-source and free-tier compatible — no GitLab managed templates are used.
+
+  - **sast**: static analysis via `gosec` (Go) and `semgrep` (TypeScript/React)
+  - **dependency-scanning**: vulnerability checks via `govulncheck` (Go) and `pnpm audit` (Node)
+  - **secret-detection**: leaked credential scanning across git history via `gitleaks`
+  - **license-check**: dependency license validation via `go-licenses` (Go) and `license-checker` (Node)
+  - **binary-scanning**: post-build OSV scan against lockfiles and compiled Go binaries via `osv-scanner`
+
+- 17c2f2d: Resolved frontend and windows build failures
+
+  ## Fixes
+  - frontend: replaced removed `Gitlab` icon from `lucide-react` with `SiGitlab`
+    from `@icons-pack/react-simple-icons`. Lucide removed all brand icons
+    in v1.0+, which was causing Rollup to fail during the frontend build.
+  - backend: added missing `goversioninfo` dependency to `go.mod` to resolve
+    the Windows resource generation failure during the Docker build.
+
+- 153f6e7: Fixed Binary Scanner
+
+  ## Fixes
+  - The `binary-scanning` job now scans the correct package lock and binary files.
+
 ## 0.23.7
 
 ### Patch Changes
