@@ -1,6 +1,6 @@
 module gitlab.com/bherville/mundus/apps/cli
 
-go 1.25.8
+go 1.26.4
 
 require (
 	github.com/schollz/progressbar/v3 v3.19.0

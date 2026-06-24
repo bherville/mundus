@@ -1,6 +1,6 @@
 module gitlab.com/bherville/mundus
 
-go 1.25.8
+go 1.26.4
 
 require (
 	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c
