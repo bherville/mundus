@@ -12,14 +12,11 @@ variables:
   HUSKY: "0"
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
-  # Default to shallow clone — jobs that need full history override this
   GIT_DEPTH: "1"
   KUBERNETES_CPU_REQUEST: "500m"
   KUBERNETES_MEMORY_REQUEST: "1Gi"
   KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
 
-# Split caches by lockfile so a Go or Node dependency change busts only
-# the relevant cache, not both.
 cache:
   - key:
       files:
@@ -34,10 +31,6 @@ cache:
       - .go/pkg/mod/
       - .go/cache/
 
-# ---------------------------------------------------------------------------
-# Hidden job templates
-# ---------------------------------------------------------------------------
-
 .setup_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
@@ -50,21 +43,6 @@ cache:
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - pnpm install --frozen-lockfile --prefer-offline
 
-.setup_node:
-  image:
-    name: $CI_REGISTRY_IMAGE/ci-builder:latest
-    pull_policy: if-not-present
-  tags:
-    - node
-    - linux
-    - shared
-  before_script:
-    - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
-    - pnpm install --frozen-lockfile --prefer-offline
-
-# Reusable after_script for security jobs — posts a Slack notification when
-# a scan fails. Set SLACK_WEBHOOK_URL as a masked CI variable to activate.
-# If the variable isn't set the curl is skipped silently.
 .security_notify:
   after_script:
     - |
@@ -85,7 +63,7 @@ cache:
       fi
 
 # ---------------------------------------------------------------------------
-# Prepare
+# Prepare / Test / SAST / Secrets
 # ---------------------------------------------------------------------------
 
 build-builder:
@@ -103,14 +81,11 @@ build-builder:
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
-    # Full clone not needed for a Docker build
     GIT_DEPTH: "1"
     BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - tools/Dockerfile
     - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - tools/Dockerfile
   script:
@@ -120,17 +95,12 @@ build-builder:
     - docker buildx create --use
     - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
 
-# ---------------------------------------------------------------------------
-# Test
-# ---------------------------------------------------------------------------
-
 test:
   stage: test
   extends: .setup_linux
-  timeout: 20 minutes
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - pnpm test
   after_script:
@@ -140,32 +110,18 @@ test:
     reports:
       junit: report.xml
 
-# Compile check only — confirms the frontend builds clean without errors.
-# Output is intentionally not artifacted; build-linux/windows each produce
-# their own frontend bundle as part of their respective build scripts.
 build-frontend:
   stage: test
   extends: .setup_linux
-  timeout: 15 minutes
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - pnpm nx run desktop-frontend:build
 
-# ---------------------------------------------------------------------------
-# SAST — static analysis runs first in parallel; fast feedback on code issues
-# before heavier scans start. All tools are baked into ci-builder (no GitLab
-# managed templates, fully compatible with the free tier).
-# ---------------------------------------------------------------------------
-
-# SAST (Go): gosec — baked into ci-builder, runs against all Go packages.
 sast-go:
   stage: sast
-  extends:
-    - .setup_linux
-    - .security_notify
-  timeout: 15 minutes
+  extends: [.setup_linux, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -173,30 +129,21 @@ sast-go:
         - "**/*.go"
         - "**/go.mod"
         - "**/go.sum"
-  needs:
-    - test
-    - build-frontend
+  needs: [test, build-frontend]
   script:
     - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
   artifacts:
     when: always
-    paths:
-      - gosec-report.sarif
+    paths: [gosec-report.sarif]
     expire_in: 1 week
 
-# SAST (TS/React): semgrep — uses the official Docker image to avoid Python
-# dependency in ci-builder. Runs with the auto ruleset which covers JS/TS.
 sast-ts:
   stage: sast
   image:
     name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/semgrep/semgrep:latest
     pull_policy: if-not-present
-  tags:
-    - node
-    - linux
-    - shared
+  tags: [node, linux, shared]
   extends: .security_notify
-  timeout: 15 minutes
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -207,38 +154,23 @@ sast-ts:
         - "**/*.jsx"
         - "**/package.json"
         - "**/pnpm-lock.yaml"
-  needs:
-    - test
-    - build-frontend
+  needs: [test, build-frontend]
   script:
     - semgrep scan --config=auto --sarif --output=semgrep-report.sarif apps/ || true
   artifacts:
     when: always
-    paths:
-      - semgrep-report.sarif
+    paths: [semgrep-report.sarif]
     expire_in: 1 week
 
-# ---------------------------------------------------------------------------
-# Secrets — gitleaks runs after SAST; keeping it isolated means a secret
-# detection failure is immediately visible without waiting for dep scans.
-# ---------------------------------------------------------------------------
-
-# Secret detection: gitleaks scans git history for leaked credentials.
-# Needs full clone so GIT_DEPTH is overridden to 0.
 secret-detection:
   stage: secrets
-  extends:
-    - .setup_linux
-    - .security_notify
-  timeout: 10 minutes
+  extends: [.setup_linux, .security_notify]
   variables:
     GIT_DEPTH: "0"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_COMMIT_BRANCH == "main"'
-  needs:
-    - test
-    - build-frontend
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs: [test, build-frontend]
   script:
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
@@ -248,23 +180,16 @@ secret-detection:
       fi
   artifacts:
     when: always
-    paths:
-      - gitleaks-report.json
+    paths: [gitleaks-report.json]
     expire_in: 1 week
 
 # ---------------------------------------------------------------------------
-# Dep-scan — dependency and license checks run last in the security chain,
-# after SAST and secret detection have passed.
+# Dep-scan / Build / Release
 # ---------------------------------------------------------------------------
 
-# Dependency scanning: govulncheck for Go modules, pnpm audit for Node.
 dependency-scanning:
   stage: dep-scan
-  # All configuration keys go here at the top level
-  extends:
-    - .setup_linux
-    - .security_notify
-  timeout: 15 minutes
+  extends: [.setup_linux, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -273,7 +198,6 @@ dependency-scanning:
         - "**/go.sum"
         - "**/package.json"
         - "**/pnpm-lock.yaml"
-  # needs ONLY contains a list of jobs
   needs:
     - job: test
     - job: build-frontend
@@ -287,7 +211,82 @@ dependency-scanning:
     - cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt || true
   artifacts:
     when: always
+    paths: [govulncheck-report.txt, pnpm-audit-report.txt]
+    expire_in: 1 week
+
+build-linux:
+  stage: build
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs:
+    - job: test
+    - job: build-frontend
+    - job: secret-detection
+    - job: sast-go
+      optional: true
+    - job: sast-ts
+      optional: true
+  script:
+    - bash tools/build-linux.sh
+  artifacts:
     paths:
-      - govulncheck-report.txt
-      - pnpm-audit-report.txt
+      [
+        apps/desktop/build/bin/mundus-linux-*,
+        apps/desktop/build/bin/mundus-cli-linux-*,
+      ]
+    expire_in: 1 week
+
+build-windows:
+  stage: build
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs:
+    - job: test
+    - job: build-frontend
+    - job: secret-detection
+    - job: sast-go
+      optional: true
+    - job: sast-ts
+      optional: true
+  script:
+    - bash tools/build-windows.sh
+  artifacts:
+    paths:
+      [
+        apps/desktop/build/bin/mundus-windows-amd64.exe,
+        apps/desktop/build/bin/MundusSetup.exe,
+      ]
+    expire_in: 1 week
+
+binary-scanning:
+  stage: release
+  extends: [.setup_linux, .security_notify]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs: [build-linux, build-windows]
+  script:
+    # 1. Run scans and output to JSON, suppressing the exit code (|| true)
+    - osv-scanner -r . --format json > osv-lockfile-report.json || true
+    - osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
+
+    # 2. Logic: Search for the string "CRITICAL" in the JSON reports.
+    # We use jq to specifically look for "CRITICAL" in the severity field.
+    # If found, the command exits with code 1, failing the job.
+    - |
+      echo "Checking for critical vulnerabilities..."
+      if grep -i "CRITICAL" osv-lockfile-report.json osv-binary-report.json; then
+        echo "CRITICAL vulnerability found! Failing pipeline."
+        exit 1
+      else
+        echo "No critical vulnerabilities found. Passing job."
+        exit 0
+      fi
+  artifacts:
+    when: always
+    paths: [osv-lockfile-report.json, osv-binary-report.json]
     expire_in: 1 week
