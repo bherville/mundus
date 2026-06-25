@@ -1,6 +1,6 @@
 {
   "name": "desktop-frontend",
-  "version": "0.23.13",
+  "version": "",
   "private": true,
   "type": "module",
   "scripts": {
