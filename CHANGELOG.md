@@ -1,3 +1,9 @@
+## 0.23.21
+
+### Patch Changes
+
+- e7f5633: Fix CI pipeline build jobs not inheriting the correct version from `determine-version`, causing binaries to be baked with the previous version number.
+
 ## 0.23.19
 
 ### Patch Changes
