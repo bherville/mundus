@@ -68,7 +68,7 @@ export function AboutView() {
     try {
       const applyFunc = (window as any).go?.main?.App?.ApplyAppUpdate;
       if (applyFunc) {
-        await applyFunc();
+        await applyFunc(updateInfo);
       }
     } catch (e: any) {
       toast.error('Failed to apply update: ' + e);

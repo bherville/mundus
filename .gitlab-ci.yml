@@ -380,7 +380,11 @@ build-windows:
   artifacts:
     paths:
       - apps/desktop/build/bin/mundus-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
       - apps/desktop/build/bin/MundusSetup.exe
+      - apps/desktop/build/bin/MundusSetup.exe.sha256
     expire_in: 1 week
 
 binary-scanning:
