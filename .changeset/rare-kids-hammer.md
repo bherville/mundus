@@ -1,5 +1,6 @@
 ---
 "desktop-frontend": patch
+"mundus": patch
 ---
 
 UI Enhancements
