@@ -70,8 +70,10 @@ export namespace domain {
 	    description: string;
 	    category: string;
 	    download_url: string;
+	    url: string;
 	    dependencies: string[];
 	    changelog?: string;
+	    changelog_url: string;
 	    ignored?: boolean;
 	    has_conflict?: boolean;
 	    conflicts?: AddonMetadata[];
@@ -90,8 +92,10 @@ export namespace domain {
 	        this.description = source["description"];
 	        this.category = source["category"];
 	        this.download_url = source["download_url"];
+	        this.url = source["url"];
 	        this.dependencies = source["dependencies"];
 	        this.changelog = source["changelog"];
+	        this.changelog_url = source["changelog_url"];
 	        this.ignored = source["ignored"];
 	        this.has_conflict = source["has_conflict"];
 	        this.conflicts = this.convertValues(source["conflicts"], AddonMetadata);
