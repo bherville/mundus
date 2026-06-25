@@ -84,8 +84,8 @@ build-builder:
     GIT_DEPTH: "1"
     BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    # FIX: Restrict both Main branch pushes and MRs to only run when the Dockerfile actually changes
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - tools/Dockerfile
   script:
@@ -242,11 +242,82 @@ license-check:
     paths: [license-checker-report.json]
     expire_in: 1 week
 
+determine-version:
+  stage: version
+  extends: .setup_linux
+  timeout: 10 minutes
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - job: test
+    - job: build-frontend
+    - job: secret-detection
+    - job: sast-go
+      optional: true
+    - job: sast-ts
+      optional: true
+    - job: dependency-scanning
+      optional: true
+    - job: license-check
+      optional: true
+  script:
+    - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+    - |
+      if [ -n "$CHANGESETS" ]; then
+        echo "Found changesets. Bumping version locally to calculate the next version..."
+        pnpm changeset version
+      fi
+    # FIX: Point to the ROOT package.json
+    - export APP_VERSION=$(node -p "require('./package.json').version")
+
+    # --- Export standard variables for downstream bash scripts and Vite to consume ---
+    - echo "APP_VERSION=$APP_VERSION" > version.env
+    - echo "VERSION=$APP_VERSION" >> version.env
+    - echo "VITE_APP_VERSION=$APP_VERSION" >> version.env
+
+    - echo "Syncing version $APP_VERSION to configs to bust Nx cache..."
+    - >
+      node -e "
+      const fs=require('fs');
+      try {
+        const wailsPath = 'apps/desktop/wails.json';
+        if (fs.existsSync(wailsPath)) {
+          const w = JSON.parse(fs.readFileSync(wailsPath));
+          w.info.productVersion = '$APP_VERSION';
+          fs.writeFileSync(wailsPath, JSON.stringify(w, null, 2) + '\n');
+        }
+        const cliPath = 'apps/cli/versioninfo.json';
+        if (fs.existsSync(cliPath)) {
+          const c = JSON.parse(fs.readFileSync(cliPath));
+          c.StringFileInfo.ProductVersion = '$APP_VERSION';
+          c.StringFileInfo.FileVersion = '$APP_VERSION';
+          fs.writeFileSync(cliPath, JSON.stringify(c, null, 2) + '\n');
+        }
+        const fePath = 'apps/desktop/frontend/package.json';
+        if (fs.existsSync(fePath)) {
+          const f = JSON.parse(fs.readFileSync(fePath));
+          f.version = '$APP_VERSION';
+          fs.writeFileSync(fePath, JSON.stringify(f, null, 2) + '\n');
+        }
+      } catch (e) { console.error('Error syncing versions:', e); process.exit(1); }
+      "
+  artifacts:
+    reports:
+      dotenv: version.env
+    paths:
+      - package.json
+      - apps/*/package.json
+      - apps/desktop/frontend/package.json
+      - apps/desktop/wails.json
+      - apps/cli/versioninfo.json
+
 build-linux:
   stage: build
   extends: .setup_linux
   variables:
-    NX_SKIP_NX_CACHE: "true" # FIX: Force Nx to ignore cached UI bundles during compilation
+    NX_SKIP_NX_CACHE: "true"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -272,7 +343,7 @@ build-windows:
   stage: build
   extends: .setup_linux
   variables:
-    NX_SKIP_NX_CACHE: "true" # FIX: Force Nx to ignore cached UI bundles during compilation
+    NX_SKIP_NX_CACHE: "true"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -318,77 +389,6 @@ binary-scanning:
     paths: [osv-lockfile-report.json, osv-binary-report.json]
     expire_in: 1 week
 
-determine-version:
-  stage: version
-  extends: .setup_linux
-  timeout: 10 minutes
-  variables:
-    GIT_DEPTH: "0"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-  needs:
-    - job: test
-    - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-    - job: dependency-scanning
-      optional: true
-    - job: license-check
-      optional: true
-  script:
-    - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
-    - |
-      if [ -n "$CHANGESETS" ]; then
-        echo "Found changesets. Bumping version locally to calculate the next version..."
-        pnpm changeset version
-      fi
-    # FIX: Point back to the ROOT package.json
-    - export APP_VERSION=$(node -p "require('./package.json').version")
-
-    # --- Export standard variables for downstream bash scripts and Vite to consume ---
-    - echo "APP_VERSION=$APP_VERSION" > version.env
-    - echo "VERSION=$APP_VERSION" >> version.env
-    - echo "VITE_APP_VERSION=$APP_VERSION" >> version.env
-
-    - echo "Syncing version $APP_VERSION to configs to bust Nx cache..."
-    - >
-      node -e "
-      const fs=require('fs');
-      try {
-        const wailsPath = 'apps/desktop/wails.json';
-        if (fs.existsSync(wailsPath)) {
-          const w = JSON.parse(fs.readFileSync(wailsPath));
-          w.info.productVersion = '$APP_VERSION';
-          fs.writeFileSync(wailsPath, JSON.stringify(w, null, 2) + '\n');
-        }
-        const cliPath = 'apps/cli/versioninfo.json';
-        if (fs.existsSync(cliPath)) {
-          const c = JSON.parse(fs.readFileSync(cliPath));
-          c.StringFileInfo.ProductVersion = '$APP_VERSION';
-          c.StringFileInfo.FileVersion = '$APP_VERSION';
-          fs.writeFileSync(cliPath, JSON.stringify(c, null, 2) + '\n');
-        }
-        const fePath = 'apps/desktop/frontend/package.json';
-        if (fs.existsSync(fePath)) {
-          const f = JSON.parse(fs.readFileSync(fePath));
-          f.version = '$APP_VERSION';
-          fs.writeFileSync(fePath, JSON.stringify(f, null, 2) + '\n');
-        }
-      } catch (e) { console.error('Error syncing versions:', e); process.exit(1); }
-      "
-  artifacts:
-    reports:
-      dotenv: version.env
-    paths:
-      - package.json
-      - apps/*/package.json
-      - apps/desktop/frontend/package.json
-      - apps/desktop/wails.json
-      - apps/cli/versioninfo.json
-
 release:
   stage: release
   extends: .setup_linux
@@ -405,8 +405,6 @@ release:
     - job: build-windows
     - job: binary-scanning
   script:
-    # FIX: Point back to the ROOT package.json
-    - export APP_VERSION=${APP_VERSION:-$(node -p "require('./package.json').version")}
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
       if [ -n "$CHANGESETS" ]; then
@@ -418,7 +416,7 @@ release:
 
         pnpm changeset version
         
-        # FIX: Point back to the ROOT package.json
+        # FIX: Point to the ROOT package.json
         export COMMIT_VERSION=$(node -p "require('./package.json').version")
         node -e "
         const fs=require('fs');
@@ -458,12 +456,17 @@ release:
           echo "No changes were made by changeset version."
         fi
       fi
+
+    # FIX: Re-read the version from package.json right before release to guarantee it is fresh
+    - export FINAL_APP_VERSION=$(node -p "require('./package.json').version")
+
     - |
-      if git ls-remote --tags origin | grep -q "refs/tags/v$APP_VERSION"; then
-        echo "Tag v$APP_VERSION already exists on remote. Skipping release."
+      if [ -z "$CHANGESETS" ] && git ls-remote --tags origin | grep -q "refs/tags/v$FINAL_APP_VERSION"; then
+        echo "Tag v$FINAL_APP_VERSION already exists on remote and no changesets found. Skipping release."
         exit 0
       fi
-    - echo "No changesets found and tag doesn't exist. Releasing v$APP_VERSION..."
+
+    - echo "Releasing v$FINAL_APP_VERSION..."
     - node tools/b2-upload.js
     - echo "Extracting release notes..."
     - node -e "const fs=require('fs'); const txt=fs.readFileSync('CHANGELOG.md', 'utf8'); const m=txt.match(/## \d+\.\d+\.\d+.*?\n(.*?)(?=## \d+\.\d+\.\d+|$)/s); fs.writeFileSync('notes.md', m?m[1].trim():'');"
@@ -472,7 +475,7 @@ release:
     # FIX: Export the explicit token so the glab CLI is fully authenticated to create the release
     - export GITLAB_TOKEN="${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}"
     - glab auth status || echo "glab not authenticated, relying on exported GITLAB_TOKEN"
-    - glab release create "v$APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
+    - glab release create "v$FINAL_APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
   artifacts:
     name: "mundus-release-$CI_COMMIT_REF_SLUG"
     paths:
