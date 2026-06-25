@@ -440,25 +440,41 @@ release:
         git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git checkout -B main $CI_COMMIT_SHA
 
+        # determine-version already ran pnpm changeset version and uploaded the
+        # bumped package.json + config files as artifacts. APP_VERSION from the
+        # dotenv IS the correct release version. Running changeset version again
+        # here would double-bump (e.g. 0.23.24 -> 0.23.25) while the binaries
+        # were built with the first bump (0.23.24).
+        #
+        # We still run it to consume/delete the changeset files and update
+        # CHANGELOG.md, but then we pin all version files back to APP_VERSION.
         pnpm changeset version
-        
-        # FIX: Point to the ROOT package.json
-        export COMMIT_VERSION=$(node -p "require('./package.json').version")
+
+        # APP_VERSION (from determine-version dotenv) is the version the binaries
+        # were built with. Use it as the authoritative release version.
+        export COMMIT_VERSION="$APP_VERSION"
+        echo "Pinning release version to APP_VERSION: $COMMIT_VERSION"
+
         node -e "
         const fs=require('fs');
+        const v=process.env.COMMIT_VERSION;
         try {
+          const pkgPath = 'package.json';
+          const pkg = JSON.parse(fs.readFileSync(pkgPath));
+          pkg.version = v;
+          fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
           const wailsPath = 'apps/desktop/wails.json';
           if (fs.existsSync(wailsPath)) {
             const w = JSON.parse(fs.readFileSync(wailsPath));
-            w.info.productVersion = process.env.COMMIT_VERSION;
+            w.info.productVersion = v;
             fs.writeFileSync(wailsPath, JSON.stringify(w, null, 2) + '\n');
           }
           const cliPath = 'apps/cli/versioninfo.json';
           if (fs.existsSync(cliPath)) {
             const c = JSON.parse(fs.readFileSync(cliPath));
-            c.StringFileInfo.ProductVersion = process.env.COMMIT_VERSION;
-            c.StringFileInfo.FileVersion = process.env.COMMIT_VERSION;
-            const p = (process.env.COMMIT_VERSION || '').split('.').map(Number);
+            c.StringFileInfo.ProductVersion = v;
+            c.StringFileInfo.FileVersion = v;
+            const p = (v || '').split('.').map(Number);
             const fixed = { Major: p[0]||0, Minor: p[1]||0, Patch: p[2]||0, Build: 0 };
             c.FixedFileInfo.FileVersion = fixed;
             c.FixedFileInfo.ProductVersion = fixed;
@@ -467,7 +483,7 @@ release:
           const fePath = 'apps/desktop/frontend/package.json';
           if (fs.existsSync(fePath)) {
             const f = JSON.parse(fs.readFileSync(fePath));
-            f.version = process.env.COMMIT_VERSION;
+            f.version = v;
             fs.writeFileSync(fePath, JSON.stringify(f, null, 2) + '\n');
           }
         } catch (e) { console.error('Error syncing versions:', e); }
@@ -476,8 +492,6 @@ release:
         git add .
         if ! git diff --cached --quiet; then
           git commit -m "chore(release): version packages"
-          
-          # FIX: Create the Git Tag and push it along with the commit
           git tag "v$COMMIT_VERSION"
           git push -o ci.skip --no-verify origin main
           git push -o ci.skip --no-verify origin "v$COMMIT_VERSION"
@@ -487,8 +501,10 @@ release:
         fi
       fi
 
-    # FIX: Re-read the version from package.json right before release to guarantee it is fresh
-    - export FINAL_APP_VERSION=$(node -p "require('./package.json').version")
+    # APP_VERSION from the dotenv is the version the binaries were built with.
+    # Use it directly — do not re-read package.json which was double-bumped.
+    - export FINAL_APP_VERSION="$APP_VERSION"
+    - echo "Releasing v$FINAL_APP_VERSION (binaries built with this version)"
 
     - |
       if [ -z "$CHANGESETS" ] && git ls-remote --tags origin | grep -q "refs/tags/v$FINAL_APP_VERSION"; then
