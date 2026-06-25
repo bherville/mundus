@@ -10,10 +10,14 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
+// Version is set at build time via -ldflags "-X gitlab.com/bherville/mundus/apps/cli/internal/cli.Version=x.y.z"
+var Version = "dev"
+
 var rootCmd = &cobra.Command{
-	Use:   "mundus-cli",
-	Short: "Command line interface for Mundus Addon Manager",
-	Long:  `mundus-cli is a fast and flexible CLI to manage your Elder Scrolls Online addons.`,
+	Use:     "mundus-cli",
+	Short:   "Command line interface for Mundus Addon Manager",
+	Long:    `mundus-cli is a fast and flexible CLI to manage your Elder Scrolls Online addons.`,
+	Version: Version,
 }
 
 // Execute adds all child commands to the root command and sets flags appropriately.
@@ -27,7 +31,7 @@ func init() {
 	rootCmd.PersistentFlags().StringP("output", "o", "table", "Output format (table, json, yaml)")
 	rootCmd.PersistentFlags().BoolP("verbose", "v", false, "Enable verbose output")
 	rootCmd.PersistentFlags().StringP("context", "c", "", "Override the active context for this command")
-	
+
 	rootCmd.PersistentFlags().Bool("log", false, "Enable logging to file or standard out")
 	rootCmd.PersistentFlags().String("log-path", "", "Path to the log file")
 	rootCmd.PersistentFlags().String("log-format", "text", "Format of the logs: 'json' or 'text'")
@@ -36,7 +40,7 @@ func init() {
 	viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
 	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
 	viper.BindPFlag("context", rootCmd.PersistentFlags().Lookup("context"))
-	
+
 	viper.BindPFlag("log", rootCmd.PersistentFlags().Lookup("log"))
 	viper.BindPFlag("log-path", rootCmd.PersistentFlags().Lookup("log-path"))
 	viper.BindPFlag("log-format", rootCmd.PersistentFlags().Lookup("log-format"))
@@ -47,7 +51,7 @@ func initConfig() {
 	if err := store.InitViper(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize configuration: %v\n", err)
 	}
-	
+
 	logEnabled := viper.GetBool("log")
 	logPath := viper.GetString("log-path")
 	logFormat := viper.GetString("log-format")
