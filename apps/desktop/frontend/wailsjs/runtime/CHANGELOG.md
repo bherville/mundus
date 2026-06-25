@@ -1,5 +1,11 @@
 # @wailsapp/runtime
 
+## 2.0.2
+
+### Patch Changes
+
+- 104c0ef: Final Versioning Fix
+
 ## 2.0.1
 
 ### Patch Changes

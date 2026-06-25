@@ -1,3 +1,9 @@
+## 0.23.17
+
+### Patch Changes
+
+- 104c0ef: Final Versioning Fix
+
 ## 0.23.15
 
 ### Patch Changes
