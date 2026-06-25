@@ -1,3 +1,9 @@
+## 0.23.19
+
+### Patch Changes
+
+- 3e3d144: Fix CI release pipeline
+
 ## 0.23.17
 
 ### Patch Changes
