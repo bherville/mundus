@@ -15,12 +15,10 @@ fi
 
 echo "Building Linux $ARCH binaries..."
 
-# Extract version from package.json for consistent versioning
-if [ -n "$APP_VERSION" ]; then
-  VERSION="$APP_VERSION"
-else
-  VERSION=$(node -p "require('./package.json').version")
-fi
+# Resolve the effective release version (applies pending changesets if the
+# determine-version dotenv was not injected) instead of silently using the
+# pre-bump package.json, which caused binaries to be one version behind.
+VERSION=$(bash "$(dirname "$0")/resolve-version.sh")
 # Export so the Nx 'build' input { "env": "APP_VERSION" } busts the cache on a version bump
 export APP_VERSION="$VERSION"
 echo "Building version: $VERSION"

@@ -337,13 +337,13 @@ build-linux:
       artifacts: true
       optional: true
   script:
-    # If determine-version did not run (e.g. MR pipeline), read version from
-    # the committed package.json. On main, the dotenv artifact sets APP_VERSION
-    # to the post-changeset-bump value so the binary gets the correct version.
+    # If determine-version did not run (e.g. MR pipeline), resolve the version
+    # by applying any pending changesets so the binary matches the version the
+    # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
     - |
       if [ -z "$APP_VERSION" ]; then
-        export APP_VERSION=$(node -p "require('./package.json').version")
-        echo "APP_VERSION not set by determine-version; using package.json: $APP_VERSION"
+        export APP_VERSION=$(bash tools/resolve-version.sh)
+        echo "APP_VERSION not set by determine-version; resolved: $APP_VERSION"
       fi
     - bash tools/build-linux.sh
   artifacts:
@@ -372,13 +372,13 @@ build-windows:
       artifacts: true
       optional: true
   script:
-    # If determine-version did not run (e.g. MR pipeline), read version from
-    # the committed package.json. On main, the dotenv artifact sets APP_VERSION
-    # to the post-changeset-bump value so the binary gets the correct version.
+    # If determine-version did not run (e.g. MR pipeline), resolve the version
+    # by applying any pending changesets so the binary matches the version the
+    # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
     - |
       if [ -z "$APP_VERSION" ]; then
-        export APP_VERSION=$(node -p "require('./package.json').version")
-        echo "APP_VERSION not set by determine-version; using package.json: $APP_VERSION"
+        export APP_VERSION=$(bash tools/resolve-version.sh)
+        echo "APP_VERSION not set by determine-version; resolved: $APP_VERSION"
       fi
     - bash tools/build-windows.sh
   artifacts:
