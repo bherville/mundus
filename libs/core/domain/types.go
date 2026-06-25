@@ -25,8 +25,10 @@ type AddonMetadata struct {
 	Description  string          `json:"description"`
 	Category     string          `json:"category"`
 	DownloadURL  string          `json:"download_url"`
+	URL          string          `json:"url"`
 	Dependencies []string        `json:"dependencies"`
 	ChangeLog    string          `json:"changelog,omitempty"`
+	ChangeLogURL string          `json:"changelog_url"`
 	Ignored      bool            `json:"ignored,omitempty"`
 	HasConflict  bool            `json:"has_conflict,omitempty"`
 	Conflicts    []AddonMetadata `json:"conflicts,omitempty"`

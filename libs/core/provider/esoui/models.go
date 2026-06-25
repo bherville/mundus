@@ -1,7 +1,10 @@
 package esoui
 
 import (
+	"fmt"
+
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
 type APICompatibility struct {
@@ -33,15 +36,27 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 		changeLog = ""
 	}
 
+	logger.Infof("Converting API addon %s to domain metadata", a.UIID)
+
+	// Generate the addon URL
+	addonURL := ""
+	if a.UIFileInfoURL != "" {
+		addonURL = a.UIFileInfoURL
+	} else {
+		addonURL = fmt.Sprintf("%s/downloads/info%s", BaseURL, a.UIID)
+	}
+
 	return domain.AddonMetadata{
-		ID:          a.UIID,
-		Name:        domain.CleanString(a.UIName),
-		Author:      domain.CleanString(a.UIAuthorName),
-		Version:     a.UIVersion,
-		Description: domain.CleanString(a.UIDescription),
-		Category:    a.UICategory,
-		DownloadURL: a.UIDownload,
-		ChangeLog:   changeLog,
+		ID:           a.UIID,
+		Name:         domain.CleanString(a.UIName),
+		Author:       domain.CleanString(a.UIAuthorName),
+		Version:      a.UIVersion,
+		Description:  domain.CleanString(a.UIDescription),
+		Category:     a.UICategory,
+		DownloadURL:  a.UIDownload,
+		URL:          addonURL,
+		ChangeLog:    changeLog,
+		ChangeLogURL: fmt.Sprintf("%sl#changelog", addonURL),
 		// ESOUI API doesn't provide structured dependencies in list.json
 		// These typically need to be parsed from the addon manifest inside the ZIP.
 		Dependencies: []string{},

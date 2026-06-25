@@ -79,7 +79,7 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 	}
 
 	logger.Infof("Fetching global addon filelist from ESOUI API...")
-	req, err := http.NewRequest(http.MethodGet, "https://api.mmoui.com/v3/game/ESO/filelist.json", nil)
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s%s", BaseAPIURL, APIFileListEndpoint), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 // GetDetails gets full metadata for a single addon by ID.
 func (c *Client) GetDetails(id string) (*APIAddon, error) {
 	logger.Debugf("Fetching details for addon ID %s from ESOUI API", id)
-	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("https://api.mmoui.com/v3/game/ESO/filedetails/%s.json", id), nil)
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s%s/%s.json", BaseAPIURL, APIFileDetailsEndpoint, id), nil)
 	if err != nil {
 		return nil, err
 	}

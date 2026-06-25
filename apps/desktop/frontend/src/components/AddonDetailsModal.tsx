@@ -229,7 +229,7 @@ export function AddonDetailsModal() {
               <h2 className="text-2xl font-display text-eso-light truncate">{addon.name}</h2>
               {addon.id && (
                 <button
-                  onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html`)}
+                  onClick={() => openBrowserURL(addon.url)}
                   className="text-eso-stone hover:text-eso-light transition-colors shrink-0 mt-1"
                   title="View on ESOUI"
                 >
@@ -423,7 +423,7 @@ export function AddonDetailsModal() {
                 )}
                 <div className="ml-auto flex items-center">
                   <button
-                    onClick={() => openBrowserURL(`https://www.esoui.com/downloads/info${addon.id}.html#changelog`)}
+                    onClick={() => openBrowserURL(addon.changelog_url)}
                     className="text-eso-stone hover:text-eso-light transition-colors"
                     title="View on ESOUI"
                   >
