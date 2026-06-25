@@ -330,8 +330,17 @@ build-linux:
     - job: sast-ts
       optional: true
     - job: determine-version
+      artifacts: true
       optional: true
   script:
+    # If determine-version did not run (e.g. MR pipeline), read version from
+    # the committed package.json. On main, the dotenv artifact sets APP_VERSION
+    # to the post-changeset-bump value so the binary gets the correct version.
+    - |
+      if [ -z "$APP_VERSION" ]; then
+        export APP_VERSION=$(node -p "require('./package.json').version")
+        echo "APP_VERSION not set by determine-version; using package.json: $APP_VERSION"
+      fi
     - bash tools/build-linux.sh
   artifacts:
     paths:
@@ -356,8 +365,17 @@ build-windows:
     - job: sast-ts
       optional: true
     - job: determine-version
+      artifacts: true
       optional: true
   script:
+    # If determine-version did not run (e.g. MR pipeline), read version from
+    # the committed package.json. On main, the dotenv artifact sets APP_VERSION
+    # to the post-changeset-bump value so the binary gets the correct version.
+    - |
+      if [ -z "$APP_VERSION" ]; then
+        export APP_VERSION=$(node -p "require('./package.json').version")
+        echo "APP_VERSION not set by determine-version; using package.json: $APP_VERSION"
+      fi
     - bash tools/build-windows.sh
   artifacts:
     paths:
