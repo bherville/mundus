@@ -427,9 +427,9 @@ export function AddonDetailsModal() {
                     className="text-eso-stone hover:text-eso-light transition-colors"
                     title="View on ESOUI"
                   >
-                    <span className="ml-2 text-eso-stone/80 text-sm flex items-center gap-1">
-                      Last Updated: {addon.last_updated ? new Date(addon.last_updated).toLocaleDateString() : 'Unknown'}
-                      <ExternalLink className="w-4 h-4 shrink-0 cursor-pointer" />
+                    <span className="ml-2 text-eso-stone/80 text-sm flex items-center gap-1 cursor-pointer">
+                      <span>View on ESOUI</span>
+                      <ExternalLink className="w-4 h-4 shrink-0" />
                     </span>
                   </button>
                 </div>
