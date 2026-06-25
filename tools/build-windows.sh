@@ -11,6 +11,8 @@ if [ -n "$APP_VERSION" ]; then
 else
   VERSION=$(node -p "require('./package.json').version")
 fi
+# Export so the Nx 'build' input { "env": "APP_VERSION" } busts the cache on a version bump
+export APP_VERSION="$VERSION"
 echo "Building version: $VERSION"
 
 # Sync version and B2 credentials into wails.json info block

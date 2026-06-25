@@ -2,7 +2,9 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/desktop",
-  "implicitDependencies": ["desktop-frontend"],
+  "implicitDependencies": [
+    "desktop-frontend"
+  ],
   "targets": {
     "dev": {
       "executor": "nx:run-commands",
@@ -20,13 +22,24 @@
       "inputs": [
         "production",
         "^production",
-        { "env": "GOOS" },
-        { "env": "GOARCH" },
-        { "env": "GOFLAGS" },
+        {
+          "env": "GOOS"
+        },
+        {
+          "env": "GOARCH"
+        },
+        {
+          "env": "GOFLAGS"
+        },
+        {
+          "env": "APP_VERSION"
+        },
         "{workspaceRoot}/go.work",
         "{workspaceRoot}/go.work.sum",
         "{workspaceRoot}/libs/**/*.go",
-        "{projectRoot}/**/*.go"
+        "{projectRoot}/**/*.go",
+        "{projectRoot}/wails.json",
+        "{projectRoot}/build/windows/info.json"
       ],
       "options": {
         "cwd": "apps/desktop",
@@ -50,7 +63,9 @@
         "cwd": "apps/desktop",
         "command": "go test -tags webkit2_41 ./..."
       },
-      "dependsOn": ["desktop-frontend:build"]
+      "dependsOn": [
+        "desktop-frontend:build"
+      ]
     },
     "lint": {
       "executor": "nx:run-commands",

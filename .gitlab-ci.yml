@@ -293,6 +293,10 @@ determine-version:
           const c = JSON.parse(fs.readFileSync(cliPath));
           c.StringFileInfo.ProductVersion = '$APP_VERSION';
           c.StringFileInfo.FileVersion = '$APP_VERSION';
+          const p = '$APP_VERSION'.split('.').map(Number);
+          const fixed = { Major: p[0]||0, Minor: p[1]||0, Patch: p[2]||0, Build: 0 };
+          c.FixedFileInfo.FileVersion = fixed;
+          c.FixedFileInfo.ProductVersion = fixed;
           fs.writeFileSync(cliPath, JSON.stringify(c, null, 2) + '\n');
         }
         const fePath = 'apps/desktop/frontend/package.json';
@@ -380,7 +384,11 @@ build-windows:
   artifacts:
     paths:
       - apps/desktop/build/bin/mundus-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe
+      - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
       - apps/desktop/build/bin/MundusSetup.exe
+      - apps/desktop/build/bin/MundusSetup.exe.sha256
     expire_in: 1 week
 
 binary-scanning:
@@ -450,6 +458,10 @@ release:
             const c = JSON.parse(fs.readFileSync(cliPath));
             c.StringFileInfo.ProductVersion = process.env.COMMIT_VERSION;
             c.StringFileInfo.FileVersion = process.env.COMMIT_VERSION;
+            const p = (process.env.COMMIT_VERSION || '').split('.').map(Number);
+            const fixed = { Major: p[0]||0, Minor: p[1]||0, Patch: p[2]||0, Build: 0 };
+            c.FixedFileInfo.FileVersion = fixed;
+            c.FixedFileInfo.ProductVersion = fixed;
             fs.writeFileSync(cliPath, JSON.stringify(c, null, 2) + '\n');
           }
           const fePath = 'apps/desktop/frontend/package.json';
