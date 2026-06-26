@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy, Search, ScrollText, HardDrive } from 'lucide-react';
+import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy, Search, ScrollText, HardDrive, Network, Boxes } from 'lucide-react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { useAddonStore } from '../stores/addonStore';
 import { domain } from '../../wailsjs/go/models';
@@ -81,7 +81,7 @@ export function AddonDetailsModal() {
   const [isLoadingChangelog, setIsLoadingChangelog] = useState(false);
   const [isChangeLogExpanded, setIsChangeLogExpanded] = useState(true);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
-  const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(true);
+  const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(false);
   const [isRequiredByExpanded, setIsRequiredByExpanded] = useState(false);
   const [isDependenciesExpanded, setIsDependenciesExpanded] = useState(false);
 
@@ -536,6 +536,7 @@ export function AddonDetailsModal() {
                     onClick={() => setIsDependenciesExpanded(!isDependenciesExpanded)}
                     className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors mb-3"
                   >
+                    <Boxes className="w-5 h-5 text-eso-gold" />
                     <span>Dependencies</span>
                     {isDependenciesExpanded
                       ? <ChevronDown className="w-4 h-4 text-eso-stone" />
