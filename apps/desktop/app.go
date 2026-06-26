@@ -24,6 +24,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/provider/catalog"
 	"gitlab.com/bherville/mundus/libs/core/provider/composite"
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
 	"gitlab.com/bherville/mundus/libs/core/provider/mundus"
@@ -73,7 +74,11 @@ func (a *App) startup(ctx context.Context) {
 
 	// Initialize provider and manager
 	logger.Info("Initializing providers and addon manager...")
-	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
+	var ttl time.Duration = 1 * time.Hour
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		ttl = time.Duration(cfg.CatalogCacheTTL) * time.Second
+	}
+	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
 	
 	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
@@ -150,7 +155,8 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	}
 
 	// Re-initialize provider and manager
-	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
+	ttl := time.Duration(cfg.CatalogCacheTTL) * time.Second
+	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
 
 	if a.queuem != nil {
@@ -178,7 +184,11 @@ func (a *App) SetActiveContext(name string) error {
 	}
 	
 	// Re-initialize provider and manager to use new addonPath
-	provider := composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider())
+	var ttl time.Duration = 1 * time.Hour
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		ttl = time.Duration(cfg.CatalogCacheTTL) * time.Second
+	}
+	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
 	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
 		runtime.EventsEmit(a.ctx, eventName, data)
@@ -319,6 +329,15 @@ func (a *App) InstallAddon(id string) error {
 	logger.Infof("Installing addon with ID: %s", id)
 	_, err := a.addonm.Install(id)
 	return err
+}
+
+// GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
+func (a *App) GetAddonDetails(urlOrID string) (*domain.AddonMetadata, error) {
+	id := extractIDFromURL(urlOrID)
+	if id == "" {
+		return nil, fmt.Errorf("invalid ESOUI URL or ID")
+	}
+	return a.addonm.GetAddonDetails(id)
 }
 
 // extractIDFromURL is a helper to pull the ESOUI ID out of a URL or raw ID string.
@@ -704,6 +723,16 @@ func (a *App) RelinkAllAddons() error {
 
 	return nil
 }
+
+// QueueUpdateMetadata adds a metadata update task to the background queue.
+func (a *App) QueueUpdateMetadata() {
+	a.queuem.Add(queue.TypeUpdateMetadata, "Updating Addons Metadata", func(ctx context.Context, setName func(string), progress func(string)) error {
+		_, err := a.addonm.UpdateAllMetadata(ctx, progress)
+		return err
+	})
+}
+
+
 
 // RemoveAddon uninstalls an addon by ID.
 func (a *App) RemoveAddon(id string, removeSavedVars bool) error {

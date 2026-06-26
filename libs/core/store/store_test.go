@@ -132,9 +132,9 @@ func TestListInstalled_BundledDepsFiltered(t *testing.T) {
 	if depSet["LibCInteraction"] {
 		t.Error("LibCInteraction should have been filtered (nested bundled sub-folder)")
 	}
-	// Top-level installed library — must be filtered (tracked by dependency graph).
-	if depSet["LibAddonMenu-2.0"] {
-		t.Error("LibAddonMenu-2.0 should have been filtered (installed top-level folder)")
+	// Top-level installed library — must NOT be filtered (kept to build the dependency graph).
+	if !depSet["LibAddonMenu-2.0"] {
+		t.Error("LibAddonMenu-2.0 should NOT have been filtered (installed top-level folder)")
 	}
 	// Genuinely missing dependency — must survive.
 	if !depSet["LibReallyMissing"] {

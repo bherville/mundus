@@ -34,14 +34,37 @@ interface AddonCardProps {
   onLink?: (url: string) => void;
   onResolveConflict?: () => void;
   onClick?: () => void;
+  compact?: boolean;
 }
 
-export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, isEnabled: propIsEnabled, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick }: AddonCardProps) {
+export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, isEnabled: propIsEnabled, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick, compact }: AddonCardProps) {
   const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [removeVars, setRemoveVars] = useState(false);
   const [showDependsOn, setShowDependsOn] = useState(false);
   const [showRequiredBy, setShowRequiredBy] = useState(false);
+
+  if (compact) {
+    return (
+      <div className="bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full">
+        <div className="flex items-center justify-between gap-3 min-w-0 w-full">
+          <div className="min-w-0 flex-1">
+            <h4 className="text-sm font-semibold text-eso-light truncate" title={addon.name}>
+              {addon.name}
+            </h4>
+            <div className="text-xs text-eso-stone flex items-center gap-2 mt-0.5">
+              <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
+              <span>•</span>
+              <span className="font-mono text-xs">v{addon.version}</span>
+            </div>
+          </div>
+          <div className="shrink-0">
+            <StatusBadge status={status} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   let cardStyle = status === 'Conflict'
     ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
@@ -69,6 +92,47 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     } catch (err: any) {
       toast.error(`Failed to toggle addon: ${err.message || err}`);
     }
+  };
+
+  const handleDependencyClick = async (e: React.MouseEvent, depName: string) => {
+    e.stopPropagation();
+    const store = useAddonStore.getState();
+
+    // 1. Check if it's already installed
+    const installedAddon = store.installed.find(
+      a => a.installed_path === depName || a.metadata.id === depName || a.metadata.name === depName
+    );
+
+    if (installedAddon && installedAddon.metadata) {
+      store.setActiveAddonDetails(installedAddon.metadata);
+      return;
+    }
+
+    // 2. Fetch details from catalog via search & getDetails
+    const fetchPromise = (async () => {
+      const res = await store.searchDependency(depName);
+      let targetId = '';
+      if (res && res.best_match_id) {
+        targetId = res.best_match_id;
+      } else if (res && res.results && res.results.length > 0) {
+        targetId = res.results[0].UID;
+      } else {
+        throw new Error(`No matching addon found in catalog for "${depName}"`);
+      }
+
+      const details = await store.getAddonDetails(targetId);
+      if (details) {
+        store.setActiveAddonDetails(details);
+      } else {
+        throw new Error(`Could not load details for "${depName}"`);
+      }
+    })();
+
+    toast.promise(fetchPromise, {
+      loading: `Loading details for ${depName}...`,
+      success: `Loaded details for ${depName}`,
+      error: (err) => err.message || `Failed to load details for ${depName}`
+    });
   };
 
   return (
@@ -137,7 +201,16 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                     {showDependsOn && (
                       <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
-                          {dependsOn.map(dep => <li key={dep}>{dep}</li>)}
+                          {dependsOn.map(dep => (
+                            <li key={dep}>
+                              <button
+                                onClick={(e) => handleDependencyClick(e, dep)}
+                                className="hover:text-eso-gold hover:underline text-left cursor-pointer transition-colors"
+                              >
+                                {dep}
+                              </button>
+                            </li>
+                          ))}
                         </ul>
                       </div>
                     )}
@@ -155,7 +228,16 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                     {showRequiredBy && (
                       <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
-                          {requiredBy.map(req => <li key={req}>{req}</li>)}
+                          {requiredBy.map(req => (
+                            <li key={req}>
+                              <button
+                                onClick={(e) => handleDependencyClick(e, req)}
+                                className="hover:text-eso-gold hover:underline text-left cursor-pointer transition-colors"
+                              >
+                                {req}
+                              </button>
+                            </li>
+                          ))}
                         </ul>
                       </div>
                     )}
@@ -223,7 +305,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 onUninstall={() => setShowUninstallModal(true)}
                 onReinstall={() => setShowReinstallModal(true)}
                 onToggleIgnore={() => useAddonStore.getState().ignoreUpdate(addon.id, !addon.ignored)}
-                onViewWebsite={addon.id ? () => useAddonStore.getState().openBrowserURL(addon.url) : undefined}
+                onViewWebsite={addon.id ? () => useAddonStore.getState().openBrowserURL(addon.url || `https://www.esoui.com/downloads/info${addon.id}.html`) : undefined}
                 onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
               />
             </div>

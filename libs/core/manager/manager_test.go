@@ -1,6 +1,7 @@
 package manager_test
 
 import (
+	"context"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -30,11 +31,19 @@ func (m *MockProvider) GetUpdates(installed []domain.Addon, onProgress func(curr
 func (m *MockProvider) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) { return nil, nil }
 func (m *MockProvider) GetChangeLog(id string) (string, error) { return "", nil }
 func (m *MockProvider) ClearCache() {}
+func (m *MockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+	var result []domain.AddonMetadata
+	for _, add := range m.addons {
+		result = append(result, add)
+	}
+	return result, nil
+}
 
 // MockStore implements the LocalStorer interface for testing.
 type MockStore struct {
-	installed []domain.Addon
+	installed      []domain.Addon
 	installedCount int
+	updatedAddons  []domain.Addon
 }
 
 func (m *MockStore) ListInstalled() ([]domain.Addon, error) { return m.installed, nil }
@@ -45,7 +54,10 @@ func (m *MockStore) Install(meta domain.AddonMetadata, bytes []byte) error {
 func (m *MockStore) Remove(id string) error { return nil }
 func (m *MockStore) GetConfig() (store.Config, error) { return store.Config{}, nil }
 func (m *MockStore) SaveConfig(cfg store.Config) error { return nil }
-func (m *MockStore) UpdateAddonMetadata(addon domain.Addon) error { return nil }
+func (m *MockStore) UpdateAddonMetadata(addon domain.Addon) error {
+	m.updatedAddons = append(m.updatedAddons, addon)
+	return nil
+}
 func (m *MockStore) GetActiveContext() string { return "Default" }
 func (m *MockStore) SetActiveContext(name string) error { return nil }
 
@@ -90,3 +102,45 @@ func TestManagerGetDependents(t *testing.T) {
 		t.Errorf("Expected 2 dependents, got %d", len(deps))
 	}
 }
+
+func TestManagerUpdateAllMetadata(t *testing.T) {
+	provider := &MockProvider{
+		addons: map[string]domain.AddonMetadata{
+			"1": {ID: "1", Name: "Mock Addon Updated", Author: "New Author", Dependencies: []string{"Dep1"}},
+		},
+	}
+	store := &MockStore{
+		installed: []domain.Addon{
+			{Metadata: domain.AddonMetadata{ID: "1", Name: "Mock Addon", Author: "Old Author", Dependencies: []string{"Dep1"}}},
+			{Metadata: domain.AddonMetadata{ID: "", Name: "Unmanaged Addon"}}, // Should be skipped
+		},
+	}
+
+	mgr := manager.New(provider, store)
+
+	count, err := mgr.UpdateAllMetadata(context.Background(), func(string) {})
+	if err != nil {
+		t.Fatalf("Failed to update all metadata: %v", err)
+	}
+
+	if count != 1 {
+		t.Errorf("Expected 1 addon metadata updated, got %d", count)
+	}
+
+	if len(store.updatedAddons) != 1 {
+		t.Errorf("Expected MockStore to receive 1 update, got %d", len(store.updatedAddons))
+	} else {
+		updated := store.updatedAddons[0]
+		if updated.Metadata.Name != "Mock Addon Updated" {
+			t.Errorf("Expected name to be updated, got %s", updated.Metadata.Name)
+		}
+		if updated.Metadata.Author != "New Author" {
+			t.Errorf("Expected author to be updated, got %s", updated.Metadata.Author)
+		}
+		// Dependencies should be preserved
+		if len(updated.Metadata.Dependencies) != 1 || updated.Metadata.Dependencies[0] != "Dep1" {
+			t.Errorf("Expected dependencies to be preserved, got %v", updated.Metadata.Dependencies)
+		}
+	}
+}
+

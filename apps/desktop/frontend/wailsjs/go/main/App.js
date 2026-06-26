@@ -58,6 +58,10 @@ export function GetActiveContext() {
   return window['go']['main']['App']['GetActiveContext']();
 }
 
+export function GetAddonDetails(arg1) {
+  return window['go']['main']['App']['GetAddonDetails'](arg1);
+}
+
 export function GetAvailableDrives() {
   return window['go']['main']['App']['GetAvailableDrives']();
 }
@@ -148,6 +152,10 @@ export function QueueResolveDependencies(arg1) {
 
 export function QueueUpdateCheck(arg1) {
   return window['go']['main']['App']['QueueUpdateCheck'](arg1);
+}
+
+export function QueueUpdateMetadata() {
+  return window['go']['main']['App']['QueueUpdateMetadata']();
 }
 
 export function ReinstallAddon(arg1, arg2) {

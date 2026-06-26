@@ -36,6 +36,8 @@ export function ExportWizardTasks(arg1:Array<manager.UnmanagedMatchTask>,arg2:st
 
 export function GetActiveContext():Promise<string>;
 
+export function GetAddonDetails(arg1:string):Promise<domain.AddonMetadata>;
+
 export function GetAvailableDrives():Promise<Array<string>>;
 
 export function GetBackups():Promise<Array<backup.BackupMeta>>;
@@ -81,6 +83,8 @@ export function QueueDownload(arg1:string):Promise<void>;
 export function QueueResolveDependencies(arg1:Array<string>):Promise<void>;
 
 export function QueueUpdateCheck(arg1:boolean):Promise<void>;
+
+export function QueueUpdateMetadata():Promise<void>;
 
 export function ReinstallAddon(arg1:string,arg2:boolean):Promise<void>;
 

@@ -32,6 +32,7 @@ const (
 	TypeMinionImport        TaskType = "MinionImport"
 	TypeAnalyzeUnmanaged    TaskType = "AnalyzeUnmanaged"
 	TypeResolveDependencies TaskType = "ResolveDependencies"
+	TypeUpdateMetadata      TaskType = "UpdateMetadata"
 )
 
 // Task holds information about a queued background job.

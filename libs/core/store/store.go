@@ -165,7 +165,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		return nil, err
 	}
 
-	// --- Pass 1: build the set of known folder names ---
+	// --- Pass 1: build the set of top-level and bundled folder names ---
 	// We index both the raw lowercased name and the API-version-normalized form
 	// so that a dependency declared as "LibFoo-1.0" is recognised when the
 	// folder is simply named "LibFoo", and vice-versa.
@@ -176,42 +176,62 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 	//      that are shipped inside the same ZIP and extracted alongside the main addon,
 	//      e.g. CombatMetronome/DariansUtilities/ or CombatMetronome/LibCInteraction/).
 	//
-	// Any DependsOn token that matches either source is considered "known" and is
-	// filtered out — it is either already tracked by the dependency graph (case a)
-	// or is a bundled component that is not a separately installable addon (case b).
-	knownFolders := make(map[string]struct{})
+	// We want to distinguish between these:
+	// - Top-level installed folders should NOT filter out dependencies, because
+	//   those are real, separate dependencies that happen to be installed. We need to
+	//   keep them in the Dependencies list so the UI and dependency graph can trace them.
+	// - Bundled sub-folders should be filtered out, because they are inside another
+	//   addon's folder and are not separately installable/manageable addons.
+	topLevelFolders := make(map[string]struct{})
+	bundledFolders := make(map[string]struct{})
 
-	addName := func(name string) {
-		knownFolders[strings.ToLower(name)] = struct{}{}
-		knownFolders[strings.ToLower(domain.NormalizeDependencyName(name))] = struct{}{}
+	addTopLevel := func(name string) {
+		topLevelFolders[strings.ToLower(name)] = struct{}{}
+		topLevelFolders[strings.ToLower(domain.NormalizeDependencyName(name))] = struct{}{}
+	}
+
+	addBundled := func(name string) {
+		bundledFolders[strings.ToLower(name)] = struct{}{}
+		bundledFolders[strings.ToLower(domain.NormalizeDependencyName(name))] = struct{}{}
 	}
 
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
-		addName(entry.Name())
+		addTopLevel(entry.Name())
 
 		// Index all sub-folder names at any depth within this addon's directory.
-		// Some addons nest bundled libraries under a sub-directory (e.g.
-		// CQuestTracker/libs/LibCInteraction/), so a single-level scan is not
-		// sufficient. We only add the directory *name* (not the full path) so
-		// that "libs/LibCInteraction" registers as "LibCInteraction".
-		filepath.WalkDir(filepath.Join(s.addonPath, entry.Name()), func(path string, d fs.DirEntry, err error) error {
+		addonPath := filepath.Join(s.addonPath, entry.Name())
+		filepath.WalkDir(addonPath, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || !d.IsDir() {
 				return nil
 			}
-			addName(d.Name())
+			// Skip the top-level directory itself
+			if path == addonPath {
+				return nil
+			}
+			addBundled(d.Name())
 			return nil
 		})
 	}
 
-	// isKnown reports whether a declared dependency name is already accounted for —
-	// either as a top-level installed folder or as a bundled sub-folder.
-	isKnown := func(dep string) bool {
-		_, rawMatch := knownFolders[strings.ToLower(dep)]
-		_, normMatch := knownFolders[strings.ToLower(domain.NormalizeDependencyName(dep))]
-		return rawMatch || normMatch
+	// isBundledOnly reports whether a declared dependency name is ONLY a bundled
+	// sub-folder and NOT a top-level installed folder. If it is a top-level folder,
+	// we want to preserve the dependency connection (so it should return false).
+	isBundledOnly := func(dep string) bool {
+		depLower := strings.ToLower(dep)
+		depNorm := strings.ToLower(domain.NormalizeDependencyName(dep))
+
+		_, inTopLevelRaw := topLevelFolders[depLower]
+		_, inTopLevelNorm := topLevelFolders[depNorm]
+		if inTopLevelRaw || inTopLevelNorm {
+			return false
+		}
+
+		_, inBundledRaw := bundledFolders[depLower]
+		_, inBundledNorm := bundledFolders[depNorm]
+		return inBundledRaw || inBundledNorm
 	}
 
 	// --- Pass 2: parse each addon and build the result list ---
@@ -265,11 +285,11 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 			continue
 		}
 
-		// Parse DependsOn and filter out any name that is already known
-		// (top-level installed folder or bundled sub-folder).
+		// Parse DependsOn and filter out any name that is purely a bundled sub-folder
+		// (not installed as a top-level addon folder itself).
 		var deps []string
 		for _, dep := range ParseDependsOnField(manifest.DependsOn) {
-			if !isKnown(dep) {
+			if !isBundledOnly(dep) {
 				deps = append(deps, dep)
 			}
 		}

@@ -134,3 +134,12 @@ func (p *MundusProvider) GetChangeLog(id string) (string, error) {
 	}
 	return "", nil
 }
+
+// GetCatalog retrieves the list of internally managed addons.
+func (p *MundusProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+	meta, err := p.GetAddon("mundus:profiler")
+	if err != nil {
+		return nil, err
+	}
+	return []domain.AddonMetadata{meta}, nil
+}

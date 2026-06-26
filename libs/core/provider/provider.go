@@ -30,4 +30,7 @@ type AddonProvider interface {
 
 	// ClearCache invalidates any internally cached data.
 	ClearCache()
+
+	// GetCatalog fetches all available addons from the provider.
+	GetCatalog() ([]domain.AddonMetadata, error)
 }

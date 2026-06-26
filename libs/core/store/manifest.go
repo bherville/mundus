@@ -2,6 +2,7 @@ package store
 
 import (
 	"bufio"
+	"io"
 	"os"
 	"strings"
 
@@ -60,8 +61,13 @@ func ParseManifest(filePath string) (ManifestInfo, error) {
 	}
 	defer file.Close()
 
+	return ParseManifestFromReader(file)
+}
+
+// ParseManifestFromReader reads an ESO Addon manifest file from a reader and extracts its metadata.
+func ParseManifestFromReader(r io.Reader) (ManifestInfo, error) {
 	info := ManifestInfo{}
-	scanner := bufio.NewScanner(file)
+	scanner := bufio.NewScanner(r)
 
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
