@@ -31,6 +31,13 @@ func (m *MockProvider) GetUpdates(installed []domain.Addon, onProgress func(curr
 func (m *MockProvider) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) { return nil, nil }
 func (m *MockProvider) GetChangeLog(id string) (string, error) { return "", nil }
 func (m *MockProvider) ClearCache() {}
+func (m *MockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+	var result []domain.AddonMetadata
+	for _, add := range m.addons {
+		result = append(result, add)
+	}
+	return result, nil
+}
 
 // MockStore implements the LocalStorer interface for testing.
 type MockStore struct {

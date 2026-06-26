@@ -139,3 +139,16 @@ func (p *ESOUIProvider) GetChangeLog(id string) (string, error) {
 
 	return changeLog, nil
 }
+
+// GetCatalog retrieves all available addons from the ESOUI filelist API.
+func (p *ESOUIProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+	list, err := p.client.GetFileList()
+	if err != nil {
+		return nil, err
+	}
+	var results []domain.AddonMetadata
+	for _, a := range list {
+		results = append(results, a.ToAddonMetadata())
+	}
+	return results, nil
+}

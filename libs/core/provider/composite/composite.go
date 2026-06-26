@@ -122,3 +122,15 @@ func (p *CompositeProvider) GetChangeLog(id string) (string, error) {
 	}
 	return "", nil
 }
+
+// GetCatalog retrieves and merges catalogs from all child providers.
+func (p *CompositeProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+	var results []domain.AddonMetadata
+	for _, child := range p.providers {
+		addons, err := child.GetCatalog()
+		if err == nil {
+			results = append(results, addons...)
+		}
+	}
+	return results, nil
+}
