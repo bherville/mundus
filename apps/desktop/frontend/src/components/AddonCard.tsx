@@ -94,6 +94,47 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     }
   };
 
+  const handleDependencyClick = async (e: React.MouseEvent, depName: string) => {
+    e.stopPropagation();
+    const store = useAddonStore.getState();
+
+    // 1. Check if it's already installed
+    const installedAddon = store.installed.find(
+      a => a.installed_path === depName || a.metadata.id === depName || a.metadata.name === depName
+    );
+
+    if (installedAddon && installedAddon.metadata) {
+      store.setActiveAddonDetails(installedAddon.metadata);
+      return;
+    }
+
+    // 2. Fetch details from catalog via search & getDetails
+    const fetchPromise = (async () => {
+      const res = await store.searchDependency(depName);
+      let targetId = '';
+      if (res && res.best_match_id) {
+        targetId = res.best_match_id;
+      } else if (res && res.results && res.results.length > 0) {
+        targetId = res.results[0].UID;
+      } else {
+        throw new Error(`No matching addon found in catalog for "${depName}"`);
+      }
+
+      const details = await store.getAddonDetails(targetId);
+      if (details) {
+        store.setActiveAddonDetails(details);
+      } else {
+        throw new Error(`Could not load details for "${depName}"`);
+      }
+    })();
+
+    toast.promise(fetchPromise, {
+      loading: `Loading details for ${depName}...`,
+      success: `Loaded details for ${depName}`,
+      error: (err) => err.message || `Failed to load details for ${depName}`
+    });
+  };
+
   return (
     <div className={cardStyle} onClick={onClick}>
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 min-w-0 w-full">
@@ -160,7 +201,16 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                     {showDependsOn && (
                       <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
-                          {dependsOn.map(dep => <li key={dep}>{dep}</li>)}
+                          {dependsOn.map(dep => (
+                            <li key={dep}>
+                              <button
+                                onClick={(e) => handleDependencyClick(e, dep)}
+                                className="hover:text-eso-gold hover:underline text-left cursor-pointer transition-colors"
+                              >
+                                {dep}
+                              </button>
+                            </li>
+                          ))}
                         </ul>
                       </div>
                     )}
@@ -178,7 +228,16 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                     {showRequiredBy && (
                       <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
-                          {requiredBy.map(req => <li key={req}>{req}</li>)}
+                          {requiredBy.map(req => (
+                            <li key={req}>
+                              <button
+                                onClick={(e) => handleDependencyClick(e, req)}
+                                className="hover:text-eso-gold hover:underline text-left cursor-pointer transition-colors"
+                              >
+                                {req}
+                              </button>
+                            </li>
+                          ))}
                         </ul>
                       </div>
                     )}
