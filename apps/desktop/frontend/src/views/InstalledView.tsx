@@ -470,7 +470,7 @@ export function InstalledView() {
                     onClick={() => setActiveAddonDetails(addon)}
                   />
                   {missingDeps.length > 0 && (
-                    <div className="mx-4 px-4 py-2 bg-eso-gold/10 border border-eso-gold/20 text-eso-gold rounded-lg text-sm flex flex-col gap-1">
+                    <div className="mx-4 px-4 py-2 bg-red-500/25 border border-red-500/30 text-white rounded-lg text-sm flex flex-col gap-1">
                       <strong>Missing Dependencies:</strong>
                       <ul className="list-disc pl-5">
                         {missingDeps.map(dep => (
@@ -484,7 +484,7 @@ export function InstalledView() {
                           </li>
                         ))}
                       </ul>
-                      <p className="text-eso-gold/70 text-xs mt-2">Click Auto-Install to search and install missing dependencies directly.</p>
+                      <p className="text-white/70 text-xs mt-2">Click Auto-Install to search and install missing dependencies directly.</p>
                     </div>
                   )}
                 </div>
