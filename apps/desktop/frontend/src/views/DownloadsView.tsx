@@ -32,7 +32,8 @@ export function DownloadsView() {
     installAddon,
     isInstalling,
     getAddonDetails,
-    searchDependency
+    searchDependency,
+    setActiveAddonDetails
   } = useAddonStore();
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -237,6 +238,7 @@ export function DownloadsView() {
                     status={isInstalled ? "installed" : "available"}
                     isInstalling={isInstalling[addon.id] || isResolving}
                     onInstall={isInstalled ? undefined : () => handleInstallFlow(addon.id, addon)}
+                    onClick={() => setActiveAddonDetails(addon)}
                   />
                 );
               })}
