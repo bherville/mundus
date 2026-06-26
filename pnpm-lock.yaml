@@ -39,6 +39,8 @@ importers:
         specifier: ^5.9.3
         version: 6.0.3
 
+  apps/cli: {}
+
   apps/desktop/frontend:
     dependencies:
       '@headlessui/react':
@@ -131,6 +133,10 @@ importers:
         version: 4.1.9(@types/node@26.0.0)(jsdom@29.1.1)(vite@8.1.0(@types/node@26.0.0)(jiti@2.7.0)(yaml@2.9.0))
 
   apps/desktop/frontend/wailsjs/runtime: {}
+
+  libs/core: {}
+
+  tools: {}
 
 packages:
 
