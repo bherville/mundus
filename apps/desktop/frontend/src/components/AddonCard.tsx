@@ -305,7 +305,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 onUninstall={() => setShowUninstallModal(true)}
                 onReinstall={() => setShowReinstallModal(true)}
                 onToggleIgnore={() => useAddonStore.getState().ignoreUpdate(addon.id, !addon.ignored)}
-                onViewWebsite={addon.id ? () => useAddonStore.getState().openBrowserURL(addon.url) : undefined}
+                onViewWebsite={addon.id ? () => useAddonStore.getState().openBrowserURL(addon.url || `https://www.esoui.com/downloads/info${addon.id}.html`) : undefined}
                 onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
               />
             </div>
