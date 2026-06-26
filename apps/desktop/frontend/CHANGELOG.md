@@ -1,5 +1,33 @@
 # desktop-frontend
 
+## 0.25.0
+
+### Minor Changes
+
+- afd5a3c: Enhanced dependency handling for Mundus ESO Addon Manager:
+  - Fixed backend dependency detection in `store.go` to distinguish between top-level installed addon folders and nested/bundled subfolders. Satisfied top-level dependencies are now retained in the metadata instead of being completely filtered out, which fixes the broken dependency graph relationships.
+  - Implemented `GetAddonDetails` in the backend (`manager.go` and `app.go`) to download addon zip archives and extract/parse manifest files directly in memory without extracting them to disk.
+  - Created `DependencyConfirmModal` React component using HeadlessUI to display missing and satisfied dependencies before installing.
+  - Integrated the dependency check and confirmation dialog flow into both catalog search result installations and direct URL/ID installations in `DownloadsView.tsx`.
+
+### Patch Changes
+
+- ad65fa2: Added clickable dependency lists in the UI:
+  - Converted "Depends On" and "Required By" addon lists within the `AddonCard` dependency visualization into interactive, clickable buttons.
+  - Clicking a dependency resolves it: if it is already installed, it instantly opens the `AddonDetailsModal`. If it is not installed, it queries the ESOUI catalog to resolve the ID, fetches the details, and shows them inside the `AddonDetailsModal`, using `toast.promise` to provide smooth loading and error states.
+
+  Fixed external links in Addon Details Modal:
+  - Corrected the construction of `url` and `changelog_url` in the ESOUI provider backend (`models.go`) to prevent malformed URLs (e.g. `.htmll#changelog`).
+  - Added frontend fallback URLs in `AddonDetailsModal` and `AddonCard` for older/unmanaged addon metadata where backend links might not be present.
+  - Updated `ReactMarkdown` link rendering to intercept and open external links using Wails' `openBrowserURL` instead of having them do nothing inside the embedded webview.
+
+- a656700: Added an "Update Metadata" option to the My Addons page hamburger menu:
+  - Integrated a new backend `TypeUpdateMetadata` task into the task queue manager.
+  - Implemented `UpdateAllMetadata(ctx, progress)` in the manager to run via the background queue, enabling cancellation and logging of progress.
+  - Exposed `QueueUpdateMetadata` to trigger the background task from the Wails frontend.
+  - Added frontend store action `updateAllMetadata` to queue the task.
+  - Added an "Update Metadata" menu item in `InstalledView`'s action dropdown that queues the metadata task and displays success/error feedback.
+
 ## 0.23.28
 
 ### Patch Changes
