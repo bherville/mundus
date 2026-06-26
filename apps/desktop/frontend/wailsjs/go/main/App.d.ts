@@ -84,6 +84,8 @@ export function QueueResolveDependencies(arg1:Array<string>):Promise<void>;
 
 export function QueueUpdateCheck(arg1:boolean):Promise<void>;
 
+export function QueueUpdateMetadata():Promise<void>;
+
 export function ReinstallAddon(arg1:string,arg2:boolean):Promise<void>;
 
 export function RelinkAllAddons():Promise<void>;
@@ -117,5 +119,3 @@ export function SetAddonEnabled(arg1:string,arg2:boolean):Promise<void>;
 export function SetWindowTheme(arg1:string):Promise<void>;
 
 export function UpdateAllAddons(arg1:Array<string>):Promise<void>;
-
-export function UpdateAllMetadata():Promise<number>;

@@ -154,6 +154,10 @@ export function QueueUpdateCheck(arg1) {
   return window['go']['main']['App']['QueueUpdateCheck'](arg1);
 }
 
+export function QueueUpdateMetadata() {
+  return window['go']['main']['App']['QueueUpdateMetadata']();
+}
+
 export function ReinstallAddon(arg1, arg2) {
   return window['go']['main']['App']['ReinstallAddon'](arg1, arg2);
 }
@@ -220,8 +224,4 @@ export function SetWindowTheme(arg1) {
 
 export function UpdateAllAddons(arg1) {
   return window['go']['main']['App']['UpdateAllAddons'](arg1);
-}
-
-export function UpdateAllMetadata() {
-  return window['go']['main']['App']['UpdateAllMetadata']();
 }

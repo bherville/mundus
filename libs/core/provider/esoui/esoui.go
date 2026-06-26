@@ -40,8 +40,16 @@ func (p *ESOUIProvider) Search(query string) ([]domain.AddonMetadata, error) {
 	return results, nil
 }
 
-// GetAddon retrieves full metadata for a specific addon by scraping its info page.
+// GetAddon retrieves full metadata for a specific addon. It checks the cached filelist catalog first, falling back to the details API if not found.
 func (p *ESOUIProvider) GetAddon(id string) (domain.AddonMetadata, error) {
+	if list, err := p.client.GetFileList(); err == nil {
+		for _, a := range list {
+			if a.UIID == id {
+				return a.ToAddonMetadata(), nil
+			}
+		}
+	}
+
 	apiAddon, err := p.client.GetDetails(id)
 	if err != nil {
 		return domain.AddonMetadata{}, err
