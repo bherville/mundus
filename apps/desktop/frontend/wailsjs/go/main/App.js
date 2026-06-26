@@ -221,3 +221,7 @@ export function SetWindowTheme(arg1) {
 export function UpdateAllAddons(arg1) {
   return window['go']['main']['App']['UpdateAllAddons'](arg1);
 }
+
+export function UpdateAllMetadata() {
+  return window['go']['main']['App']['UpdateAllMetadata']();
+}

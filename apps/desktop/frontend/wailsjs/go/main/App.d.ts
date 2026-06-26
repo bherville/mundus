@@ -117,3 +117,5 @@ export function SetAddonEnabled(arg1:string,arg2:boolean):Promise<void>;
 export function SetWindowTheme(arg1:string):Promise<void>;
 
 export function UpdateAllAddons(arg1:Array<string>):Promise<void>;
+
+export function UpdateAllMetadata():Promise<number>;
