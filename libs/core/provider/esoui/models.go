@@ -2,6 +2,7 @@ package esoui
 
 import (
 	"fmt"
+	"strings"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
@@ -43,7 +44,19 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 	if a.UIFileInfoURL != "" {
 		addonURL = a.UIFileInfoURL
 	} else {
-		addonURL = fmt.Sprintf("%s/downloads/info%s", BaseURL, a.UIID)
+		addonURL = fmt.Sprintf("%s/downloads/info%s.html", BaseURL, a.UIID)
+	}
+
+	// Ensure the URL ends with .html or similar so it's a valid ESOUI download page link
+	if !strings.HasSuffix(addonURL, ".html") && !strings.HasSuffix(addonURL, ".htm") {
+		addonURL = addonURL + ".html"
+	}
+
+	changelogURL := ""
+	if strings.HasSuffix(addonURL, ".html") {
+		changelogURL = addonURL + "#changelog"
+	} else {
+		changelogURL = addonURL + "l#changelog" // Fallback if ends in .htm
 	}
 
 	return domain.AddonMetadata{
@@ -56,7 +69,7 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 		DownloadURL:  a.UIDownload,
 		URL:          addonURL,
 		ChangeLog:    changeLog,
-		ChangeLogURL: fmt.Sprintf("%sl#changelog", addonURL),
+		ChangeLogURL: changelogURL,
 		// ESOUI API doesn't provide structured dependencies in list.json
 		// These typically need to be parsed from the addon manifest inside the ZIP.
 		Dependencies: []string{},

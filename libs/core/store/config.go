@@ -50,6 +50,7 @@ type Config struct {
 	WindowPosX                  int                `json:"window_pos_x,omitempty" mapstructure:"window_pos_x"`
 	WindowPosY                  int                `json:"window_pos_y,omitempty" mapstructure:"window_pos_y"`
 	WindowMaximized             bool               `json:"window_maximized,omitempty" mapstructure:"window_maximized"`
+	CatalogCacheTTL             int                `json:"catalog_cache_ttl" mapstructure:"catalog_cache_ttl"`
 }
 
 // GetConfig retrieves the application configuration using Viper.
@@ -116,6 +117,9 @@ func (s *LocalStore) GetConfig() (Config, error) {
 	}
 	if config.QueueUpdateCheckDelayMs <= 0 {
 		config.QueueUpdateCheckDelayMs = 1000 // 1 second delay by default
+	}
+	if config.CatalogCacheTTL <= 0 {
+		config.CatalogCacheTTL = 3600 // 1 hour by default
 	}
 
 	// Populate deprecated fields with the active context for backwards compatibility

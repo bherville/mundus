@@ -1,6 +1,9 @@
 package manager
 
 import (
+	"archive/zip"
+	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -278,10 +281,67 @@ func (m *AddonManager) CheckUpdates(onProgress func(current, total int, name str
 	return m.provider.GetUpdates(installed, onProgress)
 }
 
+// UpdateAllMetadata updates the metadata of all managed addons from the catalog.
+func (m *AddonManager) UpdateAllMetadata(ctx context.Context, progress func(string)) (int, error) {
+	logger.Info("Updating metadata for all managed addons")
+	progress("Listing installed addons...")
+
+	installed, err := m.storer.ListInstalled()
+	if err != nil {
+		return 0, fmt.Errorf("failed to list installed addons: %w", err)
+	}
+
+	var managed []domain.Addon
+	for _, addon := range installed {
+		if addon.Metadata.ID != "" {
+			managed = append(managed, addon)
+		}
+	}
+
+	total := len(managed)
+	progress(fmt.Sprintf("Found %d managed addons to update", total))
+
+	updatedCount := 0
+	for i, addon := range managed {
+		select {
+		case <-ctx.Done():
+			progress("Update metadata cancelled")
+			return updatedCount, ctx.Err()
+		default:
+		}
+
+		progress(fmt.Sprintf("[%d/%d] Updating %s...", i+1, total, addon.Metadata.Name))
+
+		newMeta, err := m.provider.GetAddon(addon.Metadata.ID)
+		if err != nil {
+			logger.Warnf("Failed to fetch metadata for addon %s (%s): %v", addon.Metadata.Name, addon.Metadata.ID, err)
+			progress(fmt.Sprintf("Warning: Failed to fetch metadata for %s: %v", addon.Metadata.Name, err))
+			continue
+		}
+
+		// Keep the existing dependencies list as provider.GetAddon doesn't parse it from the zip
+		newMeta.Dependencies = addon.Metadata.Dependencies
+
+		addon.Metadata = newMeta
+		if err := m.storer.UpdateAddonMetadata(addon); err != nil {
+			logger.Warnf("Failed to save metadata for addon %s (%s): %v", addon.Metadata.Name, addon.Metadata.ID, err)
+			progress(fmt.Sprintf("Warning: Failed to save metadata for %s: %v", addon.Metadata.Name, err))
+			continue
+		}
+		updatedCount++
+	}
+
+	progress(fmt.Sprintf("Finished: Successfully updated %d of %d addons", updatedCount, total))
+	logger.Infof("Successfully updated metadata for %d addons", updatedCount)
+	return updatedCount, nil
+}
+
+
 // CheckUpdateForAddon checks a single addon for an update using the provider.
 func (m *AddonManager) CheckUpdateForAddon(local domain.Addon) (*domain.AddonMetadata, error) {
 	return m.provider.CheckUpdate(local)
 }
+
 
 // GetChangeLog fetches the changelog text for a specific addon by ID.
 func (m *AddonManager) GetChangeLog(id string) (string, error) {
@@ -375,4 +435,92 @@ func (m *AddonManager) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error
 	}
 
 	return results, nil
+}
+
+// GetAddonDependencies downloads the zip for the given addon ID, parses the manifest file(s)
+// inside it, and returns the list of depends-on addon names, excluding those that are
+// bundled in the same zip file.
+func (m *AddonManager) GetAddonDependencies(id string) ([]string, error) {
+	archiveBytes, err := m.provider.Download(id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to download addon archive: %w", err)
+	}
+
+	reader := bytes.NewReader(archiveBytes)
+	zr, err := zip.NewReader(reader, int64(len(archiveBytes)))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read zip archive: %w", err)
+	}
+
+	// Find top-level directories in the zip to know what is bundled
+	topLevelDirs := make(map[string]struct{})
+	for _, file := range zr.File {
+		parts := strings.Split(file.Name, "/")
+		if len(parts) > 0 && parts[0] != "" {
+			topLevelDirs[strings.ToLower(parts[0])] = struct{}{}
+			topLevelDirs[strings.ToLower(domain.NormalizeDependencyName(parts[0]))] = struct{}{}
+		}
+	}
+
+	var allDeps []string
+	depSeen := make(map[string]bool)
+
+	// Read all manifest files (.txt or .addon)
+	for _, file := range zr.File {
+		nameLower := strings.ToLower(file.Name)
+		if file.FileInfo().IsDir() {
+			continue
+		}
+		if !strings.HasSuffix(nameLower, ".txt") && !strings.HasSuffix(nameLower, ".addon") {
+			continue
+		}
+
+		rc, err := file.Open()
+		if err != nil {
+			continue
+		}
+		manifest, err := store.ParseManifestFromReader(rc)
+		rc.Close()
+		if err != nil {
+			continue
+		}
+
+		// If it has DependsOn, parse it
+		if manifest.DependsOn != "" {
+			for _, dep := range store.ParseDependsOnField(manifest.DependsOn) {
+				depLower := strings.ToLower(dep)
+				depNorm := strings.ToLower(domain.NormalizeDependencyName(dep))
+
+				// Check if this dependency is bundled in the same zip (i.e. matches one of the top level directories)
+				_, isBundledRaw := topLevelDirs[depLower]
+				_, isBundledNorm := topLevelDirs[depNorm]
+				if isBundledRaw || isBundledNorm {
+					continue
+				}
+
+				if !depSeen[depLower] {
+					depSeen[depLower] = true
+					allDeps = append(allDeps, dep)
+				}
+			}
+		}
+	}
+
+	return allDeps, nil
+}
+
+// GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies.
+func (m *AddonManager) GetAddonDetails(id string) (*domain.AddonMetadata, error) {
+	metadata, err := m.provider.GetAddon(id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch addon metadata: %w", err)
+	}
+
+	deps, err := m.GetAddonDependencies(id)
+	if err != nil {
+		return nil, err
+	}
+
+	metadata.Dependencies = deps
+	return &metadata, nil
 }

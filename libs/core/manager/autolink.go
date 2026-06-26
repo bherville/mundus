@@ -150,10 +150,8 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 	addonPath := filepath.Join(cfg.AddonPath, folderName)
 	manifestPath := store.FindManifestPath(addonPath, folderName)
 	if manifestPath != "" {
-		if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
-			if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil && manifest.Version != "" {
-				metadata.Version = manifest.Version
-			}
+		if manifest, err := store.ParseManifest(manifestPath); err == nil && manifest.Version != "" {
+			metadata.Version = manifest.Version
 		}
 	}
 
@@ -581,13 +579,11 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 				addonPath := filepath.Join(cfg.AddonPath, folderName)
 				manifestPath := store.FindManifestPath(addonPath, folderName)
 				if manifestPath != "" {
-					if manifestBytes, err := os.ReadFile(manifestPath); err == nil {
-						if manifest, err := store.ParseManifest(string(manifestBytes)); err == nil {
-							if manifest.Version != "" { addonVersion = manifest.Version }
-							if manifest.Author != "" { addonAuthor = manifest.Author }
-							if manifest.Title != "" { title = manifest.Title }
-							if manifest.Description != "" { addonDescription = manifest.Description }
-						}
+					if manifest, err := store.ParseManifest(manifestPath); err == nil {
+						if manifest.Version != "" { addonVersion = manifest.Version }
+						if manifest.Author != "" { addonAuthor = manifest.Author }
+						if manifest.Title != "" { title = manifest.Title }
+						if manifest.Description != "" { addonDescription = manifest.Description }
 					}
 				}
 			}

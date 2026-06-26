@@ -152,6 +152,8 @@ export function AddonDetailsModal() {
   const isInstalledAddon = 'installed_path' in activeAddonDetails;
   const addon = isInstalledAddon ? (activeAddonDetails as domain.Addon).metadata : (activeAddonDetails as domain.AddonMetadata);
   const localInfo = isInstalledAddon ? (activeAddonDetails as domain.Addon) : null;
+  const addonUrl = addon.url || (addon.id ? `https://www.esoui.com/downloads/info${addon.id}.html` : '');
+  const changelogUrl = addon.changelog_url || (addon.id ? `https://www.esoui.com/downloads/info${addon.id}.html#changelog` : '');
   const folderName = localInfo ? localInfo.installed_path.split(/[\\/]/).pop() || '' : addon.name || addon.id || '';
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
 
@@ -229,7 +231,7 @@ export function AddonDetailsModal() {
               <h2 className="text-2xl font-display text-eso-light truncate">{addon.name}</h2>
               {addon.id && (
                 <button
-                  onClick={() => openBrowserURL(addon.url)}
+                  onClick={() => openBrowserURL(addonUrl)}
                   className="text-eso-stone hover:text-eso-light transition-colors shrink-0 mt-1"
                   title="View on ESOUI"
                 >
@@ -423,7 +425,7 @@ export function AddonDetailsModal() {
                 )}
                 <div className="ml-auto flex items-center">
                   <button
-                    onClick={() => openBrowserURL(addon.changelog_url)}
+                    onClick={() => openBrowserURL(changelogUrl)}
                     className="text-eso-stone hover:text-eso-light transition-colors"
                     title="View on ESOUI"
                   >
@@ -444,7 +446,17 @@ export function AddonDetailsModal() {
                   ) : parsedChangelog.length > 0 ? (
                     <ReactMarkdown
                       components={{
-                        a: ({ node, ...props }) => <a className="text-eso-gold hover:underline font-medium" target="_blank" rel="noopener noreferrer" {...props} />,
+                        a: ({ node, href, ...props }) => (
+                          <a
+                            className="text-eso-gold hover:underline font-medium cursor-pointer"
+                            href={href}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              if (href) openBrowserURL(href);
+                            }}
+                            {...props}
+                          />
+                        ),
                         ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-1" {...props} />,
                         ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-1" {...props} />,
                         h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-eso-light mt-4 mb-2" {...props} />,
@@ -486,7 +498,17 @@ export function AddonDetailsModal() {
               <div className="text-sm text-eso-stone/90 leading-relaxed bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light break-words space-y-4">
                 <ReactMarkdown
                   components={{
-                    a: ({ node, ...props }) => <a className="text-eso-gold hover:underline font-medium" target="_blank" rel="noopener noreferrer" {...props} />,
+                    a: ({ node, href, ...props }) => (
+                      <a
+                        className="text-eso-gold hover:underline font-medium cursor-pointer"
+                        href={href}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          if (href) openBrowserURL(href);
+                        }}
+                        {...props}
+                      />
+                    ),
                     ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-1" {...props} />,
                     ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-1" {...props} />,
                     h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-eso-light mt-4 mb-2" {...props} />,
