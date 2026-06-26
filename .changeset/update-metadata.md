@@ -4,6 +4,8 @@
 ---
 
 Added an "Update Metadata" option to the My Addons page hamburger menu:
-- Exposed backend `UpdateAllMetadata` to fetch current addon metadata from the catalog and rewrite local `mundus.json` files without touching addon directory files.
-- Added frontend store action `updateAllMetadata` to invoke the backend and trigger an installed addon list refresh.
-- Added an "Update Metadata" menu item in `InstalledView`'s action dropdown with toast notifications for success and error feedback.
+- Integrated a new backend `TypeUpdateMetadata` task into the task queue manager.
+- Implemented `UpdateAllMetadata(ctx, progress)` in the manager to run via the background queue, enabling cancellation and logging of progress.
+- Exposed `QueueUpdateMetadata` to trigger the background task from the Wails frontend.
+- Added frontend store action `updateAllMetadata` to queue the task.
+- Added an "Update Metadata" menu item in `InstalledView`'s action dropdown that queues the metadata task and displays success/error feedback.

@@ -242,13 +242,14 @@ export function InstalledView() {
 
   const handleUpdateMetadata = async () => {
     try {
-      const count = await updateAllMetadata();
-      toast.success(`Successfully updated metadata for ${count} addons!`);
+      await updateAllMetadata();
+      toast.success("Metadata update task queued! Check the task queue for progress.");
     } catch (err) {
       LogError(`Update metadata failed: ${err}`);
       toast.error(`Update metadata failed: ${err}`);
     }
   };
+
 
 
   return (

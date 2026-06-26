@@ -714,10 +714,14 @@ func (a *App) RelinkAllAddons() error {
 	return nil
 }
 
-// UpdateAllMetadata updates the metadata of all managed addons.
-func (a *App) UpdateAllMetadata() (int, error) {
-	return a.addonm.UpdateAllMetadata()
+// QueueUpdateMetadata adds a metadata update task to the background queue.
+func (a *App) QueueUpdateMetadata() {
+	a.queuem.Add(queue.TypeUpdateMetadata, "Updating Addons Metadata", func(ctx context.Context, setName func(string), progress func(string)) error {
+		_, err := a.addonm.UpdateAllMetadata(ctx, progress)
+		return err
+	})
 }
+
 
 
 // RemoveAddon uninstalls an addon by ID.

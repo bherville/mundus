@@ -1,6 +1,7 @@
 package manager_test
 
 import (
+	"context"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -110,7 +111,7 @@ func TestManagerUpdateAllMetadata(t *testing.T) {
 
 	mgr := manager.New(provider, store)
 
-	count, err := mgr.UpdateAllMetadata()
+	count, err := mgr.UpdateAllMetadata(context.Background(), func(string) {})
 	if err != nil {
 		t.Fatalf("Failed to update all metadata: %v", err)
 	}
