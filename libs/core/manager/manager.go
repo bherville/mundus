@@ -280,10 +280,49 @@ func (m *AddonManager) CheckUpdates(onProgress func(current, total int, name str
 	return m.provider.GetUpdates(installed, onProgress)
 }
 
+// UpdateAllMetadata updates the metadata of all managed addons from the catalog.
+func (m *AddonManager) UpdateAllMetadata() (int, error) {
+	logger.Info("Updating metadata for all managed addons")
+	installed, err := m.storer.ListInstalled()
+	if err != nil {
+		return 0, fmt.Errorf("failed to list installed addons: %w", err)
+	}
+
+	var managed []domain.Addon
+	for _, addon := range installed {
+		if addon.Metadata.ID != "" {
+			managed = append(managed, addon)
+		}
+	}
+
+	updatedCount := 0
+	for _, addon := range managed {
+		newMeta, err := m.provider.GetAddon(addon.Metadata.ID)
+		if err != nil {
+			logger.Warnf("Failed to fetch metadata for addon %s (%s): %v", addon.Metadata.Name, addon.Metadata.ID, err)
+			continue
+		}
+
+		// Keep the existing dependencies list as provider.GetAddon doesn't parse it from the zip
+		newMeta.Dependencies = addon.Metadata.Dependencies
+
+		addon.Metadata = newMeta
+		if err := m.storer.UpdateAddonMetadata(addon); err != nil {
+			logger.Warnf("Failed to save metadata for addon %s (%s): %v", addon.Metadata.Name, addon.Metadata.ID, err)
+			continue
+		}
+		updatedCount++
+	}
+
+	logger.Infof("Successfully updated metadata for %d addons", updatedCount)
+	return updatedCount, nil
+}
+
 // CheckUpdateForAddon checks a single addon for an update using the provider.
 func (m *AddonManager) CheckUpdateForAddon(local domain.Addon) (*domain.AddonMetadata, error) {
 	return m.provider.CheckUpdate(local)
 }
+
 
 // GetChangeLog fetches the changelog text for a specific addon by ID.
 func (m *AddonManager) GetChangeLog(id string) (string, error) {

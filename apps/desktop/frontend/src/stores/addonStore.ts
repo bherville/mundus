@@ -84,6 +84,7 @@ interface AddonState {
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   setAddonEnabled: (folderName: string, enabled: boolean) => Promise<void>;
+  updateAllMetadata: () => Promise<number>;
   initAddonListener: () => void;
 }
 
@@ -253,6 +254,19 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       set({ error: err.message || String(err), isLoading: false });
     }
   },
+
+  updateAllMetadata: async () => {
+    set({ isLoading: true, error: null });
+    try {
+      const count = await (window as any).go.main.App.UpdateAllMetadata();
+      await get().fetchInstalled();
+      return count;
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+      return 0;
+    }
+  },
+
 
   exportAddons: async (format: string) => {
     try {

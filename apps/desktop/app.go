@@ -714,6 +714,12 @@ func (a *App) RelinkAllAddons() error {
 	return nil
 }
 
+// UpdateAllMetadata updates the metadata of all managed addons.
+func (a *App) UpdateAllMetadata() (int, error) {
+	return a.addonm.UpdateAllMetadata()
+}
+
+
 // RemoveAddon uninstalls an addon by ID.
 func (a *App) RemoveAddon(id string, removeSavedVars bool) error {
 	logger.Infof("Removing addon with ID: %s (removeSavedVars: %v)", id, removeSavedVars)

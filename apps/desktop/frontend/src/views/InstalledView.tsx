@@ -13,7 +13,7 @@ import { toast } from 'react-hot-toast';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, dependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, queueResolveDependencies } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, dependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, queueResolveDependencies, updateAllMetadata } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
@@ -240,6 +240,17 @@ export function InstalledView() {
     }
   };
 
+  const handleUpdateMetadata = async () => {
+    try {
+      const count = await updateAllMetadata();
+      toast.success(`Successfully updated metadata for ${count} addons!`);
+    } catch (err) {
+      LogError(`Update metadata failed: ${err}`);
+      toast.error(`Update metadata failed: ${err}`);
+    }
+  };
+
+
   return (
     <>
       <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
@@ -296,6 +307,14 @@ export function InstalledView() {
                   >
                     <Download className="w-4 h-4 text-eso-gold rotate-180" />
                     Import Addons
+                  </button>
+                  <button
+                    onClick={() => { setShowMenu(false); handleUpdateMetadata(); }}
+                    disabled={isLoading}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-4 h-4 text-eso-gold" />
+                    Update Metadata
                   </button>
                   <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
                   <button
