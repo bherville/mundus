@@ -576,6 +576,7 @@ export namespace store {
 	    window_pos_x?: number;
 	    window_pos_y?: number;
 	    window_maximized?: boolean;
+	    catalog_cache_ttl: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -610,6 +611,7 @@ export namespace store {
 	        this.window_pos_x = source["window_pos_x"];
 	        this.window_pos_y = source["window_pos_y"];
 	        this.window_maximized = source["window_maximized"];
+	        this.catalog_cache_ttl = source["catalog_cache_ttl"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
