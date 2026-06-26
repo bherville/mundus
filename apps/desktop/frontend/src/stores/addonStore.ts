@@ -20,7 +20,8 @@ import {
   IgnoreUpdate,
   UpdateAllAddons,
   QueueUpdateCheck,
-  QueueAnalyzeUnmanaged
+  QueueAnalyzeUnmanaged,
+  GetAddonDetails
 } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 
@@ -78,6 +79,7 @@ interface AddonState {
   openLocalFolder: (folderName: string) => Promise<void>;
   openBrowserURL: (url: string) => void;
   searchDependency: (depName: string) => Promise<manager.DependencyResolution>;
+  getAddonDetails: (urlOrID: string) => Promise<domain.AddonMetadata>;
   queueResolveDependencies: (deps: string[]) => Promise<void>;
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
@@ -342,6 +344,15 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     set({ error: null });
     try {
       return await SearchDependency(depName);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      throw err;
+    }
+  },
+
+  getAddonDetails: async (urlOrID: string) => {
+    try {
+      return await GetAddonDetails(urlOrID);
     } catch (err: any) {
       set({ error: err.message || String(err) });
       throw err;

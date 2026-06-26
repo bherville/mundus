@@ -34,14 +34,37 @@ interface AddonCardProps {
   onLink?: (url: string) => void;
   onResolveConflict?: () => void;
   onClick?: () => void;
+  compact?: boolean;
 }
 
-export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, isEnabled: propIsEnabled, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick }: AddonCardProps) {
+export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, isEnabled: propIsEnabled, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick, compact }: AddonCardProps) {
   const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [removeVars, setRemoveVars] = useState(false);
   const [showDependsOn, setShowDependsOn] = useState(false);
   const [showRequiredBy, setShowRequiredBy] = useState(false);
+
+  if (compact) {
+    return (
+      <div className="bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full">
+        <div className="flex items-center justify-between gap-3 min-w-0 w-full">
+          <div className="min-w-0 flex-1">
+            <h4 className="text-sm font-semibold text-eso-light truncate" title={addon.name}>
+              {addon.name}
+            </h4>
+            <div className="text-xs text-eso-stone flex items-center gap-2 mt-0.5">
+              <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
+              <span>•</span>
+              <span className="font-mono text-xs">v{addon.version}</span>
+            </div>
+          </div>
+          <div className="shrink-0">
+            <StatusBadge status={status} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   let cardStyle = status === 'Conflict'
     ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"

@@ -321,6 +321,15 @@ func (a *App) InstallAddon(id string) error {
 	return err
 }
 
+// GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
+func (a *App) GetAddonDetails(urlOrID string) (*domain.AddonMetadata, error) {
+	id := extractIDFromURL(urlOrID)
+	if id == "" {
+		return nil, fmt.Errorf("invalid ESOUI URL or ID")
+	}
+	return a.addonm.GetAddonDetails(id)
+}
+
 // extractIDFromURL is a helper to pull the ESOUI ID out of a URL or raw ID string.
 func extractIDFromURL(url string) string {
 	// If it's just numbers, return it

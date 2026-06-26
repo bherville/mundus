@@ -36,6 +36,8 @@ export function ExportWizardTasks(arg1:Array<manager.UnmanagedMatchTask>,arg2:st
 
 export function GetActiveContext():Promise<string>;
 
+export function GetAddonDetails(arg1:string):Promise<domain.AddonMetadata>;
+
 export function GetAvailableDrives():Promise<Array<string>>;
 
 export function GetBackups():Promise<Array<backup.BackupMeta>>;

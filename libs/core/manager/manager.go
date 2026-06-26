@@ -1,6 +1,8 @@
 package manager
 
 import (
+	"archive/zip"
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -375,4 +377,92 @@ func (m *AddonManager) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error
 	}
 
 	return results, nil
+}
+
+// GetAddonDependencies downloads the zip for the given addon ID, parses the manifest file(s)
+// inside it, and returns the list of depends-on addon names, excluding those that are
+// bundled in the same zip file.
+func (m *AddonManager) GetAddonDependencies(id string) ([]string, error) {
+	archiveBytes, err := m.provider.Download(id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to download addon archive: %w", err)
+	}
+
+	reader := bytes.NewReader(archiveBytes)
+	zr, err := zip.NewReader(reader, int64(len(archiveBytes)))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read zip archive: %w", err)
+	}
+
+	// Find top-level directories in the zip to know what is bundled
+	topLevelDirs := make(map[string]struct{})
+	for _, file := range zr.File {
+		parts := strings.Split(file.Name, "/")
+		if len(parts) > 0 && parts[0] != "" {
+			topLevelDirs[strings.ToLower(parts[0])] = struct{}{}
+			topLevelDirs[strings.ToLower(domain.NormalizeDependencyName(parts[0]))] = struct{}{}
+		}
+	}
+
+	var allDeps []string
+	depSeen := make(map[string]bool)
+
+	// Read all manifest files (.txt or .addon)
+	for _, file := range zr.File {
+		nameLower := strings.ToLower(file.Name)
+		if file.FileInfo().IsDir() {
+			continue
+		}
+		if !strings.HasSuffix(nameLower, ".txt") && !strings.HasSuffix(nameLower, ".addon") {
+			continue
+		}
+
+		rc, err := file.Open()
+		if err != nil {
+			continue
+		}
+		manifest, err := store.ParseManifestFromReader(rc)
+		rc.Close()
+		if err != nil {
+			continue
+		}
+
+		// If it has DependsOn, parse it
+		if manifest.DependsOn != "" {
+			for _, dep := range store.ParseDependsOnField(manifest.DependsOn) {
+				depLower := strings.ToLower(dep)
+				depNorm := strings.ToLower(domain.NormalizeDependencyName(dep))
+
+				// Check if this dependency is bundled in the same zip (i.e. matches one of the top level directories)
+				_, isBundledRaw := topLevelDirs[depLower]
+				_, isBundledNorm := topLevelDirs[depNorm]
+				if isBundledRaw || isBundledNorm {
+					continue
+				}
+
+				if !depSeen[depLower] {
+					depSeen[depLower] = true
+					allDeps = append(allDeps, dep)
+				}
+			}
+		}
+	}
+
+	return allDeps, nil
+}
+
+// GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies.
+func (m *AddonManager) GetAddonDetails(id string) (*domain.AddonMetadata, error) {
+	metadata, err := m.provider.GetAddon(id)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch addon metadata: %w", err)
+	}
+
+	deps, err := m.GetAddonDependencies(id)
+	if err != nil {
+		return nil, err
+	}
+
+	metadata.Dependencies = deps
+	return &metadata, nil
 }
