@@ -443,11 +443,10 @@ release:
         # determine-version already ran pnpm changeset version and uploaded the
         # bumped package.json + config files as artifacts. APP_VERSION from the
         # dotenv IS the correct release version. Running changeset version again
-        # here would double-bump (e.g. 0.23.24 -> 0.23.25) while the binaries
-        # were built with the first bump (0.23.24).
-        #
-        # We still run it to consume/delete the changeset files and update
-        # CHANGELOG.md, but then we pin all version files back to APP_VERSION.
+        # here would double-bump (e.g. 0.23.24 -> 0.23.25) and break CHANGELOG.md
+        # generation. We restore the package.json files to their pre-bump state
+        # so changeset version performs a correct single-bump.
+        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json || true
         pnpm changeset version
 
         # APP_VERSION (from determine-version dotenv) is the version the binaries
