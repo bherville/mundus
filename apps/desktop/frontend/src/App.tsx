@@ -18,6 +18,7 @@ import { PerformanceView } from './views/PerformanceView';
 import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
 import { UpdateConsentModal } from './components/UpdateConsentModal';
 import { UpdateProgressModal } from './components/UpdateProgressModal';
+import { applyThemeToDOM, getThemeBase } from './themes/engine';
 
 export default function App() {
   const getHashPath = () => {
@@ -77,15 +78,10 @@ export default function App() {
     if (!config || !config.theme) return;
 
     const applyTheme = (theme: string) => {
-      if (theme === 'system') {
-        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
-      } else {
-        document.documentElement.setAttribute('data-theme', theme);
-      }
+      applyThemeToDOM(theme);
       
       if ((window as any).go?.main?.App?.SetWindowTheme) {
-        (window as any).go.main.App.SetWindowTheme(theme);
+        (window as any).go.main.App.SetWindowTheme(getThemeBase(theme));
       }
     };
 
