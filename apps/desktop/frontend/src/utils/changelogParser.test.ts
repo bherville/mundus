@@ -107,4 +107,66 @@ v1.2.9 - Added a new setting for Dragons and disabled announcements on cities / 
     expect(result[1].version).toBe('1.2.9');
     expect(result[1].content).toBe('Added a new setting for Dragons and disabled announcements on cities / towns');
   });
+
+  it('should parse dash-prefixed version headers', () => {
+    const text = `
+-1.5.6 Added 2h scribing stun lol
+- 1.5.5 Fixed leftover testing icons
+-v1.5.4 Added fix
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(3);
+    expect(result[0].version).toBe('1.5.6');
+    expect(result[0].content).toBe('Added 2h scribing stun lol');
+    expect(result[1].version).toBe('1.5.5');
+    expect(result[1].content).toBe('Fixed leftover testing icons');
+    expect(result[2].version).toBe('1.5.4');
+    expect(result[2].content).toBe('Added fix');
+  });
+
+  it('should parse dash-wrapped and compound version ranges', () => {
+    const text = `
+-5.0 + 6.0-  2023-07-17
+Changed keys of texts to be unique!
+
+-4.0-
+-Updated APIversion
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('5.0 + 6.0');
+    expect(result[0].content).toBe('2023-07-17\nChanged keys of texts to be unique!');
+    expect(result[1].version).toBe('4.0');
+    expect(result[1].content).toBe('-Updated APIversion');
+  });
+
+  it('should parse keyword-prefixed versions (UPDATE, Release)', () => {
+    const text = `
+UPDATE 1.1
+Updated the API version to the summerset current API version.
+
+Release 2.3
+Some release note
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('1.1');
+    expect(result[0].content).toBe('Updated the API version to the summerset current API version.');
+    expect(result[1].version).toBe('2.3');
+    expect(result[1].content).toBe('Some release note');
+  });
+
+  it('should parse parenthesized build numbers and color tags', () => {
+    const text = `
+[COLOR="DeepSkyBlue"]4.6.10 (150)[/COLOR]
+[LIST]
+[*] API bump.
+[/LIST]
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(1);
+    expect(result[0].version).toBe('4.6.10');
+    expect(result[0].content).toBe('[LIST]\n[*] API bump.\n[/LIST]');
+  });
 });
+
