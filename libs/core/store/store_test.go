@@ -1,6 +1,9 @@
 package store
 
 import (
+	"archive/zip"
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -320,4 +323,228 @@ func TestLocalStore_ListInstalled(t *testing.T) {
 	if !managedFound || !unmanagedFound {
 		t.Errorf("Did not find both managed and unmanaged addons")
 	}
+}
+
+func TestLocalStore_InstallRemoveUpdate(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "store_install_remove")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	os.MkdirAll(addonDir, 0755)
+
+	s := &LocalStore{
+		addonPath: addonDir,
+	}
+
+	zipBytes := createMockZip(map[string]string{
+		"DummyAddon/DummyAddon.txt": "## Title: Dummy Addon\n## Version: 1.0\n",
+		"DummyAddon/DummyAddon.lua": "local a = 1",
+	})
+
+	metadata := domain.AddonMetadata{
+		ID:      "999",
+		Name:    "Dummy Addon",
+		Version: "1.0",
+	}
+
+	// Install
+	err = s.Install(metadata, zipBytes)
+	if err != nil {
+		t.Fatalf("Install failed: %v", err)
+	}
+
+	// Verify mundus.json
+	metaPath := filepath.Join(addonDir, "DummyAddon", "mundus.json")
+	if _, err := os.Stat(metaPath); os.IsNotExist(err) {
+		t.Error("Expected mundus.json to be created")
+	}
+
+	// Update Addon Metadata
+	metadata.Version = "2.0"
+	err = s.UpdateAddonMetadata(domain.Addon{
+		Metadata:      metadata,
+		InstalledPath: filepath.Join(addonDir, "DummyAddon"),
+	})
+	if err != nil {
+		t.Fatalf("UpdateAddonMetadata failed: %v", err)
+	}
+
+	// Verify update
+	data, _ := os.ReadFile(metaPath)
+	var loadedMeta domain.AddonMetadata
+	json.Unmarshal(data, &loadedMeta)
+	if loadedMeta.Version != "2.0" {
+		t.Errorf("Expected updated version '2.0', got %q", loadedMeta.Version)
+	}
+
+	// Remove
+	err = s.Remove("999")
+	if err != nil {
+		t.Fatalf("Remove failed: %v", err)
+	}
+
+	// Verify directory is deleted
+	if _, err := os.Stat(filepath.Join(addonDir, "DummyAddon")); !os.IsNotExist(err) {
+		t.Error("Expected DummyAddon directory to be deleted")
+	}
+}
+
+func TestLocalStore_ZipSlip(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "zip_slip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	s := &LocalStore{
+		addonPath: tmpDir,
+	}
+
+	zipBytes := createMockZip(map[string]string{
+		"../outside.txt": "evil content",
+	})
+
+	err = s.Install(domain.AddonMetadata{ID: "1"}, zipBytes)
+	if err == nil {
+		t.Error("Expected Install to fail with ZipSlip path traversal error, got nil")
+	}
+}
+
+func TestLocalStore_NewLocalStore_And_Detection(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "new_store_detect")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+
+	// Create expected folder structure for detection
+	// We handle linux candidates
+	liveAddonDir := filepath.Join(tmpDir, "Documents", "Elder Scrolls Online", "live", "AddOns")
+	os.MkdirAll(liveAddonDir, 0755)
+
+	ptsAddonDir := filepath.Join(tmpDir, "Documents", "Elder Scrolls Online", "pts", "AddOns")
+	os.MkdirAll(ptsAddonDir, 0755)
+
+	// Create expected config dir
+	configDir := filepath.Join(tmpDir, ".config")
+	os.MkdirAll(configDir, 0755)
+
+	// Test NewLocalStore (which does auto-detection)
+	s, err := NewLocalStore()
+	if err != nil {
+		t.Fatalf("NewLocalStore failed: %v", err)
+	}
+
+	if s.GetActiveContext() != "Live" {
+		t.Errorf("Expected default active context 'Live', got %q", s.GetActiveContext())
+	}
+
+	// Test SetActiveContext with exact match
+	err = s.SetActiveContext("Live")
+	if err != nil {
+		t.Errorf("SetActiveContext Live failed: %v", err)
+	}
+
+	// Manually add PTS context to config
+	cfg, err := s.GetConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.Contexts["PTS"] = Context{Name: "PTS", AddonPath: ptsAddonDir}
+	err = s.SaveConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Test SetActiveContext case-insensitive fallback
+	err = s.SetActiveContext("pts")
+	if err != nil {
+		t.Errorf("SetActiveContext pts failed: %v", err)
+	}
+	if s.GetActiveContext() != "pts" {
+		t.Errorf("Expected active context 'pts', got %q", s.GetActiveContext())
+	}
+
+	// Test SetActiveContext not found error
+	err = s.SetActiveContext("NonExistentContext")
+	if err == nil {
+		t.Error("Expected SetActiveContext to fail with not found error, got nil")
+	}
+
+	// Test GetConfig / SaveConfig
+	cfg, err = s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+	cfg.CatalogCacheTTL = 60
+	err = s.SaveConfig(cfg)
+	if err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+}
+
+func TestLocalStore_GetAvailableDrives(t *testing.T) {
+	drives := GetAvailableDrives()
+	if len(drives) == 0 {
+		t.Error("Expected at least one drive/root path")
+	}
+}
+
+func TestInitViper(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "viper_init_migration")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+
+	// 1. Create old config dir and files for migration
+	oldDir := filepath.Join(tmpDir, ".mundus")
+	os.MkdirAll(oldDir, 0755)
+	os.WriteFile(filepath.Join(oldDir, "config.json"), []byte(`{"active_backend":"esoui"}`), 0644)
+	os.WriteFile(filepath.Join(oldDir, "mundus.db"), []byte(`db-data`), 0644)
+
+	// Reset viper global instance
+	viper.Reset()
+
+	// 2. Call InitViper
+	err = InitViper()
+	if err != nil {
+		t.Fatalf("InitViper failed: %v", err)
+	}
+
+	// 3. Verify migration
+	newConfigPath := filepath.Join(tmpDir, ".config", "Mundus", "config.json")
+	if _, err := os.Stat(newConfigPath); os.IsNotExist(err) {
+		t.Error("Expected config.json to be migrated to config directory")
+	}
+
+	newDbPath := filepath.Join(tmpDir, ".config", "Mundus", "mundus.db")
+	if _, err := os.Stat(newDbPath); os.IsNotExist(err) {
+		t.Error("Expected mundus.db to be migrated to config directory")
+	}
+
+	// Verify defaults
+	if val := viper.GetString("active_backend"); val != "esoui" {
+		t.Errorf("Expected active_backend 'esoui', got %q", val)
+	}
+}
+
+func createMockZip(files map[string]string) []byte {
+	var buf bytes.Buffer
+	w := zip.NewWriter(&buf)
+	for name, content := range files {
+		f, _ := w.Create(name)
+		f.Write([]byte(content))
+	}
+	w.Close()
+	return buf.Bytes()
 }

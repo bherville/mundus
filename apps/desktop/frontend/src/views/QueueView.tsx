@@ -25,21 +25,6 @@ export function QueueView() {
             View the complete history of all background operations.
           </p>
         </div>
-        
-        <button
-          onClick={() => {
-            if (!isScanningUpdates) checkUpdates(true);
-          }}
-          disabled={isScanningUpdates}
-          className={`flex items-center gap-2 px-4 py-2 mt-1 rounded-lg font-medium transition-colors ${
-            isScanningUpdates 
-              ? 'bg-eso-charcoal text-eso-stone cursor-not-allowed' 
-              : 'bg-eso-gold text-eso-navy hover:bg-eso-gold-dim shadow-lg hover:shadow-eso-gold/20'
-          }`}
-        >
-          <RefreshCw className={`w-4 h-4 ${isScanningUpdates ? 'animate-spin' : ''}`} />
-          {isScanningUpdates ? 'Checking...' : 'Check Addon Updates'}
-        </button>
       </div>
 
       <div className="flex gap-6 flex-1 min-h-0 overflow-hidden pb-6">
@@ -52,18 +37,18 @@ export function QueueView() {
             {tasks.length === 0 && (
               <div className="p-8 text-center text-eso-stone italic">No tasks have been queued yet.</div>
             )}
-            
+
             {activeTasks.length > 0 && (
               <div className="space-y-3">
                 <h3 className="text-sm font-bold text-eso-gold uppercase tracking-wider">Active & Queued</h3>
                 <div className="space-y-2">
                   {activeTasks.map((task) => (
-                    <div 
+                    <div
                       key={task.id}
                       onClick={() => setSelectedTaskId(task.id)}
                       className={`p-4 rounded-lg cursor-pointer transition-all border relative overflow-hidden
-                        ${selectedTaskId === task.id 
-                          ? 'bg-eso-charcoal border-eso-gold/50' 
+                        ${selectedTaskId === task.id
+                          ? 'bg-eso-charcoal border-eso-gold/50'
                           : 'bg-eso-charcoal/30 border-transparent hover:bg-eso-charcoal'}
                         ${task.status === 'Running' ? 'shadow-[0_0_15px_rgba(201,164,104,0.1)] border-eso-gold/20' : ''}`}
                     >
@@ -94,12 +79,12 @@ export function QueueView() {
                 <h3 className="text-sm font-bold text-eso-stone uppercase tracking-wider">History</h3>
                 <div className="space-y-2">
                   {historyTasks.map((task) => (
-                    <div 
+                    <div
                       key={task.id}
                       onClick={() => setSelectedTaskId(task.id)}
                       className={`p-4 rounded-lg cursor-pointer transition-colors border opacity-75 hover:opacity-100
-                        ${selectedTaskId === task.id 
-                          ? 'bg-eso-charcoal border-eso-gold/50' 
+                        ${selectedTaskId === task.id
+                          ? 'bg-eso-charcoal border-eso-gold/50'
                           : 'bg-eso-charcoal/20 border-transparent hover:bg-eso-charcoal/40'}`}
                     >
                       <div className="flex justify-between items-start mb-2">
