@@ -1,5 +1,14 @@
 # desktop-frontend
 
+## 0.26.4
+
+### Patch Changes
+
+- 8f4d749: Fix changelog parser to correctly recognize common ESOUI version and date headers: dash-prefixed, dash-wrapped, keyword-prefixed, compound range version formats, and parenthesized build numbers.
+- 43653a5: Fixed: Resolved dependency lookup failure when clicking an installed addon like HodorReflexes from the dependency list.
+  - Improved dependency matching logic in `AddonCard` to look up installed addons by folder name, manifest name, metadata name, or ID case-insensitively.
+  - Passed the complete `installedAddon` object to the active details state so that it correctly preserves local installation path details.
+
 ## 0.26.2
 
 ### Patch Changes
