@@ -36,7 +36,7 @@ node -e "
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
 "
 
-pnpm nx run desktop:build -c $NX_CONFIG
+pnpm nx run desktop-backend:build -c $NX_CONFIG
 pnpm nx run cli:build -c $NX_CONFIG
 
 # Build deb and rpm packages using original binary names (mundus and mundus-cli)
