@@ -213,7 +213,7 @@ func (a *App) GetAvailableDrives() []string {
 // SetWindowTheme updates the native window titlebar theme.
 func (a *App) SetWindowTheme(theme string) {
 	switch theme {
-	case "dark", "midnight":
+	case "dark":
 		runtime.WindowSetDarkTheme(a.ctx)
 	case "light":
 		runtime.WindowSetLightTheme(a.ctx)

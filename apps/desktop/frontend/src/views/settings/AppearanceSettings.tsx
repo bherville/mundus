@@ -28,14 +28,14 @@ export function AppearanceSettings() {
           </div>
           
           <div className="flex gap-4">
-            {['system', ...Object.keys(themes)].map((theme) => {
-              const label = theme === 'system' ? 'System' : themes[theme]?.name || theme;
+            {['system', ...themes.map((t) => t.id)].map((themeId) => {
+              const label = themeId === 'system' ? 'System' : themes.find((t) => t.id === themeId)?.name || themeId;
               return (
                 <button
-                  key={theme}
-                  onClick={() => updateConfig({ theme })}
+                  key={themeId}
+                  onClick={() => updateConfig({ theme: themeId })}
                   className={`flex-1 py-3 px-4 rounded-lg font-medium border transition-colors ${
-                    config.theme === theme 
+                    config.theme === themeId 
                       ? 'bg-eso-gold/10 border-eso-gold text-eso-gold' 
                       : 'bg-eso-charcoal border-eso-charcoal text-eso-stone hover:text-eso-light hover:border-eso-stone'
                   }`}

@@ -18,7 +18,7 @@ import { PerformanceView } from './views/PerformanceView';
 import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
 import { UpdateConsentModal } from './components/UpdateConsentModal';
 import { UpdateProgressModal } from './components/UpdateProgressModal';
-import { applyThemeToDOM } from './themes/engine';
+import { applyThemeToDOM, getThemeBase } from './themes/engine';
 
 export default function App() {
   const getHashPath = () => {
@@ -81,7 +81,7 @@ export default function App() {
       applyThemeToDOM(theme);
       
       if ((window as any).go?.main?.App?.SetWindowTheme) {
-        (window as any).go.main.App.SetWindowTheme(theme);
+        (window as any).go.main.App.SetWindowTheme(getThemeBase(theme));
       }
     };
 

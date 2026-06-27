@@ -11,13 +11,15 @@ export interface ThemeColors {
 export interface Theme {
   id: string;
   name: string;
+  base: 'dark' | 'light';
   colors: ThemeColors;
 }
 
-export const themes: Record<string, Theme> = {
-  dark: {
+export const themes: Theme[] = [
+  {
     id: 'dark',
     name: 'Dark',
+    base: 'dark',
     colors: {
       '--color-eso-navy': '#1a1e24',
       '--color-eso-charcoal': '#23272f',
@@ -28,9 +30,10 @@ export const themes: Record<string, Theme> = {
       '--color-eso-light': '#e5e7eb',
     },
   },
-  light: {
+  {
     id: 'light',
     name: 'Light',
+    base: 'light',
     colors: {
       '--color-eso-navy': '#f3f4f6',
       '--color-eso-charcoal': '#ffffff',
@@ -41,9 +44,10 @@ export const themes: Record<string, Theme> = {
       '--color-eso-light': '#111827',
     },
   },
-  midnight: {
+  {
     id: 'midnight',
     name: 'Midnight',
+    base: 'dark',
     colors: {
       '--color-eso-navy': '#000000',
       '--color-eso-charcoal': '#121212',
@@ -54,7 +58,13 @@ export const themes: Record<string, Theme> = {
       '--color-eso-light': '#ffffff',
     },
   },
-};
+];
+
+export function getThemeBase(themeId: string): 'dark' | 'light' | 'system' {
+  if (themeId === 'system') return 'system';
+  const theme = themes.find(t => t.id === themeId);
+  return theme ? theme.base : 'dark';
+}
 
 export function applyThemeToDOM(themeId: string) {
   let activeThemeId = themeId;
@@ -64,7 +74,7 @@ export function applyThemeToDOM(themeId: string) {
     activeThemeId = isDark ? 'dark' : 'light';
   }
 
-  const theme = themes[activeThemeId] || themes.dark;
+  const theme = themes.find(t => t.id === activeThemeId) || themes[0];
   const root = document.documentElement;
 
   // Set the data-theme attribute for CSS targeting
