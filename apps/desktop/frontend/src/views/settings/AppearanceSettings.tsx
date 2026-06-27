@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { Palette } from 'lucide-react';
+import { themes } from '../../themes/engine';
 
 export function AppearanceSettings() {
   const { config, updateConfig } = useSettingsStore();
@@ -27,19 +28,22 @@ export function AppearanceSettings() {
           </div>
           
           <div className="flex gap-4">
-            {['system', 'dark', 'light'].map((theme) => (
-              <button
-                key={theme}
-                onClick={() => updateConfig({ theme })}
-                className={`flex-1 capitalize py-3 px-4 rounded-lg font-medium border transition-colors ${
-                  config.theme === theme 
-                    ? 'bg-eso-gold/10 border-eso-gold text-eso-gold' 
-                    : 'bg-eso-charcoal border-eso-charcoal text-eso-stone hover:text-eso-light hover:border-eso-stone'
-                }`}
-              >
-                {theme}
-              </button>
-            ))}
+            {['system', ...Object.keys(themes)].map((theme) => {
+              const label = theme === 'system' ? 'System' : themes[theme]?.name || theme;
+              return (
+                <button
+                  key={theme}
+                  onClick={() => updateConfig({ theme })}
+                  className={`flex-1 py-3 px-4 rounded-lg font-medium border transition-colors ${
+                    config.theme === theme 
+                      ? 'bg-eso-gold/10 border-eso-gold text-eso-gold' 
+                      : 'bg-eso-charcoal border-eso-charcoal text-eso-stone hover:text-eso-light hover:border-eso-stone'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
