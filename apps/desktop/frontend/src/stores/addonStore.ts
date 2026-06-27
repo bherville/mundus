@@ -4,24 +4,26 @@ import { EventsOn } from '../../wailsjs/runtime/runtime';
 import { 
   ListInstalledAddons, 
   SearchAddons, 
-  InstallAddon, 
-  RemoveAddon, 
-  RemoveAddons,
-  ReinstallAddon,
-  OpenLocalFolder,
-  InstallFromURL,
-  LinkUnmanagedAddon,
-  AutoLinkUnmanaged,
-  RelinkAllAddons,
-  ExportAddons,
-  ImportAddons,
-  SearchDependency,
-  GetDependencyGraph,
-  IgnoreUpdate,
-  UpdateAllAddons,
-  QueueUpdateCheck,
-  QueueAnalyzeUnmanaged,
-  GetAddonDetails
+  OpenLocalFolder, 
+  LinkUnmanagedAddon, 
+  RelinkAllAddons, 
+  ExportAddons, 
+  SearchDependency, 
+  GetDependencyGraph, 
+  IgnoreUpdate, 
+  UpdateAllAddons, 
+  QueueUpdateCheck, 
+  QueueAnalyzeUnmanaged, 
+  GetAddonDetails,
+  QueueDownload,
+  QueueRemove,
+  QueueReinstall,
+  QueueImportAddons,
+  QueueAutoLink,
+  QueueResolveDependencies,
+  QueueUpdateMetadata,
+  ExportWizardTasks,
+  SetAddonEnabled
 } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 
@@ -121,8 +123,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   queueResolveDependencies: async (deps: string[]) => {
     set({ error: null });
     try {
-      // Use any to bypass TS error since wails bindings aren't regenerated
-      await (window as any).go.main.App.QueueResolveDependencies(deps);
+      await QueueResolveDependencies(deps);
     } catch (err: any) {
       set({ error: err.message || String(err) });
     }
@@ -197,29 +198,26 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   installAddon: async (id: string) => {
     set((state) => ({ isInstalling: { ...state.isInstalling, [id]: true }, error: null }));
     try {
-      await InstallAddon(id);
-      await get().fetchInstalled(); // Refresh installed list
+      await QueueDownload(id);
       // Remove from updates list if it was an update
       set((state) => ({
         updates: state.updates.filter(u => u.id !== id),
-        isInstalling: { ...state.isInstalling, [id]: false }
       }));
     } catch (err: any) {
-      set((state) => ({ 
-        error: err.message || String(err), 
-        isInstalling: { ...state.isInstalling, [id]: false } 
+      set((state) => ({
+        error: err.message || String(err),
+        isInstalling: { ...state.isInstalling, [id]: false }
       }));
       throw err;
     }
   },
 
   installFromURL: async (url: string) => {
-    set({ isLoading: true, error: null });
+    set({ error: null });
     try {
-      await InstallFromURL(url);
-      await get().fetchInstalled();
+      await QueueDownload(url);
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set({ error: err.message || String(err) });
     }
   },
 
@@ -234,13 +232,12 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   autoLinkUnmanaged: async () => {
-    set({ isLoading: true, error: null });
+    set({ error: null });
     try {
-      const count = await AutoLinkUnmanaged();
-      await get().fetchInstalled();
-      return count;
+      await QueueAutoLink();
+      return 0; // The operation is now queued and returns immediately
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set({ error: err.message || String(err) });
       return 0;
     }
   },
@@ -258,7 +255,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   updateAllMetadata: async () => {
     set({ error: null });
     try {
-      await (window as any).go.main.App.QueueUpdateMetadata();
+      await QueueUpdateMetadata();
     } catch (err: any) {
       set({ error: err.message || String(err) });
     }
@@ -277,7 +274,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   exportWizardTasks: async (format: string) => {
     try {
       const { unmanagedTasks } = get();
-      return await (window as any).go.main.App.ExportWizardTasks(unmanagedTasks, format);
+      return await ExportWizardTasks(unmanagedTasks as any, format);
     } catch (err: any) {
       set({ error: err.message || String(err) });
       return "";
@@ -285,55 +282,57 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   importAddons: async () => {
-    set({ isLoading: true, error: null });
+    set({ error: null });
     try {
-      const count = await ImportAddons();
-      if (count > 0) {
-        await get().fetchInstalled();
-      }
-      return count;
+      await QueueImportAddons();
+      return 0; // The operation is now queued and returns immediately
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set({ error: err.message || String(err) });
       return 0;
     }
   },
 
   removeAddon: async (id: string, removeVars: boolean = false) => {
-    set({ isLoading: true, error: null });
+    set((state) => ({ isInstalling: { ...state.isInstalling, [id]: true }, error: null }));
     try {
-      await RemoveAddon(id, removeVars);
-      await get().fetchInstalled();
-      if (get().dependencyGraph) await get().fetchDependencyGraph();
+      await QueueRemove([id], removeVars);
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set((state) => ({
+        error: err.message || String(err),
+        isInstalling: { ...state.isInstalling, [id]: false }
+      }));
     }
   },
 
   removeAddons: async (ids: string[], removeVars: boolean = false) => {
-    set({ isLoading: true, error: null });
-    try {
+    set((state) => {
+      const updates = { ...state.isInstalling };
       for (const id of ids) {
-        await RemoveAddon(id, removeVars); // Since RemoveAddons was generated, wait, did I use RemoveAddons? Yes.
-        // Wait, wails generates camelCase by default. Let me import it.
+        updates[id] = true;
       }
-      await get().fetchInstalled();
-      if (get().dependencyGraph) await get().fetchDependencyGraph();
+      return { isInstalling: updates, error: null };
+    });
+    try {
+      await QueueRemove(ids, removeVars);
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set((state) => {
+        const updates = { ...state.isInstalling };
+        for (const id of ids) {
+          updates[id] = false;
+        }
+        return { isInstalling: updates, error: err.message || String(err) };
+      });
     }
   },
 
   reinstallAddon: async (id: string, removeVars: boolean = false) => {
     set((state) => ({ isInstalling: { ...state.isInstalling, [id]: true }, error: null }));
     try {
-      await ReinstallAddon(id, removeVars);
-      await get().fetchInstalled();
-      if (get().dependencyGraph) await get().fetchDependencyGraph();
-      set((state) => ({ isInstalling: { ...state.isInstalling, [id]: false } }));
+      await QueueReinstall(id, removeVars);
     } catch (err: any) {
-      set((state) => ({ 
-        error: err.message || String(err), 
-        isInstalling: { ...state.isInstalling, [id]: false } 
+      set((state) => ({
+        error: err.message || String(err),
+        isInstalling: { ...state.isInstalling, [id]: false }
       }));
     }
   },
@@ -373,8 +372,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   fetchDependencyGraph: async () => {
     set({ error: null });
     try {
-      // Need to import GetDependencyGraph
-      const graph = await (window as any).go.main.App.GetDependencyGraph();
+      const graph = await GetDependencyGraph();
       set({ dependencyGraph: graph });
     } catch (err: any) {
       set({ error: err.message || String(err) });
@@ -382,20 +380,20 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   updateAll: async () => {
-    set({ isLoading: true, error: null });
+    set({ error: null });
     try {
       const { updates } = get();
       const ids = updates.map((u) => u.id);
       await UpdateAllAddons(ids);
       // Remove all updates since they are queued
-      set({ updates: [], isLoading: false });
+      set({ updates: [] });
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set({ error: err.message || String(err) });
     }
   },
 
   ignoreUpdate: async (id: string, ignore: boolean) => {
-    set({ isLoading: true, error: null });
+    set({ error: null });
     try {
       await IgnoreUpdate(id, ignore);
       // Remove from updates list if ignoring
@@ -404,16 +402,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       }
       await get().fetchInstalled();
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set({ error: err.message || String(err) });
     }
   },
 
   setAddonEnabled: async (folderName: string, enabled: boolean) => {
-    set({ isLoading: true, error: null });
+    set({ error: null });
     try {
-      await (window as any).go.main.App.SetAddonEnabled(folderName, enabled);
+      await SetAddonEnabled(folderName, enabled);
     } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
+      set({ error: err.message || String(err) });
     }
   },
 
@@ -437,6 +435,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       });
     });
     EventsOn('queue-task-finished', () => {
+      set({ isInstalling: {} });
       get().fetchInstalled();
     });
     EventsOn('update-found', (update: domain.AddonMetadata) => {

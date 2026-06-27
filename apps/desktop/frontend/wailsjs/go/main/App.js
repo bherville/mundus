@@ -10,10 +10,6 @@ export function ApplyAppUpdate(arg1) {
   return window['go']['main']['App']['ApplyAppUpdate'](arg1);
 }
 
-export function ApplyProfile(arg1) {
-  return window['go']['main']['App']['ApplyProfile'](arg1);
-}
-
 export function AuthenticateGDrive() {
   return window['go']['main']['App']['AuthenticateGDrive']();
 }
@@ -22,28 +18,12 @@ export function AutoDetectContexts(arg1) {
   return window['go']['main']['App']['AutoDetectContexts'](arg1);
 }
 
-export function AutoLinkUnmanaged() {
-  return window['go']['main']['App']['AutoLinkUnmanaged']();
-}
-
 export function CancelTask(arg1) {
   return window['go']['main']['App']['CancelTask'](arg1);
 }
 
 export function CheckForAppUpdates() {
   return window['go']['main']['App']['CheckForAppUpdates']();
-}
-
-export function CreateBackup(arg1) {
-  return window['go']['main']['App']['CreateBackup'](arg1);
-}
-
-export function DeleteBackup(arg1) {
-  return window['go']['main']['App']['DeleteBackup'](arg1);
-}
-
-export function DeleteProfile(arg1) {
-  return window['go']['main']['App']['DeleteProfile'](arg1);
 }
 
 export function ExportAddons(arg1) {
@@ -90,20 +70,8 @@ export function IgnoreUpdate(arg1, arg2) {
   return window['go']['main']['App']['IgnoreUpdate'](arg1, arg2);
 }
 
-export function ImportAddons() {
-  return window['go']['main']['App']['ImportAddons']();
-}
-
 export function ImportMinionConfig() {
   return window['go']['main']['App']['ImportMinionConfig']();
-}
-
-export function InstallAddon(arg1) {
-  return window['go']['main']['App']['InstallAddon'](arg1);
-}
-
-export function InstallFromURL(arg1) {
-  return window['go']['main']['App']['InstallFromURL'](arg1);
 }
 
 export function LinkUnmanagedAddon(arg1, arg2) {
@@ -138,16 +106,52 @@ export function QueueAppUpdateCheck() {
   return window['go']['main']['App']['QueueAppUpdateCheck']();
 }
 
+export function QueueApplyProfile(arg1) {
+  return window['go']['main']['App']['QueueApplyProfile'](arg1);
+}
+
 export function QueueAutoLink() {
   return window['go']['main']['App']['QueueAutoLink']();
+}
+
+export function QueueCreateBackup(arg1) {
+  return window['go']['main']['App']['QueueCreateBackup'](arg1);
+}
+
+export function QueueDeleteBackup(arg1) {
+  return window['go']['main']['App']['QueueDeleteBackup'](arg1);
+}
+
+export function QueueDeleteProfile(arg1) {
+  return window['go']['main']['App']['QueueDeleteProfile'](arg1);
 }
 
 export function QueueDownload(arg1) {
   return window['go']['main']['App']['QueueDownload'](arg1);
 }
 
+export function QueueImportAddons() {
+  return window['go']['main']['App']['QueueImportAddons']();
+}
+
+export function QueueReinstall(arg1, arg2) {
+  return window['go']['main']['App']['QueueReinstall'](arg1, arg2);
+}
+
+export function QueueRemove(arg1, arg2) {
+  return window['go']['main']['App']['QueueRemove'](arg1, arg2);
+}
+
 export function QueueResolveDependencies(arg1) {
   return window['go']['main']['App']['QueueResolveDependencies'](arg1);
+}
+
+export function QueueRestoreBackup(arg1) {
+  return window['go']['main']['App']['QueueRestoreBackup'](arg1);
+}
+
+export function QueueSaveProfile(arg1) {
+  return window['go']['main']['App']['QueueSaveProfile'](arg1);
 }
 
 export function QueueUpdateCheck(arg1) {
@@ -158,32 +162,12 @@ export function QueueUpdateMetadata() {
   return window['go']['main']['App']['QueueUpdateMetadata']();
 }
 
-export function ReinstallAddon(arg1, arg2) {
-  return window['go']['main']['App']['ReinstallAddon'](arg1, arg2);
-}
-
 export function RelinkAllAddons() {
   return window['go']['main']['App']['RelinkAllAddons']();
 }
 
-export function RemoveAddon(arg1, arg2) {
-  return window['go']['main']['App']['RemoveAddon'](arg1, arg2);
-}
-
-export function RemoveAddons(arg1, arg2) {
-  return window['go']['main']['App']['RemoveAddons'](arg1, arg2);
-}
-
 export function ResolveConflict(arg1, arg2) {
   return window['go']['main']['App']['ResolveConflict'](arg1, arg2);
-}
-
-export function RestoreBackup(arg1) {
-  return window['go']['main']['App']['RestoreBackup'](arg1);
-}
-
-export function SaveProfile(arg1) {
-  return window['go']['main']['App']['SaveProfile'](arg1);
 }
 
 export function SaveSettings(arg1) {

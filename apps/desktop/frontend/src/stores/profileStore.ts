@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { profile } from '../../wailsjs/go/models';
-import { ListProfiles, SaveProfile, ApplyProfile, DeleteProfile } from '../../wailsjs/go/main/App';
+import { ListProfiles, QueueSaveProfile, QueueApplyProfile, QueueDeleteProfile } from '../../wailsjs/go/main/App';
+import { EventsOn } from '../../wailsjs/runtime/runtime';
 
 interface ProfileState {
   profiles: profile.Profile[];
@@ -10,6 +11,7 @@ interface ProfileState {
   saveProfile: (name: string) => Promise<void>;
   applyProfile: (id: string) => Promise<void>;
   deleteProfile: (id: string) => Promise<void>;
+  initProfileListener: () => void;
 }
 
 // useProfileStore manages the Zustand state for ESO addon profiles.
@@ -37,8 +39,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   saveProfile: async (name: string) => {
     set({ loading: true, error: null });
     try {
-      await SaveProfile(name);
-      await get().fetchProfiles();
+      await QueueSaveProfile(name);
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
       throw err;
@@ -50,8 +51,7 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   applyProfile: async (id: string) => {
     set({ loading: true, error: null });
     try {
-      await ApplyProfile(id);
-      set({ loading: false });
+      await QueueApplyProfile(id);
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
       throw err;
@@ -63,11 +63,17 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   deleteProfile: async (id: string) => {
     set({ loading: true, error: null });
     try {
-      await DeleteProfile(id);
-      await get().fetchProfiles();
+      await QueueDeleteProfile(id);
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
       throw err;
     }
+  },
+
+  initProfileListener: () => {
+    EventsOn('queue-task-finished', () => {
+      set({ loading: false });
+      get().fetchProfiles();
+    });
   }
 }));

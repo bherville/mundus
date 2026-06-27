@@ -33,6 +33,15 @@ const (
 	TypeAnalyzeUnmanaged    TaskType = "AnalyzeUnmanaged"
 	TypeResolveDependencies TaskType = "ResolveDependencies"
 	TypeUpdateMetadata      TaskType = "UpdateMetadata"
+	TypeRemove              TaskType = "Remove"
+	TypeReinstall           TaskType = "Reinstall"
+	TypeImportAddons        TaskType = "ImportAddons"
+	TypeCreateBackup        TaskType = "CreateBackup"
+	TypeRestoreBackup       TaskType = "RestoreBackup"
+	TypeDeleteBackup        TaskType = "DeleteBackup"
+	TypeSaveProfile         TaskType = "SaveProfile"
+	TypeApplyProfile        TaskType = "ApplyProfile"
+	TypeDeleteProfile       TaskType = "DeleteProfile"
 )
 
 // Task holds information about a queued background job.
