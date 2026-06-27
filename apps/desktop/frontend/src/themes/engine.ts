@@ -41,9 +41,9 @@ export const themes: Record<string, Theme> = {
       '--color-eso-light': '#111827',
     },
   },
-  amoled: {
-    id: 'amoled',
-    name: 'AMOLED Black',
+  midnight: {
+    id: 'midnight',
+    name: 'Midnight',
     colors: {
       '--color-eso-navy': '#000000',
       '--color-eso-charcoal': '#121212',
