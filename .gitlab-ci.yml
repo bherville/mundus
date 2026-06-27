@@ -515,7 +515,7 @@ release:
     - echo "Releasing v$FINAL_APP_VERSION..."
     - node tools/b2-upload.js
     - echo "Extracting release notes..."
-    - node -e "const fs=require('fs'); const txt=fs.readFileSync('CHANGELOG.md', 'utf8'); const m=txt.match(/## \d+\.\d+\.\d+.*?\n(.*?)(?=## \d+\.\d+\.\d+|$)/s); fs.writeFileSync('notes.md', m?m[1].trim():'');"
+    - node tools/extract-release-notes.js
     - echo "Creating GitLab release..."
 
     # FIX: Export the explicit token so the glab CLI is fully authenticated to create the release
