@@ -1,5 +1,13 @@
 # desktop-frontend
 
+## 0.26.2
+
+### Patch Changes
+
+- 11b5ce3: Added: Support for opening the AddonDetailsModal by clicking on addon cards inside the Downloads catalog search results.
+  - Destructured `setActiveAddonDetails` in `DownloadsView` from `useAddonStore`.
+  - Passed the `onClick` handler to the `AddonCard` component inside `DownloadsView`.
+
 ## 0.26.0
 
 ### Minor Changes
