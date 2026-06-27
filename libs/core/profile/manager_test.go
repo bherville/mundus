@@ -119,3 +119,130 @@ func TestManager_DeleteProfile(t *testing.T) {
 		t.Fatalf("Expected file to be deleted")
 	}
 }
+
+func TestManager_SaveAndApplyProfile(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+	t.Setenv("USERPROFILE", tempDir)
+
+	addonDir := filepath.Join(tempDir, "AddOns")
+	os.MkdirAll(addonDir, 0755)
+
+	// Create a dummy AddOnSettings.txt
+	settingsFile := filepath.Join(tempDir, "AddOnSettings.txt")
+	originalContent := "SET AddonEnabled.2.1 \"AddonA\" \"1\"\n"
+	err := os.WriteFile(settingsFile, []byte(originalContent), 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	st := &mockStorer{
+		config: store.Config{
+			AddonPath: addonDir,
+		},
+	}
+
+	m := NewManager(st)
+
+	// 1. Save profile
+	err = m.SaveProfile("MyProfile")
+	if err != nil {
+		t.Fatalf("SaveProfile failed: %v", err)
+	}
+
+	// Verify profile is listed
+	profiles, err := m.ListProfiles()
+	if err != nil || len(profiles) != 1 {
+		t.Fatalf("Expected 1 profile, got %d, err: %v", len(profiles), err)
+	}
+
+	// Change AddOnSettings.txt content
+	err = os.WriteFile(settingsFile, []byte("SET AddonEnabled.2.1 \"AddonA\" \"0\"\n"), 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 2. Apply profile
+	err = m.ApplyProfile(profiles[0].ID)
+	if err != nil {
+		t.Fatalf("ApplyProfile failed: %v", err)
+	}
+
+	// Verify AddOnSettings.txt was restored to original content
+	restoredContent, err := os.ReadFile(settingsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(restoredContent) != originalContent {
+		t.Errorf("Expected restored content %q, got %q", originalContent, string(restoredContent))
+	}
+}
+
+func TestParser_AddOnSettings(t *testing.T) {
+	tempDir := t.TempDir()
+	settingsPath := filepath.Join(tempDir, "AddOnSettings.txt")
+
+	// 1. Test Parse on non-existent file
+	m, err := ParseAddOnSettings(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m) != 0 {
+		t.Errorf("Expected empty map for non-existent file, got %v", m)
+	}
+
+	// 2. Test SetAddonEnabledInSettings on non-existent file (should fail because os.Open fails)
+	err = SetAddonEnabledInSettings(settingsPath, "AddonA", true)
+	if err == nil {
+		t.Error("Expected error when file does not exist")
+	}
+
+	// Create file
+	os.WriteFile(settingsPath, []byte("SET AddonEnabled.2.1 \"AddonA\" \"0\"\n"), 0644)
+
+	// 3. Test SetAddonEnabledInSettings (modify existing)
+	err = SetAddonEnabledInSettings(settingsPath, "AddonA", true)
+	if err != nil {
+		t.Fatalf("SetAddonEnabledInSettings failed: %v", err)
+	}
+
+	m2, err := ParseAddOnSettings(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m2["AddonA"] != true {
+		t.Errorf("Expected AddonA to be enabled (true), got %v", m2["AddonA"])
+	}
+
+	// 4. Test SetAddonEnabledInSettings (add new)
+	err = SetAddonEnabledInSettings(settingsPath, "AddonB", false)
+	if err != nil {
+		t.Fatalf("SetAddonEnabledInSettings failed: %v", err)
+	}
+
+	m3, err := ParseAddOnSettings(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m3["AddonB"] != false {
+		t.Errorf("Expected AddonB to be disabled (false), got %v", m3["AddonB"])
+	}
+}
+
+func TestCopyFile_Errors(t *testing.T) {
+	tempDir := t.TempDir()
+
+	// 1. Source does not exist
+	err := copyFile(filepath.Join(tempDir, "non-existent"), filepath.Join(tempDir, "dest"))
+	if err == nil {
+		t.Error("Expected error copying non-existent file")
+	}
+
+	// 2. Source is directory
+	srcDir := filepath.Join(tempDir, "src-dir")
+	os.MkdirAll(srcDir, 0755)
+	err = copyFile(srcDir, filepath.Join(tempDir, "dest"))
+	if err == nil {
+		t.Error("Expected error copying directory")
+	}
+}

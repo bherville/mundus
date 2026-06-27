@@ -138,3 +138,19 @@ func TestCatalogCache_FetchErrorFallback(t *testing.T) {
 		t.Errorf("expected fallback even on catalog fetch error, got '%s'", addon.Name)
 	}
 }
+
+func TestCatalogCache_Delegation(t *testing.T) {
+	mockData := []domain.AddonMetadata{{ID: "1", Name: "Addon"}}
+	underlying := &mockProvider{catalogData: mockData}
+	cache := catalog.New(underlying, 1*time.Hour)
+
+	if cache.Name() != "catalog-cache" {
+		t.Errorf("Expected Name 'catalog-cache', got %q", cache.Name())
+	}
+
+	_, _ = cache.Download("1")
+	_, _ = cache.GetUpdates(nil, nil)
+	_, _ = cache.CheckUpdate(domain.Addon{})
+	_, _ = cache.GetChangeLog("1")
+	cache.ClearCache()
+}
