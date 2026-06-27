@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.26.0
+
+### Minor Changes
+
+- 40d58d6: Update "Missing Dependencies" section styling to a 25% transparent red background and white text for better visibility.
+
 ## 0.25.0
 
 ### Minor Changes
