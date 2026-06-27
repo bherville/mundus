@@ -1,5 +1,28 @@
 # desktop-frontend
 
+## 0.28.0
+
+### Minor Changes
+
+- 48cf464: Implement Custom Theme Engine & Midnight Theme
+
+  ## Changes
+
+  ### Theme Engine
+  - Created a dynamic `ThemeEngine` in the React frontend to allow injection of theme color variables.
+  - Added a new "Midnight" dark theme option in the settings.
+  - Refactored the theme engine registry to store configurations as a flat array, eliminating key-ID duplication.
+  - Decoupled the backend by resolving theme selections to a base OS theme ('dark' or 'light') before sending window styling updates.
+
+### Patch Changes
+
+- 230a079: Release Change Log
+
+  ## Changes
+
+  ### Release Notes
+  - Each of the projects changes to their CHANGELOG.md are now collected and presented in the description of the notes in the SCM.
+
 ## 0.26.6
 
 ### Patch Changes

@@ -41,6 +41,8 @@ importers:
 
   apps/cli: {}
 
+  apps/desktop: {}
+
   apps/desktop/frontend:
     dependencies:
       '@headlessui/react':

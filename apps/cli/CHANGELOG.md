@@ -1,5 +1,16 @@
 # mundus-cli
 
+## 0.28.0
+
+### Patch Changes
+
+- 230a079: Release Change Log
+
+  ## Changes
+
+  ### Release Notes
+  - Each of the projects changes to their CHANGELOG.md are now collected and presented in the description of the notes in the SCM.
+
 ## 0.26.6
 
 ### Patch Changes
