@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ExternalLink, RefreshCw, Download } from 'lucide-react';
 import { SiGitlab } from '@icons-pack/react-simple-icons';
 import { BrowserOpenURL, EventsOn, EventsOff } from '../../wailsjs/runtime/runtime';
+import { GetVersion, QueueAppUpdateCheck, ApplyAppUpdate } from '../../wailsjs/go/main/App';
 import { toast } from 'react-hot-toast';
 import { UpdateInfo } from '../components/UpdateBanner';
 import { ChangelogModal } from '../components/ChangelogModal';
@@ -14,12 +15,9 @@ export function AboutView() {
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
 
   useEffect(() => {
-    const getVer = (window as any).go?.main?.App?.GetVersion;
-    if (getVer) {
-      getVer().then((v: string) => setVersion(v)).catch(() => setVersion('unknown'));
-    } else {
-      setVersion('unknown');
-    }
+    GetVersion()
+      .then((v: string) => setVersion(v))
+      .catch(() => setVersion('unknown'));
 
     EventsOn('app-update-found', (info: any) => {
       setUpdateInfo(info);
@@ -48,13 +46,7 @@ export function AboutView() {
     setIsCheckingUpdate(true);
     toast('Checking for application updates...', { icon: '🔍', id: 'app-update' });
     try {
-      const queueFunc = (window as any).go?.main?.App?.QueueAppUpdateCheck;
-      if (queueFunc) {
-        await queueFunc();
-      } else {
-        toast.error('Update check not supported on this platform.', { id: 'app-update' });
-        setIsCheckingUpdate(false);
-      }
+      await QueueAppUpdateCheck();
     } catch (e: any) {
       toast.error('Failed to queue update check: ' + e, { id: 'app-update' });
       setIsCheckingUpdate(false);
@@ -66,10 +58,7 @@ export function AboutView() {
     setIsUpdating(true);
     toast('Applying update. Mundus will restart shortly...', { icon: '⚙️', duration: 5000 });
     try {
-      const applyFunc = (window as any).go?.main?.App?.ApplyAppUpdate;
-      if (applyFunc) {
-        await applyFunc(updateInfo);
-      }
+      await ApplyAppUpdate(updateInfo as any);
     } catch (e: any) {
       toast.error('Failed to apply update: ' + e);
       setIsUpdating(false);

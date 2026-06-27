@@ -251,20 +251,31 @@ func (a *App) GetBackups() ([]backup.BackupMeta, error) {
 	return a.backupm.ListBackups()
 }
 
-// CreateBackup creates a new backup of the SavedVariables directory.
-func (a *App) CreateBackup(name string) error {
-	logger.Infof("Creating backup with name: %s", name)
-	return a.backupm.CreateBackup(name)
+// QueueCreateBackup adds a backup task to the background queue.
+func (a *App) QueueCreateBackup(name string) {
+	logger.Infof("Queueing backup with name: %s", name)
+	a.queuem.Add(queue.TypeCreateBackup, "Creating Backup: "+name, func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Creating backup...")
+		return a.backupm.CreateBackup(name)
+	})
 }
 
-// RestoreBackup restores a backup, overwriting current SavedVariables.
-func (a *App) RestoreBackup(filename string) error {
-	return a.backupm.RestoreBackup(filename)
+// QueueRestoreBackup adds a restore backup task to the background queue.
+func (a *App) QueueRestoreBackup(filename string) {
+	logger.Infof("Queueing restore for backup: %s", filename)
+	a.queuem.Add(queue.TypeRestoreBackup, "Restoring Backup: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Restoring backup...")
+		return a.backupm.RestoreBackup(filename)
+	})
 }
 
-// DeleteBackup removes a backup file.
-func (a *App) DeleteBackup(filename string) error {
-	return a.backupm.DeleteBackup(filename)
+// QueueDeleteBackup adds a delete backup task to the background queue.
+func (a *App) QueueDeleteBackup(filename string) {
+	logger.Infof("Queueing deletion for backup: %s", filename)
+	a.queuem.Add(queue.TypeDeleteBackup, "Deleting Backup: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Deleting backup...")
+		return a.backupm.DeleteBackup(filename)
+	})
 }
 
 // AuthenticateGDrive begins the OAuth flow for Google Drive.
@@ -294,19 +305,31 @@ func (a *App) ListProfiles() ([]profile.Profile, error) {
 	return a.profilem.ListProfiles()
 }
 
-// SaveProfile creates a new profile from the current AddOnSettings.txt
-func (a *App) SaveProfile(name string) error {
-	return a.profilem.SaveProfile(name)
+// QueueSaveProfile adds a save profile task to the background queue.
+func (a *App) QueueSaveProfile(name string) {
+	logger.Infof("Queueing save profile with name: %s", name)
+	a.queuem.Add(queue.TypeSaveProfile, "Saving Profile: "+name, func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Saving profile...")
+		return a.profilem.SaveProfile(name)
+	})
 }
 
-// ApplyProfile overwrites AddOnSettings.txt with a saved profile.
-func (a *App) ApplyProfile(id string) error {
-	return a.profilem.ApplyProfile(id)
+// QueueApplyProfile adds an apply profile task to the background queue.
+func (a *App) QueueApplyProfile(id string) {
+	logger.Infof("Queueing apply profile with ID: %s", id)
+	a.queuem.Add(queue.TypeApplyProfile, "Applying Profile", func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Applying profile...")
+		return a.profilem.ApplyProfile(id)
+	})
 }
 
-// DeleteProfile removes a saved profile.
-func (a *App) DeleteProfile(id string) error {
-	return a.profilem.DeleteProfile(id)
+// QueueDeleteProfile adds a delete profile task to the background queue.
+func (a *App) QueueDeleteProfile(id string) {
+	logger.Infof("Queueing delete profile with ID: %s", id)
+	a.queuem.Add(queue.TypeDeleteProfile, "Deleting Profile", func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Deleting profile...")
+		return a.profilem.DeleteProfile(id)
+	})
 }
 
 // SearchAddons searches for addons by query string.
@@ -322,13 +345,6 @@ func (a *App) GetChangeLog(id string) (string, error) {
 // ListInstalledAddons returns all locally installed addons.
 func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
 	return a.addonm.ListInstalled()
-}
-
-// InstallAddon downloads and installs an addon by ID.
-func (a *App) InstallAddon(id string) error {
-	logger.Infof("Installing addon with ID: %s", id)
-	_, err := a.addonm.Install(id)
-	return err
 }
 
 // GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
@@ -357,15 +373,6 @@ func extractIDFromURL(url string) string {
 		return match[1]
 	}
 	return ""
-}
-
-// InstallFromURL downloads and installs an addon by ESOUI URL or ID.
-func (a *App) InstallFromURL(url string) error {
-	id := extractIDFromURL(url)
-	if id == "" {
-		return fmt.Errorf("invalid ESOUI URL or ID")
-	}
-	return a.InstallAddon(id)
 }
 
 // LinkUnmanagedAddon links an unmanaged addon to an ESOUI ID.
@@ -459,7 +466,7 @@ func (a *App) ImportMinionConfig() error {
 					}
 				} else {
 					// Fallback to downloading/installing if directory info is missing
-					err = a.InstallAddon(uid)
+					_, err = a.addonm.Install(uid)
 				}
 
 				mu.Lock()
@@ -507,22 +514,7 @@ func (a *App) SearchDependency(depName string) (*manager.DependencyResolution, e
 	return a.addonm.SearchDependency(depName)
 }
 
-// AutoLinkUnmanaged runs a synchronous auto-link. (Deprecated: use QueueAutoLink)
-func (a *App) AutoLinkUnmanaged() (int, error) {
-	logger.Info("Starting auto-link for unmanaged addons")
-	cfg, _ := a.storer.GetConfig()
-	concurrency := cfg.QueueConcurrentAutoLinks
-	if concurrency <= 0 {
-		concurrency = 3
-	}
-	delay := cfg.QueueUpdateCheckDelayMs
-	if delay <= 0 {
-		delay = 1000
-	}
-	return a.addonm.AutoLinkUnmanaged(a.ctx, concurrency, delay, func(progress string) {
-		runtime.EventsEmit(a.ctx, "unmanaged_scan_progress", progress)
-	})
-}
+
 
 // ExportAddons exports the current list of installed addons to a user-selected file.
 // Returns the path the file was saved to, or empty string if cancelled.
@@ -628,9 +620,8 @@ func (a *App) ExportWizardTasks(tasks []manager.UnmanagedMatchTask, format strin
 	return savePath, nil
 }
 
-// ImportAddons prompts the user to select an export file and automatically installs the addons.
-// Returns the number of addons successfully queued for installation.
-func (a *App) ImportAddons() (int, error) {
+// QueueImportAddons prompts the user to select an export file and runs the import process in the background queue.
+func (a *App) QueueImportAddons() error {
 	opts := runtime.OpenDialogOptions{
 		Title: "Import Addons",
 		Filters: []runtime.FileFilter{
@@ -643,57 +634,67 @@ func (a *App) ImportAddons() (int, error) {
 
 	filePath, err := runtime.OpenFileDialog(a.ctx, opts)
 	if err != nil {
-		return 0, fmt.Errorf("failed to open file dialog: %w", err)
+		return fmt.Errorf("failed to open file dialog: %w", err)
 	}
 
 	if filePath == "" {
-		return 0, nil // User cancelled
+		return nil // User cancelled
 	}
 
-	importaddonPkg, err := importaddon.GetImporter(filePath)
-	if err != nil {
-		return 0, err
-	}
-
-	data, err := os.ReadFile(filePath)
-	if err != nil {
-		return 0, fmt.Errorf("failed to read import file: %w", err)
-	}
-
-	addons, err := importaddonPkg.Import(data)
-	if err != nil {
-		return 0, fmt.Errorf("failed to parse import file: %w", err)
-	}
-
-	queuedCount := 0
-	for i, addon := range addons {
-		runtime.EventsEmit(a.ctx, "unmanaged_scan_progress", fmt.Sprintf("[%d/%d] Importing %s...", i+1, len(addons), addon.Metadata.Name))
-
-		if addon.Metadata.ID != "" {
-			a.QueueDownload(addon.Metadata.ID)
-			queuedCount++
-			continue
+	logger.Infof("Queueing import from file: %s", filePath)
+	a.queuem.Add(queue.TypeImportAddons, "Importing Addons", func(ctx context.Context, setName func(string), progress func(string)) error {
+		importaddonPkg, err := importaddon.GetImporter(filePath)
+		if err != nil {
+			return err
 		}
 
-		// Fallback to fuzzy search if no ID is present
-		if addon.Metadata.Name == "" {
-			continue
+		data, err := os.ReadFile(filePath)
+		if err != nil {
+			return fmt.Errorf("failed to read import file: %w", err)
 		}
 
-		res, err := a.SearchDependency(addon.Metadata.Name)
-		if err != nil || res == nil || len(res.Results) == 0 {
-			continue
+		addons, err := importaddonPkg.Import(data)
+		if err != nil {
+			return fmt.Errorf("failed to parse import file: %w", err)
 		}
 
-		// Only auto-install if there's exactly 1 match (or if a best match is strongly identified? Let's stick to exactly 1 match as per DependencyResolver logic)
-		if len(res.Results) == 1 {
-			a.QueueDownload(res.Results[0].UIID)
-			queuedCount++
-		}
-	}
+		queuedCount := 0
+		for i, addon := range addons {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("cancelled")
+			default:
+			}
 
-	runtime.EventsEmit(a.ctx, "unmanaged_scan_complete", queuedCount)
-	return queuedCount, nil
+			progress(fmt.Sprintf("[%d/%d] Importing %s...", i+1, len(addons), addon.Metadata.Name))
+
+			if addon.Metadata.ID != "" {
+				a.QueueDownload(addon.Metadata.ID)
+				queuedCount++
+				continue
+			}
+
+			// Fallback to fuzzy search if no ID is present
+			if addon.Metadata.Name == "" {
+				continue
+			}
+
+			res, err := a.SearchDependency(addon.Metadata.Name)
+			if err != nil || res == nil || len(res.Results) == 0 {
+				continue
+			}
+
+			if len(res.Results) == 1 {
+				a.QueueDownload(res.Results[0].UIID)
+				queuedCount++
+			}
+		}
+
+		runtime.EventsEmit(a.ctx, "unmanaged_scan_complete", queuedCount)
+		return nil
+	})
+
+	return nil
 }
 
 // ResolveConflict manually links an addon after user selected the correct match.
@@ -734,25 +735,36 @@ func (a *App) QueueUpdateMetadata() {
 
 
 
-// RemoveAddon uninstalls an addon by ID.
-func (a *App) RemoveAddon(id string, removeSavedVars bool) error {
-	logger.Infof("Removing addon with ID: %s (removeSavedVars: %v)", id, removeSavedVars)
-	return a.addonm.Remove(id, removeSavedVars)
+// QueueRemove adds a task to remove one or more addons by ID.
+func (a *App) QueueRemove(ids []string, removeSavedVars bool) {
+	logger.Infof("Queueing removal for %d addons", len(ids))
+	a.queuem.Add(queue.TypeRemove, fmt.Sprintf("Removing %d Addons", len(ids)), func(ctx context.Context, setName func(string), progress func(string)) error {
+		for i, id := range ids {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("cancelled")
+			default:
+			}
+			if addons, err := a.ListInstalledAddons(); err == nil {
+				for _, addon := range addons {
+					if addon.Metadata.ID == id {
+						setName(fmt.Sprintf("[%d/%d] Removing: %s", i+1, len(ids), addon.Metadata.Name))
+						break
+					}
+				}
+			}
+			progress(fmt.Sprintf("Removing addon ID: %s...", id))
+			if err := a.addonm.Remove(id, removeSavedVars); err != nil {
+				logger.Errorf("Failed to remove addon %s: %v", id, err)
+			}
+		}
+		return nil
+	})
 }
 
 // SetAddonEnabled enables or disables an addon.
 func (a *App) SetAddonEnabled(folderName string, enabled bool) error {
 	return a.addonm.SetAddonEnabled(folderName, enabled)
-}
-
-// RemoveAddons uninstalls multiple addons by ID or FolderName.
-func (a *App) RemoveAddons(ids []string, removeSavedVars bool) error {
-	for _, id := range ids {
-		if err := a.addonm.Remove(id, removeSavedVars); err != nil {
-			return fmt.Errorf("failed to remove %s: %w", id, err)
-		}
-	}
-	return nil
 }
 
 // GetDependencyGraph returns the dependency tree and orphaned libraries.
@@ -765,14 +777,22 @@ func (a *App) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
 	return a.addonm.AnalyzeLoadImpact()
 }
 
-// ReinstallAddon uninstalls then reinstalls an addon by ID.
-func (a *App) ReinstallAddon(id string, removeSavedVars bool) error {
-	err := a.addonm.Remove(id, removeSavedVars)
-	if err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("failed to remove existing addon: %w", err)
-	}
-	_, err = a.addonm.Install(id)
-	return err
+// QueueReinstall adds a reinstall task to the background queue.
+func (a *App) QueueReinstall(id string, removeSavedVars bool) {
+	logger.Infof("Queueing reinstall for addon: %s", id)
+	a.queuem.Add(queue.TypeReinstall, fmt.Sprintf("Reinstalling Addon: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Removing old version...")
+		err := a.addonm.Remove(id, removeSavedVars)
+		if err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("failed to remove existing addon: %w", err)
+		}
+		progress("Installing new version...")
+		meta, err := a.addonm.Install(id)
+		if meta != nil && meta.Name != "" {
+			setName("Reinstalling: " + meta.Name)
+		}
+		return err
+	})
 }
 
 // OpenLocalFolder opens the addon's installation directory in the OS file explorer.

@@ -3,6 +3,7 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { useAddonStore } from '../../stores/addonStore';
 import { RefreshCw, Key } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { ImportMinionConfig } from '../../../wailsjs/go/main/App';
 
 export function GeneralSettings() {
   const { config, updateConfig } = useSettingsStore();
@@ -68,10 +69,8 @@ export function GeneralSettings() {
               <button 
                 onClick={async () => {
                   try {
-                    if ((window as any).go?.main?.App?.ImportMinionConfig) {
-                      await (window as any).go.main.App.ImportMinionConfig();
-                      toast.success('Minion import queued! Check the task queue for progress.');
-                    }
+                    await ImportMinionConfig();
+                    toast.success('Minion import queued! Check the task queue for progress.');
                   } catch (e: any) {
                     toast.error('Error: ' + e);
                   }

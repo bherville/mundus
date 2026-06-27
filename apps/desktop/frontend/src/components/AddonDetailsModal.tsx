@@ -3,6 +3,7 @@ import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, 
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { useAddonStore } from '../stores/addonStore';
 import { domain } from '../../wailsjs/go/models';
+import { GetChangeLog } from '../../wailsjs/go/main/App';
 import { StatusBadge } from './StatusBadge';
 import { DependencyResolver } from './DependencyResolver';
 import { parseChangelogVersions, ChangelogEntry } from '../utils/changelogParser';
@@ -111,7 +112,7 @@ export function AddonDetailsModal() {
     setChangeLog(null);
 
     // Call the Wails-bound GetChangeLog method
-    (window as any).go.main.App.GetChangeLog(addonId)
+    GetChangeLog(addonId)
       .then((log: string) => {
         setChangeLog(log || '');
         if (log) {

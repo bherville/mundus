@@ -12,23 +12,13 @@ export function AnalyzeLoadImpact():Promise<Record<string, domain.LoadMetrics>>;
 
 export function ApplyAppUpdate(arg1:main.UpdateInfo):Promise<void>;
 
-export function ApplyProfile(arg1:string):Promise<void>;
-
 export function AuthenticateGDrive():Promise<void>;
 
 export function AutoDetectContexts(arg1:Array<string>):Promise<Record<string, string>>;
 
-export function AutoLinkUnmanaged():Promise<number>;
-
 export function CancelTask(arg1:string):Promise<void>;
 
 export function CheckForAppUpdates():Promise<main.UpdateInfo>;
-
-export function CreateBackup(arg1:string):Promise<void>;
-
-export function DeleteBackup(arg1:string):Promise<void>;
-
-export function DeleteProfile(arg1:string):Promise<void>;
 
 export function ExportAddons(arg1:string):Promise<string>;
 
@@ -52,13 +42,7 @@ export function GetVersion():Promise<string>;
 
 export function IgnoreUpdate(arg1:string,arg2:boolean):Promise<void>;
 
-export function ImportAddons():Promise<number>;
-
 export function ImportMinionConfig():Promise<void>;
-
-export function InstallAddon(arg1:string):Promise<void>;
-
-export function InstallFromURL(arg1:string):Promise<void>;
 
 export function LinkUnmanagedAddon(arg1:string,arg2:string):Promise<void>;
 
@@ -76,29 +60,37 @@ export function QueueAnalyzeUnmanaged():Promise<void>;
 
 export function QueueAppUpdateCheck():Promise<void>;
 
+export function QueueApplyProfile(arg1:string):Promise<void>;
+
 export function QueueAutoLink():Promise<void>;
+
+export function QueueCreateBackup(arg1:string):Promise<void>;
+
+export function QueueDeleteBackup(arg1:string):Promise<void>;
+
+export function QueueDeleteProfile(arg1:string):Promise<void>;
 
 export function QueueDownload(arg1:string):Promise<void>;
 
+export function QueueImportAddons():Promise<void>;
+
+export function QueueReinstall(arg1:string,arg2:boolean):Promise<void>;
+
+export function QueueRemove(arg1:Array<string>,arg2:boolean):Promise<void>;
+
 export function QueueResolveDependencies(arg1:Array<string>):Promise<void>;
+
+export function QueueRestoreBackup(arg1:string):Promise<void>;
+
+export function QueueSaveProfile(arg1:string):Promise<void>;
 
 export function QueueUpdateCheck(arg1:boolean):Promise<void>;
 
 export function QueueUpdateMetadata():Promise<void>;
 
-export function ReinstallAddon(arg1:string,arg2:boolean):Promise<void>;
-
 export function RelinkAllAddons():Promise<void>;
 
-export function RemoveAddon(arg1:string,arg2:boolean):Promise<void>;
-
-export function RemoveAddons(arg1:Array<string>,arg2:boolean):Promise<void>;
-
 export function ResolveConflict(arg1:string,arg2:string):Promise<void>;
-
-export function RestoreBackup(arg1:string):Promise<void>;
-
-export function SaveProfile(arg1:string):Promise<void>;
 
 export function SaveSettings(arg1:store.Config):Promise<void>;
 

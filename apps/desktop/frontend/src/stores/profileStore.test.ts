@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useProfileStore } from './profileStore';
-import { ListProfiles, SaveProfile, ApplyProfile, DeleteProfile } from '../../wailsjs/go/main/App';
+import { ListProfiles, QueueSaveProfile, QueueApplyProfile, QueueDeleteProfile } from '../../wailsjs/go/main/App';
 import { profile } from '../../wailsjs/go/models';
 
 vi.mock('../../wailsjs/go/main/App', () => ({
   ListProfiles: vi.fn(),
-  SaveProfile: vi.fn(),
-  ApplyProfile: vi.fn(),
-  DeleteProfile: vi.fn(),
+  QueueSaveProfile: vi.fn(),
+  QueueApplyProfile: vi.fn(),
+  QueueDeleteProfile: vi.fn(),
 }));
 
 describe('profileStore', () => {
@@ -41,16 +41,30 @@ describe('profileStore', () => {
     expect(newState.error).toBe('Fetch failed');
   });
 
-  it('saveProfile calls save and re-fetches', async () => {
-    vi.mocked(SaveProfile).mockResolvedValueOnce(undefined);
-    const mockNewProfile = [new profile.Profile({ id: '2', name: 'New Profile', created_at: new Date().toISOString() })];
-    vi.mocked(ListProfiles).mockResolvedValueOnce(mockNewProfile);
+  it('saveProfile calls QueueSaveProfile', async () => {
+    vi.mocked(QueueSaveProfile).mockResolvedValueOnce(undefined);
 
     const store = useProfileStore.getState();
     await store.saveProfile('New Profile');
 
-    expect(SaveProfile).toHaveBeenCalledWith('New Profile');
-    const newState = useProfileStore.getState();
-    expect(newState.profiles).toEqual(mockNewProfile);
+    expect(QueueSaveProfile).toHaveBeenCalledWith('New Profile');
+  });
+
+  it('applyProfile calls QueueApplyProfile', async () => {
+    vi.mocked(QueueApplyProfile).mockResolvedValueOnce(undefined);
+
+    const store = useProfileStore.getState();
+    await store.applyProfile('1');
+
+    expect(QueueApplyProfile).toHaveBeenCalledWith('1');
+  });
+
+  it('deleteProfile calls QueueDeleteProfile', async () => {
+    vi.mocked(QueueDeleteProfile).mockResolvedValueOnce(undefined);
+
+    const store = useProfileStore.getState();
+    await store.deleteProfile('1');
+
+    expect(QueueDeleteProfile).toHaveBeenCalledWith('1');
   });
 });

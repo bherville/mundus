@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Toaster, toast } from 'react-hot-toast';
-import { LogError } from '../wailsjs/runtime/runtime';
+import { LogError, EventsOn, EventsOff } from '../wailsjs/runtime/runtime';
+import { SetWindowTheme, QueueAppUpdateCheck, ApplyAppUpdate } from '../wailsjs/go/main/App';
 import { Layout } from './components/Layout';
 import { InstalledView } from './views/InstalledView';
 import { DownloadsView } from './views/DownloadsView';
@@ -13,6 +14,8 @@ import { AboutView } from './views/AboutView';
 import { useSettingsStore } from './stores/settingsStore';
 import { useAddonStore } from './stores/addonStore';
 import { useQueueStore } from './stores/queueStore';
+import { useBackupStore } from './stores/backupStore';
+import { useProfileStore } from './stores/profileStore';
 import { AddonDetailsModal } from './components/AddonDetailsModal';
 import { PerformanceView } from './views/PerformanceView';
 import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
@@ -38,22 +41,26 @@ export default function App() {
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
   const { updates, checkUpdates, initAddonListener } = useAddonStore();
   const { initQueueListener } = useQueueStore();
+  const { initBackupListener } = useBackupStore();
+  const { initProfileListener } = useProfileStore();
   const hasCheckedUpdates = useRef(false);
 
   useEffect(() => {
     fetchConfig();
     initQueueListener();
     initAddonListener();
+    initBackupListener();
+    initProfileListener();
 
     // Listen for app updates found by the queue manager
-    (window as any).runtime?.EventsOn?.('app-update-found', (info: any) => {
+    EventsOn('app-update-found', (info: any) => {
       const state = useSettingsStore.getState();
       if (state.config?.ignored_app_version !== info.version) {
         setAppUpdateInfo(info);
       }
     });
 
-    (window as any).runtime?.EventsOn?.('app-update-progress', (message: string) => {
+    EventsOn('app-update-progress', (message: string) => {
       setUpdateProgressMessage(message);
     });
 
@@ -69,8 +76,8 @@ export default function App() {
 
     return () => {
       window.removeEventListener('hashchange', handleHashChange);
-      (window as any).runtime?.EventsOff?.('app-update-found');
-      (window as any).runtime?.EventsOff?.('app-update-progress');
+      EventsOff('app-update-found');
+      EventsOff('app-update-progress');
     };
   }, [fetchConfig, initQueueListener, initAddonListener]);
 
@@ -80,9 +87,7 @@ export default function App() {
     const applyTheme = (theme: string) => {
       applyThemeToDOM(theme);
       
-      if ((window as any).go?.main?.App?.SetWindowTheme) {
-        (window as any).go.main.App.SetWindowTheme(getThemeBase(theme));
-      }
+      SetWindowTheme(getThemeBase(theme));
     };
 
     applyTheme(config.theme);
@@ -100,9 +105,7 @@ export default function App() {
     checkUpdates();
 
     // Also queue check for app updates
-    if ((window as any).go?.main?.App?.QueueAppUpdateCheck) {
-      (window as any).go.main.App.QueueAppUpdateCheck().catch((err: any) => LogError(`Failed to queue app update check: ${err}`));
-    }
+    QueueAppUpdateCheck().catch((err: any) => LogError(`Failed to queue app update check: ${err}`));
   };
 
   // Run update check once on startup if enabled
@@ -153,13 +156,11 @@ export default function App() {
           isUpdating={isUpdatingApp}
           onUpdate={() => {
             setIsUpdatingApp(true);
-            if ((window as any).go?.main?.App?.ApplyAppUpdate) {
-              (window as any).go.main.App.ApplyAppUpdate(appUpdateInfo)
-                .catch((err: any) => {
-                  toast.error(`Failed to apply update: ${err}`);
-                  setIsUpdatingApp(false);
-                });
-            }
+            ApplyAppUpdate(appUpdateInfo as any)
+              .catch((err: any) => {
+                toast.error(`Failed to apply update: ${err}`);
+                setIsUpdatingApp(false);
+              });
           }}
           onDismiss={() => setAppUpdateDismissed(true)}
           onSkip={() => {
