@@ -1,8 +1,9 @@
 ---
 "desktop-frontend": patch
-"mundus-core": patch
-"mundus-cli": patch
-"mundus-tools": patch
+"desktop-backend": patch
+"core": patch
+"cli": patch
+"tools": patch
 "mundus": patch
 ---
 

@@ -1,5 +1,5 @@
 ---
-"mundus": minor
+"desktop-backend": minor
 ---
 
 Support AMOLED Theme Titlebar Styling
