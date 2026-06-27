@@ -99,12 +99,18 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     const store = useAddonStore.getState();
 
     // 1. Check if it's already installed
-    const installedAddon = store.installed.find(
-      a => a.installed_path === depName || a.metadata.id === depName || a.metadata.name === depName
-    );
+    const installedAddon = store.installed.find(a => {
+      const folder = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+      return (
+        folder.toLowerCase() === depName.toLowerCase() ||
+        a.manifest_name?.toLowerCase() === depName.toLowerCase() ||
+        a.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
+        a.metadata?.id?.toLowerCase() === depName.toLowerCase()
+      );
+    });
 
-    if (installedAddon && installedAddon.metadata) {
-      store.setActiveAddonDetails(installedAddon.metadata);
+    if (installedAddon) {
+      store.setActiveAddonDetails(installedAddon);
       return;
     }
 

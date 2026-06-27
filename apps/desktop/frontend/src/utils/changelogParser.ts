@@ -50,10 +50,11 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
   // Regex to match typical version strings with optional BBCode tags and optional following text
   // Matches: [B]v1.0.0[/B], 1.2.3 - Fixed bug, Version 2.0: Added feature, [b]2.0.0[/b]
   // Capture group 1 is the actual version string/number, Capture group 2 is the optional description on the same line
-  const versionRegex = /^(?:\[.*?\]\s*)*(?:v|version\s+)?(\d+\.\d+(?:\.\d+)*[a-zA-Z0-9-]*)(?:\s*\[\/.*?\])*\s*(?:[-–:]\s*(.*))?$/i;
+  const versionRegex = /^[-–•*]?\s*(?:\[.*?\]\s*)*(?:[-–•*]\s*)?(?:v(?:ersion)?\s*|update\s+|release\s+)?(\d+\.\d+(?:\.\d+)*(?:\s*[+&]\s*\d+\.\d+(?:\.\d+)*)*(?:-[a-zA-Z0-9]+|[a-zA-Z0-9])*)(?:[-–]+)?\s*(?:\s*\(\d+\))?(?:\s*\[\/.*?\])*\s*(?:(?:[-–:]\s*|\s+)(.*))?$/i;
   
   // Regex to match dates often used as version headers (e.g. 2021-07-24 - Fixed bug)
-  const dateRegex = /^(?:\[.*?\]\s*)*(\d{4}-\d{2}-\d{2})(?:\s*\[\/.*?\])*\s*(?:[-–:]\s*(.*))?$/i;
+  const dateRegex = /^[-–•*]?\s*(?:\[.*?\]\s*)*(?:[-–•*]\s*)?(\d{4}-\d{2}-\d{2})[-–]?\s*(?:\s*\[\/.*?\])*\s*(?:(?:[-–:]\s*|\s+)(.*))?$/i;
+
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
