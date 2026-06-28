@@ -1,5 +1,28 @@
 # desktop-frontend
 
+## 0.28.1
+
+### Patch Changes
+
+- 0551f90: API Contract & Queuing enhancements
+
+  ## Changes
+
+  ### Core Library (Queue)
+  - Added task types for Remove, Reinstall, ImportAddons, Backup, and Profile operations.
+
+  ### Desktop Backend
+  - Replaced synchronous methods (InstallAddon, InstallFromURL, RemoveAddon, RemoveAddons, ReinstallAddon, CreateBackup, RestoreBackup, DeleteBackup, SaveProfile, ApplyProfile, DeleteProfile) with queued asynchronous alternatives.
+  - Removed deprecated AutoLinkUnmanaged method.
+  - Updated minion import process to use addon manager directly instead of synchronous app method.
+
+  ### Desktop Frontend
+  - Updated `addonStore`, `backupStore`, and `profileStore` to route mutating operations through the background queue.
+  - Added queue-task-finished listener to `backupStore` and `profileStore` to automatically refresh list views upon operation completion.
+  - Preserved card-level loading spinners and page loading states by setting and clearing `isInstalling` and `isOperating` / `loading` states dynamically relative to queue lifecycles.
+  - Refactored 17 untyped `(window as any).go` and `(window as any).runtime` calls across `addonStore`, `App.tsx`, `AboutView.tsx`, `GeneralSettings.tsx`, and `AddonDetailsModal.tsx` to use typed Wails-generated TS bindings, securing type safety for IPC calls.
+  - Removed redundant `isLoading: true` blocking page loaders on frontend actions (`updateAll`, `ignoreUpdate`, `setAddonEnabled`) to match the non-blocking background queue behavior.
+
 ## 0.28.0
 
 ### Minor Changes
