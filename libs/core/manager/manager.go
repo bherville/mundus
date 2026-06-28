@@ -452,13 +452,33 @@ func (m *AddonManager) GetAddonDependencies(id string) ([]string, error) {
 		return nil, fmt.Errorf("failed to read zip archive: %w", err)
 	}
 
-	// Find top-level directories in the zip to know what is bundled
-	topLevelDirs := make(map[string]struct{})
+	// Find all bundled addon directories in the zip based on where manifest files are located.
+	// This also normalizes backslashes to support Windows-created ZIPs.
+	bundledDirs := make(map[string]struct{})
 	for _, file := range zr.File {
-		parts := strings.Split(file.Name, "/")
-		if len(parts) > 0 && parts[0] != "" {
-			topLevelDirs[strings.ToLower(parts[0])] = struct{}{}
-			topLevelDirs[strings.ToLower(domain.NormalizeDependencyName(parts[0]))] = struct{}{}
+		normalizedName := strings.ReplaceAll(file.Name, "\\", "/")
+		nameLower := strings.ToLower(normalizedName)
+		if file.FileInfo().IsDir() {
+			continue
+		}
+		if !strings.HasSuffix(nameLower, ".txt") && !strings.HasSuffix(nameLower, ".addon") {
+			continue
+		}
+
+		dir := filepath.Dir(normalizedName)
+		if dir == "." || dir == "/" {
+			base := filepath.Base(normalizedName)
+			ext := filepath.Ext(base)
+			addonName := strings.TrimSuffix(base, ext)
+			bundledDirs[strings.ToLower(addonName)] = struct{}{}
+			bundledDirs[strings.ToLower(domain.NormalizeDependencyName(addonName))] = struct{}{}
+			continue
+		}
+
+		folderName := filepath.Base(dir)
+		if folderName != "" && folderName != "." && folderName != "/" {
+			bundledDirs[strings.ToLower(folderName)] = struct{}{}
+			bundledDirs[strings.ToLower(domain.NormalizeDependencyName(folderName))] = struct{}{}
 		}
 	}
 
@@ -467,7 +487,8 @@ func (m *AddonManager) GetAddonDependencies(id string) ([]string, error) {
 
 	// Read all manifest files (.txt or .addon)
 	for _, file := range zr.File {
-		nameLower := strings.ToLower(file.Name)
+		normalizedName := strings.ReplaceAll(file.Name, "\\", "/")
+		nameLower := strings.ToLower(normalizedName)
 		if file.FileInfo().IsDir() {
 			continue
 		}
@@ -491,9 +512,9 @@ func (m *AddonManager) GetAddonDependencies(id string) ([]string, error) {
 				depLower := strings.ToLower(dep)
 				depNorm := strings.ToLower(domain.NormalizeDependencyName(dep))
 
-				// Check if this dependency is bundled in the same zip (i.e. matches one of the top level directories)
-				_, isBundledRaw := topLevelDirs[depLower]
-				_, isBundledNorm := topLevelDirs[depNorm]
+				// Check if this dependency is bundled in the same zip
+				_, isBundledRaw := bundledDirs[depLower]
+				_, isBundledNorm := bundledDirs[depNorm]
 				if isBundledRaw || isBundledNorm {
 					continue
 				}

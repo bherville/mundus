@@ -44,6 +44,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
   const [removeVars, setRemoveVars] = useState(false);
   const [showDependsOn, setShowDependsOn] = useState(false);
   const [showRequiredBy, setShowRequiredBy] = useState(false);
+  const [isToggling, setIsToggling] = useState(false);
 
   if (compact) {
     return (
@@ -83,8 +84,14 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     cardStyle += " opacity-60 hover:opacity-80";
   }
 
+  if (isToggling) {
+    cardStyle += " opacity-40 pointer-events-none";
+  }
+
   const handleToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isToggling) return;
+    setIsToggling(true);
     const store = useAddonStore.getState();
     const newStatus = !isEnabled;
     try {
@@ -92,6 +99,8 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
       toast.success(`${newStatus ? 'Enabled' : 'Disabled'} ${addon.name}. Type /reloadui in-game to apply.`);
     } catch (err: any) {
       toast.error(`Failed to toggle addon: ${err.message || err}`);
+    } finally {
+      setIsToggling(false);
     }
   };
 
@@ -154,10 +163,17 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
               {status !== 'available' && (
                 <button
                   onClick={handleToggle}
+                  disabled={isToggling}
                   title={isEnabled ? "Disable Addon" : "Enable Addon"}
-                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isToggling ? 'opacity-50 cursor-not-allowed' : ''} ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
                 >
-                  <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                  {isToggling ? (
+                    <span className="flex items-center justify-center w-full h-full">
+                      <Loader2 className="w-3 h-3 animate-spin text-white" />
+                    </span>
+                  ) : (
+                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                  )}
                 </button>
               )}
               <StatusBadge status={status} />

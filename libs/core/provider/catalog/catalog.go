@@ -73,10 +73,24 @@ func (c *CatalogCache) Search(query string) ([]domain.AddonMetadata, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
+	tokens := strings.Fields(strings.ToLower(query))
+	if len(tokens) == 0 {
+		return []domain.AddonMetadata{}, nil
+	}
+
 	var results []domain.AddonMetadata
-	lowerQuery := strings.ToLower(query)
 	for _, addon := range c.catalog {
-		if strings.Contains(strings.ToLower(addon.Name), lowerQuery) {
+		nameLower := strings.ToLower(addon.Name)
+		authorLower := strings.ToLower(addon.Author)
+		
+		match := true
+		for _, token := range tokens {
+			if !strings.Contains(nameLower, token) && !strings.Contains(authorLower, token) {
+				match = false
+				break
+			}
+		}
+		if match {
 			results = append(results, addon)
 		}
 	}
