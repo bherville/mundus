@@ -6,6 +6,7 @@ import { UnmanagedResolver } from './UnmanagedResolver';
 import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { useAddonStore } from '../stores/addonStore';
+import { GetAddonDetails } from '../../wailsjs/go/main/App';
 import { toast } from 'react-hot-toast';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
 
@@ -45,6 +46,21 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
   const [showDependsOn, setShowDependsOn] = useState(false);
   const [showRequiredBy, setShowRequiredBy] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
+  const [fetchedDesc, setFetchedDesc] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!addon.description && addon.id) {
+       GetAddonDetails(addon.id)
+         .then(details => {
+           if (details && details.description) {
+             setFetchedDesc(details.description);
+           }
+         })
+         .catch(() => {});
+    }
+  }, [addon.id, addon.description]);
+
+  const displayDesc = addon.description || fetchedDesc || '';
 
   if (compact) {
     return (
@@ -196,8 +212,8 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             )}
           </div>
 
-          <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={cleanDescription(addon.description)}>
-            {cleanDescription(addon.description) || 'No description available.'}
+          <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={cleanDescription(displayDesc)}>
+            {cleanDescription(displayDesc) || 'No description available.'}
           </p>
 
           {/* Dependency Visualization */}
@@ -347,7 +363,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 folderName={folderName}
                 author={addon.author}
                 version={addon.version}
-                description={cleanDescription(addon.description)}
+                description={cleanDescription(displayDesc)}
                 onLink={(url: string) => {
                   if (onLink) onLink(url);
                 }}
