@@ -16,6 +16,8 @@ export function AuthenticateGDrive():Promise<void>;
 
 export function AutoDetectContexts(arg1:Array<string>):Promise<Record<string, string>>;
 
+export function BrowseAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
+
 export function CancelTask(arg1:string):Promise<void>;
 
 export function CheckForAppUpdates():Promise<main.UpdateInfo>;

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Package, DownloadCloud, Settings, Database, Layers, Activity, ChevronDown, Info } from 'lucide-react';
+import { Package, Compass, Settings, Database, Layers, Activity, ChevronDown, Info } from 'lucide-react';
 import { useSettingsStore } from '../stores/settingsStore';
 import { useQueueStore, QueueTask } from '../stores/queueStore';
 import { QueueModal } from './QueueModal';
@@ -16,7 +16,7 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
 
   const navItems = [
     { id: 'installed', label: 'My Addons', icon: Package, badge: updateCount > 0 ? updateCount : undefined },
-    { id: 'downloads', label: 'Downloads', icon: DownloadCloud },
+    { id: 'browse', label: 'Browse', icon: Compass },
     { id: 'performance', label: 'Impact Analysis', icon: Activity },
     { id: 'backups', label: 'Backups', icon: Database },
     { id: 'profiles', label: 'Profiles', icon: Layers },

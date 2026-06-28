@@ -124,6 +124,11 @@ func (m *AddonManager) GetCategories() ([]domain.Category, error) {
 	return m.provider.GetCategories()
 }
 
+// GetCatalog returns all available addons from the provider's catalog.
+func (m *AddonManager) GetCatalog() ([]domain.AddonMetadata, error) {
+	return m.provider.GetCatalog()
+}
+
 // ListInstalled returns all locally installed addons.
 func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	addons, err := m.storer.ListInstalled()

@@ -18,6 +18,10 @@ export function AutoDetectContexts(arg1) {
   return window['go']['main']['App']['AutoDetectContexts'](arg1);
 }
 
+export function BrowseAddons(arg1) {
+  return window['go']['main']['App']['BrowseAddons'](arg1);
+}
+
 export function CancelTask(arg1) {
   return window['go']['main']['App']['CancelTask'](arg1);
 }

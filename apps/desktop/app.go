@@ -342,6 +342,25 @@ func (a *App) GetCategories() ([]domain.Category, error) {
 	return a.addonm.GetCategories()
 }
 
+// BrowseAddons returns all addons from the catalog, optionally filtered by category name.
+// If category is empty, all addons are returned.
+func (a *App) BrowseAddons(category string) ([]domain.AddonMetadata, error) {
+	catalog, err := a.addonm.GetCatalog()
+	if err != nil {
+		return nil, err
+	}
+	if category == "" {
+		return catalog, nil
+	}
+	var filtered []domain.AddonMetadata
+	for _, addon := range catalog {
+		if addon.Category == category {
+			filtered = append(filtered, addon)
+		}
+	}
+	return filtered, nil
+}
+
 // GetChangeLog fetches the changelog text for a specific addon by ID.
 func (a *App) GetChangeLog(id string) (string, error) {
 	return a.addonm.GetChangeLog(id)

@@ -24,7 +24,8 @@ import {
   QueueUpdateMetadata,
   ExportWizardTasks,
   SetAddonEnabled,
-  GetCategories
+  GetCategories,
+  BrowseAddons
 } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
@@ -47,6 +48,7 @@ export interface UnmanagedMatchTask {
 interface AddonState {
   installed: domain.Addon[];
   catalog: domain.AddonMetadata[];
+  browsedAddons: domain.AddonMetadata[];
   updates: domain.AddonMetadata[];
   categories: domain.Category[];
   dependencyGraph?: domain.DependencyGraph;
@@ -76,6 +78,7 @@ interface AddonState {
   setWizardOpen: (open: boolean) => void;
   fetchInstalled: () => Promise<void>;
   fetchCatalog: (query?: string) => Promise<void>;
+  browseCatalog: (category?: string) => Promise<void>;
   fetchCategories: () => Promise<void>;
   fetchDependencyGraph: () => Promise<void>;
   checkUpdates: (force?: boolean) => Promise<void>;
@@ -112,6 +115,7 @@ interface AddonState {
 export const useAddonStore = create<AddonState>((set, get) => ({
   installed: [],
   catalog: [],
+  browsedAddons: [],
   updates: [],
   categories: [],
   dependencyGraph: undefined,
@@ -217,6 +221,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     try {
       const catalog = await SearchAddons(query);
       set({ catalog: catalog || [], isLoading: false });
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
+  browseCatalog: async (category = '') => {
+    set({ isLoading: true, error: null });
+    try {
+      const browsed = await BrowseAddons(category);
+      set({ browsedAddons: browsed || [], isLoading: false });
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
