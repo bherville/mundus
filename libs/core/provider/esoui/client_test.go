@@ -188,6 +188,9 @@ func TestClient_GetDetails(t *testing.T) {
 }
 
 func TestClient_Download(t *testing.T) {
+	client := NewClient()
+	client.ClearCache()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == fmt.Sprintf("%s/123.json", APIFileDetailsEndpoint) {
 			addon := APIAddon{UIID: "123", UIDownload: fmt.Sprintf("http://%s/download/123.zip", r.Host)}
@@ -207,7 +210,7 @@ func TestClient_Download(t *testing.T) {
 	BaseAPIURL = server.URL
 	defer func() { BaseAPIURL = oldBaseURL }()
 
-	client := NewClient()
+	// client is initialized at top
 
 	zipBytes, err := client.Download("123")
 	if err != nil {
@@ -251,6 +254,18 @@ func TestESOUIProvider(t *testing.T) {
 		t.Errorf("Expected Name 'esoui', got %q", provider.Name())
 	}
 
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == fmt.Sprintf("%s/1.json", APIFileDetailsEndpoint) {
+			w.Write([]byte(`[{"UIID":"1", "UIName":"Addon A", "UIVersion":"1.0.0"}]`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer server.Close()
+	oldBaseURL := BaseAPIURL
+	BaseAPIURL = server.URL
+	defer func() { BaseAPIURL = oldBaseURL }()
+
 	// 1. Search
 	searchRes, err := provider.Search("Addon")
 	if err != nil {
@@ -260,7 +275,7 @@ func TestESOUIProvider(t *testing.T) {
 		t.Errorf("Expected 2 search results, got %d", len(searchRes))
 	}
 
-	// 2. GetAddon (hits filelist memory cache)
+	// 2. GetAddon (hits filedetails API)
 	addonMeta, err := provider.GetAddon("1")
 	if err != nil {
 		t.Fatalf("Provider GetAddon failed: %v", err)
@@ -310,6 +325,9 @@ func TestESOUIProvider(t *testing.T) {
 
 func TestESOUIProvider_GetChangeLog_And_Fallback_GetAddon(t *testing.T) {
 	// Provider functions that trigger GetDetails
+	provider := NewESOUIProvider()
+	provider.ClearCache()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/filelist.json" {
 			// Fail filelist fetch to force fallback to GetDetails in GetAddon
@@ -330,8 +348,7 @@ func TestESOUIProvider_GetChangeLog_And_Fallback_GetAddon(t *testing.T) {
 	BaseAPIURL = server.URL
 	defer func() { BaseAPIURL = oldBaseURL }()
 
-	provider := NewESOUIProvider()
-	provider.ClearCache()
+	// provider is initialized at top
 
 	// 1. GetChangeLog
 	cl, err := provider.GetChangeLog("123")
@@ -377,6 +394,8 @@ func TestClient_GetFileList_JsonError(t *testing.T) {
 
 func TestClient_GetDetails_Errors(t *testing.T) {
 	client := NewClient()
+	client.ClearCache()
+
 
 	// 1. Server returns invalid JSON
 	server1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -409,6 +428,8 @@ func TestClient_GetDetails_Errors(t *testing.T) {
 
 func TestClient_Download_Errors(t *testing.T) {
 	client := NewClient()
+	client.ClearCache()
+
 
 	// 1. Details endpoint returns addon with no download URL
 	server1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

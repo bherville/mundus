@@ -3,7 +3,7 @@ import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, 
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import { useAddonStore } from '../stores/addonStore';
 import { domain } from '../../wailsjs/go/models';
-import { GetChangeLog } from '../../wailsjs/go/main/App';
+import { GetAddonDetails } from '../../wailsjs/go/main/App';
 import { StatusBadge } from './StatusBadge';
 import { DependencyResolver } from './DependencyResolver';
 import { parseChangelogVersions, ChangelogEntry } from '../utils/changelogParser';
@@ -80,6 +80,7 @@ export function AddonDetailsModal() {
   const [parsedChangelog, setParsedChangelog] = useState<ChangelogEntry[]>([]);
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
   const [isLoadingChangelog, setIsLoadingChangelog] = useState(false);
+  const [fetchedDescription, setFetchedDescription] = useState<string | null>(null);
   const [isChangeLogExpanded, setIsChangeLogExpanded] = useState(true);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(false);
@@ -110,13 +111,15 @@ export function AddonDetailsModal() {
 
     setIsLoadingChangelog(true);
     setChangeLog(null);
+    setFetchedDescription(null);
 
-    // Call the Wails-bound GetChangeLog method
-    GetChangeLog(addonId)
-      .then((log: string) => {
-        setChangeLog(log || '');
-        if (log) {
-          const parsed = parseChangelogVersions(log);
+    // Call the Wails-bound GetAddonDetails method
+    GetAddonDetails(addonId)
+      .then((details: domain.AddonMetadata) => {
+        setChangeLog(details.changelog || '');
+        setFetchedDescription(details.description || '');
+        if (details.changelog) {
+          const parsed = parseChangelogVersions(details.changelog);
           setParsedChangelog(parsed);
           setSelectedVersionIndex(0);
         } else {
@@ -126,6 +129,7 @@ export function AddonDetailsModal() {
       })
       .catch(() => {
         setChangeLog('');
+        setFetchedDescription('');
         setParsedChangelog([]);
         setIsLoadingChangelog(false);
       });
@@ -522,7 +526,7 @@ export function AddonDetailsModal() {
                     img: ({ node, ...props }) => <img className="max-w-full h-auto rounded" {...props} />
                   }}
                 >
-                  {bbCodeToMarkdown(addon.description) || 'No description provided.'}
+                  {bbCodeToMarkdown(fetchedDescription || addon.description) || 'No description provided.'}
                 </ReactMarkdown>
               </div>
             )}

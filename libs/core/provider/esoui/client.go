@@ -38,7 +38,7 @@ func NewClient() *Client {
 	}
 }
 
-// ClearCache invalidates the global filelist and category cache.
+// ClearCache invalidates the global filelist, category cache, and details cache.
 func (c *Client) ClearCache() {
 	globalFileLock.Lock()
 	globalFileList = nil
@@ -49,6 +49,11 @@ func (c *Client) ClearCache() {
 	globalCategoryList = nil
 	lastCategoryFetch = time.Time{}
 	globalCategoryLock.Unlock()
+
+	configDir, err := os.UserConfigDir()
+	if err == nil {
+		os.RemoveAll(filepath.Join(configDir, "mundus", "details"))
+	}
 }
 
 func getCachePath() string {
@@ -128,8 +133,31 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 	return globalFileList, nil
 }
 
-// GetDetails gets full metadata for a single addon by ID.
+func getDetailsCachePath(id string) string {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		configDir = "."
+	}
+	return filepath.Join(configDir, "mundus", "details", fmt.Sprintf("%s.json", id))
+}
+
+// GetDetails gets full metadata for a single addon by ID, utilizing a local disk cache.
 func (c *Client) GetDetails(id string) (*APIAddon, error) {
+	cachePath := getDetailsCachePath(id)
+
+	// Check disk cache (24 hours)
+	info, err := os.Stat(cachePath)
+	if err == nil && time.Since(info.ModTime()) < 24*time.Hour {
+		data, err := os.ReadFile(cachePath)
+		if err == nil {
+			var addons []APIAddon
+			if err := json.Unmarshal(data, &addons); err == nil && len(addons) > 0 {
+				logger.Debugf("Loaded details for addon %s from disk cache (cached %v ago)", id, time.Since(info.ModTime()).Round(time.Second))
+				return &addons[0], nil
+			}
+		}
+	}
+
 	logger.Debugf("Fetching details for addon ID %s from ESOUI API", id)
 	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s%s/%s.json", BaseAPIURL, APIFileDetailsEndpoint, id), nil)
 	if err != nil {
@@ -154,6 +182,12 @@ func (c *Client) GetDetails(id string) (*APIAddon, error) {
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
+	}
+
+	// Save to disk cache
+	os.MkdirAll(filepath.Dir(cachePath), 0755)
+	if err := os.WriteFile(cachePath, body, 0644); err != nil {
+		logger.Errorf("Failed to write details cache for %s: %v", id, err)
 	}
 
 	var addons []APIAddon

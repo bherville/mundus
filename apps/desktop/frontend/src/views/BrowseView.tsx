@@ -157,6 +157,7 @@ export function BrowseView() {
             setSearchQuery={setSearchQuery}
             installed={installed}
             showSyntaxes={false}
+            enableAutocomplete={false}
           />
           <button
             type="submit"
