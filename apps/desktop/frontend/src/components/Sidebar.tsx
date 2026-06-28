@@ -39,7 +39,13 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
           {navItems.map((item) => (
             <button
               key={item.id}
-              onClick={() => onChangeView(item.id)}
+              onClick={() => {
+                if (currentView === item.id) {
+                  document.getElementById('main-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+                } else {
+                  onChangeView(item.id);
+                }
+              }}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group
               ${currentView === item.id
                   ? 'bg-eso-charcoal text-eso-gold shadow-sm'

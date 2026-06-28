@@ -20,7 +20,7 @@ export function Layout({ currentView, onChangeView, updateCount, children }: Lay
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col h-full overflow-hidden relative">
         <div className="absolute inset-0 bg-gradient-to-br from-eso-navy/40 to-transparent pointer-events-none" />
-        <div className="flex-1 overflow-y-auto p-8 relative z-10">
+        <div id="main-scroll-container" className="flex-1 overflow-y-auto p-8 relative z-10">
           {children}
         </div>
       </main>

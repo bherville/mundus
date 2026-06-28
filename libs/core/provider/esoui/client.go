@@ -202,11 +202,24 @@ func (c *Client) Search(query string) ([]APIAddon, error) {
 		return nil, err
 	}
 
-	var results []APIAddon
-	lowerQuery := strings.ToLower(query)
+	tokens := strings.Fields(strings.ToLower(query))
+	if len(tokens) == 0 {
+		return []APIAddon{}, nil
+	}
 
+	var results []APIAddon
 	for _, addon := range list {
-		if strings.Contains(strings.ToLower(addon.UIName), lowerQuery) {
+		uiNameLower := strings.ToLower(addon.UIName)
+		uiAuthorLower := strings.ToLower(addon.UIAuthorName)
+
+		match := true
+		for _, token := range tokens {
+			if !strings.Contains(uiNameLower, token) && !strings.Contains(uiAuthorLower, token) {
+				match = false
+				break
+			}
+		}
+		if match {
 			results = append(results, addon)
 		}
 	}

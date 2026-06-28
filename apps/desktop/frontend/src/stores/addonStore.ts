@@ -528,7 +528,17 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         }
       }
 
-      // 3. Open confirmation modal
+      // 3. Open confirmation modal if there are missing dependencies
+      const allSatisfied = resolvedDeps.every(d => d.status === 'installed');
+      if (allSatisfied) {
+        if (searchAddon) {
+          await get().installAddon(addonDetails.id);
+        } else {
+          await QueueDownload(urlOrId);
+        }
+        return;
+      }
+
       set({
         depModal: {
           isOpen: true,
