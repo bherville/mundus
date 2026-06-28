@@ -34,6 +34,9 @@ func (m *mockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	}
 	return m.catalogData, nil
 }
+func (m *mockProvider) GetCategories() ([]domain.Category, error) {
+	return nil, nil
+}
 
 func TestCatalogCache_GetCatalog(t *testing.T) {
 	mockData := []domain.AddonMetadata{
@@ -84,22 +87,13 @@ func TestCatalogCache_GetAddon(t *testing.T) {
 	underlying := &mockProvider{catalogData: mockData}
 	cache := catalog.New(underlying, 1*time.Hour)
 
-	// Get addon in catalog
+	// Get addon should always fallback to underlying
 	addon, err := cache.GetAddon("1")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if addon.Name != "Addon One" {
-		t.Errorf("expected 'Addon One', got '%s'", addon.Name)
-	}
-
-	// Get addon not in catalog should fallback
-	addon, err = cache.GetAddon("999")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
 	if addon.Name != "Fallback" {
-		t.Errorf("expected fallback addon, got '%s'", addon.Name)
+		t.Errorf("expected 'Fallback', got '%s'", addon.Name)
 	}
 }
 

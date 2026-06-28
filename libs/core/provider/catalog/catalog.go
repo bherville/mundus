@@ -97,22 +97,8 @@ func (c *CatalogCache) Search(query string) ([]domain.AddonMetadata, error) {
 	return results, nil
 }
 
-// GetAddon retrieves full metadata for a specific addon by checking the cached catalog.
+// GetAddon retrieves full metadata for a specific addon by directly querying the underlying provider, as the catalog does not contain full metadata.
 func (c *CatalogCache) GetAddon(id string) (domain.AddonMetadata, error) {
-	if err := c.ensureCatalog(); err == nil {
-		c.mu.RLock()
-		for _, addon := range c.catalog {
-			if addon.ID == id {
-				c.mu.RUnlock()
-				return addon, nil
-			}
-		}
-		c.mu.RUnlock()
-	} else {
-		logger.Warnf("CatalogCache: failed to ensure catalog during GetAddon: %v. Falling back to underlying provider.", err)
-	}
-
-	// Fall back to querying the details directly from underlying if not found in catalog
 	return c.underlying.GetAddon(id)
 }
 
@@ -158,4 +144,9 @@ func (c *CatalogCache) GetCatalog() ([]domain.AddonMetadata, error) {
 	res := make([]domain.AddonMetadata, len(c.catalog))
 	copy(res, c.catalog)
 	return res, nil
+}
+
+// GetCategories returns the categories supported by the underlying provider.
+func (c *CatalogCache) GetCategories() ([]domain.Category, error) {
+	return c.underlying.GetCategories()
 }

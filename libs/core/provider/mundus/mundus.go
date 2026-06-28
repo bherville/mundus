@@ -143,3 +143,10 @@ func (p *MundusProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	}
 	return []domain.AddonMetadata{meta}, nil
 }
+
+// GetCategories returns the categories supported by the internal provider.
+func (p *MundusProvider) GetCategories() ([]domain.Category, error) {
+	return []domain.Category{
+		{ID: "Utility", Name: "Utility"},
+	}, nil
+}

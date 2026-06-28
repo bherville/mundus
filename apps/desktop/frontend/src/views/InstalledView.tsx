@@ -178,7 +178,7 @@ export function InstalledView() {
       <EmptyState
         icon={PackageOpen}
         title="No Addons Installed"
-        message="Head over to the Downloads tab to install addons."
+        message="Head over to the Browse tab to install addons."
       />
     );
   }

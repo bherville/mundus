@@ -38,6 +38,9 @@ func (m *MockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	}
 	return result, nil
 }
+func (m *MockProvider) GetCategories() ([]domain.Category, error) {
+	return nil, nil
+}
 
 // MockStore implements the LocalStorer interface for testing.
 type MockStore struct {

@@ -13,6 +13,15 @@ type APICompatibility struct {
 	Name    string `json:"name"`
 }
 
+// APICategory represents a category returned by the ESOUI categorylist.json endpoint.
+type APICategory struct {
+	ID        string   `json:"UICATID"`
+	Title     string   `json:"UICATTitle"`
+	Icon      string   `json:"UICATICON"`
+	FileCount string   `json:"UICATFileCount"`
+	ParentIDs []string `json:"UICATParentIDs"`
+}
+
 // APIAddon represents an addon as returned by the ESOUI filelist.json and filedetails.json endpoints.
 type APIAddon struct {
 	UIID            string             `json:"UID"`

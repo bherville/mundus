@@ -134,3 +134,21 @@ func (p *CompositeProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	}
 	return results, nil
 }
+
+// GetCategories fetches and merges categories from all child providers.
+func (p *CompositeProvider) GetCategories() ([]domain.Category, error) {
+	var results []domain.Category
+	seen := make(map[string]bool)
+	for _, child := range p.providers {
+		cats, err := child.GetCategories()
+		if err == nil {
+			for _, c := range cats {
+				if !seen[c.ID] {
+					seen[c.ID] = true
+					results = append(results, c)
+				}
+			}
+		}
+	}
+	return results, nil
+}

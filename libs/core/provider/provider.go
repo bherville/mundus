@@ -33,4 +33,7 @@ type AddonProvider interface {
 
 	// GetCatalog fetches all available addons from the provider.
 	GetCatalog() ([]domain.AddonMetadata, error)
+	
+	// GetCategories fetches all available categories from the provider.
+	GetCategories() ([]domain.Category, error)
 }

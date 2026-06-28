@@ -1,6 +1,8 @@
 package esoui
 
 import (
+	"strings"
+
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
@@ -26,6 +28,17 @@ func (p *ESOUIProvider) ClearCache() {
 	p.client.ClearCache()
 }
 
+func (p *ESOUIProvider) mapCategory(meta *domain.AddonMetadata, catMap map[string]string) {
+	if catMap != nil {
+		if name, ok := catMap[meta.Category]; ok {
+			meta.Category = name
+		}
+		for i := range meta.Conflicts {
+			p.mapCategory(&meta.Conflicts[i], catMap)
+		}
+	}
+}
+
 // Search queries the ESOUI API filelist.
 func (p *ESOUIProvider) Search(query string) ([]domain.AddonMetadata, error) {
 	apiAddons, err := p.client.Search(query)
@@ -33,28 +46,28 @@ func (p *ESOUIProvider) Search(query string) ([]domain.AddonMetadata, error) {
 		return nil, err
 	}
 	
+	catMap, _ := p.client.GetCategoryMap()
+	
 	var results []domain.AddonMetadata
 	for _, a := range apiAddons {
-		results = append(results, a.ToAddonMetadata())
+		meta := a.ToAddonMetadata()
+		p.mapCategory(&meta, catMap)
+		results = append(results, meta)
 	}
 	return results, nil
 }
 
-// GetAddon retrieves full metadata for a specific addon. It checks the cached filelist catalog first, falling back to the details API if not found.
+// GetAddon retrieves full metadata for a specific addon by querying the details API.
 func (p *ESOUIProvider) GetAddon(id string) (domain.AddonMetadata, error) {
-	if list, err := p.client.GetFileList(); err == nil {
-		for _, a := range list {
-			if a.UIID == id {
-				return a.ToAddonMetadata(), nil
-			}
-		}
-	}
+	catMap, _ := p.client.GetCategoryMap()
 
 	apiAddon, err := p.client.GetDetails(id)
 	if err != nil {
 		return domain.AddonMetadata{}, err
 	}
-	return apiAddon.ToAddonMetadata(), nil
+	meta := apiAddon.ToAddonMetadata()
+	p.mapCategory(&meta, catMap)
+	return meta, nil
 }
 
 // Download fetches the raw addon archive bytes by scraping landing.php.
@@ -70,6 +83,8 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(cur
 	if err != nil {
 		return nil, err
 	}
+
+	catMap, _ := p.client.GetCategoryMap()
 
 	// Create a map for O(1) lookups
 	addonMap := make(map[string]APIAddon)
@@ -94,7 +109,9 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(cur
 		}
 
 		if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
-			updates = append(updates, remote.ToAddonMetadata())
+			meta := remote.ToAddonMetadata()
+			p.mapCategory(&meta, catMap)
+			updates = append(updates, meta)
 		}
 	}
 
@@ -112,10 +129,13 @@ func (p *ESOUIProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, 
 		return nil, err
 	}
 
+	catMap, _ := p.client.GetCategoryMap()
+
 	for _, remote := range list {
 		if remote.UIID == local.Metadata.ID {
 			if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
 				meta := remote.ToAddonMetadata()
+				p.mapCategory(&meta, catMap)
 				return &meta, nil
 			}
 			return nil, nil
@@ -146,9 +166,29 @@ func (p *ESOUIProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	if err != nil {
 		return nil, err
 	}
+	catMap, _ := p.client.GetCategoryMap()
 	var results []domain.AddonMetadata
 	for _, a := range list {
-		results = append(results, a.ToAddonMetadata())
+		meta := a.ToAddonMetadata()
+		p.mapCategory(&meta, catMap)
+		results = append(results, meta)
+	}
+	return results, nil
+}
+
+// GetCategories fetches all available categories from the provider.
+func (p *ESOUIProvider) GetCategories() ([]domain.Category, error) {
+	apiCats, err := p.client.GetCategoryList()
+	if err != nil {
+		return nil, err
+	}
+
+	var results []domain.Category
+	for _, c := range apiCats {
+		results = append(results, domain.Category{
+			ID:   c.ID,
+			Name: strings.TrimSpace(c.Title),
+		})
 	}
 	return results, nil
 }

@@ -14,4 +14,7 @@ const (
 
 	// APIFileDetailsEndpoint is the endpoint for getting details about a specific addon file.
 	APIFileDetailsEndpoint = "/filedetails"
+
+	// APICategoryListEndpoint is the endpoint for the category list.
+	APICategoryListEndpoint = "/categorylist.json"
 )

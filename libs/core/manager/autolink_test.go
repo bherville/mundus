@@ -153,6 +153,7 @@ type MockAddonProviderForAutolink struct {
 	searchQuery   string
 	searchResults []domain.AddonMetadata
 	updates       []domain.AddonMetadata
+	categories    []domain.Category
 }
 
 func (m *MockAddonProviderForAutolink) Name() string { return "mock" }
@@ -183,6 +184,12 @@ func (m *MockAddonProviderForAutolink) GetChangeLog(id string) (string, error) {
 func (m *MockAddonProviderForAutolink) ClearCache() {}
 func (m *MockAddonProviderForAutolink) GetCatalog() ([]domain.AddonMetadata, error) {
 	return nil, nil
+}
+func (m *MockAddonProviderForAutolink) GetCategories() ([]domain.Category, error) {
+	if m.categories != nil {
+		return m.categories, m.err
+	}
+	return nil, m.err
 }
 
 func TestLinkUnmanagedAddon(t *testing.T) {
@@ -764,6 +771,36 @@ func TestManager_ListInstalled_WithSettings(t *testing.T) {
 	}
 	if installed[0].IsEnabled {
 		t.Error("Expected IsEnabled to be false (disabled in settings)")
+	}
+}
+
+func TestManager_ListInstalled_CategoryMapping(t *testing.T) {
+	st := &MockLocalStorerForAutolink{
+		addons: []domain.Addon{
+			{
+				InstalledPath: "/path/to/MyAddon",
+				Metadata: domain.AddonMetadata{
+					Name:     "MyAddon",
+					Category: "17",
+				},
+			},
+		},
+	}
+	prov := &MockAddonProviderForAutolink{
+		categories: []domain.Category{
+			{ID: "17", Name: "Graphic UI Mods"},
+		},
+	}
+	mgr := New(prov, st)
+	installed, err := mgr.ListInstalled()
+	if err != nil {
+		t.Fatalf("ListInstalled failed: %v", err)
+	}
+	if len(installed) != 1 {
+		t.Fatalf("Expected 1 addon, got %d", len(installed))
+	}
+	if installed[0].Metadata.Category != "Graphic UI Mods" {
+		t.Errorf("Expected Category to be mapped to 'Graphic UI Mods', got %q", installed[0].Metadata.Category)
 	}
 }
 

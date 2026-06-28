@@ -4,7 +4,7 @@ import { LogError, EventsOn, EventsOff } from '../wailsjs/runtime/runtime';
 import { SetWindowTheme, QueueAppUpdateCheck, ApplyAppUpdate } from '../wailsjs/go/main/App';
 import { Layout } from './components/Layout';
 import { InstalledView } from './views/InstalledView';
-import { DownloadsView } from './views/DownloadsView';
+import { BrowseView } from './views/BrowseView';
 import { SettingsView } from './views/SettingsView';
 import { SetupWizardView } from './views/SetupWizardView';
 import { QueueView } from './views/QueueView';
@@ -138,7 +138,7 @@ export default function App() {
   const renderView = () => {
     switch (currentView) {
       case 'installed': return <InstalledView />;
-      case 'downloads': return <DownloadsView />;
+      case 'browse': return <BrowseView />;
       case 'performance': return <PerformanceView />;
       case 'queue': return <QueueView />;
       case 'backups': return <BackupsView />;

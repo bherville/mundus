@@ -18,6 +18,10 @@ var (
 	globalFileList []APIAddon
 	globalFileLock sync.Mutex
 	lastFetch      time.Time
+
+	globalCategoryList []APICategory
+	globalCategoryLock sync.Mutex
+	lastCategoryFetch  time.Time
 )
 
 // Client is an HTTP client wrapper for ESOUI Minion API.
@@ -34,12 +38,22 @@ func NewClient() *Client {
 	}
 }
 
-// ClearCache invalidates the global filelist cache.
+// ClearCache invalidates the global filelist, category cache, and details cache.
 func (c *Client) ClearCache() {
 	globalFileLock.Lock()
-	defer globalFileLock.Unlock()
 	globalFileList = nil
 	lastFetch = time.Time{}
+	globalFileLock.Unlock()
+
+	globalCategoryLock.Lock()
+	globalCategoryList = nil
+	lastCategoryFetch = time.Time{}
+	globalCategoryLock.Unlock()
+
+	configDir, err := os.UserConfigDir()
+	if err == nil {
+		os.RemoveAll(filepath.Join(configDir, "mundus", "details"))
+	}
 }
 
 func getCachePath() string {
@@ -119,8 +133,31 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 	return globalFileList, nil
 }
 
-// GetDetails gets full metadata for a single addon by ID.
+func getDetailsCachePath(id string) string {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		configDir = "."
+	}
+	return filepath.Join(configDir, "mundus", "details", fmt.Sprintf("%s.json", id))
+}
+
+// GetDetails gets full metadata for a single addon by ID, utilizing a local disk cache.
 func (c *Client) GetDetails(id string) (*APIAddon, error) {
+	cachePath := getDetailsCachePath(id)
+
+	// Check disk cache (24 hours)
+	info, err := os.Stat(cachePath)
+	if err == nil && time.Since(info.ModTime()) < 24*time.Hour {
+		data, err := os.ReadFile(cachePath)
+		if err == nil {
+			var addons []APIAddon
+			if err := json.Unmarshal(data, &addons); err == nil && len(addons) > 0 {
+				logger.Debugf("Loaded details for addon %s from disk cache (cached %v ago)", id, time.Since(info.ModTime()).Round(time.Second))
+				return &addons[0], nil
+			}
+		}
+	}
+
 	logger.Debugf("Fetching details for addon ID %s from ESOUI API", id)
 	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s%s/%s.json", BaseAPIURL, APIFileDetailsEndpoint, id), nil)
 	if err != nil {
@@ -145,6 +182,12 @@ func (c *Client) GetDetails(id string) (*APIAddon, error) {
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return nil, err
+	}
+
+	// Save to disk cache
+	os.MkdirAll(filepath.Dir(cachePath), 0755)
+	if err := os.WriteFile(cachePath, body, 0644); err != nil {
+		logger.Errorf("Failed to write details cache for %s: %v", id, err)
 	}
 
 	var addons []APIAddon
@@ -225,4 +268,95 @@ func (c *Client) Search(query string) ([]APIAddon, error) {
 	}
 
 	return results, nil
+}
+
+func getCategoryCachePath() string {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		configDir = "."
+	}
+	return filepath.Join(configDir, "mundus", "categorylist.json")
+}
+
+// GetCategoryList fetches the global categorylist.json and caches it in memory and on disk.
+func (c *Client) GetCategoryList() ([]APICategory, error) {
+	globalCategoryLock.Lock()
+	defer globalCategoryLock.Unlock()
+
+	// Cache for 24 hours in memory (categories rarely change)
+	if globalCategoryList != nil && time.Since(lastCategoryFetch) < 24*time.Hour {
+		logger.Debugf("Returning global categorylist from memory cache (cached %v ago)", time.Since(lastCategoryFetch).Round(time.Second))
+		return globalCategoryList, nil
+	}
+
+	cachePath := getCategoryCachePath()
+
+	// Check disk cache (7 days)
+	info, err := os.Stat(cachePath)
+	if err == nil && time.Since(info.ModTime()) < 7*24*time.Hour {
+		data, err := os.ReadFile(cachePath)
+		if err == nil {
+			var list []APICategory
+			if err := json.Unmarshal(data, &list); err == nil {
+				logger.Debugf("Loaded global categorylist from disk cache (cached %v ago)", time.Since(info.ModTime()).Round(time.Second))
+				globalCategoryList = list
+				lastCategoryFetch = time.Now()
+				return globalCategoryList, nil
+			}
+		}
+	}
+
+	logger.Infof("Fetching global category list from ESOUI API...")
+	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s%s", BaseAPIURL, APICategoryListEndpoint), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mundus/1.0.0")
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to fetch categorylist: %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	var list []APICategory
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+
+	// Save to disk cache
+	os.MkdirAll(filepath.Dir(cachePath), 0755)
+	if err := os.WriteFile(cachePath, body, 0644); err != nil {
+		logger.Errorf("Failed to write categorylist.json to disk cache: %v", err)
+	}
+
+	logger.Debugf("Fetched global categorylist with %d entries", len(list))
+
+	globalCategoryList = list
+	lastCategoryFetch = time.Now()
+
+	return globalCategoryList, nil
+}
+
+// GetCategoryMap returns a map of category ID to category Title.
+func (c *Client) GetCategoryMap() (map[string]string, error) {
+	list, err := c.GetCategoryList()
+	if err != nil {
+		return nil, err
+	}
+
+	m := make(map[string]string)
+	for _, cat := range list {
+		m[cat.ID] = strings.TrimSpace(cat.Title)
+	}
+	return m, nil
 }

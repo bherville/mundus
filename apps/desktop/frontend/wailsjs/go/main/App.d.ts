@@ -16,6 +16,8 @@ export function AuthenticateGDrive():Promise<void>;
 
 export function AutoDetectContexts(arg1:Array<string>):Promise<Record<string, string>>;
 
+export function BrowseAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
+
 export function CancelTask(arg1:string):Promise<void>;
 
 export function CheckForAppUpdates():Promise<main.UpdateInfo>;
@@ -31,6 +33,8 @@ export function GetAddonDetails(arg1:string):Promise<domain.AddonMetadata>;
 export function GetAvailableDrives():Promise<Array<string>>;
 
 export function GetBackups():Promise<Array<backup.BackupMeta>>;
+
+export function GetCategories():Promise<Array<domain.Category>>;
 
 export function GetChangeLog(arg1:string):Promise<string>;
 

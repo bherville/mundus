@@ -9,6 +9,7 @@ interface AutocompleteSearchProps {
   installed: domain.Addon[];
   showSyntaxes: boolean;
   onSelect?: (val: string) => void;
+  enableAutocomplete?: boolean;
 }
 
 interface Suggestion {
@@ -19,7 +20,7 @@ interface Suggestion {
   description?: string;
 }
 
-export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, showSyntaxes, onSelect }: AutocompleteSearchProps) {
+export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, showSyntaxes, onSelect, enableAutocomplete = true }: AutocompleteSearchProps) {
   const suggestions = useMemo(() => {
     if (!searchQuery || searchQuery.trim().length < 1) return [];
 
@@ -130,7 +131,7 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
             )}
           </div>
         </div>
-        {suggestions.length > 0 && (
+        {enableAutocomplete && suggestions.length > 0 && (
           <Combobox.Options className="absolute z-50 w-full mt-1 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl overflow-hidden max-h-64 overflow-y-auto">
             {suggestions.map((suggestion) => (
               <Combobox.Option
