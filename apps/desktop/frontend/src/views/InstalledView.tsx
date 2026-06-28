@@ -452,7 +452,7 @@ export function InstalledView() {
               // Check for missing dependencies
               let missingDeps: string[] = [];
               if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
-                missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase()));
+                missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !isDependencySatisfied(dep, installedNamesAndFolders));
               }
 
               // Merge updates into installed addon status
