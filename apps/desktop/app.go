@@ -337,6 +337,11 @@ func (a *App) SearchAddons(query string) ([]manager.AddonMetadata, error) {
 	return a.addonm.Search(query)
 }
 
+// GetCategories returns all available categories from the provider.
+func (a *App) GetCategories() ([]domain.Category, error) {
+	return a.addonm.GetCategories()
+}
+
 // GetChangeLog fetches the changelog text for a specific addon by ID.
 func (a *App) GetChangeLog(id string) (string, error) {
 	return a.addonm.GetChangeLog(id)

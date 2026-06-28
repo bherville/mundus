@@ -50,6 +50,10 @@ export function GetBackups() {
   return window['go']['main']['App']['GetBackups']();
 }
 
+export function GetCategories() {
+  return window['go']['main']['App']['GetCategories']();
+}
+
 export function GetChangeLog(arg1) {
   return window['go']['main']['App']['GetChangeLog'](arg1);
 }

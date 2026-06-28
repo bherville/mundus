@@ -111,3 +111,18 @@ func TestIsNewerVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestESOUIProvider_GetCategories(t *testing.T) {
+	provider := NewESOUIProvider()
+	cats, err := provider.GetCategories()
+	if err != nil {
+		t.Fatalf("GetCategories failed: %v", err)
+	}
+	t.Logf("Categories count: %d", len(cats))
+	if len(cats) > 0 {
+		t.Logf("First category: %+v", cats[0])
+	} else {
+		t.Error("No categories returned")
+	}
+}
+

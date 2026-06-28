@@ -34,6 +34,9 @@ func (m *mockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	}
 	return m.catalogData, nil
 }
+func (m *mockProvider) GetCategories() ([]domain.Category, error) {
+	return nil, nil
+}
 
 func TestCatalogCache_GetCatalog(t *testing.T) {
 	mockData := []domain.AddonMetadata{

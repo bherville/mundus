@@ -119,6 +119,11 @@ func (m *AddonManager) Search(query string) ([]domain.AddonMetadata, error) {
 	return m.provider.Search(query)
 }
 
+// GetCategories returns all available categories from the provider.
+func (m *AddonManager) GetCategories() ([]domain.Category, error) {
+	return m.provider.GetCategories()
+}
+
 // ListInstalled returns all locally installed addons.
 func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	addons, err := m.storer.ListInstalled()
@@ -147,6 +152,21 @@ func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	} else {
 		for i := range addons {
 			addons[i].IsEnabled = true
+		}
+	}
+
+	// Map category IDs to Titles
+	if m.provider != nil {
+		if cats, err := m.provider.GetCategories(); err == nil {
+			catMap := make(map[string]string)
+			for _, cat := range cats {
+				catMap[cat.ID] = cat.Name
+			}
+			for i := range addons {
+				if name, ok := catMap[addons[i].Metadata.Category]; ok {
+					addons[i].Metadata.Category = name
+				}
+			}
 		}
 	}
 

@@ -159,3 +159,8 @@ func (c *CatalogCache) GetCatalog() ([]domain.AddonMetadata, error) {
 	copy(res, c.catalog)
 	return res, nil
 }
+
+// GetCategories returns the categories supported by the underlying provider.
+func (c *CatalogCache) GetCategories() ([]domain.Category, error) {
+	return c.underlying.GetCategories()
+}

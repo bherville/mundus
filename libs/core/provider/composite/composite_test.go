@@ -49,6 +49,9 @@ func (m *mockProvider) GetChangeLog(id string) (string, error) {
 func (m *mockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	return m.catalog, nil
 }
+func (m *mockProvider) GetCategories() ([]domain.Category, error) {
+	return nil, nil
+}
 
 func TestCompositeProvider(t *testing.T) {
 	mEsoui := &mockProvider{

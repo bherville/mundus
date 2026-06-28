@@ -35,6 +35,12 @@ type AddonMetadata struct {
 	LastUpdated  int64           `json:"last_updated,omitempty"`
 }
 
+// Category represents an addon category.
+type Category struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // Addon represents an addon as tracked by the application.
 // It combines remote metadata with local installation state.
 type Addon struct {

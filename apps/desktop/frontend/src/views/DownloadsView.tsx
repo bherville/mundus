@@ -12,6 +12,7 @@ export function DownloadsView() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isResolvingDeps, setIsResolvingDeps] = useState(false);
   const [resolvingAddonId, setResolvingAddonId] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string>('');
 
   const {
     catalog,
@@ -22,8 +23,20 @@ export function DownloadsView() {
     fetchCatalog,
     isInstalling,
     openDependencyModal,
-    setActiveAddonDetails
+    setActiveAddonDetails,
+    categories,
+    fetchCategories
   } = useAddonStore();
+
+  React.useEffect(() => {
+    fetchCategories();
+  }, [fetchCategories]);
+
+  const filteredCatalog = React.useMemo(() => {
+    if (!catalog) return [];
+    if (!selectedCategory) return catalog;
+    return catalog.filter(addon => addon.category === selectedCategory);
+  }, [catalog, selectedCategory]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,6 +91,18 @@ export function DownloadsView() {
               installed={installed}
               showSyntaxes={false}
             />
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="bg-eso-navy text-eso-light border border-eso-charcoal rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-eso-gold min-w-[200px]"
+            >
+              <option value="">All Categories</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.name}>
+                  {cat.name}
+                </option>
+              ))}
+            </select>
             <button
               type="submit"
               disabled={isLoading || !searchQuery.trim()}
@@ -91,25 +116,31 @@ export function DownloadsView() {
 
         {catalog && catalog.length > 0 && (
           <div className="mt-6 space-y-4">
-            <h3 className="text-lg font-semibold text-eso-light">Search Results ({catalog.length})</h3>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
-              {catalog.slice(0, 50).map(addon => {
-                const isInstalled = installed.some(a => a.metadata.id === addon.id);
-                const isResolving = resolvingAddonId === addon.id;
-                return (
-                  <AddonCard
-                    key={addon.id}
-                    addon={addon}
-                    status={isInstalled ? "installed" : "available"}
-                    isInstalling={isInstalling[addon.id] || isResolving}
-                    onInstall={isInstalled ? undefined : () => handleInstallFlow(addon.id, addon)}
-                    onClick={() => setActiveAddonDetails(addon)}
-                  />
-                );
-              })}
-            </div>
-            {catalog.length > 50 && (
-              <p className="text-sm text-eso-stone text-center mt-4">Showing first 50 results. Please refine your search.</p>
+            <h3 className="text-lg font-semibold text-eso-light">Search Results ({filteredCatalog.length})</h3>
+            {filteredCatalog.length === 0 ? (
+              <p className="text-sm text-eso-stone text-center py-8">No results found in this category.</p>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-h-[600px] overflow-y-auto pr-2 custom-scrollbar">
+                  {filteredCatalog.slice(0, 50).map(addon => {
+                    const isInstalled = installed.some(a => a.metadata.id === addon.id);
+                    const isResolving = resolvingAddonId === addon.id;
+                    return (
+                      <AddonCard
+                        key={addon.id}
+                        addon={addon}
+                        status={isInstalled ? "installed" : "available"}
+                        isInstalling={isInstalling[addon.id] || isResolving}
+                        onInstall={isInstalled ? undefined : () => handleInstallFlow(addon.id, addon)}
+                        onClick={() => setActiveAddonDetails(addon)}
+                      />
+                    );
+                  })}
+                </div>
+                {filteredCatalog.length > 50 && (
+                  <p className="text-sm text-eso-stone text-center mt-4">Showing first 50 results. Please refine your search.</p>
+                )}
+              </>
             )}
           </div>
         )}
