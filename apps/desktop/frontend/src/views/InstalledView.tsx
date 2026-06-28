@@ -13,7 +13,7 @@ import { toast } from 'react-hot-toast';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, dependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, queueResolveDependencies, updateAllMetadata } = useAddonStore();
+  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, dependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, openMissingDependenciesModal, updateAllMetadata } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState('');
   const [authorFilter, setAuthorFilter] = React.useState('');
@@ -188,10 +188,9 @@ export function InstalledView() {
   const handleResolveMissingDeps = async () => {
     setShowMenu(false);
     try {
-      await queueResolveDependencies(allMissingDeps);
-      toast.success('Queued missing dependencies for bulk resolution!');
+      await openMissingDependenciesModal(allMissingDeps);
     } catch (e: any) {
-      toast.error('Failed to queue dependencies: ' + e);
+      toast.error('Failed to open dependency resolution modal: ' + e);
     }
   };
 
@@ -453,7 +452,7 @@ export function InstalledView() {
               // Check for missing dependencies
               let missingDeps: string[] = [];
               if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
-                missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !installedNamesAndFolders.has(dep.toLowerCase()));
+                missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !isDependencySatisfied(dep, installedNamesAndFolders));
               }
 
               // Merge updates into installed addon status

@@ -8,6 +8,7 @@ interface AutocompleteSearchProps {
   setSearchQuery: (query: string) => void;
   installed: domain.Addon[];
   showSyntaxes: boolean;
+  onSelect?: (val: string) => void;
 }
 
 interface Suggestion {
@@ -18,7 +19,7 @@ interface Suggestion {
   description?: string;
 }
 
-export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, showSyntaxes }: AutocompleteSearchProps) {
+export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, showSyntaxes, onSelect }: AutocompleteSearchProps) {
   const suggestions = useMemo(() => {
     if (!searchQuery || searchQuery.trim().length < 1) return [];
 
@@ -74,8 +75,8 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
         result.push({
           id: `lib-${lib}`,
           type: 'library',
-          value: `depends:${lib}`,
-          label: `depends:${lib}`,
+          value: showSyntaxes ? `depends:${lib}` : lib,
+          label: showSyntaxes ? `depends:${lib}` : lib,
           description: 'Library / Dependency'
         });
       }
@@ -87,11 +88,15 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
 
     // Limit to top 15 suggestions to prevent lag
     return result.slice(0, 15);
-  }, [searchQuery, installed]);
+  }, [searchQuery, installed, showSyntaxes]);
 
   return (
     <div className="relative flex-1">
-      <Combobox value={searchQuery} onChange={(val: string | null) => setSearchQuery(val || '')}>
+      <Combobox value={searchQuery} onChange={(val: string | null) => {
+        const nextVal = val || '';
+        setSearchQuery(nextVal);
+        if (onSelect) onSelect(nextVal);
+      }}>
         <div className="relative">
           <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone z-10" />
           <Combobox.Input
@@ -125,34 +130,33 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
             )}
           </div>
         </div>
-        <Combobox.Options className="absolute z-50 w-full mt-1 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl overflow-hidden max-h-64 overflow-y-auto">
-          {suggestions.length === 0 && searchQuery.trim().length > 0 && (
-            <div className="p-3 text-sm text-eso-stone">No suggestions found. Press Enter to search anyway.</div>
-          )}
-          {suggestions.map((suggestion) => (
-            <Combobox.Option
-              key={suggestion.id}
-              value={suggestion.value}
-              className={({ active }) =>
-                `cursor-pointer select-none px-4 py-2 ${active ? 'bg-eso-navy text-eso-gold' : 'text-eso-light'
-                }`
-              }
-            >
-              {({ active }) => (
-                <div className="flex justify-between items-center">
-                  <span className={`block truncate ${active ? 'font-medium' : 'font-normal'}`}>
-                    {suggestion.label}
-                  </span>
-                  {suggestion.description && (
-                    <span className={`text-xs ml-2 ${active ? 'text-eso-gold/70' : 'text-eso-stone'}`}>
-                      {suggestion.description}
+        {suggestions.length > 0 && (
+          <Combobox.Options className="absolute z-50 w-full mt-1 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl overflow-hidden max-h-64 overflow-y-auto">
+            {suggestions.map((suggestion) => (
+              <Combobox.Option
+                key={suggestion.id}
+                value={suggestion.value}
+                className={({ active }) =>
+                  `cursor-pointer select-none px-4 py-2 ${active ? 'bg-eso-navy text-eso-gold' : 'text-eso-light'
+                  }`
+                }
+              >
+                {({ active }) => (
+                  <div className="flex justify-between items-center">
+                    <span className={`block truncate ${active ? 'font-medium' : 'font-normal'}`}>
+                      {suggestion.label}
                     </span>
-                  )}
-                </div>
-              )}
-            </Combobox.Option>
-          ))}
-        </Combobox.Options>
+                    {suggestion.description && (
+                      <span className={`text-xs ml-2 ${active ? 'text-eso-gold/70' : 'text-eso-stone'}`}>
+                        {suggestion.description}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </Combobox.Option>
+            ))}
+          </Combobox.Options>
+        )}
       </Combobox>
     </div>
   );

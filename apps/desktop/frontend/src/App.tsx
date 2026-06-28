@@ -17,6 +17,7 @@ import { useQueueStore } from './stores/queueStore';
 import { useBackupStore } from './stores/backupStore';
 import { useProfileStore } from './stores/profileStore';
 import { AddonDetailsModal } from './components/AddonDetailsModal';
+import { DependencyConfirmModal } from './components/DependencyConfirmModal';
 import { PerformanceView } from './views/PerformanceView';
 import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
 import { UpdateConsentModal } from './components/UpdateConsentModal';
@@ -188,6 +189,7 @@ export default function App() {
         {renderView()}
       </Layout>
       <AddonDetailsModal />
+      <DependencyConfirmModal />
       <Toaster position="bottom-right" toastOptions={{
         style: {
           background: '#2A2D34',

@@ -7,6 +7,7 @@ import { ActionMenu } from './ActionMenu';
 import { ConfirmModal } from './ConfirmModal';
 import { useAddonStore } from '../stores/addonStore';
 import { toast } from 'react-hot-toast';
+import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
 
 function cleanDescription(desc: string): string {
   if (!desc) return '';
@@ -194,6 +195,8 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             const requiredBy = node.dependent_dirs || [];
             if (dependsOn.length === 0 && requiredBy.length === 0) return null;
 
+            const installedKeys = buildInstalledDependencyKeys(useAddonStore.getState().installed);
+
             return (
               <div className="mt-4 flex flex-col gap-2">
                 {dependsOn.length > 0 && (
@@ -207,16 +210,20 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                     {showDependsOn && (
                       <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
-                          {dependsOn.map(dep => (
-                            <li key={dep}>
-                              <button
-                                onClick={(e) => handleDependencyClick(e, dep)}
-                                className="hover:text-eso-gold hover:underline text-left cursor-pointer transition-colors"
-                              >
-                                {dep}
-                              </button>
-                            </li>
-                          ))}
+                          {dependsOn.map(dep => {
+                            const isMissing = !isDependencySatisfied(dep, installedKeys);
+                            return (
+                              <li key={dep} className={isMissing ? 'text-red-400' : ''}>
+                                <button
+                                  onClick={(e) => handleDependencyClick(e, dep)}
+                                  className={`hover:underline text-left cursor-pointer transition-colors ${isMissing ? 'hover:text-red-300' : 'hover:text-eso-gold'}`}
+                                >
+                                  {dep}
+                                </button>
+                                {isMissing && <span className="ml-1 text-red-500 text-[10px]">(Missing)</span>}
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     )}

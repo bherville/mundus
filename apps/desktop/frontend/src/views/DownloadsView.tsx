@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
 import { useAddonStore } from '../stores/addonStore';
 import { Download, Loader2, Search } from 'lucide-react';
-import { QueueDownload } from '../../wailsjs/go/main/App';
 import { ErrorBox } from '../components/UIComponents';
 import { AddonUrlInput } from '../components/AddonUrlInput';
 import { AddonCard } from '../components/AddonCard';
 import { AutocompleteSearch } from '../components/AutocompleteSearch';
-import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
-import { DependencyConfirmModal } from '../components/DependencyConfirmModal';
 import { domain } from '../../wailsjs/go/models';
 
 export function DownloadsView() {
@@ -16,12 +13,6 @@ export function DownloadsView() {
   const [isResolvingDeps, setIsResolvingDeps] = useState(false);
   const [resolvingAddonId, setResolvingAddonId] = useState<string | null>(null);
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [selectedAddon, setSelectedAddon] = useState<domain.AddonMetadata | null>(null);
-  const [modalDependencies, setModalDependencies] = useState<{ metadata: domain.AddonMetadata; status: 'installed' | 'available' }[]>([]);
-  const [isUrlInstall, setIsUrlInstall] = useState(false);
-  const [urlOrIdToInstall, setUrlOrIdToInstall] = useState('');
-
   const {
     catalog,
     installed,
@@ -29,10 +20,8 @@ export function DownloadsView() {
     searchQuery,
     setSearchQuery,
     fetchCatalog,
-    installAddon,
     isInstalling,
-    getAddonDetails,
-    searchDependency,
+    openDependencyModal,
     setActiveAddonDetails
   } = useAddonStore();
 
@@ -56,136 +45,12 @@ export function DownloadsView() {
     }
 
     try {
-      // 1. Get details and dependencies
-      const addonDetails = await getAddonDetails(urlOrId);
-      
-      if (!addonDetails.dependencies || addonDetails.dependencies.length === 0) {
-        // No dependencies, install directly
-        if (searchAddon) {
-          await installAddon(addonDetails.id);
-        } else {
-          await QueueDownload(urlOrId);
-        }
-        return;
-      }
-
-      // 2. Resolve each dependency
-      const installedKeys = buildInstalledDependencyKeys(installed);
-      const resolvedDeps: { metadata: domain.AddonMetadata; status: 'installed' | 'available' }[] = [];
-
-      for (const depName of addonDetails.dependencies) {
-        const satisfied = isDependencySatisfied(depName, installedKeys);
-        if (satisfied) {
-          const matchedInstalled = installed.find(inst => {
-            const folder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-            return inst.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
-                   inst.manifest_name?.toLowerCase() === depName.toLowerCase() ||
-                   folder.toLowerCase() === depName.toLowerCase();
-          });
-          resolvedDeps.push({
-            metadata: matchedInstalled?.metadata || domain.AddonMetadata.createFrom({
-              id: '',
-              name: depName,
-              author: 'Unknown',
-              version: 'Installed',
-              description: '',
-              dependencies: []
-            }),
-            status: 'installed'
-          });
-        } else {
-          // Missing: Search catalog
-          try {
-            const res = await searchDependency(depName);
-            if (res.results && res.results.length > 0) {
-              const bestMatch = res.results.find(r => r.UID === res.best_match_id) || res.results[0];
-              resolvedDeps.push({
-                metadata: domain.AddonMetadata.createFrom({
-                  id: bestMatch.UID,
-                  name: bestMatch.UIName,
-                  author: bestMatch.UIAuthorName,
-                  version: bestMatch.UIVersion,
-                  description: bestMatch.UIDescription,
-                  dependencies: []
-                }),
-                status: 'available'
-              });
-            } else {
-              // Not found in catalog
-              resolvedDeps.push({
-                metadata: domain.AddonMetadata.createFrom({
-                  id: '',
-                  name: depName,
-                  author: 'Unknown',
-                  version: 'N/A',
-                  description: 'Dependency not found in catalog.',
-                  dependencies: []
-                }),
-                status: 'available'
-              });
-            }
-          } catch {
-            resolvedDeps.push({
-              metadata: domain.AddonMetadata.createFrom({
-                id: '',
-                name: depName,
-                author: 'Unknown',
-                version: 'N/A',
-                description: 'Failed to search dependency.',
-                dependencies: []
-              }),
-              status: 'available'
-            });
-          }
-        }
-      }
-
-      // 3. Show confirmation modal
-      setSelectedAddon(addonDetails);
-      setModalDependencies(resolvedDeps);
-      setIsUrlInstall(!searchAddon);
-      setUrlOrIdToInstall(urlOrId);
-      setModalOpen(true);
+      await openDependencyModal(urlOrId, searchAddon);
     } catch (err: any) {
       setLocalError(err.message || String(err));
     } finally {
       setResolvingAddonId(null);
       setIsResolvingDeps(false);
-    }
-  };
-
-  const handleInstallWithDeps = async () => {
-    if (!selectedAddon) return;
-    setModalOpen(false);
-    try {
-      // 1. Install/queue missing dependencies
-      const missingDeps = modalDependencies.filter(d => d.status === 'available' && d.metadata.id);
-      for (const dep of missingDeps) {
-        await QueueDownload(dep.metadata.id);
-      }
-      
-      // 2. Install main addon
-      if (isUrlInstall) {
-        await QueueDownload(urlOrIdToInstall);
-      } else {
-        await installAddon(selectedAddon.id);
-      }
-    } catch (err: any) {
-      setLocalError(err.message || String(err));
-    }
-  };
-
-  const handleInstallOnly = async () => {
-    if (!selectedAddon) return;
-    setModalOpen(false);
-    try {
-      if (isUrlInstall) {
-        await QueueDownload(urlOrIdToInstall);
-      } else {
-        await installAddon(selectedAddon.id);
-      }
-    } catch (err: any) {
-      setLocalError(err.message || String(err));
     }
   };
 
@@ -282,15 +147,6 @@ export function DownloadsView() {
           <li>Mundus will automatically download the ZIP and extract it to your AddOns folder</li>
         </ul>
       </div>
-
-      <DependencyConfirmModal
-        isOpen={modalOpen}
-        addonName={selectedAddon?.name || ''}
-        dependencies={modalDependencies}
-        onInstallWithDeps={handleInstallWithDeps}
-        onInstallOnly={handleInstallOnly}
-        onCancel={() => setModalOpen(false)}
-      />
     </div>
   );
 }
