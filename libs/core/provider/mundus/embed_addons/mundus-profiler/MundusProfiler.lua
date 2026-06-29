@@ -144,6 +144,8 @@ function MundusProfiler.BuildList()
     local numItems = #MundusProfiler.UI.filteredData
     local maxOffset = math.max(0, numItems - MundusProfiler.UI.MAX_ROWS)
     MundusProfilerUIScrollbar:SetMinMax(0, maxOffset)
+    MundusProfilerUIScrollbar:SetValueStep(1)
+    MundusProfilerUIScrollbar:SetHidden(maxOffset == 0)
     
     -- Keep the scrollbar value within limits
     local currentVal = MundusProfilerUIScrollbar:GetValue()
