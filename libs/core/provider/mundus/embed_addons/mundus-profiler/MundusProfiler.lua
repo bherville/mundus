@@ -155,6 +155,21 @@ function MundusProfiler.BuildList()
     MundusProfiler.UpdateRows(currentVal)
 end
 
+function MundusProfiler.OnRowMouseEnter(control)
+    control:GetNamedChild("BG"):SetCenterColor(1, 1, 1, 1)
+    control:GetNamedChild("BG"):SetAlpha(0.15)
+end
+
+function MundusProfiler.OnRowMouseExit(control)
+    local dataIndex = control:GetId()
+    if dataIndex % 2 == 0 then
+        control:GetNamedChild("BG"):SetCenterColor(0, 0, 0, 1)
+        control:GetNamedChild("BG"):SetAlpha(0.3)
+    else
+        control:GetNamedChild("BG"):SetAlpha(0)
+    end
+end
+
 function MundusProfiler.UpdateRows(offset)
     local listContainer = MundusProfilerUIListContainer
     if not listContainer then return end
@@ -179,15 +194,27 @@ function MundusProfiler.UpdateRows(offset)
             local dataIndex = i + math.floor(offset)
             local item = MundusProfiler.UI.filteredData[dataIndex]
 
+            -- Update zebra-striping based on current position
+            if i % 2 == 0 then
+                row:GetNamedChild("BG"):SetCenterColor(0, 0, 0, 1)
+                row:GetNamedChild("BG"):SetAlpha(0.3)
+            else
+                row:GetNamedChild("BG"):SetAlpha(0)
+            end
+
             if item then
                 row:SetHidden(false)
                 row:GetNamedChild("Name"):SetText(item.name)
                 row:GetNamedChild("Time"):SetText(string.format("%dms", item.time))
                 
                 local bar = row:GetNamedChild("Bar")
+                local barTrack = row:GetNamedChild("BarTrack")
                 local rowWidth = row:GetWidth()
                 if rowWidth == 0 then rowWidth = 520 end
                 local maxBarWidth = math.max(50, rowWidth - 370)
+                
+                barTrack:SetDimensions(maxBarWidth, 20)
+                
                 local barWidth = math.max(1, (item.time / maxTime) * maxBarWidth)
                 bar:SetDimensions(barWidth, 20)
             else
