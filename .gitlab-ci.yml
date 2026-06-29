@@ -515,6 +515,8 @@ release:
     - node tools/b2-upload.js
     - echo "Extracting release notes..."
     - node tools/extract-release-notes.js
+    - echo "Packaging internal addons..."
+    - go run tools/build-addon-zips.go
     - echo "Creating GitLab release..."
 
     # FIX: Export the explicit token so the glab CLI is fully authenticated to create the release
@@ -532,4 +534,6 @@ release:
       - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
       - apps/desktop/build/bin/MundusSetup.exe
       - apps/desktop/build/bin/MundusSetup.exe.sha256
+      - apps/desktop/build/bin/mundus-addon-*.zip
+      - apps/desktop/build/bin/mundus-addon-*.zip.sha256
     expire_in: 1 week
