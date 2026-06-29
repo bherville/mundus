@@ -1,5 +1,5 @@
 ---
-"mundus": minor
+"mundus-profiler": minor
 ---
 
 ### Minor Changes
