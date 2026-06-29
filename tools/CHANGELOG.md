@@ -1,5 +1,13 @@
 # mundus-tools
 
+## 0.29.1
+
+### Patch Changes
+
+- 7c74229: Deduplicate and clean up release notes generation for GitLab releases. The release notes extraction script (`tools/extract-release-notes.js`) now aggregates changes by category (Major/Minor/Patch) and deduplicates identical entries across workspace packages, preventing duplicate notes from being published when multiple packages are version-bumped together.
+
+## 0.29.0
+
 ## 0.28.5
 
 ## 0.28.4
