@@ -268,6 +268,7 @@ determine-version:
       if [ -n "$CHANGESETS" ]; then
         echo "Found changesets. Bumping version locally to calculate the next version..."
         pnpm changeset version
+        pnpm run version
       fi
     # FIX: Point to the ROOT package.json
     - export APP_VERSION=$(node -p "require('./package.json').version")
@@ -316,6 +317,9 @@ determine-version:
       - apps/desktop/frontend/package.json
       - apps/desktop/wails.json
       - apps/cli/versioninfo.json
+      - libs/core/package.json
+      - apps/*/!*.txt
+      - libs/core/provider/mundus/embed_addons/
 
 build-linux:
   stage: build
@@ -446,8 +450,9 @@ release:
         # here would double-bump (e.g. 0.23.24 -> 0.23.25) and break CHANGELOG.md
         # generation. We restore the package.json files to their pre-bump state
         # so changeset version performs a correct single-bump.
-        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json || true
+        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json apps/*/!*.txt libs/core/provider/mundus/embed_addons/ || true
         pnpm changeset version
+        pnpm run version
 
         # APP_VERSION (from determine-version dotenv) is the version the binaries
         # were built with. Use it as the authoritative release version.
