@@ -157,7 +157,10 @@ type MockAddonProviderForAutolink struct {
 }
 
 func (m *MockAddonProviderForAutolink) Name() string { return "mock" }
-func (m *MockAddonProviderForAutolink) Search(query string) ([]domain.AddonMetadata, error) {
+func (m *MockAddonProviderForAutolink) GetProviders() []domain.ProviderInfo {
+	return []domain.ProviderInfo{{ID: "mock", Name: "Mock Provider"}}
+}
+func (m *MockAddonProviderForAutolink) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	m.searchQuery = query
 	return m.searchResults, m.err
 }
@@ -182,10 +185,10 @@ func (m *MockAddonProviderForAutolink) GetChangeLog(id string) (string, error) {
 	return "Mock Changelog", m.err
 }
 func (m *MockAddonProviderForAutolink) ClearCache() {}
-func (m *MockAddonProviderForAutolink) GetCatalog() ([]domain.AddonMetadata, error) {
+func (m *MockAddonProviderForAutolink) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	return nil, nil
 }
-func (m *MockAddonProviderForAutolink) GetCategories() ([]domain.Category, error) {
+func (m *MockAddonProviderForAutolink) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
 	if m.categories != nil {
 		return m.categories, m.err
 	}
@@ -323,7 +326,7 @@ func TestManager_Search(t *testing.T) {
 	}
 	mgr := New(prov, nil)
 
-	res, err := mgr.Search("Query")
+	res, err := mgr.Search("Query", domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("Search failed: %v", err)
 	}

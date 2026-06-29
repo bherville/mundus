@@ -131,11 +131,21 @@ func extractGroup(re *regexp.Regexp, data []byte, def string) string {
 // Name returns the identifier for this provider.
 func (p *MundusProvider) Name() string { return "mundus" }
 
+// GetProviders returns list of available sub-providers.
+func (p *MundusProvider) GetProviders() []domain.ProviderInfo {
+	return []domain.ProviderInfo{
+		{
+			ID:   domain.ProviderMundus,
+			Name: "Mundus",
+		},
+	}
+}
+
 // ClearCache is a no-op for internal provider.
 func (p *MundusProvider) ClearCache() {}
 
-// Search returns internal addons matching the query.
-func (p *MundusProvider) Search(query string) ([]domain.AddonMetadata, error) {
+// Search returns addons matching the query string.
+func (p *MundusProvider) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	var results []domain.AddonMetadata
 	query = strings.ToLower(query)
 	for _, addon := range p.addons {
@@ -241,8 +251,8 @@ func (p *MundusProvider) GetChangeLog(id string) (string, error) {
 	return "", fmt.Errorf("addon not found")
 }
 
-// GetCatalog retrieves the list of internally managed addons.
-func (p *MundusProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+// GetCatalog retrieves the entire catalog of addons.
+func (p *MundusProvider) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	var results []domain.AddonMetadata
 	for _, addon := range p.addons {
 		results = append(results, addon.Metadata)
@@ -250,8 +260,8 @@ func (p *MundusProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	return results, nil
 }
 
-// GetCategories returns the categories supported by the internal provider.
-func (p *MundusProvider) GetCategories() ([]domain.Category, error) {
+// GetCategories returns a hardcoded list of categories, or dynamically groups them.
+func (p *MundusProvider) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
 	return []domain.Category{
 		{ID: "Utility", Name: "Utility"},
 	}, nil

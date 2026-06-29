@@ -42,6 +42,22 @@ type Category struct {
 	Name string `json:"name"`
 }
 
+// ProviderID represents a strongly-typed identifier for an addon provider.
+type ProviderID string
+
+const (
+	ProviderESOUI  ProviderID = "esoui"
+	ProviderMundus ProviderID = "mundus"
+)
+
+// ProviderInfo represents addon provider information.
+type ProviderInfo struct {
+	ID        ProviderID `json:"id"`
+	Name      string     `json:"name"`
+	IsDefault bool       `json:"is_default"`
+}
+
+
 // Addon represents an addon as tracked by the application.
 // It combines remote metadata with local installation state.
 type Addon struct {

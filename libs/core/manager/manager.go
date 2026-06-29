@@ -46,6 +46,34 @@ func (m *AddonManager) emit(eventName string, data interface{}) {
 	}
 }
 
+func (m *AddonManager) getDefaultProvider() domain.ProviderID {
+	if m.storer == nil {
+		return domain.ProviderESOUI
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil || cfg.ActiveBackend == "" {
+		return domain.ProviderESOUI
+	}
+	return domain.ProviderID(cfg.ActiveBackend)
+}
+
+// GetProviders returns list of available sub-providers with the default set from config.
+func (m *AddonManager) GetProviders() []domain.ProviderInfo {
+	if m.provider == nil {
+		return nil
+	}
+	providers := m.provider.GetProviders()
+	defaultProvider := m.getDefaultProvider()
+	for i := range providers {
+		if providers[i].ID == defaultProvider {
+			providers[i].IsDefault = true
+		} else {
+			providers[i].IsDefault = false
+		}
+	}
+	return providers
+}
+
 // Install downloads and installs an addon by ID.
 func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
 	logger.Infof("Installing addon %s", id)
@@ -114,19 +142,28 @@ func (m *AddonManager) ClearCache() {
 	m.provider.ClearCache()
 }
 
-// Search queries the provider for addons. matching a query string.
-func (m *AddonManager) Search(query string) ([]domain.AddonMetadata, error) {
-	return m.provider.Search(query)
+// Search queries the provider for addons matching a query string.
+func (m *AddonManager) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
+	if provider.ID == "" {
+		provider.ID = m.getDefaultProvider()
+	}
+	return m.provider.Search(query, provider)
 }
 
 // GetCategories returns all available categories from the provider.
-func (m *AddonManager) GetCategories() ([]domain.Category, error) {
-	return m.provider.GetCategories()
+func (m *AddonManager) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
+	if provider.ID == "" {
+		provider.ID = m.getDefaultProvider()
+	}
+	return m.provider.GetCategories(provider)
 }
 
 // GetCatalog returns all available addons from the provider's catalog.
-func (m *AddonManager) GetCatalog() ([]domain.AddonMetadata, error) {
-	return m.provider.GetCatalog()
+func (m *AddonManager) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
+	if provider.ID == "" {
+		provider.ID = m.getDefaultProvider()
+	}
+	return m.provider.GetCatalog(provider)
 }
 
 // ListInstalled returns all locally installed addons.
@@ -162,7 +199,7 @@ func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 
 	// Map category IDs to Titles
 	if m.provider != nil {
-		if cats, err := m.provider.GetCategories(); err == nil {
+		if cats, err := m.provider.GetCategories(domain.ProviderInfo{}); err == nil {
 			catMap := make(map[string]string)
 			for _, cat := range cats {
 				catMap[cat.ID] = cat.Name

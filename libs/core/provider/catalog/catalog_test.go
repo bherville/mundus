@@ -16,7 +16,10 @@ type mockProvider struct {
 }
 
 func (m *mockProvider) Name() string { return "mock" }
-func (m *mockProvider) Search(q string) ([]domain.AddonMetadata, error) { return nil, nil }
+func (m *mockProvider) GetProviders() []domain.ProviderInfo {
+	return []domain.ProviderInfo{{ID: "mock", Name: "Mock Provider"}}
+}
+func (m *mockProvider) Search(q string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) { return nil, nil }
 func (m *mockProvider) GetAddon(id string) (domain.AddonMetadata, error) {
 	return domain.AddonMetadata{ID: id, Name: "Fallback"}, nil
 }
@@ -27,14 +30,14 @@ func (m *mockProvider) GetUpdates(installed []domain.Addon, onProgress func(curr
 func (m *mockProvider) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) { return nil, nil }
 func (m *mockProvider) GetChangeLog(id string) (string, error)                     { return "", nil }
 func (m *mockProvider) ClearCache()                                                {}
-func (m *mockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+func (m *mockProvider) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	m.getCatalogCalls++
 	if m.catalogErr != nil {
 		return nil, m.catalogErr
 	}
 	return m.catalogData, nil
 }
-func (m *mockProvider) GetCategories() ([]domain.Category, error) {
+func (m *mockProvider) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
 	return nil, nil
 }
 
@@ -47,7 +50,7 @@ func TestCatalogCache_GetCatalog(t *testing.T) {
 	cache := catalog.New(underlying, 100*time.Millisecond)
 
 	// First call should fetch
-	cat, err := cache.GetCatalog()
+	cat, err := cache.GetCatalog(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -59,7 +62,7 @@ func TestCatalogCache_GetCatalog(t *testing.T) {
 	}
 
 	// Second call should be cached
-	cat, err = cache.GetCatalog()
+	cat, err = cache.GetCatalog(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -71,7 +74,7 @@ func TestCatalogCache_GetCatalog(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 
 	// Third call should fetch again
-	cat, err = cache.GetCatalog()
+	cat, err = cache.GetCatalog(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -105,7 +108,7 @@ func TestCatalogCache_Search(t *testing.T) {
 	underlying := &mockProvider{catalogData: mockData}
 	cache := catalog.New(underlying, 1*time.Hour)
 
-	results, err := cache.Search("awesome")
+	results, err := cache.Search("awesome", domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -118,7 +121,7 @@ func TestCatalogCache_FetchErrorFallback(t *testing.T) {
 	underlying := &mockProvider{catalogErr: errors.New("network error")}
 	cache := catalog.New(underlying, 1*time.Hour)
 
-	_, err := cache.GetCatalog()
+	_, err := cache.GetCatalog(domain.ProviderInfo{})
 	if err == nil {
 		t.Error("expected error, got nil")
 	}

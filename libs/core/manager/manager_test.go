@@ -16,7 +16,10 @@ type MockProvider struct {
 }
 
 func (m *MockProvider) Name() string { return "mock" }
-func (m *MockProvider) Search(q string) ([]domain.AddonMetadata, error) { return nil, nil }
+func (m *MockProvider) GetProviders() []domain.ProviderInfo {
+	return []domain.ProviderInfo{{ID: "mock", Name: "Mock Provider"}}
+}
+func (m *MockProvider) Search(q string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) { return nil, nil }
 func (m *MockProvider) GetAddon(id string) (domain.AddonMetadata, error) { return m.addons[id], nil }
 func (m *MockProvider) Download(id string) ([]byte, error) { return []byte("mock-zip"), nil }
 func (m *MockProvider) GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
@@ -31,14 +34,14 @@ func (m *MockProvider) GetUpdates(installed []domain.Addon, onProgress func(curr
 func (m *MockProvider) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) { return nil, nil }
 func (m *MockProvider) GetChangeLog(id string) (string, error) { return "", nil }
 func (m *MockProvider) ClearCache() {}
-func (m *MockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+func (m *MockProvider) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	var result []domain.AddonMetadata
 	for _, add := range m.addons {
 		result = append(result, add)
 	}
 	return result, nil
 }
-func (m *MockProvider) GetCategories() ([]domain.Category, error) {
+func (m *MockProvider) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
 	return nil, nil
 }
 

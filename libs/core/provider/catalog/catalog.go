@@ -33,6 +33,11 @@ func (c *CatalogCache) Name() string {
 	return "catalog-cache"
 }
 
+// GetProviders returns list of available sub-providers.
+func (c *CatalogCache) GetProviders() []domain.ProviderInfo {
+	return c.underlying.GetProviders()
+}
+
 // ensureCatalog loads the catalog if it is not already loaded or is stale.
 func (c *CatalogCache) ensureCatalog() error {
 	c.mu.RLock()
@@ -52,7 +57,7 @@ func (c *CatalogCache) ensureCatalog() error {
 	}
 
 	logger.Info("CatalogCache: fetching fresh catalog from underlying provider")
-	newCatalog, err := c.underlying.GetCatalog()
+	newCatalog, err := c.underlying.GetCatalog(domain.ProviderInfo{})
 	if err != nil {
 		return err
 	}
@@ -64,10 +69,10 @@ func (c *CatalogCache) ensureCatalog() error {
 }
 
 // Search returns addons matching the query string by searching the cached catalog.
-func (c *CatalogCache) Search(query string) ([]domain.AddonMetadata, error) {
+func (c *CatalogCache) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	if err := c.ensureCatalog(); err != nil {
 		logger.Warnf("CatalogCache: failed to ensure catalog during search: %v. Falling back to underlying provider.", err)
-		return c.underlying.Search(query)
+		return c.underlying.Search(query, provider)
 	}
 
 	c.mu.RLock()
@@ -91,6 +96,9 @@ func (c *CatalogCache) Search(query string) ([]domain.AddonMetadata, error) {
 			}
 		}
 		if match {
+			if provider.ID != "" && addon.ProviderName != string(provider.ID) {
+				continue
+			}
 			results = append(results, addon)
 		}
 	}
@@ -134,19 +142,24 @@ func (c *CatalogCache) ClearCache() {
 }
 
 // GetCatalog returns the cached catalog or fetches it if not present.
-func (c *CatalogCache) GetCatalog() ([]domain.AddonMetadata, error) {
+func (c *CatalogCache) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	if err := c.ensureCatalog(); err != nil {
 		return nil, err
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	// Return a copy to avoid mutation issues
-	res := make([]domain.AddonMetadata, len(c.catalog))
-	copy(res, c.catalog)
+	// Return a copy to avoid mutation issues, filtered by provider ID if specified
+	var res []domain.AddonMetadata
+	for _, addon := range c.catalog {
+		if provider.ID != "" && addon.ProviderName != string(provider.ID) {
+			continue
+		}
+		res = append(res, addon)
+	}
 	return res, nil
 }
 
 // GetCategories returns the categories supported by the underlying provider.
-func (c *CatalogCache) GetCategories() ([]domain.Category, error) {
-	return c.underlying.GetCategories()
+func (c *CatalogCache) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
+	return c.underlying.GetCategories(provider)
 }

@@ -18,7 +18,7 @@ func TestMundusProvider(t *testing.T) {
 	p.ClearCache() // No-op, just check no panic
 
 	// 1. Search
-	res, err := p.Search("profiler")
+	res, err := p.Search("profiler", domain.ProviderInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestMundusProvider(t *testing.T) {
 		t.Errorf("Expected mundus:profiler search results, got %v", res)
 	}
 
-	resEmpty, _ := p.Search("other")
+	resEmpty, _ := p.Search("other", domain.ProviderInfo{})
 	if len(resEmpty) != 0 {
 		t.Errorf("Expected empty search, got %v", resEmpty)
 	}
@@ -98,7 +98,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 7. GetCatalog
-	catalog, err := p.GetCatalog()
+	catalog, err := p.GetCatalog(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}

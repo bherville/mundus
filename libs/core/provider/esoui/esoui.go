@@ -23,6 +23,16 @@ func (p *ESOUIProvider) Name() string {
 	return "esoui"
 }
 
+// GetProviders returns list of available sub-providers.
+func (p *ESOUIProvider) GetProviders() []domain.ProviderInfo {
+	return []domain.ProviderInfo{
+		{
+			ID:   domain.ProviderESOUI,
+			Name: "ESOUI",
+		},
+	}
+}
+
 // ClearCache clears the underlying client cache.
 func (p *ESOUIProvider) ClearCache() {
 	p.client.ClearCache()
@@ -39,8 +49,8 @@ func (p *ESOUIProvider) mapCategory(meta *domain.AddonMetadata, catMap map[strin
 	}
 }
 
-// Search queries the ESOUI API filelist.
-func (p *ESOUIProvider) Search(query string) ([]domain.AddonMetadata, error) {
+// Search returns addons matching the query string from ESOUI.
+func (p *ESOUIProvider) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	apiAddons, err := p.client.Search(query)
 	if err != nil {
 		return nil, err
@@ -160,8 +170,8 @@ func (p *ESOUIProvider) GetChangeLog(id string) (string, error) {
 	return changeLog, nil
 }
 
-// GetCatalog retrieves all available addons from the ESOUI filelist API.
-func (p *ESOUIProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+// GetCatalog returns all available addons.
+func (p *ESOUIProvider) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	list, err := p.client.GetFileList()
 	if err != nil {
 		return nil, err
@@ -176,8 +186,8 @@ func (p *ESOUIProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	return results, nil
 }
 
-// GetCategories fetches all available categories from the provider.
-func (p *ESOUIProvider) GetCategories() ([]domain.Category, error) {
+// GetCategories fetches and maps ESOUI categories.
+func (p *ESOUIProvider) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
 	apiCats, err := p.client.GetCategoryList()
 	if err != nil {
 		return nil, err

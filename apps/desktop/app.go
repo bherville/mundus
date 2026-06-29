@@ -332,20 +332,25 @@ func (a *App) QueueDeleteProfile(id string) {
 	})
 }
 
-// SearchAddons searches for addons by query string.
-func (a *App) SearchAddons(query string) ([]manager.AddonMetadata, error) {
-	return a.addonm.Search(query)
+// GetProviders returns list of available sub-providers.
+func (a *App) GetProviders() []domain.ProviderInfo {
+	return a.addonm.GetProviders()
+}
+
+// SearchAddons searches for addons by query string and provider.
+func (a *App) SearchAddons(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
+	return a.addonm.Search(query, provider)
 }
 
 // GetCategories returns all available categories from the provider.
-func (a *App) GetCategories() ([]domain.Category, error) {
-	return a.addonm.GetCategories()
+func (a *App) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
+	return a.addonm.GetCategories(provider)
 }
 
-// BrowseAddons returns all addons from the catalog, optionally filtered by category name.
+// BrowseAddons returns all addons from the catalog, optionally filtered by category name and provider.
 // If category is empty, all addons are returned.
-func (a *App) BrowseAddons(category string) ([]domain.AddonMetadata, error) {
-	catalog, err := a.addonm.GetCatalog()
+func (a *App) BrowseAddons(category string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
+	catalog, err := a.addonm.GetCatalog(provider)
 	if err != nil {
 		return nil, err
 	}

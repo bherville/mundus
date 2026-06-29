@@ -24,6 +24,15 @@ func (p *CompositeProvider) Name() string {
 	return "composite"
 }
 
+// GetProviders returns list of available sub-providers.
+func (p *CompositeProvider) GetProviders() []domain.ProviderInfo {
+	var res []domain.ProviderInfo
+	for _, child := range p.providers {
+		res = append(res, child.GetProviders()...)
+	}
+	return res
+}
+
 // ClearCache clears the underlying cache of all wrapped providers.
 func (p *CompositeProvider) ClearCache() {
 	for _, child := range p.providers {
@@ -31,11 +40,14 @@ func (p *CompositeProvider) ClearCache() {
 	}
 }
 
-// Search returns addons matching the query string by querying all providers.
-func (p *CompositeProvider) Search(query string) ([]domain.AddonMetadata, error) {
+// Search returns addons matching the query string by querying providers.
+func (p *CompositeProvider) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	var results []domain.AddonMetadata
 	for _, child := range p.providers {
-		addons, err := child.Search(query)
+		if provider.ID != "" && child.Name() != string(provider.ID) {
+			continue
+		}
+		addons, err := child.Search(query, provider)
 		if err == nil {
 			results = append(results, addons...)
 		}
@@ -123,11 +135,14 @@ func (p *CompositeProvider) GetChangeLog(id string) (string, error) {
 	return "", nil
 }
 
-// GetCatalog retrieves and merges catalogs from all child providers.
-func (p *CompositeProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+// GetCatalog retrieves and merges catalogs from child providers.
+func (p *CompositeProvider) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	var results []domain.AddonMetadata
 	for _, child := range p.providers {
-		addons, err := child.GetCatalog()
+		if provider.ID != "" && child.Name() != string(provider.ID) {
+			continue
+		}
+		addons, err := child.GetCatalog(provider)
 		if err == nil {
 			results = append(results, addons...)
 		}
@@ -135,12 +150,15 @@ func (p *CompositeProvider) GetCatalog() ([]domain.AddonMetadata, error) {
 	return results, nil
 }
 
-// GetCategories fetches and merges categories from all child providers.
-func (p *CompositeProvider) GetCategories() ([]domain.Category, error) {
+// GetCategories fetches and merges categories from child providers.
+func (p *CompositeProvider) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
 	var results []domain.Category
 	seen := make(map[string]bool)
 	for _, child := range p.providers {
-		cats, err := child.GetCategories()
+		if provider.ID != "" && child.Name() != string(provider.ID) {
+			continue
+		}
+		cats, err := child.GetCategories(provider)
 		if err == nil {
 			for _, c := range cats {
 				if !seen[c.ID] {
