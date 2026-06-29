@@ -1,7 +1,7 @@
 # mundus-profiler
 
-## 1.1.0
+## 0.0.1
 
-### Minor Changes
+### Patch Changes
 
 - Initial tracking via changesets.

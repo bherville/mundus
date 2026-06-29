@@ -67,24 +67,24 @@ func TestMundusProvider(t *testing.T) {
 	// 4. GetUpdates
 	installed := []domain.Addon{
 		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: "0.0.0"}}, // needs update
-		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: "1.1.0"}}, // up to date (1.1.0 matches)
+		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: "0.1.0"}}, // up to date (0.1.0 matches)
 	}
 	updates, err := p.GetUpdates(installed, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(updates) != 1 || updates[0].Version != "1.1.0" {
-		t.Errorf("Expected 1 update to version 1.1.0, got %v", updates)
+	if len(updates) != 1 || updates[0].Version != "0.1.0" {
+		t.Errorf("Expected 1 update to version 0.1.0, got %v", updates)
 	}
 
 	// 5. CheckUpdate
 	up, err := p.CheckUpdate(installed[0])
-	if err != nil || up == nil || up.Version != "1.1.0" {
+	if err != nil || up == nil || up.Version != "0.1.0" {
 		t.Errorf("Expected update for 0.0.0, got %v, err: %v", up, err)
 	}
 	up2, err := p.CheckUpdate(installed[1])
 	if err != nil || up2 != nil {
-		t.Errorf("Expected no update for 1.1.0, got %v, err: %v", up2, err)
+		t.Errorf("Expected no update for 0.1.0, got %v, err: %v", up2, err)
 	}
 
 	// 6. GetChangeLog
