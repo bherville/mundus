@@ -101,7 +101,20 @@ function MundusProfiler.OnSortClicked(key)
     MundusProfiler.BuildList()
 end
 
+function MundusProfiler.OnResize()
+    MundusProfiler.BuildList()
+end
+
 function MundusProfiler.BuildList()
+    -- Recalculate MAX_ROWS based on container height
+    local listContainer = MundusProfilerUIListContainer
+    if listContainer then
+        local listHeight = listContainer:GetHeight()
+        if listHeight > 0 then
+            MundusProfiler.UI.MAX_ROWS = math.floor(listHeight / MundusProfiler.UI.ROW_HEIGHT)
+        end
+    end
+
     -- Filter
     MundusProfiler.UI.filteredData = {}
     for _, item in ipairs(MundusProfiler.UI.data) do
@@ -131,9 +144,15 @@ function MundusProfiler.BuildList()
     local numItems = #MundusProfiler.UI.filteredData
     local maxOffset = math.max(0, numItems - MundusProfiler.UI.MAX_ROWS)
     MundusProfilerUIScrollbar:SetMinMax(0, maxOffset)
-    MundusProfilerUIScrollbar:SetValue(0)
+    
+    -- Keep the scrollbar value within limits
+    local currentVal = MundusProfilerUIScrollbar:GetValue()
+    if currentVal > maxOffset then
+        MundusProfilerUIScrollbar:SetValue(maxOffset)
+        currentVal = maxOffset
+    end
 
-    MundusProfiler.UpdateRows(0)
+    MundusProfiler.UpdateRows(currentVal)
 end
 
 function MundusProfiler.UpdateRows(offset)
@@ -142,29 +161,38 @@ function MundusProfiler.UpdateRows(offset)
 
     local maxTime = MundusProfiler.UI.maxTime
     if maxTime <= 0 then maxTime = 1 end
-    local MAX_BAR_WIDTH = 150
 
-    for i = 1, MundusProfiler.UI.MAX_ROWS do
+    local totalRowsToProcess = math.max(MundusProfiler.UI.MAX_ROWS, #MundusProfiler.UI.rows)
+    for i = 1, totalRowsToProcess do
         local row = MundusProfiler.UI.rows[i]
-        if not row then
-            row = WINDOW_MANAGER:CreateControlFromVirtual("MundusProfilerRow", listContainer, "MundusProfilerRowTemplate", i)
-            row:SetAnchor(TOPLEFT, listContainer, TOPLEFT, 0, (i - 1) * MundusProfiler.UI.ROW_HEIGHT)
-            MundusProfiler.UI.rows[i] = row
-        end
-
-        local dataIndex = i + math.floor(offset)
-        local item = MundusProfiler.UI.filteredData[dataIndex]
-
-        if item then
-            row:SetHidden(false)
-            row:GetNamedChild("Name"):SetText(item.name)
-            row:GetNamedChild("Time"):SetText(string.format("%dms", item.time))
-            
-            local bar = row:GetNamedChild("Bar")
-            local barWidth = math.max(1, (item.time / maxTime) * MAX_BAR_WIDTH)
-            bar:SetDimensions(barWidth, 20)
+        
+        if i > MundusProfiler.UI.MAX_ROWS then
+            if row then row:SetHidden(true) end
         else
-            row:SetHidden(true)
+            if not row then
+                row = WINDOW_MANAGER:CreateControlFromVirtual("MundusProfilerRow", listContainer, "MundusProfilerRowTemplate", i)
+                row:SetAnchor(TOPLEFT, listContainer, TOPLEFT, 0, (i - 1) * MundusProfiler.UI.ROW_HEIGHT)
+                row:SetAnchor(TOPRIGHT, listContainer, TOPRIGHT, 0, (i - 1) * MundusProfiler.UI.ROW_HEIGHT)
+                MundusProfiler.UI.rows[i] = row
+            end
+
+            local dataIndex = i + math.floor(offset)
+            local item = MundusProfiler.UI.filteredData[dataIndex]
+
+            if item then
+                row:SetHidden(false)
+                row:GetNamedChild("Name"):SetText(item.name)
+                row:GetNamedChild("Time"):SetText(string.format("%dms", item.time))
+                
+                local bar = row:GetNamedChild("Bar")
+                local rowWidth = row:GetWidth()
+                if rowWidth == 0 then rowWidth = 520 end
+                local maxBarWidth = math.max(50, rowWidth - 370)
+                local barWidth = math.max(1, (item.time / maxTime) * maxBarWidth)
+                bar:SetDimensions(barWidth, 20)
+            else
+                row:SetHidden(true)
+            end
         end
     end
 end

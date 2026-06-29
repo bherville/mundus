@@ -1,10 +1,16 @@
 <GuiXml>
     <Controls>
-        <TopLevelControl name="MundusProfilerUI" hidden="true" mouseEnabled="true" movable="true" clampedToScreen="true">
+        <TopLevelControl name="MundusProfilerUI" hidden="true" mouseEnabled="true" movable="true" clampedToScreen="true" resizeEnabled="true">
             <Dimensions x="600" y="550" />
-            <Anchor point="CENTER" />
+            <DimensionConstraints minX="500" minY="350" maxX="1200" maxY="1000" />
+            <OnResizeStop>
+                MundusProfiler.OnResize()
+            </OnResizeStop>
             <Controls>
-                <Backdrop name="$(parent)BG" inherits="ZO_DefaultBackdrop" />
+                <Backdrop name="$(parent)BG" inherits="ZO_DefaultBackdrop">
+                    <Anchor point="TOPLEFT" />
+                    <Anchor point="BOTTOMRIGHT" />
+                </Backdrop>
                 
                 <!-- Title -->
                 <Label name="$(parent)Title" font="ZoFontHeader4" text="Mundus Profiler">
@@ -54,7 +60,8 @@
                 </Button>
                 <Label name="$(parent)BarHeader" font="ZoFontHeader" text="Chart">
                     <Anchor point="TOPLEFT" relativeTo="$(parent)SortTime" relativePoint="TOPRIGHT" offsetX="10" offsetY="0" />
-                    <Dimensions x="150" y="24" />
+                    <Anchor point="TOPRIGHT" offsetX="-40" />
+                    <Dimensions y="24" />
                 </Label>
 
                 <!-- List Container -->
@@ -80,12 +87,30 @@
                     </OnClicked>
                 </Button>
 
+                <!-- Resize Handle -->
+                <Control name="$(parent)ResizeHandle" mouseEnabled="true">
+                    <Anchor point="BOTTOMRIGHT" />
+                    <Dimensions x="16" y="16" />
+                    <OnMouseDown>
+                        self:GetParent():StartResize()
+                    </OnMouseDown>
+                    <OnMouseUp>
+                        self:GetParent():StopResize()
+                    </OnMouseUp>
+                    <Controls>
+                        <Texture name="$(parent)Icon" textureFile="EsoUI/Art/Buttons/resize_handle.dds">
+                            <Anchor point="BOTTOMRIGHT" />
+                            <Dimensions x="16" y="16" />
+                        </Texture>
+                    </Controls>
+                </Control>
+
             </Controls>
         </TopLevelControl>
 
         <!-- Template for each row -->
         <Control name="MundusProfilerRowTemplate" virtual="true">
-            <Dimensions x="520" y="30" />
+            <Dimensions y="30" />
             <Controls>
                 <Label name="$(parent)Name" font="ZoFontGame" wrapMode="ELLIPSIS">
                     <Anchor point="LEFT" offsetX="5" />
