@@ -25,7 +25,7 @@ function findChangelogs(dir, fileList = []) {
 }
 
 const changelogs = findChangelogs(rootDir);
-let combinedNotes = [];
+const groupedNotes = new Map();
 
 // Match the specific version header and everything until the next version header or EOF
 const versionRegex = new RegExp(`## ${version.replace(/\./g, '\\.')}.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)`, 's');
@@ -36,17 +36,52 @@ for (const cl of changelogs) {
   
   if (match && match[1].trim()) {
     const notes = match[1].trim();
-    if (notes) {
-      // Try to get package name from the first H1 header in the changelog
-      const pkgNameMatch = txt.match(/^# (.*?)\n/);
-      const pkgName = pkgNameMatch ? pkgNameMatch[1].trim() : path.relative(rootDir, path.dirname(cl)) || 'mundus';
+    
+    // Parse sections
+    const sectionRegex = /### (.*?)\n([\s\S]*?)(?=### |$)/g;
+    let hasSections = false;
+    let sectionMatch;
+    
+    while ((sectionMatch = sectionRegex.exec(notes)) !== null) {
+      hasSections = true;
+      const type = sectionMatch[1].trim();
+      const content = sectionMatch[2].trim();
       
-      combinedNotes.push(`### ${pkgName}\n\n${notes}`);
+      if (!groupedNotes.has(type)) {
+        groupedNotes.set(type, new Set());
+      }
+      
+      const entries = content.split(/(?=^- )/m);
+      for (const entry of entries) {
+        if (entry.trim()) {
+          groupedNotes.get(type).add(entry.trim());
+        }
+      }
+    }
+    
+    // Fallback if there are no sections
+    if (!hasSections && notes) {
+      if (!groupedNotes.has('General')) {
+        groupedNotes.set('General', new Set());
+      }
+      const entries = notes.split(/(?=^- )/m);
+      for (const entry of entries) {
+        if (entry.trim()) {
+          groupedNotes.get('General').add(entry.trim());
+        }
+      }
     }
   }
 }
 
-let finalNotes = combinedNotes.join('\n\n');
+let finalNotesArray = [];
+for (const [type, entriesSet] of groupedNotes.entries()) {
+  if (entriesSet.size > 0) {
+    finalNotesArray.push(`### ${type}\n\n${Array.from(entriesSet).join('\n\n')}`);
+  }
+}
+
+let finalNotes = finalNotesArray.join('\n\n');
 
 // Fallback if no changes were found
 if (!finalNotes) {
@@ -54,4 +89,4 @@ if (!finalNotes) {
 }
 
 fs.writeFileSync('notes.md', finalNotes);
-console.log(`Extracted release notes for version ${version} from ${changelogs.length} files.`);
+console.log(`Extracted and deduplicated release notes for version ${version} from ${changelogs.length} files.`);
