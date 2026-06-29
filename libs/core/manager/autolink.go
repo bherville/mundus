@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -113,29 +112,15 @@ func cleanAndGenerateQueries(title string, version string) []string {
 	return queries
 }
 
-// LinkUnmanagedAddon links an unmanaged addon to an ESOUI ID.
+// LinkUnmanagedAddon links an unmanaged addon to an ID or URL.
 func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
-	logger.Debugf("Linking unmanaged addon '%s' to ESOUI ID: %s", folderName, id)
+	logger.Debugf("Linking unmanaged addon '%s' to ID: %s", folderName, id)
+	id = ParseAddonID(id)
 	if id == "" {
-		return fmt.Errorf("invalid ESOUI URL or ID")
+		return fmt.Errorf("invalid addon URL or ID")
 	}
 
-	// Try to extract ID if it's a URL
-	if strings.Contains(id, "info") {
-		re := regexp.MustCompile(`info(\d+)`)
-		match := re.FindStringSubmatch(id)
-		if len(match) > 1 {
-			id = match[1]
-		}
-	} else if strings.Contains(id, "fileid=") {
-		re := regexp.MustCompile(`fileid=(\d+)`)
-		match := re.FindStringSubmatch(id)
-		if len(match) > 1 {
-			id = match[1]
-		}
-	}
-
-	// Fetch details from ESOUI
+	// Fetch details from provider
 	metadata, err := m.provider.GetAddon(id)
 	if err != nil {
 		return fmt.Errorf("failed to fetch addon details: %w", err)

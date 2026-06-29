@@ -38,6 +38,7 @@
         "{workspaceRoot}/go.work",
         "{workspaceRoot}/go.work.sum",
         "{workspaceRoot}/libs/**/*.go",
+        "{workspaceRoot}/libs/**/embed_addons/**/*",
         "{projectRoot}/**/*.go",
         "{projectRoot}/wails.json",
         "{projectRoot}/build/windows/info.json"

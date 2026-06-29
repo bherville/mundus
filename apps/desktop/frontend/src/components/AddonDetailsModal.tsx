@@ -157,8 +157,8 @@ export function AddonDetailsModal() {
   const isInstalledAddon = 'installed_path' in activeAddonDetails;
   const addon = isInstalledAddon ? (activeAddonDetails as domain.Addon).metadata : (activeAddonDetails as domain.AddonMetadata);
   const localInfo = isInstalledAddon ? (activeAddonDetails as domain.Addon) : null;
-  const addonUrl = addon.url || (addon.id ? `https://www.esoui.com/downloads/info${addon.id}.html` : '');
-  const changelogUrl = addon.changelog_url || (addon.id ? `https://www.esoui.com/downloads/info${addon.id}.html#changelog` : '');
+  const addonUrl = addon.url || '';
+  const changelogUrl = addon.changelog_url || '';
   const folderName = localInfo ? localInfo.installed_path.split(/[\\/]/).pop() || '' : addon.name || addon.id || '';
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
 
@@ -234,11 +234,11 @@ export function AddonDetailsModal() {
           <div className="min-w-0 pr-4">
             <div className="flex items-center gap-3 mb-2">
               <h2 className="text-2xl font-display text-eso-light truncate">{addon.name}</h2>
-              {addon.id && (
+              {addonUrl && (
                 <button
                   onClick={() => openBrowserURL(addonUrl)}
                   className="text-eso-stone hover:text-eso-light transition-colors shrink-0 mt-1"
-                  title="View on ESOUI"
+                  title="View Website"
                 >
                   <ExternalLink className="w-5 h-5" />
                 </button>
@@ -428,18 +428,20 @@ export function AddonDetailsModal() {
                     })()}
                   </>
                 )}
-                <div className="ml-auto flex items-center">
-                  <button
-                    onClick={() => openBrowserURL(changelogUrl)}
-                    className="text-eso-stone hover:text-eso-light transition-colors"
-                    title="View on ESOUI"
-                  >
-                    <span className="ml-2 text-eso-stone/80 text-sm flex items-center gap-1 cursor-pointer">
-                      <span>View on ESOUI</span>
-                      <ExternalLink className="w-4 h-4 shrink-0" />
-                    </span>
-                  </button>
-                </div>
+                {changelogUrl && (
+                  <div className="ml-auto flex items-center">
+                    <button
+                      onClick={() => openBrowserURL(changelogUrl)}
+                      className="text-eso-stone hover:text-eso-light transition-colors"
+                      title="View Change Log"
+                    >
+                      <span className="ml-2 text-eso-stone/80 text-sm flex items-center gap-1 cursor-pointer">
+                        <span>View Change Log</span>
+                        <ExternalLink className="w-4 h-4 shrink-0" />
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
               {isChangeLogExpanded && (
                 <div className="text-sm text-eso-stone/90 leading-relaxed bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light break-words space-y-4">

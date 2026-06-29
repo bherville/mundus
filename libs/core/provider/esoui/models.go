@@ -84,5 +84,6 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 		Dependencies: []string{},
 		// Return Parsed Date
 		LastUpdated: a.UIDate,
+		ProviderName: "esoui",
 	}
 }

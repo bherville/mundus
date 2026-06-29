@@ -1,0 +1,6 @@
+{
+  "name": "mundus-profiler",
+  "version": "0.0.1",
+  "private": true,
+  "mundusAddon": true
+}

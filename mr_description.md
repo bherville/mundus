@@ -1,47 +1,44 @@
-This Merge Request implements the Addon Change Log feature, satisfying the requirements for [Work Item #17](https://gitlab.com/bherville/mundus/-/work_items/17). It allows users to view the release history and changelogs for ESO addons directly from the application's side details panel, complete with version selection, automatic BBCode-to-Markdown conversion, and direct links to ESOUI.
+This Merge Request refactors the internal addon pipeline and Go backend provider in Mundus to be completely generic. This allows the workspace to support an arbitrary number of internally managed addons in a data-driven way, automatically syncing versions, embedding assets, packaging releases, and generating SHA256 checksums without manual backend or tooling modifications.
 
-Closes #17
+---
 
 ## Comprehensive Overview of Changes
 
-### Frontend Changes
+### Tooling & Release Automation
+- **Addon Identification flag:** Added `"mundusAddon": true` to `apps/mundus-profiler/package.json` to declaratively designate it as an internal addon.
+- **Dynamic Version Synchronizer (`tools/sync-addon-versions.js`)**: Replaces the hardcoded `sync-profiler-version.js`. It scans `apps/` for directories flagged with `"mundusAddon": true`, matches them with their corresponding `.txt` ESO manifest, and updates the `## Version:` field during Changeset releases.
+- **Build-Time Embed Generator (`tools/copy-addons-to-embed.js`)**: Dynamically copies all internal addons to `libs/core/provider/mundus/embed_addons` during `go generate`, stripping out `package.json` to prevent Nx project graph collisions.
+- **Release Packaging Utility (`tools/build-addon-zips.go`)**: A new portable Go script that bundles flagged addons into `.zip` archives format-compliant for ESO (files placed under a root folder matching the manifest name) and produces a `.sha256` checksum file.
+- **CI/CD Pipeline Integration (`.gitlab-ci.yml`)**: Updated the `release` job to package internal addons using `build-addon-zips.go` and include the generated `.zip` and `.sha256` files as GitLab release assets.
 
-- **Changelog Parsing Utility**:
-  - `apps/desktop/frontend/src/utils/changelogParser.ts` (NEW): Implements `parseChangelogVersions` to split raw BBCode changelogs from ESOUI into discrete version entries using regex heuristics (targeting bold headers like `[B]v1.0.0[/B]` or date patterns). Renames single-entry results to "Full Changelog" for optimal UX.
-  - `apps/desktop/frontend/src/utils/changelogParser.test.ts` (NEW): Adds comprehensive unit tests validating parsing robustness across multiple format types (various tags, prefixes, dates, and fallback behaviors).
-- **Details Panel Integration (`apps/desktop/frontend/src/components/AddonDetailsModal.tsx`)**:
-  - Fetches the changelog asynchronously when an addon is selected using the new Wails-bound `GetChangeLog` method.
-  - Renders a collapsable Change Log section at the top of the details panel, above the Description section.
-  - Provides a `<select>` dropdown next to the Change Log header allowing users to toggle between different parsed version entries.
-  - Displays localized status badges next to the selector indicating if the chosen version is the currently installed version or the next available update.
-  - Renders parsed changelogs safely using `ReactMarkdown`.
-  - Integrates an `<ExternalLink>` to the addon's changelog anchor on ESOUI.
-  - Implements collapsable headers with smooth chevron icons for the Description and Local Details sections.
-  - Fixes UI shifting issues by maintaining layout structural constraints when collapsing sections.
-- **Card Shortcut (`apps/desktop/frontend/src/components/AddonCard.tsx`)**:
-  - Appends a "View Changes" shortcut link in the addon card when an update is available. Clicking this link opens the details panel with the Change Log pre-expanded.
+### Backend Changes (`libs/core/provider/mundus`)
+- **Dynamic Addon Provider (`mundus.go`)**: Completely removed hardcoded `mundus:profiler` logic. 
+  - Scans `embed_addons/` directories at startup.
+  - Dynamically parses the ESO manifest (`.txt` file) using regex to extract metadata (Title, Author, Version, Description).
+  - Lazily fetches the local `CHANGELOG.md` for release notes.
+  - Serves all provider methods (`GetAddon`, `Search`, `Download`, `GetCatalog`, `GetUpdates`, etc.) using a registry populated from the scanner.
+- **Backwards Compatibility:** Added logic to strip the `mundus-` prefix from directories (e.g. `mundus-profiler` -> `mundus:profiler`) when mapping IDs to prevent breaking users' existing local installations.
 
-### Backend Changes
+### Documentation
+- **New Guide (`docs/internal-addons.md`)**: A detailed guide in the root `/docs` folder that documents the step-by-step process of creating, configuring, versioning, and releasing new internal addons.
 
-- **Domain Model updates (`libs/core/domain/types.go`)**:
-  - Added `ChangeLog` to `AddonMetadata` (using `omitempty` to prevent serializing raw changelogs to the local `mundus.json` database).
-- **ESOUI API Mapping (`libs/core/provider/esoui/models.go`)**:
-  - Mapped the ESOUI `UIChangeLog` string field in `APIAddon` and converted it to the domain `ChangeLog` in `ToAddonMetadata()`, treating `"None"` as empty.
-- **Provider Interface (`libs/core/provider/provider.go`, `esoui.go`)**:
-  - Extended the `AddonProvider` interface with `GetChangeLog(id string) (string, error)`.
-  - Implemented `GetChangeLog` in `ESOUIProvider` to fetch extended details (including changelogs) from the ESOUI filedetails endpoint on-demand.
-- **Manager Delegation (`libs/core/manager/manager.go`, `manager_test.go`)**:
-  - Exposed `GetChangeLog` via `AddonManager`, updating mock structures in tests to maintain compilation sanity.
-- **Wails Binding (`apps/desktop/app.go`)**:
-  - Bound the `GetChangeLog` method to the desktop Wails application so it is callable from React.
+---
 
 ## Context and Rationale
+- **Decoupled Architecture:** Hardcoding provider details like `"mundus:profiler"` makes scaling difficult. Moving to a directory-scanner approach makes adding new addons completely plug-and-play.
+- **Zero-Dependency Packaging:** Writing the packaging utility in Go avoids introducing heavy Node.js zip dependencies (like `adm-zip` or `archiver`) to the root workspace.
 
-- **BBCode parsing**: ESOUI changelogs are written in BBCode. Since React renders markdown natively, we parse the raw BBCode and translate standard formatting tags (like `[B]`, `[I]`, `[U]`, `[COLOR]`, `[URL]`, `[LIST]`) into standard markdown syntax to ensure readability.
-- **Visual Stability**: Transitioning state updates and collapse toggles could shift surrounding text. The dropdown list and collapsable header designs ensure that elements remain stable without shifting headers or causing jumping layouts.
-- **Cross-Platform/Performance**: Changelogs are fetched lazily/on-demand to prevent polluting network payloads during startup and to optimize memory usage on lower-end devices.
+---
 
-## Impact on System
+## Verification Plan
 
-- Enhures high transparency during updates, letting users review exact release notes before choosing to download.
-- Lays down a reusable pattern for lazy-loading extra details from providers.
+### Automated Tests
+- Updated `mundus_test.go` to adapt to the new dynamic loading and ID parsing behavior.
+- Verified test suite passes successfully:
+  ```bash
+  go test ./...
+  ```
+
+### Manual Verification
+- Verified `go run tools/build-addon-zips.go` successfully builds `mundus-addon-mundus-profiler-v1.1.0.zip` and its corresponding checksum.
+- Verified files in the ZIP are correctly wrapped in a `!MundusProfiler` directory and that `package.json` is successfully excluded.
