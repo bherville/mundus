@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { LoadingView, ErrorBox, EmptyState } from './UIComponents';
+import { LoadingView, ErrorBox, EmptyState, ToggleSwitch } from './UIComponents';
 import { Search } from 'lucide-react'; // Some icon for testing
 
 describe('UIComponents', () => {
@@ -47,6 +47,39 @@ describe('UIComponents', () => {
         </EmptyState>
       );
       expect(screen.getByRole('button', { name: 'Action' })).toBeInTheDocument();
+    });
+  });
+
+  describe('ToggleSwitch', () => {
+    it('renders enabled state', () => {
+      const handleToggle = () => {};
+      render(<ToggleSwitch isEnabled={true} isToggling={false} onToggle={handleToggle} />);
+      const btn = screen.getByRole('button');
+      expect(btn).toBeInTheDocument();
+      expect(btn.className).toContain('bg-eso-gold');
+    });
+
+    it('renders disabled state', () => {
+      const handleToggle = () => {};
+      render(<ToggleSwitch isEnabled={false} isToggling={false} onToggle={handleToggle} />);
+      const btn = screen.getByRole('button');
+      expect(btn.className).toContain('bg-eso-charcoal');
+    });
+
+    it('calls onToggle on click', () => {
+      let clicked = false;
+      const handleToggle = () => { clicked = true; };
+      render(<ToggleSwitch isEnabled={true} isToggling={false} onToggle={handleToggle} />);
+      screen.getByRole('button').click();
+      expect(clicked).toBe(true);
+    });
+
+    it('renders loading state when toggling', () => {
+      const handleToggle = () => {};
+      render(<ToggleSwitch isEnabled={true} isToggling={true} onToggle={handleToggle} />);
+      const btn = screen.getByRole('button');
+      expect(btn.hasAttribute('disabled')).toBe(true);
+      expect(document.querySelector('.animate-spin')).toBeInTheDocument();
     });
   });
 });

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAddonStore } from '../stores/addonStore';
 import { Activity, Download, RefreshCw, AlertTriangle, CheckCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { ToggleSwitch } from '../components/UIComponents';
 
 interface LoadMetrics {
   folder_size_bytes: number;
@@ -13,10 +14,25 @@ interface LoadMetrics {
 }
 
 export function PerformanceView() {
-  const { installed, updates, installAddon, isInstalling } = useAddonStore();
+  const { installed, updates, installAddon, isInstalling, setAddonEnabled, setActiveAddonDetails } = useAddonStore();
   const [metricsMap, setMetricsMap] = useState<Record<string, LoadMetrics> | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toggling, setToggling] = useState<Record<string, boolean>>({});
+
+  const handleToggle = async (folderName: string, name: string, isEnabled: boolean) => {
+    if (toggling[folderName]) return;
+    setToggling((prev) => ({ ...prev, [folderName]: true }));
+    const newStatus = !isEnabled;
+    try {
+      await setAddonEnabled(folderName, newStatus);
+      toast.success(`${newStatus ? 'Enabled' : 'Disabled'} ${name}. Type /reloadui in-game to apply.`);
+    } catch (err: any) {
+      toast.error(`Failed to toggle addon: ${err.message || err}`);
+    } finally {
+      setToggling((prev) => ({ ...prev, [folderName]: false }));
+    }
+  };
 
   const isProfilerInstalled = installed.some(a => a.metadata.id === 'mundus:profiler');
   const profilerUpdate = updates.find(u => u.id === 'mundus:profiler');
@@ -209,12 +225,24 @@ export function PerformanceView() {
                     if (!metrics) return null;
 
                     return (
-                      <tr key={folderName} className={!addon.is_enabled ? 'opacity-50' : 'hover:bg-eso-navy/30 transition-colors'}>
+                      <tr
+                        key={folderName}
+                        onClick={() => setActiveAddonDetails(addon)}
+                        className={`cursor-pointer ${!addon.is_enabled ? 'opacity-50' : 'hover:bg-eso-navy/30 transition-colors'}`}
+                      >
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-eso-light">
                           {addon.metadata.name || folderName}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-eso-stone">
-                          {addon.is_enabled ? 'Yes' : 'No'}
+                          <ToggleSwitch
+                            isEnabled={addon.is_enabled}
+                            isToggling={toggling[folderName] || false}
+                            onToggle={(e) => {
+                              e.stopPropagation();
+                              handleToggle(folderName, addon.metadata.name || folderName, addon.is_enabled);
+                            }}
+                            title={addon.is_enabled ? "Disable Addon" : "Enable Addon"}
+                          />
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-sm">
                           <span className={`px-2 py-1 rounded border text-xs font-bold ${getImpactColor(metrics.impact_level)}`}>
