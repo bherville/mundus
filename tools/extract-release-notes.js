@@ -8,7 +8,7 @@ if (!version) {
 }
 
 const rootDir = process.cwd();
-const excludedDirs = ['node_modules', '.git', '.nx', '.husky', 'build', 'dist'];
+const excludedDirs = ['node_modules', '.git', '.nx', '.husky', 'build', 'dist', 'embed_addons'];
 
 function findChangelogs(dir, fileList = []) {
   const files = fs.readdirSync(dir);
@@ -27,10 +27,24 @@ function findChangelogs(dir, fileList = []) {
 const changelogs = findChangelogs(rootDir);
 const groupedNotes = new Map();
 
-// Match the specific version header and everything until the next version header or EOF
-const versionRegex = new RegExp(`## ${version.replace(/\./g, '\\.')}.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)`, 's');
-
 for (const cl of changelogs) {
+  const dir = path.dirname(cl);
+  let searchVersion = version;
+
+  try {
+    const pkgPath = path.join(dir, 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      if (pkg.version) {
+        searchVersion = pkg.version;
+      }
+    }
+  } catch (e) {
+    // ignore
+  }
+
+  const versionRegex = new RegExp(`## ${searchVersion.replace(/\./g, '\\.')}.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)`, 's');
+  
   const txt = fs.readFileSync(cl, 'utf8');
   const match = txt.match(versionRegex);
   
