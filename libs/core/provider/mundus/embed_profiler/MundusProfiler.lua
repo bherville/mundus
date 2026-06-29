@@ -25,9 +25,185 @@ function MundusProfiler.OnPlayerActivated()
         MundusProfiler_SavedVars["LastLoadTimes"] = MundusProfiler.LoadTimes
     end
     -- We unregister to avoid doing this every time they zone, we only want the initial UI load.
-    -- Wait, if they zone, they get a loading screen, but EVENT_ADD_ON_LOADED does not fire again.
-    -- However, EVENT_PLAYER_ACTIVATED fires every time they zone. We should only capture the first one.
     EVENT_MANAGER:UnregisterForEvent("!MundusProfiler", EVENT_PLAYER_ACTIVATED)
+
+    -- Register slash commands
+    SLASH_COMMANDS["/mundus"] = MundusProfiler.ToggleUI
+    SLASH_COMMANDS["/profiler"] = MundusProfiler.ToggleUI
+    SLASH_COMMANDS["/mp"] = MundusProfiler.ToggleUI
+
+    MundusProfiler.InitializeSettings()
 end
 
 EVENT_MANAGER:RegisterForEvent("!MundusProfiler", EVENT_PLAYER_ACTIVATED, MundusProfiler.OnPlayerActivated)
+
+--------------------------------------------------------------------------------
+-- UI Logic
+--------------------------------------------------------------------------------
+
+MundusProfiler.UI = {
+    totalTime = 0,
+    maxTime = 0,
+    data = {},
+    filteredData = {},
+    rows = {},
+    sortKey = "time",
+    sortOrder = "desc",
+    searchText = "",
+    ROW_HEIGHT = 30,
+    MAX_ROWS = 14,
+}
+
+function MundusProfiler.ToggleUI()
+    if not MundusProfilerUI then return end
+    local isHidden = MundusProfilerUI:IsHidden()
+    MundusProfilerUI:SetHidden(not isHidden)
+    
+    if not isHidden then
+        MundusProfiler.RefreshData()
+        MundusProfiler.BuildList()
+    end
+end
+
+function MundusProfiler.RefreshData()
+    MundusProfiler.UI.data = {}
+    MundusProfiler.UI.totalTime = 0
+    MundusProfiler.UI.maxTime = 0
+
+    for name, time in pairs(MundusProfiler.LoadTimes) do
+        table.insert(MundusProfiler.UI.data, {name = name, time = time})
+        MundusProfiler.UI.totalTime = MundusProfiler.UI.totalTime + time
+        if time > MundusProfiler.UI.maxTime then
+            MundusProfiler.UI.maxTime = time
+        end
+    end
+
+    if MundusProfilerUI then
+        MundusProfilerUITotalTime:SetText(string.format("Total Load Time: %dms", MundusProfiler.UI.totalTime))
+    end
+end
+
+function MundusProfiler.OnSearchTextChanged(text)
+    MundusProfiler.UI.searchText = string.lower(text or "")
+    MundusProfiler.BuildList()
+end
+
+function MundusProfiler.OnSortClicked(key)
+    if MundusProfiler.UI.sortKey == key then
+        MundusProfiler.UI.sortOrder = MundusProfiler.UI.sortOrder == "asc" and "desc" or "asc"
+    else
+        MundusProfiler.UI.sortKey = key
+        MundusProfiler.UI.sortOrder = "asc"
+        if key == "time" then
+            MundusProfiler.UI.sortOrder = "desc" -- Default to highest time first
+        end
+    end
+    MundusProfiler.BuildList()
+end
+
+function MundusProfiler.BuildList()
+    -- Filter
+    MundusProfiler.UI.filteredData = {}
+    for _, item in ipairs(MundusProfiler.UI.data) do
+        if MundusProfiler.UI.searchText == "" or string.find(string.lower(item.name), MundusProfiler.UI.searchText, 1, true) then
+            table.insert(MundusProfiler.UI.filteredData, item)
+        end
+    end
+
+    -- Sort
+    table.sort(MundusProfiler.UI.filteredData, function(a, b)
+        if MundusProfiler.UI.sortKey == "time" then
+            if MundusProfiler.UI.sortOrder == "asc" then
+                return a.time < b.time
+            else
+                return a.time > b.time
+            end
+        else
+            if MundusProfiler.UI.sortOrder == "asc" then
+                return string.lower(a.name) < string.lower(b.name)
+            else
+                return string.lower(a.name) > string.lower(b.name)
+            end
+        end
+    end)
+
+    -- Setup Scrollbar
+    local numItems = #MundusProfiler.UI.filteredData
+    local maxOffset = math.max(0, numItems - MundusProfiler.UI.MAX_ROWS)
+    MundusProfilerUIScrollbar:SetMinMax(0, maxOffset)
+    MundusProfilerUIScrollbar:SetValue(0)
+
+    MundusProfiler.UpdateRows(0)
+end
+
+function MundusProfiler.UpdateRows(offset)
+    local listContainer = MundusProfilerUIListContainer
+    if not listContainer then return end
+
+    local maxTime = MundusProfiler.UI.maxTime
+    if maxTime <= 0 then maxTime = 1 end
+    local MAX_BAR_WIDTH = 150
+
+    for i = 1, MundusProfiler.UI.MAX_ROWS do
+        local row = MundusProfiler.UI.rows[i]
+        if not row then
+            row = WINDOW_MANAGER:CreateControlFromVirtual("MundusProfilerRow", listContainer, "MundusProfilerRowTemplate", i)
+            row:SetAnchor(TOPLEFT, listContainer, TOPLEFT, 0, (i - 1) * MundusProfiler.UI.ROW_HEIGHT)
+            MundusProfiler.UI.rows[i] = row
+        end
+
+        local dataIndex = i + math.floor(offset)
+        local item = MundusProfiler.UI.filteredData[dataIndex]
+
+        if item then
+            row:SetHidden(false)
+            row:GetNamedChild("Name"):SetText(item.name)
+            row:GetNamedChild("Time"):SetText(string.format("%dms", item.time))
+            
+            local bar = row:GetNamedChild("Bar")
+            local barWidth = math.max(1, (item.time / maxTime) * MAX_BAR_WIDTH)
+            bar:SetDimensions(barWidth, 20)
+        else
+            row:SetHidden(true)
+        end
+    end
+end
+
+function MundusProfiler.OnScroll(value)
+    MundusProfiler.UpdateRows(value)
+end
+
+function MundusProfiler.InitializeSettings()
+    if not LibAddonMenu2 then return end
+
+    local panelData = {
+        type = "panel",
+        name = "Mundus Profiler",
+        displayName = "Mundus Profiler",
+        author = "Bherville",
+        version = "1.1.0",
+        slashCommand = "/mp_settings",
+        registerForRefresh = true,
+        registerForDefaults = true,
+    }
+
+    local optionsData = {
+        {
+            type = "description",
+            text = "Mundus Profiler tracks the load times of your addons during game startup.",
+        },
+        {
+            type = "button",
+            name = "Open Profiler Window",
+            tooltip = "Toggles the main Mundus Profiler UI.",
+            func = function() MundusProfiler.ToggleUI() end,
+        },
+        {
+            type = "description",
+            text = "You can also open the window by typing /mundus, /profiler, or /mp in chat.",
+        }
+    }
+
+    LibAddonMenu2:RegisterAddonPanel("MundusProfiler_Settings", panelData)
+    LibAddonMenu2:RegisterOptionControls("MundusProfiler_Settings", optionsData)
+end

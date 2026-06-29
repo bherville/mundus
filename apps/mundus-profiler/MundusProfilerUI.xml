@@ -1,0 +1,105 @@
+<GuiXml>
+    <Controls>
+        <TopLevelControl name="MundusProfilerUI" hidden="true" mouseEnabled="true" movable="true" clampedToScreen="true">
+            <Dimensions x="600" y="550" />
+            <Anchor point="CENTER" />
+            <Controls>
+                <Backdrop name="$(parent)BG" inherits="ZO_DefaultBackdrop" />
+                
+                <!-- Title -->
+                <Label name="$(parent)Title" font="ZoFontHeader4" text="Mundus Profiler">
+                    <Anchor point="TOPLEFT" offsetX="20" offsetY="20" />
+                </Label>
+
+                <!-- Total Time -->
+                <Label name="$(parent)TotalTime" font="ZoFontGame" text="Total Load Time: 0ms" horizontalAlignment="RIGHT">
+                    <Anchor point="TOPRIGHT" offsetX="-20" offsetY="20" />
+                </Label>
+
+                <!-- Close Button -->
+                <Button name="$(parent)Close" inherits="ZO_CloseButton">
+                    <Anchor point="TOPRIGHT" offsetX="-5" offsetY="5" />
+                    <OnClicked>
+                        MundusProfilerUI:SetHidden(true)
+                    </OnClicked>
+                </Button>
+
+                <!-- Search Input -->
+                <Backdrop name="$(parent)SearchBox" inherits="ZO_SingleLineEditBackdrop_Keyboard">
+                    <Anchor point="TOPLEFT" relativeTo="$(parent)Title" relativePoint="BOTTOMLEFT" offsetX="0" offsetY="15" />
+                    <Dimensions x="250" y="30" />
+                    <Controls>
+                        <EditBox name="$(parent)Input" inherits="ZO_DefaultEditForBackdrop" font="ZoFontGame" defaultText="Search Addons...">
+                            <OnTextChanged>
+                                MundusProfiler.OnSearchTextChanged(self:GetText())
+                            </OnTextChanged>
+                        </EditBox>
+                    </Controls>
+                </Backdrop>
+
+                <!-- Sort Buttons -->
+                <Button name="$(parent)SortName" font="ZoFontHeader" text="Addon Name (Click to sort)">
+                    <Anchor point="TOPLEFT" relativeTo="$(parent)SearchBox" relativePoint="BOTTOMLEFT" offsetX="0" offsetY="15" />
+                    <Dimensions x="250" y="24" />
+                    <OnClicked>
+                        MundusProfiler.OnSortClicked("name")
+                    </OnClicked>
+                </Button>
+                <Button name="$(parent)SortTime" font="ZoFontHeader" text="Load Time">
+                    <Anchor point="TOPLEFT" relativeTo="$(parent)SortName" relativePoint="TOPRIGHT" offsetX="10" offsetY="0" />
+                    <Dimensions x="100" y="24" />
+                    <OnClicked>
+                        MundusProfiler.OnSortClicked("time")
+                    </OnClicked>
+                </Button>
+                <Label name="$(parent)BarHeader" font="ZoFontHeader" text="Chart">
+                    <Anchor point="TOPLEFT" relativeTo="$(parent)SortTime" relativePoint="TOPRIGHT" offsetX="10" offsetY="0" />
+                    <Dimensions x="150" y="24" />
+                </Label>
+
+                <!-- List Container -->
+                <Control name="$(parent)ListContainer" mouseEnabled="true" clampedToScreen="true">
+                    <Anchor point="TOPLEFT" relativeTo="$(parent)SortName" relativePoint="BOTTOMLEFT" offsetX="0" offsetY="5" />
+                    <Anchor point="BOTTOMRIGHT" offsetX="-40" offsetY="-60" />
+                </Control>
+
+                <Slider name="$(parent)Scrollbar" inherits="ZO_ScrollListScrollBar">
+                    <Anchor point="TOPRIGHT" relativeTo="$(parent)ListContainer" relativePoint="TOPRIGHT" offsetX="25" offsetY="0" />
+                    <Anchor point="BOTTOMRIGHT" relativeTo="$(parent)ListContainer" relativePoint="BOTTOMRIGHT" offsetX="25" offsetY="0" />
+                    <OnValueChanged>
+                        MundusProfiler.OnScroll(value)
+                    </OnValueChanged>
+                </Slider>
+
+                <!-- Reload UI Button -->
+                <Button name="$(parent)ReloadButton" inherits="ZO_DefaultButton" text="Reload UI">
+                    <Anchor point="BOTTOM" offsetX="0" offsetY="-20" />
+                    <Dimensions x="150" y="30" />
+                    <OnClicked>
+                        ReloadUI()
+                    </OnClicked>
+                </Button>
+
+            </Controls>
+        </TopLevelControl>
+
+        <!-- Template for each row -->
+        <Control name="MundusProfilerRowTemplate" virtual="true">
+            <Dimensions x="520" y="30" />
+            <Controls>
+                <Label name="$(parent)Name" font="ZoFontGame" wrapMode="ELLIPSIS">
+                    <Anchor point="LEFT" offsetX="5" />
+                    <Dimensions x="240" y="30" />
+                </Label>
+                <Label name="$(parent)Time" font="ZoFontGame" horizontalAlignment="RIGHT">
+                    <Anchor point="LEFT" relativeTo="$(parent)Name" relativePoint="RIGHT" offsetX="10" />
+                    <Dimensions x="90" y="30" />
+                </Label>
+                <Texture name="$(parent)Bar" color="228B22"> <!-- Forest Green -->
+                    <Anchor point="LEFT" relativeTo="$(parent)Time" relativePoint="RIGHT" offsetX="15" />
+                    <Dimensions x="1" y="20" />
+                </Texture>
+            </Controls>
+        </Control>
+    </Controls>
+</GuiXml>

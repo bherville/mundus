@@ -1,7 +1,9 @@
 ## Title: Mundus Profiler
 ## Author: Bherville
-## Version: 1.0.0
+## Version: 1.1.0
 ## APIVersion: 101041
 ## SavedVariables: MundusProfiler_SavedVars
+## OptionalDependsOn: LibAddonMenu-2.0
 ## Description: Captures real addon load times for the Mundus App. Managed automatically.
 MundusProfiler.lua
+MundusProfilerUI.xml

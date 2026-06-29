@@ -9,6 +9,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
+//go:generate rm -rf ./embed_profiler
 //go:generate cp -r ../../../../apps/mundus-profiler ./embed_profiler
 //go:embed embed_profiler/*
 var profilerFS embed.FS
@@ -45,7 +46,7 @@ func (p *MundusProvider) GetAddon(id string) (domain.AddonMetadata, error) {
 			ID:          "mundus:profiler",
 			Name:        "Mundus Profiler",
 			Author:      "Bherville",
-			Version:     "0.0.1", // Update this if the Lua script is changed
+			Version:     "1.1.0", // Update this if the Lua script is changed
 			Description: "Captures real addon load times for the Mundus App. Managed automatically.",
 			Category:    "Utility",
 		}, nil
