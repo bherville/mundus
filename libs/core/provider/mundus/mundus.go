@@ -5,91 +5,196 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"io/fs"
 	"regexp"
+	"strings"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
-//go:generate rm -rf ./embed_profiler
-//go:generate cp -r ../../../../apps/mundus-profiler ./embed_profiler
-//go:generate rm -f ./embed_profiler/package.json
-//go:embed embed_profiler/*
-var profilerFS embed.FS
+//go:generate node ../../../../tools/copy-addons-to-embed.js
+//go:embed embed_addons/*
+var addonsFS embed.FS
+
+var (
+	titleRegex   = regexp.MustCompile(`(?m)^## Title:\s*(.+)`)
+	authorRegex  = regexp.MustCompile(`(?m)^## Author:\s*(.+)`)
+	versionRegex = regexp.MustCompile(`(?m)^## Version:\s*(.+)`)
+	descRegex    = regexp.MustCompile(`(?m)^## Description:\s*(.+)`)
+)
+
+type InternalAddon struct {
+	ID         string
+	SourceDir  string
+	FolderName string
+	Metadata   domain.AddonMetadata
+}
 
 // MundusProvider implements the AddonProvider interface for internal Mundus addons.
-type MundusProvider struct{}
+type MundusProvider struct {
+	addons map[string]InternalAddon
+}
 
 // NewMundusProvider creates a new provider.
 func NewMundusProvider() *MundusProvider {
-	return &MundusProvider{}
+	p := &MundusProvider{
+		addons: make(map[string]InternalAddon),
+	}
+	p.loadAddons()
+	return p
+}
+
+func (p *MundusProvider) loadAddons() {
+	entries, err := addonsFS.ReadDir("embed_addons")
+	if err != nil {
+		logger.Errorf("Failed to read embed_addons: %v", err)
+		return
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+
+		addonName := entry.Name()
+		dirPath := "embed_addons/" + addonName
+
+		// Find the manifest file
+		files, err := addonsFS.ReadDir(dirPath)
+		if err != nil {
+			continue
+		}
+
+		var manifestFile string
+		for _, f := range files {
+			if strings.HasSuffix(f.Name(), ".txt") {
+				// Read it to see if it's a manifest
+				data, _ := addonsFS.ReadFile(dirPath + "/" + f.Name())
+				if titleRegex.Match(data) {
+					manifestFile = f.Name()
+					break
+				}
+			}
+		}
+
+		if manifestFile == "" {
+			continue
+		}
+
+		data, _ := addonsFS.ReadFile(dirPath + "/" + manifestFile)
+
+		title := extractGroup(titleRegex, data, addonName)
+		author := extractGroup(authorRegex, data, "Unknown")
+		version := extractGroup(versionRegex, data, "1.0.0")
+		desc := extractGroup(descRegex, data, "")
+
+		// Read CHANGELOG.md
+		changelog := ""
+		clData, err := addonsFS.ReadFile(dirPath + "/CHANGELOG.md")
+		if err == nil {
+			changelog = string(clData)
+		}
+
+		addonIDPart := addonName
+		if strings.HasPrefix(addonName, "mundus-") {
+			addonIDPart = strings.TrimPrefix(addonName, "mundus-")
+		}
+		id := "mundus:" + addonIDPart
+
+		p.addons[id] = InternalAddon{
+			ID:         id,
+			SourceDir:  addonName,
+			FolderName: strings.TrimSuffix(manifestFile, ".txt"),
+			Metadata: domain.AddonMetadata{
+				ID:           id,
+				Name:         title,
+				Author:       author,
+				Version:      version,
+				Description:  desc,
+				Category:     "Utility",
+				ProviderName: "mundus",
+				ChangeLog:    changelog,
+			},
+		}
+	}
+}
+
+func extractGroup(re *regexp.Regexp, data []byte, def string) string {
+	m := re.FindSubmatch(data)
+	if len(m) > 1 {
+		return strings.TrimSpace(string(m[1]))
+	}
+	return def
 }
 
 // Name returns the identifier for this provider.
-func (p *MundusProvider) Name() string {
-	return "mundus"
-}
+func (p *MundusProvider) Name() string { return "mundus" }
 
 // ClearCache is a no-op for internal provider.
 func (p *MundusProvider) ClearCache() {}
 
-// Search returns the profiler if the query matches.
+// Search returns internal addons matching the query.
 func (p *MundusProvider) Search(query string) ([]domain.AddonMetadata, error) {
-	if query == "profiler" || query == "mundus profiler" {
-		meta, _ := p.GetAddon("mundus:profiler")
-		return []domain.AddonMetadata{meta}, nil
+	var results []domain.AddonMetadata
+	query = strings.ToLower(query)
+	for _, addon := range p.addons {
+		if strings.Contains(strings.ToLower(addon.Metadata.Name), query) || strings.Contains(strings.ToLower(addon.Metadata.ID), query) {
+			results = append(results, addon.Metadata)
+		}
 	}
-	return []domain.AddonMetadata{}, nil
+	return results, nil
 }
 
 // GetAddon returns metadata for internal addons.
 func (p *MundusProvider) GetAddon(id string) (domain.AddonMetadata, error) {
-	if id == "mundus:profiler" {
-		return domain.AddonMetadata{
-			ID:          "mundus:profiler",
-			Name:        "Mundus Profiler",
-			Author:      "Bherville",
-			Version:     p.getVersionSafe(),
-			Description: "Captures real addon load times for the Mundus App. Managed automatically.",
-			Category:    "Utility",
-			ProviderName: "mundus",
-			ChangeLog:   p.getChangeLogSafe("mundus:profiler"),
-		}, nil
+	if addon, ok := p.addons[id]; ok {
+		return addon.Metadata, nil
 	}
 	return domain.AddonMetadata{}, fmt.Errorf("addon not found")
 }
 
 // Download generates a ZIP archive in memory for the internal addon.
 func (p *MundusProvider) Download(id string) ([]byte, error) {
-	if id != "mundus:profiler" {
+	addon, ok := p.addons[id]
+	if !ok {
 		return nil, fmt.Errorf("addon not found")
 	}
 
-	entries, err := profilerFS.ReadDir("embed_profiler")
+	dirPath := "embed_addons/" + addon.SourceDir
+	var allFiles []string
+
+	err := fs.WalkDir(addonsFS, dirPath, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			allFiles = append(allFiles, path)
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("failed to read embedded profiler: %w", err)
+		return nil, err
 	}
 
 	buf := new(bytes.Buffer)
 	w := zip.NewWriter(buf)
 
-	for _, entry := range entries {
-		if entry.Name() == "package.json" {
-			continue
-		}
-
-		// Create the file in the zip under the '!MundusProfiler' folder
-		f, err := w.Create("!MundusProfiler/" + entry.Name())
+	for _, filePath := range allFiles {
+		data, err := addonsFS.ReadFile(filePath)
 		if err != nil {
 			return nil, err
 		}
 
-		data, err := profilerFS.ReadFile("embed_profiler/" + entry.Name())
+		// Calculate relative path inside zip
+		relPath := strings.TrimPrefix(filePath, dirPath+"/")
+		zipPath := addon.FolderName + "/" + relPath
+
+		f, err := w.Create(zipPath)
 		if err != nil {
 			return nil, err
 		}
-
-		_, err = f.Write(data)
-		if err != nil {
+		if _, err := f.Write(data); err != nil {
 			return nil, err
 		}
 	}
@@ -97,83 +202,52 @@ func (p *MundusProvider) Download(id string) ([]byte, error) {
 	if err := w.Close(); err != nil {
 		return nil, err
 	}
-
 	return buf.Bytes(), nil
 }
 
 // GetUpdates checks an installed list against internal versions.
 func (p *MundusProvider) GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
 	var updates []domain.AddonMetadata
-	
-	// Our only internal addon is mundus:profiler
-	meta, _ := p.GetAddon("mundus:profiler")
-
 	total := len(installed)
 	for i, local := range installed {
 		if onProgress != nil {
 			onProgress(i+1, total, local.Metadata.Name)
 		}
-		
-		if local.Metadata.ID == "mundus:profiler" {
-			// Compare versions. For simplicity, just exact match.
-			if local.Metadata.Version != meta.Version {
-				updates = append(updates, meta)
+		if meta, ok := p.addons[local.Metadata.ID]; ok {
+			if local.Metadata.Version != meta.Metadata.Version {
+				updates = append(updates, meta.Metadata)
 			}
 		}
 	}
-
 	return updates, nil
 }
 
 // CheckUpdate checks a single installed addon against internal version.
 func (p *MundusProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error) {
-	if local.Metadata.ID == "mundus:profiler" {
-		meta, _ := p.GetAddon("mundus:profiler")
-		if local.Metadata.Version != meta.Version {
-			return &meta, nil
+	if meta, ok := p.addons[local.Metadata.ID]; ok {
+		if local.Metadata.Version != meta.Metadata.Version {
+			m := meta.Metadata
+			return &m, nil
 		}
 	}
 	return nil, nil
 }
 
-var versionRegex = regexp.MustCompile(`(?m)^## Version:\s*([^\s\r\n]+)`)
-
-func (p *MundusProvider) getVersionSafe() string {
-	data, err := profilerFS.ReadFile("embed_profiler/!MundusProfiler.txt")
-	if err != nil {
-		return "1.1.0"
-	}
-	matches := versionRegex.FindSubmatch(data)
-	if len(matches) > 1 {
-		return string(matches[1])
-	}
-	return "1.1.0"
-}
-
-func (p *MundusProvider) getChangeLogSafe(id string) string {
-	cl, _ := p.GetChangeLog(id)
-	return cl
-}
-
 // GetChangeLog returns the changelog text.
 func (p *MundusProvider) GetChangeLog(id string) (string, error) {
-	if id == "mundus:profiler" {
-		data, err := profilerFS.ReadFile("embed_profiler/CHANGELOG.md")
-		if err == nil && len(data) > 0 {
-			return string(data), nil
-		}
-		return "Initial release of Mundus Profiler.", nil
+	if addon, ok := p.addons[id]; ok {
+		return addon.Metadata.ChangeLog, nil
 	}
-	return "", nil
+	return "", fmt.Errorf("addon not found")
 }
 
 // GetCatalog retrieves the list of internally managed addons.
 func (p *MundusProvider) GetCatalog() ([]domain.AddonMetadata, error) {
-	meta, err := p.GetAddon("mundus:profiler")
-	if err != nil {
-		return nil, err
+	var results []domain.AddonMetadata
+	for _, addon := range p.addons {
+		results = append(results, addon.Metadata)
 	}
-	return []domain.AddonMetadata{meta}, nil
+	return results, nil
 }
 
 // GetCategories returns the categories supported by the internal provider.
