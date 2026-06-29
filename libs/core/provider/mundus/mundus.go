@@ -49,6 +49,7 @@ func (p *MundusProvider) GetAddon(id string) (domain.AddonMetadata, error) {
 			Version:     "1.1.0", // Update this if the Lua script is changed
 			Description: "Captures real addon load times for the Mundus App. Managed automatically.",
 			Category:    "Utility",
+			ProviderName: "mundus",
 		}, nil
 	}
 	return domain.AddonMetadata{}, fmt.Errorf("addon not found")
