@@ -59,7 +59,7 @@ function MundusProfiler.ToggleUI()
     local isHidden = MundusProfilerUI:IsHidden()
     MundusProfilerUI:SetHidden(not isHidden)
     
-    if not isHidden then
+    if isHidden then
         MundusProfiler.RefreshData()
         MundusProfiler.BuildList()
     end
