@@ -433,10 +433,10 @@ export function AddonDetailsModal() {
                     <button
                       onClick={() => openBrowserURL(changelogUrl)}
                       className="text-eso-stone hover:text-eso-light transition-colors"
-                      title="View Website"
+                      title="View Change Log"
                     >
                       <span className="ml-2 text-eso-stone/80 text-sm flex items-center gap-1 cursor-pointer">
-                        <span>View Website</span>
+                        <span>View Change Log</span>
                         <ExternalLink className="w-4 h-4 shrink-0" />
                       </span>
                     </button>

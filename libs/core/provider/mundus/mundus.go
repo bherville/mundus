@@ -5,12 +5,14 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"regexp"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 //go:generate rm -rf ./embed_profiler
 //go:generate cp -r ../../../../apps/mundus-profiler ./embed_profiler
+//go:generate rm -f ./embed_profiler/package.json
 //go:embed embed_profiler/*
 var profilerFS embed.FS
 
@@ -46,10 +48,11 @@ func (p *MundusProvider) GetAddon(id string) (domain.AddonMetadata, error) {
 			ID:          "mundus:profiler",
 			Name:        "Mundus Profiler",
 			Author:      "Bherville",
-			Version:     "1.1.0", // Update this if the Lua script is changed
+			Version:     p.getVersionSafe(),
 			Description: "Captures real addon load times for the Mundus App. Managed automatically.",
 			Category:    "Utility",
 			ProviderName: "mundus",
+			ChangeLog:   p.getChangeLogSafe("mundus:profiler"),
 		}, nil
 	}
 	return domain.AddonMetadata{}, fmt.Errorf("addon not found")
@@ -70,6 +73,10 @@ func (p *MundusProvider) Download(id string) ([]byte, error) {
 	w := zip.NewWriter(buf)
 
 	for _, entry := range entries {
+		if entry.Name() == "package.json" {
+			continue
+		}
+
 		// Create the file in the zip under the '!MundusProfiler' folder
 		f, err := w.Create("!MundusProfiler/" + entry.Name())
 		if err != nil {
@@ -129,9 +136,32 @@ func (p *MundusProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata,
 	return nil, nil
 }
 
+var versionRegex = regexp.MustCompile(`(?m)^## Version:\s*([^\s\r\n]+)`)
+
+func (p *MundusProvider) getVersionSafe() string {
+	data, err := profilerFS.ReadFile("embed_profiler/!MundusProfiler.txt")
+	if err != nil {
+		return "1.1.0"
+	}
+	matches := versionRegex.FindSubmatch(data)
+	if len(matches) > 1 {
+		return string(matches[1])
+	}
+	return "1.1.0"
+}
+
+func (p *MundusProvider) getChangeLogSafe(id string) string {
+	cl, _ := p.GetChangeLog(id)
+	return cl
+}
+
 // GetChangeLog returns the changelog text.
 func (p *MundusProvider) GetChangeLog(id string) (string, error) {
 	if id == "mundus:profiler" {
+		data, err := profilerFS.ReadFile("embed_profiler/CHANGELOG.md")
+		if err == nil && len(data) > 0 {
+			return string(data), nil
+		}
 		return "Initial release of Mundus Profiler.", nil
 	}
 	return "", nil
