@@ -373,30 +373,11 @@ func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
 
 // GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
 func (a *App) GetAddonDetails(urlOrID string) (*domain.AddonMetadata, error) {
-	id := extractIDFromURL(urlOrID)
+	id := manager.ParseAddonID(urlOrID)
 	if id == "" {
-		return nil, fmt.Errorf("invalid ESOUI URL or ID")
+		return nil, fmt.Errorf("invalid addon URL or ID")
 	}
 	return a.addonm.GetAddonDetails(id)
-}
-
-// extractIDFromURL is a helper to pull the ESOUI ID out of a URL or raw ID string.
-func extractIDFromURL(url string) string {
-	// If it's just numbers, return it
-	if match := regexp.MustCompile(`^\d+$`).FindString(url); match != "" {
-		return match
-	}
-	// Extract from URL (e.g. info477)
-	match := regexp.MustCompile(`info(\d+)`).FindStringSubmatch(url)
-	if len(match) > 1 {
-		return match[1]
-	}
-	// Extract from generic file link
-	match = regexp.MustCompile(`fileid=(\d+)`).FindStringSubmatch(url)
-	if len(match) > 1 {
-		return match[1]
-	}
-	return ""
 }
 
 // LinkUnmanagedAddon links an unmanaged addon to an ESOUI ID.
@@ -968,9 +949,9 @@ func (a *App) CancelTask(id string) error {
 
 // QueueDownload adds a download task to the background queue.
 func (a *App) QueueDownload(urlOrID string) error {
-	id := extractIDFromURL(urlOrID)
+	id := manager.ParseAddonID(urlOrID)
 	if id == "" {
-		return fmt.Errorf("invalid ESOUI URL or ID")
+		return fmt.Errorf("invalid addon URL or ID")
 	}
 
 	a.queuem.Add(queue.TypeDownload, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {

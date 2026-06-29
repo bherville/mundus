@@ -4,11 +4,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"sync"
 	"sync/atomic"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/manager"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -45,7 +45,7 @@ var autolinkConcurrency int
 
 var autolinkCmd = &cobra.Command{
 	Use:   "autolink",
-	Short: "Auto-link unmanaged addons to ESOUI",
+	Short: "Auto-link unmanaged addons",
 	Run: func(cmd *cobra.Command, args []string) {
 		ctx, err := InitContext()
 		if err != nil {
@@ -113,7 +113,7 @@ var listCmd = &cobra.Command{
 
 var searchCmd = &cobra.Command{
 	Use:   "search [query]",
-	Short: "Search for an addon on ESOUI",
+	Short: "Search for an addon",
 	Args:  cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		query := args[0]
@@ -197,7 +197,7 @@ var dependentsCmd = &cobra.Command{
 
 var installCmd = &cobra.Command{
 	Use:   "install [id_or_url]",
-	Short: "Install an addon by ESOUI ID or URL",
+	Short: "Install an addon by ID or URL",
 	Args:  cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		idOrUrl := args[0]
@@ -207,9 +207,9 @@ var installCmd = &cobra.Command{
 			return
 		}
 
-		id := extractIDFromURL(idOrUrl)
+		id := manager.ParseAddonID(idOrUrl)
 		if id == "" {
-			PrintError(fmt.Errorf("invalid ESOUI URL or ID: %s", idOrUrl))
+			PrintError(fmt.Errorf("invalid addon URL or ID: %s", idOrUrl))
 			return
 		}
 
@@ -407,20 +407,4 @@ var updateCmd = &cobra.Command{
 			fmt.Println() // Add a newline after the progress bar finishes
 		}
 	},
-}
-
-// extractIDFromURL is a helper to pull the ESOUI ID out of a URL or raw ID string.
-func extractIDFromURL(url string) string {
-	if match := regexp.MustCompile(`^\d+$`).FindString(url); match != "" {
-		return match
-	}
-	match := regexp.MustCompile(`info(\d+)`).FindStringSubmatch(url)
-	if len(match) > 1 {
-		return match[1]
-	}
-	match = regexp.MustCompile(`fileid=(\d+)`).FindStringSubmatch(url)
-	if len(match) > 1 {
-		return match[1]
-	}
-	return ""
 }

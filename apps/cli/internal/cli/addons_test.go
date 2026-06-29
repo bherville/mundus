@@ -9,27 +9,6 @@ import (
 	"github.com/spf13/viper"
 )
 
-func TestExtractIDFromURL(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected string
-	}{
-		{"12345", "12345"},
-		{"https://www.esoui.com/downloads/info2373-CombatMetronome.html", "2373"},
-		{"https://www.esoui.com/downloads/info2373-CombatMetronome.html#changelog", "2373"},
-		{"http://www.esoui.com/downloads/fileid=456", "456"},
-		{"https://esoui.com/downloads/fileid=999&someotherparam", "999"},
-		{"invalid-url-with-no-id", ""},
-		{"", ""},
-	}
-
-	for _, tc := range tests {
-		got := extractIDFromURL(tc.input)
-		if got != tc.expected {
-			t.Errorf("extractIDFromURL(%q) = %q, want %q", tc.input, got, tc.expected)
-		}
-	}
-}
 
 func TestCLI_Integration(t *testing.T) {
 	tmpDir, err := os.MkdirTemp("", "cli_integration_test")
