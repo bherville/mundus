@@ -170,6 +170,7 @@ func TestClient_GetDetails(t *testing.T) {
 	defer func() { BaseAPIURL = oldBaseURL }()
 
 	client := NewClient()
+	client.ClearCache()
 
 	// Test found
 	details, err := client.GetDetails("123")
@@ -267,7 +268,7 @@ func TestESOUIProvider(t *testing.T) {
 	defer func() { BaseAPIURL = oldBaseURL }()
 
 	// 1. Search
-	searchRes, err := provider.Search("Addon")
+	searchRes, err := provider.Search("Addon", domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("Provider Search failed: %v", err)
 	}
@@ -285,7 +286,7 @@ func TestESOUIProvider(t *testing.T) {
 	}
 
 	// 3. GetCatalog
-	catalog, err := provider.GetCatalog()
+	catalog, err := provider.GetCatalog(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("GetCatalog failed: %v", err)
 	}

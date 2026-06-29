@@ -25,7 +25,8 @@ import {
   ExportWizardTasks,
   SetAddonEnabled,
   GetCategories,
-  BrowseAddons
+  BrowseAddons,
+  GetProviders
 } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
@@ -51,6 +52,8 @@ interface AddonState {
   browsedAddons: domain.AddonMetadata[];
   updates: domain.AddonMetadata[];
   categories: domain.Category[];
+  providers: domain.ProviderInfo[];
+  selectedProvider: string;
   dependencyGraph?: domain.DependencyGraph;
   isLoading: boolean;
   isScanningUpdates: boolean;
@@ -80,6 +83,8 @@ interface AddonState {
   fetchCatalog: (query?: string) => Promise<void>;
   browseCatalog: (category?: string) => Promise<void>;
   fetchCategories: () => Promise<void>;
+  fetchProviders: () => Promise<void>;
+  setSelectedProvider: (id: string) => void;
   fetchDependencyGraph: () => Promise<void>;
   checkUpdates: (force?: boolean) => Promise<void>;
   installAddon: (id: string) => Promise<void>;
@@ -118,6 +123,8 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   browsedAddons: [],
   updates: [],
   categories: [],
+  providers: [],
+  selectedProvider: '',
   dependencyGraph: undefined,
   isLoading: false,
   isScanningUpdates: false,
@@ -208,18 +215,39 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   fetchCategories: async () => {
+    const { selectedProvider, providers } = get();
+    const providerInfo = providers.find(p => p.id === selectedProvider) || domain.ProviderInfo.createFrom({ id: selectedProvider, name: '' });
     try {
-      const categories = await GetCategories();
+      const categories = await GetCategories(providerInfo);
       set({ categories: categories || [] });
     } catch (err: any) {
       set({ error: err.message || String(err) });
     }
   },
 
+  fetchProviders: async () => {
+    try {
+      const providers = await GetProviders();
+      const defaultProv = providers?.find((p: any) => p.is_default)?.id || providers?.[0]?.id || '';
+      set({ 
+        providers: providers || [],
+        selectedProvider: defaultProv
+      });
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  setSelectedProvider: (id: string) => {
+    set({ selectedProvider: id });
+  },
+
   fetchCatalog: async (query = '') => {
+    const { selectedProvider, providers } = get();
+    const providerInfo = providers.find(p => p.id === selectedProvider) || domain.ProviderInfo.createFrom({ id: selectedProvider, name: '' });
     set({ isLoading: true, error: null });
     try {
-      const catalog = await SearchAddons(query);
+      const catalog = await SearchAddons(query, providerInfo);
       set({ catalog: catalog || [], isLoading: false });
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
@@ -227,9 +255,11 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   browseCatalog: async (category = '') => {
+    const { selectedProvider, providers } = get();
+    const providerInfo = providers.find(p => p.id === selectedProvider) || domain.ProviderInfo.createFrom({ id: selectedProvider, name: '' });
     set({ isLoading: true, error: null });
     try {
-      const browsed = await BrowseAddons(category);
+      const browsed = await BrowseAddons(category, providerInfo);
       set({ browsedAddons: browsed || [], isLoading: false });
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });

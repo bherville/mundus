@@ -20,8 +20,11 @@ type mockProvider struct {
 }
 
 func (m *mockProvider) Name() string { return m.name }
+func (m *mockProvider) GetProviders() []domain.ProviderInfo {
+	return []domain.ProviderInfo{{ID: domain.ProviderID(m.name), Name: m.name}}
+}
 func (m *mockProvider) ClearCache()  { m.cacheCleared = true }
-func (m *mockProvider) Search(query string) ([]domain.AddonMetadata, error) {
+func (m *mockProvider) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	m.searchQuery = query
 	return m.searchResults, nil
 }
@@ -46,10 +49,10 @@ func (m *mockProvider) GetChangeLog(id string) (string, error) {
 	m.addonID = id
 	return m.changelog, nil
 }
-func (m *mockProvider) GetCatalog() ([]domain.AddonMetadata, error) {
+func (m *mockProvider) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
 	return m.catalog, nil
 }
-func (m *mockProvider) GetCategories() ([]domain.Category, error) {
+func (m *mockProvider) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
 	return nil, nil
 }
 
@@ -85,15 +88,32 @@ func TestCompositeProvider(t *testing.T) {
 	}
 
 	// 2. Search
-	results, err := comp.Search("test")
+	addons, err := comp.Search("test", domain.ProviderInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 2 {
-		t.Errorf("Expected 2 search results, got %d", len(results))
+	if len(addons) != 2 {
+		t.Errorf("Expected 2 search results, got %d", len(addons))
 	}
 	if mEsoui.searchQuery != "test" || mMundus.searchQuery != "test" {
 		t.Error("Expected Search query to propagate to all children")
+	}
+
+	// 2a. Search with provider filter
+	mEsoui.searchQuery = ""
+	mMundus.searchQuery = ""
+	addons, err = comp.Search("test", domain.ProviderInfo{ID: domain.ProviderID("mundus")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(addons) != 1 || addons[0].ID != "mundus:2" {
+		t.Errorf("Expected 1 filtered search result, got %d", len(addons))
+	}
+	if mEsoui.searchQuery != "" {
+		t.Error("Expected esoui provider to be skipped")
+	}
+	if mMundus.searchQuery != "test" {
+		t.Error("Expected mundus provider to be searched")
 	}
 
 	// 3. GetAddon (with prefix delegating to mundus)
@@ -173,7 +193,7 @@ func TestCompositeProvider(t *testing.T) {
 	}
 
 	// 8. GetCatalog
-	catalog, err := comp.GetCatalog()
+	catalog, err := comp.GetCatalog(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}

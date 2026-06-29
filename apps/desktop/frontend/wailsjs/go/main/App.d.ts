@@ -16,7 +16,7 @@ export function AuthenticateGDrive():Promise<void>;
 
 export function AutoDetectContexts(arg1:Array<string>):Promise<Record<string, string>>;
 
-export function BrowseAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
+export function BrowseAddons(arg1:string,arg2:domain.ProviderInfo):Promise<Array<domain.AddonMetadata>>;
 
 export function CancelTask(arg1:string):Promise<void>;
 
@@ -34,11 +34,13 @@ export function GetAvailableDrives():Promise<Array<string>>;
 
 export function GetBackups():Promise<Array<backup.BackupMeta>>;
 
-export function GetCategories():Promise<Array<domain.Category>>;
+export function GetCategories(arg1:domain.ProviderInfo):Promise<Array<domain.Category>>;
 
 export function GetChangeLog(arg1:string):Promise<string>;
 
 export function GetDependencyGraph():Promise<domain.DependencyGraph>;
+
+export function GetProviders():Promise<Array<domain.ProviderInfo>>;
 
 export function GetSettings():Promise<store.Config>;
 
@@ -98,7 +100,7 @@ export function ResolveConflict(arg1:string,arg2:string):Promise<void>;
 
 export function SaveSettings(arg1:store.Config):Promise<void>;
 
-export function SearchAddons(arg1:string):Promise<Array<domain.AddonMetadata>>;
+export function SearchAddons(arg1:string,arg2:domain.ProviderInfo):Promise<Array<domain.AddonMetadata>>;
 
 export function SearchDependency(arg1:string):Promise<manager.DependencyResolution>;
 

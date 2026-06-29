@@ -2,6 +2,8 @@ package esoui
 
 import (
 	"testing"
+
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 func TestNormalizeVersion(t *testing.T) {
@@ -114,7 +116,7 @@ func TestIsNewerVersion(t *testing.T) {
 
 func TestESOUIProvider_GetCategories(t *testing.T) {
 	provider := NewESOUIProvider()
-	cats, err := provider.GetCategories()
+	cats, err := provider.GetCategories(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("GetCategories failed: %v", err)
 	}

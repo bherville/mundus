@@ -123,7 +123,7 @@ var searchCmd = &cobra.Command{
 			return
 		}
 
-		results, err := ctx.AddonManager.Search(query)
+		results, err := ctx.AddonManager.Search(query, domain.ProviderInfo{})
 		if err != nil {
 			PrintError(err)
 			return

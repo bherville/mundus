@@ -48,7 +48,7 @@ function MissingDependencyRow({ dep, index, onResolve, onIgnore }: MissingDepend
     setSearching(true);
     setHasSearched(true);
     try {
-      const res = await SearchAddons(searchTerm);
+      const res = await SearchAddons(searchTerm, domain.ProviderInfo.createFrom({ id: '', name: '' }));
       setResults(res || []);
     } catch (e) {
       console.error(e);

@@ -29,13 +29,23 @@ export function BrowseView() {
     openDependencyModal,
     setActiveAddonDetails,
     categories,
-    fetchCategories
+    fetchCategories,
+    providers,
+    selectedProvider,
+    setSelectedProvider,
+    fetchProviders
   } = useAddonStore();
 
   useEffect(() => {
-    fetchCategories();
-    browseCatalog('');
-  }, [fetchCategories, browseCatalog]);
+    fetchProviders();
+  }, [fetchProviders]);
+
+  useEffect(() => {
+    if (selectedProvider) {
+      fetchCategories();
+      browseCatalog('');
+    }
+  }, [selectedProvider, fetchCategories, browseCatalog]);
 
   // Handle category selection
   const handleCategoryClick = async (categoryName: string) => {
@@ -152,6 +162,19 @@ export function BrowseView() {
       {/* Search and Category Pills section */}
       <div className="bg-eso-navy/50 p-6 rounded-xl border border-eso-charcoal space-y-6">
         <form onSubmit={handleSearch} className="flex gap-2">
+          {providers && providers.length > 0 && (
+            <select
+              value={selectedProvider}
+              onChange={(e) => setSelectedProvider(e.target.value)}
+              className="bg-eso-charcoal text-eso-light border border-eso-charcoal-light rounded-lg px-4 py-2 text-sm focus:outline-none focus:border-eso-gold shrink-0 cursor-pointer"
+            >
+              {providers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
           <AutocompleteSearch
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}

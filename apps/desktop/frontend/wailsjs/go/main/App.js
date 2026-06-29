@@ -18,8 +18,8 @@ export function AutoDetectContexts(arg1) {
   return window['go']['main']['App']['AutoDetectContexts'](arg1);
 }
 
-export function BrowseAddons(arg1) {
-  return window['go']['main']['App']['BrowseAddons'](arg1);
+export function BrowseAddons(arg1, arg2) {
+  return window['go']['main']['App']['BrowseAddons'](arg1, arg2);
 }
 
 export function CancelTask(arg1) {
@@ -54,8 +54,8 @@ export function GetBackups() {
   return window['go']['main']['App']['GetBackups']();
 }
 
-export function GetCategories() {
-  return window['go']['main']['App']['GetCategories']();
+export function GetCategories(arg1) {
+  return window['go']['main']['App']['GetCategories'](arg1);
 }
 
 export function GetChangeLog(arg1) {
@@ -64,6 +64,10 @@ export function GetChangeLog(arg1) {
 
 export function GetDependencyGraph() {
   return window['go']['main']['App']['GetDependencyGraph']();
+}
+
+export function GetProviders() {
+  return window['go']['main']['App']['GetProviders']();
 }
 
 export function GetSettings() {
@@ -182,8 +186,8 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
-export function SearchAddons(arg1) {
-  return window['go']['main']['App']['SearchAddons'](arg1);
+export function SearchAddons(arg1, arg2) {
+  return window['go']['main']['App']['SearchAddons'](arg1, arg2);
 }
 
 export function SearchDependency(arg1) {

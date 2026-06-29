@@ -8,8 +8,11 @@ type AddonProvider interface {
 	// Name returns a human-readable identifier for this backend.
 	Name() string
 
+	// GetProviders returns list of available sub-providers.
+	GetProviders() []domain.ProviderInfo
+
 	// Search returns addons matching the query string.
-	Search(query string) ([]domain.AddonMetadata, error)
+	Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error)
 
 	// GetAddon returns full metadata for a single addon by ID.
 	GetAddon(id string) (domain.AddonMetadata, error)
@@ -32,8 +35,8 @@ type AddonProvider interface {
 	ClearCache()
 
 	// GetCatalog fetches all available addons from the provider.
-	GetCatalog() ([]domain.AddonMetadata, error)
+	GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error)
 	
 	// GetCategories fetches all available categories from the provider.
-	GetCategories() ([]domain.Category, error)
+	GetCategories(provider domain.ProviderInfo) ([]domain.Category, error)
 }

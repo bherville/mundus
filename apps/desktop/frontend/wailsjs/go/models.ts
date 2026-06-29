@@ -244,6 +244,23 @@ export namespace domain {
 		}
 	}
 	
+	
+	export class ProviderInfo {
+	    id: string;
+	    name: string;
+	    is_default: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new ProviderInfo(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.name = source["name"];
+	        this.is_default = source["is_default"];
+	    }
+	}
 
 }
 
