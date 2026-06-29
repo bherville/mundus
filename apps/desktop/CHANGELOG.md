@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.29.2
+
+### Patch Changes
+
+- 8a191c9: Fix the `"invalid ESOUI URL or ID"` error when downloading or updating internal addons with provider-prefixed IDs (like `mundus:profiler`) by centralizing and generalizing the ID extraction logic.
+
 ## 0.29.1
 
 ## 0.29.0
