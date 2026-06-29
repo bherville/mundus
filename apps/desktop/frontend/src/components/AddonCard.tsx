@@ -9,6 +9,7 @@ import { useAddonStore } from '../stores/addonStore';
 import { GetAddonDetails } from '../../wailsjs/go/main/App';
 import { toast } from 'react-hot-toast';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
+import { ToggleSwitch } from './UIComponents';
 
 function cleanDescription(desc: string): string {
   if (!desc) return '';
@@ -177,20 +178,12 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             </h3>
             <div className="shrink-0 mt-1 sm:mt-0 flex items-center gap-3">
               {status !== 'available' && (
-                <button
-                  onClick={handleToggle}
-                  disabled={isToggling}
+                <ToggleSwitch
+                  isEnabled={isEnabled}
+                  isToggling={isToggling}
+                  onToggle={handleToggle}
                   title={isEnabled ? "Disable Addon" : "Enable Addon"}
-                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isToggling ? 'opacity-50 cursor-not-allowed' : ''} ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
-                >
-                  {isToggling ? (
-                    <span className="flex items-center justify-center w-full h-full">
-                      <Loader2 className="w-3 h-3 animate-spin text-white" />
-                    </span>
-                  ) : (
-                    <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
-                  )}
-                </button>
+                />
               )}
               <StatusBadge status={status} />
             </div>
