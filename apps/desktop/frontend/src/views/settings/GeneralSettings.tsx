@@ -1,12 +1,22 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useAddonStore } from '../../stores/addonStore';
 import { RefreshCw, Key } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { ImportMinionConfig } from '../../../wailsjs/go/main/App';
+import { Environment } from '../../../wailsjs/runtime/runtime';
 
 export function GeneralSettings() {
   const { config, updateConfig } = useSettingsStore();
+  const [isWindows, setIsWindows] = useState(false);
+
+  useEffect(() => {
+    Environment().then((info: any) => {
+      setIsWindows(info.platform === 'windows');
+    }).catch(() => {
+      setIsWindows(false);
+    });
+  }, []);
 
   if (!config) return null;
 
@@ -24,8 +34,14 @@ export function GeneralSettings() {
               <RefreshCw className="w-5 h-5 text-eso-gold" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-eso-light">Automation & Notifications</h3>
-              <p className="text-sm text-eso-stone">Configure automatic update behaviors and system alerts.</p>
+              <h3 className="text-lg font-semibold text-eso-light">
+                {isWindows ? "Automation & Notifications" : "Automation"}
+              </h3>
+              <p className="text-sm text-eso-stone">
+                {isWindows 
+                  ? "Configure automatic update behaviors and system alerts."
+                  : "Configure automatic update behaviors."}
+              </p>
             </div>
           </div>
           
@@ -47,22 +63,24 @@ export function GeneralSettings() {
               </button>
             </div>
 
-            <div className="flex justify-between items-center border-t border-eso-charcoal/30 pt-4">
-              <span className="text-sm text-eso-stone">
-                <strong>Enable Windows Notifications</strong><br/>
-                If enabled, Mundus will trigger native Windows toast notifications when background tasks complete.
-              </span>
-              
-              <button 
-                onClick={async () => {
-                  await updateConfig({ enable_windows_notifications: !config.enable_windows_notifications });
-                  toast.success(config.enable_windows_notifications ? 'Windows notifications disabled' : 'Windows notifications enabled');
-                }}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.enable_windows_notifications ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
-              >
-                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.enable_windows_notifications ? 'translate-x-6' : 'translate-x-1'}`} />
-              </button>
-            </div>
+            {isWindows && (
+              <div className="flex justify-between items-center border-t border-eso-charcoal/30 pt-4">
+                <span className="text-sm text-eso-stone">
+                  <strong>Enable Windows Notifications</strong><br/>
+                  If enabled, Mundus will trigger native Windows toast notifications when background tasks complete.
+                </span>
+                
+                <button 
+                  onClick={async () => {
+                    await updateConfig({ enable_windows_notifications: !config.enable_windows_notifications });
+                    toast.success(config.enable_windows_notifications ? 'Windows notifications disabled' : 'Windows notifications enabled');
+                  }}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.enable_windows_notifications ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                >
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.enable_windows_notifications ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
