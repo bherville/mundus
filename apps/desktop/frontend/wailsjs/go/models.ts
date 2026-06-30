@@ -612,7 +612,7 @@ export namespace store {
 	    window_pos_y?: number;
 	    window_maximized?: boolean;
 	    catalog_cache_ttl: number;
-	    enable_windows_notifications: boolean;
+	    enable_notifications: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -648,7 +648,7 @@ export namespace store {
 	        this.window_pos_y = source["window_pos_y"];
 	        this.window_maximized = source["window_maximized"];
 	        this.catalog_cache_ttl = source["catalog_cache_ttl"];
-	        this.enable_windows_notifications = source["enable_windows_notifications"];
+	        this.enable_notifications = source["enable_notifications"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -8,13 +8,13 @@ import { Environment } from '../../../wailsjs/runtime/runtime';
 
 export function GeneralSettings() {
   const { config, updateConfig } = useSettingsStore();
-  const [isWindows, setIsWindows] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
     Environment().then((info: any) => {
-      setIsWindows(info.platform === 'windows');
+      setIsDesktop(info.platform === 'windows' || info.platform === 'linux');
     }).catch(() => {
-      setIsWindows(false);
+      setIsDesktop(false);
     });
   }, []);
 
@@ -35,10 +35,10 @@ export function GeneralSettings() {
             </div>
             <div>
               <h3 className="text-lg font-semibold text-eso-light">
-                {isWindows ? "Automation & Notifications" : "Automation"}
+                {isDesktop ? "Automation & Notifications" : "Automation"}
               </h3>
               <p className="text-sm text-eso-stone">
-                {isWindows 
+                {isDesktop 
                   ? "Configure automatic update behaviors and system alerts."
                   : "Configure automatic update behaviors."}
               </p>
@@ -63,21 +63,21 @@ export function GeneralSettings() {
               </button>
             </div>
 
-            {isWindows && (
+            {isDesktop && (
               <div className="flex justify-between items-center border-t border-eso-charcoal/30 pt-4">
                 <span className="text-sm text-eso-stone">
-                  <strong>Enable Windows Notifications</strong><br/>
-                  If enabled, Mundus will trigger native Windows toast notifications when background tasks complete.
+                  <strong>Enable Desktop Notifications</strong><br/>
+                  If enabled, Mundus will trigger native system notifications when background tasks complete.
                 </span>
                 
                 <button 
                   onClick={async () => {
-                    await updateConfig({ enable_windows_notifications: !config.enable_windows_notifications });
-                    toast.success(config.enable_windows_notifications ? 'Windows notifications disabled' : 'Windows notifications enabled');
+                    await updateConfig({ enable_notifications: !config.enable_notifications });
+                    toast.success(config.enable_notifications ? 'Desktop notifications disabled' : 'Desktop notifications enabled');
                   }}
-                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.enable_windows_notifications ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.enable_notifications ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
                 >
-                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.enable_windows_notifications ? 'translate-x-6' : 'translate-x-1'}`} />
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.enable_notifications ? 'translate-x-6' : 'translate-x-1'}`} />
                 </button>
               </div>
             )}

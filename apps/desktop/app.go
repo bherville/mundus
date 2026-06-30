@@ -96,7 +96,7 @@ func (a *App) startup(ctx context.Context) {
 	a.queuem = queue.NewManager()
 	a.queuem.OnTaskFinished = func(task *queue.Task) {
 		cfg, err := a.storer.GetConfig()
-		if err == nil && cfg.EnableWindowsNotifications {
+		if err == nil && cfg.EnableNotifications {
 			var title, message string
 			if task.Status == queue.StatusCompleted {
 				title = "Task Completed"

@@ -51,7 +51,7 @@ type Config struct {
 	WindowPosY                  int                `json:"window_pos_y,omitempty" mapstructure:"window_pos_y"`
 	WindowMaximized             bool               `json:"window_maximized,omitempty" mapstructure:"window_maximized"`
 	CatalogCacheTTL             int                `json:"catalog_cache_ttl" mapstructure:"catalog_cache_ttl"`
-	EnableWindowsNotifications bool               `json:"enable_windows_notifications" mapstructure:"enable_windows_notifications"`
+	EnableNotifications        bool               `json:"enable_notifications" mapstructure:"enable_notifications"`
 }
 
 // GetConfig retrieves the application configuration using Viper.
