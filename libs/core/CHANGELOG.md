@@ -1,5 +1,12 @@
 # mundus-core
 
+## 0.30.2
+
+### Patch Changes
+
+- 036e40e: Add optional integration with the Ubuntu/Gnome notifications system. Adds a configuration toggle 'Enable Desktop Notifications' to general settings, which triggers OS-level toast notifications upon the completion or failure of background tasks.
+- fa63736: Add optional integration with the Windows notifications system. Adds a configuration toggle 'Enable Desktop Notifications' to general settings, which triggers OS-level toast notifications upon the completion or failure of background tasks.
+
 ## 0.30.1
 
 ### Patch Changes
