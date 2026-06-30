@@ -18,6 +18,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/notify"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
@@ -93,6 +94,22 @@ func (a *App) startup(ctx context.Context) {
 
 	// Initialize queue manager
 	a.queuem = queue.NewManager()
+	a.queuem.OnTaskFinished = func(task *queue.Task) {
+		cfg, err := a.storer.GetConfig()
+		if err == nil && cfg.EnableNotifications {
+			var title, message string
+			if task.Status == queue.StatusCompleted {
+				title = "Task Completed"
+				message = task.Name
+			} else if task.Status == queue.StatusFailed {
+				title = "Task Failed"
+				message = fmt.Sprintf("%s: %s", task.Name, task.Error)
+			} else {
+				return
+			}
+			_ = notify.Send(title, message)
+		}
+	}
 	if cfg, err := a.storer.GetConfig(); err == nil {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
 	}
