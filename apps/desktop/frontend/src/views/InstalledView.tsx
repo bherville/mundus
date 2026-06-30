@@ -111,6 +111,10 @@ export function InstalledView() {
       let cmp = 0;
       if (sortOption === 'title-desc') {
         cmp = nameB.localeCompare(nameA);
+      } else if (sortOption === 'recently-added') {
+        const dateA = a.metadata?.install_date || 0;
+        const dateB = b.metadata?.install_date || 0;
+        cmp = (dateB - dateA) || nameA.localeCompare(nameB);
       } else if (sortOption === 'author-asc') {
         const authA = a.metadata?.author || '';
         const authB = b.metadata?.author || '';
@@ -413,6 +417,7 @@ export function InstalledView() {
                 <option value="title-asc">Title (A-Z)</option>
                 <option value="title-desc">Title (Z-A)</option>
                 <option value="author-asc">Author (A-Z)</option>
+                <option value="recently-added">Recently Installed</option>
                 <option value="needs-attention">Needs Attention</option>
                 <option value="enabled-first">Enabled First</option>
                 <option value="disabled-first">Disabled First</option>

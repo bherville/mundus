@@ -34,6 +34,7 @@ type AddonMetadata struct {
 	Conflicts    []AddonMetadata `json:"conflicts,omitempty"`
 	LastUpdated  int64           `json:"last_updated,omitempty"`
 	ProviderName string          `json:"provider_name,omitempty"`
+	InstallDate  int64           `json:"install_date,omitempty"`
 }
 
 // Category represents an addon category.

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
@@ -241,6 +242,11 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		}
 
 		addonPath := filepath.Join(s.addonPath, entry.Name())
+		info, err := entry.Info()
+		var installDate int64
+		if err == nil {
+			installDate = info.ModTime().UnixMilli()
+		}
 		metaPath := filepath.Join(addonPath, "mundus.json")
 
 		var metadata domain.AddonMetadata
@@ -260,6 +266,9 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 				if metadata.HasConflict {
 					status = domain.StatusConflict
 				}
+				if metadata.InstallDate == 0 {
+					metadata.InstallDate = installDate
+				}
 				addons = append(addons, domain.Addon{
 					Metadata:      metadata,
 					Status:        status,
@@ -275,6 +284,9 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 				status := domain.StatusInstalled
 				if metadata.HasConflict {
 					status = domain.StatusConflict
+				}
+				if metadata.InstallDate == 0 {
+					metadata.InstallDate = installDate
 				}
 				addons = append(addons, domain.Addon{
 					Metadata:      metadata,
@@ -297,6 +309,9 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		if isManaged {
 			// ESOUI API doesn't provide dependencies, so we always populate them from the manifest.
 			metadata.Dependencies = deps
+			if metadata.InstallDate == 0 {
+				metadata.InstallDate = installDate
+			}
 
 			status := domain.StatusInstalled
 			if metadata.HasConflict {
@@ -323,6 +338,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 					Version:      manifest.Version,
 					Description:  manifest.Description,
 					Dependencies: deps,
+					InstallDate:  installDate,
 				},
 				Status:        domain.StatusUnmanaged,
 				InstalledPath: addonPath,
@@ -352,6 +368,9 @@ func (s *LocalStore) Install(metadata domain.AddonMetadata, archiveBytes []byte)
 	if err != nil || len(dirs) == 0 {
 		return fmt.Errorf("could not determine extracted directories")
 	}
+
+	// Update the InstallDate to now
+	metadata.InstallDate = time.Now().UnixMilli()
 
 	// Write mundus.json to all extracted top-level directories
 	metaDataBytes, err := json.MarshalIndent(metadata, "", "  ")

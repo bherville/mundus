@@ -119,7 +119,10 @@ export function AddonDetailsModal() {
         setChangeLog(details.changelog || '');
         setFetchedDescription(details.description || '');
         if (details.changelog) {
-          const parsed = parseChangelogVersions(details.changelog);
+          let parsed = parseChangelogVersions(details.changelog);
+          if (parsed.length > 1) {
+            parsed = parsed.filter(e => e.version !== 'Overview');
+          }
           setParsedChangelog(parsed);
           setSelectedVersionIndex(0);
         } else {

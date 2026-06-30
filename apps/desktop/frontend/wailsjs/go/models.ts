@@ -79,6 +79,7 @@ export namespace domain {
 	    conflicts?: AddonMetadata[];
 	    last_updated?: number;
 	    provider_name?: string;
+	    install_date?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new AddonMetadata(source);
@@ -102,6 +103,7 @@ export namespace domain {
 	        this.conflicts = this.convertValues(source["conflicts"], AddonMetadata);
 	        this.last_updated = source["last_updated"];
 	        this.provider_name = source["provider_name"];
+	        this.install_date = source["install_date"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
