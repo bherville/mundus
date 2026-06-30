@@ -24,8 +24,8 @@ export function GeneralSettings() {
               <RefreshCw className="w-5 h-5 text-eso-gold" />
             </div>
             <div>
-              <h3 className="text-lg font-semibold text-eso-light">Automation</h3>
-              <p className="text-sm text-eso-stone">Configure automatic update behaviors.</p>
+              <h3 className="text-lg font-semibold text-eso-light">Automation & Notifications</h3>
+              <p className="text-sm text-eso-stone">Configure automatic update behaviors and system alerts.</p>
             </div>
           </div>
           
