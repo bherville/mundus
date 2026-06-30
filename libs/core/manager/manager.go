@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
@@ -383,6 +384,18 @@ func (m *AddonManager) UpdateAllMetadata(ctx context.Context, progress func(stri
 
 		// Keep the existing dependencies list as provider.GetAddon doesn't parse it from the zip
 		newMeta.Dependencies = addon.Metadata.Dependencies
+		if addon.Metadata.InstallDate != 0 {
+			newMeta.InstallDate = addon.Metadata.InstallDate
+		} else {
+			inferredDate := int64(0)
+			if info, err := os.Stat(addon.InstalledPath); err == nil {
+				inferredDate = info.ModTime().UnixMilli()
+			}
+			if inferredDate == 0 {
+				inferredDate = time.Now().UnixMilli()
+			}
+			newMeta.InstallDate = inferredDate
+		}
 
 		addon.Metadata = newMeta
 		if err := m.storer.UpdateAddonMetadata(addon); err != nil {
