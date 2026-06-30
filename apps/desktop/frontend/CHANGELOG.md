@@ -1,5 +1,12 @@
 # desktop-frontend
 
+## 0.30.1
+
+### Patch Changes
+
+- 4953046: Fix changelog parsing for markdown-formatted headers (e.g. ## v1.0.0) so versions are correctly identified and presented in the dropdown.
+- 655e4c2: Add 'Recently Installed' sort option for addons, tracking the local installation timestamp. Also ensure that metadata updates preserve this field, populating it from directory modification times (or current timestamp as fallback) if not already set.
+
 ## 0.30.0
 
 ## 0.29.2

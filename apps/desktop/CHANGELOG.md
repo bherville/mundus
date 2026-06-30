@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.30.1
+
+### Patch Changes
+
+- 655e4c2: Add 'Recently Installed' sort option for addons, tracking the local installation timestamp. Also ensure that metadata updates preserve this field, populating it from directory modification times (or current timestamp as fallback) if not already set.
+
 ## 0.30.0
 
 ## 0.29.2
