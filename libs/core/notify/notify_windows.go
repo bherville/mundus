@@ -11,7 +11,7 @@ func Send(title, message string) error {
 	notification := toast.Notification{
 		AppID:   "Mundus",
 		Title:   title,
-		Message: message,
+		Body:    message,
 	}
 	return notification.Push()
 }
