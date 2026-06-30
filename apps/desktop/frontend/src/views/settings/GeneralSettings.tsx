@@ -46,6 +46,23 @@ export function GeneralSettings() {
                 <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.auto_check_updates ? 'translate-x-6' : 'translate-x-1'}`} />
               </button>
             </div>
+
+            <div className="flex justify-between items-center border-t border-eso-charcoal/30 pt-4">
+              <span className="text-sm text-eso-stone">
+                <strong>Enable Windows Notifications</strong><br/>
+                If enabled, Mundus will trigger native Windows toast notifications when background tasks complete.
+              </span>
+              
+              <button 
+                onClick={async () => {
+                  await updateConfig({ enable_windows_notifications: !config.enable_windows_notifications });
+                  toast.success(config.enable_windows_notifications ? 'Windows notifications disabled' : 'Windows notifications enabled');
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${config.enable_windows_notifications ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${config.enable_windows_notifications ? 'translate-x-6' : 'translate-x-1'}`} />
+              </button>
+            </div>
           </div>
         </div>
 

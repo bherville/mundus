@@ -76,6 +76,7 @@ type Manager struct {
 	emitMu        sync.Mutex
 
 	eventsEmit func(ctx context.Context, eventName string, optionalData ...interface{})
+	OnTaskFinished func(task *Task)
 }
 
 // NewManager creates and starts a new Task Queue Manager.
@@ -222,6 +223,9 @@ func (m *Manager) worker() {
 				m.emit()
 				if m.ctx != nil && m.eventsEmit != nil {
 					m.eventsEmit(m.ctx, "queue-task-finished")
+				}
+				if m.OnTaskFinished != nil {
+					m.OnTaskFinished(t)
 				}
 			}
 
