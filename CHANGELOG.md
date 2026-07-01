@@ -1,3 +1,15 @@
+## 0.30.3
+
+### Patch Changes
+
+- 810d0dd: Google Auth Fix
+
+  ## Fixes
+  - The application now correctly gets the Google Drive Client ID and Client Secret from environment variables.
+
+  ## Claen Up
+  - Removed unneeded local files
+
 ## 0.30.2
 
 ## 0.30.1
