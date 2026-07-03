@@ -1,0 +1,16 @@
+{
+  "name": "tools",
+  "$schema": "../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "tags": ["ci"],
+  "sourceRoot": "tools",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "tools",
+        "command": "node --check build-linux.sh || node --check *.js 2>/dev/null; node -e \"['b2-upload.js','extract-release-notes.js','sync-addon-versions.js','resolve-version.sh'].forEach(f=>{require('fs').existsSync(f)||process.exit(1)}); console.log('Tool scripts present');\""
+      }
+    }
+  }
+}

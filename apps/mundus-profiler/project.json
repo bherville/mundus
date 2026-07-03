@@ -1,0 +1,16 @@
+{
+  "name": "mundus-profiler",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "tags": ["addon"],
+  "sourceRoot": "apps/mundus-profiler",
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/mundus-profiler",
+        "command": "node -e \"const fs=require('fs'); if(!fs.existsSync('!MundusProfiler.txt')) { console.error('Manifest !MundusProfiler.txt not found'); process.exit(1); } console.log('Manifest OK');\""
+      }
+    }
+  }
+}

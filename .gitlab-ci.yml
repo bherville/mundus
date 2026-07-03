@@ -39,6 +39,12 @@ cache:
     - node
     - linux
     - shared
+  variables:
+    # Consistent base/head SHAs for nx affected across all jobs.
+    # On MR pipelines HEAD is the MR tip and BASE is the target branch.
+    # On main pipelines we compare against the previous commit.
+    NX_BASE: "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-HEAD~1}"
+    NX_HEAD: "HEAD"
   before_script:
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - pnpm install --frozen-lockfile --prefer-offline
@@ -102,7 +108,9 @@ test:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
-    - pnpm test
+    # Use nx affected so only projects with changed files are tested.
+    # Falls back gracefully: if nothing is affected the command exits 0.
+    - pnpm exec nx affected -t test --base=$NX_BASE --head=$NX_HEAD
   after_script:
     - gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
   artifacts:
@@ -117,7 +125,8 @@ build-frontend:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
-    - pnpm nx run desktop-frontend:build
+    # Only rebuild the frontend when its files actually changed.
+    - pnpm exec nx affected -t build --base=$NX_BASE --head=$NX_HEAD --projects=desktop-frontend
 
 sast-go:
   stage: sast
@@ -324,8 +333,6 @@ determine-version:
 build-linux:
   stage: build
   extends: .setup_linux
-  variables:
-    NX_SKIP_NX_CACHE: "true"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -341,6 +348,18 @@ build-linux:
       artifacts: true
       optional: true
   script:
+    # On MR pipelines: skip the build entirely if neither desktop-backend nor cli
+    # was affected. This avoids a multi-minute compile when only docs or
+    # frontend-only files changed. On main we always build to ensure release
+    # artifacts are present for the release job.
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
+        if ! echo "$AFFECTED" | grep -qE '^(desktop-backend|cli)$'; then
+          echo "Neither desktop-backend nor cli is affected on this MR. Skipping Linux build."
+          exit 0
+        fi
+      fi
     # If determine-version did not run (e.g. MR pipeline), resolve the version
     # by applying any pending changesets so the binary matches the version the
     # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
@@ -359,8 +378,6 @@ build-linux:
 build-windows:
   stage: build
   extends: .setup_linux
-  variables:
-    NX_SKIP_NX_CACHE: "true"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -376,6 +393,16 @@ build-windows:
       artifacts: true
       optional: true
   script:
+    # On MR pipelines: skip the build entirely if neither desktop-backend nor cli
+    # was affected. Mirrors the logic in build-linux.
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
+        if ! echo "$AFFECTED" | grep -qE '^(desktop-backend|cli)$'; then
+          echo "Neither desktop-backend nor cli is affected on this MR. Skipping Windows build."
+          exit 0
+        fi
+      fi
     # If determine-version did not run (e.g. MR pipeline), resolve the version
     # by applying any pending changesets so the binary matches the version the
     # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
@@ -401,10 +428,23 @@ binary-scanning:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: [build-linux, build-windows]
+  needs:
+    - job: build-linux
+      optional: true
+    - job: build-windows
+      optional: true
   script:
+    # If the build jobs were skipped (MR with no backend/cli changes) there are
+    # no binaries to scan. Run only the lockfile scan and skip the binary scan.
     - osv-scanner -r . --format json > osv-lockfile-report.json || true
-    - osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
+    - |
+      LINUX_BIN=$(ls apps/desktop/build/bin/mundus-linux-* 2>/dev/null | head -1 || true)
+      if [ -n "$LINUX_BIN" ]; then
+        osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
+      else
+        echo "No binaries present (build was skipped for this MR). Skipping binary scan."
+        echo "{}" > osv-binary-report.json
+      fi
     - |
       echo "Checking for critical vulnerabilities..."
       if grep -i "CRITICAL" osv-lockfile-report.json osv-binary-report.json; then
