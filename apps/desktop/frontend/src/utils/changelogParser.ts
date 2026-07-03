@@ -48,12 +48,12 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
   };
   
   // Regex to match typical version strings with optional BBCode tags and optional following text
-  // Matches: [B]v1.0.0[/B], 1.2.3 - Fixed bug, Version 2.0: Added feature, [b]2.0.0[/b], ## 2.0.0
+  // Matches: [B]v1.0.0[/B], 1.2.3 - Fixed bug, Version 2.0: Added feature, [b]2.0.0[/b], ## 2.0.0, v2
   // Capture group 1 is the actual version string/number, Capture group 2 is the optional description on the same line
-  const versionRegex = /^(?:#+\s*)?[-–•*]?\s*(?:\[.*?\]\s*)*(?:[-–•*]\s*)?(?:v(?:ersion)?\s*|update\s+|release\s+)?(\d+\.\d+(?:\.\d+)*(?:\s*[+&]\s*\d+\.\d+(?:\.\d+)*)*(?:-[a-zA-Z0-9]+|[a-zA-Z0-9])*)(?:[-–]+)?\s*(?:\s*\(\d+\))?(?:\s*\[\/.*?\])*\s*(?:(?:[-–:]\s*|\s+)(.*))?$/i;
+  const versionRegex = /^(?:#+\s*)?[-–•*]?\s*(?:\[.*?\]\s*)*(?:[-–•*]\s*)?(?:(?:v(?:ersion)?|update|release|build|patch|revision)\s*|(?=\d+\.))(\d+(?:\.\d+)*(?:\s*[+&]\s*\d+(?:\.\d+)*)*(?:-[a-zA-Z0-9]+|[a-zA-Z0-9]+|(?:\s+|-)(?:alpha|beta|rc|preview|pre|b|a)\b\s*\d*)*)(?:[-–]+)?\s*(?:\s*\(\d+\))?(?:\s*\[\/.*?\])*\s*(?:(?:[-–:]\s*|\s+)(.*))?$/i;
   
-  // Regex to match dates often used as version headers (e.g. 2021-07-24 - Fixed bug, ## 2021-07-24, 2026 07/03)
-  const dateRegex = /^(?:#+\s*)?[-–•*]?\s*(?:\[.*?\]\s*)*(?:[-–•*]\s*)?(\d{4}[-/.\s]\d{1,2}[-/.\s]\d{1,2}|\d{1,2}[-/.\s]\d{1,2}[-/.\s]\d{4})[-–]?\s*(?:\s*\[\/.*?\])*\s*(?:(?:[-–:]\s*|\s+)(.*))?$/i;
+  // Regex to match dates often used as version headers (e.g. 2021-07-24 - Fixed bug, ## 2021-07-24, 2026 07/03, 14 Oct 2026)
+  const dateRegex = /^(?:#+\s*)?[-–•*]?\s*(?:\[.*?\]\s*)*(?:[-–•*]\s*)?(\d{4}[-/.\s]\d{1,2}[-/.\s]\d{1,2}|\d{1,2}[-/.\s]\d{1,2}[-/.\s]\d{4}|\d{1,2}(?:st|nd|rd|th)?[-/.\s]+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b[-/.\s,]*\d{4}|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b[-/.\s,]*\d{1,2}(?:st|nd|rd|th)?[-/.\s,]*\d{4})[-–]?\s*(?:\s*\[\/.*?\])*\s*(?:(?:[-–:]\s*|\s+)(.*))?$/i;
 
 
   for (let i = 0; i < lines.length; i++) {

@@ -255,5 +255,70 @@ Single digit parts
     expect(result[3].version).toBe('03-07-2026');
     expect(result[4].version).toBe('2026-7-3');
   });
+
+  it('should parse whole number versions with prefixes and new keywords', () => {
+    const text = `
+v2
+Major update
+Update 4
+Another update
+Build 12
+Build version
+Patch 3
+Patch info
+Revision 1
+First revision
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(5);
+    expect(result[0].version).toBe('2');
+    expect(result[0].content).toBe('Major update');
+    expect(result[1].version).toBe('4');
+    expect(result[1].content).toBe('Another update');
+    expect(result[2].version).toBe('12');
+    expect(result[3].version).toBe('3');
+    expect(result[4].version).toBe('1');
+  });
+
+  it('should parse versions with complex unhyphenated suffixes', () => {
+    const text = `
+v1.0.0 Alpha 2
+First test version
+v1.0.0 RC 1
+Release candidate
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('1.0.0 Alpha 2');
+    expect(result[1].version).toBe('1.0.0 RC 1');
+  });
+
+  it('should parse named English month dates', () => {
+    const text = `
+14 Oct 2026
+Autumn update
+October 14, 2026
+Late autumn update
+Oct 14th 2026
+Another test
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(3);
+    expect(result[0].version).toBe('14 Oct 2026');
+    expect(result[1].version).toBe('October 14, 2026');
+    expect(result[2].version).toBe('Oct 14th 2026');
+  });
+
+  it('should ignore standard numbered list items as version headers', () => {
+    const text = `
+v1.0.0
+1. This is a list item
+2. This is another list item
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(1);
+    expect(result[0].version).toBe('1.0.0');
+    expect(result[0].content).toBe('1. This is a list item\n2. This is another list item');
+  });
 });
 

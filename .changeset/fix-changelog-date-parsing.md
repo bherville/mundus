@@ -2,4 +2,4 @@
 "desktop-frontend": patch
 ---
 
-Fix parsing of ESOUI changelog version headers that use flexible date separators (spaces, slashes, dots) or alternative layouts (e.g. `YYYY MM/DD` format used by addon LarvalTear / info4485), ensuring the UI properly splits the changelog into discrete version entries.
+Fix parsing of ESOUI changelogs by supporting flexible date formats (including spaces, slashes, dots, and English named months) and expanded version header styles (such as whole numbers with prefixes, new prefix keywords like build/patch/revision, and space-separated release suffixes like alpha/beta/rc).
