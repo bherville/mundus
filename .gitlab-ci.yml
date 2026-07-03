@@ -40,12 +40,10 @@ cache:
     - linux
     - shared
   variables:
-    # NX_BASE: on MR pipelines GitLab provides CI_MERGE_REQUEST_DIFF_BASE_SHA
-    # which is the exact merge-base SHA — always available even in shallow clones.
-    # On branch pipelines (e.g. main) fall back to HEAD~1.
-    NX_BASE: "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
-    NX_HEAD: "HEAD"
+    GIT_DEPTH: "0"
   before_script:
+    - export NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
+    - export NX_HEAD="HEAD"
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - pnpm install --frozen-lockfile --prefer-offline
 
@@ -126,7 +124,15 @@ build-frontend:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     # Only rebuild the frontend when its files actually changed.
-    - pnpm exec nx affected -t build --base=$NX_BASE --head=$NX_HEAD --projects=desktop-frontend
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
+        if ! echo "$AFFECTED" | grep -qE '^desktop-frontend$'; then
+          echo "desktop-frontend is not affected on this MR. Skipping frontend build."
+          exit 0
+        fi
+      fi
+    - pnpm nx run desktop-frontend:build
 
 sast-go:
   stage: sast
