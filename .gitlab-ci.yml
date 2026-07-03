@@ -40,10 +40,10 @@ cache:
     - linux
     - shared
   variables:
-    # Consistent base/head SHAs for nx affected across all jobs.
-    # On MR pipelines HEAD is the MR tip and BASE is the target branch.
-    # On main pipelines we compare against the previous commit.
-    NX_BASE: "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-HEAD~1}"
+    # NX_BASE: on MR pipelines GitLab provides CI_MERGE_REQUEST_DIFF_BASE_SHA
+    # which is the exact merge-base SHA — always available even in shallow clones.
+    # On branch pipelines (e.g. main) fall back to HEAD~1.
+    NX_BASE: "${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
     NX_HEAD: "HEAD"
   before_script:
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
