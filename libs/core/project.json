@@ -2,6 +2,7 @@
   "name": "core",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
+  "tags": ["scope:core", "type:lib", "platform:go", "language:go"],
   "sourceRoot": "libs/core",
   "targets": {
     "test": {

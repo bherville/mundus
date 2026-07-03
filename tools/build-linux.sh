@@ -38,29 +38,6 @@ node -e "
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
 "
 
-pnpm nx run desktop-backend:build -c $NX_CONFIG
-pnpm nx run cli:build -c $NX_CONFIG
-
-# Build deb and rpm packages using original binary names (mundus and mundus-cli)
-cd tools/installer
-export VERSION
-
-echo "Building deb package..."
-nfpm package --config nfpm.yaml --packager deb --target ../../apps/desktop/build/bin/mundus-linux-$ARCH.deb
-
-echo "Building rpm package..."
-nfpm package --config nfpm.yaml --packager rpm --target ../../apps/desktop/build/bin/mundus-linux-$ARCH.rpm
-
-# Now rename the binaries and generate sha256 sums
-cd ../../apps/desktop/build/bin
-
-mv mundus mundus-linux-$ARCH
-sha256sum mundus-linux-$ARCH > mundus-linux-$ARCH.sha256
-
-mv mundus-cli mundus-cli-linux-$ARCH
-sha256sum mundus-cli-linux-$ARCH > mundus-cli-linux-$ARCH.sha256
-
-sha256sum mundus-linux-$ARCH.deb > mundus-linux-$ARCH.deb.sha256
-sha256sum mundus-linux-$ARCH.rpm > mundus-linux-$ARCH.rpm.sha256
+pnpm exec nx run desktop-backend:package -c $NX_CONFIG
 
 echo "Linux $ARCH build complete."

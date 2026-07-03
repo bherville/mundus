@@ -1,7 +1,8 @@
 {
   "name": "desktop-frontend",
-  "$schema": "../../../../node_modules/nx/schemas/project-schema.json",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "tags": ["scope:app", "type:app", "platform:desktop", "language:ts"],
   "sourceRoot": "apps/desktop/frontend/src",
   "targets": {
     "dev": {

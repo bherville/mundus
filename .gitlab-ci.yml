@@ -5,6 +5,7 @@ stages:
   - secrets
   - dep-scan
   - version
+  - addons
   - build
   - release
 
@@ -23,12 +24,17 @@ cache:
         - pnpm-lock.yaml
     paths:
       - .pnpm-store/
-      - .nx/cache/
   - key:
       files:
         - go.sum
     paths:
       - .go/pkg/mod/
+  - key: "nx-build-cache-$CI_COMMIT_REF_SLUG"
+    fallback_keys:
+      - "nx-build-cache-main"
+      - "nx-build-cache-"
+    paths:
+      - .nx/cache/
       - .go/cache/
 
 .setup_linux:
@@ -131,6 +137,15 @@ test:
     reports:
       junit: report.xml
 
+lint:
+  stage: test
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - pnpm exec nx affected -t lint --base=$NX_BASE --head=$NX_HEAD
+
 build-frontend:
   stage: test
   extends: .setup_linux
@@ -141,9 +156,9 @@ build-frontend:
     # Only rebuild the frontend when its files actually changed.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
-        if ! echo "$AFFECTED" | grep -qE '^desktop-frontend$'; then
-          echo "desktop-frontend is not affected on this MR. Skipping frontend build."
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:ts 2>/dev/null || true)
+        if [ -z "$AFFECTED" ]; then
+          echo "No TypeScript/Frontend projects affected on this MR. Skipping frontend build."
           exit 0
         fi
       fi
@@ -351,6 +366,42 @@ determine-version:
       - apps/*/!*.txt
       - libs/core/provider/mundus/embed_addons/
 
+build-addons:
+  stage: addons
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs:
+    - job: test
+    - job: determine-version
+      artifacts: true
+      optional: true
+  script:
+    # On MR pipelines: skip addon build entirely if no addon projects were affected.
+    - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:type:addon 2>/dev/null || true)
+        if [ -z "$AFFECTED" ]; then
+          echo "No addon projects affected on this MR. Skipping addon build/package."
+          exit 0
+        fi
+      fi
+    # If determine-version did not run (e.g. MR pipeline), resolve version so addon zips get version tag.
+    - |
+      if [ -z "$APP_VERSION" ]; then
+        export APP_VERSION=$(bash tools/resolve-version.sh)
+        echo "APP_VERSION not set by determine-version; resolved: $APP_VERSION"
+      fi
+    - echo "Building and packaging addons..."
+    - pnpm exec nx run-many -t package --projects=tag:type:addon
+  artifacts:
+    paths:
+      - apps/desktop/build/bin/mundus-addon-*.zip
+      - apps/desktop/build/bin/mundus-addon-*.zip.sha256
+      - libs/core/provider/mundus/embed_addons/
+    expire_in: 1 week
+
 build-linux:
   stage: build
   extends: .setup_linux
@@ -360,6 +411,9 @@ build-linux:
   needs:
     - job: test
     - job: build-frontend
+    - job: build-addons
+      artifacts: true
+      optional: true
     - job: secret-detection
     - job: sast-go
       optional: true
@@ -369,15 +423,14 @@ build-linux:
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if neither desktop-backend nor cli
-    # was affected. This avoids a multi-minute compile when only docs or
-    # frontend-only files changed. On main we always build to ensure release
-    # artifacts are present for the release job.
+    # On MR pipelines: skip the build entirely if no Go projects were affected.
+    # This avoids a multi-minute compile when only docs or frontend-only files changed.
+    # On main we always build to ensure release artifacts are present for the release job.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
-        if ! echo "$AFFECTED" | grep -qE '^(desktop-backend|cli)$'; then
-          echo "Neither desktop-backend nor cli is affected on this MR. Skipping Linux build."
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
+        if [ -z "$AFFECTED" ]; then
+          echo "No Go projects affected on this MR. Skipping Linux build."
           exit 0
         fi
       fi
@@ -405,6 +458,9 @@ build-windows:
   needs:
     - job: test
     - job: build-frontend
+    - job: build-addons
+      artifacts: true
+      optional: true
     - job: secret-detection
     - job: sast-go
       optional: true
@@ -414,13 +470,12 @@ build-windows:
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if neither desktop-backend nor cli
-    # was affected. Mirrors the logic in build-linux.
+    # On MR pipelines: skip the build entirely if no Go projects were affected.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
-        if ! echo "$AFFECTED" | grep -qE '^(desktop-backend|cli)$'; then
-          echo "Neither desktop-backend nor cli is affected on this MR. Skipping Windows build."
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
+        if [ -z "$AFFECTED" ]; then
+          echo "No Go projects affected on this MR. Skipping Windows build."
           exit 0
         fi
       fi
@@ -494,6 +549,8 @@ release:
       optional: true
     - job: build-linux
     - job: build-windows
+    - job: build-addons
+      artifacts: true
     - job: binary-scanning
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
@@ -581,8 +638,6 @@ release:
     - node tools/b2-upload.js
     - echo "Extracting release notes..."
     - node tools/extract-release-notes.js
-    - echo "Packaging internal addons..."
-    - go run tools/build-addon-zips.go
     - echo "Creating GitLab release..."
 
     # FIX: Export the explicit token so the glab CLI is fully authenticated to create the release

@@ -5,6 +5,7 @@
   "implicitDependencies": [
     "core"
   ],
+  "tags": ["scope:app", "type:app", "platform:cli", "language:go"],
   "sourceRoot": "apps/cli",
   "targets": {
     "build": {

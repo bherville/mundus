@@ -8,7 +8,10 @@
   "scripts": {
     "dev": "nx run-many -t dev --all --parallel",
     "build": "nx run-many -t build --all",
-    "build:windows": "nx run desktop:build:windows",
+    "build:windows": "nx run-many -t build -c windows-amd64",
+    "package": "nx run-many -t package --all",
+    "package:windows": "nx run-many -t package -c windows-amd64",
+    "package:linux": "nx run-many -t package -c linux-amd64",
     "test": "nx run-many -t test --all",
     "lint": "nx run-many -t lint --all",
     "graph": "nx graph",
