@@ -5,8 +5,10 @@
   "sourceRoot": "apps/desktop",
   "implicitDependencies": [
     "desktop-frontend",
-    "core"
+    "core",
+    "cli"
   ],
+  "tags": ["scope:app", "type:app", "platform:desktop", "language:go"],
   "targets": {
     "dev": {
       "executor": "nx:run-commands",
@@ -60,6 +62,40 @@
         },
         "linux-arm64": {
           "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64"
+        }
+      }
+    },
+    "package": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "build",
+        "cli:build"
+      ],
+      "outputs": [
+        "{projectRoot}/build/bin/mundus-linux-*",
+        "{projectRoot}/build/bin/mundus-cli-linux-*",
+        "{projectRoot}/build/bin/*.deb",
+        "{projectRoot}/build/bin/*.rpm",
+        "{projectRoot}/build/bin/*.sha256"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/package-linux.sh"
+      },
+      "configurations": {
+        "linux-amd64": {
+          "command": "ARCH=amd64 bash tools/package-linux.sh"
+        },
+        "linux-arm64": {
+          "command": "ARCH=arm64 bash tools/package-linux.sh"
+        },
+        "windows-amd64": {
+          "outputs": [
+            "{projectRoot}/build/bin/mundus-windows-amd64.exe*",
+            "{projectRoot}/build/bin/mundus-cli-windows-amd64.exe*",
+            "{projectRoot}/build/bin/MundusSetup.exe*"
+          ],
+          "command": "bash tools/package-windows.sh"
         }
       }
     },

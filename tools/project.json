@@ -2,7 +2,7 @@
   "name": "tools",
   "$schema": "../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
-  "tags": ["ci"],
+  "tags": ["scope:tool", "type:tool", "platform:node", "language:js"],
   "sourceRoot": "tools",
   "targets": {
     "lint": {

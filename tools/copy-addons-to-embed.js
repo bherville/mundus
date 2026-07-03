@@ -35,10 +35,12 @@ for (const appName of apps) {
   // Copy the entire addon directory
   fs.cpSync(appDir, targetDir, { recursive: true });
   
-  // Delete package.json to avoid Nx workspace graph collisions
-  const targetPkgPath = path.join(targetDir, 'package.json');
-  if (fs.existsSync(targetPkgPath)) {
-    fs.rmSync(targetPkgPath, { force: true });
+  // Delete workspace configuration files to avoid Nx workspace graph collisions
+  for (const file of ['package.json', 'project.json', 'tsconfig.json']) {
+    const targetFilePath = path.join(targetDir, file);
+    if (fs.existsSync(targetFilePath)) {
+      fs.rmSync(targetFilePath, { force: true });
+    }
   }
   
   console.log(`Copied internal addon ${appName} to embed_addons/`);

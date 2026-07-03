@@ -2,7 +2,7 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "workspaceLayout": {
     "appsDir": "apps",
-    "libsDir": "packages"
+    "libsDir": "libs"
   },
   "namedInputs": {
     "default": [
@@ -27,6 +27,17 @@
       "cache": true,
       "dependsOn": [
         "^build"
+      ],
+      "inputs": [
+        "production",
+        "^production"
+      ]
+    },
+    "package": {
+      "cache": true,
+      "dependsOn": [
+        "build",
+        "^package"
       ],
       "inputs": [
         "production",

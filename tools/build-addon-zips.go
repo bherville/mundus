@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -13,6 +14,10 @@ import (
 )
 
 func main() {
+	var targetAddon string
+	flag.StringVar(&targetAddon, "addon", "", "Name of specific addon to package")
+	flag.Parse()
+
 	appsDir := "apps"
 	outDir := "apps/desktop/build/bin"
 
@@ -33,6 +38,9 @@ func main() {
 		}
 
 		addonName := entry.Name()
+		if targetAddon != "" && addonName != targetAddon {
+			continue
+		}
 		appDir := filepath.Join(appsDir, addonName)
 		pkgPath := filepath.Join(appDir, "package.json")
 
@@ -103,8 +111,8 @@ func main() {
 				return err
 			}
 
-			// Exclude package.json
-			if relPath == "package.json" {
+			// Exclude workspace configuration files
+			if relPath == "package.json" || relPath == "project.json" || relPath == "tsconfig.json" {
 				return nil
 			}
 

@@ -5,9 +5,27 @@
   "implicitDependencies": [
     "core"
   ],
-  "tags": ["addon"],
+  "tags": ["scope:addon", "type:addon", "platform:eso", "language:lua"],
   "sourceRoot": "apps/mundus-profiler",
   "targets": {
+    "build": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/mundus-profiler",
+        "command": "node -e \"const fs=require('fs'); ['!MundusProfiler.txt', 'MundusProfiler.lua', 'CHANGELOG.md'].forEach(f=>{if(!fs.existsSync(f)){console.error('Missing required addon file:',f);process.exit(1)}}); console.log('Addon structure validated successfully');\""
+      }
+    },
+    "package": {
+      "executor": "nx:run-commands",
+      "outputs": [
+        "{workspaceRoot}/apps/desktop/build/bin/mundus-addon-mundus-profiler-*.zip",
+        "{workspaceRoot}/apps/desktop/build/bin/mundus-addon-mundus-profiler-*.zip.sha256"
+      ],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "go run tools/build-addon-zips.go -addon=mundus-profiler"
+      }
+    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
