@@ -1,7 +1,8 @@
 #!/bin/bash
 set -e
 
-export GOFLAGS="-buildvcs=false -ldflags=-X=backup.gdriveClientID=$GDRIVE_CLIENT_ID -ldflags=-X=backup.gdriveClientSecret=$GDRIVE_CLIENT_SECRET"
+export GOFLAGS="-buildvcs=false"
+export MUNDUS_LDFLAGS="-X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientID=$GDRIVE_CLIENT_ID -X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientSecret=$GDRIVE_CLIENT_SECRET"
 
 echo "Building Windows AMD64 binaries..."
 
