@@ -217,5 +217,43 @@ Initial tracking via changesets.`;
     const result = parseChangelogVersions(text);
     console.log("MARKDOWN RESULT IS:", JSON.stringify(result, null, 2));
   });
+
+  it('should parse YYYY MM/DD date headers (e.g. LarvalTear / info4485)', () => {
+    const text = `
+2026 07/03
+  - Fixed a potential error when restoring a different Crafted Skill.
+
+2026 06/29
+  - Passive Skills can now be saved.
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('2026 07/03');
+    expect(result[0].content).toBe('- Fixed a potential error when restoring a different Crafted Skill.');
+    expect(result[1].version).toBe('2026 06/29');
+    expect(result[1].content).toBe('- Passive Skills can now be saved.');
+  });
+
+  it('should parse various date format separators and layouts', () => {
+    const text = `
+2026/07/03
+Slash separator
+2026.07.03
+Dot separator
+03/07/2026
+DD/MM/YYYY format
+03-07-2026
+DD-MM-YYYY format
+2026-7-3
+Single digit parts
+`;
+    const result = parseChangelogVersions(text);
+    expect(result).toHaveLength(5);
+    expect(result[0].version).toBe('2026/07/03');
+    expect(result[1].version).toBe('2026.07.03');
+    expect(result[2].version).toBe('03/07/2026');
+    expect(result[3].version).toBe('03-07-2026');
+    expect(result[4].version).toBe('2026-7-3');
+  });
 });
 
