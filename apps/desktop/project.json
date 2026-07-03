@@ -4,7 +4,8 @@
   "projectType": "application",
   "sourceRoot": "apps/desktop",
   "implicitDependencies": [
-    "desktop-frontend"
+    "desktop-frontend",
+    "core"
   ],
   "targets": {
     "dev": {

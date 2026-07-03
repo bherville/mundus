@@ -110,7 +110,22 @@ test:
     # Falls back gracefully: if nothing is affected the command exits 0.
     - pnpm exec nx affected -t test --base=$NX_BASE --head=$NX_HEAD
   after_script:
-    - gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
+    - |
+      PACKAGES=""
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
+        if echo "$AFFECTED" | grep -qE '^core$'; then PACKAGES="$PACKAGES ./libs/core/..."; fi
+        if echo "$AFFECTED" | grep -qE '^cli$'; then PACKAGES="$PACKAGES ./apps/cli/..."; fi
+        if echo "$AFFECTED" | grep -qE '^desktop-backend$'; then PACKAGES="$PACKAGES ./apps/desktop/..."; fi
+      else
+        PACKAGES="./libs/core/... ./apps/cli/... ./apps/desktop/..."
+      fi
+      if [ -n "$PACKAGES" ]; then
+        gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 $PACKAGES || true
+      else
+        echo "No Go packages affected. Creating empty JUnit report."
+        echo '<?xml version="1.0" encoding="UTF-8"?><testsuites></testsuites>' > report.xml
+      fi
   artifacts:
     when: always
     reports:

@@ -2,6 +2,9 @@
   "name": "mundus-profiler",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "implicitDependencies": [
+    "core"
+  ],
   "tags": ["addon"],
   "sourceRoot": "apps/mundus-profiler",
   "targets": {
