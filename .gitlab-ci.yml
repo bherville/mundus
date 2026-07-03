@@ -384,6 +384,9 @@ build-addons:
         AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:type:addon 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No addon projects affected on this MR. Skipping addon build/package."
+          mkdir -p apps/desktop/build/bin
+          touch apps/desktop/build/bin/mundus-addon-placeholder.zip
+          touch apps/desktop/build/bin/mundus-addon-placeholder.zip.sha256
           exit 0
         fi
       fi
