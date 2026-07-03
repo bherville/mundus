@@ -1,7 +1,8 @@
 #!/bin/bash
 set -e
 
-export GOFLAGS="-buildvcs=false -ldflags=-X=gitlab.com/bherville/mundus/libs/core/backup.gdriveClientID=$GDRIVE_CLIENT_ID -X=gitlab.com/bherville/mundus/libs/core/backup.gdriveClientSecret=$GDRIVE_CLIENT_SECRET"
+export GOFLAGS="-buildvcs=false"
+export MUNDUS_LDFLAGS="-X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientID=$GDRIVE_CLIENT_ID -X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientSecret=$GDRIVE_CLIENT_SECRET"
 
 
 # Detect architecture

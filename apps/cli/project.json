@@ -13,27 +13,34 @@
         "{workspaceRoot}/apps/desktop/build/bin/mundus-cli",
         "{workspaceRoot}/apps/desktop/build/bin/mundus-cli.exe"
       ],
+      "inputs": [
+        "production",
+        "^production",
+        {
+          "env": "MUNDUS_LDFLAGS"
+        }
+      ],
       "options": {
         "cwd": "apps/cli",
-        "command": "go build -o ../desktop/build/bin/mundus-cli ."
+        "command": "go build -ldflags \"$MUNDUS_LDFLAGS\" -o ../desktop/build/bin/mundus-cli ."
       },
       "configurations": {
         "windows-amd64": {
-          "command": "go build -o ../desktop/build/bin/mundus-cli.exe .",
+          "command": "go build -ldflags \"$MUNDUS_LDFLAGS\" -o ../desktop/build/bin/mundus-cli.exe .",
           "env": {
             "GOOS": "windows",
             "GOARCH": "amd64"
           }
         },
         "linux-amd64": {
-          "command": "go build -o ../desktop/build/bin/mundus-cli .",
+          "command": "go build -ldflags \"$MUNDUS_LDFLAGS\" -o ../desktop/build/bin/mundus-cli .",
           "env": {
             "GOOS": "linux",
             "GOARCH": "amd64"
           }
         },
         "linux-arm64": {
-          "command": "go build -o ../desktop/build/bin/mundus-cli .",
+          "command": "go build -ldflags \"$MUNDUS_LDFLAGS\" -o ../desktop/build/bin/mundus-cli .",
           "env": {
             "GOOS": "linux",
             "GOARCH": "arm64"
