@@ -86,10 +86,13 @@ type Client struct {
 	index       *RegistryIndex
 	indexTime   time.Time
 	indexMutex  sync.Mutex
-	cache       map[string]*RegistryAddonManifest
-	cacheTime   map[string]time.Time
-	cacheMutex  sync.Mutex
-	ttl         time.Duration
+	cache             map[string]*RegistryAddonManifest
+	cacheTime         map[string]time.Time
+	cacheMutex        sync.Mutex
+	versionCache      map[string]*RegistryVersionManifest
+	versionCacheTime  map[string]time.Time
+	versionCacheMutex sync.Mutex
+	ttl               time.Duration
 }
 
 func NewClient(keyID, appKey string) *Client {
@@ -113,9 +116,11 @@ func NewClient(keyID, appKey string) *Client {
 		baseURL:   baseURL,
 		keyID:     keyID,
 		appKey:    appKey,
-		cache:     make(map[string]*RegistryAddonManifest),
-		cacheTime: make(map[string]time.Time),
-		ttl:       5 * time.Minute,
+		cache:            make(map[string]*RegistryAddonManifest),
+		cacheTime:        make(map[string]time.Time),
+		versionCache:     make(map[string]*RegistryVersionManifest),
+		versionCacheTime: make(map[string]time.Time),
+		ttl:              5 * time.Minute,
 	}
 }
 
@@ -129,6 +134,11 @@ func (c *Client) ClearCache() {
 	c.cache = make(map[string]*RegistryAddonManifest)
 	c.cacheTime = make(map[string]time.Time)
 	c.cacheMutex.Unlock()
+
+	c.versionCacheMutex.Lock()
+	c.versionCache = make(map[string]*RegistryVersionManifest)
+	c.versionCacheTime = make(map[string]time.Time)
+	c.versionCacheMutex.Unlock()
 }
 
 func (c *Client) authorizeB2() error {
@@ -307,6 +317,13 @@ func (c *Client) FetchAddonManifest(addonID string) (*RegistryAddonManifest, err
 }
 
 func (c *Client) FetchVersionManifest(manifestURL string) (*RegistryVersionManifest, error) {
+	c.versionCacheMutex.Lock()
+	if vm, ok := c.versionCache[manifestURL]; ok && time.Since(c.versionCacheTime[manifestURL]) < c.ttl {
+		c.versionCacheMutex.Unlock()
+		return vm, nil
+	}
+	c.versionCacheMutex.Unlock()
+
 	logger.Infof("Fetching version manifest from %s...", manifestURL)
 	resp, err := c.get(manifestURL)
 	if err != nil {
@@ -322,6 +339,11 @@ func (c *Client) FetchVersionManifest(manifestURL string) (*RegistryVersionManif
 	if err := json.NewDecoder(resp.Body).Decode(&vm); err != nil {
 		return nil, fmt.Errorf("failed to decode version manifest: %w", err)
 	}
+
+	c.versionCacheMutex.Lock()
+	c.versionCache[manifestURL] = &vm
+	c.versionCacheTime[manifestURL] = time.Now()
+	c.versionCacheMutex.Unlock()
 
 	return &vm, nil
 }

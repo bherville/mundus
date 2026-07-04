@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync/atomic"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -216,5 +217,79 @@ func TestMundusProvider(t *testing.T) {
 	}
 	if len(categories) != 1 || categories[0].ID != "Utility" {
 		t.Errorf("Expected category 'Utility', got %v", categories)
+	}
+}
+
+func TestMundusProvider_VersionCache(t *testing.T) {
+	var versionRequests int32
+	var manifestRequests int32
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/addons/profiler/manifest.json":
+			atomic.AddInt32(&manifestRequests, 1)
+			manifest := RegistryAddonManifest{
+				SchemaVersion: "1.0",
+				ID:            "profiler",
+				Name:          "Mundus Profiler",
+				LatestVersion: "0.1.0",
+				Versions: []RegistryVersionInfo{
+					{
+						Version:     "0.1.0",
+						ManifestURL: "addons/profiler/versions/0.1.0/manifest.json",
+					},
+				},
+			}
+			json.NewEncoder(w).Encode(manifest)
+		case "/addons/profiler/versions/0.1.0/manifest.json":
+			atomic.AddInt32(&versionRequests, 1)
+			vm := RegistryVersionManifest{
+				SchemaVersion: "1.0",
+				AddonID:        "profiler",
+				Version:        "0.1.0",
+				Changelog:      "Initial release",
+			}
+			json.NewEncoder(w).Encode(vm)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ts.Close()
+
+	os.Setenv("MUNDUS_REGISTRY_URL", ts.URL)
+	defer os.Unsetenv("MUNDUS_REGISTRY_URL")
+
+	p := NewMundusProvider("", "")
+
+	// Call GetAddon twice. The first should hit HTTP, the second should be cached.
+	_, err := p.GetAddon("mundus:profiler")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = p.GetAddon("mundus:profiler")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if atomic.LoadInt32(&manifestRequests) != 1 {
+		t.Errorf("Expected manifest requests to be 1 (cached), got %d", manifestRequests)
+	}
+	if atomic.LoadInt32(&versionRequests) != 1 {
+		t.Errorf("Expected version requests to be 1 (cached), got %d", versionRequests)
+	}
+
+	// Clear cache, then request again. It should make a new HTTP request.
+	p.ClearCache()
+	_, err = p.GetAddon("mundus:profiler")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if atomic.LoadInt32(&manifestRequests) != 2 {
+		t.Errorf("Expected manifest requests to be 2 after ClearCache, got %d", manifestRequests)
+	}
+	if atomic.LoadInt32(&versionRequests) != 2 {
+		t.Errorf("Expected version requests to be 2 after ClearCache, got %d", versionRequests)
 	}
 }
