@@ -11,7 +11,7 @@ export interface ChangelogEntry {
  * If it cannot find any version headers, it returns a single entry with version "Full Changelog".
  * Supports inline descriptions/metadata on the same line as the version/date header.
  */
-export function parseChangelogVersions(text: string): ChangelogEntry[] {
+export function parseChangelogVersions(text: string, defaultVersion?: string): ChangelogEntry[] {
   if (!text) return [];
 
   const lines = text.split(/\r?\n/);
@@ -54,12 +54,15 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
   
   // Regex to match dates often used as version headers (e.g. 2021-07-24 - Fixed bug, ## 2021-07-24, 2026 07/03, 14 Oct 2026)
   const dateRegex = /^(?:#+\s*)?[-–•*]?\s*(?:\[.*?\]\s*)*(?:[-–•*]\s*)?(\d{4}[-/.\s]\d{1,2}[-/.\s]\d{1,2}|\d{1,2}[-/.\s]\d{1,2}[-/.\s]\d{4}|\d{1,2}(?:st|nd|rd|th)?[-/.\s]+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b[-/.\s,]*\d{4}|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b[-/.\s,]*\d{1,2}(?:st|nd|rd|th)?[-/.\s,]*\d{4})[-–]?\s*(?:\s*\[\/.*?\])*\s*(?:(?:[-–:]\s*|\s+)(.*))?$/i;
-
-
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const trimLine = line.trim();
-    
+
+    // Skip top-level package title headers like "# profiler" or "# mundus-profiler"
+    if (i === 0 && /^#\s+[a-zA-Z0-9_-]+$/i.test(trimLine)) {
+      continue;
+    }
+
     if (trimLine.length > 0) {
       let match = trimLine.match(versionRegex);
       if (!match) {
@@ -91,9 +94,9 @@ export function parseChangelogVersions(text: string): ChangelogEntry[] {
   pushOrMergeEntry(currentVersion, currentHeader, currentContent);
   
   // If we only found "Overview", it means the parser didn't identify any version headers.
-  // Rename it to "Full Changelog" for better UX.
+  // Rename it to defaultVersion or "Full Changelog" for better UX.
   if (entries.length === 1 && entries[0].version === 'Overview') {
-    entries[0].version = 'Full Changelog';
+    entries[0].version = defaultVersion || 'Full Changelog';
   }
   
   return entries;

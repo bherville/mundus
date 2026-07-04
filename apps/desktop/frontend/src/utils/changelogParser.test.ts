@@ -187,7 +187,12 @@ Patch Changes
 Initial tracking via changesets.`;
 
     const result = parseChangelogVersions(text);
-    console.log("RESULT IS:", JSON.stringify(result, null, 2));
+    expect(result).toHaveLength(3);
+    expect(result[0].version).toBe('Overview');
+    expect(result[1].version).toBe('0.1.0');
+    expect(result[1].content).toContain('Minor Changes');
+    expect(result[2].version).toBe('0.0.1');
+    expect(result[2].content).toContain('Initial tracking');
   });
 
   it('should parse markdown changelog correctly', () => {
@@ -215,7 +220,12 @@ Initial tracking via changesets.`;
 - Initial tracking via changesets.`;
 
     const result = parseChangelogVersions(text);
-    console.log("MARKDOWN RESULT IS:", JSON.stringify(result, null, 2));
+    // Since # mundus-profiler at the start is skipped, we expect 2 entries (no Overview entry)
+    expect(result).toHaveLength(2);
+    expect(result[0].version).toBe('0.1.0');
+    expect(result[0].content).toContain('### Minor Changes');
+    expect(result[1].version).toBe('0.0.1');
+    expect(result[1].content).toContain('### Patch Changes');
   });
 
   it('should parse YYYY MM/DD date headers (e.g. LarvalTear / info4485)', () => {
@@ -319,6 +329,15 @@ v1.0.0
     expect(result).toHaveLength(1);
     expect(result[0].version).toBe('1.0.0');
     expect(result[0].content).toBe('1. This is a list item\n2. This is another list item');
+  });
+
+  it('should fallback to defaultVersion if no headers found', () => {
+    const text = `### Patch Changes
+- Some change without headers`;
+    const result = parseChangelogVersions(text, '0.30.4');
+    expect(result).toHaveLength(1);
+    expect(result[0].version).toBe('0.30.4');
+    expect(result[0].content).toBe(text);
   });
 });
 

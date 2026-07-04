@@ -121,7 +121,7 @@ func (p *MundusProvider) manifestToAddonMetadata(m *RegistryAddonManifest, vm *R
 		StructuredDeps: structuredDeps,
 		SHA256:         sha256Str,
 		ChangeLog:      changelog,
-		ChangeLogURL:   p.client.getURL(fmt.Sprintf("addons/%s/versions/%s/manifest.json#changelog", m.ID, m.LatestVersion)),
+		ChangeLogURL:   "",
 		LastUpdated:    lastUpdated,
 		ProviderName:   "mundus",
 	}

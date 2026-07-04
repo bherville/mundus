@@ -67,3 +67,19 @@ export function ToggleSwitch({ isEnabled, isToggling, onToggle, title }: ToggleS
   );
 }
 
+export function ProviderBadge({ providerName, className = '' }: { providerName?: string; className?: string }) {
+  if (!providerName) return null;
+  const isMundus = providerName.toLowerCase() === 'mundus';
+  const label = isMundus ? 'Mundus' : (providerName.toLowerCase() === 'esoui' ? 'ESOUI' : providerName);
+
+  return (
+    <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono tracking-wider uppercase font-semibold ${
+      isMundus
+        ? 'bg-purple-500/10 text-purple-400 border border-purple-500/20'
+        : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'
+    } ${className}`}>
+      {label}
+    </span>
+  );
+}
+

@@ -6,6 +6,7 @@ import { domain } from '../../wailsjs/go/models';
 import { GetAddonDetails } from '../../wailsjs/go/main/App';
 import { StatusBadge } from './StatusBadge';
 import { DependencyResolver } from './DependencyResolver';
+import { ProviderBadge } from './UIComponents';
 import { parseChangelogVersions, ChangelogEntry } from '../utils/changelogParser';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
 import ReactMarkdown from 'react-markdown';
@@ -81,6 +82,7 @@ export function AddonDetailsModal() {
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
   const [isLoadingChangelog, setIsLoadingChangelog] = useState(false);
   const [fetchedDescription, setFetchedDescription] = useState<string | null>(null);
+  const [fetchedProviderName, setFetchedProviderName] = useState<string | null>(null);
   const [isChangeLogExpanded, setIsChangeLogExpanded] = useState(true);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(false);
@@ -100,6 +102,7 @@ export function AddonDetailsModal() {
   useEffect(() => {
     if (!activeAddonDetails) {
       setChangeLog(null);
+      setFetchedProviderName(null);
       return;
     }
 
@@ -118,8 +121,11 @@ export function AddonDetailsModal() {
       .then((details: domain.AddonMetadata) => {
         setChangeLog(details.changelog || '');
         setFetchedDescription(details.description || '');
+        if (details.provider_name) {
+          setFetchedProviderName(details.provider_name);
+        }
         if (details.changelog) {
-          let parsed = parseChangelogVersions(details.changelog);
+          let parsed = parseChangelogVersions(details.changelog, details.version || addon.version);
           if (parsed.length > 1) {
             parsed = parsed.filter(e => e.version !== 'Overview');
           }
@@ -133,6 +139,7 @@ export function AddonDetailsModal() {
       .catch(() => {
         setChangeLog('');
         setFetchedDescription('');
+        setFetchedProviderName(null);
         setParsedChangelog([]);
         setIsLoadingChangelog(false);
       });
@@ -162,8 +169,20 @@ export function AddonDetailsModal() {
   const localInfo = isInstalledAddon ? (activeAddonDetails as domain.Addon) : null;
   const addonUrl = addon.url || '';
   const changelogUrl = addon.changelog_url || '';
+  const providerName = addon.provider_name || fetchedProviderName || '';
   const folderName = localInfo ? localInfo.installed_path.split(/[\\/]/).pop() || '' : addon.name || addon.id || '';
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
+
+  const isPublicUrl = (url?: string, name?: string) => {
+    if (!url) return false;
+    if (name?.toLowerCase() === 'mundus') return false;
+    try {
+      const u = new URL(url);
+      return (u.protocol === 'http:' || u.protocol === 'https:') && !url.includes('manifest.json');
+    } catch {
+      return false;
+    }
+  };
 
   const handleToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -274,6 +293,12 @@ export function AddonDetailsModal() {
                 <>
                   <span>•</span>
                   <span className="text-eso-light">{addon.category}</span>
+                </>
+              )}
+              {providerName && (
+                <>
+                  <span>•</span>
+                  <ProviderBadge providerName={providerName} />
                 </>
               )}
             </div>
@@ -431,7 +456,7 @@ export function AddonDetailsModal() {
                     })()}
                   </>
                 )}
-                {changelogUrl && (
+                {isPublicUrl(changelogUrl, providerName) && (
                   <div className="ml-auto flex items-center">
                     <button
                       onClick={() => openBrowserURL(changelogUrl)}
