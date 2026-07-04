@@ -1,5 +1,7 @@
 # mundus-profiler
 
+## 0.30.5
+
 ## 0.30.4
 
 ### Patch Changes

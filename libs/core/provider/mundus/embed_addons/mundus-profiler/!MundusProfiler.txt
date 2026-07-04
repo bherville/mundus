@@ -1,6 +1,6 @@
 ## Title: Mundus Profiler
 ## Author: Bherville
-## Version: 0.30.4
+## Version: 0.30.5
 ## APIVersion: 101041
 ## SavedVariables: MundusProfiler_SavedVars
 ## OptionalDependsOn: LibAddonMenu-2.0
