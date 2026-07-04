@@ -33,6 +33,8 @@ node -e "
     wj.info.productVersion = '$VERSION';
     if (process.env.B2_READ_KEY_ID) wj.info.b2ReadKeyId = process.env.B2_READ_KEY_ID;
     if (process.env.B2_READ_APP_KEY) wj.info.b2ReadAppKey = process.env.B2_READ_APP_KEY;
+    if (process.env.B2_ADDON_READ_KEY_ID) wj.info.b2AddonReadKeyId = process.env.B2_ADDON_READ_KEY_ID;
+    if (process.env.B2_ADDON_READ_APP_KEY) wj.info.b2AddonReadAppKey = process.env.B2_ADDON_READ_APP_KEY;
     if (process.env.B2_BUCKET_NAME) wj.info.b2BucketName = process.env.B2_BUCKET_NAME;
   }
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');

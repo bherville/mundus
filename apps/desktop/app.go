@@ -1106,8 +1106,34 @@ func (a *App) QueueResolveDependencies(deps []string) {
 	})
 }
 
+// getB2AddonCredentials retrieves B2 addon read credentials from environment or wails.json.
+func (a *App) getB2AddonCredentials() (string, string) {
+	keyID := os.Getenv("B2_ADDON_READ_KEY_ID")
+	appKey := os.Getenv("B2_ADDON_READ_APP_KEY")
+
+	if keyID != "" && appKey != "" {
+		return keyID, appKey
+	}
+
+	var config struct {
+		Info struct {
+			B2AddonReadKeyId  string `json:"b2AddonReadKeyId"`
+			B2AddonReadAppKey string `json:"b2AddonReadAppKey"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(wailsJSON, &config); err == nil {
+		if keyID == "" {
+			keyID = config.Info.B2AddonReadKeyId
+		}
+		if appKey == "" {
+			appKey = config.Info.B2AddonReadAppKey
+		}
+	}
+	return keyID, appKey
+}
+
 // newMundusProvider initializes a Mundus provider with B2 read credentials.
 func (a *App) newMundusProvider() *mundus.MundusProvider {
-	keyID, appKey, _ := a.getB2Credentials()
+	keyID, appKey := a.getB2AddonCredentials()
 	return mundus.NewMundusProvider(keyID, appKey)
 }
