@@ -40,23 +40,23 @@ func TestMundusProvider(t *testing.T) {
 				SchemaVersion: "1.0",
 				Addons: []RegistryAddon{
 					{
-						ID:            "mundus-profiler",
+						ID:            "profiler",
 						Name:          "Mundus Profiler",
 						Author:        "Mundus Team",
 						Description:   "Real-time performance profiler",
 						Category:      "Utility",
 						LatestVersion: "0.1.0",
 						LastUpdated:   1783123456,
-						ManifestURL:   "addons/mundus-profiler/manifest.json",
+						ManifestURL:   "addons/profiler/manifest.json",
 					},
 				},
 			}
 			json.NewEncoder(w).Encode(idx)
 			
-		case "/addons/mundus-profiler/manifest.json":
+		case "/addons/profiler/manifest.json":
 			manifest := RegistryAddonManifest{
 				SchemaVersion: "1.0",
-				ID:            "mundus-profiler",
+				ID:            "profiler",
 				Name:          "Mundus Profiler",
 				Author:        "Mundus Team",
 				Description:   "Real-time performance profiler",
@@ -67,21 +67,21 @@ func TestMundusProvider(t *testing.T) {
 					{
 						Version:     "0.1.0",
 						ReleaseDate: 1783123456,
-						ManifestURL: "addons/mundus-profiler/versions/0.1.0/manifest.json",
-						ArchiveURL:  "addons/mundus-profiler/versions/0.1.0/archive.zip",
+						ManifestURL: "addons/profiler/versions/0.1.0/manifest.json",
+						ArchiveURL:  "addons/profiler/versions/0.1.0/archive.zip",
 						SHA256:      mockZipHash,
 					},
 				},
 			}
 			json.NewEncoder(w).Encode(manifest)
 			
-		case "/addons/mundus-profiler/versions/0.1.0/manifest.json":
+		case "/addons/profiler/versions/0.1.0/manifest.json":
 			vm := RegistryVersionManifest{
 				SchemaVersion: "1.0",
-				AddonID:        "mundus-profiler",
+				AddonID:        "profiler",
 				Version:        "0.1.0",
 				ReleaseDate:    1783123456,
-				ArchiveURL:     "addons/mundus-profiler/versions/0.1.0/archive.zip",
+				ArchiveURL:     "addons/profiler/versions/0.1.0/archive.zip",
 				SHA256:         mockZipHash,
 				Changelog:      "Initial release",
 				Dependencies: []RegistryDependency{
@@ -94,7 +94,7 @@ func TestMundusProvider(t *testing.T) {
 			}
 			json.NewEncoder(w).Encode(vm)
 			
-		case "/addons/mundus-profiler/versions/0.1.0/archive.zip":
+		case "/addons/profiler/versions/0.1.0/archive.zip":
 			w.Header().Set("Content-Type", "application/zip")
 			w.Write(mockZipBytes)
 			
