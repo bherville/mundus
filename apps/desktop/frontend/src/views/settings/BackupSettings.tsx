@@ -81,6 +81,11 @@ export function BackupSettings() {
                 type="text" 
                 value={config.cloud_backup_prefix || ''}
                 onChange={(e) => updateConfig({ cloud_backup_prefix: e.target.value })}
+                onBlur={(e) => {
+                  if (!e.target.value) {
+                    updateConfig({ cloud_backup_prefix: config.cloud_provider === 's3' ? 'MundusBackups/' : 'MundusBackups' });
+                  }
+                }}
                 className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-4 py-2.5 text-eso-light text-sm focus:outline-none"
                 placeholder={config.cloud_provider === 's3' ? 'MundusBackups/' : 'MundusBackups'}
               />
