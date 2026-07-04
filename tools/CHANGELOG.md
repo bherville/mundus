@@ -1,5 +1,11 @@
 # mundus-tools
 
+## 0.32.1
+
+### Patch Changes
+
+- 23e38a4: Upgrade workspace package manager from version 9.0.0 to 11.8.0.
+
 ## 0.32.0
 
 ## 0.31.2
