@@ -15,26 +15,38 @@ const (
 	StatusConflict    AddonStatus = "Conflict"
 )
 
+// AddonDependency represents structured dependency information.
+type AddonDependency struct {
+	Name               string `json:"name"`
+	Provider           string `json:"provider,omitempty"`            // e.g. "esoui", "mundus"
+	ID                 string `json:"id,omitempty"`                  // e.g. "7", "mundus:core-lib"
+	URL                string `json:"url,omitempty"`
+	VersionRequirement string `json:"version_requirement,omitempty"` // e.g. ">=1.0.0", "^2.0.0", "~>1.2.0"
+	Optional           bool   `json:"optional,omitempty"`
+}
+
 // AddonMetadata represents addon information from any source (provider or local store).
 // This is the single source of truth for addon metadata across all layers.
 type AddonMetadata struct {
-	ID           string          `json:"id"`
-	Name         string          `json:"name"`
-	Author       string          `json:"author"`
-	Version      string          `json:"version"`
-	Description  string          `json:"description"`
-	Category     string          `json:"category"`
-	DownloadURL  string          `json:"download_url"`
-	URL          string          `json:"url"`
-	Dependencies []string        `json:"dependencies"`
-	ChangeLog    string          `json:"changelog,omitempty"`
-	ChangeLogURL string          `json:"changelog_url"`
-	Ignored      bool            `json:"ignored,omitempty"`
-	HasConflict  bool            `json:"has_conflict,omitempty"`
-	Conflicts    []AddonMetadata `json:"conflicts,omitempty"`
-	LastUpdated  int64           `json:"last_updated,omitempty"`
-	ProviderName string          `json:"provider_name,omitempty"`
-	InstallDate  int64           `json:"install_date,omitempty"`
+	ID             string            `json:"id"`
+	Name           string            `json:"name"`
+	Author         string            `json:"author"`
+	Version        string            `json:"version"`
+	Description    string            `json:"description"`
+	Category       string            `json:"category"`
+	DownloadURL    string            `json:"download_url"`
+	URL            string            `json:"url"`
+	Dependencies   []string          `json:"dependencies"`
+	StructuredDeps []AddonDependency `json:"structured_deps,omitempty"`
+	SHA256         string            `json:"sha256,omitempty"`
+	ChangeLog      string            `json:"changelog,omitempty"`
+	ChangeLogURL   string            `json:"changelog_url"`
+	Ignored        bool              `json:"ignored,omitempty"`
+	HasConflict    bool              `json:"has_conflict,omitempty"`
+	Conflicts      []AddonMetadata   `json:"conflicts,omitempty"`
+	LastUpdated    int64             `json:"last_updated,omitempty"`
+	ProviderName   string            `json:"provider_name,omitempty"`
+	InstallDate    int64             `json:"install_date,omitempty"`
 }
 
 // Category represents an addon category.

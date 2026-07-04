@@ -516,6 +516,11 @@ func (m *AddonManager) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error
 // inside it, and returns the list of depends-on addon names, excluding those that are
 // bundled in the same zip file.
 func (m *AddonManager) GetAddonDependencies(id string) ([]string, error) {
+	// If the provider already has the metadata and can supply pre-parsed dependencies, return them
+	if meta, err := m.provider.GetAddon(id); err == nil && (len(meta.Dependencies) > 0 || len(meta.StructuredDeps) > 0) {
+		return meta.Dependencies, nil
+	}
+
 	archiveBytes, err := m.provider.Download(id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to download addon archive: %w", err)
@@ -610,6 +615,10 @@ func (m *AddonManager) GetAddonDetails(id string) (*domain.AddonMetadata, error)
 	metadata, err := m.provider.GetAddon(id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch addon metadata: %w", err)
+	}
+
+	if len(metadata.Dependencies) > 0 || len(metadata.StructuredDeps) > 0 {
+		return &metadata, nil
 	}
 
 	deps, err := m.GetAddonDependencies(id)

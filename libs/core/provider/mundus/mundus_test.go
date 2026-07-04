@@ -3,27 +3,126 @@ package mundus
 import (
 	"archive/zip"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 func TestMundusProvider(t *testing.T) {
+	// Create mock zip archive
+	var zipBuf bytes.Buffer
+	zw := zip.NewWriter(&zipBuf)
+	f, err := zw.Create("MundusProfiler/MundusProfiler.lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Write([]byte("-- dummy lua"))
+	zw.Close()
+	mockZipBytes := zipBuf.Bytes()
+
+	// Calculate SHA-256 of mock zip
+	hash := sha256.Sum256(mockZipBytes)
+	mockZipHash := hex.EncodeToString(hash[:])
+
+	// Create test server to mock B2 registry endpoints
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		
+		switch r.URL.Path {
+		case "/addons/index.json":
+			idx := RegistryIndex{
+				SchemaVersion: "1.0",
+				Addons: []RegistryAddon{
+					{
+						ID:            "mundus-profiler",
+						Name:          "Mundus Profiler",
+						Author:        "Mundus Team",
+						Description:   "Real-time performance profiler",
+						Category:      "Utility",
+						LatestVersion: "0.1.0",
+						LastUpdated:   1783123456,
+						ManifestURL:   "addons/mundus-profiler/manifest.json",
+					},
+				},
+			}
+			json.NewEncoder(w).Encode(idx)
+			
+		case "/addons/mundus-profiler/manifest.json":
+			manifest := RegistryAddonManifest{
+				SchemaVersion: "1.0",
+				ID:            "mundus-profiler",
+				Name:          "Mundus Profiler",
+				Author:        "Mundus Team",
+				Description:   "Real-time performance profiler",
+				Category:      "Utility",
+				LatestVersion: "0.1.0",
+				UpdatedAt:     1783123456,
+				Versions: []RegistryVersionInfo{
+					{
+						Version:     "0.1.0",
+						ReleaseDate: 1783123456,
+						ManifestURL: "addons/mundus-profiler/versions/0.1.0/manifest.json",
+						ArchiveURL:  "addons/mundus-profiler/versions/0.1.0/archive.zip",
+						SHA256:      mockZipHash,
+					},
+				},
+			}
+			json.NewEncoder(w).Encode(manifest)
+			
+		case "/addons/mundus-profiler/versions/0.1.0/manifest.json":
+			vm := RegistryVersionManifest{
+				SchemaVersion: "1.0",
+				AddonID:        "mundus-profiler",
+				Version:        "0.1.0",
+				ReleaseDate:    1783123456,
+				ArchiveURL:     "addons/mundus-profiler/versions/0.1.0/archive.zip",
+				SHA256:         mockZipHash,
+				Changelog:      "Initial release",
+				Dependencies: []RegistryDependency{
+					{
+						Name:     "LibStub",
+						Provider: "esoui",
+						Optional: false,
+					},
+				},
+			}
+			json.NewEncoder(w).Encode(vm)
+			
+		case "/addons/mundus-profiler/versions/0.1.0/archive.zip":
+			w.Header().Set("Content-Type", "application/zip")
+			w.Write(mockZipBytes)
+			
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ts.Close()
+
+	// Direct client to local test server
+	os.Setenv("MUNDUS_REGISTRY_URL", ts.URL)
+	defer os.Unsetenv("MUNDUS_REGISTRY_URL")
+
 	p := NewMundusProvider()
 
 	if p.Name() != "mundus" {
 		t.Errorf("Expected Name 'mundus', got %q", p.Name())
 	}
 
-	p.ClearCache() // No-op, just check no panic
+	p.ClearCache() // No-op/cache clear check
 
 	// 1. Search
 	res, err := p.Search("profiler", domain.ProviderInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res) != 1 || res[0].ID != "mundus:profiler" {
-		t.Errorf("Expected mundus:profiler search results, got %v", res)
+	if len(res) != 1 || res[0].ID != "mundus:mundus-profiler" {
+		t.Errorf("Expected mundus:mundus-profiler search results, got %v", res)
 	}
 
 	resEmpty, _ := p.Search("other", domain.ProviderInfo{})
@@ -32,12 +131,15 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 2. GetAddon
-	meta, err := p.GetAddon("mundus:profiler")
+	meta, err := p.GetAddon("mundus:mundus-profiler")
 	if err != nil {
 		t.Fatalf("GetAddon failed: %v", err)
 	}
 	if meta.Name != "Mundus Profiler" {
 		t.Errorf("Expected 'Mundus Profiler', got %q", meta.Name)
+	}
+	if len(meta.StructuredDeps) != 1 || meta.StructuredDeps[0].Name != "LibStub" {
+		t.Errorf("Expected dependency 'LibStub', got %v", meta.StructuredDeps)
 	}
 
 	_, err = p.GetAddon("unknown")
@@ -46,10 +148,11 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 3. Download
-	zipBytes, err := p.Download("mundus:profiler")
+	zipBytes, err := p.Download("mundus:mundus-profiler")
 	if err != nil {
 		t.Fatalf("Download failed: %v", err)
 	}
+	
 	// Verify zip is valid
 	zr, err := zip.NewReader(bytes.NewReader(zipBytes), int64(len(zipBytes)))
 	if err != nil {
@@ -66,8 +169,8 @@ func TestMundusProvider(t *testing.T) {
 
 	// 4. GetUpdates
 	installed := []domain.Addon{
-		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: "0.0.0"}}, // needs update
-		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: meta.Version}}, // up to date
+		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-profiler", Version: "0.0.0"}}, // needs update
+		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-profiler", Version: meta.Version}}, // up to date
 	}
 	updates, err := p.GetUpdates(installed, nil)
 	if err != nil {
@@ -88,7 +191,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 6. GetChangeLog
-	cl, err := p.GetChangeLog("mundus:profiler")
+	cl, err := p.GetChangeLog("mundus:mundus-profiler")
 	if err != nil || cl == "" {
 		t.Errorf("Expected changelog, got %q, err: %v", cl, err)
 	}
@@ -102,7 +205,16 @@ func TestMundusProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog) != 1 || catalog[0].ID != "mundus:profiler" {
-		t.Errorf("Expected catalog with mundus:profiler, got %v", catalog)
+	if len(catalog) != 1 || catalog[0].ID != "mundus:mundus-profiler" {
+		t.Errorf("Expected catalog of 1 item, got %v", catalog)
+	}
+
+	// 8. GetCategories
+	categories, err := p.GetCategories(domain.ProviderInfo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(categories) != 1 || categories[0].ID != "Utility" {
+		t.Errorf("Expected category 'Utility', got %v", categories)
 	}
 }

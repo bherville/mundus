@@ -5,7 +5,6 @@ stages:
   - secrets
   - dep-scan
   - version
-  - addons
   - build
   - release
 
@@ -313,7 +312,6 @@ determine-version:
       if [ -n "$CHANGESETS" ]; then
         echo "Found changesets. Bumping version locally to calculate the next version..."
         pnpm changeset version
-        pnpm run version
       fi
     # FIX: Point to the ROOT package.json
     - export APP_VERSION=$(node -p "require('./package.json').version")
@@ -363,44 +361,6 @@ determine-version:
       - apps/desktop/wails.json
       - apps/cli/versioninfo.json
       - libs/core/package.json
-      - apps/*/!*.txt
-      - libs/core/provider/mundus/embed_addons/
-
-build-addons:
-  stage: addons
-  extends: .setup_linux
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs:
-    - job: test
-    - job: determine-version
-      artifacts: true
-      optional: true
-  script:
-    # On MR pipelines: skip addon build entirely if no addon projects were affected.
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:type:addon 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
-          echo "No addon projects affected on this MR. Skipping addon build/package."
-          exit 0
-        fi
-      fi
-    # If determine-version did not run (e.g. MR pipeline), resolve version so addon zips get version tag.
-    - |
-      if [ -z "$APP_VERSION" ]; then
-        export APP_VERSION=$(bash tools/resolve-version.sh)
-        echo "APP_VERSION not set by determine-version; resolved: $APP_VERSION"
-      fi
-    - echo "Building and packaging addons..."
-    - pnpm exec nx run-many -t package --projects=tag:type:addon
-  artifacts:
-    paths:
-      - apps/desktop/build/bin/mundus-addon-*.zip
-      - apps/desktop/build/bin/mundus-addon-*.zip.sha256
-      - libs/core/provider/mundus/embed_addons/
-    expire_in: 1 week
 
 build-linux:
   stage: build
@@ -411,9 +371,6 @@ build-linux:
   needs:
     - job: test
     - job: build-frontend
-    - job: build-addons
-      artifacts: true
-      optional: true
     - job: secret-detection
     - job: sast-go
       optional: true
@@ -458,9 +415,6 @@ build-windows:
   needs:
     - job: test
     - job: build-frontend
-    - job: build-addons
-      artifacts: true
-      optional: true
     - job: secret-detection
     - job: sast-go
       optional: true
@@ -549,8 +503,6 @@ release:
       optional: true
     - job: build-linux
     - job: build-windows
-    - job: build-addons
-      artifacts: true
     - job: binary-scanning
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
@@ -568,9 +520,8 @@ release:
         # here would double-bump (e.g. 0.23.24 -> 0.23.25) and break CHANGELOG.md
         # generation. We restore the package.json files to their pre-bump state
         # so changeset version performs a correct single-bump.
-        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json apps/*/!*.txt libs/core/provider/mundus/embed_addons/ || true
+        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json || true
         pnpm changeset version
-        pnpm run version
 
         # APP_VERSION (from determine-version dotenv) is the version the binaries
         # were built with. Use it as the authoritative release version.
@@ -655,6 +606,4 @@ release:
       - apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
       - apps/desktop/build/bin/MundusSetup.exe
       - apps/desktop/build/bin/MundusSetup.exe.sha256
-      - apps/desktop/build/bin/mundus-addon-*.zip
-      - apps/desktop/build/bin/mundus-addon-*.zip.sha256
     expire_in: 1 week
