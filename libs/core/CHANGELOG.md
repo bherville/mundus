@@ -1,5 +1,27 @@
 # mundus-core
 
+## 0.31.0
+
+### Minor Changes
+
+- 10d4f23: Implement a static JSON registry repository on Backblaze B2 to house addons (like mundus-profiler), adding a Node publishing tool, refactoring the Go Mundus provider backend to fetch over HTTP, and supporting cross-provider dependencies.
+- 10d4f23: Decouple Elder Scrolls Online addons (`mundus-profiler`) and addon publishing tools (`publish-addons.js`, `build-addon-zips.go`, `sync-addon-versions.js`) from the core application monorepo into a dedicated `mundus-addons` monorepo.
+
+  ### Architectural & CI/CD Changes
+  - **Standalone Addon Workspace**: Moved `apps/mundus-profiler` and associated publishing tooling to the dedicated `mundus-addons` repository, enabling independent SemVer versioning and streamlined release cycles for game plugins without triggering desktop application releases.
+  - **CI Pipeline Optimization**: Stripped addon packaging jobs (`build-addons`), addon artifact passing, and tag filters (`--projects=tag:type:addon`) from `.gitlab-ci.yml`, significantly simplifying and accelerating the core Go/Wails build pipeline.
+  - **Remote Registry Consumption**: Confirmed `MundusProvider` dynamically resolves and consumes addon manifests and archives exclusively over HTTP from the remote Backblaze B2 static registry, completely removing reliance on local workspace files or embedded addon bundles.
+
+### Patch Changes
+
+- 02ac87c: Add background queue status tracking for addon upgrades, display provider badges, and refine changelog URL parsing.
+  - Support `Upgrading` and `Queued` badge and action button states in the addon list when download/reinstall tasks are running.
+  - Add reusable `ProviderBadge` to display the addon provider (e.g. `Mundus`, `ESOUI`) in the card and details views.
+  - Restrict external changelog links from being displayed for private bucket providers.
+  - Improve changelog parser to support changesets-formatted markdown and fallback versions cleanly.
+- bd41a1c: Cache remote addon version manifests in `MundusProvider` to eliminate redundant Backblaze B2 HTTP requests when querying detailed addon information.
+- 89a5133: Update UI and provider tests to refer to the `mundus-profiler` ID instead of `profiler`.
+
 ## 0.30.5
 
 ## 0.30.4
