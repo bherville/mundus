@@ -1,3 +1,10 @@
+default:
+  interruptible: true
+
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+
 stages:
   - prepare
   - test
@@ -25,16 +32,22 @@ cache:
       - .pnpm-store/
   - key:
       files:
-        - go.sum
+        - go.work.sum
+        - libs/core/go.sum
     paths:
       - .go/pkg/mod/
+  - key: "go-build-cache-$CI_COMMIT_REF_SLUG"
+    fallback_keys:
+      - "go-build-cache-main"
+      - "go-build-cache-"
+    paths:
+      - .go/cache/
   - key: "nx-build-cache-$CI_COMMIT_REF_SLUG"
     fallback_keys:
       - "nx-build-cache-main"
       - "nx-build-cache-"
     paths:
       - .nx/cache/
-      - .go/cache/
 
 .setup_linux:
   image:
@@ -44,11 +57,10 @@ cache:
     - node
     - linux
     - shared
-  variables:
-    GIT_DEPTH: "0"
   before_script:
     - export NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
     - export NX_HEAD="HEAD"
+    - if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then git fetch origin "$NX_BASE" --depth=1 || true; else git fetch --depth=2 || true; fi
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - pnpm install --frozen-lockfile --prefer-offline
 
@@ -114,27 +126,10 @@ test:
     # Use nx affected so only projects with changed files are tested.
     # Falls back gracefully: if nothing is affected the command exits 0.
     - pnpm exec nx affected -t test --base=$NX_BASE --head=$NX_HEAD
-  after_script:
-    - |
-      PACKAGES=""
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD 2>/dev/null || true)
-        if echo "$AFFECTED" | grep -qE '^core$'; then PACKAGES="$PACKAGES ./libs/core/..."; fi
-        if echo "$AFFECTED" | grep -qE '^cli$'; then PACKAGES="$PACKAGES ./apps/cli/..."; fi
-        if echo "$AFFECTED" | grep -qE '^desktop-backend$'; then PACKAGES="$PACKAGES ./apps/desktop/..."; fi
-      else
-        PACKAGES="./libs/core/... ./apps/cli/... ./apps/desktop/..."
-      fi
-      if [ -n "$PACKAGES" ]; then
-        gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 $PACKAGES || true
-      else
-        echo "No Go packages affected. Creating empty JUnit report."
-        echo '<?xml version="1.0" encoding="UTF-8"?><testsuites></testsuites>' > report.xml
-      fi
   artifacts:
     when: always
     reports:
-      junit: report.xml
+      junit: "**/report.xml"
 
 lint:
   stage: test
@@ -173,7 +168,7 @@ sast-go:
         - "**/*.go"
         - "**/go.mod"
         - "**/go.sum"
-  needs: [test, build-frontend]
+  needs: []
   script:
     - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
   artifacts:
@@ -198,7 +193,7 @@ sast-ts:
         - "**/*.jsx"
         - "**/package.json"
         - "**/pnpm-lock.yaml"
-  needs: [test, build-frontend]
+  needs: []
   script:
     - semgrep scan --config=auto --sarif --output=semgrep-report.sarif apps/ || true
   artifacts:
@@ -214,7 +209,7 @@ secret-detection:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: [test, build-frontend]
+  needs: []
   script:
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
@@ -245,11 +240,6 @@ dependency-scanning:
   needs:
     - job: test
     - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
   script:
     - cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt || true
     - cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt || true
@@ -272,11 +262,6 @@ license-check:
   needs:
     - job: test
     - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
   variables:
     ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
   script:
@@ -297,15 +282,6 @@ determine-version:
   needs:
     - job: test
     - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-    - job: dependency-scanning
-      optional: true
-    - job: license-check
-      optional: true
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
@@ -372,11 +348,6 @@ build-linux:
   needs:
     - job: test
     - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
     - job: determine-version
       artifacts: true
       optional: true
@@ -416,11 +387,6 @@ build-windows:
   needs:
     - job: test
     - job: build-frontend
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
     - job: determine-version
       artifacts: true
       optional: true
@@ -494,6 +460,7 @@ release:
   stage: release
   extends: .setup_linux
   timeout: 15 minutes
+  interruptible: false
   variables:
     GIT_DEPTH: "0"
   rules:
@@ -505,6 +472,15 @@ release:
     - job: build-linux
     - job: build-windows
     - job: binary-scanning
+    - job: secret-detection
+    - job: sast-go
+      optional: true
+    - job: sast-ts
+      optional: true
+    - job: dependency-scanning
+      optional: true
+    - job: license-check
+      optional: true
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |

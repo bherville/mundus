@@ -51,9 +51,12 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "outputs": [
+        "{projectRoot}/report.xml"
+      ],
       "options": {
         "cwd": "apps/cli",
-        "command": "go test ./..."
+        "command": "gotestsum --junitfile report.xml --format testname -- ./..."
       }
     },
     "lint": {
