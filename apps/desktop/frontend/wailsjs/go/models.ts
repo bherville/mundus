@@ -629,6 +629,7 @@ export namespace store {
 	    auto_check_updates: boolean;
 	    last_update_check: string;
 	    theme: string;
+	    locale: string;
 	    queue_concurrent_downloads: number;
 	    queue_concurrent_update_checks: number;
 	    queue_concurrent_auto_links: number;
@@ -665,6 +666,7 @@ export namespace store {
 	        this.auto_check_updates = source["auto_check_updates"];
 	        this.last_update_check = source["last_update_check"];
 	        this.theme = source["theme"];
+	        this.locale = source["locale"];
 	        this.queue_concurrent_downloads = source["queue_concurrent_downloads"];
 	        this.queue_concurrent_update_checks = source["queue_concurrent_update_checks"];
 	        this.queue_concurrent_auto_links = source["queue_concurrent_auto_links"];

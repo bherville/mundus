@@ -1,0 +1,77 @@
+{
+  "nav": {
+    "myAddons": "My Addons",
+    "browse": "Browse",
+    "impactAnalysis": "Impact Analysis",
+    "backups": "Backups",
+    "profiles": "Profiles",
+    "taskQueue": "Task Queue",
+    "settings": "Settings",
+    "about": "About"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Configure Mundus and your ESO integration.",
+    "searchPlaceholder": "Search settings...",
+    "noSettingsFound": "No settings found.",
+    "appearance": {
+      "title": "Appearance",
+      "subtitle": "Customize the look and feel of Mundus.",
+      "themeTitle": "Theme",
+      "themeSubtitle": "Select a color scheme.",
+      "system": "System",
+      "languageTitle": "Display Language",
+      "languageSubtitle": "Select your preferred application language.",
+      "languageSelect": "Language"
+    },
+    "general": {
+      "title": "General",
+      "subtitle": "Automation and minion migration tools."
+    },
+    "directories": {
+      "title": "Game Directories"
+    },
+    "backups": {
+      "title": "Backups & Cloud"
+    },
+    "advanced": {
+      "title": "Advanced"
+    }
+  },
+  "common": {
+    "tasks": "Tasks",
+    "default": "Default",
+    "cancel": "Cancel"
+  },
+  "status": {
+    "Queued": "Queued",
+    "Running": "Running",
+    "Completed": "Completed",
+    "Failed": "Failed",
+    "Cancelled": "Cancelled"
+  },
+  "task": {
+    "selectLogs": "Select a task to view its logs.",
+    "noLogs": "No logs available..."
+  },
+  "about": {
+    "description": "Mundus is a modern, open-source addon manager for The Elder Scrolls Online.",
+    "gitlab": "View Repository",
+    "copyright": "© {{year}} Bherville. All rights reserved.",
+    "disclaimer": "Not affiliated with ZeniMax Online Studios or Bethesda Softworks.",
+    "updateAvailable": "Version {{version}} Available",
+    "viewChangelog": "View Changelog",
+    "installUpdate": "Install Update",
+    "installing": "Installing...",
+    "checking": "Checking...",
+    "checkUpdate": "Check for App Update"
+  },
+  "toast": {
+    "updateAvailable": "Update {{version}} is available!",
+    "upToDate": "Mundus is up to date.",
+    "checkingUpdates": "Checking for application updates...",
+    "failedQueue": "Failed to queue update check: ",
+    "applyingUpdate": "Applying update. Mundus will restart shortly...",
+    "failedApply": "Failed to apply update: "
+  }
+}

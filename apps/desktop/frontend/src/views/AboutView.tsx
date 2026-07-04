@@ -6,6 +6,7 @@ import { GetVersion, QueueAppUpdateCheck, ApplyAppUpdate } from '../../wailsjs/g
 import { toast } from 'react-hot-toast';
 import { UpdateInfo } from '../components/UpdateBanner';
 import { ChangelogModal } from '../components/ChangelogModal';
+import { useTranslation } from 'react-i18next';
 
 export function AboutView() {
   const [version, setVersion] = useState<string>('...');
@@ -13,6 +14,7 @@ export function AboutView() {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     GetVersion()
@@ -22,20 +24,20 @@ export function AboutView() {
     EventsOn('app-update-found', (info: any) => {
       setUpdateInfo(info);
       setIsCheckingUpdate(false);
-      toast.success(`Update ${info.version} is available!`, { id: 'app-update' });
+      toast.success(t('toast.updateAvailable', { version: info.version }), { id: 'app-update' });
     });
 
     EventsOn('app-update-not-found', () => {
       setUpdateInfo(null);
       setIsCheckingUpdate(false);
-      toast.success('Mundus is up to date.', { id: 'app-update' });
+      toast.success(t('toast.upToDate'), { id: 'app-update' });
     });
 
     return () => {
       EventsOff('app-update-found');
       EventsOff('app-update-not-found');
     };
-  }, []);
+  }, [t]);
 
   const openRepo = () => {
     BrowserOpenURL('https://gitlab.com/bherville/mundus');
@@ -44,11 +46,11 @@ export function AboutView() {
   const handleCheckUpdate = async () => {
     if (isCheckingUpdate) return;
     setIsCheckingUpdate(true);
-    toast('Checking for application updates...', { icon: '🔍', id: 'app-update' });
+    toast(t('toast.checkingUpdates'), { icon: '🔍', id: 'app-update' });
     try {
       await QueueAppUpdateCheck();
     } catch (e: any) {
-      toast.error('Failed to queue update check: ' + e, { id: 'app-update' });
+      toast.error(t('toast.failedQueue') + e, { id: 'app-update' });
       setIsCheckingUpdate(false);
     }
   };
@@ -56,11 +58,11 @@ export function AboutView() {
   const handleApplyUpdate = async () => {
     if (isUpdating) return;
     setIsUpdating(true);
-    toast('Applying update. Mundus will restart shortly...', { icon: '⚙️', duration: 5000 });
+    toast(t('toast.applyingUpdate'), { icon: '⚙️', duration: 5000 });
     try {
       await ApplyAppUpdate(updateInfo as any);
     } catch (e: any) {
-      toast.error('Failed to apply update: ' + e);
+      toast.error(t('toast.failedApply') + e);
       setIsUpdating(false);
     }
   };
@@ -89,7 +91,7 @@ export function AboutView() {
 
         <div className="space-y-6 text-center">
           <p className="text-lg text-eso-light leading-relaxed">
-            Mundus is a modern, open-source addon manager for <span className="text-eso-gold font-semibold">The Elder Scrolls Online</span>.
+            {t('about.description')}
           </p>
 
           <div className="bg-eso-charcoal/30 rounded-lg p-4 border border-eso-charcoal mx-auto max-w-md">
@@ -97,21 +99,21 @@ export function AboutView() {
               <div className="space-y-3">
                 <div className="flex items-center justify-center gap-2 text-eso-gold">
                   <Download className="w-5 h-5" />
-                  <span className="font-bold">Version {updateInfo.version} Available</span>
+                  <span className="font-bold">{t('about.updateAvailable', { version: updateInfo.version })}</span>
                 </div>
                 <div className="flex gap-2">
                   <button
                     onClick={() => setIsChangelogOpen(true)}
                     className="flex-1 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-colors border border-eso-stone/30 hover:border-eso-gold/50"
                   >
-                    View Changelog
+                    {t('about.viewChangelog')}
                   </button>
                   <button
                     onClick={handleApplyUpdate}
                     disabled={isUpdating}
                     className="flex-1 flex justify-center items-center gap-2 px-4 py-2 bg-eso-gold text-eso-charcoal font-bold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50"
                   >
-                    {isUpdating ? 'Installing...' : 'Install Update'}
+                    {isUpdating ? t('about.installing') : t('about.installUpdate')}
                   </button>
                 </div>
               </div>
@@ -122,7 +124,7 @@ export function AboutView() {
                 className="w-full flex justify-center items-center gap-2 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-colors border border-eso-stone/30 hover:border-eso-gold/50 disabled:opacity-50"
               >
                 <RefreshCw className={`w-4 h-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
-                {isCheckingUpdate ? 'Checking...' : 'Check for App Update'}
+                {isCheckingUpdate ? t('about.checking') : t('about.checkUpdate')}
               </button>
             )}
           </div>
@@ -133,7 +135,7 @@ export function AboutView() {
               className="flex items-center gap-2 px-6 py-3 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-eso-gold/10 group"
             >
               <SiGitlab className="w-5 h-5 group-hover:text-eso-gold transition-colors" />
-              <span>View Repository</span>
+              <span>{t('about.gitlab')}</span>
               <ExternalLink className="w-4 h-4 ml-2 opacity-50" />
             </button>
           </div>
@@ -142,10 +144,10 @@ export function AboutView() {
 
       <div className="text-center space-y-2 mt-8">
         <p className="text-eso-stone text-sm">
-          © {new Date().getFullYear()} Bherville. All rights reserved.
+          {t('about.copyright', { year: new Date().getFullYear() })}
         </p>
         <p className="text-eso-stone/60 text-xs">
-          Not affiliated with ZeniMax Online Studios or Bethesda Softworks.
+          {t('about.disclaimer')}
         </p>
       </div>
 

@@ -4,6 +4,7 @@ import { useSettingsStore } from '../stores/settingsStore';
 import { useQueueStore, QueueTask } from '../stores/queueStore';
 import { QueueModal } from './QueueModal';
 import { TaskStatusBadge } from './TaskComponents';
+import { useTranslation } from 'react-i18next';
 
 interface SidebarProps {
   currentView: string;
@@ -13,14 +14,15 @@ interface SidebarProps {
 
 export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps) {
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
+  const { t } = useTranslation();
 
   const navItems = [
-    { id: 'installed', label: 'My Addons', icon: Package, badge: updateCount > 0 ? updateCount : undefined },
-    { id: 'browse', label: 'Browse', icon: Compass },
-    { id: 'performance', label: 'Impact Analysis', icon: Activity },
-    { id: 'backups', label: 'Backups', icon: Database },
-    { id: 'profiles', label: 'Profiles', icon: Layers },
-    { id: 'queue', label: 'Task Queue', icon: Activity },
+    { id: 'installed', label: t('nav.myAddons'), icon: Package, badge: updateCount > 0 ? updateCount : undefined },
+    { id: 'browse', label: t('nav.browse'), icon: Compass },
+    { id: 'performance', label: t('nav.impactAnalysis'), icon: Activity },
+    { id: 'backups', label: t('nav.backups'), icon: Database },
+    { id: 'profiles', label: t('nav.profiles'), icon: Layers },
+    { id: 'queue', label: t('nav.taskQueue'), icon: Activity },
   ];
 
   return (
@@ -77,7 +79,7 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
               }`}
           >
             <Settings className="w-5 h-5" />
-            <span className="font-medium">Settings</span>
+            <span className="font-medium">{t('nav.settings')}</span>
           </button>
 
           <button
@@ -89,7 +91,7 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
               }`}
           >
             <Info className="w-5 h-5" />
-            <span className="font-medium">About</span>
+            <span className="font-medium">{t('nav.about')}</span>
           </button>
         </div>
       </aside>
@@ -101,6 +103,7 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
 function QueueWidget({ onTaskClick }: { onTaskClick: (task: QueueTask) => void }) {
   const { tasks } = useQueueStore();
   const [expanded, setExpanded] = React.useState(true);
+  const { t } = useTranslation();
 
   const activeTasks = tasks.filter((t: QueueTask) => t.status === 'Queued' || t.status === 'Running');
   const hasTasks = tasks.length > 0;
@@ -119,7 +122,7 @@ function QueueWidget({ onTaskClick }: { onTaskClick: (task: QueueTask) => void }
           ) : (
             <div className="w-2 h-2 rounded-full bg-green-500" />
           )}
-          <span className="font-medium">Tasks ({activeTasks.length})</span>
+          <span className="font-medium">{t('common.tasks')} ({activeTasks.length})</span>
         </div>
         <span className="text-xs">{expanded ? '▲' : '▼'}</span>
       </button>

@@ -23,6 +23,7 @@ import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
 import { UpdateConsentModal } from './components/UpdateConsentModal';
 import { UpdateProgressModal } from './components/UpdateProgressModal';
 import { applyThemeToDOM, getThemeBase } from './themes/engine';
+import i18n from './i18n/config';
 
 export default function App() {
   const getHashPath = () => {
@@ -100,6 +101,11 @@ export default function App() {
       return () => mediaQuery.removeEventListener('change', handleChange);
     }
   }, [config?.theme]);
+
+  useEffect(() => {
+    if (!config || !config.locale) return;
+    i18n.changeLanguage(config.locale);
+  }, [config?.locale]);
 
   const runUpdateChecks = () => {
     toast('Scanning for addon updates...', { icon: '🔍' });

@@ -1,7 +1,9 @@
 import React from 'react';
 import { QueueTask, useQueueStore } from '../stores/queueStore';
+import { useTranslation } from 'react-i18next';
 
 export function TaskStatusBadge({ status, className = '' }: { status: string, className?: string }) {
+  const { t } = useTranslation();
   return (
     <span className={`px-2 py-0.5 rounded uppercase font-bold ${className}
       ${status === 'Running' ? 'bg-blue-500/10 text-blue-500' :
@@ -9,13 +11,14 @@ export function TaskStatusBadge({ status, className = '' }: { status: string, cl
         status === 'Failed' ? 'bg-red-500/10 text-red-500' :
         status === 'Cancelled' ? 'bg-orange-500/10 text-orange-500' :
         'bg-eso-stone/10 text-eso-stone'}`}>
-      {status}
+      {t(`status.${status}`, status)}
     </span>
   );
 }
 
 export function TaskCancelButton({ task, className = '' }: { task: QueueTask, className?: string }) {
   const { cancelTask } = useQueueStore();
+  const { t } = useTranslation();
 
   if (task.status !== 'Queued' && task.status !== 'Running') {
     return null;
@@ -29,7 +32,7 @@ export function TaskCancelButton({ task, className = '' }: { task: QueueTask, cl
       }}
       className={`bg-red-500/10 hover:bg-red-500/20 text-red-500 rounded border border-red-500/20 transition-colors ${className}`}
     >
-      Cancel
+      {t('common.cancel')}
     </button>
   );
 }
@@ -37,6 +40,7 @@ export function TaskCancelButton({ task, className = '' }: { task: QueueTask, cl
 export function TaskLogs({ task }: { task: QueueTask | null }) {
   const logsEndRef = React.useRef<HTMLDivElement>(null);
   const autoScrollRef = React.useRef<boolean>(true);
+  const { t } = useTranslation();
 
   React.useEffect(() => {
     // Auto-scroll logs to bottom if autoScroll is enabled
@@ -48,7 +52,7 @@ export function TaskLogs({ task }: { task: QueueTask | null }) {
   if (!task) {
     return (
       <div className="flex h-full items-center justify-center text-eso-stone/70 italic">
-        Select a task to view its logs.
+        {t('task.selectLogs')}
       </div>
     );
   }
@@ -73,7 +77,7 @@ export function TaskLogs({ task }: { task: QueueTask | null }) {
             <div ref={logsEndRef} />
           </div>
         ) : (
-          <div className="text-eso-stone/70 italic">No logs available...</div>
+          <div className="text-eso-stone/70 italic">{t('task.noLogs')}</div>
         )}
       </div>
       

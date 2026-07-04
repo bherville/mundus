@@ -41,6 +41,7 @@ type Config struct {
 	AutoCheckUpdates            bool               `json:"auto_check_updates" mapstructure:"auto_check_updates"`
 	LastUpdateCheck             string             `json:"last_update_check" mapstructure:"last_update_check"`
 	Theme                       string             `json:"theme" mapstructure:"theme"`
+	Locale                      string             `json:"locale" mapstructure:"locale"`
 	QueueConcurrentDownloads    int                `json:"queue_concurrent_downloads" mapstructure:"queue_concurrent_downloads"`
 	QueueConcurrentUpdateChecks int                `json:"queue_concurrent_update_checks" mapstructure:"queue_concurrent_update_checks"`
 	QueueConcurrentAutoLinks    int                `json:"queue_concurrent_auto_links" mapstructure:"queue_concurrent_auto_links"`
@@ -66,6 +67,7 @@ func (s *LocalStore) GetConfig() (Config, error) {
 				Contexts:      make(map[string]Context),
 				Version:       "1.0",
 				Theme:         "system",
+				Locale:        "en",
 			}, nil
 		}
 	}
@@ -106,6 +108,9 @@ func (s *LocalStore) GetConfig() (Config, error) {
 
 	if config.Theme == "" {
 		config.Theme = "system"
+	}
+	if config.Locale == "" {
+		config.Locale = "en"
 	}
 	if config.QueueConcurrentDownloads <= 0 {
 		config.QueueConcurrentDownloads = 3
