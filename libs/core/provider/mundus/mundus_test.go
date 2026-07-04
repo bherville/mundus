@@ -121,8 +121,8 @@ func TestMundusProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res) != 1 || res[0].ID != "mundus:mundus-profiler" {
-		t.Errorf("Expected mundus:mundus-profiler search results, got %v", res)
+	if len(res) != 1 || res[0].ID != "mundus:profiler" {
+		t.Errorf("Expected mundus:profiler search results, got %v", res)
 	}
 
 	resEmpty, _ := p.Search("other", domain.ProviderInfo{})
@@ -131,7 +131,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 2. GetAddon
-	meta, err := p.GetAddon("mundus:mundus-profiler")
+	meta, err := p.GetAddon("mundus:profiler")
 	if err != nil {
 		t.Fatalf("GetAddon failed: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 3. Download
-	zipBytes, err := p.Download("mundus:mundus-profiler")
+	zipBytes, err := p.Download("mundus:profiler")
 	if err != nil {
 		t.Fatalf("Download failed: %v", err)
 	}
@@ -169,8 +169,8 @@ func TestMundusProvider(t *testing.T) {
 
 	// 4. GetUpdates
 	installed := []domain.Addon{
-		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-profiler", Version: "0.0.0"}}, // needs update
-		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-profiler", Version: meta.Version}}, // up to date
+		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: "0.0.0"}}, // needs update
+		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: meta.Version}}, // up to date
 	}
 	updates, err := p.GetUpdates(installed, nil)
 	if err != nil {
@@ -191,7 +191,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 6. GetChangeLog
-	cl, err := p.GetChangeLog("mundus:mundus-profiler")
+	cl, err := p.GetChangeLog("mundus:profiler")
 	if err != nil || cl == "" {
 		t.Errorf("Expected changelog, got %q, err: %v", cl, err)
 	}
@@ -205,7 +205,7 @@ func TestMundusProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog) != 1 || catalog[0].ID != "mundus:mundus-profiler" {
+	if len(catalog) != 1 || catalog[0].ID != "mundus:profiler" {
 		t.Errorf("Expected catalog of 1 item, got %v", catalog)
 	}
 

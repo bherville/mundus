@@ -40,16 +40,22 @@ func (p *MundusProvider) ClearCache() {
 	p.client.ClearCache()
 }
 
-// cleanID strips the "mundus:" prefix if present.
+// cleanID strips the "mundus:" prefix if present and maps legacy/registry ID differences.
 func cleanID(id string) string {
+	if id == "mundus:profiler" || id == "profiler" || id == "mundus:mundus-profiler" || id == "mundus-profiler" {
+		return "mundus-profiler"
+	}
 	if strings.HasPrefix(id, "mundus:") {
 		return strings.TrimPrefix(id, "mundus:")
 	}
 	return id
 }
 
-// ensureMundusID ensures the ID starts with "mundus:".
+// ensureMundusID ensures the ID starts with "mundus:" and maps registry IDs back to legacy format.
 func ensureMundusID(id string) string {
+	if id == "mundus-profiler" || id == "mundus:mundus-profiler" {
+		return "mundus:profiler"
+	}
 	if !strings.HasPrefix(id, "mundus:") {
 		return "mundus:" + id
 	}
