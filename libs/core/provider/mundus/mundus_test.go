@@ -105,9 +105,11 @@ func TestMundusProvider(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	// Direct client to local test server
+	// Direct client to local test server, and ensure no B2 credentials leak in
 	os.Setenv("MUNDUS_REGISTRY_URL", ts.URL)
 	defer os.Unsetenv("MUNDUS_REGISTRY_URL")
+	os.Unsetenv("B2_READ_KEY_ID")
+	os.Unsetenv("B2_READ_APP_KEY")
 
 	p := NewMundusProvider("", "")
 
@@ -259,6 +261,8 @@ func TestMundusProvider_VersionCache(t *testing.T) {
 
 	os.Setenv("MUNDUS_REGISTRY_URL", ts.URL)
 	defer os.Unsetenv("MUNDUS_REGISTRY_URL")
+	os.Unsetenv("B2_READ_KEY_ID")
+	os.Unsetenv("B2_READ_APP_KEY")
 
 	p := NewMundusProvider("", "")
 
