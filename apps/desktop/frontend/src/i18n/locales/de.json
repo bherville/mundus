@@ -1,0 +1,77 @@
+{
+  "nav": {
+    "myAddons": "Meine Addons",
+    "browse": "Durchsuchen",
+    "impactAnalysis": "Leistungsanalyse",
+    "backups": "Backups",
+    "profiles": "Profile",
+    "taskQueue": "Aufgabenwarteschlange",
+    "settings": "Einstellungen",
+    "about": "Über"
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "subtitle": "Konfiguriere Mundus und deine ESO-Integration.",
+    "searchPlaceholder": "Einstellungen suchen...",
+    "noSettingsFound": "Keine Einstellungen gefunden.",
+    "appearance": {
+      "title": "Aussehen",
+      "subtitle": "Passe das Erscheinungsbild von Mundus an.",
+      "themeTitle": "Design",
+      "themeSubtitle": "Wähle ein Farbschema.",
+      "system": "System",
+      "languageTitle": "Anzeigesprache",
+      "languageSubtitle": "Wähle deine bevorzugte Anwendungssprache.",
+      "languageSelect": "Sprache"
+    },
+    "general": {
+      "title": "Allgemein",
+      "subtitle": "Automatisierungs- und Minion-Migrationstools."
+    },
+    "directories": {
+      "title": "Spielverzeichnisse"
+    },
+    "backups": {
+      "title": "Backups & Cloud"
+    },
+    "advanced": {
+      "title": "Erweitert"
+    }
+  },
+  "common": {
+    "tasks": "Aufgaben",
+    "default": "Standard",
+    "cancel": "Abbrechen"
+  },
+  "status": {
+    "Queued": "Warteschlange",
+    "Running": "Aktiv",
+    "Completed": "Abgeschlossen",
+    "Failed": "Fehlgeschlagen",
+    "Cancelled": "Abgebrochen"
+  },
+  "task": {
+    "selectLogs": "Wähle eine Aufgabe aus, um deren Protokolle anzuzeigen.",
+    "noLogs": "Keine Protokolle verfügbar..."
+  },
+  "about": {
+    "description": "Mundus ist ein moderner Open-Source-Addon-Manager für The Elder Scrolls Online.",
+    "gitlab": "Repository anzeigen",
+    "copyright": "© {{year}} Bherville. Alle Rechte vorbehalten.",
+    "disclaimer": "Nicht mit ZeniMax Online Studios oder Bethesda Softworks verbunden.",
+    "updateAvailable": "Version {{version}} verfügbar",
+    "viewChangelog": "Änderungsprotokoll anzeigen",
+    "installUpdate": "Update installieren",
+    "installing": "Installieren...",
+    "checking": "Überprüfen...",
+    "checkUpdate": "Nach App-Update suchen"
+  },
+  "toast": {
+    "updateAvailable": "Update {{version}} ist verfügbar!",
+    "upToDate": "Mundus ist auf dem neuesten Stand.",
+    "checkingUpdates": "Suche nach Anwendungs-Updates...",
+    "failedQueue": "Fehler beim Einreihen der Update-Prüfung: ",
+    "applyingUpdate": "Update wird angewendet. Mundus wird in Kürze neu gestartet...",
+    "failedApply": "Fehler beim Anwenden des Updates: "
+  }
+}

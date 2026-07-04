@@ -5,6 +5,7 @@ import { AppearanceSettings } from './settings/AppearanceSettings';
 import { DirectorySettings } from './settings/DirectorySettings';
 import { BackupSettings } from './settings/BackupSettings';
 import { AdvancedSettings } from './settings/AdvancedSettings';
+import { useTranslation } from 'react-i18next';
 
 interface SettingsViewProps {
   subView?: string;
@@ -12,13 +13,14 @@ interface SettingsViewProps {
 
 export function SettingsView({ subView }: SettingsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
+  const { t } = useTranslation();
 
   const navItems = [
-    { id: 'general', label: 'General', icon: Settings, keywords: ['automation', 'updates', 'minion', 'migration'] },
-    { id: 'appearance', label: 'Appearance', icon: Palette, keywords: ['theme', 'dark', 'light', 'system', 'color'] },
-    { id: 'directories', label: 'Game Directories', icon: FolderOpen, keywords: ['addon', 'path', 'folder', 'savedvariables', 'eso'] },
-    { id: 'backups', label: 'Backups & Cloud', icon: Cloud, keywords: ['backup', 'cloud', 'sync', 'google drive', 's3'] },
-    { id: 'advanced', label: 'Advanced', icon: AlertTriangle, keywords: ['troubleshooting', 'reset', 'links', 'destructive'] }
+    { id: 'general', label: t('settings.general.title'), icon: Settings, keywords: ['automation', 'updates', 'minion', 'migration'] },
+    { id: 'appearance', label: t('settings.appearance.title'), icon: Palette, keywords: ['theme', 'dark', 'light', 'system', 'color', 'language', 'locale'] },
+    { id: 'directories', label: t('settings.directories.title'), icon: FolderOpen, keywords: ['addon', 'path', 'folder', 'savedvariables', 'eso'] },
+    { id: 'backups', label: t('settings.backups.title'), icon: Cloud, keywords: ['backup', 'cloud', 'sync', 'google drive', 's3'] },
+    { id: 'advanced', label: t('settings.advanced.title'), icon: AlertTriangle, keywords: ['troubleshooting', 'reset', 'links', 'destructive'] }
   ];
 
   const filteredItems = useMemo(() => {
@@ -28,7 +30,7 @@ export function SettingsView({ subView }: SettingsViewProps) {
       item.label.toLowerCase().includes(query) || 
       item.keywords.some(k => k.includes(query))
     );
-  }, [searchQuery]);
+  }, [searchQuery, navItems]);
 
   const activeTabId = subView || 'general';
 
@@ -50,8 +52,8 @@ export function SettingsView({ subView }: SettingsViewProps) {
   return (
     <div className="max-w-5xl mx-auto h-full flex flex-col">
       <div className="mb-6">
-        <h1 className="text-3xl font-display text-eso-light mb-2">Settings</h1>
-        <p className="text-eso-stone">Configure Mundus and your ESO integration.</p>
+        <h1 className="text-3xl font-display text-eso-light mb-2">{t('settings.title')}</h1>
+        <p className="text-eso-stone">{t('settings.subtitle')}</p>
       </div>
 
       <div className="flex-1 flex gap-8 min-h-0">
@@ -61,7 +63,7 @@ export function SettingsView({ subView }: SettingsViewProps) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-eso-stone" />
             <input
               type="text"
-              placeholder="Search settings..."
+              placeholder={t('settings.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-eso-navy/50 border border-eso-charcoal rounded-lg pl-9 pr-4 py-2 text-eso-light text-sm focus:outline-none focus:border-eso-gold/50 transition-colors"
@@ -70,7 +72,7 @@ export function SettingsView({ subView }: SettingsViewProps) {
 
           <nav className="space-y-1 overflow-y-auto pr-2 pb-8">
             {filteredItems.length === 0 ? (
-              <div className="text-eso-stone text-sm px-3 py-2">No settings found.</div>
+              <div className="text-eso-stone text-sm px-3 py-2">{t('settings.noSettingsFound')}</div>
             ) : (
               filteredItems.map(item => (
                 <button
