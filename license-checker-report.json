@@ -2724,6 +2724,14 @@
     "path": "/builds/bherville/mundus/node_modules/html-encoding-sniffer",
     "licenseFile": "/builds/bherville/mundus/node_modules/html-encoding-sniffer/LICENSE.txt"
   },
+  "html-parse-stringify@3.0.1": {
+    "licenses": "MIT",
+    "repository": "https://github.com/henrikjoreteg/html-parse-stringify",
+    "publisher": "Henrik Joreteg",
+    "email": "henrik@joreteg.com",
+    "path": "/builds/bherville/mundus/node_modules/html-parse-stringify",
+    "licenseFile": "/builds/bherville/mundus/node_modules/html-parse-stringify/README.md"
+  },
   "html-url-attributes@3.0.1": {
     "licenses": "MIT",
     "repository": "https://github.com/rehypejs/rehype-minify/tree/main/packages/html-url-attributes",
@@ -2747,6 +2755,15 @@
     "publisher": "typicode",
     "path": "/builds/bherville/mundus/node_modules/husky",
     "licenseFile": "/builds/bherville/mundus/node_modules/husky/LICENSE"
+  },
+  "i18next@26.3.4": {
+    "licenses": "MIT",
+    "repository": "https://github.com/i18next/i18next",
+    "publisher": "Jan Mühlemann",
+    "email": "jan.muehlemann@gmail.com",
+    "url": "https://github.com/jamuhl",
+    "path": "/builds/bherville/mundus/node_modules/i18next",
+    "licenseFile": "/builds/bherville/mundus/node_modules/i18next/LICENSE"
   },
   "iconv-lite@0.7.2": {
     "licenses": "MIT",
@@ -4148,6 +4165,15 @@
     "path": "/builds/bherville/mundus/node_modules/react-hot-toast",
     "licenseFile": "/builds/bherville/mundus/node_modules/react-hot-toast/LICENSE"
   },
+  "react-i18next@17.0.8": {
+    "licenses": "MIT",
+    "repository": "https://github.com/i18next/react-i18next",
+    "publisher": "Jan Mühlemann",
+    "email": "jan.muehlemann@gmail.com",
+    "url": "https://github.com/jamuhl",
+    "path": "/builds/bherville/mundus/node_modules/react-i18next",
+    "licenseFile": "/builds/bherville/mundus/node_modules/react-i18next/LICENSE"
+  },
   "react-is@17.0.2": {
     "licenses": "MIT",
     "repository": "https://github.com/facebook/react",
@@ -4866,6 +4892,13 @@
     "email": "anthonyfu117@hotmail.com",
     "path": "/builds/bherville/mundus/node_modules/vitest",
     "licenseFile": "/builds/bherville/mundus/node_modules/vitest/LICENSE.md"
+  },
+  "void-elements@3.1.0": {
+    "licenses": "MIT",
+    "repository": "https://github.com/pugjs/void-elements",
+    "publisher": "hemanth.hm",
+    "path": "/builds/bherville/mundus/node_modules/void-elements",
+    "licenseFile": "/builds/bherville/mundus/node_modules/void-elements/LICENSE"
   },
   "w3c-xmlserializer@5.0.0": {
     "licenses": "MIT",
