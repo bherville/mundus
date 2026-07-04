@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Trash2, Loader2, ArrowUpCircle, EyeOff, AlertTriangle } from 'lucide-react';
+import { Download, Trash2, Loader2, ArrowUpCircle, EyeOff, AlertTriangle, Clock } from 'lucide-react';
 import { domain } from '../../wailsjs/go/models';
 import { StatusBadge } from './StatusBadge';
 import { UnmanagedResolver } from './UnmanagedResolver';
@@ -9,7 +9,8 @@ import { useAddonStore } from '../stores/addonStore';
 import { GetAddonDetails } from '../../wailsjs/go/main/App';
 import { toast } from 'react-hot-toast';
 import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
-import { ToggleSwitch } from './UIComponents';
+import { ToggleSwitch, ProviderBadge } from './UIComponents';
+import { useQueueStore, getAddonQueueStatus } from '../stores/queueStore';
 
 function cleanDescription(desc: string): string {
   if (!desc) return '';
@@ -49,6 +50,11 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
   const [isToggling, setIsToggling] = useState(false);
   const [fetchedDesc, setFetchedDesc] = useState<string | null>(null);
 
+  const tasks = useQueueStore((s) => s.tasks);
+  const folderName = propFolderName || addon.id || addon.name || '';
+  const queueStatus = getAddonQueueStatus(addon.id, folderName, tasks);
+  const displayStatus = queueStatus || status;
+
   React.useEffect(() => {
     if (!addon.description && addon.id) {
        GetAddonDetails(addon.id)
@@ -75,10 +81,16 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
               <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
               <span>•</span>
               <span className="font-mono text-xs">v{addon.version}</span>
+              {addon.provider_name && (
+                <>
+                  <span>•</span>
+                  <ProviderBadge providerName={addon.provider_name} />
+                </>
+              )}
             </div>
           </div>
           <div className="shrink-0">
-            <StatusBadge status={status} />
+            <StatusBadge status={displayStatus} />
           </div>
         </div>
       </div>
@@ -93,8 +105,6 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     cardStyle += " cursor-pointer";
   }
 
-  // For unmanaged addons, the 'id' is often empty or missing, but we still have a folderName representing it.
-  const folderName = propFolderName || addon.id || addon.name || '';
   const isEnabled = propIsEnabled ?? true;
 
   if (!isEnabled) {
@@ -185,7 +195,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                   title={isEnabled ? "Disable Addon" : "Enable Addon"}
                 />
               )}
-              <StatusBadge status={status} />
+              <StatusBadge status={displayStatus} />
             </div>
           </div>
 
@@ -201,6 +211,12 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
               <>
                 <span>•</span>
                 <span className="text-eso-light">{addon.category}</span>
+              </>
+            )}
+            {addon.provider_name && (
+              <>
+                <span>•</span>
+                <ProviderBadge providerName={addon.provider_name} />
               </>
             )}
           </div>
@@ -287,86 +303,110 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
         </div>
 
         <div className="flex flex-col gap-2 shrink-0 w-full sm:w-[150px]" onClick={(e) => e.stopPropagation()}>
-          {status === 'available' && onInstall && (
+          {displayStatus === 'upgrading' && (
             <button
-              onClick={onInstall}
-              disabled={isInstalling}
-              className="flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              disabled
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-purple-500/20 text-purple-300 font-semibold rounded-lg border border-purple-500/30 cursor-not-allowed w-full"
             >
-              {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-              <span>Install</span>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Upgrading...</span>
             </button>
           )}
 
-          {status === 'update_ready' && onUpdate && (
-            <div className="flex flex-col gap-1">
-              <div className="flex gap-2">
+          {displayStatus === 'queued' && (
+            <button
+              disabled
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-300 font-semibold rounded-lg border border-blue-500/30 cursor-not-allowed w-full"
+            >
+              <Clock className="w-4 h-4 animate-pulse" />
+              <span>Queued</span>
+            </button>
+          )}
+
+          {displayStatus !== 'upgrading' && displayStatus !== 'queued' && (
+            <>
+              {status === 'available' && onInstall && (
                 <button
-                  onClick={onUpdate}
+                  onClick={onInstall}
                   disabled={isInstalling}
-                  className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
-                  <span>Update</span>
-                </button>
-              </div>
-              {onClick && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onClick();
-                  }}
-                  className="text-xs text-eso-gold/80 hover:text-eso-gold transition-colors text-center"
-                >
-                  View Changes
+                  {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  <span>Install</span>
                 </button>
               )}
-            </div>
-          )}
 
-          {status === 'Conflict' && onResolveConflict && (
-            <button
-              onClick={onResolveConflict}
-              disabled={isInstalling}
-              className="flex items-center justify-center gap-2 px-4 py-2 bg-yellow-500 text-eso-navy font-semibold rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <AlertTriangle className="w-4 h-4" />
-              <span>Resolve Match</span>
-            </button>
-          )}
+              {status === 'update_ready' && onUpdate && (
+                <div className="flex flex-col gap-1">
+                  <div className="flex gap-2">
+                    <button
+                      onClick={onUpdate}
+                      disabled={isInstalling}
+                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                      <span>Update</span>
+                    </button>
+                  </div>
+                  {onClick && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onClick();
+                      }}
+                      className="text-xs text-eso-gold/80 hover:text-eso-gold transition-colors text-center"
+                    >
+                      View Changes
+                    </button>
+                  )}
+                </div>
+              )}
 
-          {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && onRemove && (
-            <div className="flex justify-end">
-              <ActionMenu
-                status={status}
-                isIgnored={addon.ignored}
-                onUninstall={() => setShowUninstallModal(true)}
-                onReinstall={() => setShowReinstallModal(true)}
-                onToggleIgnore={() => useAddonStore.getState().ignoreUpdate(addon.id, !addon.ignored)}
-                onViewWebsite={addon.url ? () => useAddonStore.getState().openBrowserURL(addon.url) : undefined}
-                onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
-              />
-            </div>
-          )}
+              {status === 'Conflict' && onResolveConflict && (
+                <button
+                  onClick={onResolveConflict}
+                  disabled={isInstalling}
+                  className="flex items-center justify-center gap-2 px-4 py-2 bg-yellow-500 text-eso-navy font-semibold rounded-lg hover:bg-yellow-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                  <span>Resolve Match</span>
+                </button>
+              )}
 
-          {status === 'Unmanaged' && (
-            <div className="flex gap-2 items-center">
-              <UnmanagedResolver
-                addonName={addon.name || addon.id || ''}
-                folderName={folderName}
-                author={addon.author}
-                version={addon.version}
-                description={cleanDescription(displayDesc)}
-                onLink={(url: string) => {
-                  if (onLink) onLink(url);
-                }}
-                isInstalling={isInstalling}
-              />
-              <ActionMenu
-                status={status}
-                onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
-              />
-            </div>
+              {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && onRemove && (
+                <div className="flex justify-end">
+                  <ActionMenu
+                    status={status}
+                    isIgnored={addon.ignored}
+                    onUninstall={() => setShowUninstallModal(true)}
+                    onReinstall={() => setShowReinstallModal(true)}
+                    onToggleIgnore={() => useAddonStore.getState().ignoreUpdate(addon.id, !addon.ignored)}
+                    onViewWebsite={addon.url ? () => useAddonStore.getState().openBrowserURL(addon.url) : undefined}
+                    onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
+                  />
+                </div>
+              )}
+
+              {status === 'Unmanaged' && (
+                <div className="flex gap-2 items-center">
+                  <UnmanagedResolver
+                    addonName={addon.name || addon.id || ''}
+                    folderName={folderName}
+                    author={addon.author}
+                    version={addon.version}
+                    description={cleanDescription(displayDesc)}
+                    onLink={(url: string) => {
+                      if (onLink) onLink(url);
+                    }}
+                    isInstalling={isInstalling}
+                  />
+                  <ActionMenu
+                    status={status}
+                    onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
+                  />
+                </div>
+              )}
+            </>
           )}
         </div>
       </div>

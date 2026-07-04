@@ -256,6 +256,13 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		if err == nil {
 			if err := json.Unmarshal(data, &metadata); err == nil {
 				isManaged = true
+				if metadata.ProviderName == "" {
+					if strings.HasPrefix(metadata.ID, "mundus:") {
+						metadata.ProviderName = "mundus"
+					} else if metadata.ID != "" {
+						metadata.ProviderName = "esoui"
+					}
+				}
 			}
 		}
 

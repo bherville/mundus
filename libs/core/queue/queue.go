@@ -48,6 +48,7 @@ const (
 type Task struct {
 	ID       string     `json:"id"`
 	Type     TaskType   `json:"type"`
+	TargetID string     `json:"target_id,omitempty"`
 	Name     string     `json:"name"`
 	Status   TaskStatus `json:"status"`
 	Progress string     `json:"progress"`
@@ -121,12 +122,13 @@ func (m *Manager) appendLog(task *Task, msg string) {
 	task.Logs = append(task.Logs, fmt.Sprintf("[%s] %s", timestamp, msg))
 }
 
-// Add pushes a new task into the queue.
-func (m *Manager) Add(taskType TaskType, name string, execution func(ctx context.Context, updateName func(string), updateProgress func(string)) error) {
+// AddWithTarget pushes a new task into the queue with a specific target ID.
+func (m *Manager) AddWithTarget(taskType TaskType, targetID string, name string, execution func(ctx context.Context, updateName func(string), updateProgress func(string)) error) {
 	m.mu.Lock()
 	task := &Task{
 		ID:        fmt.Sprintf("%s-%d", taskType, len(m.tasks)+1),
 		Type:      taskType,
+		TargetID:  targetID,
 		Name:      name,
 		Status:    StatusQueued,
 		Progress:  "Waiting in queue...",
@@ -141,6 +143,11 @@ func (m *Manager) Add(taskType TaskType, name string, execution func(ctx context
 
 	// Push to worker channel
 	m.taskChan <- task
+}
+
+// Add pushes a new task into the queue.
+func (m *Manager) Add(taskType TaskType, name string, execution func(ctx context.Context, updateName func(string), updateProgress func(string)) error) {
+	m.AddWithTarget(taskType, "", name, execution)
 }
 
 // GetTasks returns a copy of the current task list for Wails binding (optional).

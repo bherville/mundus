@@ -807,7 +807,7 @@ func (a *App) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
 // QueueReinstall adds a reinstall task to the background queue.
 func (a *App) QueueReinstall(id string, removeSavedVars bool) {
 	logger.Infof("Queueing reinstall for addon: %s", id)
-	a.queuem.Add(queue.TypeReinstall, fmt.Sprintf("Reinstalling Addon: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
+	a.queuem.AddWithTarget(queue.TypeReinstall, id, fmt.Sprintf("Reinstalling Addon: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Removing old version...")
 		err := a.addonm.Remove(id, removeSavedVars)
 		if err != nil && !os.IsNotExist(err) {
@@ -976,7 +976,7 @@ func (a *App) QueueDownload(urlOrID string) error {
 		return fmt.Errorf("invalid addon URL or ID")
 	}
 
-	a.queuem.Add(queue.TypeDownload, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
+	a.queuem.AddWithTarget(queue.TypeDownload, id, fmt.Sprintf("Download ID: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("cancelled")
