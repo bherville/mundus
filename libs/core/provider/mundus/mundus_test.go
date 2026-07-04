@@ -41,23 +41,23 @@ func TestMundusProvider(t *testing.T) {
 				SchemaVersion: "1.0",
 				Addons: []RegistryAddon{
 					{
-						ID:            "profiler",
+						ID:            "mundus-profiler",
 						Name:          "Mundus Profiler",
 						Author:        "Mundus Team",
 						Description:   "Real-time performance profiler",
 						Category:      "Utility",
 						LatestVersion: "0.1.0",
 						LastUpdated:   1783123456,
-						ManifestURL:   "addons/profiler/manifest.json",
+						ManifestURL:   "addons/mundus-profiler/manifest.json",
 					},
 				},
 			}
 			json.NewEncoder(w).Encode(idx)
 			
-		case "/addons/profiler/manifest.json":
+		case "/addons/mundus-profiler/manifest.json":
 			manifest := RegistryAddonManifest{
 				SchemaVersion: "1.0",
-				ID:            "profiler",
+				ID:            "mundus-profiler",
 				Name:          "Mundus Profiler",
 				Author:        "Mundus Team",
 				Description:   "Real-time performance profiler",
@@ -68,21 +68,21 @@ func TestMundusProvider(t *testing.T) {
 					{
 						Version:     "0.1.0",
 						ReleaseDate: 1783123456,
-						ManifestURL: "addons/profiler/versions/0.1.0/manifest.json",
-						ArchiveURL:  "addons/profiler/versions/0.1.0/archive.zip",
+						ManifestURL: "addons/mundus-profiler/versions/0.1.0/manifest.json",
+						ArchiveURL:  "addons/mundus-profiler/versions/0.1.0/archive.zip",
 						SHA256:      mockZipHash,
 					},
 				},
 			}
 			json.NewEncoder(w).Encode(manifest)
 			
-		case "/addons/profiler/versions/0.1.0/manifest.json":
+		case "/addons/mundus-profiler/versions/0.1.0/manifest.json":
 			vm := RegistryVersionManifest{
 				SchemaVersion: "1.0",
-				AddonID:        "profiler",
+				AddonID:        "mundus-profiler",
 				Version:        "0.1.0",
 				ReleaseDate:    1783123456,
-				ArchiveURL:     "addons/profiler/versions/0.1.0/archive.zip",
+				ArchiveURL:     "addons/mundus-profiler/versions/0.1.0/archive.zip",
 				SHA256:         mockZipHash,
 				Changelog:      "Initial release",
 				Dependencies: []RegistryDependency{
@@ -95,7 +95,7 @@ func TestMundusProvider(t *testing.T) {
 			}
 			json.NewEncoder(w).Encode(vm)
 			
-		case "/addons/profiler/versions/0.1.0/archive.zip":
+		case "/addons/mundus-profiler/versions/0.1.0/archive.zip":
 			w.Header().Set("Content-Type", "application/zip")
 			w.Write(mockZipBytes)
 			
@@ -122,8 +122,8 @@ func TestMundusProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(res) != 1 || res[0].ID != "mundus:profiler" {
-		t.Errorf("Expected mundus:profiler search results, got %v", res)
+	if len(res) != 1 || res[0].ID != "mundus:mundus-profiler" {
+		t.Errorf("Expected mundus:mundus-profiler search results, got %v", res)
 	}
 
 	resEmpty, _ := p.Search("other", domain.ProviderInfo{})
@@ -132,7 +132,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 2. GetAddon
-	meta, err := p.GetAddon("mundus:profiler")
+	meta, err := p.GetAddon("mundus:mundus-profiler")
 	if err != nil {
 		t.Fatalf("GetAddon failed: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 3. Download
-	zipBytes, err := p.Download("mundus:profiler")
+	zipBytes, err := p.Download("mundus:mundus-profiler")
 	if err != nil {
 		t.Fatalf("Download failed: %v", err)
 	}
@@ -170,8 +170,8 @@ func TestMundusProvider(t *testing.T) {
 
 	// 4. GetUpdates
 	installed := []domain.Addon{
-		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: "0.0.0"}}, // needs update
-		{Metadata: domain.AddonMetadata{ID: "mundus:profiler", Version: meta.Version}}, // up to date
+		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-profiler", Version: "0.0.0"}}, // needs update
+		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-profiler", Version: meta.Version}}, // up to date
 	}
 	updates, err := p.GetUpdates(installed, nil)
 	if err != nil {
@@ -192,7 +192,7 @@ func TestMundusProvider(t *testing.T) {
 	}
 
 	// 6. GetChangeLog
-	cl, err := p.GetChangeLog("mundus:profiler")
+	cl, err := p.GetChangeLog("mundus:mundus-profiler")
 	if err != nil || cl == "" {
 		t.Errorf("Expected changelog, got %q, err: %v", cl, err)
 	}
@@ -206,7 +206,7 @@ func TestMundusProvider(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(catalog) != 1 || catalog[0].ID != "mundus:profiler" {
+	if len(catalog) != 1 || catalog[0].ID != "mundus:mundus-profiler" {
 		t.Errorf("Expected catalog of 1 item, got %v", catalog)
 	}
 

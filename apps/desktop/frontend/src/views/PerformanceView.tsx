@@ -34,9 +34,9 @@ export function PerformanceView() {
     }
   };
 
-  const isProfilerInstalled = installed.some(a => a.metadata.id === 'mundus:profiler');
-  const profilerUpdate = updates.find(u => u.id === 'mundus:profiler');
-  const isInstallingProfiler = isInstalling['mundus:profiler'] || false;
+  const isProfilerInstalled = installed.some(a => a.metadata.id === 'mundus:mundus-profiler');
+  const profilerUpdate = updates.find(u => u.id === 'mundus:mundus-profiler');
+  const isInstallingProfiler = isInstalling['mundus:mundus-profiler'] || false;
 
   useEffect(() => {
     if (!metricsMap && !isAnalyzing) {
@@ -60,7 +60,7 @@ export function PerformanceView() {
 
   const handleInstallProfiler = async () => {
     try {
-      await installAddon('mundus:profiler');
+      await installAddon('mundus:mundus-profiler');
       toast.success('Profiler installed successfully! Reload your UI in-game.');
     } catch (e: any) {
       toast.error('Failed to install profiler: ' + e);
@@ -69,7 +69,7 @@ export function PerformanceView() {
 
   const handleUpdateProfiler = async () => {
     try {
-      await installAddon('mundus:profiler');
+      await installAddon('mundus:mundus-profiler');
       toast.success('Profiler updated successfully!');
     } catch (e: any) {
       toast.error('Failed to update profiler: ' + e);
