@@ -4,7 +4,7 @@
   "private": true,
   "repository": "https://gitlab.com/bherville/mundus.git",
   "bugs": "https://gitlab.com/bherville/mundus/issues",
-  "packageManager": "pnpm@9.0.0",
+  "packageManager": "pnpm@11.8.0",
   "scripts": {
     "dev": "nx run-many -t dev --all --parallel",
     "build": "nx run-many -t build --all",
