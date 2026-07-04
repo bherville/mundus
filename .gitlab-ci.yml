@@ -109,6 +109,22 @@ build-builder:
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - tools/Dockerfile
+  before_script:
+    - |
+      if [ -S /var/run/docker.sock ]; then
+        echo "Using host Docker daemon via local socket"
+        unset DOCKER_HOST
+        unset DOCKER_TLS_CERTDIR
+      else
+        echo "Waiting for Docker dind service to start..."
+        for i in $(seq 1 30); do
+          if docker info &>/dev/null; then
+            echo "Docker dind daemon is ready!"
+            break
+          fi
+          sleep 1
+        done
+      fi
   script:
     - echo "$CI_DEPENDENCY_PROXY_PASSWORD" | docker login "$CI_DEPENDENCY_PROXY_SERVER" -u "$CI_DEPENDENCY_PROXY_USER" --password-stdin
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
