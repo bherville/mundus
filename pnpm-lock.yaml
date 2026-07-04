@@ -136,13 +136,7 @@ importers:
 
   apps/desktop/frontend/wailsjs/runtime: {}
 
-  apps/mundus-profiler: {}
-
-  libs/core:
-    devDependencies:
-      mundus-profiler:
-        specifier: workspace:*
-        version: link:../../apps/mundus-profiler
+  libs/core: {}
 
   tools: {}
 

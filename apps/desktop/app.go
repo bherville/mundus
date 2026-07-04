@@ -79,7 +79,7 @@ func (a *App) startup(ctx context.Context) {
 	if cfg, err := a.storer.GetConfig(); err == nil {
 		ttl = time.Duration(cfg.CatalogCacheTTL) * time.Second
 	}
-	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider()), ttl)
+	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
 	
 	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
@@ -173,7 +173,7 @@ func (a *App) SaveSettings(cfg store.Config) error {
 
 	// Re-initialize provider and manager
 	ttl := time.Duration(cfg.CatalogCacheTTL) * time.Second
-	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider()), ttl)
+	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
 
 	if a.queuem != nil {
@@ -205,7 +205,7 @@ func (a *App) SetActiveContext(name string) error {
 	if cfg, err := a.storer.GetConfig(); err == nil {
 		ttl = time.Duration(cfg.CatalogCacheTTL) * time.Second
 	}
-	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), mundus.NewMundusProvider()), ttl)
+	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
 	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
 		runtime.EventsEmit(a.ctx, eventName, data)
@@ -1104,4 +1104,36 @@ func (a *App) QueueResolveDependencies(deps []string) {
 		progress(fmt.Sprintf("Finished. Queued %d downloads (%d unresolved).", resolvedCount, errorCount))
 		return nil
 	})
+}
+
+// getB2AddonCredentials retrieves B2 addon read credentials from environment or wails.json.
+func (a *App) getB2AddonCredentials() (string, string) {
+	keyID := os.Getenv("B2_ADDON_READ_KEY_ID")
+	appKey := os.Getenv("B2_ADDON_READ_APP_KEY")
+
+	if keyID != "" && appKey != "" {
+		return keyID, appKey
+	}
+
+	var config struct {
+		Info struct {
+			B2AddonReadKeyId  string `json:"b2AddonReadKeyId"`
+			B2AddonReadAppKey string `json:"b2AddonReadAppKey"`
+		} `json:"info"`
+	}
+	if err := json.Unmarshal(wailsJSON, &config); err == nil {
+		if keyID == "" {
+			keyID = config.Info.B2AddonReadKeyId
+		}
+		if appKey == "" {
+			appKey = config.Info.B2AddonReadAppKey
+		}
+	}
+	return keyID, appKey
+}
+
+// newMundusProvider initializes a Mundus provider with B2 read credentials.
+func (a *App) newMundusProvider() *mundus.MundusProvider {
+	keyID, appKey := a.getB2AddonCredentials()
+	return mundus.NewMundusProvider(keyID, appKey)
 }

@@ -1,131 +1,25 @@
 package mundus
 
 import (
-	"archive/zip"
-	"bytes"
-	"embed"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
-	"io/fs"
-	"regexp"
 	"strings"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
-//go:generate node ../../../../tools/copy-addons-to-embed.js
-//go:embed embed_addons/*
-var addonsFS embed.FS
-
-var (
-	titleRegex   = regexp.MustCompile(`(?m)^## Title:\s*(.+)`)
-	authorRegex  = regexp.MustCompile(`(?m)^## Author:\s*(.+)`)
-	versionRegex = regexp.MustCompile(`(?m)^## Version:\s*(.+)`)
-	descRegex    = regexp.MustCompile(`(?m)^## Description:\s*(.+)`)
-)
-
-type InternalAddon struct {
-	ID         string
-	SourceDir  string
-	FolderName string
-	Metadata   domain.AddonMetadata
-}
-
-// MundusProvider implements the AddonProvider interface for internal Mundus addons.
+// MundusProvider implements the AddonProvider interface for remote Mundus addons hosted on B2.
 type MundusProvider struct {
-	addons map[string]InternalAddon
+	client *Client
 }
 
-// NewMundusProvider creates a new provider.
-func NewMundusProvider() *MundusProvider {
-	p := &MundusProvider{
-		addons: make(map[string]InternalAddon),
+// NewMundusProvider creates a new provider querying the remote registry.
+func NewMundusProvider(keyID, appKey string) *MundusProvider {
+	return &MundusProvider{
+		client: NewClient(keyID, appKey),
 	}
-	p.loadAddons()
-	return p
-}
-
-func (p *MundusProvider) loadAddons() {
-	entries, err := addonsFS.ReadDir("embed_addons")
-	if err != nil {
-		logger.Errorf("Failed to read embed_addons: %v", err)
-		return
-	}
-
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-
-		addonName := entry.Name()
-		dirPath := "embed_addons/" + addonName
-
-		// Find the manifest file
-		files, err := addonsFS.ReadDir(dirPath)
-		if err != nil {
-			continue
-		}
-
-		var manifestFile string
-		for _, f := range files {
-			if strings.HasSuffix(f.Name(), ".txt") {
-				// Read it to see if it's a manifest
-				data, _ := addonsFS.ReadFile(dirPath + "/" + f.Name())
-				if titleRegex.Match(data) {
-					manifestFile = f.Name()
-					break
-				}
-			}
-		}
-
-		if manifestFile == "" {
-			continue
-		}
-
-		data, _ := addonsFS.ReadFile(dirPath + "/" + manifestFile)
-
-		title := extractGroup(titleRegex, data, addonName)
-		author := extractGroup(authorRegex, data, "Unknown")
-		version := extractGroup(versionRegex, data, "1.0.0")
-		desc := extractGroup(descRegex, data, "")
-
-		// Read CHANGELOG.md
-		changelog := ""
-		clData, err := addonsFS.ReadFile(dirPath + "/CHANGELOG.md")
-		if err == nil {
-			changelog = string(clData)
-		}
-
-		addonIDPart := addonName
-		if strings.HasPrefix(addonName, "mundus-") {
-			addonIDPart = strings.TrimPrefix(addonName, "mundus-")
-		}
-		id := "mundus:" + addonIDPart
-
-		p.addons[id] = InternalAddon{
-			ID:         id,
-			SourceDir:  addonName,
-			FolderName: strings.TrimSuffix(manifestFile, ".txt"),
-			Metadata: domain.AddonMetadata{
-				ID:           id,
-				Name:         title,
-				Author:       author,
-				Version:      version,
-				Description:  desc,
-				Category:     "Utility",
-				ProviderName: "mundus",
-				ChangeLog:    changelog,
-			},
-		}
-	}
-}
-
-func extractGroup(re *regexp.Regexp, data []byte, def string) string {
-	m := re.FindSubmatch(data)
-	if len(m) > 1 {
-		return strings.TrimSpace(string(m[1]))
-	}
-	return def
 }
 
 // Name returns the identifier for this provider.
@@ -141,103 +35,205 @@ func (p *MundusProvider) GetProviders() []domain.ProviderInfo {
 	}
 }
 
-// ClearCache is a no-op for internal provider.
-func (p *MundusProvider) ClearCache() {}
+// ClearCache invalidates any internally cached data.
+func (p *MundusProvider) ClearCache() {
+	p.client.ClearCache()
+}
 
-// Search returns addons matching the query string.
+// cleanID strips the "mundus:" prefix if present.
+func cleanID(id string) string {
+	if strings.HasPrefix(id, "mundus:") {
+		return strings.TrimPrefix(id, "mundus:")
+	}
+	return id
+}
+
+// ensureMundusID ensures the ID starts with "mundus:".
+func ensureMundusID(id string) string {
+	if !strings.HasPrefix(id, "mundus:") {
+		return "mundus:" + id
+	}
+	return id
+}
+
+func (p *MundusProvider) indexToAddonMetadata(a RegistryAddon) domain.AddonMetadata {
+	id := ensureMundusID(a.ID)
+	return domain.AddonMetadata{
+		ID:           id,
+		Name:         a.Name,
+		Author:       a.Author,
+		Version:      a.LatestVersion,
+		Description:  a.Description,
+		Category:     a.Category,
+		URL:          p.client.getURL(a.ManifestURL),
+		ProviderName: "mundus",
+		LastUpdated:  a.LastUpdated,
+		Dependencies: []string{},
+	}
+}
+
+func (p *MundusProvider) manifestToAddonMetadata(m *RegistryAddonManifest, vm *RegistryVersionManifest) domain.AddonMetadata {
+	id := ensureMundusID(m.ID)
+	
+	var deps []string
+	var structuredDeps []domain.AddonDependency
+	
+	changelog := ""
+	var lastUpdated int64 = m.UpdatedAt
+
+	if vm != nil {
+		changelog = vm.Changelog
+		lastUpdated = vm.ReleaseDate
+		for _, d := range vm.Dependencies {
+			providerName := d.Provider
+			if providerName == "" {
+				providerName = "esoui"
+			}
+			structuredDeps = append(structuredDeps, domain.AddonDependency{
+				Name:               d.Name,
+				Provider:           providerName,
+				ID:                 d.ID,
+				URL:                d.URL,
+				VersionRequirement: d.VersionRequirement,
+				Optional:           d.Optional,
+			})
+			deps = append(deps, d.Name)
+		}
+	}
+
+	latestArchiveURL := ""
+	sha256Str := ""
+	if len(m.Versions) > 0 {
+		latestArchiveURL = m.Versions[0].ArchiveURL
+		sha256Str = m.Versions[0].SHA256
+	}
+
+	return domain.AddonMetadata{
+		ID:             id,
+		Name:           m.Name,
+		Author:         m.Author,
+		Version:        m.LatestVersion,
+		Description:    m.Description,
+		Category:       m.Category,
+		DownloadURL:    p.client.getURL(latestArchiveURL),
+		URL:            p.client.getURL(fmt.Sprintf("addons/%s/manifest.json", m.ID)),
+		Dependencies:   deps,
+		StructuredDeps: structuredDeps,
+		SHA256:         sha256Str,
+		ChangeLog:      changelog,
+		ChangeLogURL:   p.client.getURL(fmt.Sprintf("addons/%s/versions/%s/manifest.json#changelog", m.ID, m.LatestVersion)),
+		LastUpdated:    lastUpdated,
+		ProviderName:   "mundus",
+	}
+}
+
+// Search returns addons matching the query string from the registry.
 func (p *MundusProvider) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
-	var results []domain.AddonMetadata
+	idx, err := p.client.FetchIndex()
+	if err != nil {
+		return nil, err
+	}
+
 	query = strings.ToLower(query)
-	for _, addon := range p.addons {
-		if strings.Contains(strings.ToLower(addon.Metadata.Name), query) || strings.Contains(strings.ToLower(addon.Metadata.ID), query) {
-			results = append(results, addon.Metadata)
+	var results []domain.AddonMetadata
+	for _, a := range idx.Addons {
+		if query == "" || strings.Contains(strings.ToLower(a.Name), query) || strings.Contains(strings.ToLower(a.ID), query) || strings.Contains(strings.ToLower(a.Description), query) {
+			results = append(results, p.indexToAddonMetadata(a))
 		}
 	}
 	return results, nil
 }
 
-// GetAddon returns metadata for internal addons.
+// GetAddon returns metadata for a single addon by ID.
 func (p *MundusProvider) GetAddon(id string) (domain.AddonMetadata, error) {
-	if addon, ok := p.addons[id]; ok {
-		return addon.Metadata, nil
+	addonID := cleanID(id)
+	m, err := p.client.FetchAddonManifest(addonID)
+	if err != nil {
+		return domain.AddonMetadata{}, err
 	}
-	return domain.AddonMetadata{}, fmt.Errorf("addon not found")
+
+	// Fetch full version details for latest version to populate dependencies/changelog
+	var vm *RegistryVersionManifest
+	if len(m.Versions) > 0 {
+		vm, _ = p.client.FetchVersionManifest(m.Versions[0].ManifestURL)
+	}
+
+	return p.manifestToAddonMetadata(m, vm), nil
 }
 
-// Download generates a ZIP archive in memory for the internal addon.
+// Download fetches the ZIP archive and validates its SHA-256 checksum.
 func (p *MundusProvider) Download(id string) ([]byte, error) {
-	addon, ok := p.addons[id]
-	if !ok {
-		return nil, fmt.Errorf("addon not found")
-	}
-
-	dirPath := "embed_addons/" + addon.SourceDir
-	var allFiles []string
-
-	err := fs.WalkDir(addonsFS, dirPath, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() {
-			allFiles = append(allFiles, path)
-		}
-		return nil
-	})
+	addonID := cleanID(id)
+	m, err := p.client.FetchAddonManifest(addonID)
 	if err != nil {
 		return nil, err
 	}
 
-	buf := new(bytes.Buffer)
-	w := zip.NewWriter(buf)
-
-	for _, filePath := range allFiles {
-		data, err := addonsFS.ReadFile(filePath)
-		if err != nil {
-			return nil, err
-		}
-
-		// Calculate relative path inside zip
-		relPath := strings.TrimPrefix(filePath, dirPath+"/")
-		zipPath := addon.FolderName + "/" + relPath
-
-		f, err := w.Create(zipPath)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := f.Write(data); err != nil {
-			return nil, err
-		}
+	if len(m.Versions) == 0 {
+		return nil, fmt.Errorf("no versions available for addon: %s", id)
 	}
 
-	if err := w.Close(); err != nil {
+	latestVersion := m.Versions[0]
+	data, err := p.client.Download(latestVersion.ArchiveURL)
+	if err != nil {
 		return nil, err
 	}
-	return buf.Bytes(), nil
+
+	// Verify SHA-256 checksum
+	hash := sha256.Sum256(data)
+	hashStr := hex.EncodeToString(hash[:])
+	if !strings.EqualFold(hashStr, latestVersion.SHA256) {
+		logger.Errorf("SHA-256 verification failed for addon %s. Expected: %s, Got: %s", id, latestVersion.SHA256, hashStr)
+		return nil, fmt.Errorf("SHA-256 verification failed for downloaded archive")
+	}
+
+	logger.Infof("SHA-256 verified successfully for addon %s: %s", id, hashStr)
+	return data, nil
 }
 
-// GetUpdates checks an installed list against internal versions.
+// GetUpdates checks an installed list against remote registry.
 func (p *MundusProvider) GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
+	idx, err := p.client.FetchIndex()
+	if err != nil {
+		return nil, err
+	}
+
+	addonMap := make(map[string]RegistryAddon)
+	for _, a := range idx.Addons {
+		addonMap[ensureMundusID(a.ID)] = a
+	}
+
 	var updates []domain.AddonMetadata
 	total := len(installed)
 	for i, local := range installed {
 		if onProgress != nil {
 			onProgress(i+1, total, local.Metadata.Name)
 		}
-		if meta, ok := p.addons[local.Metadata.ID]; ok {
-			if local.Metadata.Version != meta.Metadata.Version {
-				updates = append(updates, meta.Metadata)
+		if remote, ok := addonMap[local.Metadata.ID]; ok {
+			if local.Metadata.Version != remote.LatestVersion {
+				// Fetch full details
+				meta, err := p.GetAddon(remote.ID)
+				if err == nil {
+					updates = append(updates, meta)
+				}
 			}
 		}
 	}
 	return updates, nil
 }
 
-// CheckUpdate checks a single installed addon against internal version.
+// CheckUpdate checks a single installed addon against registry.
 func (p *MundusProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error) {
-	if meta, ok := p.addons[local.Metadata.ID]; ok {
-		if local.Metadata.Version != meta.Metadata.Version {
-			m := meta.Metadata
-			return &m, nil
+	addonID := cleanID(local.Metadata.ID)
+	m, err := p.client.FetchAddonManifest(addonID)
+	if err != nil {
+		return nil, err
+	}
+
+	if local.Metadata.Version != m.LatestVersion {
+		meta, err := p.GetAddon(addonID)
+		if err == nil {
+			return &meta, nil
 		}
 	}
 	return nil, nil
@@ -245,24 +241,45 @@ func (p *MundusProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata,
 
 // GetChangeLog returns the changelog text.
 func (p *MundusProvider) GetChangeLog(id string) (string, error) {
-	if addon, ok := p.addons[id]; ok {
-		return addon.Metadata.ChangeLog, nil
+	meta, err := p.GetAddon(id)
+	if err != nil {
+		return "", err
 	}
-	return "", fmt.Errorf("addon not found")
+	return meta.ChangeLog, nil
 }
 
 // GetCatalog retrieves the entire catalog of addons.
 func (p *MundusProvider) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
+	idx, err := p.client.FetchIndex()
+	if err != nil {
+		return nil, err
+	}
+
 	var results []domain.AddonMetadata
-	for _, addon := range p.addons {
-		results = append(results, addon.Metadata)
+	for _, a := range idx.Addons {
+		results = append(results, p.indexToAddonMetadata(a))
 	}
 	return results, nil
 }
 
-// GetCategories returns a hardcoded list of categories, or dynamically groups them.
+// GetCategories returns all available categories from index.
 func (p *MundusProvider) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
-	return []domain.Category{
-		{ID: "Utility", Name: "Utility"},
-	}, nil
+	idx, err := p.client.FetchIndex()
+	if err != nil {
+		return []domain.Category{{ID: "Utility", Name: "Utility"}}, nil
+	}
+
+	seen := make(map[string]bool)
+	var categories []domain.Category
+	for _, a := range idx.Addons {
+		cat := a.Category
+		if cat == "" {
+			cat = "Utility"
+		}
+		if !seen[cat] {
+			seen[cat] = true
+			categories = append(categories, domain.Category{ID: cat, Name: cat})
+		}
+	}
+	return categories, nil
 }
