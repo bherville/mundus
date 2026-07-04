@@ -62,6 +62,28 @@ export namespace domain {
 	        this.measured_load_ms = source["measured_load_ms"];
 	    }
 	}
+	export class AddonDependency {
+	    name: string;
+	    provider?: string;
+	    id?: string;
+	    url?: string;
+	    version_requirement?: string;
+	    optional?: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new AddonDependency(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.provider = source["provider"];
+	        this.id = source["id"];
+	        this.url = source["url"];
+	        this.version_requirement = source["version_requirement"];
+	        this.optional = source["optional"];
+	    }
+	}
 	export class AddonMetadata {
 	    id: string;
 	    name: string;
@@ -72,6 +94,8 @@ export namespace domain {
 	    download_url: string;
 	    url: string;
 	    dependencies: string[];
+	    structured_deps?: AddonDependency[];
+	    sha256?: string;
 	    changelog?: string;
 	    changelog_url: string;
 	    ignored?: boolean;
@@ -96,6 +120,8 @@ export namespace domain {
 	        this.download_url = source["download_url"];
 	        this.url = source["url"];
 	        this.dependencies = source["dependencies"];
+	        this.structured_deps = this.convertValues(source["structured_deps"], AddonDependency);
+	        this.sha256 = source["sha256"];
 	        this.changelog = source["changelog"];
 	        this.changelog_url = source["changelog_url"];
 	        this.ignored = source["ignored"];
@@ -164,6 +190,7 @@ export namespace domain {
 		    return a;
 		}
 	}
+	
 	
 	export class Category {
 	    id: string;

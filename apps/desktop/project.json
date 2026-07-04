@@ -17,8 +17,18 @@
         "command": "wails dev -tags webkit2_41"
       }
     },
+    "sync-info": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node tools/sync-wails-info.js"
+      }
+    },
     "build": {
       "executor": "nx:run-commands",
+      "dependsOn": [
+        "sync-info"
+      ],
       "outputs": [
         "{projectRoot}/build/bin/mundus",
         "{projectRoot}/build/bin/mundus.exe"
