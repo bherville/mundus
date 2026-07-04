@@ -111,9 +111,12 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "outputs": [
+        "{projectRoot}/report.xml"
+      ],
       "options": {
         "cwd": "apps/desktop",
-        "command": "go test -tags webkit2_41 ./..."
+        "command": "gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 ./..."
       },
       "dependsOn": [
         "desktop-frontend:build"

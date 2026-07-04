@@ -16,3 +16,8 @@ bin
 # Wails / frontend build artifacts
 apps/**/frontend/dist
 apps/**/frontend/.vite
+
+# Temporary build & test reports
+report.xml
+**/report.xml
+apps/desktop/build/windows/icon.ico
