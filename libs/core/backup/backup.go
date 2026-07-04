@@ -43,11 +43,10 @@ func (m *Manager) getStorage() (Storage, error) {
 	switch cfg.CloudProvider {
 	case "gdrive":
 		prefix := cfg.CloudBackupPrefix
-		if prefix != "" {
-			prefix += "/" + activeContext
-		} else {
-			prefix = activeContext
+		if prefix == "" {
+			prefix = "MundusBackups"
 		}
+		prefix += "/" + activeContext
 		return NewGDriveStorage(context.Background(), m.storer, prefix)
 	case "s3":
 		prefix := cfg.CloudBackupPrefix

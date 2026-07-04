@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/store"
@@ -30,29 +31,45 @@ func NewGDriveStorage(ctx context.Context, storer store.LocalStorer, folderName 
 	}
 
 	// Find or create backup folder
-	if folderName == "" {
-		folderName = "MundusBackups"
-	}
-	q := fmt.Sprintf("name='%s' and mimeType='application/vnd.google-apps.folder' and trashed=false", folderName)
-	fileList, err := srv.Files.List().Q(q).Spaces("drive").Fields("files(id, name)").Do()
-	if err != nil {
-		return nil, fmt.Errorf("failed to search for backup folder: %w", err)
-	}
-
 	var folderID string
-	if len(fileList.Files) == 0 {
-		// Create folder
-		folder := &drive.File{
-			Name:     folderName,
-			MimeType: "application/vnd.google-apps.folder",
-		}
-		f, err := srv.Files.Create(folder).Fields("id").Do()
-		if err != nil {
-			return nil, fmt.Errorf("failed to create backup folder: %w", err)
-		}
-		folderID = f.Id
+	
+	if folderName == "" {
+		folderID = "root"
 	} else {
-		folderID = fileList.Files[0].Id
+		parts := strings.Split(folderName, "/")
+		for _, part := range parts {
+		if part == "" {
+			continue
+		}
+
+		q := fmt.Sprintf("name='%s' and mimeType='application/vnd.google-apps.folder' and trashed=false", part)
+		if folderID != "" {
+			q += fmt.Sprintf(" and '%s' in parents", folderID)
+		}
+		
+		fileList, err := srv.Files.List().Q(q).Spaces("drive").Fields("files(id, name)").Do()
+		if err != nil {
+			return nil, fmt.Errorf("failed to search for backup folder: %w", err)
+		}
+
+		if len(fileList.Files) == 0 {
+			// Create folder
+			folder := &drive.File{
+				Name:     part,
+				MimeType: "application/vnd.google-apps.folder",
+			}
+			if folderID != "" {
+				folder.Parents = []string{folderID}
+			}
+			f, err := srv.Files.Create(folder).Fields("id").Do()
+			if err != nil {
+				return nil, fmt.Errorf("failed to create backup folder: %w", err)
+			}
+			folderID = f.Id
+		} else {
+			folderID = fileList.Files[0].Id
+		}
+		}
 	}
 
 	return &GDriveStorage{
