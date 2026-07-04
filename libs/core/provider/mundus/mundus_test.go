@@ -108,7 +108,7 @@ func TestMundusProvider(t *testing.T) {
 	os.Setenv("MUNDUS_REGISTRY_URL", ts.URL)
 	defer os.Unsetenv("MUNDUS_REGISTRY_URL")
 
-	p := NewMundusProvider()
+	p := NewMundusProvider("", "")
 
 	if p.Name() != "mundus" {
 		t.Errorf("Expected Name 'mundus', got %q", p.Name())

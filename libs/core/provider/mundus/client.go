@@ -77,29 +77,42 @@ type RegistryVersionManifest struct {
 }
 
 type Client struct {
-	http       *http.Client
-	baseURL    string
-	index      *RegistryIndex
-	indexTime  time.Time
-	indexMutex sync.Mutex
-	cache      map[string]*RegistryAddonManifest
-	cacheTime  map[string]time.Time
-	cacheMutex sync.Mutex
-	ttl        time.Duration
+	http        *http.Client
+	baseURL     string
+	keyID       string
+	appKey      string
+	authToken   string
+	downloadURL string
+	index       *RegistryIndex
+	indexTime   time.Time
+	indexMutex  sync.Mutex
+	cache       map[string]*RegistryAddonManifest
+	cacheTime   map[string]time.Time
+	cacheMutex  sync.Mutex
+	ttl         time.Duration
 }
 
-func NewClient() *Client {
+func NewClient(keyID, appKey string) *Client {
 	baseURL := os.Getenv("MUNDUS_REGISTRY_URL")
 	if baseURL == "" {
 		baseURL = DefaultRegistryURL
 	}
 	baseURL = strings.TrimSuffix(baseURL, "/")
 
+	if keyID == "" {
+		keyID = os.Getenv("B2_READ_KEY_ID")
+	}
+	if appKey == "" {
+		appKey = os.Getenv("B2_READ_APP_KEY")
+	}
+
 	return &Client{
 		http: &http.Client{
 			Timeout: 15 * time.Second,
 		},
 		baseURL:   baseURL,
+		keyID:     keyID,
+		appKey:    appKey,
 		cache:     make(map[string]*RegistryAddonManifest),
 		cacheTime: make(map[string]time.Time),
 		ttl:       5 * time.Minute,
@@ -118,8 +131,117 @@ func (c *Client) ClearCache() {
 	c.cacheMutex.Unlock()
 }
 
+func (c *Client) authorizeB2() error {
+	if c.keyID == "" || c.appKey == "" {
+		return nil
+	}
+
+	logger.Info("Authorizing Backblaze B2 account for private addons...")
+	req, err := http.NewRequest("GET", "https://api.backblazeb2.com/b2api/v3/b2_authorize_account", nil)
+	if err != nil {
+		return err
+	}
+	req.SetBasicAuth(c.keyID, c.appKey)
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("failed to authorize B2 for addons: status %d", resp.StatusCode)
+	}
+
+	var auth struct {
+		AuthorizationToken string `json:"authorizationToken"`
+		ApiInfo            struct {
+			StorageApi struct {
+				DownloadUrl string `json:"downloadUrl"`
+			} `json:"storageApi"`
+		} `json:"apiInfo"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&auth); err != nil {
+		return err
+	}
+
+	c.authToken = auth.AuthorizationToken
+	c.downloadURL = strings.TrimSuffix(auth.ApiInfo.StorageApi.DownloadUrl, "/")
+	return nil
+}
+
 func (c *Client) getURL(relativePath string) string {
 	return fmt.Sprintf("%s/%s", c.baseURL, strings.TrimPrefix(relativePath, "/"))
+}
+
+func (c *Client) get(relativePath string) (*http.Response, error) {
+	if c.keyID != "" && c.appKey != "" && c.authToken == "" {
+		if err := c.authorizeB2(); err != nil {
+			return nil, err
+		}
+	}
+
+	var requestURL string
+	if c.downloadURL != "" {
+		bucketName := os.Getenv("B2_ADDON_BUCKET_NAME")
+		if bucketName == "" {
+			bucketName = os.Getenv("B2_BUCKET_NAME")
+		}
+		if bucketName == "" {
+			bucketName = "mundus-addons"
+		}
+		requestURL = fmt.Sprintf("%s/file/%s/%s", c.downloadURL, bucketName, strings.TrimPrefix(relativePath, "/"))
+	} else {
+		requestURL = c.getURL(relativePath)
+	}
+
+	req, err := http.NewRequest("GET", requestURL, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if c.authToken != "" {
+		req.Header.Set("Authorization", c.authToken)
+	}
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+
+	if (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) && c.keyID != "" && c.appKey != "" {
+		resp.Body.Close()
+		if err := c.authorizeB2(); err != nil {
+			return nil, err
+		}
+
+		if c.downloadURL != "" {
+			bucketName := os.Getenv("B2_ADDON_BUCKET_NAME")
+			if bucketName == "" {
+				bucketName = os.Getenv("B2_BUCKET_NAME")
+			}
+			if bucketName == "" {
+				bucketName = "mundus-addons"
+			}
+			requestURL = fmt.Sprintf("%s/file/%s/%s", c.downloadURL, bucketName, strings.TrimPrefix(relativePath, "/"))
+		} else {
+			requestURL = c.getURL(relativePath)
+		}
+
+		req, err = http.NewRequest("GET", requestURL, nil)
+		if err != nil {
+			return nil, err
+		}
+		if c.authToken != "" {
+			req.Header.Set("Authorization", c.authToken)
+		}
+		resp, err = c.http.Do(req)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	return resp, nil
 }
 
 func (c *Client) FetchIndex() (*RegistryIndex, error) {
@@ -130,10 +252,8 @@ func (c *Client) FetchIndex() (*RegistryIndex, error) {
 		return c.index, nil
 	}
 
-	url := c.getURL("addons/index.json")
-	logger.Infof("Fetching Mundus registry index from %s", url)
-
-	resp, err := c.http.Get(url)
+	logger.Infof("Fetching Mundus registry index...")
+	resp, err := c.get("addons/index.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch registry index: %w", err)
 	}
@@ -161,10 +281,9 @@ func (c *Client) FetchAddonManifest(addonID string) (*RegistryAddonManifest, err
 	}
 	c.cacheMutex.Unlock()
 
-	url := c.getURL(fmt.Sprintf("addons/%s/manifest.json", addonID))
-	logger.Infof("Fetching addon manifest from %s", url)
-
-	resp, err := c.http.Get(url)
+	relativePath := fmt.Sprintf("addons/%s/manifest.json", addonID)
+	logger.Infof("Fetching addon manifest for %s...", addonID)
+	resp, err := c.get(relativePath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch addon manifest for %s: %w", addonID, err)
 	}
@@ -188,10 +307,8 @@ func (c *Client) FetchAddonManifest(addonID string) (*RegistryAddonManifest, err
 }
 
 func (c *Client) FetchVersionManifest(manifestURL string) (*RegistryVersionManifest, error) {
-	url := c.getURL(manifestURL)
-	logger.Infof("Fetching version manifest from %s", url)
-
-	resp, err := c.http.Get(url)
+	logger.Infof("Fetching version manifest from %s...", manifestURL)
+	resp, err := c.get(manifestURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch version manifest: %w", err)
 	}
@@ -210,10 +327,8 @@ func (c *Client) FetchVersionManifest(manifestURL string) (*RegistryVersionManif
 }
 
 func (c *Client) Download(archiveURL string) ([]byte, error) {
-	url := c.getURL(archiveURL)
-	logger.Infof("Downloading archive from %s", url)
-
-	resp, err := c.http.Get(url)
+	logger.Infof("Downloading archive from %s...", archiveURL)
+	resp, err := c.get(archiveURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to download archive: %w", err)
 	}

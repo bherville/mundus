@@ -16,9 +16,9 @@ type MundusProvider struct {
 }
 
 // NewMundusProvider creates a new provider querying the remote registry.
-func NewMundusProvider() *MundusProvider {
+func NewMundusProvider(keyID, appKey string) *MundusProvider {
 	return &MundusProvider{
-		client: NewClient(),
+		client: NewClient(keyID, appKey),
 	}
 }
 
