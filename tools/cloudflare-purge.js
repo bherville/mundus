@@ -39,6 +39,31 @@ async function main() {
   });
   console.log("");
 
+  console.log(
+    `Purging path prefixes (${base}/ and ${base}) from Cloudflare cache (to clear Slice / Range chunks)...`,
+  );
+  const prefixResponse = await fetch(
+    `https://api.cloudflare.com/client/v4/zones/${process.env.CLOUDFLARE_ZONE_ID}/purge_cache`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ prefixes: [`${base}/`, base] }),
+    },
+  );
+
+  const prefixResult = await prefixResponse.json();
+  if (prefixResult.success) {
+    console.log("Successfully purged path prefixes.\n");
+  } else {
+    console.error("Cloudflare prefix cache purge failed:", prefixResult.errors);
+    throw new Error(
+      `Cloudflare prefix cache purge failed: ${JSON.stringify(prefixResult.errors)}`,
+    );
+  }
+
   // Cloudflare purge cache by URL accepts up to 30 URLs per API call.
   const batchSize = 30;
   for (let i = 0; i < urlsToPurge.length; i += batchSize) {
