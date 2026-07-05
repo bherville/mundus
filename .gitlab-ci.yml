@@ -355,7 +355,6 @@ determine-version:
       - apps/cli/versioninfo.json
       - libs/core/package.json
 
-
 build-linux:
   stage: build
   extends: .setup_linux
@@ -591,7 +590,10 @@ release:
     - glab release create "v$FINAL_APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
   artifacts:
     name: "mundus-release-$CI_COMMIT_REF_SLUG"
+    reports:
+      dotenv: b2-uploaded.env
     paths:
+      - apps/desktop/build/bin/latest-version.json
       - apps/desktop/build/bin/mundus-linux-*
       - apps/desktop/build/bin/mundus-cli-linux-*
       - apps/desktop/build/bin/mundus-windows-amd64.exe
@@ -601,3 +603,20 @@ release:
       - apps/desktop/build/bin/MundusSetup.exe
       - apps/desktop/build/bin/MundusSetup.exe.sha256
     expire_in: 1 week
+
+cloudflare-cache-purge:
+  stage: release
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - job: release
+      artifacts: true
+  script:
+    - |
+      if [ "$B2_FILES_UPLOADED" != "true" ]; then
+        echo "No files were uploaded to B2 bucket during release. Skipping Cloudflare cache purge."
+        exit 0
+      fi
+    - echo "Release files were updated in B2 bucket. Purging Cloudflare CDN cache..."
+    - node tools/cloudflare-purge.js
