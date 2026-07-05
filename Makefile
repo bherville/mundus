@@ -1,4 +1,17 @@
-.PHONY: docker-build-image docker-build-linux docker-build-windows docker-build-all
+.PHONY: help docker-build-image docker-build-linux docker-build-windows docker-build-all
+
+.DEFAULT_GOAL := help
+
+# Show help/usage output
+help:
+	@echo "Usage: make [target]"
+	@echo ""
+	@echo "Available targets:"
+	@echo "  docker-build-image    Build the docker builder image locally using the CI tools Dockerfile"
+	@echo "  docker-build-linux    Run the Linux build process inside the docker container"
+	@echo "  docker-build-windows  Run the Windows build process inside the docker container"
+	@echo "  docker-build-all      Run both Linux and Windows builds"
+	@echo "  help                  Show this help message"
 
 # Name of the docker image
 DOCKER_IMAGE_NAME = mundus-builder
