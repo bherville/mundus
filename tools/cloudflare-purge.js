@@ -27,7 +27,10 @@ async function main() {
     return;
   }
 
-  const base = process.env.MUNDUS_CDN_URL.replace(/\/$/, "");
+  let base = (process.env.MUNDUS_RELEASES_URL || process.env.MUNDUS_CDN_URL).replace(/\/$/, "");
+  if (!base.endsWith("/releases")) {
+    base += "/releases";
+  }
   const urlsToPurge = files.map((f) => `${base}/${f}`);
 
   console.log(`Prepared ${urlsToPurge.length} URL(s) for cache purge:`);
