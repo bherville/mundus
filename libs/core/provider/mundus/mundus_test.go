@@ -9,9 +9,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 
+	"gitlab.com/bherville/mundus/libs/core/buildconfig"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
@@ -295,5 +297,67 @@ func TestMundusProvider_VersionCache(t *testing.T) {
 	}
 	if atomic.LoadInt32(&versionRequests) != 2 {
 		t.Errorf("Expected version requests to be 2 after ClearCache, got %d", versionRequests)
+	}
+}
+
+func TestMundusProvider_CloudflareCDN(t *testing.T) {
+	// Save existing update config
+	oldUpdateMode := buildconfig.UpdateMode
+	defer func() { buildconfig.UpdateMode = oldUpdateMode }()
+
+	buildconfig.UpdateMode = "cloudflare"
+
+	var authorizeCalled int32
+	var indexCalled int32
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/b2api/v3/b2_authorize_account" || strings.Contains(r.URL.Path, "b2_authorize_account") {
+			atomic.AddInt32(&authorizeCalled, 1)
+			w.WriteHeader(http.StatusOK)
+			json.NewEncoder(w).Encode(map[string]interface{}{
+				"authorizationToken": "mock-token",
+				"apiInfo": map[string]interface{}{
+					"storageApi": map[string]interface{}{
+						"downloadUrl": "https://mock.download.url",
+					},
+				},
+			})
+			return
+		}
+
+		if r.URL.Path == "/addons/index.json" {
+			atomic.AddInt32(&indexCalled, 1)
+			// Check that authorization header is NOT set when in cloudflare CDN mode
+			if r.Header.Get("Authorization") != "" {
+				t.Errorf("Expected no Authorization header, got %q", r.Header.Get("Authorization"))
+			}
+			idx := RegistryIndex{
+				SchemaVersion: "1.0",
+				Addons:        []RegistryAddon{},
+			}
+			json.NewEncoder(w).Encode(idx)
+			return
+		}
+
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer ts.Close()
+
+	os.Setenv("MUNDUS_REGISTRY_URL", ts.URL+"/addons")
+	defer os.Unsetenv("MUNDUS_REGISTRY_URL")
+
+	// Even with keyID and appKey provided, it should not authorize B2 since we are in cloudflare cdn mode
+	p := NewMundusProvider("mock-key-id", "mock-app-key")
+	_, err := p.Search("", domain.ProviderInfo{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if atomic.LoadInt32(&indexCalled) != 1 {
+		t.Errorf("Expected index requests to be 1, got %d", indexCalled)
+	}
+	if atomic.LoadInt32(&authorizeCalled) != 0 {
+		t.Errorf("Expected B2 authorize to not be called in cloudflare CDN mode, got %d", authorizeCalled)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"gitlab.com/bherville/mundus/libs/core/buildconfig"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
@@ -96,10 +97,7 @@ type Client struct {
 }
 
 func NewClient(keyID, appKey string) *Client {
-	baseURL := os.Getenv("MUNDUS_REGISTRY_URL")
-	if baseURL == "" {
-		baseURL = DefaultRegistryURL
-	}
+	baseURL := buildconfig.GetAddonsURL()
 	baseURL = strings.TrimSuffix(baseURL, "/")
 
 	if keyID == "" {
@@ -181,18 +179,24 @@ func (c *Client) authorizeB2() error {
 }
 
 func (c *Client) getURL(relativePath string) string {
-	return fmt.Sprintf("%s/%s", c.baseURL, strings.TrimPrefix(relativePath, "/"))
+	rel := strings.TrimPrefix(relativePath, "/")
+	base := strings.TrimSuffix(c.baseURL, "/")
+	if strings.HasSuffix(base, "/addons") && strings.HasPrefix(rel, "addons/") {
+		rel = strings.TrimPrefix(rel, "addons/")
+	}
+	return fmt.Sprintf("%s/%s", base, rel)
 }
 
 func (c *Client) get(relativePath string) (*http.Response, error) {
-	if c.keyID != "" && c.appKey != "" && c.authToken == "" {
+	useB2Auth := !buildconfig.IsCloudflareCDN() && c.keyID != "" && c.appKey != ""
+	if useB2Auth && c.authToken == "" {
 		if err := c.authorizeB2(); err != nil {
 			return nil, err
 		}
 	}
 
 	var requestURL string
-	if c.downloadURL != "" {
+	if !buildconfig.IsCloudflareCDN() && c.downloadURL != "" {
 		bucketName := os.Getenv("B2_ADDON_BUCKET_NAME")
 		if bucketName == "" {
 			bucketName = os.Getenv("B2_BUCKET_NAME")
@@ -210,7 +214,7 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		return nil, err
 	}
 
-	if c.authToken != "" {
+	if !buildconfig.IsCloudflareCDN() && c.authToken != "" {
 		req.Header.Set("Authorization", c.authToken)
 	}
 
@@ -219,7 +223,7 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		return nil, err
 	}
 
-	if (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) && c.keyID != "" && c.appKey != "" {
+	if (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) && useB2Auth {
 		resp.Body.Close()
 		if err := c.authorizeB2(); err != nil {
 			return nil, err
