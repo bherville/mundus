@@ -1,5 +1,12 @@
 # mundus-core
 
+## 0.32.4
+
+### Patch Changes
+
+- d10d04f: Align Mundus registry Go client with the new root-level B2 bucket path structure, removing hardcoded /addons prefixes from manifest and index queries. Add verbose logging of purged URLs to the Cloudflare CDN cache purge script.
+- f07aec5: Fix persistent out-of-date addon status after upgrade by bypassing the 24-hour disk cache in `GetDetails()` if the cached details are stale compared to `filelist.json`. Ensure manual clicks of the "Check Updates" button invalidate all on-disk metadata caches (`filelist.json`, `categorylist.json`, and `details/`) to force a clean update check.
+
 ## 0.32.3
 
 ## 0.32.2
