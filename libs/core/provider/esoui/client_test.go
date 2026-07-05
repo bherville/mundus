@@ -6,7 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +110,16 @@ func TestClient_GetFileList_And_Caching(t *testing.T) {
 		t.Errorf("Expected 1 request to server, got %d", requestCount)
 	}
 
+	// Verify it wrote to disk under the new path
+	cachePath := getCachePath()
+	if !strings.Contains(cachePath, filepath.Join("Mundus", "providers", "esoui", "cache")) {
+		t.Errorf("Expected cache path to contain new directory structure, got %q", cachePath)
+	}
+	if _, err := os.Stat(cachePath); os.IsNotExist(err) {
+		t.Errorf("Expected cache file %q to be created on disk, but it was not", cachePath)
+	}
+
+
 	// 2. Second fetch (should use memory cache, no server call)
 	list2, err := client.GetFileList()
 	if err != nil {
@@ -135,7 +147,7 @@ func TestClient_GetFileList_And_Caching(t *testing.T) {
 
 	// 4. Force clear memory + disk caches, verify it hits server
 	client.ClearCache()
-	cachePath := getCachePath()
+	cachePath = getCachePath()
 	os.Remove(cachePath)
 
 	list4, err := client.GetFileList()
@@ -494,3 +506,56 @@ func TestClient_IsDetailsStale(t *testing.T) {
 	// Clean up global state
 	client.ClearCache()
 }
+
+func TestClient_LegacyCacheCleanup(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "mundus_legacy_cleanup_test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("XDG_CONFIG_HOME", tmpDir)
+
+	// Pre-create the legacy cache directory and files
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyDir := filepath.Join(configDir, "mundus")
+	err = os.MkdirAll(filepath.Join(legacyDir, "details"), 0755)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.WriteFile(filepath.Join(legacyDir, "filelist.json"), []byte("[]"), 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.WriteFile(filepath.Join(legacyDir, "categorylist.json"), []byte("[]"), 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.WriteFile(filepath.Join(legacyDir, "details", "123.json"), []byte("{}"), 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Verify legacy files exist
+	if _, err := os.Stat(filepath.Join(legacyDir, "filelist.json")); os.IsNotExist(err) {
+		t.Fatal("Expected legacy cache file to exist before cleanup")
+	}
+
+	// Initialize new client (should trigger cleanup)
+	_ = NewClient()
+
+	// Verify legacy files and directory are deleted
+	if _, err := os.Stat(filepath.Join(legacyDir, "filelist.json")); !os.IsNotExist(err) {
+		t.Error("Expected legacy filelist.json to be deleted")
+	}
+	if _, err := os.Stat(legacyDir); !os.IsNotExist(err) {
+		t.Error("Expected legacy directory to be deleted")
+	}
+}
+

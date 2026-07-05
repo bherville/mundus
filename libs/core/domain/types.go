@@ -133,3 +133,27 @@ var libAPIVersionSuffixRegex = regexp.MustCompile(`-[0-9]+(\.[0-9]+)*$`)
 func NormalizeDependencyName(name string) string {
 	return libAPIVersionSuffixRegex.ReplaceAllString(name, "")
 }
+
+// ErrorLogEntry represents an in-game Lua error captured by MundusReporter.
+type ErrorLogEntry struct {
+	Message        string `json:"message"`
+	Timestamp      int64  `json:"timestamp"`
+	Count          int    `json:"count"`
+	SuspectedAddon string `json:"suspected_addon,omitempty"`
+}
+
+// HookCaller represents an addon calling a ZO hook function.
+type HookCaller struct {
+	Addon     string `json:"addon"`
+	Line      string `json:"line"`
+	Count     int    `json:"count"`
+	Timestamp int64  `json:"timestamp"`
+}
+
+// HookCollision represents hook information and conflicts captured by MundusInspector.
+type HookCollision struct {
+	Target  string       `json:"target"`
+	Type    string       `json:"type"` // e.g. "PreHook", "PostHook", "SecurePostHook"
+	Callers []HookCaller `json:"callers"`
+}
+
