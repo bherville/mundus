@@ -24,12 +24,12 @@ docker-build-image:
 # Run the Linux build process inside the docker container
 docker-build-linux: docker-build-image
 	@echo "Running Linux build in docker..."
-	docker run --rm -v $(PWD):/workspace -w /workspace $(DOCKER_IMAGE_NAME) bash -c "pnpm install && bash tools/build-linux.sh"
+	docker run --rm -v $(PWD):/workspace -w /workspace $(DOCKER_IMAGE_NAME) bash -c "CI=true pnpm install && bash tools/build-linux.sh"
 
 # Run the Windows build process inside the docker container
 docker-build-windows: docker-build-image
 	@echo "Running Windows build in docker..."
-	docker run --rm -v $(PWD):/workspace -w /workspace $(DOCKER_IMAGE_NAME) bash -c "pnpm install && bash tools/build-windows.sh"
+	docker run --rm -v $(PWD):/workspace -w /workspace $(DOCKER_IMAGE_NAME) bash -c "CI=true pnpm install && bash tools/build-windows.sh"
 
 # Run both builds
 docker-build-all: docker-build-linux docker-build-windows
