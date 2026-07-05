@@ -38,7 +38,7 @@ func TestMundusProvider(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		
 		switch r.URL.Path {
-		case "/addons/index.json":
+		case "/index.json":
 			idx := RegistryIndex{
 				SchemaVersion: "1.0",
 				Addons: []RegistryAddon{
@@ -50,13 +50,13 @@ func TestMundusProvider(t *testing.T) {
 						Category:      "Utility",
 						LatestVersion: "0.1.0",
 						LastUpdated:   1783123456,
-						ManifestURL:   "addons/mundus-profiler/manifest.json",
+						ManifestURL:   "mundus-profiler/manifest.json",
 					},
 				},
 			}
 			json.NewEncoder(w).Encode(idx)
 			
-		case "/addons/mundus-profiler/manifest.json":
+		case "/mundus-profiler/manifest.json":
 			manifest := RegistryAddonManifest{
 				SchemaVersion: "1.0",
 				ID:            "mundus-profiler",
@@ -70,21 +70,21 @@ func TestMundusProvider(t *testing.T) {
 					{
 						Version:     "0.1.0",
 						ReleaseDate: 1783123456,
-						ManifestURL: "addons/mundus-profiler/versions/0.1.0/manifest.json",
-						ArchiveURL:  "addons/mundus-profiler/versions/0.1.0/archive.zip",
+						ManifestURL: "mundus-profiler/versions/0.1.0/manifest.json",
+						ArchiveURL:  "mundus-profiler/versions/0.1.0/archive.zip",
 						SHA256:      mockZipHash,
 					},
 				},
 			}
 			json.NewEncoder(w).Encode(manifest)
 			
-		case "/addons/mundus-profiler/versions/0.1.0/manifest.json":
+		case "/mundus-profiler/versions/0.1.0/manifest.json":
 			vm := RegistryVersionManifest{
 				SchemaVersion: "1.0",
 				AddonID:        "mundus-profiler",
 				Version:        "0.1.0",
 				ReleaseDate:    1783123456,
-				ArchiveURL:     "addons/mundus-profiler/versions/0.1.0/archive.zip",
+				ArchiveURL:     "mundus-profiler/versions/0.1.0/archive.zip",
 				SHA256:         mockZipHash,
 				Changelog:      "Initial release",
 				Dependencies: []RegistryDependency{
@@ -97,7 +97,7 @@ func TestMundusProvider(t *testing.T) {
 			}
 			json.NewEncoder(w).Encode(vm)
 			
-		case "/addons/mundus-profiler/versions/0.1.0/archive.zip":
+		case "/mundus-profiler/versions/0.1.0/archive.zip":
 			w.Header().Set("Content-Type", "application/zip")
 			w.Write(mockZipBytes)
 			
@@ -231,7 +231,7 @@ func TestMundusProvider_VersionCache(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/addons/profiler/manifest.json":
+		case "/profiler/manifest.json":
 			atomic.AddInt32(&manifestRequests, 1)
 			manifest := RegistryAddonManifest{
 				SchemaVersion: "1.0",
@@ -241,12 +241,12 @@ func TestMundusProvider_VersionCache(t *testing.T) {
 				Versions: []RegistryVersionInfo{
 					{
 						Version:     "0.1.0",
-						ManifestURL: "addons/profiler/versions/0.1.0/manifest.json",
+						ManifestURL: "profiler/versions/0.1.0/manifest.json",
 					},
 				},
 			}
 			json.NewEncoder(w).Encode(manifest)
-		case "/addons/profiler/versions/0.1.0/manifest.json":
+		case "/profiler/versions/0.1.0/manifest.json":
 			atomic.AddInt32(&versionRequests, 1)
 			vm := RegistryVersionManifest{
 				SchemaVersion: "1.0",

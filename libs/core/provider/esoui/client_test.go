@@ -468,3 +468,29 @@ func TestClient_Download_Errors(t *testing.T) {
 	// Restore BaseAPIURL
 	BaseAPIURL = oldBaseURL
 }
+
+func TestClient_IsDetailsStale(t *testing.T) {
+	client := NewClient()
+	client.ClearCache()
+
+	// Mock file list with version 1.100.09 for addon 1881
+	globalFileList = []APIAddon{
+		{UIID: "1881", UIVersion: "1.100.09"},
+	}
+	lastFetch = time.Now()
+
+	// 1. Cached version is 1.100.08 (stale)
+	cachedStale := &APIAddon{UIID: "1881", UIVersion: "1.100.08"}
+	if !client.isDetailsStale(cachedStale) {
+		t.Error("Expected isDetailsStale to return true for older version 1.100.08")
+	}
+
+	// 2. Cached version is 1.100.09 (not stale)
+	cachedCurrent := &APIAddon{UIID: "1881", UIVersion: "1.100.09"}
+	if client.isDetailsStale(cachedCurrent) {
+		t.Error("Expected isDetailsStale to return false for identical version 1.100.09")
+	}
+
+	// Clean up global state
+	client.ClearCache()
+}

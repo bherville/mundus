@@ -365,7 +365,7 @@ export function InstalledView() {
           </div>
           <div className="flex flex-row items-center gap-2 shrink-0">
             <button
-              onClick={() => checkUpdates()}
+              onClick={() => checkUpdates(true)}
               disabled={isScanningUpdates}
               className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent shadow-sm"
             >

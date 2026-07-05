@@ -116,7 +116,7 @@ func (p *MundusProvider) manifestToAddonMetadata(m *RegistryAddonManifest, vm *R
 		Description:    m.Description,
 		Category:       m.Category,
 		DownloadURL:    p.client.getURL(latestArchiveURL),
-		URL:            p.client.getURL(fmt.Sprintf("addons/%s/manifest.json", m.ID)),
+		URL:            p.client.getURL(fmt.Sprintf("%s/manifest.json", m.ID)),
 		Dependencies:   deps,
 		StructuredDeps: structuredDeps,
 		SHA256:         sha256Str,

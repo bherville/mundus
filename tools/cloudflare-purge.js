@@ -30,14 +30,21 @@ async function main() {
   const base = process.env.MUNDUS_CDN_URL.replace(/\/$/, "");
   const urlsToPurge = files.map((f) => `${base}/${f}`);
 
-  console.log(`Prepared ${urlsToPurge.length} URL(s) for cache purge...`);
+  console.log(`Prepared ${urlsToPurge.length} URL(s) for cache purge:`);
+  urlsToPurge.forEach((url, idx) => {
+    console.log(`  [${idx + 1}/${urlsToPurge.length}] ${url}`);
+  });
+  console.log("");
 
   // Cloudflare purge cache by URL accepts up to 30 URLs per API call.
   const batchSize = 30;
   for (let i = 0; i < urlsToPurge.length; i += batchSize) {
     const batch = urlsToPurge.slice(i, i + batchSize);
+    const batchNum = Math.floor(i / batchSize) + 1;
+    const totalBatches = Math.ceil(urlsToPurge.length / batchSize);
+
     console.log(
-      `Purging batch of ${batch.length} URL(s) from Cloudflare cache...`,
+      `Purging batch ${batchNum} of ${totalBatches} (${batch.length} URL(s)) from Cloudflare cache...`,
     );
 
     const response = await fetch(
@@ -54,9 +61,9 @@ async function main() {
 
     const result = await response.json();
     if (result.success) {
-      console.log(`Successfully purged batch of ${batch.length} URL(s).`);
+      console.log(`Successfully purged batch ${batchNum} of ${totalBatches}.\n`);
     } else {
-      console.error("Cloudflare cache purge failed for batch:", result.errors);
+      console.error(`Cloudflare cache purge failed for batch ${batchNum}:`, result.errors);
       throw new Error(
         `Cloudflare cache purge failed: ${JSON.stringify(result.errors)}`,
       );

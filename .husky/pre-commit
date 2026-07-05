@@ -1,1 +1,1 @@
-pnpm test
+script -q -c "pnpm test" /dev/null

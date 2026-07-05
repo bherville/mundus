@@ -7,7 +7,7 @@ const {
   DeleteObjectsCommand,
 } = require("@aws-sdk/client-s3");
 
-async function pruneOldVersions(s3Client, bucketName) {
+async function pruneOldVersions(s3Client, bucketName, prefix = '') {
   console.log(`Pruning non-current versions in B2 bucket ${bucketName}...`);
   let isTruncated = true;
   let keyMarker = undefined;
@@ -19,6 +19,9 @@ async function pruneOldVersions(s3Client, bucketName) {
       KeyMarker: keyMarker,
       VersionIdMarker: versionIdMarker,
     };
+    if (prefix) {
+      listParams.Prefix = prefix;
+    }
     const listCommand = new ListObjectVersionsCommand(listParams);
     const response = await s3Client.send(listCommand);
 
@@ -226,13 +229,15 @@ async function main() {
     return "application/octet-stream";
   };
 
+  const b2Prefix = process.env.B2_PREFIX ? process.env.B2_PREFIX.replace(/^\/?(.*?)\/?$/, '$1/') : '';
+
   for (const file of allFilesToUpload) {
-    await uploadFile(path.join(binDir, file), file, getContentType(file));
+    await uploadFile(path.join(binDir, file), b2Prefix + file, getContentType(file));
   }
 
   // Prune non-current object versions to ensure only one copy of each binary/checksum is kept
   try {
-    await pruneOldVersions(s3Client, process.env.B2_BUCKET_NAME);
+    await pruneOldVersions(s3Client, process.env.B2_BUCKET_NAME, b2Prefix);
   } catch (pruneErr) {
     console.error(
       "Warning: Failed to prune old B2 object versions:",
