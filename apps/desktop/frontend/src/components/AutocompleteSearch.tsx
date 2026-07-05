@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
-import { Combobox, Popover } from '@headlessui/react';
-import { Search, X, Info } from 'lucide-react';
-import { domain } from '../../wailsjs/go/models';
+import React, { useMemo } from "react";
+import { Combobox, Popover } from "@headlessui/react";
+import { Search, X, Info } from "lucide-react";
+import { domain } from "../../wailsjs/go/models";
 
 interface AutocompleteSearchProps {
   searchQuery: string;
@@ -14,13 +14,20 @@ interface AutocompleteSearchProps {
 
 interface Suggestion {
   id: string;
-  type: 'syntax' | 'addon' | 'library';
+  type: "syntax" | "addon" | "library";
   value: string;
   label: string;
   description?: string;
 }
 
-export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, showSyntaxes, onSelect, enableAutocomplete = true }: AutocompleteSearchProps) {
+export function AutocompleteSearch({
+  searchQuery,
+  setSearchQuery,
+  installed,
+  showSyntaxes,
+  onSelect,
+  enableAutocomplete = true,
+}: AutocompleteSearchProps) {
   const suggestions = useMemo(() => {
     if (!searchQuery || searchQuery.trim().length < 1) return [];
 
@@ -29,15 +36,42 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
 
     // 1. Advanced Syntax Helpers
     const syntaxes: Suggestion[] = [
-      { id: 'syn-has-deps', type: 'syntax', value: 'has:deps', label: 'has:deps', description: 'Addons with any dependencies' },
-      { id: 'syn-depends-any', type: 'syntax', value: 'depends:any', label: 'depends:any', description: 'Addons with any dependencies' },
-      { id: 'syn-depends', type: 'syntax', value: 'depends:', label: 'depends:', description: 'Search by specific dependency' },
-      { id: 'syn-is-lib', type: 'syntax', value: 'is:lib', label: 'is:lib', description: 'Show only library/dependency addons' },
+      {
+        id: "syn-has-deps",
+        type: "syntax",
+        value: "has:deps",
+        label: "has:deps",
+        description: "Addons with any dependencies",
+      },
+      {
+        id: "syn-depends-any",
+        type: "syntax",
+        value: "depends:any",
+        label: "depends:any",
+        description: "Addons with any dependencies",
+      },
+      {
+        id: "syn-depends",
+        type: "syntax",
+        value: "depends:",
+        label: "depends:",
+        description: "Search by specific dependency",
+      },
+      {
+        id: "syn-is-lib",
+        type: "syntax",
+        value: "is:lib",
+        label: "is:lib",
+        description: "Show only library/dependency addons",
+      },
     ];
 
     if (showSyntaxes) {
-      syntaxes.forEach(s => {
-        if (s.value.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q)) {
+      syntaxes.forEach((s) => {
+        if (
+          s.value.toLowerCase().includes(q) ||
+          s.description?.toLowerCase().includes(q)
+        ) {
           result.push(s);
         }
       });
@@ -45,14 +79,28 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
 
     // 2. Addons
     const uniqueAddons = new Map<string, Suggestion>();
-    installed.forEach(a => {
-      const name = a.metadata?.name || '';
-      const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+    installed.forEach((a) => {
+      const name = a.metadata?.name || "";
+      const folderName = a.installed_path
+        ? a.installed_path.split(/[\\/]/).pop() || ""
+        : "";
 
       if (name && name.toLowerCase().includes(q)) {
-        uniqueAddons.set(name.toLowerCase(), { id: `addon-${name}`, type: 'addon', value: name, label: name, description: 'Addon Name' });
+        uniqueAddons.set(name.toLowerCase(), {
+          id: `addon-${name}`,
+          type: "addon",
+          value: name,
+          label: name,
+          description: "Addon Name",
+        });
       } else if (folderName && folderName.toLowerCase().includes(q)) {
-        uniqueAddons.set(folderName.toLowerCase(), { id: `folder-${folderName}`, type: 'addon', value: folderName, label: folderName, description: 'Folder Name' });
+        uniqueAddons.set(folderName.toLowerCase(), {
+          id: `folder-${folderName}`,
+          type: "addon",
+          value: folderName,
+          label: folderName,
+          description: "Folder Name",
+        });
       }
     });
 
@@ -60,7 +108,7 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
 
     // 3. Libraries (Dependencies)
     const uniqueLibs = new Set<string>();
-    installed.forEach(a => {
+    installed.forEach((a) => {
       if (a.metadata?.dependencies) {
         a.metadata.dependencies.forEach((dep: string) => uniqueLibs.add(dep));
       }
@@ -71,14 +119,14 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
     const depQueryMatch = q.match(/^(?:depends|dep):(.*)$/);
     const libFilterStr = depQueryMatch ? depQueryMatch[1].trim() : q;
 
-    libsArray.forEach(lib => {
+    libsArray.forEach((lib) => {
       if (lib.toLowerCase().includes(libFilterStr)) {
         result.push({
           id: `lib-${lib}`,
-          type: 'library',
+          type: "library",
           value: showSyntaxes ? `depends:${lib}` : lib,
           label: showSyntaxes ? `depends:${lib}` : lib,
-          description: 'Library / Dependency'
+          description: "Library / Dependency",
         });
       }
     });
@@ -93,11 +141,14 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
 
   return (
     <div className="relative flex-1">
-      <Combobox value={searchQuery} onChange={(val: string | null) => {
-        const nextVal = val || '';
-        setSearchQuery(nextVal);
-        if (onSelect) onSelect(nextVal);
-      }}>
+      <Combobox
+        value={searchQuery}
+        onChange={(val: string | null) => {
+          const nextVal = val || "";
+          setSearchQuery(nextVal);
+          if (onSelect) onSelect(nextVal);
+        }}
+      >
         <div className="relative">
           <Search className="w-5 h-5 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone z-10" />
           <Combobox.Input
@@ -109,22 +160,45 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
           />
           <div className="absolute right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-2 text-eso-stone z-10">
             {searchQuery && (
-              <button type="button" onClick={() => setSearchQuery('')} className="hover:text-eso-light">
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="hover:text-eso-light"
+              >
                 <X className="w-4 h-4" />
               </button>
             )}
             {showSyntaxes && (
               <Popover className="relative flex items-center">
-                <Popover.Button type="button" className="hover:text-eso-light focus:outline-none">
+                <Popover.Button
+                  type="button"
+                  className="hover:text-eso-light focus:outline-none"
+                >
                   <Info className="w-4 h-4" />
                 </Popover.Button>
                 <Popover.Panel className="absolute right-0 top-full mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl p-4 z-50 text-sm text-eso-light">
-                  <h4 className="font-semibold text-eso-gold mb-2">Advanced Search Options:</h4>
+                  <h4 className="font-semibold text-eso-gold mb-2">
+                    Advanced Search Options:
+                  </h4>
                   <ul className="space-y-2 list-disc pl-4">
-                    <li><code className="text-eso-stone">depends:&lt;library&gt;</code> (e.g. depends:LibAddonMenu-2.0)</li>
-                    <li><code className="text-eso-stone">has:deps</code> or <code className="text-eso-stone">has:dependencies</code></li>
-                    <li><code className="text-eso-stone">depends:*</code> or <code className="text-eso-stone">depends:any</code></li>
-                    <li><code className="text-eso-stone">is:lib</code> or <code className="text-eso-stone">is:dependency</code></li>
+                    <li>
+                      <code className="text-eso-stone">
+                        depends:&lt;library&gt;
+                      </code>{" "}
+                      (e.g. depends:LibAddonMenu-2.0)
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">has:deps</code> or{" "}
+                      <code className="text-eso-stone">has:dependencies</code>
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">depends:*</code> or{" "}
+                      <code className="text-eso-stone">depends:any</code>
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">is:lib</code> or{" "}
+                      <code className="text-eso-stone">is:dependency</code>
+                    </li>
                   </ul>
                 </Popover.Panel>
               </Popover>
@@ -138,17 +212,22 @@ export function AutocompleteSearch({ searchQuery, setSearchQuery, installed, sho
                 key={suggestion.id}
                 value={suggestion.value}
                 className={({ active }) =>
-                  `cursor-pointer select-none px-4 py-2 ${active ? 'bg-eso-navy text-eso-gold' : 'text-eso-light'
+                  `cursor-pointer select-none px-4 py-2 ${
+                    active ? "bg-eso-navy text-eso-gold" : "text-eso-light"
                   }`
                 }
               >
                 {({ active }) => (
                   <div className="flex justify-between items-center">
-                    <span className={`block truncate ${active ? 'font-medium' : 'font-normal'}`}>
+                    <span
+                      className={`block truncate ${active ? "font-medium" : "font-normal"}`}
+                    >
                       {suggestion.label}
                     </span>
                     {suggestion.description && (
-                      <span className={`text-xs ml-2 ${active ? 'text-eso-gold/70' : 'text-eso-stone'}`}>
+                      <span
+                        className={`text-xs ml-2 ${active ? "text-eso-gold/70" : "text-eso-stone"}`}
+                      >
                         {suggestion.description}
                       </span>
                     )}

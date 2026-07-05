@@ -1,6 +1,6 @@
-import { create } from 'zustand';
-import { EventsOn, EventsOff, LogError } from '../../wailsjs/runtime/runtime';
-import { CancelTask } from '../../wailsjs/go/main/App';
+import { create } from "zustand";
+import { EventsOn, EventsOff, LogError } from "../../wailsjs/runtime/runtime";
+import { CancelTask } from "../../wailsjs/go/main/App";
 
 export interface QueueTask {
   id: string;
@@ -16,20 +16,21 @@ export interface QueueTask {
 export function getAddonQueueStatus(
   addonId?: string,
   folderName?: string,
-  tasks?: QueueTask[]
-): 'upgrading' | 'queued' | undefined {
+  tasks?: QueueTask[],
+): "upgrading" | "queued" | undefined {
   if (!tasks) return undefined;
-  
-  const activeTask = tasks.find(t => 
-    (t.status === 'Running' || t.status === 'Queued') &&
-    (t.type === 'Download' || t.type === 'Reinstall') &&
-    ((addonId && t.target_id === addonId) || 
-     (addonId && t.name.includes(addonId)) ||
-     (folderName && t.name.includes(folderName)))
+
+  const activeTask = tasks.find(
+    (t) =>
+      (t.status === "Running" || t.status === "Queued") &&
+      (t.type === "Download" || t.type === "Reinstall") &&
+      ((addonId && t.target_id === addonId) ||
+        (addonId && t.name.includes(addonId)) ||
+        (folderName && t.name.includes(folderName))),
   );
 
   if (activeTask) {
-    return activeTask.status === 'Running' ? 'upgrading' : 'queued';
+    return activeTask.status === "Running" ? "upgrading" : "queued";
   }
   return undefined;
 }
@@ -45,7 +46,7 @@ export const useQueueStore = create<QueueState>((set) => ({
 
   initQueueListener: () => {
     // Listen for queue updates pushed from Go
-    EventsOn('queue-update', (data: any) => {
+    EventsOn("queue-update", (data: any) => {
       // Data might be an array of generic objects, convert if needed or just cast
       if (Array.isArray(data)) {
         set({ tasks: data });
@@ -59,5 +60,5 @@ export const useQueueStore = create<QueueState>((set) => ({
     } catch (e) {
       LogError(`Failed to cancel task: ${e}`);
     }
-  }
+  },
 }));

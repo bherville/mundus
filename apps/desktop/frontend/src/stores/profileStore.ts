@@ -1,7 +1,12 @@
-import { create } from 'zustand';
-import { profile } from '../../wailsjs/go/models';
-import { ListProfiles, QueueSaveProfile, QueueApplyProfile, QueueDeleteProfile } from '../../wailsjs/go/main/App';
-import { EventsOn } from '../../wailsjs/runtime/runtime';
+import { create } from "zustand";
+import { profile } from "../../wailsjs/go/models";
+import {
+  ListProfiles,
+  QueueSaveProfile,
+  QueueApplyProfile,
+  QueueDeleteProfile,
+} from "../../wailsjs/go/main/App";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 interface ProfileState {
   profiles: profile.Profile[];
@@ -71,9 +76,9 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   },
 
   initProfileListener: () => {
-    EventsOn('queue-task-finished', () => {
+    EventsOn("queue-task-finished", () => {
       set({ loading: false });
       get().fetchProfiles();
     });
-  }
+  },
 }));

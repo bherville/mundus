@@ -1,60 +1,97 @@
-import React, { useEffect, useState } from 'react';
-import { X, Download, Trash2, FolderOpen, ExternalLink, Loader2, ArrowUpCircle, AlertTriangle, RefreshCw, FileText, ChevronDown, ChevronRight, Copy, Search, ScrollText, HardDrive, Network, Boxes } from 'lucide-react';
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { useAddonStore } from '../stores/addonStore';
-import { domain } from '../../wailsjs/go/models';
-import { GetAddonDetails } from '../../wailsjs/go/main/App';
-import { StatusBadge } from './StatusBadge';
-import { DependencyResolver } from './DependencyResolver';
-import { ProviderBadge } from './UIComponents';
-import { parseChangelogVersions, ChangelogEntry } from '../utils/changelogParser';
-import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
-import ReactMarkdown from 'react-markdown';
-import { toast } from 'react-hot-toast';
+import React, { useEffect, useState } from "react";
+import {
+  X,
+  Download,
+  Trash2,
+  FolderOpen,
+  ExternalLink,
+  Loader2,
+  ArrowUpCircle,
+  AlertTriangle,
+  RefreshCw,
+  FileText,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Search,
+  ScrollText,
+  HardDrive,
+  Network,
+  Boxes,
+} from "lucide-react";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { useAddonStore } from "../stores/addonStore";
+import { domain } from "../../wailsjs/go/models";
+import { GetAddonDetails } from "../../wailsjs/go/main/App";
+import { StatusBadge } from "./StatusBadge";
+import { DependencyResolver } from "./DependencyResolver";
+import { ProviderBadge } from "./UIComponents";
+import {
+  parseChangelogVersions,
+  ChangelogEntry,
+} from "../utils/changelogParser";
+import {
+  buildInstalledDependencyKeys,
+  isDependencySatisfied,
+} from "../utils/dependencies";
+import ReactMarkdown from "react-markdown";
+import { toast } from "react-hot-toast";
 
 function bbCodeToMarkdown(desc: string): string {
-  if (!desc) return '';
+  if (!desc) return "";
   let md = desc;
 
   // Basic BBCode replacements
-  md = md.replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '**$1**');
-  md = md.replace(/\[i\]([\s\S]*?)\[\/i\]/gi, '*$1*');
+  md = md.replace(/\[b\]([\s\S]*?)\[\/b\]/gi, "**$1**");
+  md = md.replace(/\[i\]([\s\S]*?)\[\/i\]/gi, "*$1*");
 
   // Strip unsupported tags safely
-  md = md.replace(/\[color="?(.*?)"?\]([\s\S]*?)\[\/color\]/gi, '$2');
-  md = md.replace(/\[u\]([\s\S]*?)\[\/u\]/gi, '$1');
+  md = md.replace(/\[color="?(.*?)"?\]([\s\S]*?)\[\/color\]/gi, "$2");
+  md = md.replace(/\[u\]([\s\S]*?)\[\/u\]/gi, "$1");
 
   // URLs
-  md = md.replace(/\[url\](.*?)\[\/url\]/gi, '[$1]($1)');
-  md = md.replace(/\[url="?(.*?)"?\]([\s\S]*?)\[\/url\]/gi, '[$2]($1)');
+  md = md.replace(/\[url\](.*?)\[\/url\]/gi, "[$1]($1)");
+  md = md.replace(/\[url="?(.*?)"?\]([\s\S]*?)\[\/url\]/gi, "[$2]($1)");
 
   // Images
-  md = md.replace(/\[img\](.*?)\[\/img\]/gi, '![]($1)');
+  md = md.replace(/\[img\](.*?)\[\/img\]/gi, "![]($1)");
 
   // Lists
-  md = md.replace(/\[list\]([\s\S]*?)\[\/list\]/gi, '$1');
-  md = md.replace(/\[\*\]/gi, '- ');
-  md = md.replace(/^[ \t]*\[\]/gim, '- ');
+  md = md.replace(/\[list\]([\s\S]*?)\[\/list\]/gi, "$1");
+  md = md.replace(/\[\*\]/gi, "- ");
+  md = md.replace(/^[ \t]*\[\]/gim, "- ");
 
   // Spoilers
   md = md.replace(/\[spoiler(?:="?(.*?)"?)?\]/gi, (_, title) => {
     return title ? `\n\n**Spoiler: ${title}**\n\n` : `\n\n**Spoiler:**\n\n`;
   });
-  md = md.replace(/\[\/spoiler\]/gi, '\n\n---\n\n');
+  md = md.replace(/\[\/spoiler\]/gi, "\n\n---\n\n");
 
   // Quotes
-  md = md.replace(/\[quote(?:="?(.*?)"?)?\]([\s\S]*?)\[\/quote\]/gi, '> $2');
+  md = md.replace(/\[quote(?:="?(.*?)"?)?\]([\s\S]*?)\[\/quote\]/gi, "> $2");
 
   // Code
-  md = md.replace(/\[code\]([\s\S]*?)\[\/code\]/gi, '```\n$1\n```');
+  md = md.replace(/\[code\]([\s\S]*?)\[\/code\]/gi, "```\n$1\n```");
 
   // Strip remaining known BBCodes just in case
-  md = md.replace(/\[\/?(size|font|center|left|right|justify)(?:="?[^"]*"?)?\]/gi, '');
+  md = md.replace(
+    /\[\/?(size|font|center|left|right|justify)(?:="?[^"]*"?)?\]/gi,
+    "",
+  );
 
   // Decode numeric HTML entities
-  md = md.replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
-  md = md.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-  md = md.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  md = md.replace(/&#(\d+);/g, (_, dec) =>
+    String.fromCharCode(parseInt(dec, 10)),
+  );
+  md = md.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
+  md = md
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
 
   return md;
 }
@@ -73,7 +110,7 @@ export function AddonDetailsModal() {
     openBrowserURL,
     dependencyGraph,
     resolveSingleConflict,
-    setSearchQuery
+    setSearchQuery,
   } = useAddonStore();
 
   const [isVisible, setIsVisible] = useState(false);
@@ -81,8 +118,12 @@ export function AddonDetailsModal() {
   const [parsedChangelog, setParsedChangelog] = useState<ChangelogEntry[]>([]);
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
   const [isLoadingChangelog, setIsLoadingChangelog] = useState(false);
-  const [fetchedDescription, setFetchedDescription] = useState<string | null>(null);
-  const [fetchedProviderName, setFetchedProviderName] = useState<string | null>(null);
+  const [fetchedDescription, setFetchedDescription] = useState<string | null>(
+    null,
+  );
+  const [fetchedProviderName, setFetchedProviderName] = useState<string | null>(
+    null,
+  );
   const [isChangeLogExpanded, setIsChangeLogExpanded] = useState(true);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(true);
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(false);
@@ -106,9 +147,11 @@ export function AddonDetailsModal() {
       return;
     }
 
-    const addonId = 'metadata' in activeAddonDetails && (activeAddonDetails as domain.Addon).metadata
-      ? (activeAddonDetails as domain.Addon).metadata.id
-      : (activeAddonDetails as domain.AddonMetadata).id;
+    const addonId =
+      "metadata" in activeAddonDetails &&
+      (activeAddonDetails as domain.Addon).metadata
+        ? (activeAddonDetails as domain.Addon).metadata.id
+        : (activeAddonDetails as domain.AddonMetadata).id;
 
     if (!addonId) return;
 
@@ -119,15 +162,18 @@ export function AddonDetailsModal() {
     // Call the Wails-bound GetAddonDetails method
     GetAddonDetails(addonId)
       .then((details: domain.AddonMetadata) => {
-        setChangeLog(details.changelog || '');
-        setFetchedDescription(details.description || '');
+        setChangeLog(details.changelog || "");
+        setFetchedDescription(details.description || "");
         if (details.provider_name) {
           setFetchedProviderName(details.provider_name);
         }
         if (details.changelog) {
-          let parsed = parseChangelogVersions(details.changelog, details.version || addon.version);
+          let parsed = parseChangelogVersions(
+            details.changelog,
+            details.version || addon.version,
+          );
           if (parsed.length > 1) {
-            parsed = parsed.filter(e => e.version !== 'Overview');
+            parsed = parsed.filter((e) => e.version !== "Overview");
           }
           setParsedChangelog(parsed);
           setSelectedVersionIndex(0);
@@ -137,8 +183,8 @@ export function AddonDetailsModal() {
         setIsLoadingChangelog(false);
       })
       .catch(() => {
-        setChangeLog('');
-        setFetchedDescription('');
+        setChangeLog("");
+        setFetchedDescription("");
         setFetchedProviderName(null);
         setParsedChangelog([]);
         setIsLoadingChangelog(false);
@@ -152,33 +198,42 @@ export function AddonDetailsModal() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         handleClose();
       }
     };
     if (activeAddonDetails) {
-      window.addEventListener('keydown', handleKeyDown);
+      window.addEventListener("keydown", handleKeyDown);
     }
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeAddonDetails]);
 
   if (!activeAddonDetails) return null;
 
-  const isInstalledAddon = 'installed_path' in activeAddonDetails;
-  const addon = isInstalledAddon ? (activeAddonDetails as domain.Addon).metadata : (activeAddonDetails as domain.AddonMetadata);
-  const localInfo = isInstalledAddon ? (activeAddonDetails as domain.Addon) : null;
-  const addonUrl = addon.url || '';
-  const changelogUrl = addon.changelog_url || '';
-  const providerName = addon.provider_name || fetchedProviderName || '';
-  const folderName = localInfo ? localInfo.installed_path.split(/[\\/]/).pop() || '' : addon.name || addon.id || '';
+  const isInstalledAddon = "installed_path" in activeAddonDetails;
+  const addon = isInstalledAddon
+    ? (activeAddonDetails as domain.Addon).metadata
+    : (activeAddonDetails as domain.AddonMetadata);
+  const localInfo = isInstalledAddon
+    ? (activeAddonDetails as domain.Addon)
+    : null;
+  const addonUrl = addon.url || "";
+  const changelogUrl = addon.changelog_url || "";
+  const providerName = addon.provider_name || fetchedProviderName || "";
+  const folderName = localInfo
+    ? localInfo.installed_path.split(/[\\/]/).pop() || ""
+    : addon.name || addon.id || "";
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
 
   const isPublicUrl = (url?: string, name?: string) => {
     if (!url) return false;
-    if (name?.toLowerCase() === 'mundus') return false;
+    if (name?.toLowerCase() === "mundus") return false;
     try {
       const u = new URL(url);
-      return (u.protocol === 'http:' || u.protocol === 'https:') && !url.includes('manifest.json');
+      return (
+        (u.protocol === "http:" || u.protocol === "https:") &&
+        !url.includes("manifest.json")
+      );
     } catch {
       return false;
     }
@@ -189,12 +244,14 @@ export function AddonDetailsModal() {
     const newStatus = !isEnabled;
     try {
       await useAddonStore.getState().setAddonEnabled(folderName, newStatus);
-      toast.success(`${newStatus ? 'Enabled' : 'Disabled'} ${addon.name}. Type /reloadui in-game to apply.`);
+      toast.success(
+        `${newStatus ? "Enabled" : "Disabled"} ${addon.name}. Type /reloadui in-game to apply.`,
+      );
 
       // Update the active item state directly so the toggle updates immediately
       setActiveAddonDetails({
         ...activeAddonDetails,
-        is_enabled: newStatus
+        is_enabled: newStatus,
       } as any);
     } catch (err: any) {
       toast.error(`Failed to toggle addon: ${err.message || err}`);
@@ -202,24 +259,26 @@ export function AddonDetailsModal() {
   };
 
   // Calculate status and update info
-  let status = localInfo ? localInfo.status : 'available';
+  let status = localInfo ? localInfo.status : "available";
   let updateMetadata: domain.AddonMetadata | undefined;
 
-  const installedAddon = installed.find(a =>
-    a.metadata.id === addon.id ||
-    (a.installed_path && a.installed_path.split(/[\\/]/).pop() === folderName)
+  const installedAddon = installed.find(
+    (a) =>
+      a.metadata.id === addon.id ||
+      (a.installed_path &&
+        a.installed_path.split(/[\\/]/).pop() === folderName),
   );
 
   if (installedAddon) {
     status = installedAddon.status;
   } else if (!localInfo) {
-    status = 'available';
+    status = "available";
   }
 
   if (addon.id) {
-    const availableUpdate = updates.find(u => u.id === addon.id);
+    const availableUpdate = updates.find((u) => u.id === addon.id);
     if (availableUpdate) {
-      status = 'update_ready';
+      status = "update_ready";
       updateMetadata = availableUpdate;
     }
   }
@@ -231,12 +290,18 @@ export function AddonDetailsModal() {
 
   let missingDeps: string[] = [];
   if (addon.dependencies && addon.dependencies.length > 0) {
-    missingDeps = addon.dependencies.filter(dep => dep && !isDependencySatisfied(dep, installedNamesAndFolders));
+    missingDeps = addon.dependencies.filter(
+      (dep) => dep && !isDependencySatisfied(dep, installedNamesAndFolders),
+    );
   }
 
   // Dependents (from graph)
   let requiredBy: string[] = [];
-  if (dependencyGraph && dependencyGraph.nodes && dependencyGraph.nodes[folderName]) {
+  if (
+    dependencyGraph &&
+    dependencyGraph.nodes &&
+    dependencyGraph.nodes[folderName]
+  ) {
     requiredBy = dependencyGraph.nodes[folderName].dependent_dirs || [];
   }
 
@@ -244,18 +309,20 @@ export function AddonDetailsModal() {
     <div className="fixed inset-0 z-[100] flex justify-end overflow-hidden">
       {/* Backdrop */}
       <div
-        className={`absolute inset-0 bg-eso-navy/80 backdrop-blur-sm transition-opacity duration-300 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute inset-0 bg-eso-navy/80 backdrop-blur-sm transition-opacity duration-300 ${isVisible ? "opacity-100" : "opacity-0"}`}
         onClick={handleClose}
       />
 
       {/* Drawer */}
       <div
-        className={`relative w-full max-w-2xl h-full bg-eso-charcoal shadow-2xl border-l border-eso-charcoal-light flex flex-col transition-transform duration-300 ease-in-out transform ${isVisible ? 'translate-x-0' : 'translate-x-full'}`}
+        className={`relative w-full max-w-2xl h-full bg-eso-charcoal shadow-2xl border-l border-eso-charcoal-light flex flex-col transition-transform duration-300 ease-in-out transform ${isVisible ? "translate-x-0" : "translate-x-full"}`}
       >
         <div className="flex justify-between items-start p-6 border-b border-eso-charcoal-light bg-eso-navy/50">
           <div className="min-w-0 pr-4">
             <div className="flex items-center gap-3 mb-2">
-              <h2 className="text-2xl font-display text-eso-light truncate">{addon.name}</h2>
+              <h2 className="text-2xl font-display text-eso-light truncate">
+                {addon.name}
+              </h2>
               {addonUrl && (
                 <button
                   onClick={() => openBrowserURL(addonUrl)}
@@ -265,28 +332,41 @@ export function AddonDetailsModal() {
                   <ExternalLink className="w-5 h-5" />
                 </button>
               )}
-              {status !== 'available' && (
+              {status !== "available" && (
                 <button
                   onClick={handleToggle}
                   title={isEnabled ? "Disable Addon" : "Enable Addon"}
-                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none mt-1 ${isEnabled ? 'bg-eso-gold' : 'bg-eso-charcoal'}`}
+                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none mt-1 ${isEnabled ? "bg-eso-gold" : "bg-eso-charcoal"}`}
                 >
-                  <span className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? 'translate-x-4' : 'translate-x-0'}`} />
+                  <span
+                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? "translate-x-4" : "translate-x-0"}`}
+                  />
                 </button>
               )}
               <StatusBadge status={status} />
             </div>
             <div className="text-sm text-eso-stone flex flex-wrap items-center gap-2">
-              <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
+              <span>
+                By{" "}
+                <span className="text-eso-light">
+                  {addon.author || "Unknown"}
+                </span>
+              </span>
               <span>•</span>
               <span className="font-mono text-xs">
                 v{addon.version}
-                {updateMetadata && <span className="text-eso-gold ml-1">→ {updateMetadata.version}</span>}
+                {updateMetadata && (
+                  <span className="text-eso-gold ml-1">
+                    → {updateMetadata.version}
+                  </span>
+                )}
               </span>
               {addon.last_updated && (
                 <>
                   <span>•</span>
-                  <span className="font-mono text-xs">{new Date(addon.last_updated).toLocaleDateString()}</span>
+                  <span className="font-mono text-xs">
+                    {new Date(addon.last_updated).toLocaleDateString()}
+                  </span>
                 </>
               )}
               {addon.category && (
@@ -315,29 +395,41 @@ export function AddonDetailsModal() {
           {/* Action Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light">
             <div className="flex flex-wrap gap-3">
-              {status === 'available' && (
+              {status === "available" && (
                 <button
-                  onClick={() => { if (addon.id) installAddon(addon.id); }}
+                  onClick={() => {
+                    if (addon.id) installAddon(addon.id);
+                  }}
                   disabled={isAddonInstalling || !addon.id}
                   className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
                 >
-                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  {isAddonInstalling ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
                   Install Addon
                 </button>
               )}
 
-              {status === 'update_ready' && updateMetadata && (
+              {status === "update_ready" && updateMetadata && (
                 <button
-                  onClick={() => { if (addon.id) installAddon(addon.id); }}
+                  onClick={() => {
+                    if (addon.id) installAddon(addon.id);
+                  }}
                   disabled={isAddonInstalling}
                   className="flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50"
                 >
-                  {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                  {isAddonInstalling ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <ArrowUpCircle className="w-4 h-4" />
+                  )}
                   Update to v{updateMetadata.version}
                 </button>
               )}
 
-              {status === 'Conflict' && installedAddon && (
+              {status === "Conflict" && installedAddon && (
                 <button
                   onClick={() => {
                     resolveSingleConflict(installedAddon);
@@ -351,35 +443,43 @@ export function AddonDetailsModal() {
                 </button>
               )}
 
-              {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && (
-                <>
-                  <button
-                    onClick={() => { if (addon.id) reinstallAddon(addon.id, false); }}
-                    disabled={isAddonInstalling}
-                    className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
-                  >
-                    {isAddonInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-                    Reinstall
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (addon.id) {
-                        removeAddon(addon.id, false);
-                        handleClose();
-                      }
-                    }}
-                    disabled={isAddonInstalling}
-                    className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-semibold rounded-lg hover:bg-red-500/20 transition-colors border border-red-500/20 disabled:opacity-50"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                    Uninstall
-                  </button>
-                </>
-              )}
+              {status !== "available" &&
+                status !== "Unmanaged" &&
+                status !== "Conflict" && (
+                  <>
+                    <button
+                      onClick={() => {
+                        if (addon.id) reinstallAddon(addon.id, false);
+                      }}
+                      disabled={isAddonInstalling}
+                      className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
+                    >
+                      {isAddonInstalling ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4" />
+                      )}
+                      Reinstall
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (addon.id) {
+                          removeAddon(addon.id, false);
+                          handleClose();
+                        }
+                      }}
+                      disabled={isAddonInstalling}
+                      className="flex items-center gap-2 px-4 py-2 bg-red-500/10 text-red-400 font-semibold rounded-lg hover:bg-red-500/20 transition-colors border border-red-500/20 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      Uninstall
+                    </button>
+                  </>
+                )}
             </div>
 
             <div className="flex flex-wrap gap-3">
-              {(isInstalledAddon || status !== 'available') && folderName && (
+              {(isInstalledAddon || status !== "available") && folderName && (
                 <button
                   onClick={() => openLocalFolder(folderName)}
                   className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors"
@@ -401,32 +501,40 @@ export function AddonDetailsModal() {
                 >
                   <ScrollText className="w-5 h-5 text-eso-gold" />
                   <span>Change Log</span>
-                  {isChangeLogExpanded
-                    ? <ChevronDown className="w-4 h-4 text-eso-stone" />
-                    : <ChevronRight className="w-4 h-4 text-eso-stone" />
-                  }
+                  {isChangeLogExpanded ? (
+                    <ChevronDown className="w-4 h-4 text-eso-stone" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-eso-stone" />
+                  )}
                 </button>
                 {parsedChangelog.length > 1 && (
                   <>
                     <select
                       className="ml-2 bg-eso-navy border border-eso-charcoal-light text-eso-light text-sm rounded px-2 py-1 focus:outline-none focus:border-eso-gold transition-colors"
                       value={selectedVersionIndex}
-                      onChange={(e) => setSelectedVersionIndex(Number(e.target.value))}
+                      onChange={(e) =>
+                        setSelectedVersionIndex(Number(e.target.value))
+                      }
                     >
                       {parsedChangelog.map((entry, idx) => {
                         let displayVersion = entry.version;
-                        if (displayVersion === 'Overview' && idx === 0) {
-                          const targetVersion = updateMetadata ? updateMetadata.version : addon.version;
-                          const targetExists = parsedChangelog.some((e, i) => i !== 0 && e.version === targetVersion);
+                        if (displayVersion === "Overview" && idx === 0) {
+                          const targetVersion = updateMetadata
+                            ? updateMetadata.version
+                            : addon.version;
+                          const targetExists = parsedChangelog.some(
+                            (e, i) => i !== 0 && e.version === targetVersion,
+                          );
                           if (!targetExists) {
                             displayVersion = targetVersion;
                           }
                         }
                         const isCurrent = addon.version === displayVersion;
-                        const isUpdate = updateMetadata?.version === displayVersion;
+                        const isUpdate =
+                          updateMetadata?.version === displayVersion;
                         let label = displayVersion;
-                        if (isCurrent) label += ' (Current)';
-                        if (isUpdate) label += ' (Update)';
+                        if (isCurrent) label += " (Current)";
+                        if (isUpdate) label += " (Update)";
                         return (
                           <option key={idx} value={idx}>
                             {label}
@@ -435,22 +543,38 @@ export function AddonDetailsModal() {
                       })}
                     </select>
                     {(() => {
-                      const selectedEntry = parsedChangelog[selectedVersionIndex];
+                      const selectedEntry =
+                        parsedChangelog[selectedVersionIndex];
                       if (!selectedEntry) return null;
 
                       let displayVersion = selectedEntry.version;
-                      if (displayVersion === 'Overview' && selectedVersionIndex === 0) {
-                        const targetVersion = updateMetadata ? updateMetadata.version : addon.version;
-                        const targetExists = parsedChangelog.some((e, i) => i !== 0 && e.version === targetVersion);
+                      if (
+                        displayVersion === "Overview" &&
+                        selectedVersionIndex === 0
+                      ) {
+                        const targetVersion = updateMetadata
+                          ? updateMetadata.version
+                          : addon.version;
+                        const targetExists = parsedChangelog.some(
+                          (e, i) => i !== 0 && e.version === targetVersion,
+                        );
                         if (!targetExists) {
                           displayVersion = targetVersion;
                         }
                       }
 
                       if (addon.version === displayVersion) {
-                        return <span className="ml-2 text-xs bg-eso-charcoal-light text-eso-stone px-2 py-0.5 rounded border border-eso-charcoal">Current Version</span>;
+                        return (
+                          <span className="ml-2 text-xs bg-eso-charcoal-light text-eso-stone px-2 py-0.5 rounded border border-eso-charcoal">
+                            Current Version
+                          </span>
+                        );
                       } else if (updateMetadata?.version === displayVersion) {
-                        return <span className="ml-2 text-xs bg-eso-gold/20 text-eso-gold px-2 py-0.5 rounded border border-eso-gold/30">Next Update</span>;
+                        return (
+                          <span className="ml-2 text-xs bg-eso-gold/20 text-eso-gold px-2 py-0.5 rounded border border-eso-gold/30">
+                            Next Update
+                          </span>
+                        );
                       }
                       return null;
                     })()}
@@ -492,22 +616,72 @@ export function AddonDetailsModal() {
                             {...props}
                           />
                         ),
-                        ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-1" {...props} />,
-                        ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-1" {...props} />,
-                        h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-eso-light mt-4 mb-2" {...props} />,
-                        h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-eso-light mt-4 mb-2" {...props} />,
-                        h3: ({ node, ...props }) => <h3 className="text-md font-bold text-eso-light mt-3 mb-1" {...props} />,
-                        p: ({ node, ...props }) => <p className="whitespace-pre-wrap" {...props} />,
-                        blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-eso-charcoal-light pl-4 italic opacity-80" {...props} />,
-                        code: ({ node, ...props }) => <code className="bg-eso-charcoal px-1 py-0.5 rounded text-eso-gold/90 font-mono text-xs" {...props} />,
-                        pre: ({ node, ...props }) => <pre className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs" {...props} />,
-                        img: ({ node, ...props }) => <img className="max-w-full h-auto rounded" {...props} />
+                        ul: ({ node, ...props }) => (
+                          <ul className="list-disc pl-5 space-y-1" {...props} />
+                        ),
+                        ol: ({ node, ...props }) => (
+                          <ol
+                            className="list-decimal pl-5 space-y-1"
+                            {...props}
+                          />
+                        ),
+                        h1: ({ node, ...props }) => (
+                          <h1
+                            className="text-xl font-bold text-eso-light mt-4 mb-2"
+                            {...props}
+                          />
+                        ),
+                        h2: ({ node, ...props }) => (
+                          <h2
+                            className="text-lg font-bold text-eso-light mt-4 mb-2"
+                            {...props}
+                          />
+                        ),
+                        h3: ({ node, ...props }) => (
+                          <h3
+                            className="text-md font-bold text-eso-light mt-3 mb-1"
+                            {...props}
+                          />
+                        ),
+                        p: ({ node, ...props }) => (
+                          <p className="whitespace-pre-wrap" {...props} />
+                        ),
+                        blockquote: ({ node, ...props }) => (
+                          <blockquote
+                            className="border-l-4 border-eso-charcoal-light pl-4 italic opacity-80"
+                            {...props}
+                          />
+                        ),
+                        code: ({ node, ...props }) => (
+                          <code
+                            className="bg-eso-charcoal px-1 py-0.5 rounded text-eso-gold/90 font-mono text-xs"
+                            {...props}
+                          />
+                        ),
+                        pre: ({ node, ...props }) => (
+                          <pre
+                            className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs"
+                            {...props}
+                          />
+                        ),
+                        img: ({ node, ...props }) => (
+                          <img
+                            className="max-w-full h-auto rounded"
+                            {...props}
+                          />
+                        ),
                       }}
                     >
-                      {bbCodeToMarkdown(parsedChangelog[selectedVersionIndex]?.content || changeLog || '')}
+                      {bbCodeToMarkdown(
+                        parsedChangelog[selectedVersionIndex]?.content ||
+                          changeLog ||
+                          "",
+                      )}
                     </ReactMarkdown>
                   ) : (
-                    <p className="text-eso-stone/60 italic">No changelog available for this addon.</p>
+                    <p className="text-eso-stone/60 italic">
+                      No changelog available for this addon.
+                    </p>
                   )}
                 </div>
               )}
@@ -523,10 +697,11 @@ export function AddonDetailsModal() {
               >
                 <FileText className="w-5 h-5 text-eso-gold" />
                 <span>Description</span>
-                {isDescriptionExpanded
-                  ? <ChevronDown className="w-4 h-4 text-eso-stone" />
-                  : <ChevronRight className="w-4 h-4 text-eso-stone" />
-                }
+                {isDescriptionExpanded ? (
+                  <ChevronDown className="w-4 h-4 text-eso-stone" />
+                ) : (
+                  <ChevronRight className="w-4 h-4 text-eso-stone" />
+                )}
               </button>
             </div>
             {isDescriptionExpanded && (
@@ -544,19 +719,58 @@ export function AddonDetailsModal() {
                         {...props}
                       />
                     ),
-                    ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-1" {...props} />,
-                    ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-1" {...props} />,
-                    h1: ({ node, ...props }) => <h1 className="text-xl font-bold text-eso-light mt-4 mb-2" {...props} />,
-                    h2: ({ node, ...props }) => <h2 className="text-lg font-bold text-eso-light mt-4 mb-2" {...props} />,
-                    h3: ({ node, ...props }) => <h3 className="text-md font-bold text-eso-light mt-3 mb-1" {...props} />,
-                    p: ({ node, ...props }) => <p className="whitespace-pre-wrap" {...props} />,
-                    blockquote: ({ node, ...props }) => <blockquote className="border-l-4 border-eso-charcoal-light pl-4 italic opacity-80" {...props} />,
-                    code: ({ node, ...props }) => <code className="bg-eso-charcoal px-1 py-0.5 rounded text-eso-gold/90 font-mono text-xs" {...props} />,
-                    pre: ({ node, ...props }) => <pre className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs" {...props} />,
-                    img: ({ node, ...props }) => <img className="max-w-full h-auto rounded" {...props} />
+                    ul: ({ node, ...props }) => (
+                      <ul className="list-disc pl-5 space-y-1" {...props} />
+                    ),
+                    ol: ({ node, ...props }) => (
+                      <ol className="list-decimal pl-5 space-y-1" {...props} />
+                    ),
+                    h1: ({ node, ...props }) => (
+                      <h1
+                        className="text-xl font-bold text-eso-light mt-4 mb-2"
+                        {...props}
+                      />
+                    ),
+                    h2: ({ node, ...props }) => (
+                      <h2
+                        className="text-lg font-bold text-eso-light mt-4 mb-2"
+                        {...props}
+                      />
+                    ),
+                    h3: ({ node, ...props }) => (
+                      <h3
+                        className="text-md font-bold text-eso-light mt-3 mb-1"
+                        {...props}
+                      />
+                    ),
+                    p: ({ node, ...props }) => (
+                      <p className="whitespace-pre-wrap" {...props} />
+                    ),
+                    blockquote: ({ node, ...props }) => (
+                      <blockquote
+                        className="border-l-4 border-eso-charcoal-light pl-4 italic opacity-80"
+                        {...props}
+                      />
+                    ),
+                    code: ({ node, ...props }) => (
+                      <code
+                        className="bg-eso-charcoal px-1 py-0.5 rounded text-eso-gold/90 font-mono text-xs"
+                        {...props}
+                      />
+                    ),
+                    pre: ({ node, ...props }) => (
+                      <pre
+                        className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs"
+                        {...props}
+                      />
+                    ),
+                    img: ({ node, ...props }) => (
+                      <img className="max-w-full h-auto rounded" {...props} />
+                    ),
                   }}
                 >
-                  {bbCodeToMarkdown(fetchedDescription || addon.description) || 'No description provided.'}
+                  {bbCodeToMarkdown(fetchedDescription || addon.description) ||
+                    "No description provided."}
                 </ReactMarkdown>
               </div>
             )}
@@ -568,28 +782,40 @@ export function AddonDetailsModal() {
               {addon.dependencies && addon.dependencies.length > 0 && (
                 <div>
                   <button
-                    onClick={() => setIsDependenciesExpanded(!isDependenciesExpanded)}
+                    onClick={() =>
+                      setIsDependenciesExpanded(!isDependenciesExpanded)
+                    }
                     className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors mb-3"
                   >
                     <Boxes className="w-5 h-5 text-eso-gold" />
                     <span>Dependencies</span>
-                    {isDependenciesExpanded
-                      ? <ChevronDown className="w-4 h-4 text-eso-stone" />
-                      : <ChevronRight className="w-4 h-4 text-eso-stone" />
-                    }
+                    {isDependenciesExpanded ? (
+                      <ChevronDown className="w-4 h-4 text-eso-stone" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-eso-stone" />
+                    )}
                   </button>
                   {isDependenciesExpanded && (
                     <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light overflow-hidden">
                       <ul className="divide-y divide-eso-charcoal-light">
-                        {addon.dependencies.map(dep => {
+                        {addon.dependencies.map((dep) => {
                           const isMissing = missingDeps.includes(dep);
                           return (
-                            <li key={dep} className="p-3 flex items-center justify-between gap-2">
+                            <li
+                              key={dep}
+                              className="p-3 flex items-center justify-between gap-2"
+                            >
                               <div className="min-w-0">
-                                <span className={`block truncate ${isMissing ? 'text-red-400' : 'text-eso-light'}`}>
+                                <span
+                                  className={`block truncate ${isMissing ? "text-red-400" : "text-eso-light"}`}
+                                >
                                   {dep}
                                 </span>
-                                {isMissing && <span className="text-xs text-red-500">Missing</span>}
+                                {isMissing && (
+                                  <span className="text-xs text-red-500">
+                                    Missing
+                                  </span>
+                                )}
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
                                 <button
@@ -602,7 +828,9 @@ export function AddonDetailsModal() {
                                 >
                                   <Search className="w-4 h-4" />
                                 </button>
-                                {isMissing && <DependencyResolver depName={dep} />}
+                                {isMissing && (
+                                  <DependencyResolver depName={dep} />
+                                )}
                               </div>
                             </li>
                           );
@@ -616,19 +844,22 @@ export function AddonDetailsModal() {
               {requiredBy.length > 0 && (
                 <div>
                   <button
-                    onClick={() => setIsRequiredByExpanded(!isRequiredByExpanded)}
+                    onClick={() =>
+                      setIsRequiredByExpanded(!isRequiredByExpanded)
+                    }
                     className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors mb-3"
                   >
                     <span>Required By</span>
-                    {isRequiredByExpanded
-                      ? <ChevronDown className="w-4 h-4 text-eso-stone" />
-                      : <ChevronRight className="w-4 h-4 text-eso-stone" />
-                    }
+                    {isRequiredByExpanded ? (
+                      <ChevronDown className="w-4 h-4 text-eso-stone" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-eso-stone" />
+                    )}
                   </button>
                   {isRequiredByExpanded && (
                     <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light overflow-hidden">
                       <ul className="divide-y divide-eso-charcoal-light">
-                        {requiredBy.map(req => (
+                        {requiredBy.map((req) => (
                           <li key={req} className="p-3 text-eso-light truncate">
                             {req}
                           </li>
@@ -646,45 +877,59 @@ export function AddonDetailsModal() {
             <section>
               <div className="flex items-center gap-2 mb-3">
                 <button
-                  onClick={() => setIsLocalDetailsExpanded(!isLocalDetailsExpanded)}
+                  onClick={() =>
+                    setIsLocalDetailsExpanded(!isLocalDetailsExpanded)
+                  }
                   className="flex items-center gap-2 text-lg font-semibold text-eso-light hover:text-eso-gold transition-colors"
                 >
                   <HardDrive className="w-5 h-5 text-eso-gold" />
                   <span>Local Details</span>
-                  {isLocalDetailsExpanded
-                    ? <ChevronDown className="w-4 h-4 text-eso-stone" />
-                    : <ChevronRight className="w-4 h-4 text-eso-stone" />
-                  }
+                  {isLocalDetailsExpanded ? (
+                    <ChevronDown className="w-4 h-4 text-eso-stone" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-eso-stone" />
+                  )}
                 </button>
               </div>
               {isLocalDetailsExpanded && (
                 <div className="bg-eso-navy/30 p-4 rounded-xl border border-eso-charcoal-light space-y-3 text-sm">
                   <div className="grid grid-cols-3 gap-2">
                     <span className="text-eso-stone">Installation Path:</span>
-                    <span className="col-span-2 text-eso-light font-mono truncate" title={localInfo.installed_path}>
+                    <span
+                      className="col-span-2 text-eso-light font-mono truncate"
+                      title={localInfo.installed_path}
+                    >
                       {localInfo.installed_path}
                     </span>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <span className="text-eso-stone">Management Status:</span>
                     <span className="col-span-2 text-eso-light">
-                      {localInfo.status !== 'Unmanaged' ? 'Managed by Mundus' : 'Unmanaged (External)'}
+                      {localInfo.status !== "Unmanaged"
+                        ? "Managed by Mundus"
+                        : "Unmanaged (External)"}
                     </span>
                   </div>
 
                   {/* Performance Metrics */}
                   {(localInfo as any).load_metrics && (
                     <div className="mt-4 pt-3 border-t border-eso-charcoal-light">
-                      <h4 className="text-sm font-semibold text-eso-gold mb-2">Performance Impact Metrics</h4>
+                      <h4 className="text-sm font-semibold text-eso-gold mb-2">
+                        Performance Impact Metrics
+                      </h4>
                       <div className="grid grid-cols-3 gap-2">
                         <span className="text-eso-stone">Impact Level:</span>
                         <span className="col-span-2 font-bold text-eso-light">
-                          {(localInfo as any).load_metrics.impact_level} (Score: {(localInfo as any).load_metrics.impact_score})
+                          {(localInfo as any).load_metrics.impact_level} (Score:{" "}
+                          {(localInfo as any).load_metrics.impact_score})
                         </span>
 
                         <span className="text-eso-stone">SavedVars Size:</span>
                         <span className="col-span-2 text-eso-light">
-                          {((localInfo as any).load_metrics.sv_size_bytes / 1024).toFixed(1)} KB
+                          {(
+                            (localInfo as any).load_metrics.sv_size_bytes / 1024
+                          ).toFixed(1)}{" "}
+                          KB
                         </span>
 
                         <span className="text-eso-stone">Lua File Count:</span>
@@ -692,9 +937,13 @@ export function AddonDetailsModal() {
                           {(localInfo as any).load_metrics.lua_file_count}
                         </span>
 
-                        <span className="text-eso-stone">Measured Load Time:</span>
+                        <span className="text-eso-stone">
+                          Measured Load Time:
+                        </span>
                         <span className="col-span-2 text-eso-light">
-                          {(localInfo as any).load_metrics.measured_load_ms ? `${(localInfo as any).load_metrics.measured_load_ms} ms` : 'N/A (Profiler not installed)'}
+                          {(localInfo as any).load_metrics.measured_load_ms
+                            ? `${(localInfo as any).load_metrics.measured_load_ms} ms`
+                            : "N/A (Profiler not installed)"}
                         </span>
                       </div>
                     </div>

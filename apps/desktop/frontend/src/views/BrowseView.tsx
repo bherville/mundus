@@ -1,19 +1,26 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { useAddonStore } from '../stores/addonStore';
-import { Compass, Loader2, Search, Download, ChevronDown, Grid } from 'lucide-react';
-import { ErrorBox } from '../components/UIComponents';
-import { AddonUrlInput } from '../components/AddonUrlInput';
-import { AddonCard } from '../components/AddonCard';
-import { AutocompleteSearch } from '../components/AutocompleteSearch';
-import { domain } from '../../wailsjs/go/models';
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { useAddonStore } from "../stores/addonStore";
+import {
+  Compass,
+  Loader2,
+  Search,
+  Download,
+  ChevronDown,
+  Grid,
+} from "lucide-react";
+import { ErrorBox } from "../components/UIComponents";
+import { AddonUrlInput } from "../components/AddonUrlInput";
+import { AddonCard } from "../components/AddonCard";
+import { AutocompleteSearch } from "../components/AutocompleteSearch";
+import { domain } from "../../wailsjs/go/models";
 
 export function BrowseView() {
   const [localError, setLocalError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isResolvingDeps, setIsResolvingDeps] = useState(false);
   const [resolvingAddonId, setResolvingAddonId] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string>('');
-  const [sortBy, setSortBy] = useState<string>('updated-desc');
+  const [selectedCategory, setSelectedCategory] = useState<string>("");
+  const [sortBy, setSortBy] = useState<string>("updated-desc");
   const [showDirectInstall, setShowDirectInstall] = useState(false);
 
   const {
@@ -33,7 +40,7 @@ export function BrowseView() {
     providers,
     selectedProvider,
     setSelectedProvider,
-    fetchProviders
+    fetchProviders,
   } = useAddonStore();
 
   useEffect(() => {
@@ -43,14 +50,14 @@ export function BrowseView() {
   useEffect(() => {
     if (selectedProvider) {
       fetchCategories();
-      browseCatalog('');
+      browseCatalog("");
     }
   }, [selectedProvider, fetchCategories, browseCatalog]);
 
   // Handle category selection
   const handleCategoryClick = async (categoryName: string) => {
     setSelectedCategory(categoryName);
-    setSearchQuery(''); // Clear search query when picking category to focus on browsing
+    setSearchQuery(""); // Clear search query when picking category to focus on browsing
     setLocalError(null);
     try {
       await browseCatalog(categoryName);
@@ -70,7 +77,10 @@ export function BrowseView() {
     }
   };
 
-  const handleInstallFlow = async (urlOrId: string, searchAddon?: domain.AddonMetadata) => {
+  const handleInstallFlow = async (
+    urlOrId: string,
+    searchAddon?: domain.AddonMetadata,
+  ) => {
     setLocalError(null);
     if (searchAddon) {
       setResolvingAddonId(urlOrId);
@@ -96,7 +106,7 @@ export function BrowseView() {
 
     // Additionally filter by category client-side if selected
     if (selectedCategory) {
-      list = list.filter(addon => addon.category === selectedCategory);
+      list = list.filter((addon) => addon.category === selectedCategory);
     }
     return list;
   }, [catalog, browsedAddons, searchQuery, selectedCategory]);
@@ -104,14 +114,14 @@ export function BrowseView() {
   // Sort displayed addons
   const sortedAddons = useMemo(() => {
     const list = [...displayAddons];
-    if (sortBy === 'name-asc') {
-      list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    } else if (sortBy === 'name-desc') {
-      list.sort((a, b) => (b.name || '').localeCompare(a.name || ''));
-    } else if (sortBy === 'updated-desc') {
+    if (sortBy === "name-asc") {
+      list.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    } else if (sortBy === "name-desc") {
+      list.sort((a, b) => (b.name || "").localeCompare(a.name || ""));
+    } else if (sortBy === "updated-desc") {
       list.sort((a, b) => (b.last_updated || 0) - (a.last_updated || 0));
-    } else if (sortBy === 'author-asc') {
-      list.sort((a, b) => (a.author || '').localeCompare(b.author || ''));
+    } else if (sortBy === "author-asc") {
+      list.sort((a, b) => (a.author || "").localeCompare(b.author || ""));
     }
     return list;
   }, [displayAddons, sortBy]);
@@ -128,11 +138,14 @@ export function BrowseView() {
   useEffect(() => {
     if (observerRef.current) observerRef.current.disconnect();
 
-    observerRef.current = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting) {
-        setVisibleCount((prev) => prev + 30);
-      }
-    }, { threshold: 0.1 });
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleCount((prev) => prev + 30);
+        }
+      },
+      { threshold: 0.1 },
+    );
 
     if (sentinelRef.current) {
       observerRef.current.observe(sentinelRef.current);
@@ -155,7 +168,8 @@ export function BrowseView() {
           Browse Addons
         </h1>
         <p className="text-eso-stone">
-          Explore categories or search the global ESOUI catalog to discover and install addons.
+          Explore categories or search the global ESOUI catalog to discover and
+          install addons.
         </p>
       </div>
 
@@ -187,7 +201,11 @@ export function BrowseView() {
             disabled={isLoading || !searchQuery.trim()}
             className="px-6 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shrink-0"
           >
-            {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Search className="w-5 h-5" />}
+            {isLoading ? (
+              <Loader2 className="w-5 h-5 animate-spin" />
+            ) : (
+              <Search className="w-5 h-5" />
+            )}
             <span>Search</span>
           </button>
         </form>
@@ -199,11 +217,11 @@ export function BrowseView() {
           </label>
           <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1 custom-scrollbar">
             <button
-              onClick={() => handleCategoryClick('')}
+              onClick={() => handleCategoryClick("")}
               className={`px-4 py-2 rounded-full text-xs font-medium transition-all ${
                 !selectedCategory
-                  ? 'bg-eso-gold text-eso-navy shadow-lg font-bold'
-                  : 'bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-stone hover:text-eso-light border border-transparent'
+                  ? "bg-eso-gold text-eso-navy shadow-lg font-bold"
+                  : "bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-stone hover:text-eso-light border border-transparent"
               }`}
             >
               All Categories
@@ -214,8 +232,8 @@ export function BrowseView() {
                 onClick={() => handleCategoryClick(cat.name)}
                 className={`px-4 py-2 rounded-full text-xs font-medium transition-all ${
                   selectedCategory === cat.name
-                    ? 'bg-eso-gold text-eso-navy shadow-lg font-bold'
-                    : 'bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-stone hover:text-eso-light border border-transparent'
+                    ? "bg-eso-gold text-eso-navy shadow-lg font-bold"
+                    : "bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-stone hover:text-eso-light border border-transparent"
                 }`}
               >
                 {cat.name}
@@ -233,16 +251,25 @@ export function BrowseView() {
               {searchQuery ? (
                 <>Search results for "{searchQuery}"</>
               ) : selectedCategory ? (
-                <>Browsing category: <span className="text-eso-gold">{selectedCategory}</span></>
+                <>
+                  Browsing category:{" "}
+                  <span className="text-eso-gold">{selectedCategory}</span>
+                </>
               ) : (
-                <>Browsing <span className="text-eso-gold">All Categories</span></>
+                <>
+                  Browsing <span className="text-eso-gold">All Categories</span>
+                </>
               )}
-              <span className="text-eso-stone ml-2">({sortedAddons.length} found)</span>
+              <span className="text-eso-stone ml-2">
+                ({sortedAddons.length} found)
+              </span>
             </h3>
           </div>
 
           <div className="flex items-center gap-2">
-            <label className="text-xs text-eso-stone whitespace-nowrap">Sort by</label>
+            <label className="text-xs text-eso-stone whitespace-nowrap">
+              Sort by
+            </label>
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
@@ -262,7 +289,9 @@ export function BrowseView() {
         {isLoading && visibleAddons.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 space-y-4">
             <Loader2 className="w-10 h-10 animate-spin text-eso-gold" />
-            <p className="text-eso-stone text-sm">Fetching catalog from ESOUI...</p>
+            <p className="text-eso-stone text-sm">
+              Fetching catalog from ESOUI...
+            </p>
           </div>
         ) : sortedAddons.length === 0 ? (
           // Empty State
@@ -279,15 +308,21 @@ export function BrowseView() {
           <div className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {visibleAddons.map((addon) => {
-                const isInstalled = installed.some((a) => a.metadata.id === addon.id);
+                const isInstalled = installed.some(
+                  (a) => a.metadata.id === addon.id,
+                );
                 const isResolving = resolvingAddonId === addon.id;
                 return (
                   <AddonCard
                     key={addon.id}
                     addon={addon}
-                    status={isInstalled ? 'installed' : 'available'}
+                    status={isInstalled ? "installed" : "available"}
                     isInstalling={isInstalling[addon.id] || isResolving}
-                    onInstall={isInstalled ? undefined : () => handleInstallFlow(addon.id, addon)}
+                    onInstall={
+                      isInstalled
+                        ? undefined
+                        : () => handleInstallFlow(addon.id, addon)
+                    }
                     onClick={() => setActiveAddonDetails(addon)}
                   />
                 );
@@ -295,7 +330,10 @@ export function BrowseView() {
             </div>
 
             {/* Sentinel for Infinite Scroll */}
-            <div ref={sentinelRef} className="h-10 flex items-center justify-center">
+            <div
+              ref={sentinelRef}
+              className="h-10 flex items-center justify-center"
+            >
               {visibleCount < sortedAddons.length && (
                 <div className="flex items-center gap-2 text-xs text-eso-stone">
                   <Loader2 className="w-4 h-4 animate-spin text-eso-gold" />
@@ -317,19 +355,32 @@ export function BrowseView() {
             <Download className="w-4 h-4 text-eso-gold" />
             Direct Install via URL or ID
           </span>
-          <ChevronDown className={`w-4 h-4 transition-transform ${showDirectInstall ? 'rotate-180' : ''}`} />
+          <ChevronDown
+            className={`w-4 h-4 transition-transform ${showDirectInstall ? "rotate-180" : ""}`}
+          />
         </button>
         {showDirectInstall && (
           <div className="p-6 pt-2 border-t border-eso-charcoal space-y-4 bg-eso-navy/20">
             <p className="text-xs text-eso-stone">
-              Find an addon on <strong>ESOUI.com</strong>, copy its URL or ID, and paste it here to download directly.
+              Find an addon on <strong>ESOUI.com</strong>, copy its URL or ID,
+              and paste it here to download directly.
             </p>
             <AddonUrlInput
               onSubmit={(url) => handleInstallFlow(url)}
               isProcessing={isProcessing || isResolvingDeps}
               placeholder="e.g. https://www.esoui.com/downloads/info477... or 477"
-              buttonText={isProcessing || isResolvingDeps ? 'Processing...' : 'Download & Install'}
-              buttonIcon={isProcessing || isResolvingDeps ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+              buttonText={
+                isProcessing || isResolvingDeps
+                  ? "Processing..."
+                  : "Download & Install"
+              }
+              buttonIcon={
+                isProcessing || isResolvingDeps ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <Download className="w-5 h-5" />
+                )
+              }
             />
             {localError && <ErrorBox error={localError} />}
           </div>

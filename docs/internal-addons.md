@@ -9,13 +9,16 @@ The Mundus repository supports internally managed ESO addons that are built, ver
 Follow these steps to add a new internal addon to the workspace:
 
 ### 1. Create the Directory Structure
+
 Create a new directory in the `apps/` directory (e.g., `apps/mundus-my-addon`).
 Inside it, place the addon's source files. An ESO addon typically requires at minimum:
+
 - An ESO manifest file (e.g., `!MundusMyAddon.txt` or `MundusMyAddon.txt`).
 - The Lua source file(s) referenced by the manifest.
 - A `CHANGELOG.md` file.
 
 ### 2. Add `package.json`
+
 To integrate the addon with the pnpm workspace, Changeset-based versioning, and the embed/release pipelines, create a `package.json` file in the addon's directory:
 
 ```json
@@ -31,7 +34,9 @@ To integrate the addon with the pnpm workspace, Changeset-based versioning, and 
 > The `"mundusAddon": true` flag is the key declaration. The build, packaging, and sync scripts use it to identify internal addons dynamically.
 
 ### 3. Create the ESO Manifest
+
 Create the manifest `.txt` file (e.g., `!MundusMyAddon.txt`). Ensure it contains the standard ESO tags:
+
 ```ini
 ## Title: Mundus My Addon
 ## Author: Bherville
@@ -40,6 +45,7 @@ Create the manifest `.txt` file (e.g., `!MundusMyAddon.txt`). Ensure it contains
 ```
 
 ### 4. Create `CHANGELOG.md`
+
 Add a `CHANGELOG.md` file in the root of the addon directory. This file will be parsed by the backend to display the addon's changelog in the Mundus UI.
 
 ---
@@ -50,7 +56,6 @@ The workspace uses a set of automated scripts to manage addons without manual in
 
 1. **Embedding (`tools/copy-addons-to-embed.js`):**
    When `go generate` is run on the backend (`libs/core/provider/mundus`), this script runs first. It clears and rebuilds `libs/core/provider/mundus/embed_addons/`, copying the addon directories (while stripping `package.json` to prevent Nx project graph pollution).
-   
 2. **Version Synchronization (`tools/sync-addon-versions.js`):**
    Triggered by Changesets during a version bump. It syncs the `version` field from each addon's `package.json` into its `.txt` manifest file's `## Version:` directive, then triggers `go generate`.
 
