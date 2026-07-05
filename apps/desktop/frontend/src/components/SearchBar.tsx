@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Search } from 'lucide-react';
+import React, { useState, useEffect } from "react";
+import { Search } from "lucide-react";
 
 interface SearchBarProps {
   onSearch: (query: string) => void;
@@ -7,8 +7,12 @@ interface SearchBarProps {
   debounceMs?: number;
 }
 
-export function SearchBar({ onSearch, placeholder = 'Search addons...', debounceMs = 300 }: SearchBarProps) {
-  const [value, setValue] = useState('');
+export function SearchBar({
+  onSearch,
+  placeholder = "Search addons...",
+  debounceMs = 300,
+}: SearchBarProps) {
+  const [value, setValue] = useState("");
 
   useEffect(() => {
     const timer = setTimeout(() => {

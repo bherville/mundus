@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { X, Search, Loader2 } from 'lucide-react';
-import { useSettingsStore } from '../stores/settingsStore';
-import { toast } from 'react-hot-toast';
+import React, { useState, useEffect } from "react";
+import { X, Search, Loader2 } from "lucide-react";
+import { useSettingsStore } from "../stores/settingsStore";
+import { toast } from "react-hot-toast";
 
 interface AutoDetectModalProps {
   isOpen: boolean;
@@ -9,7 +9,11 @@ interface AutoDetectModalProps {
   onSuccess: (detected: Record<string, string>) => void;
 }
 
-export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClose, onSuccess }) => {
+export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+}) => {
   const { getAvailableDrives, autoDetectContexts } = useSettingsStore();
   const [drives, setDrives] = useState<string[]>([]);
   const [selectedDrives, setSelectedDrives] = useState<Set<string>>(new Set());
@@ -19,14 +23,17 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClos
   useEffect(() => {
     if (isOpen) {
       setIsLoadingDrives(true);
-      getAvailableDrives().then(fetchedDrives => {
-        setDrives(fetchedDrives);
-        setSelectedDrives(new Set(fetchedDrives));
-      }).catch(err => {
-        toast.error('Failed to get available drives: ' + err.message);
-      }).finally(() => {
-        setIsLoadingDrives(false);
-      });
+      getAvailableDrives()
+        .then((fetchedDrives) => {
+          setDrives(fetchedDrives);
+          setSelectedDrives(new Set(fetchedDrives));
+        })
+        .catch((err) => {
+          toast.error("Failed to get available drives: " + err.message);
+        })
+        .finally(() => {
+          setIsLoadingDrives(false);
+        });
     }
   }, [isOpen, getAvailableDrives]);
 
@@ -44,19 +51,19 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClos
 
   const handleScan = async () => {
     if (selectedDrives.size === 0) {
-      toast.error('Please select at least one drive to scan.');
+      toast.error("Please select at least one drive to scan.");
       return;
     }
-    
+
     setIsScanning(true);
     try {
       // Artificial delay for UX
-      await new Promise(resolve => setTimeout(resolve, 800));
-      
+      await new Promise((resolve) => setTimeout(resolve, 800));
+
       const detected = await autoDetectContexts(Array.from(selectedDrives));
       onSuccess(detected);
     } catch (e: any) {
-      toast.error('Detection failed: ' + (e.message || String(e)));
+      toast.error("Detection failed: " + (e.message || String(e)));
     } finally {
       setIsScanning(false);
     }
@@ -65,14 +72,13 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClos
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
       <div className="bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl w-full max-w-lg flex flex-col overflow-hidden">
-        
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-eso-charcoal">
           <h2 className="text-2xl font-display text-eso-light flex items-center gap-2">
             <Search className="w-6 h-6 text-eso-gold" />
             Auto-Detect Installations
           </h2>
-          <button 
+          <button
             onClick={onClose}
             disabled={isScanning}
             className="p-2 hover:bg-eso-charcoal rounded-lg text-eso-stone hover:text-eso-light transition-colors disabled:opacity-50"
@@ -84,7 +90,8 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClos
         {/* Content */}
         <div className="p-6">
           <p className="text-eso-stone mb-4">
-            Select the drives you want to scan for standard Elder Scrolls Online addon folders.
+            Select the drives you want to scan for standard Elder Scrolls Online
+            addon folders.
           </p>
 
           {isLoadingDrives ? (
@@ -93,13 +100,13 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClos
             </div>
           ) : drives.length > 0 ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {drives.map(drive => (
-                <label 
+              {drives.map((drive) => (
+                <label
                   key={drive}
                   className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-all ${
-                    selectedDrives.has(drive) 
-                      ? 'bg-eso-charcoal border-eso-gold shadow-[0_0_10px_rgba(201,164,103,0.1)]' 
-                      : 'bg-eso-charcoal/50 border-eso-charcoal-light hover:border-eso-stone'
+                    selectedDrives.has(drive)
+                      ? "bg-eso-charcoal border-eso-gold shadow-[0_0_10px_rgba(201,164,103,0.1)]"
+                      : "bg-eso-charcoal/50 border-eso-charcoal-light hover:border-eso-stone"
                   }`}
                 >
                   <input
@@ -129,10 +136,12 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClos
           >
             Cancel
           </button>
-          
+
           <button
             onClick={handleScan}
-            disabled={isScanning || selectedDrives.size === 0 || isLoadingDrives}
+            disabled={
+              isScanning || selectedDrives.size === 0 || isLoadingDrives
+            }
             className="flex items-center gap-2 px-6 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors disabled:opacity-50 shadow-md"
           >
             {isScanning ? (
@@ -141,11 +150,10 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({ isOpen, onClos
                 Scanning...
               </>
             ) : (
-              'Scan Selected Drives'
+              "Scan Selected Drives"
             )}
           </button>
         </div>
-
       </div>
     </div>
   );

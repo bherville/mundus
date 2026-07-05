@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState } from "react";
 
 interface AddonUrlInputProps {
   onSubmit: (input: string) => void;
@@ -15,15 +15,15 @@ export function AddonUrlInput({
   buttonText = "Submit",
   disabled = false,
   isProcessing = false,
-  buttonIcon
+  buttonIcon,
 }: AddonUrlInputProps) {
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!url.trim() || disabled || isProcessing) return;
     onSubmit(url.trim());
-    setUrl(''); // Clear after submit
+    setUrl(""); // Clear after submit
   };
 
   return (

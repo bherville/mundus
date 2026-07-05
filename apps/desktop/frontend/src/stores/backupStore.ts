@@ -1,8 +1,14 @@
-import { create } from 'zustand';
-import { backup } from '../../wailsjs/go/models';
-import { GetBackups, QueueCreateBackup, QueueRestoreBackup, QueueDeleteBackup, OpenBackupFolder } from '../../wailsjs/go/main/App';
-import { EventsOn } from '../../wailsjs/runtime/runtime';
-import { toast } from 'react-hot-toast';
+import { create } from "zustand";
+import { backup } from "../../wailsjs/go/models";
+import {
+  GetBackups,
+  QueueCreateBackup,
+  QueueRestoreBackup,
+  QueueDeleteBackup,
+  OpenBackupFolder,
+} from "../../wailsjs/go/main/App";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
+import { toast } from "react-hot-toast";
 
 interface BackupState {
   backups: backup.BackupMeta[];
@@ -37,11 +43,11 @@ export const useBackupStore = create<BackupState>((set, get) => ({
   createBackup: async (name?: string) => {
     set({ isOperating: true, error: null });
     try {
-      await QueueCreateBackup(name || '');
-      toast.success('Backup task queued successfully!');
+      await QueueCreateBackup(name || "");
+      toast.success("Backup task queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
-      toast.error('Failed to queue backup: ' + (err.message || String(err)));
+      toast.error("Failed to queue backup: " + (err.message || String(err)));
     }
   },
 
@@ -49,10 +55,10 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueRestoreBackup(filename);
-      toast.success('Restore backup task queued successfully!');
+      toast.success("Restore backup task queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
-      toast.error('Failed to queue restore: ' + (err.message || String(err)));
+      toast.error("Failed to queue restore: " + (err.message || String(err)));
     }
   },
 
@@ -60,10 +66,12 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueDeleteBackup(filename);
-      toast.success('Delete backup task queued successfully!');
+      toast.success("Delete backup task queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
-      toast.error('Failed to queue delete backup: ' + (err.message || String(err)));
+      toast.error(
+        "Failed to queue delete backup: " + (err.message || String(err)),
+      );
     }
   },
 
@@ -72,14 +80,16 @@ export const useBackupStore = create<BackupState>((set, get) => ({
       await OpenBackupFolder();
     } catch (err: any) {
       set({ error: err.message || String(err) });
-      toast.error('Failed to open backup folder: ' + (err.message || String(err)));
+      toast.error(
+        "Failed to open backup folder: " + (err.message || String(err)),
+      );
     }
   },
 
   initBackupListener: () => {
-    EventsOn('queue-task-finished', () => {
+    EventsOn("queue-task-finished", () => {
       set({ isOperating: false });
       get().fetchBackups();
     });
-  }
+  },
 }));

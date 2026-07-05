@@ -1,6 +1,11 @@
-import React from 'react';
-import { X, AlertTriangle, HelpCircle } from 'lucide-react';
-import { Dialog, DialogPanel, DialogTitle, DialogBackdrop } from '@headlessui/react';
+import React from "react";
+import { X, AlertTriangle, HelpCircle } from "lucide-react";
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  DialogBackdrop,
+} from "@headlessui/react";
 
 export interface ConfirmModalProps {
   isOpen: boolean;
@@ -14,16 +19,16 @@ export interface ConfirmModalProps {
   children?: React.ReactNode;
 }
 
-export function ConfirmModal({ 
-  isOpen, 
-  title, 
-  message, 
-  confirmText = "Confirm", 
-  cancelText = "Cancel", 
+export function ConfirmModal({
+  isOpen,
+  title,
+  message,
+  confirmText = "Confirm",
+  cancelText = "Cancel",
   isDestructive = false,
-  onConfirm, 
+  onConfirm,
   onCancel,
-  children
+  children,
 }: ConfirmModalProps) {
   return (
     <Dialog open={isOpen} onClose={onCancel} className="relative z-50">
@@ -44,9 +49,11 @@ export function ConfirmModal({
               ) : (
                 <HelpCircle className="w-6 h-6 text-eso-gold" />
               )}
-              <DialogTitle className="text-xl font-display text-eso-light">{title}</DialogTitle>
+              <DialogTitle className="text-xl font-display text-eso-light">
+                {title}
+              </DialogTitle>
             </div>
-            <button 
+            <button
               onClick={onCancel}
               className="text-eso-stone hover:text-eso-light transition-colors outline-none focus:ring-2 focus:ring-eso-gold rounded"
             >
@@ -69,9 +76,9 @@ export function ConfirmModal({
             <button
               onClick={onConfirm}
               className={`px-4 py-2 font-semibold rounded-lg transition-colors outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-eso-navy ${
-                isDestructive 
-                  ? 'bg-red-500 hover:bg-red-600 text-eso-light border border-red-600 focus:ring-red-500'
-                  : 'bg-eso-gold hover:bg-yellow-500 text-eso-navy border border-transparent focus:ring-eso-gold'
+                isDestructive
+                  ? "bg-red-500 hover:bg-red-600 text-eso-light border border-red-600 focus:ring-red-500"
+                  : "bg-eso-gold hover:bg-yellow-500 text-eso-navy border border-transparent focus:ring-eso-gold"
               }`}
             >
               {confirmText}

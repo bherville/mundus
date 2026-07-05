@@ -2,9 +2,7 @@
   "name": "cli",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
-  "implicitDependencies": [
-    "core"
-  ],
+  "implicitDependencies": ["core"],
   "tags": ["scope:app", "type:app", "platform:cli", "language:go"],
   "sourceRoot": "apps/cli",
   "targets": {
@@ -51,9 +49,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
-      "outputs": [
-        "{projectRoot}/report.xml"
-      ],
+      "outputs": ["{projectRoot}/report.xml"],
       "options": {
         "cwd": "apps/cli",
         "command": "gotestsum --junitfile report.xml --format testname -- ./..."

@@ -1,10 +1,10 @@
-const fs = require('fs');
-const path = require('path');
-const { execSync } = require('child_process');
+const fs = require("fs");
+const path = require("path");
+const { execSync } = require("child_process");
 
 const version = process.env.FINAL_APP_VERSION;
 if (!version) {
-  console.error('FINAL_APP_VERSION is not set');
+  console.error("FINAL_APP_VERSION is not set");
   process.exit(1);
 }
 
@@ -19,9 +19,9 @@ const rootDir = process.cwd();
 function getAffectedProjects() {
   try {
     // Find the tag immediately before the current HEAD (the previous release).
-    const prevTag = execSync('git describe --tags --abbrev=0 HEAD^', {
+    const prevTag = execSync("git describe --tags --abbrev=0 HEAD^", {
       cwd: rootDir,
-      stdio: ['pipe', 'pipe', 'pipe'],
+      stdio: ["pipe", "pipe", "pipe"],
     })
       .toString()
       .trim();
@@ -30,21 +30,21 @@ function getAffectedProjects() {
 
     const output = execSync(
       `pnpm exec nx show projects --affected --base=${prevTag} --head=HEAD`,
-      { cwd: rootDir, stdio: ['pipe', 'pipe', 'pipe'] }
+      { cwd: rootDir, stdio: ["pipe", "pipe", "pipe"] },
     )
       .toString()
       .trim();
 
     const projects = output
-      .split('\n')
+      .split("\n")
       .map((p) => p.trim())
       .filter(Boolean);
 
-    console.log(`Affected projects: ${projects.join(', ')}`);
+    console.log(`Affected projects: ${projects.join(", ")}`);
     return projects;
   } catch (e) {
     console.warn(
-      `Could not determine affected projects (${e.message}). Falling back to all known package roots.`
+      `Could not determine affected projects (${e.message}). Falling back to all known package roots.`,
     );
     return null; // signals fallback
   }
@@ -57,10 +57,10 @@ function getAffectedProjects() {
 
 function getProjectRoot(projectName) {
   try {
-    const json = execSync(
-      `pnpm exec nx show project ${projectName} --json`,
-      { cwd: rootDir, stdio: ['pipe', 'pipe', 'pipe'] }
-    ).toString();
+    const json = execSync(`pnpm exec nx show project ${projectName} --json`, {
+      cwd: rootDir,
+      stdio: ["pipe", "pipe", "pipe"],
+    }).toString();
     const data = JSON.parse(json);
     return data.root ? path.join(rootDir, data.root) : null;
   } catch {
@@ -70,14 +70,24 @@ function getProjectRoot(projectName) {
 
 function fallbackPackageRoots() {
   // Walk workspace looking for package.json files (excluding noise dirs).
-  const excludedDirs = ['node_modules', '.git', '.nx', '.husky', 'build', 'dist', 'embed_addons', '.vite', 'wailsjs'];
+  const excludedDirs = [
+    "node_modules",
+    ".git",
+    ".nx",
+    ".husky",
+    "build",
+    "dist",
+    "embed_addons",
+    ".vite",
+    "wailsjs",
+  ];
   const roots = [];
 
   function walk(dir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (!entry.isDirectory() || excludedDirs.includes(entry.name)) continue;
       const sub = path.join(dir, entry.name);
-      if (fs.existsSync(path.join(sub, 'package.json'))) roots.push(sub);
+      if (fs.existsSync(path.join(sub, "package.json"))) roots.push(sub);
       walk(sub);
     }
   }
@@ -92,10 +102,10 @@ function fallbackPackageRoots() {
 // ---------------------------------------------------------------------------
 
 function extractNotesFromChangelog(clPath, searchVersion) {
-  const txt = fs.readFileSync(clPath, 'utf8');
+  const txt = fs.readFileSync(clPath, "utf8");
   const versionRegex = new RegExp(
-    `## ${searchVersion.replace(/\./g, '\\.')}.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)`,
-    's'
+    `## ${searchVersion.replace(/\./g, "\\.")}.*?\\n(.*?)(?=## \\d+\\.\\d+\\.\\d+|$)`,
+    "s",
   );
   const match = txt.match(versionRegex);
   if (!match || !match[1].trim()) return null;
@@ -121,10 +131,10 @@ function parseNotesIntoSections(notes, groupedNotes) {
   }
 
   if (!hasSections && notes) {
-    if (!groupedNotes.has('General')) groupedNotes.set('General', new Set());
+    if (!groupedNotes.has("General")) groupedNotes.set("General", new Set());
     const entries = notes.split(/(?=^- )/m);
     for (const entry of entries) {
-      if (entry.trim()) groupedNotes.get('General').add(entry.trim());
+      if (entry.trim()) groupedNotes.get("General").add(entry.trim());
     }
   }
 }
@@ -142,7 +152,9 @@ if (affectedProjects !== null) {
     .filter(Boolean);
 
   if (projectRoots.length === 0) {
-    console.warn('No affected project roots resolved. Falling back to all roots.');
+    console.warn(
+      "No affected project roots resolved. Falling back to all roots.",
+    );
     projectRoots = fallbackPackageRoots();
   }
 } else {
@@ -151,26 +163,26 @@ if (affectedProjects !== null) {
 
 // Exclude the embed_addons copy of addon CHANGELOGs — the source of truth is
 // always the package under apps/. embed_addons is a generated artifact.
-projectRoots = projectRoots.filter(
-  (r) => !r.includes('embed_addons')
-);
+projectRoots = projectRoots.filter((r) => !r.includes("embed_addons"));
 
-console.log(`Scanning CHANGELOGs in: ${projectRoots.map((r) => path.relative(rootDir, r)).join(', ')}`);
+console.log(
+  `Scanning CHANGELOGs in: ${projectRoots.map((r) => path.relative(rootDir, r)).join(", ")}`,
+);
 
 const groupedNotes = new Map();
 let scannedCount = 0;
 
 for (const root of projectRoots) {
-  const clPath = path.join(root, 'CHANGELOG.md');
+  const clPath = path.join(root, "CHANGELOG.md");
   if (!fs.existsSync(clPath)) continue;
 
   // Use the package's own version (may differ from app version for independent
   // packages, though with the fixed group they should all be the same).
   let searchVersion = version;
   try {
-    const pkgPath = path.join(root, 'package.json');
+    const pkgPath = path.join(root, "package.json");
     if (fs.existsSync(pkgPath)) {
-      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
       if (pkg.version) searchVersion = pkg.version;
     }
   } catch {
@@ -191,17 +203,19 @@ for (const root of projectRoots) {
 let finalNotesArray = [];
 for (const [type, entriesSet] of groupedNotes.entries()) {
   if (entriesSet.size > 0) {
-    finalNotesArray.push(`### ${type}\n\n${Array.from(entriesSet).join('\n\n')}`);
+    finalNotesArray.push(
+      `### ${type}\n\n${Array.from(entriesSet).join("\n\n")}`,
+    );
   }
 }
 
-let finalNotes = finalNotesArray.join('\n\n');
+let finalNotes = finalNotesArray.join("\n\n");
 
 if (!finalNotes) {
   finalNotes = `No detailed changelog available for version ${version}.`;
 }
 
-fs.writeFileSync('notes.md', finalNotes);
+fs.writeFileSync("notes.md", finalNotes);
 console.log(
-  `Extracted and deduplicated release notes for v${version} from ${scannedCount} CHANGELOG(s) across ${projectRoots.length} affected project(s).`
+  `Extracted and deduplicated release notes for v${version} from ${scannedCount} CHANGELOG(s) across ${projectRoots.length} affected project(s).`,
 );

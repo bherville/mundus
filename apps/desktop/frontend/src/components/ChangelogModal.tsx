@@ -1,8 +1,13 @@
-import React from 'react';
-import { X, FileText } from 'lucide-react';
-import { Dialog, DialogPanel, DialogTitle, DialogBackdrop } from '@headlessui/react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import React from "react";
+import { X, FileText } from "lucide-react";
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  DialogBackdrop,
+} from "@headlessui/react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 export interface ChangelogModalProps {
   isOpen: boolean;
@@ -11,7 +16,12 @@ export interface ChangelogModalProps {
   onClose: () => void;
 }
 
-export function ChangelogModal({ isOpen, version, releaseNotes, onClose }: ChangelogModalProps) {
+export function ChangelogModal({
+  isOpen,
+  version,
+  releaseNotes,
+  onClose,
+}: ChangelogModalProps) {
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
       <DialogBackdrop
@@ -31,7 +41,7 @@ export function ChangelogModal({ isOpen, version, releaseNotes, onClose }: Chang
                 Changelog - {version}
               </DialogTitle>
             </div>
-            <button 
+            <button
               onClick={onClose}
               className="text-eso-stone hover:text-eso-light transition-colors outline-none focus:ring-2 focus:ring-eso-gold rounded"
             >
@@ -42,7 +52,9 @@ export function ChangelogModal({ isOpen, version, releaseNotes, onClose }: Chang
           <div className="p-6 text-eso-stone overflow-y-auto">
             <div className="prose prose-invert prose-eso max-w-none">
               {releaseNotes ? (
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{releaseNotes}</ReactMarkdown>
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {releaseNotes}
+                </ReactMarkdown>
               ) : (
                 <p>No release notes available for this update.</p>
               )}

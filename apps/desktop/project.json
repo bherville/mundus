@@ -3,11 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/desktop",
-  "implicitDependencies": [
-    "desktop-frontend",
-    "core",
-    "cli"
-  ],
+  "implicitDependencies": ["desktop-frontend", "core", "cli"],
   "tags": ["scope:app", "type:app", "platform:desktop", "language:go"],
   "targets": {
     "dev": {
@@ -26,9 +22,7 @@
     },
     "build": {
       "executor": "nx:run-commands",
-      "dependsOn": [
-        "sync-info"
-      ],
+      "dependsOn": ["sync-info"],
       "outputs": [
         "{projectRoot}/build/bin/mundus",
         "{projectRoot}/build/bin/mundus.exe"
@@ -77,10 +71,7 @@
     },
     "package": {
       "executor": "nx:run-commands",
-      "dependsOn": [
-        "build",
-        "cli:build"
-      ],
+      "dependsOn": ["build", "cli:build"],
       "outputs": [
         "{projectRoot}/build/bin/mundus-linux-*",
         "{projectRoot}/build/bin/mundus-cli-linux-*",
@@ -111,16 +102,12 @@
     },
     "test": {
       "executor": "nx:run-commands",
-      "outputs": [
-        "{projectRoot}/report.xml"
-      ],
+      "outputs": ["{projectRoot}/report.xml"],
       "options": {
         "cwd": "apps/desktop",
         "command": "gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 ./..."
       },
-      "dependsOn": [
-        "desktop-frontend:build"
-      ]
+      "dependsOn": ["desktop-frontend:build"]
     },
     "lint": {
       "executor": "nx:run-commands",
@@ -128,9 +115,7 @@
         "cwd": "apps/desktop",
         "command": "go vet ./..."
       },
-      "dependsOn": [
-        "desktop-frontend:build"
-      ]
+      "dependsOn": ["desktop-frontend:build"]
     }
   }
 }

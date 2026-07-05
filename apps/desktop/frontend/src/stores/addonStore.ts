@@ -1,19 +1,19 @@
-import { create } from 'zustand';
-import { domain, manager, esoui } from '../../wailsjs/go/models';
-import { EventsOn } from '../../wailsjs/runtime/runtime';
-import { 
-  ListInstalledAddons, 
-  SearchAddons, 
-  OpenLocalFolder, 
-  LinkUnmanagedAddon, 
-  RelinkAllAddons, 
-  ExportAddons, 
-  SearchDependency, 
-  GetDependencyGraph, 
-  IgnoreUpdate, 
-  UpdateAllAddons, 
-  QueueUpdateCheck, 
-  QueueAnalyzeUnmanaged, 
+import { create } from "zustand";
+import { domain, manager, esoui } from "../../wailsjs/go/models";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
+import {
+  ListInstalledAddons,
+  SearchAddons,
+  OpenLocalFolder,
+  LinkUnmanagedAddon,
+  RelinkAllAddons,
+  ExportAddons,
+  SearchDependency,
+  GetDependencyGraph,
+  IgnoreUpdate,
+  UpdateAllAddons,
+  QueueUpdateCheck,
+  QueueAnalyzeUnmanaged,
   GetAddonDetails,
   QueueDownload,
   QueueRemove,
@@ -26,10 +26,13 @@ import {
   SetAddonEnabled,
   GetCategories,
   BrowseAddons,
-  GetProviders
-} from '../../wailsjs/go/main/App';
-import { BrowserOpenURL } from '../../wailsjs/runtime/runtime';
-import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
+  GetProviders,
+} from "../../wailsjs/go/main/App";
+import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
+import {
+  buildInstalledDependencyKeys,
+  isDependencySatisfied,
+} from "../utils/dependencies";
 
 export interface MatchScore {
   addon: esoui.APIAddon;
@@ -67,7 +70,10 @@ interface AddonState {
   depModal: {
     isOpen: boolean;
     addonName: string;
-    dependencies: { metadata: domain.AddonMetadata; status: 'installed' | 'available' }[];
+    dependencies: {
+      metadata: domain.AddonMetadata;
+      status: "installed" | "available";
+    }[];
     isUrlInstall: boolean;
     urlOrId: string;
     hasParentAddon: boolean;
@@ -75,7 +81,9 @@ interface AddonState {
 
   // Actions
   setSearchQuery: (query: string) => void;
-  setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => void;
+  setActiveAddonDetails: (
+    addon: domain.Addon | domain.AddonMetadata | null,
+  ) => void;
   resolveSingleConflict: (addon: domain.Addon) => void;
   queueAnalyzeUnmanaged: () => Promise<void>;
   setWizardOpen: (open: boolean) => void;
@@ -107,11 +115,17 @@ interface AddonState {
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   setAddonEnabled: (folderName: string, enabled: boolean) => Promise<void>;
   updateAllMetadata: () => Promise<void>;
-  openDependencyModal: (urlOrId: string, searchAddon?: domain.AddonMetadata) => Promise<void>;
+  openDependencyModal: (
+    urlOrId: string,
+    searchAddon?: domain.AddonMetadata,
+  ) => Promise<void>;
   openSingleDependencyModal: (depName: string) => Promise<void>;
   openMissingDependenciesModal: (deps: string[]) => Promise<void>;
   closeDependencyModal: () => void;
-  setDependencyModalMetadata: (index: number, metadata: domain.AddonMetadata) => void;
+  setDependencyModalMetadata: (
+    index: number,
+    metadata: domain.AddonMetadata,
+  ) => void;
   installWithDependencies: () => Promise<void>;
   installOnly: () => Promise<void>;
   initAddonListener: () => void;
@@ -124,7 +138,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   updates: [],
   categories: [],
   providers: [],
-  selectedProvider: '',
+  selectedProvider: "",
   dependencyGraph: undefined,
   isLoading: false,
   isScanningUpdates: false,
@@ -134,19 +148,20 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   isWizardOpen: false,
   isAnalyzingUnmanaged: false,
   activeAddonDetails: null,
-  searchQuery: '',
+  searchQuery: "",
   depModal: {
     isOpen: false,
-    addonName: '',
+    addonName: "",
     dependencies: [],
     isUrlInstall: false,
-    urlOrId: '',
-    hasParentAddon: false
+    urlOrId: "",
+    hasParentAddon: false,
   },
 
   setSearchQuery: (query: string) => set({ searchQuery: query }),
 
-  setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) => set({ activeAddonDetails: addon }),
+  setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) =>
+    set({ activeAddonDetails: addon }),
 
   setWizardOpen: (open: boolean) => set({ isWizardOpen: open }),
 
@@ -169,26 +184,26 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   resolveSingleConflict: (addon: domain.Addon) => {
-    const folderName = addon.installed_path.split(/[\\/]/).pop() || '';
-    
-    // Convert AddonMetadata conflicts into MatchScore[] 
+    const folderName = addon.installed_path.split(/[\\/]/).pop() || "";
+
+    // Convert AddonMetadata conflicts into MatchScore[]
     const matches: MatchScore[] = (addon.metadata.conflicts || []).map((c) => {
       // Create a dummy esoui.APIAddon from the metadata conflict
       const apiAddon = new esoui.APIAddon({
         id: c.id,
         name: c.name,
         author: c.author,
-        category: c.category
+        category: c.category,
       });
       // Set the Wails-generated capitalized fields manually
       apiAddon.UID = c.id;
       apiAddon.UIName = c.name;
       apiAddon.UIAuthorName = c.author;
       apiAddon.UICATID = c.category;
-      
+
       return {
         addon: apiAddon,
-        ratio: 0.8 // Arbitrary manual confidence for single conflict items
+        ratio: 0.8, // Arbitrary manual confidence for single conflict items
       };
     });
 
@@ -198,10 +213,14 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       author: addon.metadata.author,
       version: addon.metadata.version,
       description: addon.metadata.description,
-      matches
+      matches,
     };
 
-    set({ unmanagedTasks: [task], isWizardOpen: true, isAnalyzingUnmanaged: false });
+    set({
+      unmanagedTasks: [task],
+      isWizardOpen: true,
+      isAnalyzingUnmanaged: false,
+    });
   },
 
   fetchInstalled: async () => {
@@ -216,7 +235,9 @@ export const useAddonStore = create<AddonState>((set, get) => ({
 
   fetchCategories: async () => {
     const { selectedProvider, providers } = get();
-    const providerInfo = providers.find(p => p.id === selectedProvider) || domain.ProviderInfo.createFrom({ id: selectedProvider, name: '' });
+    const providerInfo =
+      providers.find((p) => p.id === selectedProvider) ||
+      domain.ProviderInfo.createFrom({ id: selectedProvider, name: "" });
     try {
       const categories = await GetCategories(providerInfo);
       set({ categories: categories || [] });
@@ -228,10 +249,13 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   fetchProviders: async () => {
     try {
       const providers = await GetProviders();
-      const defaultProv = providers?.find((p: any) => p.is_default)?.id || providers?.[0]?.id || '';
-      set({ 
+      const defaultProv =
+        providers?.find((p: any) => p.is_default)?.id ||
+        providers?.[0]?.id ||
+        "";
+      set({
         providers: providers || [],
-        selectedProvider: defaultProv
+        selectedProvider: defaultProv,
       });
     } catch (err: any) {
       set({ error: err.message || String(err) });
@@ -242,9 +266,11 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     set({ selectedProvider: id });
   },
 
-  fetchCatalog: async (query = '') => {
+  fetchCatalog: async (query = "") => {
     const { selectedProvider, providers } = get();
-    const providerInfo = providers.find(p => p.id === selectedProvider) || domain.ProviderInfo.createFrom({ id: selectedProvider, name: '' });
+    const providerInfo =
+      providers.find((p) => p.id === selectedProvider) ||
+      domain.ProviderInfo.createFrom({ id: selectedProvider, name: "" });
     set({ isLoading: true, error: null });
     try {
       const catalog = await SearchAddons(query, providerInfo);
@@ -254,9 +280,11 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
-  browseCatalog: async (category = '') => {
+  browseCatalog: async (category = "") => {
     const { selectedProvider, providers } = get();
-    const providerInfo = providers.find(p => p.id === selectedProvider) || domain.ProviderInfo.createFrom({ id: selectedProvider, name: '' });
+    const providerInfo =
+      providers.find((p) => p.id === selectedProvider) ||
+      domain.ProviderInfo.createFrom({ id: selectedProvider, name: "" });
     set({ isLoading: true, error: null });
     try {
       const browsed = await BrowseAddons(category, providerInfo);
@@ -277,17 +305,20 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   installAddon: async (id: string) => {
-    set((state) => ({ isInstalling: { ...state.isInstalling, [id]: true }, error: null }));
+    set((state) => ({
+      isInstalling: { ...state.isInstalling, [id]: true },
+      error: null,
+    }));
     try {
       await QueueDownload(id);
       // Remove from updates list if it was an update
       set((state) => ({
-        updates: state.updates.filter(u => u.id !== id),
+        updates: state.updates.filter((u) => u.id !== id),
       }));
     } catch (err: any) {
       set((state) => ({
         error: err.message || String(err),
-        isInstalling: { ...state.isInstalling, [id]: false }
+        isInstalling: { ...state.isInstalling, [id]: false },
       }));
       throw err;
     }
@@ -342,7 +373,6 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
-
   exportAddons: async (format: string) => {
     try {
       return await ExportAddons(format);
@@ -374,13 +404,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   removeAddon: async (id: string, removeVars: boolean = false) => {
-    set((state) => ({ isInstalling: { ...state.isInstalling, [id]: true }, error: null }));
+    set((state) => ({
+      isInstalling: { ...state.isInstalling, [id]: true },
+      error: null,
+    }));
     try {
       await QueueRemove([id], removeVars);
     } catch (err: any) {
       set((state) => ({
         error: err.message || String(err),
-        isInstalling: { ...state.isInstalling, [id]: false }
+        isInstalling: { ...state.isInstalling, [id]: false },
       }));
     }
   },
@@ -407,13 +440,16 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   reinstallAddon: async (id: string, removeVars: boolean = false) => {
-    set((state) => ({ isInstalling: { ...state.isInstalling, [id]: true }, error: null }));
+    set((state) => ({
+      isInstalling: { ...state.isInstalling, [id]: true },
+      error: null,
+    }));
     try {
       await QueueReinstall(id, removeVars);
     } catch (err: any) {
       set((state) => ({
         error: err.message || String(err),
-        isInstalling: { ...state.isInstalling, [id]: false }
+        isInstalling: { ...state.isInstalling, [id]: false },
       }));
     }
   },
@@ -479,7 +515,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       await IgnoreUpdate(id, ignore);
       // Remove from updates list if ignoring
       if (ignore) {
-        set((state) => ({ updates: state.updates.filter(u => u.id !== id) }));
+        set((state) => ({ updates: state.updates.filter((u) => u.id !== id) }));
       }
       await get().fetchInstalled();
     } catch (err: any) {
@@ -496,15 +532,21 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
-  openDependencyModal: async (urlOrId: string, searchAddon?: domain.AddonMetadata) => {
+  openDependencyModal: async (
+    urlOrId: string,
+    searchAddon?: domain.AddonMetadata,
+  ) => {
     set({ error: null });
     const { getAddonDetails, installed, searchDependency } = get();
 
     try {
       // 1. Get details and dependencies
       const addonDetails = await getAddonDetails(urlOrId);
-      
-      if (!addonDetails.dependencies || addonDetails.dependencies.length === 0) {
+
+      if (
+        !addonDetails.dependencies ||
+        addonDetails.dependencies.length === 0
+      ) {
         // No dependencies, install directly
         if (searchAddon) {
           await get().installAddon(addonDetails.id);
@@ -516,34 +558,45 @@ export const useAddonStore = create<AddonState>((set, get) => ({
 
       // 2. Resolve each dependency
       const installedKeys = buildInstalledDependencyKeys(installed);
-      const resolvedDeps: { metadata: domain.AddonMetadata; status: 'installed' | 'available' }[] = [];
+      const resolvedDeps: {
+        metadata: domain.AddonMetadata;
+        status: "installed" | "available";
+      }[] = [];
 
       for (const depName of addonDetails.dependencies) {
         const satisfied = isDependencySatisfied(depName, installedKeys);
         if (satisfied) {
-          const matchedInstalled = installed.find(inst => {
-            const folder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-            return inst.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
-                   inst.manifest_name?.toLowerCase() === depName.toLowerCase() ||
-                   folder.toLowerCase() === depName.toLowerCase();
+          const matchedInstalled = installed.find((inst) => {
+            const folder = inst.installed_path
+              ? inst.installed_path.split(/[\\/]/).pop() || ""
+              : "";
+            return (
+              inst.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
+              inst.manifest_name?.toLowerCase() === depName.toLowerCase() ||
+              folder.toLowerCase() === depName.toLowerCase()
+            );
           });
           resolvedDeps.push({
-            metadata: matchedInstalled?.metadata || domain.AddonMetadata.createFrom({
-              id: '',
-              name: depName,
-              author: 'Unknown',
-              version: 'Installed',
-              description: '',
-              dependencies: []
-            }),
-            status: 'installed'
+            metadata:
+              matchedInstalled?.metadata ||
+              domain.AddonMetadata.createFrom({
+                id: "",
+                name: depName,
+                author: "Unknown",
+                version: "Installed",
+                description: "",
+                dependencies: [],
+              }),
+            status: "installed",
           });
         } else {
           // Missing: Search catalog
           try {
             const res = await searchDependency(depName);
             if (res.results && res.results.length > 0) {
-              const bestMatch = res.results.find(r => r.UID === res.best_match_id) || res.results[0];
+              const bestMatch =
+                res.results.find((r) => r.UID === res.best_match_id) ||
+                res.results[0];
               resolvedDeps.push({
                 metadata: domain.AddonMetadata.createFrom({
                   id: bestMatch.UID,
@@ -551,42 +604,42 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                   author: bestMatch.UIAuthorName,
                   version: bestMatch.UIVersion,
                   description: bestMatch.UIDescription,
-                  dependencies: []
+                  dependencies: [],
                 }),
-                status: 'available'
+                status: "available",
               });
             } else {
               // Not found in catalog
               resolvedDeps.push({
                 metadata: domain.AddonMetadata.createFrom({
-                  id: '',
+                  id: "",
                   name: depName,
-                  author: 'Unknown',
-                  version: 'N/A',
-                  description: 'Dependency not found in catalog.',
-                  dependencies: []
+                  author: "Unknown",
+                  version: "N/A",
+                  description: "Dependency not found in catalog.",
+                  dependencies: [],
                 }),
-                status: 'available'
+                status: "available",
               });
             }
           } catch {
             resolvedDeps.push({
               metadata: domain.AddonMetadata.createFrom({
-                id: '',
+                id: "",
                 name: depName,
-                author: 'Unknown',
-                version: 'N/A',
-                description: 'Failed to search dependency.',
-                dependencies: []
+                author: "Unknown",
+                version: "N/A",
+                description: "Failed to search dependency.",
+                dependencies: [],
               }),
-              status: 'available'
+              status: "available",
             });
           }
         }
       }
 
       // 3. Open confirmation modal if there are missing dependencies
-      const allSatisfied = resolvedDeps.every(d => d.status === 'installed');
+      const allSatisfied = resolvedDeps.every((d) => d.status === "installed");
       if (allSatisfied) {
         if (searchAddon) {
           await get().installAddon(addonDetails.id);
@@ -599,12 +652,12 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       set({
         depModal: {
           isOpen: true,
-          addonName: addonDetails.name || '',
+          addonName: addonDetails.name || "",
           dependencies: resolvedDeps,
           isUrlInstall: !searchAddon,
           urlOrId: urlOrId,
-          hasParentAddon: true
-        }
+          hasParentAddon: true,
+        },
       });
     } catch (err: any) {
       set({ error: err.message || String(err) });
@@ -617,12 +670,17 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     const { searchDependency } = get();
 
     try {
-      let resolvedDep: { metadata: domain.AddonMetadata; status: 'installed' | 'available' };
-      
+      let resolvedDep: {
+        metadata: domain.AddonMetadata;
+        status: "installed" | "available";
+      };
+
       try {
         const res = await searchDependency(depName);
         if (res.results && res.results.length > 0) {
-          const bestMatch = res.results.find(r => r.UID === res.best_match_id) || res.results[0];
+          const bestMatch =
+            res.results.find((r) => r.UID === res.best_match_id) ||
+            res.results[0];
           resolvedDep = {
             metadata: domain.AddonMetadata.createFrom({
               id: bestMatch.UID,
@@ -630,34 +688,34 @@ export const useAddonStore = create<AddonState>((set, get) => ({
               author: bestMatch.UIAuthorName,
               version: bestMatch.UIVersion,
               description: bestMatch.UIDescription,
-              dependencies: []
+              dependencies: [],
             }),
-            status: 'available'
+            status: "available",
           };
         } else {
           resolvedDep = {
             metadata: domain.AddonMetadata.createFrom({
-              id: '',
+              id: "",
               name: depName,
-              author: 'Unknown',
-              version: 'N/A',
-              description: 'Dependency not found in catalog.',
-              dependencies: []
+              author: "Unknown",
+              version: "N/A",
+              description: "Dependency not found in catalog.",
+              dependencies: [],
             }),
-            status: 'available'
+            status: "available",
           };
         }
       } catch {
         resolvedDep = {
           metadata: domain.AddonMetadata.createFrom({
-            id: '',
+            id: "",
             name: depName,
-            author: 'Unknown',
-            version: 'N/A',
-            description: 'Failed to search dependency.',
-            dependencies: []
+            author: "Unknown",
+            version: "N/A",
+            description: "Failed to search dependency.",
+            dependencies: [],
           }),
-          status: 'available'
+          status: "available",
         };
       }
 
@@ -668,8 +726,8 @@ export const useAddonStore = create<AddonState>((set, get) => ({
           dependencies: [resolvedDep],
           isUrlInstall: false,
           urlOrId: resolvedDep.metadata.id,
-          hasParentAddon: false
-        }
+          hasParentAddon: false,
+        },
       });
     } catch (err: any) {
       set({ error: err.message || String(err) });
@@ -683,34 +741,45 @@ export const useAddonStore = create<AddonState>((set, get) => ({
 
     try {
       const installedKeys = buildInstalledDependencyKeys(installed);
-      const resolvedDeps: { metadata: domain.AddonMetadata; status: 'installed' | 'available' }[] = [];
+      const resolvedDeps: {
+        metadata: domain.AddonMetadata;
+        status: "installed" | "available";
+      }[] = [];
 
       for (const depName of deps) {
         const satisfied = isDependencySatisfied(depName, installedKeys);
         if (satisfied) {
-          const matchedInstalled = installed.find(inst => {
-            const folder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-            return inst.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
-                   inst.manifest_name?.toLowerCase() === depName.toLowerCase() ||
-                   folder.toLowerCase() === depName.toLowerCase();
+          const matchedInstalled = installed.find((inst) => {
+            const folder = inst.installed_path
+              ? inst.installed_path.split(/[\\/]/).pop() || ""
+              : "";
+            return (
+              inst.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
+              inst.manifest_name?.toLowerCase() === depName.toLowerCase() ||
+              folder.toLowerCase() === depName.toLowerCase()
+            );
           });
           resolvedDeps.push({
-            metadata: matchedInstalled?.metadata || domain.AddonMetadata.createFrom({
-              id: '',
-              name: depName,
-              author: 'Unknown',
-              version: 'Installed',
-              description: '',
-              dependencies: []
-            }),
-            status: 'installed'
+            metadata:
+              matchedInstalled?.metadata ||
+              domain.AddonMetadata.createFrom({
+                id: "",
+                name: depName,
+                author: "Unknown",
+                version: "Installed",
+                description: "",
+                dependencies: [],
+              }),
+            status: "installed",
           });
         } else {
           // Missing: Search catalog
           try {
             const res = await searchDependency(depName);
             if (res.results && res.results.length > 0) {
-              const bestMatch = res.results.find(r => r.UID === res.best_match_id) || res.results[0];
+              const bestMatch =
+                res.results.find((r) => r.UID === res.best_match_id) ||
+                res.results[0];
               resolvedDeps.push({
                 metadata: domain.AddonMetadata.createFrom({
                   id: bestMatch.UID,
@@ -718,34 +787,34 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                   author: bestMatch.UIAuthorName,
                   version: bestMatch.UIVersion,
                   description: bestMatch.UIDescription,
-                  dependencies: []
+                  dependencies: [],
                 }),
-                status: 'available'
+                status: "available",
               });
             } else {
               resolvedDeps.push({
                 metadata: domain.AddonMetadata.createFrom({
-                  id: '',
+                  id: "",
                   name: depName,
-                  author: 'Unknown',
-                  version: 'N/A',
-                  description: 'Dependency not found in catalog.',
-                  dependencies: []
+                  author: "Unknown",
+                  version: "N/A",
+                  description: "Dependency not found in catalog.",
+                  dependencies: [],
                 }),
-                status: 'available'
+                status: "available",
               });
             }
           } catch {
             resolvedDeps.push({
               metadata: domain.AddonMetadata.createFrom({
-                id: '',
+                id: "",
                 name: depName,
-                author: 'Unknown',
-                version: 'N/A',
-                description: 'Failed to search dependency.',
-                dependencies: []
+                author: "Unknown",
+                version: "N/A",
+                description: "Failed to search dependency.",
+                dependencies: [],
               }),
-              status: 'available'
+              status: "available",
             });
           }
         }
@@ -754,12 +823,12 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       set({
         depModal: {
           isOpen: true,
-          addonName: 'Missing Dependencies',
+          addonName: "Missing Dependencies",
           dependencies: resolvedDeps,
           isUrlInstall: false,
-          urlOrId: '',
-          hasParentAddon: false
-        }
+          urlOrId: "",
+          hasParentAddon: false,
+        },
       });
     } catch (err: any) {
       set({ error: err.message || String(err) });
@@ -771,48 +840,59 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     set({
       depModal: {
         isOpen: false,
-        addonName: '',
+        addonName: "",
         dependencies: [],
         isUrlInstall: false,
-        urlOrId: '',
-        hasParentAddon: false
-      }
+        urlOrId: "",
+        hasParentAddon: false,
+      },
     });
   },
 
-  setDependencyModalMetadata: (index: number, metadata: domain.AddonMetadata) => {
+  setDependencyModalMetadata: (
+    index: number,
+    metadata: domain.AddonMetadata,
+  ) => {
     const { depModal, installed } = get();
     if (!depModal) return;
     const updatedDeps = [...depModal.dependencies];
-    
-    const isInstalled = installed.some(inst => inst.metadata?.id === metadata.id);
-    updatedDeps[index] = { 
-      ...updatedDeps[index], 
+
+    const isInstalled = installed.some(
+      (inst) => inst.metadata?.id === metadata.id,
+    );
+    updatedDeps[index] = {
+      ...updatedDeps[index],
       metadata,
-      status: isInstalled ? 'installed' : 'available'
+      status: isInstalled ? "installed" : "available",
     };
-    
+
     let newUrlOrId = depModal.urlOrId;
-    if (!depModal.hasParentAddon && depModal.dependencies.length === 1 && index === 0) {
+    if (
+      !depModal.hasParentAddon &&
+      depModal.dependencies.length === 1 &&
+      index === 0
+    ) {
       newUrlOrId = metadata.id;
     }
-    
+
     set({
       depModal: {
         ...depModal,
         dependencies: updatedDeps,
-        urlOrId: newUrlOrId
-      }
+        urlOrId: newUrlOrId,
+      },
     });
   },
 
   installWithDependencies: async () => {
     const { depModal, installAddon } = get();
     if (!depModal) return;
-    
+
     // 1. Install/queue missing dependencies
-    const missingDeps = depModal.dependencies.filter(d => d.status === 'available' && d.metadata.id);
-    
+    const missingDeps = depModal.dependencies.filter(
+      (d) => d.status === "available" && d.metadata.id,
+    );
+
     if (depModal.isUrlInstall) {
       for (const dep of missingDeps) {
         await QueueDownload(dep.metadata.id);
@@ -830,7 +910,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         await installAddon(mainId);
       }
     }
-    
+
     get().closeDependencyModal();
   },
 
@@ -848,39 +928,57 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   initAddonListener: () => {
-    EventsOn('analyze-unmanaged-complete', (tasks: UnmanagedMatchTask[]) => {
-      set({ unmanagedTasks: tasks || [], isWizardOpen: true, isAnalyzingUnmanaged: false });
+    EventsOn("analyze-unmanaged-complete", (tasks: UnmanagedMatchTask[]) => {
+      set({
+        unmanagedTasks: tasks || [],
+        isWizardOpen: true,
+        isAnalyzingUnmanaged: false,
+      });
     });
 
-    EventsOn('addon-state-changed', (updatedAddon: domain.Addon) => {
+    EventsOn("addon-state-changed", (updatedAddon: domain.Addon) => {
       set((state) => {
-        if (updatedAddon.status === 'Uninstalled') {
-          return { installed: state.installed.filter(a => a.installed_path !== updatedAddon.installed_path && a.metadata.id !== updatedAddon.metadata.id) };
+        if (updatedAddon.status === "Uninstalled") {
+          return {
+            installed: state.installed.filter(
+              (a) =>
+                a.installed_path !== updatedAddon.installed_path &&
+                a.metadata.id !== updatedAddon.metadata.id,
+            ),
+          };
         }
-        
-        const exists = state.installed.find(a => a.installed_path === updatedAddon.installed_path);
+
+        const exists = state.installed.find(
+          (a) => a.installed_path === updatedAddon.installed_path,
+        );
         if (exists) {
-          return { installed: state.installed.map(a => a.installed_path === updatedAddon.installed_path ? updatedAddon : a) };
+          return {
+            installed: state.installed.map((a) =>
+              a.installed_path === updatedAddon.installed_path
+                ? updatedAddon
+                : a,
+            ),
+          };
         } else {
           return { installed: [...state.installed, updatedAddon] };
         }
       });
     });
-    EventsOn('queue-task-finished', () => {
+    EventsOn("queue-task-finished", () => {
       set({ isInstalling: {} });
       get().fetchInstalled();
     });
-    EventsOn('update-found', (update: domain.AddonMetadata) => {
+    EventsOn("update-found", (update: domain.AddonMetadata) => {
       set((state) => {
         // Prevent duplicates
-        if (!state.updates.find(u => u.id === update.id)) {
+        if (!state.updates.find((u) => u.id === update.id)) {
           return { updates: [...state.updates, update] };
         }
         return state;
       });
     });
-    EventsOn('update-check-finished', () => {
+    EventsOn("update-check-finished", () => {
       set({ isScanningUpdates: false });
     });
-  }
+  },
 }));

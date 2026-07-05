@@ -22,7 +22,7 @@ const LIB_API_VERSION_SUFFIX = /-[0-9]+(?:\.[0-9]+)*$/;
  * stripping a trailing ESO library API-version suffix.
  */
 export function normalizeDependencyName(name: string): string {
-  return name.replace(LIB_API_VERSION_SUFFIX, '').toLowerCase();
+  return name.replace(LIB_API_VERSION_SUFFIX, "").toLowerCase();
 }
 
 /**
@@ -49,8 +49,8 @@ export function buildInstalledDependencyKeys(
     add(inst?.metadata?.name);
     add(inst?.manifest_name);
     const folder = inst?.installed_path
-      ? String(inst.installed_path).split(/[\\/]/).pop() || ''
-      : '';
+      ? String(inst.installed_path).split(/[\\/]/).pop() || ""
+      : "";
     add(folder);
   });
 
@@ -61,7 +61,13 @@ export function buildInstalledDependencyKeys(
  * Returns true when a declared dependency is satisfied by one of the installed
  * keys, matching on both the raw lowercased name and the normalized name.
  */
-export function isDependencySatisfied(dep: string, installedKeys: Set<string>): boolean {
+export function isDependencySatisfied(
+  dep: string,
+  installedKeys: Set<string>,
+): boolean {
   if (!dep) return true;
-  return installedKeys.has(dep.toLowerCase()) || installedKeys.has(normalizeDependencyName(dep));
+  return (
+    installedKeys.has(dep.toLowerCase()) ||
+    installedKeys.has(normalizeDependencyName(dep))
+  );
 }

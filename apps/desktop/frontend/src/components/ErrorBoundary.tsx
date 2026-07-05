@@ -1,6 +1,6 @@
-import React, { Component, ErrorInfo, ReactNode } from 'react';
-import { LogError } from '../../wailsjs/runtime/runtime';
-import { AlertTriangle } from 'lucide-react';
+import React, { Component, ErrorInfo, ReactNode } from "react";
+import { LogError } from "../../wailsjs/runtime/runtime";
+import { AlertTriangle } from "lucide-react";
 
 interface Props {
   children?: ReactNode;
@@ -14,7 +14,7 @@ interface State {
 export class ErrorBoundary extends Component<Props, State> {
   public state: State = {
     hasError: false,
-    error: null
+    error: null,
   };
 
   public static getDerivedStateFromError(error: Error): State {
@@ -24,9 +24,11 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     try {
-        LogError(`Frontend React Error: ${error.message}\nStack: ${errorInfo.componentStack}`);
+      LogError(
+        `Frontend React Error: ${error.message}\nStack: ${errorInfo.componentStack}`,
+      );
     } catch (e) {
-        console.error("Failed to log error to backend:", e);
+      console.error("Failed to log error to backend:", e);
     }
   }
 
@@ -40,7 +42,8 @@ export class ErrorBoundary extends Component<Props, State> {
               Something went wrong
             </h2>
             <p className="text-gray-300 mb-4 text-sm">
-              The application encountered an unexpected error. This issue has been logged.
+              The application encountered an unexpected error. This issue has
+              been logged.
             </p>
             {this.state.error && (
               <div className="bg-gray-950 p-3 rounded overflow-x-auto mb-6 text-xs text-red-300 font-mono">

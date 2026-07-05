@@ -1,0 +1,70 @@
+const fs = require("fs");
+const path = require("path");
+
+async function main() {
+  const binDir = path.resolve(__dirname, "../apps/desktop/build/bin");
+
+  if (
+    !process.env.CLOUDFLARE_ZONE_ID ||
+    !process.env.CLOUDFLARE_API_TOKEN ||
+    !process.env.MUNDUS_CDN_URL
+  ) {
+    throw new Error(
+      "Missing required environment variables: CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN, or MUNDUS_CDN_URL",
+    );
+  }
+
+  if (!fs.existsSync(binDir)) {
+    console.log(`Binaries directory not found: ${binDir}. Nothing to purge.`);
+    return;
+  }
+
+  const files = fs
+    .readdirSync(binDir)
+    .filter((f) => fs.statSync(path.join(binDir, f)).isFile());
+  if (files.length === 0) {
+    console.log("No files found in binaries directory. Nothing to purge.");
+    return;
+  }
+
+  const base = process.env.MUNDUS_CDN_URL.replace(/\/$/, "");
+  const urlsToPurge = files.map((f) => `${base}/${f}`);
+
+  console.log(`Prepared ${urlsToPurge.length} URL(s) for cache purge...`);
+
+  // Cloudflare purge cache by URL accepts up to 30 URLs per API call.
+  const batchSize = 30;
+  for (let i = 0; i < urlsToPurge.length; i += batchSize) {
+    const batch = urlsToPurge.slice(i, i + batchSize);
+    console.log(
+      `Purging batch of ${batch.length} URL(s) from Cloudflare cache...`,
+    );
+
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/zones/${process.env.CLOUDFLARE_ZONE_ID}/purge_cache`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ files: batch }),
+      },
+    );
+
+    const result = await response.json();
+    if (result.success) {
+      console.log(`Successfully purged batch of ${batch.length} URL(s).`);
+    } else {
+      console.error("Cloudflare cache purge failed for batch:", result.errors);
+      throw new Error(
+        `Cloudflare cache purge failed: ${JSON.stringify(result.errors)}`,
+      );
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error(err.message);
+  process.exit(1);
+});
