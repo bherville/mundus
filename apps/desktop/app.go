@@ -804,6 +804,17 @@ func (a *App) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
 	return a.addonm.AnalyzeLoadImpact()
 }
 
+// GetErrorLogs retrieves recorded in-game Lua errors.
+func (a *App) GetErrorLogs() ([]domain.ErrorLogEntry, error) {
+	return a.addonm.GetErrorLogs()
+}
+
+// GetHookCollisions retrieves recorded hook conflicts.
+func (a *App) GetHookCollisions() ([]domain.HookCollision, error) {
+	return a.addonm.GetHookCollisions()
+}
+
+
 // QueueReinstall adds a reinstall task to the background queue.
 func (a *App) QueueReinstall(id string, removeSavedVars bool) {
 	logger.Infof("Queueing reinstall for addon: %s", id)

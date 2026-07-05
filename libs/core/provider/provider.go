@@ -1,6 +1,11 @@
 package provider
 
-import "gitlab.com/bherville/mundus/libs/core/domain"
+import (
+	"os"
+	"path/filepath"
+
+	"gitlab.com/bherville/mundus/libs/core/domain"
+)
 
 // AddonProvider is the interface that all addon backends must implement.
 // No other layer in the application imports a concrete provider type.
@@ -40,3 +45,20 @@ type AddonProvider interface {
 	// GetCategories fetches all available categories from the provider.
 	GetCategories(provider domain.ProviderInfo) ([]domain.Category, error)
 }
+
+// GetProviderCacheDir returns the disk cache directory for a given provider name.
+// e.g. %APPDATA%/Mundus/providers/PROVIDER_NAME/cache on Windows, or ~/.config/Mundus/providers/PROVIDER_NAME/cache on Unix.
+func GetProviderCacheDir(providerName string) string {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		configDir = "."
+	}
+	return filepath.Join(configDir, "Mundus", "providers", providerName, "cache")
+}
+
+// ClearProviderCacheDir deletes all files in the provider's disk cache.
+func ClearProviderCacheDir(providerName string) error {
+	dir := GetProviderCacheDir(providerName)
+	return os.RemoveAll(dir)
+}
+

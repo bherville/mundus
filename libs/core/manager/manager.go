@@ -629,3 +629,36 @@ func (m *AddonManager) GetAddonDetails(id string) (*domain.AddonMetadata, error)
 	metadata.Dependencies = deps
 	return &metadata, nil
 }
+
+// GetErrorLogs parses the !MundusReporter.lua saved variables and returns recorded errors.
+func (m *AddonManager) GetErrorLogs() ([]domain.ErrorLogEntry, error) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	svPath := cfg.SavedVariablesPath
+	if svPath == "" && cfg.AddonPath != "" {
+		svPath = filepath.Join(filepath.Dir(cfg.AddonPath), "SavedVariables")
+	}
+	if svPath == "" {
+		return nil, fmt.Errorf("saved variables path not configured")
+	}
+	return ParseReporterSavedVars(svPath)
+}
+
+// GetHookCollisions parses the !MundusInspector.lua saved variables and returns recorded hooks.
+func (m *AddonManager) GetHookCollisions() ([]domain.HookCollision, error) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	svPath := cfg.SavedVariablesPath
+	if svPath == "" && cfg.AddonPath != "" {
+		svPath = filepath.Join(filepath.Dir(cfg.AddonPath), "SavedVariables")
+	}
+	if svPath == "" {
+		return nil, fmt.Errorf("saved variables path not configured")
+	}
+	return ParseInspectorSavedVars(svPath)
+}
+

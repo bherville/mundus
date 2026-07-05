@@ -54,6 +54,22 @@ export function BrowseView() {
     }
   }, [selectedProvider, fetchCategories, browseCatalog]);
 
+  // Live debounced search as the user types
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!query) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setLocalError(null);
+      fetchCatalog(query).catch((err: any) => {
+        setLocalError(err.message || String(err));
+      });
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery, fetchCatalog]);
+
   // Handle category selection
   const handleCategoryClick = async (categoryName: string) => {
     setSelectedCategory(categoryName);
@@ -100,9 +116,42 @@ export function BrowseView() {
 
   // Unify and filter the displayed addons
   const displayAddons = useMemo(() => {
-    // If there is an active search query, show search catalog results
-    // Otherwise, show browsed category results
-    let list = searchQuery ? catalog : browsedAddons;
+    let list: domain.AddonMetadata[];
+
+    if (searchQuery.trim()) {
+      // Unify catalog and browsedAddons without duplicates for instant live filtering
+      const map = new Map<string, domain.AddonMetadata>();
+      for (const addon of browsedAddons) {
+        const key = addon.id || addon.name || "";
+        if (key) map.set(key, addon);
+      }
+      for (const addon of catalog) {
+        const key = addon.id || addon.name || "";
+        if (key) map.set(key, addon);
+      }
+      const combined = Array.from(map.values());
+
+      const tokens = searchQuery
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+
+      list = combined.filter((addon) => {
+        const name = (addon.name || "").toLowerCase();
+        const author = (addon.author || "").toLowerCase();
+        const desc = (addon.description || "").toLowerCase();
+
+        return tokens.every(
+          (token) =>
+            name.includes(token) ||
+            author.includes(token) ||
+            desc.includes(token),
+        );
+      });
+    } else {
+      list = browsedAddons;
+    }
 
     // Additionally filter by category client-side if selected
     if (selectedCategory) {

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/logger"
+	"gitlab.com/bherville/mundus/libs/core/provider"
 )
 
 var (
@@ -31,10 +32,29 @@ type Client struct {
 
 // NewClient creates a new API client configured for ESOUI.
 func NewClient() *Client {
+	// Clean up legacy cache files if they exist to reclaim space
+	cleanupLegacyCache()
+
 	return &Client{
 		http: &http.Client{
 			Timeout: 15 * time.Second,
 		},
+	}
+}
+
+func cleanupLegacyCache() {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return
+	}
+	legacyDir := filepath.Join(configDir, "mundus")
+	if _, err := os.Stat(legacyDir); err == nil {
+		_ = os.RemoveAll(filepath.Join(legacyDir, "details"))
+		_ = os.Remove(filepath.Join(legacyDir, "filelist.json"))
+		_ = os.Remove(filepath.Join(legacyDir, "categorylist.json"))
+		if files, err := os.ReadDir(legacyDir); err == nil && len(files) == 0 {
+			_ = os.Remove(legacyDir)
+		}
 	}
 }
 
@@ -50,20 +70,11 @@ func (c *Client) ClearCache() {
 	lastCategoryFetch = time.Time{}
 	globalCategoryLock.Unlock()
 
-	configDir, err := os.UserConfigDir()
-	if err == nil {
-		os.RemoveAll(filepath.Join(configDir, "mundus", "details"))
-		os.Remove(filepath.Join(configDir, "mundus", "filelist.json"))
-		os.Remove(filepath.Join(configDir, "mundus", "categorylist.json"))
-	}
+	_ = provider.ClearProviderCacheDir("esoui")
 }
 
 func getCachePath() string {
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		configDir = "."
-	}
-	return filepath.Join(configDir, "mundus", "filelist.json")
+	return filepath.Join(provider.GetProviderCacheDir("esoui"), "filelist.json")
 }
 
 // GetFileList fetches the global filelist.json and caches it in memory and on disk.
@@ -136,11 +147,7 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 }
 
 func getDetailsCachePath(id string) string {
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		configDir = "."
-	}
-	return filepath.Join(configDir, "mundus", "details", fmt.Sprintf("%s.json", id))
+	return filepath.Join(provider.GetProviderCacheDir("esoui"), "details", fmt.Sprintf("%s.json", id))
 }
 
 // GetDetails gets full metadata for a single addon by ID, utilizing a local disk cache.
@@ -290,11 +297,7 @@ func (c *Client) Search(query string) ([]APIAddon, error) {
 }
 
 func getCategoryCachePath() string {
-	configDir, err := os.UserConfigDir()
-	if err != nil {
-		configDir = "."
-	}
-	return filepath.Join(configDir, "mundus", "categorylist.json")
+	return filepath.Join(provider.GetProviderCacheDir("esoui"), "categorylist.json")
 }
 
 // GetCategoryList fetches the global categorylist.json and caches it in memory and on disk.
