@@ -2,6 +2,7 @@ import React from 'react';
 import { useSettingsStore } from '../stores/settingsStore';
 import { ShieldCheck, Server, XCircle } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useTranslation, Trans } from 'react-i18next';
 
 interface UpdateConsentModalProps {
   onComplete: () => void;
@@ -9,13 +10,14 @@ interface UpdateConsentModalProps {
 
 export function UpdateConsentModal({ onComplete }: UpdateConsentModalProps) {
   const { updateConfig } = useSettingsStore();
+  const { t } = useTranslation();
 
   const handleEnable = async () => {
     await updateConfig({
       update_check_prompted: true,
       auto_check_updates: true
     });
-    toast.success('Automatic updates enabled!');
+    toast.success(t('updateConsent.toastEnabled'));
     onComplete();
   };
 
@@ -24,7 +26,7 @@ export function UpdateConsentModal({ onComplete }: UpdateConsentModalProps) {
       update_check_prompted: true,
       auto_check_updates: false
     });
-    toast('Automatic updates disabled.', { icon: 'ℹ️' });
+    toast(t('updateConsent.toastDisabled'), { icon: 'ℹ️' });
     onComplete();
   };
 
@@ -41,24 +43,26 @@ export function UpdateConsentModal({ onComplete }: UpdateConsentModalProps) {
           </div>
           
           <h2 className="text-2xl font-display text-eso-gold text-center tracking-wider mb-4">
-            Enable Automatic Updates?
+            {t('updateConsent.title')}
           </h2>
           
           <p className="text-eso-light text-center mb-6 leading-relaxed">
-            Mundus can automatically check for updates to both your installed addons and the Mundus application itself when you start the app.
+            {t('updateConsent.description')}
           </p>
 
           <div className="bg-eso-charcoal/50 border border-eso-charcoal rounded-lg p-4 mb-8 space-y-3">
             <div className="flex items-start gap-3">
               <Server className="w-5 h-5 text-eso-stone mt-0.5 flex-shrink-0" />
               <p className="text-sm text-eso-stone">
-                If enabled, Mundus will periodically send network requests to <strong>ESOUI</strong> and <strong>GitLab/Backblaze B2</strong> to fetch the latest version information.
+                <Trans i18nKey="updateConsent.networkNote">
+                  If enabled, Mundus will periodically send network requests to <strong>ESOUI</strong> and <strong>Mundus CDN / GitLab</strong> to fetch the latest version information.
+                </Trans>
               </p>
             </div>
             <div className="flex items-start gap-3">
               <XCircle className="w-5 h-5 text-eso-stone mt-0.5 flex-shrink-0" />
               <p className="text-sm text-eso-stone">
-                You can change this at any time in the General Settings menu.
+                {t('updateConsent.settingsNote')}
               </p>
             </div>
           </div>
@@ -68,13 +72,13 @@ export function UpdateConsentModal({ onComplete }: UpdateConsentModalProps) {
               onClick={handleDisable}
               className="flex-1 px-4 py-3 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light font-medium rounded-lg transition-colors border border-eso-charcoal hover:border-eso-stone"
             >
-              No, Thanks
+              {t('updateConsent.noThanks')}
             </button>
             <button 
               onClick={handleEnable}
               className="flex-1 px-4 py-3 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-bold rounded-lg transition-colors shadow-lg hover:shadow-eso-gold/20"
             >
-              Enable Auto-Check
+              {t('updateConsent.enable')}
             </button>
           </div>
         </div>

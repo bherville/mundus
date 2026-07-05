@@ -16,6 +16,7 @@ import (
 
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 	"golang.org/x/mod/semver"
+	"gitlab.com/bherville/mundus/libs/core/buildconfig"
 	"gitlab.com/bherville/mundus/libs/core/queue"
 )
 
@@ -129,7 +130,32 @@ func (a *App) checkForAppUpdatesWithProgress(progress func(string)) (*UpdateInfo
 	var info *UpdateInfo
 	var err error
 
-	if keyID == "" || appKey == "" {
+	if buildconfig.IsCloudflareCDN() {
+		reportProgress(progress, "Checking for updates via Cloudflare CDN...")
+		updateURL := fmt.Sprintf("%s/latest-version.json", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"))
+		req, errReq := http.NewRequest("GET", updateURL, nil)
+		if errReq == nil {
+			resp, errResp := http.DefaultClient.Do(req)
+			if errResp == nil && resp.StatusCode == http.StatusOK {
+				var decodedInfo UpdateInfo
+				if errDec := json.NewDecoder(resp.Body).Decode(&decodedInfo); errDec == nil {
+					info = &decodedInfo
+					reportProgress(progress, fmt.Sprintf("Retrieved latest version manifest: %s", info.Version))
+				}
+				resp.Body.Close()
+			} else if errResp != nil {
+				err = errResp
+			}
+		} else {
+			err = errReq
+		}
+
+		if info == nil {
+			reportProgress(progress, "CDN check failed. Using GitLab Releases API fallback...")
+			time.Sleep(200 * time.Millisecond)
+			info, err = a.checkGitLabUpdatesWithProgress(progress)
+		}
+	} else if keyID == "" || appKey == "" {
 		reportProgress(progress, "B2 credentials not configured. Using GitLab Releases API fallback...")
 		time.Sleep(200 * time.Millisecond)
 		info, err = a.checkGitLabUpdatesWithProgress(progress)
@@ -299,8 +325,21 @@ func (a *App) QueueAppUpdateCheck() error {
 // ApplyAppUpdate downloads the update and applies it depending on the OS.
 func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 	if runtime.GOOS == "linux" {
-		// Open browser to the URL containing the downloads
-		// Based on user feedback, we use a browser fallback for linux
+		if buildconfig.IsCloudflareCDN() {
+			platformKey := "linux-amd64"
+			if _, err := exec.LookPath("dpkg"); err == nil {
+				platformKey = "linux-amd64-deb"
+			} else if _, err := exec.LookPath("rpm"); err == nil {
+				platformKey = "linux-amd64-rpm"
+			}
+			if platformInfo, ok := info.Platforms[platformKey]; ok {
+				downloadURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"), platformInfo.Filename)
+				wailsruntime.BrowserOpenURL(a.ctx, downloadURL)
+				return nil
+			}
+		}
+
+		// Fallback to gitlab release page
 		url := fmt.Sprintf("https://gitlab.com/bherville/mundus/-/releases/v%s", info.Version)
 		wailsruntime.BrowserOpenURL(a.ctx, url)
 		return nil
@@ -320,20 +359,27 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Downloading update...")
 		
 		var downloadURL string
-		auth, err := a.authorizeB2()
-		if err != nil {
-			// Fallback to gitlab download
-			downloadURL = fmt.Sprintf("https://gitlab.com/bherville/mundus/-/releases/%s/downloads/%s", info.Version, platformInfo.Filename)
+		var auth *b2AuthResponse
+		var errAuth error
+
+		if buildconfig.IsCloudflareCDN() {
+			downloadURL = fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"), platformInfo.Filename)
 		} else {
-			_, _, bucketName := a.getB2Credentials()
-			downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.ApiInfo.StorageApi.DownloadUrl, bucketName, platformInfo.Filename)
+			auth, errAuth = a.authorizeB2()
+			if errAuth != nil {
+				// Fallback to gitlab download
+				downloadURL = fmt.Sprintf("https://gitlab.com/bherville/mundus/-/releases/%s/downloads/%s", info.Version, platformInfo.Filename)
+			} else {
+				_, _, bucketName := a.getB2Credentials()
+				downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.ApiInfo.StorageApi.DownloadUrl, bucketName, platformInfo.Filename)
+			}
 		}
 
 		req, err := http.NewRequest("GET", downloadURL, nil)
 		if err != nil {
 			return err
 		}
-		if auth != nil {
+		if auth != nil && !buildconfig.IsCloudflareCDN() {
 			req.Header.Set("Authorization", auth.AuthorizationToken)
 		}
 

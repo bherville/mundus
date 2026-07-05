@@ -73,5 +73,15 @@
     "failedQueue": "Fehler beim Einreihen der Update-Prüfung: ",
     "applyingUpdate": "Update wird angewendet. Mundus wird in Kürze neu gestartet...",
     "failedApply": "Fehler beim Anwenden des Updates: "
+  },
+  "updateConsent": {
+    "title": "Automatische Updates aktivieren?",
+    "description": "Mundus kann beim Starten der App automatisch nach Updates für Ihre installierten Addons und die Mundus-Anwendung selbst suchen.",
+    "networkNote": "Wenn diese Option aktiviert ist, sendet Mundus regelmäßig Netzwerkanfragen an <0>ESOUI</0> und <1>Mundus CDN / GitLab</1>, um die neuesten Versionsinformationen abzurufen.",
+    "settingsNote": "Sie können dies jederzeit im Menü für allgemeine Einstellungen ändern.",
+    "noThanks": "Nein, danke",
+    "enable": "Automatische Prüfung aktivieren",
+    "toastEnabled": "Automatische Updates aktiviert!",
+    "toastDisabled": "Automatische Updates deaktiviert."
   }
 }

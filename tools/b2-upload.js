@@ -32,24 +32,56 @@ async function main() {
         return '';
     };
 
+    const files = fs.readdirSync(binDir);
+    const platforms = {};
+
+    // Find all files that are not checksums or JSON
+    const payloadFiles = files.filter(f => !f.endsWith('.sha256') && !f.endsWith('.json') && fs.statSync(path.join(binDir, f)).isFile());
+
+    for (const file of payloadFiles) {
+        let platformKey = null;
+
+        if (file === 'MundusSetup.exe') {
+            platformKey = 'windows-amd64';
+        } else if (file === 'mundus-windows-amd64.exe') {
+            platformKey = 'windows-amd64-exe';
+        } else if (file === 'mundus-cli-windows-amd64.exe') {
+            platformKey = 'windows-amd64-cli';
+        } else if (file.endsWith('.deb')) {
+            const match = file.match(/mundus-linux-(.+?)\.deb/);
+            if (match) {
+                platformKey = `linux-${match[1]}-deb`;
+            }
+        } else if (file.endsWith('.rpm')) {
+            const match = file.match(/mundus-linux-(.+?)\.rpm/);
+            if (match) {
+                platformKey = `linux-${match[1]}-rpm`;
+            }
+        } else if (file.startsWith('mundus-cli-linux-')) {
+            const arch = file.substring('mundus-cli-linux-'.length);
+            if (arch) {
+                platformKey = `linux-${arch}-cli`;
+            }
+        } else if (file.startsWith('mundus-linux-')) {
+            const arch = file.substring('mundus-linux-'.length);
+            if (arch) {
+                platformKey = `linux-${arch}`;
+            }
+        }
+
+        if (platformKey) {
+            platforms[platformKey] = {
+                filename: file,
+                checksum: readChecksum(`${file}.sha256`)
+            };
+        }
+    }
+
     const updateInfo = {
         version: version,
         release_date: new Date().toISOString(),
         release_notes: releaseNotes,
-        platforms: {
-            "windows-amd64": {
-                filename: 'MundusSetup.exe',
-                checksum: readChecksum('MundusSetup.exe.sha256')
-            },
-            "linux-amd64-deb": {
-                filename: 'mundus-linux-amd64.deb',
-                checksum: readChecksum('mundus-linux-amd64.deb.sha256')
-            },
-            "linux-amd64-rpm": {
-                filename: 'mundus-linux-amd64.rpm',
-                checksum: readChecksum('mundus-linux-amd64.rpm.sha256')
-            }
-        }
+        platforms: platforms
     };
 
     const latestVersionJsonPath = path.join(binDir, 'latest-version.json');
@@ -84,15 +116,26 @@ async function main() {
             ContentType: contentType
         });
 
-        console.log(`Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME}...`);
+        console.log(`Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME} (${contentType})...`);
         await s3Client.send(command);
         console.log(`Successfully uploaded ${objectKey}.`);
     };
 
-    await uploadFile(latestVersionJsonPath, 'latest-version.json', 'application/json');
-    await uploadFile(path.join(binDir, 'MundusSetup.exe'), 'MundusSetup.exe', 'application/x-msdownload');
-    await uploadFile(path.join(binDir, 'mundus-linux-amd64.deb'), 'mundus-linux-amd64.deb', 'application/vnd.debian.binary-package');
-    await uploadFile(path.join(binDir, 'mundus-linux-amd64.rpm'), 'mundus-linux-amd64.rpm', 'application/x-rpm');
+    // Upload all files in binDir
+    const allFilesToUpload = fs.readdirSync(binDir).filter(f => fs.statSync(path.join(binDir, f)).isFile());
+
+    const getContentType = (filename) => {
+        if (filename.endsWith('.json')) return 'application/json';
+        if (filename.endsWith('.exe')) return 'application/x-msdownload';
+        if (filename.endsWith('.deb')) return 'application/vnd.debian.binary-package';
+        if (filename.endsWith('.rpm')) return 'application/x-rpm';
+        if (filename.endsWith('.sha256')) return 'text/plain';
+        return 'application/octet-stream';
+    };
+
+    for (const file of allFilesToUpload) {
+        await uploadFile(path.join(binDir, file), file, getContentType(file));
+    }
 }
 
 main().catch(err => {
