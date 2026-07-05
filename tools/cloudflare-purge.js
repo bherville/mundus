@@ -39,8 +39,10 @@ async function main() {
   });
   console.log("");
 
+  // Cloudflare prefix purge requires that URI schemes (http:// or https://) be omitted.
+  const prefixBase = base.replace(/^https?:\/\//, "");
   console.log(
-    `Purging path prefixes (${base}/ and ${base}) from Cloudflare cache (to clear Slice / Range chunks)...`,
+    `Purging path prefixes (${prefixBase}/ and ${prefixBase}) from Cloudflare cache (to clear Slice / Range chunks)...`,
   );
   const prefixResponse = await fetch(
     `https://api.cloudflare.com/client/v4/zones/${process.env.CLOUDFLARE_ZONE_ID}/purge_cache`,
@@ -50,7 +52,7 @@ async function main() {
         Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ prefixes: [`${base}/`, base] }),
+      body: JSON.stringify({ prefixes: [`${prefixBase}/`, prefixBase] }),
     },
   );
 
