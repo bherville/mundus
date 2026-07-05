@@ -267,7 +267,7 @@ func (c *Client) FetchIndex() (*RegistryIndex, error) {
 	}
 
 	logger.Infof("Fetching Mundus registry index...")
-	resp, err := c.get("addons/index.json")
+	resp, err := c.get("index.json")
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch registry index: %w", err)
 	}
@@ -295,7 +295,7 @@ func (c *Client) FetchAddonManifest(addonID string) (*RegistryAddonManifest, err
 	}
 	c.cacheMutex.Unlock()
 
-	relativePath := fmt.Sprintf("addons/%s/manifest.json", addonID)
+	relativePath := fmt.Sprintf("%s/manifest.json", addonID)
 	logger.Infof("Fetching addon manifest for %s...", addonID)
 	resp, err := c.get(relativePath)
 	if err != nil {
