@@ -136,6 +136,36 @@ async function main() {
     for (const file of allFilesToUpload) {
         await uploadFile(path.join(binDir, file), file, getContentType(file));
     }
+
+    // Cloudflare Cache Purge Process
+    if (process.env.CLOUDFLARE_ZONE_ID && process.env.CLOUDFLARE_API_TOKEN) {
+        console.log("Purging Cloudflare cache for published release files...");
+        const cdnBaseUrl = process.env.MUNDUS_CDN_URL || "https://mundus.bherville.com/releases";
+        
+        // Build array of URLs to purge (e.g. latest-version.json, binaries, checksums)
+        const urlsToPurge = allFilesToUpload.map(f => `${cdnBaseUrl}/${f}`);
+        
+        try {
+            const response = await fetch(`https://api.cloudflare.com/client/v4/zones/${process.env.CLOUDFLARE_ZONE_ID}/purge_cache`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ files: urlsToPurge })
+            });
+            const result = await response.json();
+            if (result.success) {
+                console.log(`Successfully purged ${urlsToPurge.length} URLs from Cloudflare cache.`);
+            } else {
+                console.warn("Cloudflare cache purge failed:", result.errors);
+            }
+        } catch (err) {
+            console.error("Error purging Cloudflare cache:", err.message);
+        }
+    } else {
+        console.log("CLOUDFLARE_ZONE_ID or CLOUDFLARE_API_TOKEN not set, skipping cache purge.");
+    }
 }
 
 main().catch(err => {
