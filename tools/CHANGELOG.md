@@ -1,5 +1,7 @@
 # mundus-tools
 
+## 0.33.0
+
 ## 0.32.4
 
 ### Patch Changes
