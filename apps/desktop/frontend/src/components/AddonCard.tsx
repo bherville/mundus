@@ -1,27 +1,47 @@
-import React, { useState } from 'react';
-import { Download, Trash2, Loader2, ArrowUpCircle, EyeOff, AlertTriangle, Clock } from 'lucide-react';
-import { domain } from '../../wailsjs/go/models';
-import { StatusBadge } from './StatusBadge';
-import { UnmanagedResolver } from './UnmanagedResolver';
-import { ActionMenu } from './ActionMenu';
-import { ConfirmModal } from './ConfirmModal';
-import { useAddonStore } from '../stores/addonStore';
-import { GetAddonDetails } from '../../wailsjs/go/main/App';
-import { toast } from 'react-hot-toast';
-import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
-import { ToggleSwitch, ProviderBadge } from './UIComponents';
-import { useQueueStore, getAddonQueueStatus } from '../stores/queueStore';
+import React, { useState } from "react";
+import {
+  Download,
+  Trash2,
+  Loader2,
+  ArrowUpCircle,
+  EyeOff,
+  AlertTriangle,
+  Clock,
+} from "lucide-react";
+import { domain } from "../../wailsjs/go/models";
+import { StatusBadge } from "./StatusBadge";
+import { UnmanagedResolver } from "./UnmanagedResolver";
+import { ActionMenu } from "./ActionMenu";
+import { ConfirmModal } from "./ConfirmModal";
+import { useAddonStore } from "../stores/addonStore";
+import { GetAddonDetails } from "../../wailsjs/go/main/App";
+import { toast } from "react-hot-toast";
+import {
+  buildInstalledDependencyKeys,
+  isDependencySatisfied,
+} from "../utils/dependencies";
+import { ToggleSwitch, ProviderBadge } from "./UIComponents";
+import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 
 function cleanDescription(desc: string): string {
-  if (!desc) return '';
+  if (!desc) return "";
   // Strip BBCode tags
-  let cleaned = desc.replace(/\[\/?([a-zA-Z0-9*]+)(?:="?[^"]*"?)?\]/g, '');
-  cleaned = cleaned.replace(/\[\]/g, '');
+  let cleaned = desc.replace(/\[\/?([a-zA-Z0-9*]+)(?:="?[^"]*"?)?\]/g, "");
+  cleaned = cleaned.replace(/\[\]/g, "");
   // Decode numeric HTML entities
-  cleaned = cleaned.replace(/&#(\d+);/g, (_, dec) => String.fromCharCode(parseInt(dec, 10)));
-  cleaned = cleaned.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  cleaned = cleaned.replace(/&#(\d+);/g, (_, dec) =>
+    String.fromCharCode(parseInt(dec, 10)),
+  );
+  cleaned = cleaned.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
+    String.fromCharCode(parseInt(hex, 16)),
+  );
   // Decode common named entities
-  cleaned = cleaned.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+  cleaned = cleaned
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
   return cleaned;
 }
 
@@ -41,7 +61,21 @@ interface AddonCardProps {
   compact?: boolean;
 }
 
-export function AddonCard({ addon, status, isInstalling, folderName: propFolderName, isEnabled: propIsEnabled, onInstall, onRemove, onUpdate, onIgnore, onLink, onResolveConflict, onClick, compact }: AddonCardProps) {
+export function AddonCard({
+  addon,
+  status,
+  isInstalling,
+  folderName: propFolderName,
+  isEnabled: propIsEnabled,
+  onInstall,
+  onRemove,
+  onUpdate,
+  onIgnore,
+  onLink,
+  onResolveConflict,
+  onClick,
+  compact,
+}: AddonCardProps) {
   const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [removeVars, setRemoveVars] = useState(false);
@@ -51,34 +85,42 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
   const [fetchedDesc, setFetchedDesc] = useState<string | null>(null);
 
   const tasks = useQueueStore((s) => s.tasks);
-  const folderName = propFolderName || addon.id || addon.name || '';
+  const folderName = propFolderName || addon.id || addon.name || "";
   const queueStatus = getAddonQueueStatus(addon.id, folderName, tasks);
   const displayStatus = queueStatus || status;
 
   React.useEffect(() => {
     if (!addon.description && addon.id) {
-       GetAddonDetails(addon.id)
-         .then(details => {
-           if (details && details.description) {
-             setFetchedDesc(details.description);
-           }
-         })
-         .catch(() => {});
+      GetAddonDetails(addon.id)
+        .then((details) => {
+          if (details && details.description) {
+            setFetchedDesc(details.description);
+          }
+        })
+        .catch(() => {});
     }
   }, [addon.id, addon.description]);
 
-  const displayDesc = addon.description || fetchedDesc || '';
+  const displayDesc = addon.description || fetchedDesc || "";
 
   if (compact) {
     return (
       <div className="bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full">
         <div className="flex items-center justify-between gap-3 min-w-0 w-full">
           <div className="min-w-0 flex-1">
-            <h4 className="text-sm font-semibold text-eso-light truncate" title={addon.name}>
+            <h4
+              className="text-sm font-semibold text-eso-light truncate"
+              title={addon.name}
+            >
               {addon.name}
             </h4>
             <div className="text-xs text-eso-stone flex items-center gap-2 mt-0.5">
-              <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
+              <span>
+                By{" "}
+                <span className="text-eso-light">
+                  {addon.author || "Unknown"}
+                </span>
+              </span>
               <span>•</span>
               <span className="font-mono text-xs">v{addon.version}</span>
               {addon.provider_name && (
@@ -97,9 +139,10 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     );
   }
 
-  let cardStyle = status === 'Conflict'
-    ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
-    : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
+  let cardStyle =
+    status === "Conflict"
+      ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
+      : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
 
   if (onClick) {
     cardStyle += " cursor-pointer";
@@ -123,7 +166,9 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     const newStatus = !isEnabled;
     try {
       await store.setAddonEnabled(folderName, newStatus);
-      toast.success(`${newStatus ? 'Enabled' : 'Disabled'} ${addon.name}. Type /reloadui in-game to apply.`);
+      toast.success(
+        `${newStatus ? "Enabled" : "Disabled"} ${addon.name}. Type /reloadui in-game to apply.`,
+      );
     } catch (err: any) {
       toast.error(`Failed to toggle addon: ${err.message || err}`);
     } finally {
@@ -131,13 +176,18 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     }
   };
 
-  const handleDependencyClick = async (e: React.MouseEvent, depName: string) => {
+  const handleDependencyClick = async (
+    e: React.MouseEvent,
+    depName: string,
+  ) => {
     e.stopPropagation();
     const store = useAddonStore.getState();
 
     // 1. Check if it's already installed
-    const installedAddon = store.installed.find(a => {
-      const folder = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+    const installedAddon = store.installed.find((a) => {
+      const folder = a.installed_path
+        ? a.installed_path.split(/[\\/]/).pop() || ""
+        : "";
       return (
         folder.toLowerCase() === depName.toLowerCase() ||
         a.manifest_name?.toLowerCase() === depName.toLowerCase() ||
@@ -154,7 +204,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     // 2. Fetch details from catalog via search & getDetails
     const fetchPromise = (async () => {
       const res = await store.searchDependency(depName);
-      let targetId = '';
+      let targetId = "";
       if (res && res.best_match_id) {
         targetId = res.best_match_id;
       } else if (res && res.results && res.results.length > 0) {
@@ -174,7 +224,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
     toast.promise(fetchPromise, {
       loading: `Loading details for ${depName}...`,
       success: `Loaded details for ${depName}`,
-      error: (err) => err.message || `Failed to load details for ${depName}`
+      error: (err) => err.message || `Failed to load details for ${depName}`,
     });
   };
 
@@ -183,11 +233,14 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 min-w-0 w-full">
         <div className="flex-1 min-w-0 w-full">
           <div className="flex items-start sm:items-center gap-3 mb-1 min-w-0 w-full">
-            <h3 className="text-lg font-semibold text-eso-light truncate flex-1 min-w-0" title={addon.name}>
+            <h3
+              className="text-lg font-semibold text-eso-light truncate flex-1 min-w-0"
+              title={addon.name}
+            >
               {addon.name}
             </h3>
             <div className="shrink-0 mt-1 sm:mt-0 flex items-center gap-3">
-              {status !== 'available' && (
+              {status !== "available" && (
                 <ToggleSwitch
                   isEnabled={isEnabled}
                   isToggling={isToggling}
@@ -200,13 +253,22 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
           </div>
 
           <div className="text-sm text-eso-stone mb-3 flex flex-wrap items-center gap-2">
-            <span>By <span className="text-eso-light">{addon.author || 'Unknown'}</span></span>
+            <span>
+              By{" "}
+              <span className="text-eso-light">
+                {addon.author || "Unknown"}
+              </span>
+            </span>
             <span>•</span>
             <span className="font-mono text-xs">v{addon.version}</span>
-            {addon.last_updated && <>
-              <span>•</span>
-              <span className="font-mono text-xs">{new Date(addon.last_updated).toLocaleDateString()}</span>
-            </>}
+            {addon.last_updated && (
+              <>
+                <span>•</span>
+                <span className="font-mono text-xs">
+                  {new Date(addon.last_updated).toLocaleDateString()}
+                </span>
+              </>
+            )}
             {addon.category && (
               <>
                 <span>•</span>
@@ -221,8 +283,11 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             )}
           </div>
 
-          <p className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed" title={cleanDescription(displayDesc)}>
-            {cleanDescription(displayDesc) || 'No description available.'}
+          <p
+            className="text-sm text-eso-stone/80 line-clamp-2 leading-relaxed"
+            title={cleanDescription(displayDesc)}
+          >
+            {cleanDescription(displayDesc) || "No description available."}
           </p>
 
           {/* Dependency Visualization */}
@@ -236,32 +301,49 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             const requiredBy = node.dependent_dirs || [];
             if (dependsOn.length === 0 && requiredBy.length === 0) return null;
 
-            const installedKeys = buildInstalledDependencyKeys(useAddonStore.getState().installed);
+            const installedKeys = buildInstalledDependencyKeys(
+              useAddonStore.getState().installed,
+            );
 
             return (
               <div className="mt-4 flex flex-col gap-2">
                 {dependsOn.length > 0 && (
                   <div>
                     <button
-                      onClick={(e) => { e.stopPropagation(); setShowDependsOn(!showDependsOn); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowDependsOn(!showDependsOn);
+                      }}
                       className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
                     >
-                      {showDependsOn ? 'Hide Depends On' : `Show Depends On (${dependsOn.length})`}
+                      {showDependsOn
+                        ? "Hide Depends On"
+                        : `Show Depends On (${dependsOn.length})`}
                     </button>
                     {showDependsOn && (
                       <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
-                          {dependsOn.map(dep => {
-                            const isMissing = !isDependencySatisfied(dep, installedKeys);
+                          {dependsOn.map((dep) => {
+                            const isMissing = !isDependencySatisfied(
+                              dep,
+                              installedKeys,
+                            );
                             return (
-                              <li key={dep} className={isMissing ? 'text-red-400' : ''}>
+                              <li
+                                key={dep}
+                                className={isMissing ? "text-red-400" : ""}
+                              >
                                 <button
                                   onClick={(e) => handleDependencyClick(e, dep)}
-                                  className={`hover:underline text-left cursor-pointer transition-colors ${isMissing ? 'hover:text-red-300' : 'hover:text-eso-gold'}`}
+                                  className={`hover:underline text-left cursor-pointer transition-colors ${isMissing ? "hover:text-red-300" : "hover:text-eso-gold"}`}
                                 >
                                   {dep}
                                 </button>
-                                {isMissing && <span className="ml-1 text-red-500 text-[10px]">(Missing)</span>}
+                                {isMissing && (
+                                  <span className="ml-1 text-red-500 text-[10px]">
+                                    (Missing)
+                                  </span>
+                                )}
                               </li>
                             );
                           })}
@@ -274,15 +356,20 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 {requiredBy.length > 0 && (
                   <div>
                     <button
-                      onClick={(e) => { e.stopPropagation(); setShowRequiredBy(!showRequiredBy); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowRequiredBy(!showRequiredBy);
+                      }}
                       className="text-xs font-semibold text-eso-gold/80 hover:text-eso-gold transition-colors flex items-center gap-1"
                     >
-                      {showRequiredBy ? 'Hide Required By' : `Show Required By (${requiredBy.length})`}
+                      {showRequiredBy
+                        ? "Hide Required By"
+                        : `Show Required By (${requiredBy.length})`}
                     </button>
                     {showRequiredBy && (
                       <div className="mt-1 text-xs bg-eso-charcoal/20 p-2 rounded border border-eso-charcoal/50">
                         <ul className="list-disc list-inside text-eso-stone space-y-0.5">
-                          {requiredBy.map(req => (
+                          {requiredBy.map((req) => (
                             <li key={req}>
                               <button
                                 onClick={(e) => handleDependencyClick(e, req)}
@@ -302,8 +389,11 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
           })()}
         </div>
 
-        <div className="flex flex-col gap-2 shrink-0 w-full sm:w-[150px]" onClick={(e) => e.stopPropagation()}>
-          {displayStatus === 'upgrading' && (
+        <div
+          className="flex flex-col gap-2 shrink-0 w-full sm:w-[150px]"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {displayStatus === "upgrading" && (
             <button
               disabled
               className="flex items-center justify-center gap-2 px-4 py-2 bg-purple-500/20 text-purple-300 font-semibold rounded-lg border border-purple-500/30 cursor-not-allowed w-full"
@@ -313,7 +403,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             </button>
           )}
 
-          {displayStatus === 'queued' && (
+          {displayStatus === "queued" && (
             <button
               disabled
               className="flex items-center justify-center gap-2 px-4 py-2 bg-blue-500/20 text-blue-300 font-semibold rounded-lg border border-blue-500/30 cursor-not-allowed w-full"
@@ -323,20 +413,24 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             </button>
           )}
 
-          {displayStatus !== 'upgrading' && displayStatus !== 'queued' && (
+          {displayStatus !== "upgrading" && displayStatus !== "queued" && (
             <>
-              {status === 'available' && onInstall && (
+              {status === "available" && onInstall && (
                 <button
                   onClick={onInstall}
                   disabled={isInstalling}
                   className="flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                  {isInstalling ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
                   <span>Install</span>
                 </button>
               )}
 
-              {status === 'update_ready' && onUpdate && (
+              {status === "update_ready" && onUpdate && (
                 <div className="flex flex-col gap-1">
                   <div className="flex gap-2">
                     <button
@@ -344,7 +438,11 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                       disabled={isInstalling}
                       className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                      {isInstalling ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <ArrowUpCircle className="w-4 h-4" />
+                      )}
                       <span>Update</span>
                     </button>
                   </div>
@@ -362,7 +460,7 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 </div>
               )}
 
-              {status === 'Conflict' && onResolveConflict && (
+              {status === "Conflict" && onResolveConflict && (
                 <button
                   onClick={onResolveConflict}
                   disabled={isInstalling}
@@ -373,24 +471,38 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                 </button>
               )}
 
-              {status !== 'available' && status !== 'Unmanaged' && status !== 'Conflict' && onRemove && (
-                <div className="flex justify-end">
-                  <ActionMenu
-                    status={status}
-                    isIgnored={addon.ignored}
-                    onUninstall={() => setShowUninstallModal(true)}
-                    onReinstall={() => setShowReinstallModal(true)}
-                    onToggleIgnore={() => useAddonStore.getState().ignoreUpdate(addon.id, !addon.ignored)}
-                    onViewWebsite={addon.url ? () => useAddonStore.getState().openBrowserURL(addon.url) : undefined}
-                    onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
-                  />
-                </div>
-              )}
+              {status !== "available" &&
+                status !== "Unmanaged" &&
+                status !== "Conflict" &&
+                onRemove && (
+                  <div className="flex justify-end">
+                    <ActionMenu
+                      status={status}
+                      isIgnored={addon.ignored}
+                      onUninstall={() => setShowUninstallModal(true)}
+                      onReinstall={() => setShowReinstallModal(true)}
+                      onToggleIgnore={() =>
+                        useAddonStore
+                          .getState()
+                          .ignoreUpdate(addon.id, !addon.ignored)
+                      }
+                      onViewWebsite={
+                        addon.url
+                          ? () =>
+                              useAddonStore.getState().openBrowserURL(addon.url)
+                          : undefined
+                      }
+                      onOpenFolder={() =>
+                        useAddonStore.getState().openLocalFolder(folderName)
+                      }
+                    />
+                  </div>
+                )}
 
-              {status === 'Unmanaged' && (
+              {status === "Unmanaged" && (
                 <div className="flex gap-2 items-center">
                   <UnmanagedResolver
-                    addonName={addon.name || addon.id || ''}
+                    addonName={addon.name || addon.id || ""}
                     folderName={folderName}
                     author={addon.author}
                     version={addon.version}
@@ -402,7 +514,9 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
                   />
                   <ActionMenu
                     status={status}
-                    onOpenFolder={() => useAddonStore.getState().openLocalFolder(folderName)}
+                    onOpenFolder={() =>
+                      useAddonStore.getState().openLocalFolder(folderName)
+                    }
                   />
                 </div>
               )}
@@ -430,7 +544,9 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             onChange={(e) => setRemoveVars(e.target.checked)}
             className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
           />
-          <span className="text-sm font-medium text-eso-light">Delete stored variables (SavedVariables)</span>
+          <span className="text-sm font-medium text-eso-light">
+            Delete stored variables (SavedVariables)
+          </span>
         </label>
       </ConfirmModal>
 
@@ -453,7 +569,9 @@ export function AddonCard({ addon, status, isInstalling, folderName: propFolderN
             onChange={(e) => setRemoveVars(e.target.checked)}
             className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
           />
-          <span className="text-sm font-medium text-eso-light">Delete stored variables before reinstallation</span>
+          <span className="text-sm font-medium text-eso-light">
+            Delete stored variables before reinstallation
+          </span>
         </label>
       </ConfirmModal>
     </div>

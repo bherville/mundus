@@ -1,10 +1,19 @@
-import React from 'react';
-import { Package, Compass, Settings, Database, Layers, Activity, ChevronDown, Info } from 'lucide-react';
-import { useSettingsStore } from '../stores/settingsStore';
-import { useQueueStore, QueueTask } from '../stores/queueStore';
-import { QueueModal } from './QueueModal';
-import { TaskStatusBadge } from './TaskComponents';
-import { useTranslation } from 'react-i18next';
+import React from "react";
+import {
+  Package,
+  Compass,
+  Settings,
+  Database,
+  Layers,
+  Activity,
+  ChevronDown,
+  Info,
+} from "lucide-react";
+import { useSettingsStore } from "../stores/settingsStore";
+import { useQueueStore, QueueTask } from "../stores/queueStore";
+import { QueueModal } from "./QueueModal";
+import { TaskStatusBadge } from "./TaskComponents";
+import { useTranslation } from "react-i18next";
 
 interface SidebarProps {
   currentView: string;
@@ -12,24 +21,37 @@ interface SidebarProps {
   updateCount: number;
 }
 
-export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps) {
-  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
+export function Sidebar({
+  currentView,
+  onChangeView,
+  updateCount,
+}: SidebarProps) {
+  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(
+    null,
+  );
   const { t } = useTranslation();
 
   const navItems = [
-    { id: 'installed', label: t('nav.myAddons'), icon: Package, badge: updateCount > 0 ? updateCount : undefined },
-    { id: 'browse', label: t('nav.browse'), icon: Compass },
-    { id: 'performance', label: t('nav.impactAnalysis'), icon: Activity },
-    { id: 'backups', label: t('nav.backups'), icon: Database },
-    { id: 'profiles', label: t('nav.profiles'), icon: Layers },
-    { id: 'queue', label: t('nav.taskQueue'), icon: Activity },
+    {
+      id: "installed",
+      label: t("nav.myAddons"),
+      icon: Package,
+      badge: updateCount > 0 ? updateCount : undefined,
+    },
+    { id: "browse", label: t("nav.browse"), icon: Compass },
+    { id: "performance", label: t("nav.impactAnalysis"), icon: Activity },
+    { id: "backups", label: t("nav.backups"), icon: Database },
+    { id: "profiles", label: t("nav.profiles"), icon: Layers },
+    { id: "queue", label: t("nav.taskQueue"), icon: Activity },
   ];
 
   return (
     <>
       <aside className="w-64 bg-eso-navy border-r border-eso-charcoal flex flex-col h-screen select-none">
         <div className="p-6 pb-2">
-          <h1 className="text-2xl font-display text-eso-gold tracking-wider uppercase">Mundus</h1>
+          <h1 className="text-2xl font-display text-eso-gold tracking-wider uppercase">
+            Mundus
+          </h1>
           <p className="text-xs text-eso-stone mt-1">ESO Addon Manager</p>
         </div>
 
@@ -43,16 +65,19 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
               key={item.id}
               onClick={() => {
                 if (currentView === item.id) {
-                  document.getElementById('main-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+                  document
+                    .getElementById("main-scroll-container")
+                    ?.scrollTo({ top: 0, behavior: "smooth" });
                 } else {
                   onChangeView(item.id);
                 }
               }}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group
-              ${currentView === item.id
-                  ? 'bg-eso-charcoal text-eso-gold shadow-sm'
-                  : 'text-eso-light hover:bg-eso-charcoal/50 hover:text-eso-gold-dim'
-                }`}
+              ${
+                currentView === item.id
+                  ? "bg-eso-charcoal text-eso-gold shadow-sm"
+                  : "text-eso-light hover:bg-eso-charcoal/50 hover:text-eso-gold-dim"
+              }`}
             >
               <item.icon className="w-5 h-5 opacity-80 group-hover:scale-110 transition-transform" />
               <span className="font-medium">{item.label}</span>
@@ -71,41 +96,52 @@ export function Sidebar({ currentView, onChangeView, updateCount }: SidebarProps
 
         <div className="p-4 mb-4 border-t border-eso-charcoal">
           <button
-            onClick={() => onChangeView('settings')}
+            onClick={() => onChangeView("settings")}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
-            ${currentView === 'settings'
-                ? 'bg-eso-charcoal text-eso-gold'
-                : 'text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light'
-              }`}
+            ${
+              currentView === "settings"
+                ? "bg-eso-charcoal text-eso-gold"
+                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
+            }`}
           >
             <Settings className="w-5 h-5" />
-            <span className="font-medium">{t('nav.settings')}</span>
+            <span className="font-medium">{t("nav.settings")}</span>
           </button>
 
           <button
-            onClick={() => onChangeView('about')}
+            onClick={() => onChangeView("about")}
             className={`w-full flex items-center gap-3 px-4 py-3 mt-2 rounded-lg transition-colors
-            ${currentView === 'about'
-                ? 'bg-eso-charcoal text-eso-gold'
-                : 'text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light'
-              }`}
+            ${
+              currentView === "about"
+                ? "bg-eso-charcoal text-eso-gold"
+                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
+            }`}
           >
             <Info className="w-5 h-5" />
-            <span className="font-medium">{t('nav.about')}</span>
+            <span className="font-medium">{t("nav.about")}</span>
           </button>
         </div>
       </aside>
-      <QueueModal taskId={selectedTaskId} onClose={() => setSelectedTaskId(null)} />
+      <QueueModal
+        taskId={selectedTaskId}
+        onClose={() => setSelectedTaskId(null)}
+      />
     </>
   );
 }
 
-function QueueWidget({ onTaskClick }: { onTaskClick: (task: QueueTask) => void }) {
+function QueueWidget({
+  onTaskClick,
+}: {
+  onTaskClick: (task: QueueTask) => void;
+}) {
   const { tasks } = useQueueStore();
   const [expanded, setExpanded] = React.useState(true);
   const { t } = useTranslation();
 
-  const activeTasks = tasks.filter((t: QueueTask) => t.status === 'Queued' || t.status === 'Running');
+  const activeTasks = tasks.filter(
+    (t: QueueTask) => t.status === "Queued" || t.status === "Running",
+  );
   const hasTasks = tasks.length > 0;
 
   if (!hasTasks) return null;
@@ -122,27 +158,43 @@ function QueueWidget({ onTaskClick }: { onTaskClick: (task: QueueTask) => void }
           ) : (
             <div className="w-2 h-2 rounded-full bg-green-500" />
           )}
-          <span className="font-medium">{t('common.tasks')} ({activeTasks.length})</span>
+          <span className="font-medium">
+            {t("common.tasks")} ({activeTasks.length})
+          </span>
         </div>
-        <span className="text-xs">{expanded ? '▲' : '▼'}</span>
+        <span className="text-xs">{expanded ? "▲" : "▼"}</span>
       </button>
 
       {expanded && (
         <div className="max-h-48 overflow-y-auto bg-eso-navy/50 p-2 space-y-2">
-          {tasks.slice().reverse().map((t: QueueTask) => (
-            <div
-              key={t.id}
-              onClick={() => onTaskClick(t)}
-              className="bg-eso-charcoal rounded p-2 text-xs cursor-pointer hover:bg-eso-charcoal-light transition-colors"
-            >
-              <div className="flex justify-between items-start mb-1">
-                <span className="font-semibold text-eso-light truncate max-w-[120px]" title={t.name}>{t.name}</span>
-                <TaskStatusBadge status={t.status} className="text-[10px]" />
+          {tasks
+            .slice()
+            .reverse()
+            .map((t: QueueTask) => (
+              <div
+                key={t.id}
+                onClick={() => onTaskClick(t)}
+                className="bg-eso-charcoal rounded p-2 text-xs cursor-pointer hover:bg-eso-charcoal-light transition-colors"
+              >
+                <div className="flex justify-between items-start mb-1">
+                  <span
+                    className="font-semibold text-eso-light truncate max-w-[120px]"
+                    title={t.name}
+                  >
+                    {t.name}
+                  </span>
+                  <TaskStatusBadge status={t.status} className="text-[10px]" />
+                </div>
+                <div className="text-eso-stone truncate" title={t.progress}>
+                  {t.progress}
+                </div>
+                {t.error && (
+                  <div className="text-red-400 mt-1 break-words line-clamp-1">
+                    {t.error}
+                  </div>
+                )}
               </div>
-              <div className="text-eso-stone truncate" title={t.progress}>{t.progress}</div>
-              {t.error && <div className="text-red-400 mt-1 break-words line-clamp-1">{t.error}</div>}
-            </div>
-          ))}
+            ))}
         </div>
       )}
     </div>
@@ -166,24 +218,25 @@ function ContextSwitcher() {
         className="w-full flex items-center justify-between px-3 py-2 bg-eso-charcoal/30 border border-eso-charcoal rounded-lg hover:bg-eso-charcoal/50 transition-colors"
       >
         <span className="text-sm font-medium text-eso-light truncate">
-          {activeContextName || 'Default'}
+          {activeContextName || "Default"}
         </span>
         <ChevronDown className="w-4 h-4 text-eso-stone" />
       </button>
 
       {isOpen && (
         <div className="absolute top-full left-0 w-full mt-1 bg-eso-navy border border-eso-charcoal rounded-lg shadow-xl z-50 overflow-hidden">
-          {contexts.map(ctx => (
+          {contexts.map((ctx) => (
             <button
               key={ctx.name}
               onClick={() => {
                 switchContext(ctx.name);
                 setIsOpen(false);
               }}
-              className={`w-full text-left px-3 py-2 text-sm transition-colors ${activeContextName === ctx.name
-                  ? 'bg-eso-charcoal text-eso-gold'
-                  : 'text-eso-light hover:bg-eso-charcoal/50'
-                }`}
+              className={`w-full text-left px-3 py-2 text-sm transition-colors ${
+                activeContextName === ctx.name
+                  ? "bg-eso-charcoal text-eso-gold"
+                  : "text-eso-light hover:bg-eso-charcoal/50"
+              }`}
             >
               {ctx.name}
             </button>

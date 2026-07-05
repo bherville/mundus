@@ -7,17 +7,21 @@ This directory contains the NSIS script and assets required to build the `Mundus
 The installer compiles natively on both Windows and Linux using `makensis`.
 
 ### Prerequisites
+
 - **Linux:** `sudo apt-get install nsis`
 - **Windows:** Download and install NSIS from [SourceForge](https://nsis.sourceforge.io/).
 
 ### Compilation
+
 Before compiling, ensure the Windows binaries are built using:
+
 ```bash
 pnpm nx run desktop:build -c windows-amd64
 pnpm nx run cli:build -c windows-amd64
 ```
 
 Then run `makensis` from this directory:
+
 ```bash
 makensis mundus.nsi
 ```

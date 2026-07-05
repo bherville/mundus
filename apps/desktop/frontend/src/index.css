@@ -15,7 +15,9 @@
 }
 
 @layer base {
-  html, body, #root {
+  html,
+  body,
+  #root {
     height: 100%;
     width: 100%;
     margin: 0;
@@ -34,36 +36,68 @@
     width: 8px;
     height: 8px;
   }
-  
+
   ::-webkit-scrollbar-track {
     background: var(--color-eso-navy);
   }
-  
+
   ::-webkit-scrollbar-thumb {
     background: var(--color-eso-charcoal);
     border-radius: 4px;
   }
-  
+
   ::-webkit-scrollbar-thumb:hover {
     background: var(--color-eso-stone);
   }
 
   /* Markdown Styles */
-  .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+  .markdown-body h1,
+  .markdown-body h2,
+  .markdown-body h3,
+  .markdown-body h4 {
     color: var(--color-eso-light);
     font-family: var(--font-display);
     margin-top: 1.5em;
     margin-bottom: 0.5em;
   }
-  .markdown-body h1 { font-size: 2em; border-bottom: 1px solid var(--color-eso-charcoal); padding-bottom: 0.3em; }
-  .markdown-body h2 { font-size: 1.5em; border-bottom: 1px solid var(--color-eso-charcoal); padding-bottom: 0.3em; }
-  .markdown-body h3 { font-size: 1.25em; }
-  .markdown-body p { margin-top: 0; margin-bottom: 1em; line-height: 1.6; }
-  .markdown-body a { color: var(--color-eso-gold); text-decoration: none; }
-  .markdown-body a:hover { text-decoration: underline; }
-  .markdown-body ul { list-style-type: disc; padding-left: 2em; margin-bottom: 1em; }
-  .markdown-body ol { list-style-type: decimal; padding-left: 2em; margin-bottom: 1em; }
-  .markdown-body li { margin-bottom: 0.25em; }
+  .markdown-body h1 {
+    font-size: 2em;
+    border-bottom: 1px solid var(--color-eso-charcoal);
+    padding-bottom: 0.3em;
+  }
+  .markdown-body h2 {
+    font-size: 1.5em;
+    border-bottom: 1px solid var(--color-eso-charcoal);
+    padding-bottom: 0.3em;
+  }
+  .markdown-body h3 {
+    font-size: 1.25em;
+  }
+  .markdown-body p {
+    margin-top: 0;
+    margin-bottom: 1em;
+    line-height: 1.6;
+  }
+  .markdown-body a {
+    color: var(--color-eso-gold);
+    text-decoration: none;
+  }
+  .markdown-body a:hover {
+    text-decoration: underline;
+  }
+  .markdown-body ul {
+    list-style-type: disc;
+    padding-left: 2em;
+    margin-bottom: 1em;
+  }
+  .markdown-body ol {
+    list-style-type: decimal;
+    padding-left: 2em;
+    margin-bottom: 1em;
+  }
+  .markdown-body li {
+    margin-bottom: 0.25em;
+  }
   .markdown-body code {
     background-color: var(--color-eso-charcoal-light);
     padding: 0.2em 0.4em;
@@ -78,7 +112,10 @@
     overflow-x: auto;
     margin-bottom: 1em;
   }
-  .markdown-body pre code { background-color: transparent; padding: 0; }
+  .markdown-body pre code {
+    background-color: transparent;
+    padding: 0;
+  }
   .markdown-body blockquote {
     border-left: 4px solid var(--color-eso-gold-dim);
     padding-left: 1em;

@@ -7,9 +7,7 @@
   "targets": {
     "test": {
       "executor": "nx:run-commands",
-      "outputs": [
-        "{projectRoot}/report.xml"
-      ],
+      "outputs": ["{projectRoot}/report.xml"],
       "options": {
         "cwd": "libs/core",
         "command": "gotestsum --junitfile report.xml --format testname -- ./..."

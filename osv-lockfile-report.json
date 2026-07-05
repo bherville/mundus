@@ -14,13 +14,8 @@
           },
           "groups": [
             {
-              "ids": [
-                "GHSA-h67p-54hq-rp68"
-              ],
-              "aliases": [
-                "CVE-2026-53550",
-                "GHSA-h67p-54hq-rp68"
-              ],
+              "ids": ["GHSA-h67p-54hq-rp68"],
+              "aliases": ["CVE-2026-53550", "GHSA-h67p-54hq-rp68"],
               "max_severity": "5.3"
             }
           ],
@@ -75,13 +70,9 @@
                   ]
                 }
               ],
-              "aliases": [
-                "CVE-2026-53550"
-              ],
+              "aliases": ["CVE-2026-53550"],
               "database_specific": {
-                "cwe_ids": [
-                  "CWE-407"
-                ],
+                "cwe_ids": ["CWE-407"],
                 "github_reviewed": true,
                 "github_reviewed_at": "2026-06-15T17:15:07Z",
                 "nvd_published_at": "2026-06-22T16:16:38Z",
@@ -105,9 +96,7 @@
                   "url": "https://github.com/nodeca/js-yaml"
                 }
               ],
-              "related": [
-                "CGA-hxp5-835r-fjv4"
-              ],
+              "related": ["CGA-hxp5-835r-fjv4"],
               "schema_version": "1.7.5",
               "severity": [
                 {
@@ -127,33 +116,18 @@
           },
           "groups": [
             {
-              "ids": [
-                "GHSA-23c5-xmqv-rm74"
-              ],
-              "aliases": [
-                "CVE-2026-27904",
-                "GHSA-23c5-xmqv-rm74"
-              ],
+              "ids": ["GHSA-23c5-xmqv-rm74"],
+              "aliases": ["CVE-2026-27904", "GHSA-23c5-xmqv-rm74"],
               "max_severity": "7.5"
             },
             {
-              "ids": [
-                "GHSA-3ppc-4f35-3m26"
-              ],
-              "aliases": [
-                "CVE-2026-26996",
-                "GHSA-3ppc-4f35-3m26"
-              ],
+              "ids": ["GHSA-3ppc-4f35-3m26"],
+              "aliases": ["CVE-2026-26996", "GHSA-3ppc-4f35-3m26"],
               "max_severity": "8.7"
             },
             {
-              "ids": [
-                "GHSA-7r86-cg39-jmmj"
-              ],
-              "aliases": [
-                "CVE-2026-27903",
-                "GHSA-7r86-cg39-jmmj"
-              ],
+              "ids": ["GHSA-7r86-cg39-jmmj"],
+              "aliases": ["CVE-2026-27903", "GHSA-7r86-cg39-jmmj"],
               "max_severity": "7.5"
             }
           ],
@@ -345,13 +319,9 @@
                   ]
                 }
               ],
-              "aliases": [
-                "CVE-2026-27904"
-              ],
+              "aliases": ["CVE-2026-27904"],
               "database_specific": {
-                "cwe_ids": [
-                  "CWE-1333"
-                ],
+                "cwe_ids": ["CWE-1333"],
                 "github_reviewed": true,
                 "github_reviewed_at": "2026-02-26T22:07:15Z",
                 "nvd_published_at": "2026-02-26T02:16:21Z",
@@ -379,9 +349,7 @@
                   "url": "https://github.com/isaacs/minimatch"
                 }
               ],
-              "related": [
-                "CGA-g4jg-35cv-gfx5"
-              ],
+              "related": ["CGA-g4jg-35cv-gfx5"],
               "schema_version": "1.7.3",
               "severity": [
                 {
@@ -578,13 +546,9 @@
                   ]
                 }
               ],
-              "aliases": [
-                "CVE-2026-26996"
-              ],
+              "aliases": ["CVE-2026-26996"],
               "database_specific": {
-                "cwe_ids": [
-                  "CWE-1333"
-                ],
+                "cwe_ids": ["CWE-1333"],
                 "github_reviewed": true,
                 "github_reviewed_at": "2026-02-18T22:38:11Z",
                 "nvd_published_at": "2026-02-20T03:16:01Z",
@@ -612,9 +576,7 @@
                   "url": "https://github.com/isaacs/minimatch"
                 }
               ],
-              "related": [
-                "CGA-4mrr-cgvh-9w95"
-              ],
+              "related": ["CGA-4mrr-cgvh-9w95"],
               "schema_version": "1.7.3",
               "severity": [
                 {
@@ -811,13 +773,9 @@
                   ]
                 }
               ],
-              "aliases": [
-                "CVE-2026-27903"
-              ],
+              "aliases": ["CVE-2026-27903"],
               "database_specific": {
-                "cwe_ids": [
-                  "CWE-407"
-                ],
+                "cwe_ids": ["CWE-407"],
                 "github_reviewed": true,
                 "github_reviewed_at": "2026-02-26T22:10:18Z",
                 "nvd_published_at": "2026-02-26T02:16:21Z",
@@ -845,9 +803,7 @@
                   "url": "https://github.com/isaacs/minimatch"
                 }
               ],
-              "related": [
-                "CGA-v69j-gm3c-wjp9"
-              ],
+              "related": ["CGA-v69j-gm3c-wjp9"],
               "schema_version": "1.7.3",
               "severity": [
                 {
@@ -867,23 +823,13 @@
           },
           "groups": [
             {
-              "ids": [
-                "GHSA-3v7f-55p6-f55p"
-              ],
-              "aliases": [
-                "CVE-2026-33672",
-                "GHSA-3v7f-55p6-f55p"
-              ],
+              "ids": ["GHSA-3v7f-55p6-f55p"],
+              "aliases": ["CVE-2026-33672", "GHSA-3v7f-55p6-f55p"],
               "max_severity": "5.3"
             },
             {
-              "ids": [
-                "GHSA-c2c7-rcm5-vvqj"
-              ],
-              "aliases": [
-                "CVE-2026-33671",
-                "GHSA-c2c7-rcm5-vvqj"
-              ],
+              "ids": ["GHSA-c2c7-rcm5-vvqj"],
+              "aliases": ["CVE-2026-33671", "GHSA-c2c7-rcm5-vvqj"],
               "max_severity": "7.5"
             }
           ],
@@ -960,13 +906,9 @@
                   ]
                 }
               ],
-              "aliases": [
-                "CVE-2026-33672"
-              ],
+              "aliases": ["CVE-2026-33672"],
               "database_specific": {
-                "cwe_ids": [
-                  "CWE-1321"
-                ],
+                "cwe_ids": ["CWE-1321"],
                 "github_reviewed": true,
                 "github_reviewed_at": "2026-03-25T21:13:39Z",
                 "nvd_published_at": "2026-03-26T22:16:30Z",
@@ -994,9 +936,7 @@
                   "url": "https://github.com/micromatch/picomatch"
                 }
               ],
-              "related": [
-                "CGA-h3vp-4fv3-55pp"
-              ],
+              "related": ["CGA-h3vp-4fv3-55pp"],
               "schema_version": "1.7.5",
               "severity": [
                 {
@@ -1078,13 +1018,9 @@
                   ]
                 }
               ],
-              "aliases": [
-                "CVE-2026-33671"
-              ],
+              "aliases": ["CVE-2026-33671"],
               "database_specific": {
-                "cwe_ids": [
-                  "CWE-1333"
-                ],
+                "cwe_ids": ["CWE-1333"],
                 "github_reviewed": true,
                 "github_reviewed_at": "2026-03-25T21:12:07Z",
                 "nvd_published_at": "2026-03-26T22:16:30Z",
@@ -1112,9 +1048,7 @@
                   "url": "https://github.com/micromatch/picomatch"
                 }
               ],
-              "related": [
-                "CGA-j693-493r-38r4"
-              ],
+              "related": ["CGA-j693-493r-38r4"],
               "schema_version": "1.7.5",
               "severity": [
                 {

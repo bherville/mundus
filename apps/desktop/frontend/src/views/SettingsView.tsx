@@ -1,47 +1,94 @@
-import React, { useState, useMemo } from 'react';
-import { Search, Settings, Palette, FolderOpen, Cloud, AlertTriangle } from 'lucide-react';
-import { GeneralSettings } from './settings/GeneralSettings';
-import { AppearanceSettings } from './settings/AppearanceSettings';
-import { DirectorySettings } from './settings/DirectorySettings';
-import { BackupSettings } from './settings/BackupSettings';
-import { AdvancedSettings } from './settings/AdvancedSettings';
-import { useTranslation } from 'react-i18next';
+import React, { useState, useMemo } from "react";
+import {
+  Search,
+  Settings,
+  Palette,
+  FolderOpen,
+  Cloud,
+  AlertTriangle,
+} from "lucide-react";
+import { GeneralSettings } from "./settings/GeneralSettings";
+import { AppearanceSettings } from "./settings/AppearanceSettings";
+import { DirectorySettings } from "./settings/DirectorySettings";
+import { BackupSettings } from "./settings/BackupSettings";
+import { AdvancedSettings } from "./settings/AdvancedSettings";
+import { useTranslation } from "react-i18next";
 
 interface SettingsViewProps {
   subView?: string;
 }
 
 export function SettingsView({ subView }: SettingsViewProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState("");
   const { t } = useTranslation();
 
   const navItems = [
-    { id: 'general', label: t('settings.general.title'), icon: Settings, keywords: ['automation', 'updates', 'minion', 'migration'] },
-    { id: 'appearance', label: t('settings.appearance.title'), icon: Palette, keywords: ['theme', 'dark', 'light', 'system', 'color', 'language', 'locale'] },
-    { id: 'directories', label: t('settings.directories.title'), icon: FolderOpen, keywords: ['addon', 'path', 'folder', 'savedvariables', 'eso'] },
-    { id: 'backups', label: t('settings.backups.title'), icon: Cloud, keywords: ['backup', 'cloud', 'sync', 'google drive', 's3'] },
-    { id: 'advanced', label: t('settings.advanced.title'), icon: AlertTriangle, keywords: ['troubleshooting', 'reset', 'links', 'destructive'] }
+    {
+      id: "general",
+      label: t("settings.general.title"),
+      icon: Settings,
+      keywords: ["automation", "updates", "minion", "migration"],
+    },
+    {
+      id: "appearance",
+      label: t("settings.appearance.title"),
+      icon: Palette,
+      keywords: [
+        "theme",
+        "dark",
+        "light",
+        "system",
+        "color",
+        "language",
+        "locale",
+      ],
+    },
+    {
+      id: "directories",
+      label: t("settings.directories.title"),
+      icon: FolderOpen,
+      keywords: ["addon", "path", "folder", "savedvariables", "eso"],
+    },
+    {
+      id: "backups",
+      label: t("settings.backups.title"),
+      icon: Cloud,
+      keywords: ["backup", "cloud", "sync", "google drive", "s3"],
+    },
+    {
+      id: "advanced",
+      label: t("settings.advanced.title"),
+      icon: AlertTriangle,
+      keywords: ["troubleshooting", "reset", "links", "destructive"],
+    },
   ];
 
   const filteredItems = useMemo(() => {
     if (!searchQuery) return navItems;
     const query = searchQuery.toLowerCase();
-    return navItems.filter(item => 
-      item.label.toLowerCase().includes(query) || 
-      item.keywords.some(k => k.includes(query))
+    return navItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(query) ||
+        item.keywords.some((k) => k.includes(query)),
     );
   }, [searchQuery, navItems]);
 
-  const activeTabId = subView || 'general';
+  const activeTabId = subView || "general";
 
   const renderContent = () => {
     switch (activeTabId) {
-      case 'general': return <GeneralSettings />;
-      case 'appearance': return <AppearanceSettings />;
-      case 'directories': return <DirectorySettings />;
-      case 'backups': return <BackupSettings />;
-      case 'advanced': return <AdvancedSettings />;
-      default: return <GeneralSettings />;
+      case "general":
+        return <GeneralSettings />;
+      case "appearance":
+        return <AppearanceSettings />;
+      case "directories":
+        return <DirectorySettings />;
+      case "backups":
+        return <BackupSettings />;
+      case "advanced":
+        return <AdvancedSettings />;
+      default:
+        return <GeneralSettings />;
     }
   };
 
@@ -52,8 +99,10 @@ export function SettingsView({ subView }: SettingsViewProps) {
   return (
     <div className="max-w-5xl mx-auto h-full flex flex-col">
       <div className="mb-6">
-        <h1 className="text-3xl font-display text-eso-light mb-2">{t('settings.title')}</h1>
-        <p className="text-eso-stone">{t('settings.subtitle')}</p>
+        <h1 className="text-3xl font-display text-eso-light mb-2">
+          {t("settings.title")}
+        </h1>
+        <p className="text-eso-stone">{t("settings.subtitle")}</p>
       </div>
 
       <div className="flex-1 flex gap-8 min-h-0">
@@ -63,7 +112,7 @@ export function SettingsView({ subView }: SettingsViewProps) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-eso-stone" />
             <input
               type="text"
-              placeholder={t('settings.searchPlaceholder')}
+              placeholder={t("settings.searchPlaceholder")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-eso-navy/50 border border-eso-charcoal rounded-lg pl-9 pr-4 py-2 text-eso-light text-sm focus:outline-none focus:border-eso-gold/50 transition-colors"
@@ -72,19 +121,23 @@ export function SettingsView({ subView }: SettingsViewProps) {
 
           <nav className="space-y-1 overflow-y-auto pr-2 pb-8">
             {filteredItems.length === 0 ? (
-              <div className="text-eso-stone text-sm px-3 py-2">{t('settings.noSettingsFound')}</div>
+              <div className="text-eso-stone text-sm px-3 py-2">
+                {t("settings.noSettingsFound")}
+              </div>
             ) : (
-              filteredItems.map(item => (
+              filteredItems.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left ${
-                    activeTabId === item.id 
-                      ? 'bg-eso-gold/10 text-eso-gold font-medium' 
-                      : 'text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/50'
+                    activeTabId === item.id
+                      ? "bg-eso-gold/10 text-eso-gold font-medium"
+                      : "text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/50"
                   }`}
                 >
-                  <item.icon className={`w-4 h-4 ${activeTabId === item.id ? 'text-eso-gold' : 'text-eso-stone'}`} />
+                  <item.icon
+                    className={`w-4 h-4 ${activeTabId === item.id ? "text-eso-gold" : "text-eso-stone"}`}
+                  />
                   <span>{item.label}</span>
                 </button>
               ))

@@ -1,6 +1,14 @@
-import React from 'react';
-import { Menu, MenuButton, MenuItems, MenuItem } from '@headlessui/react';
-import { MoreVertical, Trash2, RotateCw, EyeOff, Eye, Globe, FolderOpen } from 'lucide-react';
+import React from "react";
+import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
+import {
+  MoreVertical,
+  Trash2,
+  RotateCw,
+  EyeOff,
+  Eye,
+  Globe,
+  FolderOpen,
+} from "lucide-react";
 
 export interface ActionMenuProps {
   status: string;
@@ -19,7 +27,7 @@ export function ActionMenu({
   onReinstall,
   onToggleIgnore,
   onViewWebsite,
-  onOpenFolder
+  onOpenFolder,
 }: ActionMenuProps) {
   return (
     <Menu as="div" className="relative inline-block text-left">
@@ -62,7 +70,11 @@ export function ActionMenu({
                 onClick={onToggleIgnore}
                 className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
               >
-                {isIgnored ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                {isIgnored ? (
+                  <Eye className="w-4 h-4" />
+                ) : (
+                  <EyeOff className="w-4 h-4" />
+                )}
                 {isIgnored ? "Enable Updates" : "Ignore Updates"}
               </button>
             </MenuItem>

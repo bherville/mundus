@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import { useQueueStore, QueueTask } from '../stores/queueStore';
-import { X, Terminal } from 'lucide-react';
-import { TaskStatusBadge, TaskCancelButton, TaskLogs } from './TaskComponents';
+import React, { useEffect, useRef } from "react";
+import { useQueueStore, QueueTask } from "../stores/queueStore";
+import { X, Terminal } from "lucide-react";
+import { TaskStatusBadge, TaskCancelButton, TaskLogs } from "./TaskComponents";
 
 interface QueueModalProps {
   taskId: string | null;
@@ -10,7 +10,7 @@ interface QueueModalProps {
 
 export function QueueModal({ taskId, onClose }: QueueModalProps) {
   const { tasks } = useQueueStore();
-  const task = tasks.find(t => t.id === taskId) || null;
+  const task = tasks.find((t) => t.id === taskId) || null;
 
   if (!task) return null;
 
@@ -26,10 +26,13 @@ export function QueueModal({ taskId, onClose }: QueueModalProps) {
             <div className="flex items-center gap-3 text-sm">
               <span className="text-eso-light font-medium">{task.name}</span>
               <TaskStatusBadge status={task.status} className="text-xs" />
-              <TaskCancelButton task={task} className="px-3 py-1 text-xs ml-2" />
+              <TaskCancelButton
+                task={task}
+                className="px-3 py-1 text-xs ml-2"
+              />
             </div>
           </div>
-          <button 
+          <button
             onClick={onClose}
             className="text-eso-stone hover:text-eso-light transition-colors"
           >

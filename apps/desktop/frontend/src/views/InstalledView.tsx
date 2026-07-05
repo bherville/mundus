@@ -1,23 +1,62 @@
-import React, { useEffect } from 'react';
-import { LogInfo, LogError } from '../../wailsjs/runtime/runtime';
-import { useAddonStore } from '../stores/addonStore';
-import { AddonCard } from '../components/AddonCard';
-import { DependencyResolver } from '../components/DependencyResolver';
-import { LinkingWizardModal } from '../components/LinkingWizardModal';
-import { AutocompleteSearch } from '../components/AutocompleteSearch';
-import { PackageOpen, Download, RefreshCw, Loader2, Search, X, Filter, ArrowUpDown, Menu, Wand2, Activity, Info } from 'lucide-react';
-import { LoadingView, ErrorBox, EmptyState } from '../components/UIComponents';
-import { QueueAutoLink } from '../../wailsjs/go/main/App';
-import { domain } from '../../wailsjs/go/models';
-import { toast } from 'react-hot-toast';
-import { buildInstalledDependencyKeys, isDependencySatisfied } from '../utils/dependencies';
+import React, { useEffect } from "react";
+import { LogInfo, LogError } from "../../wailsjs/runtime/runtime";
+import { useAddonStore } from "../stores/addonStore";
+import { AddonCard } from "../components/AddonCard";
+import { DependencyResolver } from "../components/DependencyResolver";
+import { LinkingWizardModal } from "../components/LinkingWizardModal";
+import { AutocompleteSearch } from "../components/AutocompleteSearch";
+import {
+  PackageOpen,
+  Download,
+  RefreshCw,
+  Loader2,
+  Search,
+  X,
+  Filter,
+  ArrowUpDown,
+  Menu,
+  Wand2,
+  Activity,
+  Info,
+} from "lucide-react";
+import { LoadingView, ErrorBox, EmptyState } from "../components/UIComponents";
+import { QueueAutoLink } from "../../wailsjs/go/main/App";
+import { domain } from "../../wailsjs/go/models";
+import { toast } from "react-hot-toast";
+import {
+  buildInstalledDependencyKeys,
+  isDependencySatisfied,
+} from "../utils/dependencies";
 
 export function InstalledView() {
-  const { installed, isLoading, error, fetchInstalled, fetchDependencyGraph, dependencyGraph, removeAddon, isInstalling, exportAddons, importAddons, relinkAllAddons, updates, updateAll, isScanningUpdates, queueAnalyzeUnmanaged, resolveSingleConflict, checkUpdates, setActiveAddonDetails, searchQuery, setSearchQuery, openMissingDependenciesModal, updateAllMetadata } = useAddonStore();
+  const {
+    installed,
+    isLoading,
+    error,
+    fetchInstalled,
+    fetchDependencyGraph,
+    dependencyGraph,
+    removeAddon,
+    isInstalling,
+    exportAddons,
+    importAddons,
+    relinkAllAddons,
+    updates,
+    updateAll,
+    isScanningUpdates,
+    queueAnalyzeUnmanaged,
+    resolveSingleConflict,
+    checkUpdates,
+    setActiveAddonDetails,
+    searchQuery,
+    setSearchQuery,
+    openMissingDependenciesModal,
+    updateAllMetadata,
+  } = useAddonStore();
   const [showMenu, setShowMenu] = React.useState(false);
-  const [categoryFilter, setCategoryFilter] = React.useState('');
-  const [authorFilter, setAuthorFilter] = React.useState('');
-  const [sortOption, setSortOption] = React.useState('needs-attention');
+  const [categoryFilter, setCategoryFilter] = React.useState("");
+  const [authorFilter, setAuthorFilter] = React.useState("");
+  const [sortOption, setSortOption] = React.useState("needs-attention");
 
   useEffect(() => {
     fetchInstalled();
@@ -27,19 +66,22 @@ export function InstalledView() {
   const { categories, authors } = React.useMemo(() => {
     const cats = new Set<string>();
     const auths = new Set<string>();
-    installed.forEach(a => {
+    installed.forEach((a) => {
       if (a.metadata?.category) {
         cats.add(a.metadata.category);
       }
-      if (a.metadata?.author && typeof a.metadata.author === 'string') {
+      if (a.metadata?.author && typeof a.metadata.author === "string") {
         // Handle comma-separated authors or just raw string
-        const authorList = a.metadata.author.split(',').map(s => s.trim()).filter(Boolean);
-        authorList.forEach(auth => auths.add(auth));
+        const authorList = a.metadata.author
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        authorList.forEach((auth) => auths.add(auth));
       }
     });
     return {
       categories: Array.from(cats).sort(),
-      authors: Array.from(auths).sort()
+      authors: Array.from(auths).sort(),
     };
   }, [installed]);
 
@@ -56,44 +98,73 @@ export function InstalledView() {
       const hasDepsMatch = q.match(/^(?:has:deps|has:dependencies)$/);
       const isLibMatch = q.match(/^(?:is:lib|is:library|is:dependency)$/);
 
-      result = result.filter(a => {
+      result = result.filter((a) => {
         if (hasDepsMatch) {
-          return Array.isArray(a.metadata?.dependencies) && a.metadata.dependencies.length > 0;
+          return (
+            Array.isArray(a.metadata?.dependencies) &&
+            a.metadata.dependencies.length > 0
+          );
         } else if (isLibMatch) {
-          const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
+          const folderName = a.installed_path
+            ? a.installed_path.split(/[\\/]/).pop() || ""
+            : "";
           const node = dependencyGraph?.nodes?.[folderName];
           return node && node.dependent_dirs && node.dependent_dirs.length > 0;
         } else if (dependsMatch) {
           const targetDep = dependsMatch[1].trim();
-          if (!Array.isArray(a.metadata?.dependencies) || a.metadata.dependencies.length === 0) return false;
-          if (targetDep === '*' || targetDep === 'any' || targetDep === '') return true;
-          return a.metadata.dependencies.some((dep: string) => typeof dep === 'string' && dep.toLowerCase().includes(targetDep));
+          if (
+            !Array.isArray(a.metadata?.dependencies) ||
+            a.metadata.dependencies.length === 0
+          )
+            return false;
+          if (targetDep === "*" || targetDep === "any" || targetDep === "")
+            return true;
+          return a.metadata.dependencies.some(
+            (dep: string) =>
+              typeof dep === "string" && dep.toLowerCase().includes(targetDep),
+          );
         } else {
-          const folderName = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
-          return (String(a?.metadata?.name || '').toLowerCase().includes(q) || String(folderName).toLowerCase().includes(q));
+          const folderName = a.installed_path
+            ? a.installed_path.split(/[\\/]/).pop() || ""
+            : "";
+          return (
+            String(a?.metadata?.name || "")
+              .toLowerCase()
+              .includes(q) || String(folderName).toLowerCase().includes(q)
+          );
         }
       });
     }
 
     if (categoryFilter) {
-      result = result.filter(a => a.metadata?.category === categoryFilter);
+      result = result.filter((a) => a.metadata?.category === categoryFilter);
     }
 
     if (authorFilter) {
-      result = result.filter(a => {
-        if (!a.metadata?.author || typeof a.metadata.author !== 'string') return false;
-        const authorList = a.metadata.author.split(',').map(s => s.trim());
+      result = result.filter((a) => {
+        if (!a.metadata?.author || typeof a.metadata.author !== "string")
+          return false;
+        const authorList = a.metadata.author.split(",").map((s) => s.trim());
         return authorList.includes(authorFilter);
       });
     }
 
     result.sort((a, b) => {
-      if (sortOption === 'needs-attention') {
+      if (sortOption === "needs-attention") {
         const checkAttention = (addon: any) => {
-          if (updates && updates.some(u => u.id === addon.metadata?.id)) return true;
-          if (addon.status === 'Conflict' || addon.status === 'Unmanaged') return true;
-          if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
-            return addon.metadata.dependencies.some((dep: string) => typeof dep === 'string' && !isDependencySatisfied(dep, installedNamesAndFolders));
+          if (updates && updates.some((u) => u.id === addon.metadata?.id))
+            return true;
+          if (addon.status === "Conflict" || addon.status === "Unmanaged")
+            return true;
+          if (
+            Array.isArray(addon.metadata?.dependencies) &&
+            addon.metadata.dependencies.length > 0
+          ) {
+            return addon.metadata.dependencies.some(
+              (dep: string) =>
+                typeof dep === "string" &&
+                !isDependencySatisfied(dep, installedNamesAndFolders),
+            );
           }
           return false;
         };
@@ -105,27 +176,27 @@ export function InstalledView() {
         if (!aNeedsAtt && bNeedsAtt) return 1;
       }
 
-      const nameA = String(a?.metadata?.name || '').toLowerCase();
-      const nameB = String(b?.metadata?.name || '').toLowerCase();
+      const nameA = String(a?.metadata?.name || "").toLowerCase();
+      const nameB = String(b?.metadata?.name || "").toLowerCase();
 
       let cmp = 0;
-      if (sortOption === 'title-desc') {
+      if (sortOption === "title-desc") {
         cmp = nameB.localeCompare(nameA);
-      } else if (sortOption === 'recently-added') {
+      } else if (sortOption === "recently-added") {
         const dateA = a.metadata?.install_date || 0;
         const dateB = b.metadata?.install_date || 0;
-        cmp = (dateB - dateA) || nameA.localeCompare(nameB);
-      } else if (sortOption === 'author-asc') {
-        const authA = a.metadata?.author || '';
-        const authB = b.metadata?.author || '';
+        cmp = dateB - dateA || nameA.localeCompare(nameB);
+      } else if (sortOption === "author-asc") {
+        const authA = a.metadata?.author || "";
+        const authB = b.metadata?.author || "";
         cmp = authA.localeCompare(authB) || nameA.localeCompare(nameB);
-      } else if (sortOption === 'enabled-first') {
+      } else if (sortOption === "enabled-first") {
         const aEnabled = (a as any).is_enabled ?? true;
         const bEnabled = (b as any).is_enabled ?? true;
         if (aEnabled && !bEnabled) return -1;
         if (!aEnabled && bEnabled) return 1;
         cmp = nameA.localeCompare(nameB);
-      } else if (sortOption === 'disabled-first') {
+      } else if (sortOption === "disabled-first") {
         const aEnabled = (a as any).is_enabled ?? true;
         const bEnabled = (b as any).is_enabled ?? true;
         if (!aEnabled && bEnabled) return -1;
@@ -136,31 +207,51 @@ export function InstalledView() {
       }
 
       if (cmp === 0) {
-        const folderA = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || '' : '';
-        const folderB = b.installed_path ? b.installed_path.split(/[\\/]/).pop() || '' : '';
+        const folderA = a.installed_path
+          ? a.installed_path.split(/[\\/]/).pop() || ""
+          : "";
+        const folderB = b.installed_path
+          ? b.installed_path.split(/[\\/]/).pop() || ""
+          : "";
         return folderA.localeCompare(folderB);
       }
       return cmp;
     });
 
     return result;
-  }, [installed, searchQuery, categoryFilter, authorFilter, sortOption, updates, installedNamesAndFolders, dependencyGraph]);
+  }, [
+    installed,
+    searchQuery,
+    categoryFilter,
+    authorFilter,
+    sortOption,
+    updates,
+    installedNamesAndFolders,
+    dependencyGraph,
+  ]);
 
-  const hasActiveFilters = searchQuery !== '' || categoryFilter !== '' || authorFilter !== '' || sortOption !== 'needs-attention';
+  const hasActiveFilters =
+    searchQuery !== "" ||
+    categoryFilter !== "" ||
+    authorFilter !== "" ||
+    sortOption !== "needs-attention";
 
   const clearFilters = () => {
-    setSearchQuery('');
-    setCategoryFilter('');
-    setAuthorFilter('');
-    setSortOption('needs-attention');
+    setSearchQuery("");
+    setCategoryFilter("");
+    setAuthorFilter("");
+    setSortOption("needs-attention");
   };
 
   const allMissingDeps = React.useMemo(() => {
     const missing = new Set<string>();
-    installed.forEach(addon => {
+    installed.forEach((addon) => {
       if (Array.isArray(addon.metadata?.dependencies)) {
         addon.metadata.dependencies.forEach((dep: string) => {
-          if (typeof dep === 'string' && !isDependencySatisfied(dep, installedNamesAndFolders)) {
+          if (
+            typeof dep === "string" &&
+            !isDependencySatisfied(dep, installedNamesAndFolders)
+          ) {
             missing.add(dep);
           }
         });
@@ -187,23 +278,27 @@ export function InstalledView() {
     );
   }
 
-  const unmanagedCount = installed.filter(a => a.status === 'Unmanaged').length;
+  const unmanagedCount = installed.filter(
+    (a) => a.status === "Unmanaged",
+  ).length;
 
   const handleResolveMissingDeps = async () => {
     setShowMenu(false);
     try {
       await openMissingDependenciesModal(allMissingDeps);
     } catch (e: any) {
-      toast.error('Failed to open dependency resolution modal: ' + e);
+      toast.error("Failed to open dependency resolution modal: " + e);
     }
   };
 
   const handleAutoLink = async () => {
     try {
       await QueueAutoLink();
-      toast.success('Auto-link batch task queued! Check the task queue for progress.');
+      toast.success(
+        "Auto-link batch task queued! Check the task queue for progress.",
+      );
     } catch (e: any) {
-      toast.error('Failed to queue auto-link: ' + e);
+      toast.error("Failed to queue auto-link: " + e);
     }
   };
 
@@ -211,12 +306,11 @@ export function InstalledView() {
     setShowMenu(false);
     try {
       await queueAnalyzeUnmanaged();
-      toast.success('Analyzing unmanaged addons... Please wait.');
+      toast.success("Analyzing unmanaged addons... Please wait.");
     } catch (e: any) {
-      toast.error('Failed to start wizard: ' + e);
+      toast.error("Failed to start wizard: " + e);
     }
   };
-
 
   const handleExport = async (format: string) => {
     try {
@@ -246,14 +340,14 @@ export function InstalledView() {
   const handleUpdateMetadata = async () => {
     try {
       await updateAllMetadata();
-      toast.success("Metadata update task queued! Check the task queue for progress.");
+      toast.success(
+        "Metadata update task queued! Check the task queue for progress.",
+      );
     } catch (err) {
       LogError(`Update metadata failed: ${err}`);
       toast.error(`Update metadata failed: ${err}`);
     }
   };
-
-
 
   return (
     <>
@@ -261,8 +355,12 @@ export function InstalledView() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
           <div className="flex-1 min-w-0 w-full flex items-center gap-4">
             <div className="min-w-0 w-full">
-              <h1 className="text-3xl font-display text-eso-light mb-2 truncate">My Addons</h1>
-              <p className="text-eso-stone truncate">Manage your currently installed ESO addons.</p>
+              <h1 className="text-3xl font-display text-eso-light mb-2 truncate">
+                My Addons
+              </h1>
+              <p className="text-eso-stone truncate">
+                Manage your currently installed ESO addons.
+              </p>
             </div>
           </div>
           <div className="flex flex-row items-center gap-2 shrink-0">
@@ -271,7 +369,9 @@ export function InstalledView() {
               disabled={isScanningUpdates}
               className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal text-eso-light font-bold rounded-lg hover:bg-eso-charcoal-light transition-colors disabled:opacity-50 whitespace-nowrap border border-transparent shadow-sm"
             >
-              <RefreshCw className={`w-4 h-4 ${isScanningUpdates ? 'animate-spin' : ''}`} />
+              <RefreshCw
+                className={`w-4 h-4 ${isScanningUpdates ? "animate-spin" : ""}`}
+              />
               <span className="hidden sm:inline">Check Updates</span>
             </button>
 
@@ -305,7 +405,10 @@ export function InstalledView() {
               {showMenu && (
                 <div className="absolute right-0 mt-2 w-64 bg-eso-charcoal border border-eso-charcoal-light rounded-lg shadow-xl z-50 overflow-hidden py-1">
                   <button
-                    onClick={() => { setShowMenu(false); handleImport(); }}
+                    onClick={() => {
+                      setShowMenu(false);
+                      handleImport();
+                    }}
                     disabled={isLoading}
                     className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
                   >
@@ -313,7 +416,10 @@ export function InstalledView() {
                     Import Addons
                   </button>
                   <button
-                    onClick={() => { setShowMenu(false); handleUpdateMetadata(); }}
+                    onClick={() => {
+                      setShowMenu(false);
+                      handleUpdateMetadata();
+                    }}
                     disabled={isLoading}
                     className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
                   >
@@ -322,14 +428,20 @@ export function InstalledView() {
                   </button>
                   <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
                   <button
-                    onClick={() => { setShowMenu(false); handleExport('json'); }}
+                    onClick={() => {
+                      setShowMenu(false);
+                      handleExport("json");
+                    }}
                     className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
                   >
                     <Download className="w-4 h-4 text-eso-stone" />
                     Export as JSON
                   </button>
                   <button
-                    onClick={() => { setShowMenu(false); handleExport('csv'); }}
+                    onClick={() => {
+                      setShowMenu(false);
+                      handleExport("csv");
+                    }}
                     className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
                   >
                     <Download className="w-4 h-4 text-eso-stone" />
@@ -340,11 +452,18 @@ export function InstalledView() {
 
                   {unmanagedCount > 0 && (
                     <button
-                      onClick={() => { setShowMenu(false); handleAutoLink(); }}
+                      onClick={() => {
+                        setShowMenu(false);
+                        handleAutoLink();
+                      }}
                       disabled={isLoading}
                       className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
                     >
-                      {isLoading ? <Loader2 className="w-4 h-4 text-eso-gold animate-spin" /> : <PackageOpen className="w-4 h-4 text-eso-gold" />}
+                      {isLoading ? (
+                        <Loader2 className="w-4 h-4 text-eso-gold animate-spin" />
+                      ) : (
+                        <PackageOpen className="w-4 h-4 text-eso-gold" />
+                      )}
                       Auto-Link Unmanaged ({unmanagedCount})
                     </button>
                   )}
@@ -385,12 +504,16 @@ export function InstalledView() {
                 className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
               >
                 <option value="">All Categories</option>
-                {categories.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
                 ))}
               </select>
               <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">
+                ▼
+              </div>
             </div>
 
             <div className="relative min-w-[140px] flex-1">
@@ -400,12 +523,16 @@ export function InstalledView() {
                 className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
               >
                 <option value="">All Authors</option>
-                {authors.map(auth => (
-                  <option key={auth} value={auth}>{auth}</option>
+                {authors.map((auth) => (
+                  <option key={auth} value={auth}>
+                    {auth}
+                  </option>
                 ))}
               </select>
               <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">
+                ▼
+              </div>
             </div>
 
             <div className="relative min-w-[160px] flex-1">
@@ -423,14 +550,18 @@ export function InstalledView() {
                 <option value="disabled-first">Disabled First</option>
               </select>
               <ArrowUpDown className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
-              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">▼</div>
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">
+                ▼
+              </div>
             </div>
           </div>
         </div>
 
         {hasActiveFilters && (
           <div className="flex justify-between items-center text-sm px-2 -mt-2">
-            <span className="text-eso-stone">Showing {filteredAndSorted.length} of {installed.length} addons</span>
+            <span className="text-eso-stone">
+              Showing {filteredAndSorted.length} of {installed.length} addons
+            </span>
             <button
               onClick={clearFilters}
               className="flex items-center gap-1 text-eso-gold hover:text-yellow-400 transition-colors"
@@ -452,12 +583,21 @@ export function InstalledView() {
             {filteredAndSorted.map((addon) => {
               if (!addon) return null;
               // Addon.InstalledPath e.g. "/path/to/AddOns/SkyShards" -> we need "SkyShards"
-              const folderName = addon.installed_path ? String(addon.installed_path).split(/[\\/]/).pop() || '' : '';
+              const folderName = addon.installed_path
+                ? String(addon.installed_path).split(/[\\/]/).pop() || ""
+                : "";
 
               // Check for missing dependencies
               let missingDeps: string[] = [];
-              if (Array.isArray(addon.metadata?.dependencies) && addon.metadata.dependencies.length > 0) {
-                missingDeps = addon.metadata.dependencies.filter(dep => typeof dep === 'string' && !isDependencySatisfied(dep, installedNamesAndFolders));
+              if (
+                Array.isArray(addon.metadata?.dependencies) &&
+                addon.metadata.dependencies.length > 0
+              ) {
+                missingDeps = addon.metadata.dependencies.filter(
+                  (dep) =>
+                    typeof dep === "string" &&
+                    !isDependencySatisfied(dep, installedNamesAndFolders),
+                );
               }
 
               // Merge updates into installed addon status
@@ -465,9 +605,11 @@ export function InstalledView() {
               let updateMetadata = undefined;
 
               if (addon.metadata?.id && Array.isArray(updates)) {
-                const availableUpdate = updates.find(u => u.id === addon.metadata.id);
+                const availableUpdate = updates.find(
+                  (u) => u.id === addon.metadata.id,
+                );
                 if (availableUpdate) {
-                  displayStatus = 'update_ready';
+                  displayStatus = "update_ready";
                   updateMetadata = availableUpdate;
                 }
               }
@@ -475,20 +617,57 @@ export function InstalledView() {
               const addonData = addon.metadata || ({} as domain.AddonMetadata);
 
               return (
-                <div key={`${addon.metadata?.id || ''}-${folderName}`} className="flex flex-col gap-2">
+                <div
+                  key={`${addon.metadata?.id || ""}-${folderName}`}
+                  className="flex flex-col gap-2"
+                >
                   <AddonCard
-                    addon={updateMetadata ? { ...addonData, version: `${addonData.version} → ${updateMetadata.version}` } as domain.AddonMetadata : addonData}
+                    addon={
+                      updateMetadata
+                        ? ({
+                            ...addonData,
+                            version: `${addonData.version} → ${updateMetadata.version}`,
+                          } as domain.AddonMetadata)
+                        : addonData
+                    }
                     status={displayStatus}
                     folderName={folderName}
                     isEnabled={(addon as any).is_enabled ?? true}
-                    isInstalling={isInstalling[addon.metadata?.id || folderName]}
-                    onRemove={addon.status !== 'Unmanaged' ? () => removeAddon(addon.metadata?.id) : undefined}
-                    onUpdate={updateMetadata ? () => useAddonStore.getState().installAddon(addon.metadata?.id) : undefined}
-                    onIgnore={updateMetadata ? () => useAddonStore.getState().ignoreUpdate(addon.metadata?.id, true) : undefined}
-                    onResolveConflict={addon.status === 'Conflict' || addon.status === 'Unmanaged' ? () => resolveSingleConflict(addon) : undefined}
+                    isInstalling={
+                      isInstalling[addon.metadata?.id || folderName]
+                    }
+                    onRemove={
+                      addon.status !== "Unmanaged"
+                        ? () => removeAddon(addon.metadata?.id)
+                        : undefined
+                    }
+                    onUpdate={
+                      updateMetadata
+                        ? () =>
+                            useAddonStore
+                              .getState()
+                              .installAddon(addon.metadata?.id)
+                        : undefined
+                    }
+                    onIgnore={
+                      updateMetadata
+                        ? () =>
+                            useAddonStore
+                              .getState()
+                              .ignoreUpdate(addon.metadata?.id, true)
+                        : undefined
+                    }
+                    onResolveConflict={
+                      addon.status === "Conflict" ||
+                      addon.status === "Unmanaged"
+                        ? () => resolveSingleConflict(addon)
+                        : undefined
+                    }
                     onLink={(url) => {
                       if (folderName) {
-                        useAddonStore.getState().linkUnmanagedAddon(folderName, url);
+                        useAddonStore
+                          .getState()
+                          .linkUnmanagedAddon(folderName, url);
                       }
                     }}
                     onClick={() => setActiveAddonDetails(addon)}
@@ -497,10 +676,15 @@ export function InstalledView() {
                     <div className="mx-4 px-4 py-2 bg-red-500/25 border border-red-500/30 text-white rounded-lg text-sm flex flex-col gap-1">
                       <strong>Missing Dependencies:</strong>
                       <ul className="list-disc pl-5">
-                        {missingDeps.map(dep => (
+                        {missingDeps.map((dep) => (
                           <li key={dep} className="mt-2 text-sm">
                             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                              <span className="truncate flex-1 min-w-0" title={dep}>{dep}</span>
+                              <span
+                                className="truncate flex-1 min-w-0"
+                                title={dep}
+                              >
+                                {dep}
+                              </span>
                               <div className="shrink-0">
                                 <DependencyResolver depName={dep} />
                               </div>
@@ -508,7 +692,10 @@ export function InstalledView() {
                           </li>
                         ))}
                       </ul>
-                      <p className="text-white/70 text-xs mt-2">Click Auto-Install to search and install missing dependencies directly.</p>
+                      <p className="text-white/70 text-xs mt-2">
+                        Click Auto-Install to search and install missing
+                        dependencies directly.
+                      </p>
                     </div>
                   )}
                 </div>

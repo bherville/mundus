@@ -1,22 +1,22 @@
-import { describe, it, expect } from 'vitest';
-import { parseChangelogVersions } from './changelogParser';
+import { describe, it, expect } from "vitest";
+import { parseChangelogVersions } from "./changelogParser";
 
-describe('changelogParser', () => {
-  it('should handle empty or null input', () => {
-    expect(parseChangelogVersions('')).toEqual([]);
+describe("changelogParser", () => {
+  it("should handle empty or null input", () => {
+    expect(parseChangelogVersions("")).toEqual([]);
     expect(parseChangelogVersions(null as any)).toEqual([]);
   });
 
-  it('should fallback to Full Changelog if no headers found', () => {
-    const text = 'Just some text\nwith no versions\nanywhere.';
+  it("should fallback to Full Changelog if no headers found", () => {
+    const text = "Just some text\nwith no versions\nanywhere.";
     const result = parseChangelogVersions(text);
-    
+
     expect(result).toHaveLength(1);
-    expect(result[0].version).toBe('Full Changelog');
+    expect(result[0].version).toBe("Full Changelog");
     expect(result[0].content).toBe(text);
   });
 
-  it('should parse simple version headers', () => {
+  it("should parse simple version headers", () => {
     const text = `
 v1.0.0
 Initial release
@@ -24,15 +24,15 @@ v1.1.0
 Added features
 `;
     const result = parseChangelogVersions(text);
-    
+
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('1.0.0');
-    expect(result[0].content).toBe('Initial release');
-    expect(result[1].version).toBe('1.1.0');
-    expect(result[1].content).toBe('Added features');
+    expect(result[0].version).toBe("1.0.0");
+    expect(result[0].content).toBe("Initial release");
+    expect(result[1].version).toBe("1.1.0");
+    expect(result[1].content).toBe("Added features");
   });
 
-  it('should parse BBCode formatted headers', () => {
+  it("should parse BBCode formatted headers", () => {
     const text = `
 [B]v2.0.0[/B]
 [LIST]
@@ -45,15 +45,15 @@ Added features
 [/LIST]
 `;
     const result = parseChangelogVersions(text);
-    
+
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('2.0.0');
-    expect(result[0].originalHeader).toBe('[B]v2.0.0[/B]');
-    expect(result[0].content).toBe('[LIST]\n[*][NEW] Something\n[/LIST]');
-    expect(result[1].version).toBe('1.13.6');
+    expect(result[0].version).toBe("2.0.0");
+    expect(result[0].originalHeader).toBe("[B]v2.0.0[/B]");
+    expect(result[0].content).toBe("[LIST]\n[*][NEW] Something\n[/LIST]");
+    expect(result[1].version).toBe("1.13.6");
   });
 
-  it('should handle prefix text as Overview', () => {
+  it("should handle prefix text as Overview", () => {
     const text = `
 [b]Important[/b]
 Update from 0.9 to 1.0!
@@ -65,19 +65,19 @@ Update from 0.9 to 1.0!
 -Updated versions
 `;
     const result = parseChangelogVersions(text);
-    
+
     expect(result).toHaveLength(3);
-    expect(result[0].version).toBe('Overview');
-    expect(result[0].content.includes('[b]Important[/b]')).toBe(true);
-    
-    expect(result[1].version).toBe('0.9.6.3');
-    expect(result[1].originalHeader).toBe('0.9.6.3 - Baertram - 2026-01-14');
-    expect(result[1].content).toBe('Baertram - 2026-01-14\n-Updated version');
-    
-    expect(result[2].version).toBe('0.9.6.2');
+    expect(result[0].version).toBe("Overview");
+    expect(result[0].content.includes("[b]Important[/b]")).toBe(true);
+
+    expect(result[1].version).toBe("0.9.6.3");
+    expect(result[1].originalHeader).toBe("0.9.6.3 - Baertram - 2026-01-14");
+    expect(result[1].content).toBe("Baertram - 2026-01-14\n-Updated version");
+
+    expect(result[2].version).toBe("0.9.6.2");
   });
 
-  it('should parse date-only headers', () => {
+  it("should parse date-only headers", () => {
     const text = `
 [list]
   [*]2021-07-24
@@ -85,16 +85,16 @@ Update from 0.9 to 1.0!
 Added zip stuff
 `;
     const result = parseChangelogVersions(text);
-    
+
     // In this weird case, the list item is a date, but [list] acts as the overview
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('Overview');
-    expect(result[1].version).toBe('2021-07-24');
-    expect(result[1].originalHeader).toBe('[*]2021-07-24');
-    expect(result[1].content).toBe('[/list]\nAdded zip stuff');
+    expect(result[0].version).toBe("Overview");
+    expect(result[1].version).toBe("2021-07-24");
+    expect(result[1].originalHeader).toBe("[*]2021-07-24");
+    expect(result[1].content).toBe("[/list]\nAdded zip stuff");
   });
 
-  it('should parse version headers with long inline descriptions on the same line', () => {
+  it("should parse version headers with long inline descriptions on the same line", () => {
     const text = `
 v1.3.0 - Fixed world boss detection in zones where bosses are not reported as the current subzone, Fixed Account Bound Settings so each character can choose account wide or character specific settings independently
 - Some other minor fix
@@ -102,13 +102,17 @@ v1.2.9 - Added a new setting for Dragons and disabled announcements on cities / 
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('1.3.0');
-    expect(result[0].content).toBe('Fixed world boss detection in zones where bosses are not reported as the current subzone, Fixed Account Bound Settings so each character can choose account wide or character specific settings independently\n- Some other minor fix');
-    expect(result[1].version).toBe('1.2.9');
-    expect(result[1].content).toBe('Added a new setting for Dragons and disabled announcements on cities / towns');
+    expect(result[0].version).toBe("1.3.0");
+    expect(result[0].content).toBe(
+      "Fixed world boss detection in zones where bosses are not reported as the current subzone, Fixed Account Bound Settings so each character can choose account wide or character specific settings independently\n- Some other minor fix",
+    );
+    expect(result[1].version).toBe("1.2.9");
+    expect(result[1].content).toBe(
+      "Added a new setting for Dragons and disabled announcements on cities / towns",
+    );
   });
 
-  it('should parse dash-prefixed version headers', () => {
+  it("should parse dash-prefixed version headers", () => {
     const text = `
 -1.5.6 Added 2h scribing stun lol
 - 1.5.5 Fixed leftover testing icons
@@ -116,15 +120,15 @@ v1.2.9 - Added a new setting for Dragons and disabled announcements on cities / 
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(3);
-    expect(result[0].version).toBe('1.5.6');
-    expect(result[0].content).toBe('Added 2h scribing stun lol');
-    expect(result[1].version).toBe('1.5.5');
-    expect(result[1].content).toBe('Fixed leftover testing icons');
-    expect(result[2].version).toBe('1.5.4');
-    expect(result[2].content).toBe('Added fix');
+    expect(result[0].version).toBe("1.5.6");
+    expect(result[0].content).toBe("Added 2h scribing stun lol");
+    expect(result[1].version).toBe("1.5.5");
+    expect(result[1].content).toBe("Fixed leftover testing icons");
+    expect(result[2].version).toBe("1.5.4");
+    expect(result[2].content).toBe("Added fix");
   });
 
-  it('should parse dash-wrapped and compound version ranges', () => {
+  it("should parse dash-wrapped and compound version ranges", () => {
     const text = `
 -5.0 + 6.0-  2023-07-17
 Changed keys of texts to be unique!
@@ -134,13 +138,15 @@ Changed keys of texts to be unique!
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('5.0 + 6.0');
-    expect(result[0].content).toBe('2023-07-17\nChanged keys of texts to be unique!');
-    expect(result[1].version).toBe('4.0');
-    expect(result[1].content).toBe('-Updated APIversion');
+    expect(result[0].version).toBe("5.0 + 6.0");
+    expect(result[0].content).toBe(
+      "2023-07-17\nChanged keys of texts to be unique!",
+    );
+    expect(result[1].version).toBe("4.0");
+    expect(result[1].content).toBe("-Updated APIversion");
   });
 
-  it('should parse keyword-prefixed versions (UPDATE, Release)', () => {
+  it("should parse keyword-prefixed versions (UPDATE, Release)", () => {
     const text = `
 UPDATE 1.1
 Updated the API version to the summerset current API version.
@@ -150,13 +156,15 @@ Some release note
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('1.1');
-    expect(result[0].content).toBe('Updated the API version to the summerset current API version.');
-    expect(result[1].version).toBe('2.3');
-    expect(result[1].content).toBe('Some release note');
+    expect(result[0].version).toBe("1.1");
+    expect(result[0].content).toBe(
+      "Updated the API version to the summerset current API version.",
+    );
+    expect(result[1].version).toBe("2.3");
+    expect(result[1].content).toBe("Some release note");
   });
 
-  it('should parse parenthesized build numbers and color tags', () => {
+  it("should parse parenthesized build numbers and color tags", () => {
     const text = `
 [COLOR="DeepSkyBlue"]4.6.10 (150)[/COLOR]
 [LIST]
@@ -165,10 +173,10 @@ Some release note
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(1);
-    expect(result[0].version).toBe('4.6.10');
+    expect(result[0].version).toBe("4.6.10");
   });
 
-  it('should parse mundus-profiler changelog correctly', () => {
+  it("should parse mundus-profiler changelog correctly", () => {
     const text = `mundus-profiler
 0.1.0
 Minor Changes
@@ -188,14 +196,14 @@ Initial tracking via changesets.`;
 
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(3);
-    expect(result[0].version).toBe('Overview');
-    expect(result[1].version).toBe('0.1.0');
-    expect(result[1].content).toContain('Minor Changes');
-    expect(result[2].version).toBe('0.0.1');
-    expect(result[2].content).toContain('Initial tracking');
+    expect(result[0].version).toBe("Overview");
+    expect(result[1].version).toBe("0.1.0");
+    expect(result[1].content).toContain("Minor Changes");
+    expect(result[2].version).toBe("0.0.1");
+    expect(result[2].content).toContain("Initial tracking");
   });
 
-  it('should parse markdown changelog correctly', () => {
+  it("should parse markdown changelog correctly", () => {
     const text = `# mundus-profiler
 
 ## 0.1.0
@@ -222,13 +230,13 @@ Initial tracking via changesets.`;
     const result = parseChangelogVersions(text);
     // Since # mundus-profiler at the start is skipped, we expect 2 entries (no Overview entry)
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('0.1.0');
-    expect(result[0].content).toContain('### Minor Changes');
-    expect(result[1].version).toBe('0.0.1');
-    expect(result[1].content).toContain('### Patch Changes');
+    expect(result[0].version).toBe("0.1.0");
+    expect(result[0].content).toContain("### Minor Changes");
+    expect(result[1].version).toBe("0.0.1");
+    expect(result[1].content).toContain("### Patch Changes");
   });
 
-  it('should parse YYYY MM/DD date headers (e.g. LarvalTear / info4485)', () => {
+  it("should parse YYYY MM/DD date headers (e.g. LarvalTear / info4485)", () => {
     const text = `
 2026 07/03
   - Fixed a potential error when restoring a different Crafted Skill.
@@ -238,13 +246,15 @@ Initial tracking via changesets.`;
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('2026 07/03');
-    expect(result[0].content).toBe('- Fixed a potential error when restoring a different Crafted Skill.');
-    expect(result[1].version).toBe('2026 06/29');
-    expect(result[1].content).toBe('- Passive Skills can now be saved.');
+    expect(result[0].version).toBe("2026 07/03");
+    expect(result[0].content).toBe(
+      "- Fixed a potential error when restoring a different Crafted Skill.",
+    );
+    expect(result[1].version).toBe("2026 06/29");
+    expect(result[1].content).toBe("- Passive Skills can now be saved.");
   });
 
-  it('should parse various date format separators and layouts', () => {
+  it("should parse various date format separators and layouts", () => {
     const text = `
 2026/07/03
 Slash separator
@@ -259,14 +269,14 @@ Single digit parts
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(5);
-    expect(result[0].version).toBe('2026/07/03');
-    expect(result[1].version).toBe('2026.07.03');
-    expect(result[2].version).toBe('03/07/2026');
-    expect(result[3].version).toBe('03-07-2026');
-    expect(result[4].version).toBe('2026-7-3');
+    expect(result[0].version).toBe("2026/07/03");
+    expect(result[1].version).toBe("2026.07.03");
+    expect(result[2].version).toBe("03/07/2026");
+    expect(result[3].version).toBe("03-07-2026");
+    expect(result[4].version).toBe("2026-7-3");
   });
 
-  it('should parse whole number versions with prefixes and new keywords', () => {
+  it("should parse whole number versions with prefixes and new keywords", () => {
     const text = `
 v2
 Major update
@@ -281,16 +291,16 @@ First revision
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(5);
-    expect(result[0].version).toBe('2');
-    expect(result[0].content).toBe('Major update');
-    expect(result[1].version).toBe('4');
-    expect(result[1].content).toBe('Another update');
-    expect(result[2].version).toBe('12');
-    expect(result[3].version).toBe('3');
-    expect(result[4].version).toBe('1');
+    expect(result[0].version).toBe("2");
+    expect(result[0].content).toBe("Major update");
+    expect(result[1].version).toBe("4");
+    expect(result[1].content).toBe("Another update");
+    expect(result[2].version).toBe("12");
+    expect(result[3].version).toBe("3");
+    expect(result[4].version).toBe("1");
   });
 
-  it('should parse versions with complex unhyphenated suffixes', () => {
+  it("should parse versions with complex unhyphenated suffixes", () => {
     const text = `
 v1.0.0 Alpha 2
 First test version
@@ -299,11 +309,11 @@ Release candidate
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(2);
-    expect(result[0].version).toBe('1.0.0 Alpha 2');
-    expect(result[1].version).toBe('1.0.0 RC 1');
+    expect(result[0].version).toBe("1.0.0 Alpha 2");
+    expect(result[1].version).toBe("1.0.0 RC 1");
   });
 
-  it('should parse named English month dates', () => {
+  it("should parse named English month dates", () => {
     const text = `
 14 Oct 2026
 Autumn update
@@ -314,12 +324,12 @@ Another test
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(3);
-    expect(result[0].version).toBe('14 Oct 2026');
-    expect(result[1].version).toBe('October 14, 2026');
-    expect(result[2].version).toBe('Oct 14th 2026');
+    expect(result[0].version).toBe("14 Oct 2026");
+    expect(result[1].version).toBe("October 14, 2026");
+    expect(result[2].version).toBe("Oct 14th 2026");
   });
 
-  it('should ignore standard numbered list items as version headers', () => {
+  it("should ignore standard numbered list items as version headers", () => {
     const text = `
 v1.0.0
 1. This is a list item
@@ -327,17 +337,18 @@ v1.0.0
 `;
     const result = parseChangelogVersions(text);
     expect(result).toHaveLength(1);
-    expect(result[0].version).toBe('1.0.0');
-    expect(result[0].content).toBe('1. This is a list item\n2. This is another list item');
+    expect(result[0].version).toBe("1.0.0");
+    expect(result[0].content).toBe(
+      "1. This is a list item\n2. This is another list item",
+    );
   });
 
-  it('should fallback to defaultVersion if no headers found', () => {
+  it("should fallback to defaultVersion if no headers found", () => {
     const text = `### Patch Changes
 - Some change without headers`;
-    const result = parseChangelogVersions(text, '0.30.4');
+    const result = parseChangelogVersions(text, "0.30.4");
     expect(result).toHaveLength(1);
-    expect(result[0].version).toBe('0.30.4');
+    expect(result[0].version).toBe("0.30.4");
     expect(result[0].content).toBe(text);
   });
 });
-

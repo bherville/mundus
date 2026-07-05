@@ -1,6 +1,17 @@
-import { create } from 'zustand';
-import { store } from '../../wailsjs/go/models';
-import { GetSettings, SaveSettings, SelectAddonDir, SelectSavedVariablesDir, SelectBackupDir, AuthenticateGDrive, GetActiveContext, SetActiveContext, AutoDetectContexts, GetAvailableDrives } from '../../wailsjs/go/main/App';
+import { create } from "zustand";
+import { store } from "../../wailsjs/go/models";
+import {
+  GetSettings,
+  SaveSettings,
+  SelectAddonDir,
+  SelectSavedVariablesDir,
+  SelectBackupDir,
+  AuthenticateGDrive,
+  GetActiveContext,
+  SetActiveContext,
+  AutoDetectContexts,
+  GetAvailableDrives,
+} from "../../wailsjs/go/main/App";
 
 interface SettingsState {
   config: store.Config | null;
@@ -13,7 +24,11 @@ interface SettingsState {
   fetchConfig: () => Promise<void>;
   updateConfig: (updates: Partial<store.Config>) => Promise<void>;
   switchContext: (name: string) => Promise<void>;
-  addContext: (name: string, addonPath: string, svPath?: string) => Promise<void>;
+  addContext: (
+    name: string,
+    addonPath: string,
+    svPath?: string,
+  ) => Promise<void>;
   removeContext: (name: string) => Promise<void>;
   selectDirectory: () => Promise<string | null>;
   selectSavedVariablesDirectory: () => Promise<string | null>;
@@ -51,8 +66,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       // Ensure api_keys is properly merged
       api_keys: {
         ...currentConfig.api_keys,
-        ...(updates.api_keys || {})
-      }
+        ...(updates.api_keys || {}),
+      },
     });
 
     set({ isLoading: true, error: null });
@@ -81,13 +96,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     newContexts[name] = new store.Context({
       name,
       addon_path: addonPath,
-      saved_variables_path: svPath || '',
+      saved_variables_path: svPath || "",
     });
 
     const newConfig = new store.Config({
       ...config,
       contexts: newContexts,
-      default_context: config.default_context || name
+      default_context: config.default_context || name,
     });
 
     await get().updateConfig(newConfig);
@@ -102,13 +117,13 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
     let newDefault = config.default_context;
     if (newDefault === name) {
-      newDefault = Object.keys(newContexts)[0] || '';
+      newDefault = Object.keys(newContexts)[0] || "";
     }
 
     const newConfig = new store.Config({
       ...config,
       contexts: newContexts,
-      default_context: newDefault
+      default_context: newDefault,
     });
 
     await get().updateConfig(newConfig);
@@ -172,5 +187,5 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ error: err.message || String(err) });
       return [];
     }
-  }
+  },
 }));

@@ -1,35 +1,39 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Toaster, toast } from 'react-hot-toast';
-import { LogError, EventsOn, EventsOff } from '../wailsjs/runtime/runtime';
-import { SetWindowTheme, QueueAppUpdateCheck, ApplyAppUpdate } from '../wailsjs/go/main/App';
-import { Layout } from './components/Layout';
-import { InstalledView } from './views/InstalledView';
-import { BrowseView } from './views/BrowseView';
-import { SettingsView } from './views/SettingsView';
-import { SetupWizardView } from './views/SetupWizardView';
-import { QueueView } from './views/QueueView';
-import { BackupsView } from './views/BackupsView';
-import { ProfilesView } from './views/ProfilesView';
-import { AboutView } from './views/AboutView';
-import { useSettingsStore } from './stores/settingsStore';
-import { useAddonStore } from './stores/addonStore';
-import { useQueueStore } from './stores/queueStore';
-import { useBackupStore } from './stores/backupStore';
-import { useProfileStore } from './stores/profileStore';
-import { AddonDetailsModal } from './components/AddonDetailsModal';
-import { DependencyConfirmModal } from './components/DependencyConfirmModal';
-import { PerformanceView } from './views/PerformanceView';
-import { UpdateBanner, UpdateInfo } from './components/UpdateBanner';
-import { UpdateConsentModal } from './components/UpdateConsentModal';
-import { UpdateProgressModal } from './components/UpdateProgressModal';
-import { applyThemeToDOM, getThemeBase } from './themes/engine';
-import i18n from './i18n/config';
+import React, { useState, useEffect, useRef } from "react";
+import { Toaster, toast } from "react-hot-toast";
+import { LogError, EventsOn, EventsOff } from "../wailsjs/runtime/runtime";
+import {
+  SetWindowTheme,
+  QueueAppUpdateCheck,
+  ApplyAppUpdate,
+} from "../wailsjs/go/main/App";
+import { Layout } from "./components/Layout";
+import { InstalledView } from "./views/InstalledView";
+import { BrowseView } from "./views/BrowseView";
+import { SettingsView } from "./views/SettingsView";
+import { SetupWizardView } from "./views/SetupWizardView";
+import { QueueView } from "./views/QueueView";
+import { BackupsView } from "./views/BackupsView";
+import { ProfilesView } from "./views/ProfilesView";
+import { AboutView } from "./views/AboutView";
+import { useSettingsStore } from "./stores/settingsStore";
+import { useAddonStore } from "./stores/addonStore";
+import { useQueueStore } from "./stores/queueStore";
+import { useBackupStore } from "./stores/backupStore";
+import { useProfileStore } from "./stores/profileStore";
+import { AddonDetailsModal } from "./components/AddonDetailsModal";
+import { DependencyConfirmModal } from "./components/DependencyConfirmModal";
+import { PerformanceView } from "./views/PerformanceView";
+import { UpdateBanner, UpdateInfo } from "./components/UpdateBanner";
+import { UpdateConsentModal } from "./components/UpdateConsentModal";
+import { UpdateProgressModal } from "./components/UpdateProgressModal";
+import { applyThemeToDOM, getThemeBase } from "./themes/engine";
+import i18n from "./i18n/config";
 
 export default function App() {
   const getHashPath = () => {
-    const hash = window.location.hash.replace(/^#\/?/, '');
-    const [view, ...rest] = hash.split('/');
-    return { view: view || 'installed', subView: rest.join('/') };
+    const hash = window.location.hash.replace(/^#\/?/, "");
+    const [view, ...rest] = hash.split("/");
+    return { view: view || "installed", subView: rest.join("/") };
   };
 
   const [currentRoute, setCurrentRoute] = useState(getHashPath());
@@ -37,7 +41,7 @@ export default function App() {
   const [appUpdateDismissed, setAppUpdateDismissed] = useState(false);
   const [showConsentModal, setShowConsentModal] = useState(false);
   const [isUpdatingApp, setIsUpdatingApp] = useState(false);
-  const [updateProgressMessage, setUpdateProgressMessage] = useState('');
+  const [updateProgressMessage, setUpdateProgressMessage] = useState("");
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
@@ -55,31 +59,31 @@ export default function App() {
     initProfileListener();
 
     // Listen for app updates found by the queue manager
-    EventsOn('app-update-found', (info: any) => {
+    EventsOn("app-update-found", (info: any) => {
       const state = useSettingsStore.getState();
       if (state.config?.ignored_app_version !== info.version) {
         setAppUpdateInfo(info);
       }
     });
 
-    EventsOn('app-update-progress', (message: string) => {
+    EventsOn("app-update-progress", (message: string) => {
       setUpdateProgressMessage(message);
     });
 
     const handleHashChange = () => {
       setCurrentRoute(getHashPath());
     };
-    window.addEventListener('hashchange', handleHashChange);
-    
+    window.addEventListener("hashchange", handleHashChange);
+
     // Initialize hash if empty
     if (!window.location.hash) {
-      window.location.hash = '#/installed';
+      window.location.hash = "#/installed";
     }
 
     return () => {
-      window.removeEventListener('hashchange', handleHashChange);
-      EventsOff('app-update-found');
-      EventsOff('app-update-progress');
+      window.removeEventListener("hashchange", handleHashChange);
+      EventsOff("app-update-found");
+      EventsOff("app-update-progress");
     };
   }, [fetchConfig, initQueueListener, initAddonListener]);
 
@@ -88,17 +92,17 @@ export default function App() {
 
     const applyTheme = (theme: string) => {
       applyThemeToDOM(theme);
-      
+
       SetWindowTheme(getThemeBase(theme));
     };
 
     applyTheme(config.theme);
 
-    if (config.theme === 'system') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-      const handleChange = () => applyTheme('system');
-      mediaQuery.addEventListener('change', handleChange);
-      return () => mediaQuery.removeEventListener('change', handleChange);
+    if (config.theme === "system") {
+      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+      const handleChange = () => applyTheme("system");
+      mediaQuery.addEventListener("change", handleChange);
+      return () => mediaQuery.removeEventListener("change", handleChange);
     }
   }, [config?.theme]);
 
@@ -108,11 +112,13 @@ export default function App() {
   }, [config?.locale]);
 
   const runUpdateChecks = () => {
-    toast('Scanning for addon updates...', { icon: '🔍' });
+    toast("Scanning for addon updates...", { icon: "🔍" });
     checkUpdates();
 
     // Also queue check for app updates
-    QueueAppUpdateCheck().catch((err: any) => LogError(`Failed to queue app update check: ${err}`));
+    QueueAppUpdateCheck().catch((err: any) =>
+      LogError(`Failed to queue app update check: ${err}`),
+    );
   };
 
   // Run update check once on startup if enabled
@@ -131,7 +137,9 @@ export default function App() {
   if (configLoading && !config) {
     return (
       <div className="flex h-full bg-eso-charcoal items-center justify-center">
-        <div className="text-eso-gold font-display text-xl animate-pulse">Loading Mundus...</div>
+        <div className="text-eso-gold font-display text-xl animate-pulse">
+          Loading Mundus...
+        </div>
       </div>
     );
   }
@@ -143,15 +151,24 @@ export default function App() {
 
   const renderView = () => {
     switch (currentView) {
-      case 'installed': return <InstalledView />;
-      case 'browse': return <BrowseView />;
-      case 'performance': return <PerformanceView />;
-      case 'queue': return <QueueView />;
-      case 'backups': return <BackupsView />;
-      case 'profiles': return <ProfilesView />;
-      case 'about': return <AboutView />;
-      case 'settings': return <SettingsView subView={subView} />;
-      default: return <InstalledView />;
+      case "installed":
+        return <InstalledView />;
+      case "browse":
+        return <BrowseView />;
+      case "performance":
+        return <PerformanceView />;
+      case "queue":
+        return <QueueView />;
+      case "backups":
+        return <BackupsView />;
+      case "profiles":
+        return <ProfilesView />;
+      case "about":
+        return <AboutView />;
+      case "settings":
+        return <SettingsView subView={subView} />;
+      default:
+        return <InstalledView />;
     }
   };
 
@@ -163,52 +180,63 @@ export default function App() {
           isUpdating={isUpdatingApp}
           onUpdate={() => {
             setIsUpdatingApp(true);
-            ApplyAppUpdate(appUpdateInfo as any)
-              .catch((err: any) => {
-                toast.error(`Failed to apply update: ${err}`);
-                setIsUpdatingApp(false);
-              });
+            ApplyAppUpdate(appUpdateInfo as any).catch((err: any) => {
+              toast.error(`Failed to apply update: ${err}`);
+              setIsUpdatingApp(false);
+            });
           }}
           onDismiss={() => setAppUpdateDismissed(true)}
           onSkip={() => {
             setAppUpdateDismissed(true);
-            useSettingsStore.getState().updateConfig({ ignored_app_version: appUpdateInfo.version });
+            useSettingsStore
+              .getState()
+              .updateConfig({ ignored_app_version: appUpdateInfo.version });
           }}
         />
       )}
-      <UpdateProgressModal isOpen={isUpdatingApp} message={updateProgressMessage} />
+      <UpdateProgressModal
+        isOpen={isUpdatingApp}
+        message={updateProgressMessage}
+      />
       {showConsentModal && (
-        <UpdateConsentModal onComplete={() => {
-          setShowConsentModal(false);
-          // If enabled, run the checks now
-          const updatedConfig = useSettingsStore.getState().config;
-          if (updatedConfig?.auto_check_updates) {
-             runUpdateChecks();
-          }
-        }} />
+        <UpdateConsentModal
+          onComplete={() => {
+            setShowConsentModal(false);
+            // If enabled, run the checks now
+            const updatedConfig = useSettingsStore.getState().config;
+            if (updatedConfig?.auto_check_updates) {
+              runUpdateChecks();
+            }
+          }}
+        />
       )}
-      <Layout 
-        currentView={currentView} 
-        onChangeView={(view) => { window.location.hash = `#/${view}`; }}
+      <Layout
+        currentView={currentView}
+        onChangeView={(view) => {
+          window.location.hash = `#/${view}`;
+        }}
         updateCount={updates.length}
       >
         {renderView()}
       </Layout>
       <AddonDetailsModal />
       <DependencyConfirmModal />
-      <Toaster position="bottom-right" toastOptions={{
-        style: {
-          background: '#2A2D34',
-          color: '#E8E9F3',
-          border: '1px solid #454955',
-        },
-        success: {
-          iconTheme: {
-            primary: '#F0A868',
-            secondary: '#1A1C23',
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: "#2A2D34",
+            color: "#E8E9F3",
+            border: "1px solid #454955",
           },
-        },
-      }} />
+          success: {
+            iconTheme: {
+              primary: "#F0A868",
+              secondary: "#1A1C23",
+            },
+          },
+        }}
+      />
     </>
   );
 }

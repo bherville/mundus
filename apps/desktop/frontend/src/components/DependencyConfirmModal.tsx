@@ -1,23 +1,33 @@
-import React, { useState } from 'react';
-import { X, HelpCircle, Search, Loader2 } from 'lucide-react';
-import { Dialog, DialogPanel, DialogTitle, DialogBackdrop } from '@headlessui/react';
-import { domain } from '../../wailsjs/go/models';
-import { AddonCard } from './AddonCard';
-import { useAddonStore } from '../stores/addonStore';
-import { SearchAddons } from '../../wailsjs/go/main/App';
-import { AutocompleteSearch } from './AutocompleteSearch';
-import { AddonUrlInput } from './AddonUrlInput';
-import { toast } from 'react-hot-toast';
+import React, { useState } from "react";
+import { X, HelpCircle, Search, Loader2 } from "lucide-react";
+import {
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+  DialogBackdrop,
+} from "@headlessui/react";
+import { domain } from "../../wailsjs/go/models";
+import { AddonCard } from "./AddonCard";
+import { useAddonStore } from "../stores/addonStore";
+import { SearchAddons } from "../../wailsjs/go/main/App";
+import { AutocompleteSearch } from "./AutocompleteSearch";
+import { AddonUrlInput } from "./AddonUrlInput";
+import { toast } from "react-hot-toast";
 
 interface MissingDependencyRowProps {
-  dep: { metadata: domain.AddonMetadata; status: 'installed' | 'available' };
+  dep: { metadata: domain.AddonMetadata; status: "installed" | "available" };
   index: number;
   onResolve: (metadata: domain.AddonMetadata) => void;
   onIgnore: () => void;
 }
 
-function MissingDependencyRow({ dep, index, onResolve, onIgnore }: MissingDependencyRowProps) {
-  const [query, setQuery] = useState(dep.metadata.name || '');
+function MissingDependencyRow({
+  dep,
+  index,
+  onResolve,
+  onIgnore,
+}: MissingDependencyRowProps) {
+  const [query, setQuery] = useState(dep.metadata.name || "");
   const [results, setResults] = useState<domain.AddonMetadata[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -30,25 +40,34 @@ function MissingDependencyRow({ dep, index, onResolve, onIgnore }: MissingDepend
     if (!searchTerm.trim()) return;
 
     // Check if the selected/searched name is an installed addon!
-    const matchedInstalled = installed.find(inst => {
-      const folder = inst.installed_path ? inst.installed_path.split(/[\\/]/).pop() || '' : '';
-      return inst.metadata?.name?.toLowerCase() === searchTerm.toLowerCase() ||
-             inst.manifest_name?.toLowerCase() === searchTerm.toLowerCase() ||
-             folder.toLowerCase() === searchTerm.toLowerCase();
+    const matchedInstalled = installed.find((inst) => {
+      const folder = inst.installed_path
+        ? inst.installed_path.split(/[\\/]/).pop() || ""
+        : "";
+      return (
+        inst.metadata?.name?.toLowerCase() === searchTerm.toLowerCase() ||
+        inst.manifest_name?.toLowerCase() === searchTerm.toLowerCase() ||
+        folder.toLowerCase() === searchTerm.toLowerCase()
+      );
     });
 
     if (matchedInstalled && matchedInstalled.metadata) {
       onResolve(matchedInstalled.metadata);
       setShowSearch(false);
       setResults([]);
-      toast.success(`Resolved dependency to installed addon: ${matchedInstalled.metadata.name}`);
+      toast.success(
+        `Resolved dependency to installed addon: ${matchedInstalled.metadata.name}`,
+      );
       return;
     }
 
     setSearching(true);
     setHasSearched(true);
     try {
-      const res = await SearchAddons(searchTerm, domain.ProviderInfo.createFrom({ id: '', name: '' }));
+      const res = await SearchAddons(
+        searchTerm,
+        domain.ProviderInfo.createFrom({ id: "", name: "" }),
+      );
       setResults(res || []);
     } catch (e) {
       console.error(e);
@@ -90,7 +109,8 @@ function MissingDependencyRow({ dep, index, onResolve, onIgnore }: MissingDepend
           ) : (
             <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex justify-between items-center text-sm text-red-400">
               <div>
-                <strong>{dep.metadata.name}</strong> - Not found in catalog. Please search and select manually.
+                <strong>{dep.metadata.name}</strong> - Not found in catalog.
+                Please search and select manually.
               </div>
               <button
                 onClick={onIgnore}
@@ -106,14 +126,17 @@ function MissingDependencyRow({ dep, index, onResolve, onIgnore }: MissingDepend
           onClick={() => setShowSearch(!showSearch)}
           className="px-2.5 py-1 text-xs bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded border border-eso-charcoal transition-colors shrink-0 font-semibold"
         >
-          {showSearch ? 'Hide Search' : 'Search Catalog'}
+          {showSearch ? "Hide Search" : "Search Catalog"}
         </button>
       </div>
 
       {showSearch && (
         <div className="mt-2 p-3 bg-eso-navy/50 border border-eso-charcoal rounded-lg space-y-3 animate-fadeIn">
-          <form 
-            onSubmit={(e) => { e.preventDefault(); handleSearch(); }}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSearch();
+            }}
             className="flex gap-2 items-center"
           >
             <AutocompleteSearch
@@ -128,7 +151,11 @@ function MissingDependencyRow({ dep, index, onResolve, onIgnore }: MissingDepend
               disabled={searching}
               className="px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg text-sm hover:bg-yellow-500 transition-colors disabled:opacity-50 flex items-center gap-1.5 shrink-0"
             >
-              {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+              {searching ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Search className="w-3.5 h-3.5" />
+              )}
               <span>Search</span>
             </button>
           </form>
@@ -147,20 +174,30 @@ function MissingDependencyRow({ dep, index, onResolve, onIgnore }: MissingDepend
                   className="w-full text-left p-2 hover:bg-eso-gold/10 text-xs flex justify-between items-center gap-2 transition-colors"
                 >
                   <div className="min-w-0">
-                    <span className="font-semibold text-eso-light block truncate">{r.name}</span>
-                    <span className="text-eso-stone block truncate">by {r.author}</span>
+                    <span className="font-semibold text-eso-light block truncate">
+                      {r.name}
+                    </span>
+                    <span className="text-eso-stone block truncate">
+                      by {r.author}
+                    </span>
                   </div>
-                  <span className="font-mono text-eso-gold text-[10px] shrink-0">v{r.version}</span>
+                  <span className="font-mono text-eso-gold text-[10px] shrink-0">
+                    v{r.version}
+                  </span>
                 </button>
               ))}
             </div>
           )}
           {results.length === 0 && !searching && hasSearched && (
-            <p className="text-[11px] text-eso-stone italic">No results found. Try a different query.</p>
+            <p className="text-[11px] text-eso-stone italic">
+              No results found. Try a different query.
+            </p>
           )}
 
           <div className="pt-2.5 border-t border-eso-charcoal/50">
-            <p className="text-[11px] text-eso-stone mb-1.5 font-medium">Or manually link via ESOUI URL or ID:</p>
+            <p className="text-[11px] text-eso-stone mb-1.5 font-medium">
+              Or manually link via ESOUI URL or ID:
+            </p>
             <AddonUrlInput
               onSubmit={handleManualLinkSubmit}
               disabled={linking}
@@ -181,20 +218,24 @@ export function DependencyConfirmModal() {
     closeDependencyModal,
     setDependencyModalMetadata,
     installWithDependencies,
-    installOnly
+    installOnly,
   } = useAddonStore();
 
   if (!depModal || !depModal.isOpen) return null;
 
   const missingDeps = depModal.dependencies
     .map((dep, index) => ({ dep, index }))
-    .filter(({ dep }) => dep.status === 'available');
+    .filter(({ dep }) => dep.status === "available");
   const installedDeps = depModal.dependencies
     .map((dep, index) => ({ dep, index }))
-    .filter(({ dep }) => dep.status === 'installed');
+    .filter(({ dep }) => dep.status === "installed");
 
   return (
-    <Dialog open={depModal.isOpen} onClose={closeDependencyModal} className="relative z-50">
+    <Dialog
+      open={depModal.isOpen}
+      onClose={closeDependencyModal}
+      className="relative z-50"
+    >
       <DialogBackdrop
         transition
         className="fixed inset-0 bg-black/60 backdrop-blur-sm transition duration-200 ease-out data-[closed]:opacity-0"
@@ -209,7 +250,9 @@ export function DependencyConfirmModal() {
             <div className="flex items-center gap-3">
               <HelpCircle className="w-6 h-6 text-eso-gold" />
               <DialogTitle className="text-xl font-display text-eso-light">
-                {depModal.addonName === 'Missing Dependencies' ? 'Resolve Missing Dependencies' : 'Dependencies Required'}
+                {depModal.addonName === "Missing Dependencies"
+                  ? "Resolve Missing Dependencies"
+                  : "Dependencies Required"}
               </DialogTitle>
             </div>
             <button
@@ -222,10 +265,18 @@ export function DependencyConfirmModal() {
 
           <div className="p-6 text-eso-stone flex flex-col gap-4 overflow-y-auto max-h-[50vh] custom-scrollbar">
             <p className="text-sm">
-              {depModal.addonName === 'Missing Dependencies' ? (
-                <span>Unresolved library dependencies were found in your installed addons.</span>
+              {depModal.addonName === "Missing Dependencies" ? (
+                <span>
+                  Unresolved library dependencies were found in your installed
+                  addons.
+                </span>
               ) : (
-                <span><strong className="text-eso-light">{depModal.addonName}</strong> depends on the following libraries.</span>
+                <span>
+                  <strong className="text-eso-light">
+                    {depModal.addonName}
+                  </strong>{" "}
+                  depends on the following libraries.
+                </span>
               )}
             </p>
 
@@ -240,12 +291,14 @@ export function DependencyConfirmModal() {
                       key={dep.metadata.id || dep.metadata.name || index}
                       dep={dep}
                       index={index}
-                      onResolve={(meta) => setDependencyModalMetadata(index, meta)}
+                      onResolve={(meta) =>
+                        setDependencyModalMetadata(index, meta)
+                      }
                       onIgnore={() => {
                         const newDeps = [...depModal.dependencies];
                         newDeps.splice(index, 1);
                         useAddonStore.setState({
-                          depModal: { ...depModal, dependencies: newDeps }
+                          depModal: { ...depModal, dependencies: newDeps },
                         });
                       }}
                     />
@@ -262,7 +315,9 @@ export function DependencyConfirmModal() {
                 <div className="grid grid-cols-1 gap-2">
                   {installedDeps.map(({ dep, index: originalIndex }, idx) => (
                     <AddonCard
-                      key={dep.metadata.id || dep.metadata.name || originalIndex}
+                      key={
+                        dep.metadata.id || dep.metadata.name || originalIndex
+                      }
                       addon={dep.metadata}
                       status="installed"
                       compact={true}
