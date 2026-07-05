@@ -53,6 +53,8 @@ func (c *Client) ClearCache() {
 	configDir, err := os.UserConfigDir()
 	if err == nil {
 		os.RemoveAll(filepath.Join(configDir, "mundus", "details"))
+		os.Remove(filepath.Join(configDir, "mundus", "filelist.json"))
+		os.Remove(filepath.Join(configDir, "mundus", "categorylist.json"))
 	}
 }
 
@@ -152,8 +154,11 @@ func (c *Client) GetDetails(id string) (*APIAddon, error) {
 		if err == nil {
 			var addons []APIAddon
 			if err := json.Unmarshal(data, &addons); err == nil && len(addons) > 0 {
-				logger.Debugf("Loaded details for addon %s from disk cache (cached %v ago)", id, time.Since(info.ModTime()).Round(time.Second))
-				return &addons[0], nil
+				if !c.isDetailsStale(&addons[0]) {
+					logger.Debugf("Loaded details for addon %s from disk cache (cached %v ago)", id, time.Since(info.ModTime()).Round(time.Second))
+					return &addons[0], nil
+				}
+				logger.Infof("Cached details for addon %s (version %s) are stale compared to filelist; fetching fresh details.", id, addons[0].UIVersion)
 			}
 		}
 	}
@@ -200,6 +205,20 @@ func (c *Client) GetDetails(id string) (*APIAddon, error) {
 	}
 
 	return &addons[0], nil
+}
+
+// isDetailsStale checks if the cached details are stale compared to the file list.
+func (c *Client) isDetailsStale(cached *APIAddon) bool {
+	list, err := c.GetFileList()
+	if err != nil {
+		return false
+	}
+	for _, item := range list {
+		if item.UIID == cached.UIID {
+			return IsNewerVersion(item.UIVersion, cached.UIVersion)
+		}
+	}
+	return false
 }
 
 // Download fetches the raw ZIP archive for an addon by getting the CDN link from filedetails.
