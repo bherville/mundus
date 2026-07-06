@@ -200,15 +200,22 @@ async function main() {
       return;
     }
     const fileStream = fs.createReadStream(filePath);
+    
+    let cacheControl = "public, s-maxage=3600, max-age=3600";
+    if (objectKey.endsWith("latest-version.json") || objectKey.endsWith(".sha256")) {
+      cacheControl = "public, s-maxage=3600, max-age=300";
+    }
+
     const command = new PutObjectCommand({
       Bucket: process.env.B2_BUCKET_NAME,
       Key: objectKey,
       Body: fileStream,
       ContentType: contentType,
+      CacheControl: cacheControl,
     });
 
     console.log(
-      `Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME} (${contentType})...`,
+      `Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME} (${contentType}) with Cache-Control: ${cacheControl}...`,
     );
     await s3Client.send(command);
     console.log(`Successfully uploaded ${objectKey}.`);
