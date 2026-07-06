@@ -1,6 +1,9 @@
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
+!insertmacro GetParameters
+!insertmacro GetOptions
+
 ;--------------------------------
 ;Icon Cache Refresh Constants
   !define SHCNE_ASSOCCHANGED 0x08000000
@@ -163,6 +166,12 @@ Section -Post
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "EstimatedSize" "$0"
+
+  ${GetParameters} $R0
+  ClearErrors
+  ${GetOptions} $R0 "/RUN" $R1
+  IfErrors +2 0
+    Exec "$INSTDIR\mundus.exe"
 SectionEnd
 
 ;--------------------------------
