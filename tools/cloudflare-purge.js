@@ -110,9 +110,6 @@ async function main() {
   try {
     const headResponse = await fetch(verifyUrl, {
       method: "HEAD",
-      headers: {
-        "Cache-Control": "no-cache", // avoid client-side cache
-      },
     });
     console.log("Verification Response Headers:");
     console.log(`  CF-Cache-Status : ${headResponse.headers.get("cf-cache-status") || "N/A"}`);
