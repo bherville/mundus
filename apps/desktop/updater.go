@@ -413,10 +413,10 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 			return fmt.Errorf("checksum mismatch: expected %s, got %s", platformInfo.Checksum, actualHash)
 		}
 
-		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Installing update...")
+		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Installing update silently... Mundus will restart automatically.")
 
 		// Launch the installer using cmd.exe so ShellExecute triggers the UAC prompt
-		cmd := exec.Command("cmd.exe", "/c", "start", "", setupPath)
+		cmd := exec.Command("cmd.exe", "/c", "start", "", setupPath, "/S", "/RUN")
 		if err := cmd.Start(); err != nil {
 			return fmt.Errorf("failed to start installer: %w", err)
 		}
