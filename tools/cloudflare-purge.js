@@ -41,9 +41,9 @@ async function main() {
 
   // Cloudflare prefix purge requires that URI schemes (http:// or https://) be omitted.
   const prefixBase = base.replace(/^https?:\/\//, "");
-  console.log(
-    `Purging path prefixes (${prefixBase}/ and ${prefixBase}) from Cloudflare cache (to clear Slice / Range chunks)...`,
-  );
+  console.log(`Purging path prefixes from Cloudflare cache (to clear Slice / Range chunks):`);
+  console.log(`  - ${prefixBase}/`);
+  console.log(`  - ${prefixBase}`);
   const prefixResponse = await fetch(
     `https://api.cloudflare.com/client/v4/zones/${process.env.CLOUDFLARE_ZONE_ID}/purge_cache`,
     {
@@ -58,7 +58,7 @@ async function main() {
 
   const prefixResult = await prefixResponse.json();
   if (prefixResult.success) {
-    console.log("Successfully purged path prefixes.\n");
+    console.log(`Successfully purged path prefixes. (API Request ID: ${prefixResult.result?.id || "N/A"})\n`);
   } else {
     console.error("Cloudflare prefix cache purge failed:", prefixResult.errors);
     throw new Error(
@@ -76,6 +76,7 @@ async function main() {
     console.log(
       `Purging batch ${batchNum} of ${totalBatches} (${batch.length} URL(s)) from Cloudflare cache...`,
     );
+    batch.forEach((url) => console.log(`  -> ${url}`));
 
     const response = await fetch(
       `https://api.cloudflare.com/client/v4/zones/${process.env.CLOUDFLARE_ZONE_ID}/purge_cache`,
@@ -91,13 +92,43 @@ async function main() {
 
     const result = await response.json();
     if (result.success) {
-      console.log(`Successfully purged batch ${batchNum} of ${totalBatches}.\n`);
+      console.log(`Successfully purged batch ${batchNum} of ${totalBatches}. (API Request ID: ${result.result?.id || "N/A"})\n`);
     } else {
       console.error(`Cloudflare cache purge failed for batch ${batchNum}:`, result.errors);
       throw new Error(
         `Cloudflare cache purge failed: ${JSON.stringify(result.errors)}`,
       );
     }
+  }
+
+  // Verification phase
+  console.log("Waiting 3 seconds for cache purge to propagate...");
+  await new Promise((resolve) => setTimeout(resolve, 3000));
+
+  const verifyUrl = `${base}/latest-version.json`;
+  console.log(`Verifying purge state of manifest: ${verifyUrl}`);
+  try {
+    const headResponse = await fetch(verifyUrl, {
+      method: "HEAD",
+      headers: {
+        "Cache-Control": "no-cache", // avoid client-side cache
+      },
+    });
+    console.log("Verification Response Headers:");
+    console.log(`  CF-Cache-Status : ${headResponse.headers.get("cf-cache-status") || "N/A"}`);
+    console.log(`  Cache-Control   : ${headResponse.headers.get("cache-control") || "N/A"}`);
+    console.log(`  Last-Modified   : ${headResponse.headers.get("last-modified") || "N/A"}`);
+    console.log(`  Age             : ${headResponse.headers.get("age") || "N/A"}`);
+    console.log(`  ETag            : ${headResponse.headers.get("etag") || "N/A"}`);
+
+    const cacheStatus = headResponse.headers.get("cf-cache-status");
+    if (cacheStatus === "HIT") {
+      console.warn("WARNING: Manifest still shows cache HIT. This may be due to CDN propagation delay. The cache will self-heal shortly based on the configured Cache-Control headers.");
+    } else {
+      console.log("Cache purge verification successful (non-HIT status received).");
+    }
+  } catch (err) {
+    console.warn(`Cache purge verification skipped due to error: ${err.message}`);
   }
 }
 
