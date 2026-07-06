@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.33.4
+
+### Patch Changes
+
+- 1a6b522: Added support for silent background auto-upgrades on Windows by passing the `/S` flag to `MundusSetup.exe` and implementing a `/RUN` flag in the NSIS installer to automatically restart the application after installation.
+
 ## 0.33.3
 
 ## 0.33.2
