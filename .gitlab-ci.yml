@@ -376,6 +376,9 @@ build-linux:
         AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Linux build."
+          mkdir -p apps/desktop/build/bin
+          touch apps/desktop/build/bin/mundus-linux-skipped
+          touch apps/desktop/build/bin/mundus-cli-linux-skipped
           exit 0
         fi
       fi
@@ -413,6 +416,13 @@ build-windows:
         AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Windows build."
+          mkdir -p apps/desktop/build/bin
+          touch apps/desktop/build/bin/mundus-windows-amd64.exe
+          touch apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
+          touch apps/desktop/build/bin/mundus-cli-windows-amd64.exe
+          touch apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
+          touch apps/desktop/build/bin/MundusSetup.exe
+          touch apps/desktop/build/bin/MundusSetup.exe.sha256
           exit 0
         fi
       fi
@@ -620,3 +630,15 @@ cloudflare-cache-purge:
       fi
     - echo "Release files were updated in B2 bucket. Purging Cloudflare CDN cache..."
     - node tools/cloudflare-purge.js
+
+deploy-ui:
+  stage: release
+  extends: .setup_linux
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - echo "Building web marketing/landing UI..."
+    - pnpm exec nx build web
+    - echo "Deploying web UI to Cloudflare Pages..."
+    - npx wrangler pages deploy dist/apps/web --project-name mundus --branch $CI_COMMIT_BRANCH
+
