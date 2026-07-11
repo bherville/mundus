@@ -1,5 +1,7 @@
 # desktop-backend
 
+## 0.33.5
+
 ## 0.33.4
 
 ### Patch Changes
