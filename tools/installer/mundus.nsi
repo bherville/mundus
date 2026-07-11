@@ -77,6 +77,12 @@
 ;--------------------------------
 ;Initialization Function (Upgrade Handler)
 Function .onInit
+  ; Silently close running instances before upgrading/uninstalling without popping up a console window
+  nsExec::Exec 'taskkill /F /IM mundus.exe'
+  Pop $0
+  nsExec::Exec 'taskkill /F /IM mundus-cli.exe'
+  Pop $0
+
   ReadRegStr $R0 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus" "UninstallString"
   StrCmp $R0 "" done
   
@@ -116,8 +122,9 @@ SectionEnd
 ; Desktop UI Section
 Section "Mundus Desktop UI" SecUI
   
-  ; Kill any running instances of mundus.exe (e.g. from a silent crash zombie process) so we can overwrite it
-  ExecWait 'taskkill /F /IM mundus.exe'
+  ; Kill any running instances of mundus.exe silently without popping up a command window
+  nsExec::Exec 'taskkill /F /IM mundus.exe'
+  Pop $0
   
   SetOutPath "$INSTDIR"
   
@@ -177,7 +184,21 @@ SectionEnd
 ;--------------------------------
 ;Uninstaller Section
 
+Function un.onInit
+  ; Silently terminate any running instances before uninstalling without popping up a command window
+  nsExec::Exec 'taskkill /F /IM mundus.exe'
+  Pop $0
+  nsExec::Exec 'taskkill /F /IM mundus-cli.exe'
+  Pop $0
+FunctionEnd
+
 Section "Uninstall"
+
+  ; Silently terminate any running instances before removing files without popping up a command window
+  nsExec::Exec 'taskkill /F /IM mundus.exe'
+  Pop $0
+  nsExec::Exec 'taskkill /F /IM mundus-cli.exe'
+  Pop $0
 
   ; Remove Desktop UI and CLI files
   Delete "$INSTDIR\mundus.exe"

@@ -417,6 +417,7 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 
 		// Launch the installer using cmd.exe so ShellExecute triggers the UAC prompt
 		cmd := exec.Command("cmd.exe", "/c", "start", "", setupPath, "/S", "/RUN")
+		hideWindow(cmd)
 		if err := cmd.Start(); err != nil {
 			return fmt.Errorf("failed to start installer: %w", err)
 		}
