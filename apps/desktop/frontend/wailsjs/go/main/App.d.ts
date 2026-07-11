@@ -40,6 +40,10 @@ export function GetChangeLog(arg1:string):Promise<string>;
 
 export function GetDependencyGraph():Promise<domain.DependencyGraph>;
 
+export function GetErrorLogs():Promise<Array<domain.ErrorLogEntry>>;
+
+export function GetHookCollisions():Promise<Array<domain.HookCollision>>;
+
 export function GetProviders():Promise<Array<domain.ProviderInfo>>;
 
 export function GetSettings():Promise<store.Config>;
