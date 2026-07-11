@@ -66,6 +66,14 @@ export function GetDependencyGraph() {
   return window['go']['main']['App']['GetDependencyGraph']();
 }
 
+export function GetErrorLogs() {
+  return window['go']['main']['App']['GetErrorLogs']();
+}
+
+export function GetHookCollisions() {
+  return window['go']['main']['App']['GetHookCollisions']();
+}
+
 export function GetProviders() {
   return window['go']['main']['App']['GetProviders']();
 }
