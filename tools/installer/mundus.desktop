@@ -6,3 +6,4 @@ Icon=mundus
 Terminal=false
 Type=Application
 Categories=Utility;
+MimeType=x-scheme-handler/mundus;

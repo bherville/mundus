@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -97,7 +98,15 @@ func main() {
 				wailsLogger = logger.Wails()
 			}
 
-			app := NewApp()
+			var initialURI string
+			for _, arg := range os.Args[1:] {
+				if strings.HasPrefix(arg, "mundus://") {
+					initialURI = arg
+					break
+				}
+			}
+
+			app := NewApp(initialURI)
 
 			err := wails.Run(&options.App{
 				Title:            "Mundus Addon Manager",
@@ -111,6 +120,12 @@ func main() {
 				},
 				Windows: &windows.Options{
 					WebviewUserDataPath: filepath.Dir(logPath),
+				},
+				SingleInstanceLock: &options.SingleInstanceLock{
+					UniqueId: "gitlab.com.bherville.mundus.desktop",
+					OnSecondInstanceLaunch: func(data options.SecondInstanceData) {
+						app.onSecondInstanceLaunch(data)
+					},
 				},
 				Logger: wailsLogger,
 				OnStartup: func(ctx context.Context) {

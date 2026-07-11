@@ -5,6 +5,8 @@ import {
   SetWindowTheme,
   QueueAppUpdateCheck,
   ApplyAppUpdate,
+  GetInitialURI,
+  GetAddonDetails,
 } from "../wailsjs/go/main/App";
 import { Layout } from "./components/Layout";
 import { InstalledView } from "./views/InstalledView";
@@ -51,12 +53,85 @@ export default function App() {
   const { initProfileListener } = useProfileStore();
   const hasCheckedUpdates = useRef(false);
 
+  const handleMundusURI = async (uri: string) => {
+    if (!uri || !uri.toLowerCase().startsWith("mundus://")) return;
+
+    // Decode URL-encoded characters (like %3A for colon) repeatedly if needed
+    let decodedUri = uri;
+    try {
+      decodedUri = decodeURIComponent(uri);
+      decodedUri = decodeURIComponent(decodedUri);
+    } catch (e) {
+      // Ignore if double decode throws
+    }
+
+    // We expect: mundus://install/<addon_id>
+    const cleaned = decodedUri.replace(/^mundus:\/\//i, "");
+    if (!cleaned.toLowerCase().startsWith("install/")) {
+      LogError(`Unknown mundus URI format: ${decodedUri}`);
+      return;
+    }
+
+    const addonId = cleaned.substring(8).replace(/\/$/, "").trim();
+    if (!addonId) return;
+
+    const store = useAddonStore.getState();
+    let installed = store.installed;
+    if (installed.length === 0) {
+      try {
+        await store.fetchInstalled();
+        installed = useAddonStore.getState().installed;
+      } catch (err) {
+        LogError(`Failed to fetch installed addons during URI handling: ${err}`);
+      }
+    }
+
+    // Check if already installed
+    const installedAddon = installed.find(
+      (a) =>
+        a.metadata?.id === addonId ||
+        a.metadata?.id === `mundus:${addonId}` ||
+        a.metadata?.id === addonId.replace(/^mundus:/, "")
+    );
+
+    if (installedAddon) {
+      toast.success("Addon is already installed. Opening details...");
+      store.setActiveAddonDetails(installedAddon);
+      window.location.hash = "#/installed";
+    } else {
+      toast("Installing addon from web link...", { icon: "📦" });
+      window.location.hash = "#/browse";
+      try {
+        const details = await GetAddonDetails(addonId);
+        store.setActiveAddonDetails(details);
+        await store.openDependencyModal(addonId, details);
+      } catch (err: any) {
+        LogError(`Failed to install addon from URI: ${err}`);
+        toast.error(`Failed to load addon: ${err.message || String(err)}`);
+      }
+    }
+  };
+
   useEffect(() => {
     fetchConfig();
     initQueueListener();
     initAddonListener();
     initBackupListener();
     initProfileListener();
+
+    // Check for initial launch URI
+    GetInitialURI()
+      .then((uri: string) => {
+        if (uri) {
+          handleMundusURI(uri);
+        }
+      })
+      .catch((err: any) => LogError(`Failed to get initial URI: ${err}`));
+
+    // Listen for subsequent URI launches
+    EventsOn("mundus-uri", (uri: string) => {
+      handleMundusURI(uri);
+    });
 
     // Listen for app updates found by the queue manager
     EventsOn("app-update-found", (info: any) => {
@@ -84,6 +159,7 @@ export default function App() {
       window.removeEventListener("hashchange", handleHashChange);
       EventsOff("app-update-found");
       EventsOff("app-update-progress");
+      EventsOff("mundus-uri");
     };
   }, [fetchConfig, initQueueListener, initAddonListener]);
 

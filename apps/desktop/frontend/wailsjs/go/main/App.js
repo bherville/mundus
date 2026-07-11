@@ -74,6 +74,10 @@ export function GetHookCollisions() {
   return window['go']['main']['App']['GetHookCollisions']();
 }
 
+export function GetInitialURI() {
+  return window['go']['main']['App']['GetInitialURI']();
+}
+
 export function GetProviders() {
   return window['go']['main']['App']['GetProviders']();
 }

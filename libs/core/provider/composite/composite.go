@@ -57,11 +57,13 @@ func (p *CompositeProvider) Search(query string, provider domain.ProviderInfo) (
 
 // getProviderForID returns the appropriate provider based on the addon ID prefix.
 // If the ID contains a colon (e.g. "mundus:profiler"), it uses the prefix.
-// Otherwise, it defaults to "esoui".
+// Otherwise, it defaults to "esoui" unless it starts with "mundus-".
 func (p *CompositeProvider) getProviderForID(id string) provider.AddonProvider {
 	prefix := "esoui"
 	if parts := strings.SplitN(id, ":", 2); len(parts) == 2 {
 		prefix = parts[0]
+	} else if strings.HasPrefix(strings.ToLower(id), "mundus-") {
+		prefix = "mundus"
 	}
 
 	for _, child := range p.providers {
