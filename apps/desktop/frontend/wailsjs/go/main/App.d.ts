@@ -44,6 +44,8 @@ export function GetErrorLogs():Promise<Array<domain.ErrorLogEntry>>;
 
 export function GetHookCollisions():Promise<Array<domain.HookCollision>>;
 
+export function GetInitialURI():Promise<string>;
+
 export function GetProviders():Promise<Array<domain.ProviderInfo>>;
 
 export function GetSettings():Promise<store.Config>;

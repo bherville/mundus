@@ -15,9 +15,11 @@ import (
 
 	"github.com/pkg/browser"
 
+	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/protocol"
 	"gitlab.com/bherville/mundus/libs/core/notify"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
@@ -35,23 +37,58 @@ import (
 
 // App is the Go entry point for the Wails desktop host.
 type App struct {
-	ctx      context.Context
-	addonm   *manager.AddonManager
-	backupm  *backup.Manager
-	profilem *profile.Manager
-	storer   store.LocalStorer
-	queuem   *queue.Manager
+	ctx        context.Context
+	addonm     *manager.AddonManager
+	backupm    *backup.Manager
+	profilem   *profile.Manager
+	storer     store.LocalStorer
+	queuem     *queue.Manager
+	initialURI string
 }
 
 // NewApp creates a new App instance.
-func NewApp() *App {
-	return &App{}
+func NewApp(initialURI string) *App {
+	return &App{
+		initialURI: initialURI,
+	}
+}
+
+// GetInitialURI returns the URI that launched the application, if any.
+func (a *App) GetInitialURI() string {
+	return a.initialURI
+}
+
+// onSecondInstanceLaunch is called when a second instance of the application is launched.
+func (a *App) onSecondInstanceLaunch(data options.SecondInstanceData) {
+	logger.Info(fmt.Sprintf("Second instance launched with args: %v", data.Args))
+	if a.ctx != nil {
+		runtime.WindowUnminimise(a.ctx)
+		runtime.WindowShow(a.ctx)
+	}
+	for _, arg := range data.Args {
+		if strings.HasPrefix(arg, "mundus://") {
+			logger.Info(fmt.Sprintf("Forwarding mundus URI to frontend: %s", arg))
+			runtime.EventsEmit(a.ctx, "mundus-uri", arg)
+			break
+		}
+	}
 }
 
 // startup is called when the app starts.
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	logger.Info("Starting application. Wails context initialized.")
+
+	// Register custom protocol handler pointing to this executable
+	if exePath, err := os.Executable(); err == nil {
+		if err := protocol.Register(exePath); err != nil {
+			logger.Warn("Failed to register URL protocol scheme: " + err.Error())
+		} else {
+			logger.Info("Successfully registered URL protocol scheme")
+		}
+	} else {
+		logger.Warn("Failed to get executable path for protocol registration: " + err.Error())
+	}
 
 	// Initialize local storage
 	localStorage, err := store.NewLocalStore()
