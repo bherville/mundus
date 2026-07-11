@@ -9,7 +9,7 @@ Vulnerability #1: GO-2026-5856
     Example traces found:
       #1: updater.go:9:2: mundus.init calls http.init, which eventually calls tls.Conn.HandshakeContext
       #2: updater.go:9:2: mundus.init calls http.init, which eventually calls tls.Conn.Read
-      #3: main.go:144:16: mundus.main calls fmt.Fprintf, which calls tls.Conn.Write
+      #3: main.go:159:16: mundus.main calls fmt.Fprintf, which calls tls.Conn.Write
       #4: updater.go:9:2: mundus.init calls http.init, which eventually calls tls.Dialer.DialContext
 
 Your code is affected by 1 vulnerability from the Go standard library.
