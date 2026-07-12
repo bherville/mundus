@@ -7,6 +7,7 @@ import {
   EyeOff,
   AlertTriangle,
   Clock,
+  Heart,
 } from "lucide-react";
 import { domain } from "../../wailsjs/go/models";
 import { StatusBadge } from "./StatusBadge";
@@ -84,6 +85,7 @@ export function AddonCard({
   const [isToggling, setIsToggling] = useState(false);
   const [fetchedDesc, setFetchedDesc] = useState<string | null>(null);
 
+  const { openAuthorModal, isFollowingAuthor, selectedProvider } = useAddonStore();
   const tasks = useQueueStore((s) => s.tasks);
   const folderName = propFolderName || addon.id || addon.name || "";
   const queueStatus = getAddonQueueStatus(addon.id, folderName, tasks);
@@ -117,9 +119,22 @@ export function AddonCard({
             <div className="text-xs text-eso-stone flex items-center gap-2 mt-0.5">
               <span>
                 By{" "}
-                <span className="text-eso-light">
-                  {addon.author || "Unknown"}
-                </span>
+                {addon.author ? (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAuthorModal(addon.author, addon.provider_name || selectedProvider);
+                    }}
+                    className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
+                  >
+                    <span>{addon.author}</span>
+                    {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
+                      <Heart className="w-3 h-3 text-red-400 fill-red-400 shrink-0" />
+                    )}
+                  </button>
+                ) : (
+                  <span className="text-eso-light">Unknown</span>
+                )}
               </span>
               <span>•</span>
               <span className="font-mono text-xs">v{addon.version}</span>
@@ -255,9 +270,22 @@ export function AddonCard({
           <div className="text-sm text-eso-stone mb-3 flex flex-wrap items-center gap-2">
             <span>
               By{" "}
-              <span className="text-eso-light">
-                {addon.author || "Unknown"}
-              </span>
+              {addon.author ? (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openAuthorModal(addon.author, addon.provider_name || selectedProvider);
+                  }}
+                  className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
+                >
+                  <span>{addon.author}</span>
+                  {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
+                    <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400 shrink-0" />
+                  )}
+                </button>
+              ) : (
+                <span className="text-eso-light">Unknown</span>
+              )}
             </span>
             <span>•</span>
             <span className="font-mono text-xs">v{addon.version}</span>

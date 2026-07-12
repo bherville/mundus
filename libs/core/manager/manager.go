@@ -662,3 +662,270 @@ func (m *AddonManager) GetHookCollisions() ([]domain.HookCollision, error) {
 	return ParseInspectorSavedVars(svPath)
 }
 
+// FollowAuthor adds an author to followed authors list, automatically scanning for matching names on other providers.
+func (m *AddonManager) FollowAuthor(providerName string, authorName string) error {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	// Check if already followed
+	for _, fa := range cfg.FollowedAuthors {
+		if strings.EqualFold(fa.Provider, providerName) && strings.EqualFold(fa.Name, authorName) {
+			return nil
+		}
+	}
+
+	cfg.FollowedAuthors = append(cfg.FollowedAuthors, domain.FollowedAuthor{
+		Provider: providerName,
+		Name:     authorName,
+	})
+
+	// Save immediately
+	if err := m.storer.SaveConfig(cfg); err != nil {
+		return err
+	}
+
+	// Trigger async cross-provider check to auto-link
+	go m.AutoLinkAuthor(authorName)
+
+	return nil
+}
+
+// UnfollowAuthor removes an author and their linked counterparts from followed list.
+func (m *AddonManager) UnfollowAuthor(providerName string, authorName string) error {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	// Identify any linked identities
+	var linked []domain.FollowedAuthor
+	for _, link := range cfg.AuthorLinks {
+		matches := false
+		for _, auth := range link.Authors {
+			if strings.EqualFold(auth.Provider, providerName) && strings.EqualFold(auth.Name, authorName) {
+				matches = true
+				break
+			}
+		}
+		if matches {
+			linked = link.Authors
+			break
+		}
+	}
+
+	// If not linked, at least remove the target
+	if len(linked) == 0 {
+		linked = []domain.FollowedAuthor{{Provider: providerName, Name: authorName}}
+	}
+
+	// Remove all matching/linked authors
+	var nextFollowed []domain.FollowedAuthor
+	for _, fa := range cfg.FollowedAuthors {
+		keep := true
+		for _, la := range linked {
+			if strings.EqualFold(fa.Provider, la.Provider) && strings.EqualFold(fa.Name, la.Name) {
+				keep = false
+				break
+			}
+		}
+		if keep {
+			nextFollowed = append(nextFollowed, fa)
+		}
+	}
+	cfg.FollowedAuthors = nextFollowed
+
+	return m.storer.SaveConfig(cfg)
+}
+
+// GetFollowedAuthors retrieves the list of followed authors.
+func (m *AddonManager) GetFollowedAuthors() ([]domain.FollowedAuthor, error) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.FollowedAuthors == nil {
+		return []domain.FollowedAuthor{}, nil
+	}
+	return cfg.FollowedAuthors, nil
+}
+
+// AutoLinkAuthor scans other providers for matching author names and links them.
+func (m *AddonManager) AutoLinkAuthor(authorName string) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return
+	}
+
+	providers := m.GetProviders()
+	var found []domain.FollowedAuthor
+
+	for _, p := range providers {
+		catalog, err := m.GetCatalog(p)
+		if err != nil {
+			continue
+		}
+		hasAuthor := false
+		actualName := authorName
+		for _, addon := range catalog {
+			if strings.EqualFold(addon.Author, authorName) {
+				hasAuthor = true
+				actualName = addon.Author // capture actual case
+				break
+			}
+		}
+		if hasAuthor {
+			found = append(found, domain.FollowedAuthor{
+				Provider: string(p.ID),
+				Name:     actualName,
+			})
+		}
+	}
+
+	if len(found) > 1 {
+		// Check if already linked
+		alreadyLinked := false
+		for _, link := range cfg.AuthorLinks {
+			matchCount := 0
+			for _, la := range link.Authors {
+				for _, fa := range found {
+					if strings.EqualFold(la.Provider, fa.Provider) && strings.EqualFold(la.Name, fa.Name) {
+						matchCount++
+					}
+				}
+			}
+			if matchCount == len(found) {
+				alreadyLinked = true
+				break
+			}
+		}
+
+		if !alreadyLinked {
+			// Add link
+			cfg.AuthorLinks = append(cfg.AuthorLinks, domain.AuthorLink{
+				ID:      strings.ToLower(authorName),
+				Alias:   authorName,
+				Authors: found,
+			})
+			_ = m.storer.SaveConfig(cfg)
+		}
+	}
+}
+
+// GetAuthorAddons retrieves all addons for a given author name, combining linked providers if available.
+func (m *AddonManager) GetAuthorAddons(providerName string, authorName string) ([]domain.AddonMetadata, error) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+
+	// 1. Identify any linked identities
+	var targets []domain.FollowedAuthor
+	for _, link := range cfg.AuthorLinks {
+		matches := false
+		for _, auth := range link.Authors {
+			if strings.EqualFold(auth.Provider, providerName) && strings.EqualFold(auth.Name, authorName) {
+				matches = true
+				break
+			}
+		}
+		if matches {
+			targets = link.Authors
+			break
+		}
+	}
+
+	// If no links found, scan dynamically (automatic link creation on view)
+	if len(targets) == 0 {
+		m.AutoLinkAuthor(authorName)
+		// re-read config after auto link
+		if updatedCfg, err := m.storer.GetConfig(); err == nil {
+			for _, link := range updatedCfg.AuthorLinks {
+				matches := false
+				for _, auth := range link.Authors {
+					if strings.EqualFold(auth.Provider, providerName) && strings.EqualFold(auth.Name, authorName) {
+						matches = true
+						break
+					}
+				}
+				if matches {
+					targets = link.Authors
+					cfg = updatedCfg
+					break
+				}
+			}
+		}
+	}
+
+	if len(targets) == 0 {
+		targets = []domain.FollowedAuthor{{Provider: providerName, Name: authorName}}
+	}
+
+	// 2. Fetch addons from catalog for each target identity
+	var results []domain.AddonMetadata
+	seenAddonIDs := make(map[string]bool)
+
+	for _, target := range targets {
+		pInfo := domain.ProviderInfo{
+			ID: domain.ProviderID(target.Provider),
+		}
+		catalog, err := m.GetCatalog(pInfo)
+		if err != nil {
+			continue
+		}
+		for _, addon := range catalog {
+			if strings.EqualFold(addon.Author, target.Name) {
+				// Avoid duplicates
+				if !seenAddonIDs[addon.ID] {
+					seenAddonIDs[addon.ID] = true
+					results = append(results, addon)
+				}
+			}
+		}
+	}
+
+	return results, nil
+}
+
+// LinkAuthors manually links different author identities together.
+func (m *AddonManager) LinkAuthors(alias string, authors []domain.FollowedAuthor) error {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	// Create unique ID
+	id := strings.ToLower(alias)
+
+	// Remove any existing links for these exact authors
+	var nextLinks []domain.AuthorLink
+	for _, link := range cfg.AuthorLinks {
+		keep := true
+		for _, la := range link.Authors {
+			for _, na := range authors {
+				if strings.EqualFold(la.Provider, na.Provider) && strings.EqualFold(la.Name, na.Name) {
+					keep = false
+					break
+				}
+			}
+			if !keep {
+				break
+			}
+		}
+		if keep {
+			nextLinks = append(nextLinks, link)
+		}
+	}
+
+	nextLinks = append(nextLinks, domain.AuthorLink{
+		ID:      id,
+		Alias:   alias,
+		Authors: authors,
+	})
+	cfg.AuthorLinks = nextLinks
+
+	return m.storer.SaveConfig(cfg)
+}
+
+

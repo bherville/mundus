@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/spf13/viper"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 // Config holds the application configuration.
@@ -53,6 +54,8 @@ type Config struct {
 	WindowMaximized             bool               `json:"window_maximized,omitempty" mapstructure:"window_maximized"`
 	CatalogCacheTTL             int                `json:"catalog_cache_ttl" mapstructure:"catalog_cache_ttl"`
 	EnableNotifications        bool               `json:"enable_notifications" mapstructure:"enable_notifications"`
+	FollowedAuthors             []domain.FollowedAuthor `json:"followed_authors" mapstructure:"followed_authors"`
+	AuthorLinks                 []domain.AuthorLink     `json:"author_links" mapstructure:"author_links"`
 }
 
 // GetConfig retrieves the application configuration using Viper.

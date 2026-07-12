@@ -7,6 +7,7 @@ import {
   Download,
   ChevronDown,
   Grid,
+  Heart,
 } from "lucide-react";
 import { ErrorBox } from "../components/UIComponents";
 import { AddonUrlInput } from "../components/AddonUrlInput";
@@ -22,6 +23,7 @@ export function BrowseView() {
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("updated-desc");
   const [showDirectInstall, setShowDirectInstall] = useState(false);
+  const [filterFollowing, setFilterFollowing] = useState(false);
 
   const {
     catalog,
@@ -41,6 +43,7 @@ export function BrowseView() {
     selectedProvider,
     setSelectedProvider,
     fetchProviders,
+    isFollowingAuthor,
   } = useAddonStore();
 
   useEffect(() => {
@@ -116,10 +119,9 @@ export function BrowseView() {
 
   // Unify and filter the displayed addons
   const displayAddons = useMemo(() => {
-    let list: domain.AddonMetadata[];
-
+    let list: domain.AddonMetadata[] = [];
+    let baseList: domain.AddonMetadata[] = [];
     if (searchQuery.trim()) {
-      // Unify catalog and browsedAddons without duplicates for instant live filtering
       const map = new Map<string, domain.AddonMetadata>();
       for (const addon of browsedAddons) {
         const key = addon.id || addon.name || "";
@@ -129,36 +131,52 @@ export function BrowseView() {
         const key = addon.id || addon.name || "";
         if (key) map.set(key, addon);
       }
-      const combined = Array.from(map.values());
-
-      const tokens = searchQuery
-        .trim()
-        .toLowerCase()
-        .split(/\s+/)
-        .filter(Boolean);
-
-      list = combined.filter((addon) => {
-        const name = (addon.name || "").toLowerCase();
-        const author = (addon.author || "").toLowerCase();
-        const desc = (addon.description || "").toLowerCase();
-
-        return tokens.every(
-          (token) =>
-            name.includes(token) ||
-            author.includes(token) ||
-            desc.includes(token),
-        );
-      });
+      baseList = Array.from(map.values());
     } else {
-      list = browsedAddons;
+      baseList = browsedAddons;
     }
 
-    // Additionally filter by category client-side if selected
+    const q = searchQuery.trim().toLowerCase();
+    const authorMatch = q.match(/^(?:author|auth):(.*)$/);
+    const followingMatch = q.match(/^following:(true|false)$/i);
+    const showOnlyFollowing = filterFollowing || (followingMatch && followingMatch[1].toLowerCase() === "true");
+
+    if (authorMatch) {
+      const targetAuthor = authorMatch[1].trim();
+      list = baseList.filter((addon) =>
+        (addon.author || "").toLowerCase().includes(targetAuthor)
+      );
+    } else {
+      const cleanQ = q.replace(/^following:(?:true|false)/i, "").trim();
+      if (cleanQ) {
+        const tokens = cleanQ.split(/\s+/).filter(Boolean);
+        list = baseList.filter((addon) => {
+          const name = (addon.name || "").toLowerCase();
+          const author = (addon.author || "").toLowerCase();
+          const desc = (addon.description || "").toLowerCase();
+          return tokens.every(
+            (token) =>
+              name.includes(token) ||
+              author.includes(token) ||
+              desc.includes(token)
+          );
+        });
+      } else {
+        list = baseList;
+      }
+    }
+
+    if (showOnlyFollowing) {
+      list = list.filter((addon) =>
+        addon.author && isFollowingAuthor(addon.provider_name || selectedProvider, addon.author)
+      );
+    }
+
     if (selectedCategory) {
       list = list.filter((addon) => addon.category === selectedCategory);
     }
     return list;
-  }, [catalog, browsedAddons, searchQuery, selectedCategory]);
+  }, [catalog, browsedAddons, searchQuery, selectedCategory, filterFollowing, isFollowingAuthor, selectedProvider]);
 
   // Sort displayed addons
   const sortedAddons = useMemo(() => {
@@ -171,6 +189,8 @@ export function BrowseView() {
       list.sort((a, b) => (b.last_updated || 0) - (a.last_updated || 0));
     } else if (sortBy === "author-asc") {
       list.sort((a, b) => (a.author || "").localeCompare(b.author || ""));
+    } else if (sortBy === "author-desc") {
+      list.sort((a, b) => (b.author || "").localeCompare(a.author || ""));
     }
     return list;
   }, [displayAddons, sortBy]);
@@ -242,8 +262,8 @@ export function BrowseView() {
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             installed={installed}
-            showSyntaxes={false}
-            enableAutocomplete={false}
+            showSyntaxes={true}
+            enableAutocomplete={true}
           />
           <button
             type="submit"
@@ -266,8 +286,19 @@ export function BrowseView() {
           </label>
           <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto pr-1 custom-scrollbar">
             <button
+              onClick={() => setFilterFollowing(!filterFollowing)}
+              className={`px-4 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                filterFollowing
+                  ? "bg-red-500 text-white shadow-lg font-bold border border-transparent"
+                  : "bg-eso-charcoal hover:bg-eso-charcoal-light text-red-400 hover:text-red-300 border border-transparent"
+              }`}
+            >
+              <Heart className={`w-3.5 h-3.5 ${filterFollowing ? "fill-white" : ""}`} />
+              <span>Following</span>
+            </button>
+            <button
               onClick={() => handleCategoryClick("")}
-              className={`px-4 py-2 rounded-full text-xs font-medium transition-all ${
+              className={`px-4 py-2 rounded-full text-xs font-medium transition-all cursor-pointer ${
                 !selectedCategory
                   ? "bg-eso-gold text-eso-navy shadow-lg font-bold"
                   : "bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-stone hover:text-eso-light border border-transparent"
@@ -327,7 +358,8 @@ export function BrowseView() {
               <option value="updated-desc">Recently Updated</option>
               <option value="name-asc">Name (A-Z)</option>
               <option value="name-desc">Name (Z-A)</option>
-              <option value="author-asc">Author</option>
+              <option value="author-asc">Author (A-Z)</option>
+              <option value="author-desc">Author (Z-A)</option>
             </select>
           </div>
         </div>

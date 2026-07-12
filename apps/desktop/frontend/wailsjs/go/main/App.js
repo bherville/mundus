@@ -38,12 +38,20 @@ export function ExportWizardTasks(arg1, arg2) {
   return window['go']['main']['App']['ExportWizardTasks'](arg1, arg2);
 }
 
+export function FollowAuthor(arg1, arg2) {
+  return window['go']['main']['App']['FollowAuthor'](arg1, arg2);
+}
+
 export function GetActiveContext() {
   return window['go']['main']['App']['GetActiveContext']();
 }
 
 export function GetAddonDetails(arg1) {
   return window['go']['main']['App']['GetAddonDetails'](arg1);
+}
+
+export function GetAuthorAddons(arg1, arg2) {
+  return window['go']['main']['App']['GetAuthorAddons'](arg1, arg2);
 }
 
 export function GetAvailableDrives() {
@@ -68,6 +76,10 @@ export function GetDependencyGraph() {
 
 export function GetErrorLogs() {
   return window['go']['main']['App']['GetErrorLogs']();
+}
+
+export function GetFollowedAuthors() {
+  return window['go']['main']['App']['GetFollowedAuthors']();
 }
 
 export function GetHookCollisions() {
@@ -96,6 +108,10 @@ export function IgnoreUpdate(arg1, arg2) {
 
 export function ImportMinionConfig() {
   return window['go']['main']['App']['ImportMinionConfig']();
+}
+
+export function LinkAuthors(arg1, arg2) {
+  return window['go']['main']['App']['LinkAuthors'](arg1, arg2);
 }
 
 export function LinkUnmanagedAddon(arg1, arg2) {
@@ -228,6 +244,10 @@ export function SetAddonEnabled(arg1, arg2) {
 
 export function SetWindowTheme(arg1) {
   return window['go']['main']['App']['SetWindowTheme'](arg1);
+}
+
+export function UnfollowAuthor(arg1, arg2) {
+  return window['go']['main']['App']['UnfollowAuthor'](arg1, arg2);
 }
 
 export function UpdateAllAddons(arg1) {
