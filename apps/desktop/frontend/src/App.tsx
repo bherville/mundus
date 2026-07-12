@@ -23,6 +23,7 @@ import { useQueueStore } from "./stores/queueStore";
 import { useBackupStore } from "./stores/backupStore";
 import { useProfileStore } from "./stores/profileStore";
 import { AddonDetailsModal } from "./components/AddonDetailsModal";
+import { AuthorDetailsModal } from "./components/AuthorDetailsModal";
 import { DependencyConfirmModal } from "./components/DependencyConfirmModal";
 import { PerformanceView } from "./views/PerformanceView";
 import { UpdateBanner, UpdateInfo } from "./components/UpdateBanner";
@@ -47,7 +48,7 @@ export default function App() {
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
-  const { updates, checkUpdates, initAddonListener } = useAddonStore();
+  const { updates, checkUpdates, initAddonListener, authorModal, closeAuthorModal } = useAddonStore();
   const { initQueueListener } = useQueueStore();
   const { initBackupListener } = useBackupStore();
   const { initProfileListener } = useProfileStore();
@@ -296,6 +297,12 @@ export default function App() {
         {renderView()}
       </Layout>
       <AddonDetailsModal />
+      <AuthorDetailsModal
+        isOpen={authorModal.isOpen}
+        onClose={closeAuthorModal}
+        authorName={authorModal.name}
+        providerName={authorModal.provider}
+      />
       <DependencyConfirmModal />
       <Toaster
         position="bottom-right"

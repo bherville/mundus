@@ -97,6 +97,7 @@ export function InstalledView() {
       const dependsMatch = q.match(/^(?:depends|dep):(.*)$/);
       const hasDepsMatch = q.match(/^(?:has:deps|has:dependencies)$/);
       const isLibMatch = q.match(/^(?:is:lib|is:library|is:dependency)$/);
+      const authorMatch = q.match(/^(?:author|auth):(.*)$/);
 
       result = result.filter((a) => {
         if (hasDepsMatch) {
@@ -123,6 +124,11 @@ export function InstalledView() {
             (dep: string) =>
               typeof dep === "string" && dep.toLowerCase().includes(targetDep),
           );
+        } else if (authorMatch) {
+          const targetAuthor = authorMatch[1].trim();
+          return String(a?.metadata?.author || "")
+            .toLowerCase()
+            .includes(targetAuthor);
         } else {
           const folderName = a.installed_path
             ? a.installed_path.split(/[\\/]/).pop() || ""
@@ -130,7 +136,11 @@ export function InstalledView() {
           return (
             String(a?.metadata?.name || "")
               .toLowerCase()
-              .includes(q) || String(folderName).toLowerCase().includes(q)
+              .includes(q) ||
+            String(a?.metadata?.author || "")
+              .toLowerCase()
+              .includes(q) ||
+            String(folderName).toLowerCase().includes(q)
           );
         }
       });
@@ -190,6 +200,10 @@ export function InstalledView() {
         const authA = a.metadata?.author || "";
         const authB = b.metadata?.author || "";
         cmp = authA.localeCompare(authB) || nameA.localeCompare(nameB);
+      } else if (sortOption === "author-desc") {
+        const authA = a.metadata?.author || "";
+        const authB = b.metadata?.author || "";
+        cmp = authB.localeCompare(authA) || nameA.localeCompare(nameB);
       } else if (sortOption === "enabled-first") {
         const aEnabled = (a as any).is_enabled ?? true;
         const bEnabled = (b as any).is_enabled ?? true;
@@ -544,6 +558,7 @@ export function InstalledView() {
                 <option value="title-asc">Title (A-Z)</option>
                 <option value="title-desc">Title (Z-A)</option>
                 <option value="author-asc">Author (A-Z)</option>
+                <option value="author-desc">Author (Z-A)</option>
                 <option value="recently-added">Recently Installed</option>
                 <option value="needs-attention">Needs Attention</option>
                 <option value="enabled-first">Enabled First</option>

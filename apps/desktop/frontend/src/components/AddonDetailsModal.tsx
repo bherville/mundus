@@ -18,6 +18,7 @@ import {
   HardDrive,
   Network,
   Boxes,
+  Heart,
 } from "lucide-react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { useAddonStore } from "../stores/addonStore";
@@ -111,6 +112,9 @@ export function AddonDetailsModal() {
     dependencyGraph,
     resolveSingleConflict,
     setSearchQuery,
+    openAuthorModal,
+    isFollowingAuthor,
+    selectedProvider,
   } = useAddonStore();
 
   const [isVisible, setIsVisible] = useState(false);
@@ -348,9 +352,22 @@ export function AddonDetailsModal() {
             <div className="text-sm text-eso-stone flex flex-wrap items-center gap-2">
               <span>
                 By{" "}
-                <span className="text-eso-light">
-                  {addon.author || "Unknown"}
-                </span>
+                {addon.author ? (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAuthorModal(addon.author, addon.provider_name || selectedProvider);
+                    }}
+                    className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
+                  >
+                    <span>{addon.author}</span>
+                    {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
+                      <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400 shrink-0" />
+                    )}
+                  </button>
+                ) : (
+                  <span className="text-eso-light">Unknown</span>
+                )}
               </span>
               <span>•</span>
               <span className="font-mono text-xs">

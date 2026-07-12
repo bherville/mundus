@@ -27,6 +27,11 @@ import {
   GetCategories,
   BrowseAddons,
   GetProviders,
+  FollowAuthor,
+  UnfollowAuthor,
+  GetFollowedAuthors,
+  GetAuthorAddons,
+  LinkAuthors,
 } from "../../wailsjs/go/main/App";
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import {
@@ -129,6 +134,21 @@ interface AddonState {
   installWithDependencies: () => Promise<void>;
   installOnly: () => Promise<void>;
   initAddonListener: () => void;
+
+  followedAuthors: domain.FollowedAuthor[];
+  fetchFollowedAuthors: () => Promise<void>;
+  followAuthor: (providerName: string, authorName: string) => Promise<void>;
+  unfollowAuthor: (providerName: string, authorName: string) => Promise<void>;
+  getAuthorAddons: (providerName: string, authorName: string) => Promise<domain.AddonMetadata[]>;
+  isFollowingAuthor: (providerName: string, authorName: string) => boolean;
+
+  authorModal: {
+    isOpen: boolean;
+    name: string;
+    provider: string;
+  };
+  openAuthorModal: (name: string, provider: string) => void;
+  closeAuthorModal: () => void;
 }
 
 export const useAddonStore = create<AddonState>((set, get) => ({
@@ -138,6 +158,12 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   updates: [],
   categories: [],
   providers: [],
+  followedAuthors: [],
+  authorModal: {
+    isOpen: false,
+    name: "",
+    provider: "",
+  },
   selectedProvider: "",
   dependencyGraph: undefined,
   isLoading: false,
@@ -159,6 +185,26 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   setSearchQuery: (query: string) => set({ searchQuery: query }),
+
+  openAuthorModal: (name: string, provider: string) => {
+    set({
+      authorModal: {
+        isOpen: true,
+        name,
+        provider,
+      },
+    });
+  },
+
+  closeAuthorModal: () => {
+    set({
+      authorModal: {
+        isOpen: false,
+        name: "",
+        provider: "",
+      },
+    });
+  },
 
   setActiveAddonDetails: (addon: domain.Addon | domain.AddonMetadata | null) =>
     set({ activeAddonDetails: addon }),
@@ -228,6 +274,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     try {
       const installed = await ListInstalledAddons();
       set({ installed: installed || [], isLoading: false });
+      get().fetchFollowedAuthors();
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
@@ -925,6 +972,53 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
 
     get().closeDependencyModal();
+  },
+
+  fetchFollowedAuthors: async () => {
+    try {
+      const followed = await GetFollowedAuthors();
+      set({ followedAuthors: followed || [] });
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  followAuthor: async (providerName: string, authorName: string) => {
+    try {
+      await FollowAuthor(providerName, authorName);
+      await get().fetchFollowedAuthors();
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  unfollowAuthor: async (providerName: string, authorName: string) => {
+    try {
+      await UnfollowAuthor(providerName, authorName);
+      await get().fetchFollowedAuthors();
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+    }
+  },
+
+  getAuthorAddons: async (providerName: string, authorName: string) => {
+    try {
+      const addons = await GetAuthorAddons(providerName, authorName);
+      return addons || [];
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      return [];
+    }
+  },
+
+  isFollowingAuthor: (providerName: string, authorName: string) => {
+    const list = get().followedAuthors;
+    if (!list) return false;
+    return list.some(
+      (fa) =>
+        fa.provider?.toLowerCase() === providerName?.toLowerCase() &&
+        fa.name?.toLowerCase() === authorName?.toLowerCase()
+    );
   },
 
   initAddonListener: () => {

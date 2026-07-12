@@ -26,9 +26,13 @@ export function ExportAddons(arg1:string):Promise<string>;
 
 export function ExportWizardTasks(arg1:Array<manager.UnmanagedMatchTask>,arg2:string):Promise<string>;
 
+export function FollowAuthor(arg1:string,arg2:string):Promise<void>;
+
 export function GetActiveContext():Promise<string>;
 
 export function GetAddonDetails(arg1:string):Promise<domain.AddonMetadata>;
+
+export function GetAuthorAddons(arg1:string,arg2:string):Promise<Array<domain.AddonMetadata>>;
 
 export function GetAvailableDrives():Promise<Array<string>>;
 
@@ -41,6 +45,8 @@ export function GetChangeLog(arg1:string):Promise<string>;
 export function GetDependencyGraph():Promise<domain.DependencyGraph>;
 
 export function GetErrorLogs():Promise<Array<domain.ErrorLogEntry>>;
+
+export function GetFollowedAuthors():Promise<Array<domain.FollowedAuthor>>;
 
 export function GetHookCollisions():Promise<Array<domain.HookCollision>>;
 
@@ -55,6 +61,8 @@ export function GetVersion():Promise<string>;
 export function IgnoreUpdate(arg1:string,arg2:boolean):Promise<void>;
 
 export function ImportMinionConfig():Promise<void>;
+
+export function LinkAuthors(arg1:string,arg2:Array<domain.FollowedAuthor>):Promise<void>;
 
 export function LinkUnmanagedAddon(arg1:string,arg2:string):Promise<void>;
 
@@ -121,5 +129,7 @@ export function SetActiveContext(arg1:string):Promise<void>;
 export function SetAddonEnabled(arg1:string,arg2:boolean):Promise<void>;
 
 export function SetWindowTheme(arg1:string):Promise<void>;
+
+export function UnfollowAuthor(arg1:string,arg2:string):Promise<void>;
 
 export function UpdateAllAddons(arg1:Array<string>):Promise<void>;

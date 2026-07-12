@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { Combobox, Popover } from "@headlessui/react";
 import { Search, X, Info } from "lucide-react";
 import { domain } from "../../wailsjs/go/models";
+import { useAddonStore } from "../stores/addonStore";
 
 interface AutocompleteSearchProps {
   searchQuery: string;
@@ -28,6 +29,7 @@ export function AutocompleteSearch({
   onSelect,
   enableAutocomplete = true,
 }: AutocompleteSearchProps) {
+  const { catalog } = useAddonStore();
   const suggestions = useMemo(() => {
     if (!searchQuery || searchQuery.trim().length < 1) return [];
 
@@ -36,6 +38,20 @@ export function AutocompleteSearch({
 
     // 1. Advanced Syntax Helpers
     const syntaxes: Suggestion[] = [
+      {
+        id: "syn-author",
+        type: "syntax",
+        value: "author:",
+        label: "author:",
+        description: "Search by specific creator",
+      },
+      {
+        id: "syn-following",
+        type: "syntax",
+        value: "following:true",
+        label: "following:true",
+        description: "Show followed creators only",
+      },
       {
         id: "syn-has-deps",
         type: "syntax",
@@ -131,13 +147,65 @@ export function AutocompleteSearch({
       }
     });
 
+    // 4. Authors
+    const authorQueryMatch = q.match(/^(?:author|auth):(.*)$/);
+    const authorFilterStr = authorQueryMatch ? authorQueryMatch[1].trim() : "";
+
+    const uniqueAuthors = new Map<string, { name: string; count: number }>();
+    if (catalog) {
+      catalog.forEach((a) => {
+        if (a.author) {
+          const lowerAuthor = a.author.toLowerCase();
+          const entry = uniqueAuthors.get(lowerAuthor) || { name: a.author, count: 0 };
+          entry.count++;
+          uniqueAuthors.set(lowerAuthor, entry);
+        }
+      });
+    }
+    if (installed) {
+      installed.forEach((a) => {
+        if (a.metadata?.author) {
+          const lowerAuthor = a.metadata.author.toLowerCase();
+          const entry = uniqueAuthors.get(lowerAuthor) || { name: a.metadata.author, count: 0 };
+          if (entry.count === 0) entry.count = 1;
+          uniqueAuthors.set(lowerAuthor, entry);
+        }
+      });
+    }
+
+    if (authorQueryMatch) {
+      uniqueAuthors.forEach((info) => {
+        if (info.name.toLowerCase().includes(authorFilterStr)) {
+          result.push({
+            id: `author-${info.name}`,
+            type: "syntax",
+            value: `author:${info.name}`,
+            label: `author:${info.name}`,
+            description: `${info.count} addon${info.count > 1 ? "s" : ""}`,
+          });
+        }
+      });
+    } else if (q) {
+      uniqueAuthors.forEach((info) => {
+        if (info.name.toLowerCase().includes(q)) {
+          result.push({
+            id: `author-gen-${info.name}`,
+            type: "syntax",
+            value: `author:${info.name}`,
+            label: `author:${info.name}`,
+            description: `Author (${info.count} addon${info.count > 1 ? "s" : ""})`,
+          });
+        }
+      });
+    }
+
     // Priority Sort: Syntax first, then Addons, then Libraries
     const typeOrder = { syntax: 1, addon: 2, library: 3 };
     result.sort((a, b) => typeOrder[a.type] - typeOrder[b.type]);
 
     // Limit to top 15 suggestions to prevent lag
     return result.slice(0, 15);
-  }, [searchQuery, installed, showSyntaxes]);
+  }, [searchQuery, installed, showSyntaxes, catalog]);
 
   return (
     <div className="relative flex-1">
@@ -198,6 +266,12 @@ export function AutocompleteSearch({
                     <li>
                       <code className="text-eso-stone">is:lib</code> or{" "}
                       <code className="text-eso-stone">is:dependency</code>
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">author:&lt;name&gt;</code> (e.g. author:bherville)
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">following:true</code> (only followed creators)
                     </li>
                   </ul>
                 </Popover.Panel>

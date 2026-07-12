@@ -1185,3 +1185,29 @@ func (a *App) newMundusProvider() *mundus.MundusProvider {
 	keyID, appKey := a.getB2AddonCredentials()
 	return mundus.NewMundusProvider(keyID, appKey)
 }
+
+// FollowAuthor adds an author to the followed authors list in local config.
+func (a *App) FollowAuthor(providerName string, authorName string) error {
+	return a.addonm.FollowAuthor(providerName, authorName)
+}
+
+// UnfollowAuthor removes an author from the followed authors list in local config.
+func (a *App) UnfollowAuthor(providerName string, authorName string) error {
+	return a.addonm.UnfollowAuthor(providerName, authorName)
+}
+
+// GetFollowedAuthors retrieves the list of followed authors.
+func (a *App) GetFollowedAuthors() ([]domain.FollowedAuthor, error) {
+	return a.addonm.GetFollowedAuthors()
+}
+
+// GetAuthorAddons retrieves all addons published by the author across linked providers.
+func (a *App) GetAuthorAddons(providerName string, authorName string) ([]domain.AddonMetadata, error) {
+	return a.addonm.GetAuthorAddons(providerName, authorName)
+}
+
+// LinkAuthors manually links multiple provider-scoped author names together under an alias.
+func (a *App) LinkAuthors(alias string, authors []domain.FollowedAuthor) error {
+	return a.addonm.LinkAuthors(alias, authors)
+}
+

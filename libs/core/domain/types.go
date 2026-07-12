@@ -70,6 +70,18 @@ type ProviderInfo struct {
 	IsDefault bool       `json:"is_default"`
 }
 
+// FollowedAuthor represents an author that the user follows.
+type FollowedAuthor struct {
+	Provider string `json:"provider"` // e.g. "esoui", "mundus"
+	Name     string `json:"name"`
+}
+
+// AuthorLink represents a mapping between author identities across different providers.
+type AuthorLink struct {
+	ID      string           `json:"id"`      // Unique ID for the linked group
+	Alias   string           `json:"alias"`   // Display name for the linked author
+	Authors []FollowedAuthor `json:"authors"` // The linked author identities
+}
 
 // Addon represents an addon as tracked by the application.
 // It combines remote metadata with local installation state.
