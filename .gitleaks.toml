@@ -12,5 +12,6 @@ paths = [
     '''license-checker-report\.json''',
     '''osv-binary-report\.json''',
     '''osv-lockfile-report\.json''',
-    '''semgrep-report\.sarif'''
+    '''semgrep-report\.sarif''',
+    '''apps/desktop/wails\.json'''
 ]
