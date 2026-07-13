@@ -1,5 +1,23 @@
 # desktop-frontend
 
+## 0.35.0
+
+### Minor Changes
+
+- 833274d: Implemented a comprehensive Creator & Author discovery system:
+  - Added "Follow Creator" capability to persist followed authors locally and in backups.
+  - Added `author:<name>` and `following:true` advanced search bar syntaxes with live autocomplete suggestions.
+  - Implemented sorting by author name (A-Z and Z-A) in Browse and Installed views.
+  - Created a rich **Author Details Modal** to view author stats, provider badges, follow/unfollow actions, and unified/linked author addon profiles.
+  - Integrated cross-provider author identity linking to unify profiles from multiple addon providers.
+
+### Patch Changes
+
+- 833274d: Added upgrading status and visual animations for addons during updates:
+  - Addons undergoing updates stay at the top of the list when sorted by "Needs Attention".
+  - Added an active "Upgrading" status badge with a spinning loader and animated pulse.
+  - Added a purple pulsing glowing border animation on the addon cards during the upgrade process.
+
 ## 0.34.0
 
 ### Minor Changes
