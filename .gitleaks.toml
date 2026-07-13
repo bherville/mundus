@@ -1,0 +1,16 @@
+title = "Mundus Custom Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore generated report files in git history scans"
+paths = [
+    '''gitleaks-report\.json''',
+    '''gosec-report\.sarif''',
+    '''govulncheck-report\.txt''',
+    '''license-checker-report\.json''',
+    '''osv-binary-report\.json''',
+    '''osv-lockfile-report\.json''',
+    '''semgrep-report\.sarif'''
+]
