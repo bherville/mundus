@@ -89,7 +89,8 @@ export function AddonCard({
   const tasks = useQueueStore((s) => s.tasks);
   const folderName = propFolderName || addon.id || addon.name || "";
   const queueStatus = getAddonQueueStatus(addon.id, folderName, tasks);
-  const displayStatus = queueStatus || status;
+  const displayStatus =
+    status === "upgrading" ? "upgrading" : queueStatus || status;
 
   React.useEffect(() => {
     if (!addon.description && addon.id) {
@@ -155,9 +156,11 @@ export function AddonCard({
   }
 
   let cardStyle =
-    status === "Conflict"
-      ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
-      : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
+    displayStatus === "upgrading"
+      ? "bg-eso-navy/50 border border-purple-500/50 rounded-xl p-5 transition-all duration-300 group shadow-[0_0_15px_rgba(168,85,247,0.15)] animate-pulse min-w-0 w-full"
+      : status === "Conflict"
+        ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
+        : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
 
   if (onClick) {
     cardStyle += " cursor-pointer";

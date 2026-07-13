@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { LogInfo, LogError } from "../../wailsjs/runtime/runtime";
 import { useAddonStore } from "../stores/addonStore";
 import { AddonCard } from "../components/AddonCard";
+import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
 import { LinkingWizardModal } from "../components/LinkingWizardModal";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
@@ -38,6 +39,7 @@ export function InstalledView() {
     dependencyGraph,
     removeAddon,
     isInstalling,
+    upgradingAddons,
     exportAddons,
     importAddons,
     relinkAllAddons,
@@ -53,6 +55,7 @@ export function InstalledView() {
     openMissingDependenciesModal,
     updateAllMetadata,
   } = useAddonStore();
+  const tasks = useQueueStore((s) => s.tasks);
   const [showMenu, setShowMenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState("");
   const [authorFilter, setAuthorFilter] = React.useState("");
@@ -162,6 +165,16 @@ export function InstalledView() {
     result.sort((a, b) => {
       if (sortOption === "needs-attention") {
         const checkAttention = (addon: any) => {
+          const id = addon.metadata?.id;
+          const folderName = addon.installed_path
+            ? addon.installed_path.split(/[\\/]/).pop() || ""
+            : "";
+          const isUpgrading =
+            (id && upgradingAddons?.[id]) ||
+            getAddonQueueStatus(id, folderName, tasks) !== undefined;
+
+          if (isUpgrading) return true;
+
           if (updates && updates.some((u) => u.id === addon.metadata?.id))
             return true;
           if (addon.status === "Conflict" || addon.status === "Unmanaged")
@@ -242,6 +255,8 @@ export function InstalledView() {
     updates,
     installedNamesAndFolders,
     dependencyGraph,
+    upgradingAddons,
+    tasks,
   ]);
 
   const hasActiveFilters =
@@ -627,6 +642,15 @@ export function InstalledView() {
                   displayStatus = "update_ready";
                   updateMetadata = availableUpdate;
                 }
+              }
+
+              const isUpgrading =
+                (addon.metadata?.id && upgradingAddons?.[addon.metadata.id]) ||
+                getAddonQueueStatus(addon.metadata?.id, folderName, tasks) !==
+                  undefined;
+
+              if (isUpgrading) {
+                displayStatus = "upgrading";
               }
 
               const addonData = addon.metadata || ({} as domain.AddonMetadata);
