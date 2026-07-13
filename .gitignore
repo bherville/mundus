@@ -21,3 +21,10 @@ apps/**/frontend/.vite
 report.xml
 **/report.xml
 apps/desktop/build/windows/icon.ico
+gitleaks-report.json
+gosec-report.sarif
+govulncheck-report.txt
+license-checker-report.json
+osv-binary-report.json
+osv-lockfile-report.json
+semgrep-report.sarif
