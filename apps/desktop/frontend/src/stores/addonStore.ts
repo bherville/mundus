@@ -66,6 +66,7 @@ interface AddonState {
   isLoading: boolean;
   isScanningUpdates: boolean;
   isInstalling: Record<string, boolean>; // id -> true
+  upgradingAddons: Record<string, boolean>; // id -> true
   error: string | null;
   unmanagedTasks: UnmanagedMatchTask[];
   isWizardOpen: boolean;
@@ -169,6 +170,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   isLoading: false,
   isScanningUpdates: false,
   isInstalling: {},
+  upgradingAddons: {},
   error: null,
   unmanagedTasks: [],
   isWizardOpen: false,
@@ -352,21 +354,27 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   installAddon: async (id: string) => {
+    const isUpdate = get().updates.some((u) => u.id === id);
     set((state) => ({
       isInstalling: { ...state.isInstalling, [id]: true },
+      upgradingAddons: isUpdate
+        ? { ...state.upgradingAddons, [id]: true }
+        : state.upgradingAddons,
+      updates: state.updates.filter((u) => u.id !== id),
       error: null,
     }));
     try {
       await QueueDownload(id);
-      // Remove from updates list if it was an update
-      set((state) => ({
-        updates: state.updates.filter((u) => u.id !== id),
-      }));
     } catch (err: any) {
-      set((state) => ({
-        error: err.message || String(err),
-        isInstalling: { ...state.isInstalling, [id]: false },
-      }));
+      set((state) => {
+        const nextUpgrading = { ...state.upgradingAddons };
+        delete nextUpgrading[id];
+        return {
+          error: err.message || String(err),
+          isInstalling: { ...state.isInstalling, [id]: false },
+          upgradingAddons: nextUpgrading,
+        };
+      });
       throw err;
     }
   },
@@ -545,14 +553,33 @@ export const useAddonStore = create<AddonState>((set, get) => ({
 
   updateAll: async () => {
     set({ error: null });
+    const { updates } = get();
+    const ids = updates.map((u) => u.id).filter(Boolean);
+    const newUpgrading = { ...get().upgradingAddons };
+    const newInstalling = { ...get().isInstalling };
+    ids.forEach((id) => {
+      newUpgrading[id] = true;
+      newInstalling[id] = true;
+    });
+    set({
+      upgradingAddons: newUpgrading,
+      isInstalling: newInstalling,
+      updates: [],
+    });
     try {
-      const { updates } = get();
-      const ids = updates.map((u) => u.id);
       await UpdateAllAddons(ids);
-      // Remove all updates since they are queued
-      set({ updates: [] });
     } catch (err: any) {
-      set({ error: err.message || String(err) });
+      const rolledBackUpgrading = { ...get().upgradingAddons };
+      const rolledBackInstalling = { ...get().isInstalling };
+      ids.forEach((id) => {
+        delete rolledBackUpgrading[id];
+        delete rolledBackInstalling[id];
+      });
+      set({
+        error: err.message || String(err),
+        upgradingAddons: rolledBackUpgrading,
+        isInstalling: rolledBackInstalling,
+      });
     }
   },
 
@@ -1059,7 +1086,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       });
     });
     EventsOn("queue-task-finished", () => {
-      set({ isInstalling: {} });
+      set({ isInstalling: {}, upgradingAddons: {} });
       get().fetchInstalled();
     });
     EventsOn("update-found", (update: domain.AddonMetadata) => {

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { EventsOn, EventsOff, LogError } from "../../wailsjs/runtime/runtime";
 import { CancelTask } from "../../wailsjs/go/main/App";
+import { useAddonStore } from "./addonStore";
 
 export interface QueueTask {
   id: string;
@@ -47,9 +48,35 @@ export const useQueueStore = create<QueueState>((set) => ({
   initQueueListener: () => {
     // Listen for queue updates pushed from Go
     EventsOn("queue-update", (data: any) => {
-      // Data might be an array of generic objects, convert if needed or just cast
       if (Array.isArray(data)) {
         set({ tasks: data });
+        const addonStore = useAddonStore.getState();
+        const upgrading = { ...addonStore.upgradingAddons };
+        let changed = false;
+        Object.keys(upgrading).forEach((id) => {
+          const stillActive = data.some(
+            (t: any) =>
+              (t.status === "Running" || t.status === "Queued") &&
+              (t.type === "Download" || t.type === "Reinstall") &&
+              (t.target_id === id || t.name?.includes(id)),
+          );
+          const hasFinished = data.some(
+            (t: any) =>
+              (t.status === "Completed" ||
+                t.status === "Failed" ||
+                t.status === "Cancelled") &&
+              (t.type === "Download" || t.type === "Reinstall") &&
+              (t.target_id === id || t.name?.includes(id)),
+          );
+          if (!stillActive && hasFinished) {
+            delete upgrading[id];
+            changed = true;
+          }
+        });
+        if (changed) {
+          useAddonStore.setState({ upgradingAddons: upgrading });
+          addonStore.fetchInstalled();
+        }
       }
     });
   },
