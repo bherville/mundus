@@ -1,5 +1,20 @@
 # desktop-backend
 
+## 0.36.0
+
+### Minor Changes
+
+- d857df6: Added screenshots for addons in the Addon Details Modal:
+  - Added `AddonScreenshot` type and metadata structure in backend core.
+  - Implemented scraping and 24-hour caching of ESOUI landing page screenshots.
+  - Added `AddonScreenshotGallery` component and integrated it into `AddonDetailsModal` with an interactive, responsive thumbnail gallery and in-app Lightbox viewer.
+- d857df6: Implemented a comprehensive Creator & Author discovery system:
+  - Added "Follow Creator" capability to persist followed authors locally and in backups.
+  - Added `author:<name>` and `following:true` advanced search bar syntaxes with live autocomplete suggestions.
+  - Implemented sorting by author name (A-Z and Z-A) in Browse and Installed views.
+  - Created a rich **Author Details Modal** to view author stats, provider badges, follow/unfollow actions, and unified/linked author addon profiles.
+  - Integrated cross-provider author identity linking to unify profiles from multiple addon providers.
+
 ## 0.35.0
 
 ### Minor Changes

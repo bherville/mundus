@@ -1,5 +1,14 @@
 # mundus-core
 
+## 0.36.0
+
+### Minor Changes
+
+- d857df6: Added screenshots for addons in the Addon Details Modal:
+  - Added `AddonScreenshot` type and metadata structure in backend core.
+  - Implemented scraping and 24-hour caching of ESOUI landing page screenshots.
+  - Added `AddonScreenshotGallery` component and integrated it into `AddonDetailsModal` with an interactive, responsive thumbnail gallery and in-app Lightbox viewer.
+
 ## 0.35.0
 
 ## 0.34.0
