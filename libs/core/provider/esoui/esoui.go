@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
 // ESOUIProvider implements the AddonProvider interface for ESOUI.com
@@ -77,6 +78,15 @@ func (p *ESOUIProvider) GetAddon(id string) (domain.AddonMetadata, error) {
 	}
 	meta := apiAddon.ToAddonMetadata()
 	p.mapCategory(&meta, catMap)
+
+	// Fetch screenshots from the landing page
+	screenshots, err := p.client.GetScreenshots(id)
+	if err != nil {
+		logger.Warnf("Failed to fetch screenshots for addon %s: %v", id, err)
+	} else {
+		meta.Screenshots = screenshots
+	}
+
 	return meta, nil
 }
 

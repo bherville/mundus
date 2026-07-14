@@ -62,6 +62,22 @@ export namespace domain {
 	        this.measured_load_ms = source["measured_load_ms"];
 	    }
 	}
+	export class AddonScreenshot {
+	    url: string;
+	    thumbnail_url: string;
+	    title?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new AddonScreenshot(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.url = source["url"];
+	        this.thumbnail_url = source["thumbnail_url"];
+	        this.title = source["title"];
+	    }
+	}
 	export class AddonDependency {
 	    name: string;
 	    provider?: string;
@@ -104,6 +120,7 @@ export namespace domain {
 	    last_updated?: number;
 	    provider_name?: string;
 	    install_date?: number;
+	    screenshots?: AddonScreenshot[];
 	
 	    static createFrom(source: any = {}) {
 	        return new AddonMetadata(source);
@@ -130,6 +147,7 @@ export namespace domain {
 	        this.last_updated = source["last_updated"];
 	        this.provider_name = source["provider_name"];
 	        this.install_date = source["install_date"];
+	        this.screenshots = this.convertValues(source["screenshots"], AddonScreenshot);
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

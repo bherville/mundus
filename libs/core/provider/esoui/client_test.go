@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/provider"
 )
 
 func TestToAddonMetadata(t *testing.T) {
@@ -556,6 +557,103 @@ func TestClient_LegacyCacheCleanup(t *testing.T) {
 	}
 	if _, err := os.Stat(legacyDir); !os.IsNotExist(err) {
 		t.Error("Expected legacy directory to be deleted")
+	}
+}
+
+func TestClient_GetScreenshots(t *testing.T) {
+	mockHTML := `
+<html>
+<body>
+	<div class="TabTab" id="tabB0">
+		<div class="fileinfo-pics">
+			<div style="padding-top:5px">
+				<div><a href="//cdn-eso.mmoui.com/preview/pvw11408.png" class="lightbox" rel="filepics" title="Main Screenshot"><img src="//cdn-eso.mmoui.com/preview/pvw11408_thumb.png" alt="" /></a></div>
+				<div><a href="//cdn-eso.mmoui.com/preview/pvw11409.png" class="lightbox" rel="filepics" title="Boss Helper" style="display:none"><img src="//cdn-eso.mmoui.com/preview/pvw11409_thumb.png" alt="" /></a></div>
+				<a href="//cdn-eso.mmoui.com/preview/pvw11408.png" class="lightbox" rel="filepics">View 2 Screenshots</a>
+			</div>
+		</div>
+	</div>
+</body>
+</html>
+`
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		expectedPath := fmt.Sprintf("/downloads/info123.html")
+		if r.URL.Path != expectedPath {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		w.Write([]byte(mockHTML))
+	}))
+	defer server.Close()
+
+	oldBaseURL := BaseURL
+	BaseURL = server.URL
+	defer func() { BaseURL = oldBaseURL }()
+
+	client := NewClient()
+	client.ClearCache()
+
+	// Ensure screenshots cache directory is clean
+	os.RemoveAll(filepath.Join(provider.GetProviderCacheDir("esoui"), "screenshots"))
+
+	screenshots, err := client.GetScreenshots("123")
+	if err != nil {
+		t.Fatalf("GetScreenshots failed: %v", err)
+	}
+
+	if len(screenshots) != 2 {
+		t.Fatalf("Expected 2 screenshots, got %d", len(screenshots))
+	}
+
+	if screenshots[0].URL != "https://cdn-eso.mmoui.com/preview/pvw11408.png" {
+		t.Errorf("Expected URL 'https://cdn-eso.mmoui.com/preview/pvw11408.png', got %q", screenshots[0].URL)
+	}
+
+	if screenshots[0].ThumbnailURL != "https://cdn-eso.mmoui.com/preview/pvw11408_thumb.png" {
+		t.Errorf("Expected ThumbnailURL 'https://cdn-eso.mmoui.com/preview/pvw11408_thumb.png', got %q", screenshots[0].ThumbnailURL)
+	}
+
+	if screenshots[0].Title != "Main Screenshot" {
+		t.Errorf("Expected Title 'Main Screenshot', got %q", screenshots[0].Title)
+	}
+
+	if screenshots[1].Title != "Boss Helper" {
+		t.Errorf("Expected Title 'Boss Helper', got %q", screenshots[1].Title)
+	}
+
+	// Verify caching on disk
+	cachedFile := getScreenshotsCachePath("123")
+	if _, err := os.Stat(cachedFile); os.IsNotExist(err) {
+		t.Error("Expected screenshots cache file to exist on disk")
+	}
+
+	// Verify cached read
+	cachedScreenshots, err := client.GetScreenshots("123")
+	if err != nil {
+		t.Fatalf("GetScreenshots from cache failed: %v", err)
+	}
+	if len(cachedScreenshots) != 2 {
+		t.Errorf("Expected 2 cached screenshots, got %d", len(cachedScreenshots))
+	}
+}
+
+func TestIntegration_GetScreenshotsReal(t *testing.T) {
+	client := NewClient()
+	// Clear the cache for 3354 to force real fetch
+	os.Remove(getScreenshotsCachePath("3354"))
+
+	screenshots, err := client.GetScreenshots("3354")
+	if err != nil {
+		t.Fatalf("Real GetScreenshots failed: %v", err)
+	}
+	t.Logf("Found %d screenshots", len(screenshots))
+	for i, s := range screenshots {
+		t.Logf("Screenshot %d: URL=%s, Thumb=%s, Title=%s", i, s.URL, s.ThumbnailURL, s.Title)
+	}
+	if len(screenshots) == 0 {
+		t.Error("Expected to find screenshots for addon 3354, but got 0")
 	}
 }
 
