@@ -25,6 +25,13 @@ type AddonDependency struct {
 	Optional           bool   `json:"optional,omitempty"`
 }
 
+// AddonScreenshot represents a preview screenshot image for an addon.
+type AddonScreenshot struct {
+	URL          string `json:"url"`
+	ThumbnailURL string `json:"thumbnail_url"`
+	Title        string `json:"title,omitempty"`
+}
+
 // AddonMetadata represents addon information from any source (provider or local store).
 // This is the single source of truth for addon metadata across all layers.
 type AddonMetadata struct {
@@ -47,6 +54,7 @@ type AddonMetadata struct {
 	LastUpdated    int64             `json:"last_updated,omitempty"`
 	ProviderName   string            `json:"provider_name,omitempty"`
 	InstallDate    int64             `json:"install_date,omitempty"`
+	Screenshots    []AddonScreenshot `json:"screenshots,omitempty"`
 }
 
 // Category represents an addon category.

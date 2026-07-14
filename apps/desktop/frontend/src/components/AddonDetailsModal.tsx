@@ -27,6 +27,7 @@ import { GetAddonDetails } from "../../wailsjs/go/main/App";
 import { StatusBadge } from "./StatusBadge";
 import { DependencyResolver } from "./DependencyResolver";
 import { ProviderBadge } from "./UIComponents";
+import { AddonScreenshotGallery } from "./AddonScreenshotGallery";
 import {
   parseChangelogVersions,
   ChangelogEntry,
@@ -133,6 +134,7 @@ export function AddonDetailsModal() {
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(false);
   const [isRequiredByExpanded, setIsRequiredByExpanded] = useState(false);
   const [isDependenciesExpanded, setIsDependenciesExpanded] = useState(false);
+  const [fetchedScreenshots, setFetchedScreenshots] = useState<domain.AddonScreenshot[]>([]);
 
   useEffect(() => {
     if (activeAddonDetails) {
@@ -148,6 +150,7 @@ export function AddonDetailsModal() {
     if (!activeAddonDetails) {
       setChangeLog(null);
       setFetchedProviderName(null);
+      setFetchedScreenshots([]);
       return;
     }
 
@@ -162,12 +165,14 @@ export function AddonDetailsModal() {
     setIsLoadingChangelog(true);
     setChangeLog(null);
     setFetchedDescription(null);
+    setFetchedScreenshots([]);
 
     // Call the Wails-bound GetAddonDetails method
     GetAddonDetails(addonId)
       .then((details: domain.AddonMetadata) => {
         setChangeLog(details.changelog || "");
         setFetchedDescription(details.description || "");
+        setFetchedScreenshots(details.screenshots || []);
         if (details.provider_name) {
           setFetchedProviderName(details.provider_name);
         }
@@ -191,6 +196,7 @@ export function AddonDetailsModal() {
         setFetchedDescription("");
         setFetchedProviderName(null);
         setParsedChangelog([]);
+        setFetchedScreenshots([]);
         setIsLoadingChangelog(false);
       });
   }, [activeAddonDetails]);
@@ -228,6 +234,9 @@ export function AddonDetailsModal() {
     ? localInfo.installed_path.split(/[\\/]/).pop() || ""
     : addon.name || addon.id || "";
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
+  const screenshots = fetchedScreenshots.length > 0
+    ? fetchedScreenshots
+    : addon.screenshots || [];
 
   const isPublicUrl = (url?: string, name?: string) => {
     if (!url) return false;
@@ -507,6 +516,8 @@ export function AddonDetailsModal() {
               )}
             </div>
           </div>
+
+          <AddonScreenshotGallery screenshots={screenshots} openBrowserURL={openBrowserURL} />
 
           {/* Change Log */}
           {addon.id && (

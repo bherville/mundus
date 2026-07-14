@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
 
+	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/provider"
 )
@@ -146,12 +148,17 @@ func (c *Client) GetFileList() ([]APIAddon, error) {
 	return globalFileList, nil
 }
 
+func cleanESOUIID(id string) string {
+	return strings.TrimPrefix(id, "esoui:")
+}
+
 func getDetailsCachePath(id string) string {
-	return filepath.Join(provider.GetProviderCacheDir("esoui"), "details", fmt.Sprintf("%s.json", id))
+	return filepath.Join(provider.GetProviderCacheDir("esoui"), "details", fmt.Sprintf("%s.json", cleanESOUIID(id)))
 }
 
 // GetDetails gets full metadata for a single addon by ID, utilizing a local disk cache.
 func (c *Client) GetDetails(id string) (*APIAddon, error) {
+	id = cleanESOUIID(id)
 	cachePath := getDetailsCachePath(id)
 
 	// Check disk cache (24 hours)
@@ -381,4 +388,157 @@ func (c *Client) GetCategoryMap() (map[string]string, error) {
 		m[cat.ID] = strings.TrimSpace(cat.Title)
 	}
 	return m, nil
+}
+
+func getScreenshotsCachePath(id string) string {
+	return filepath.Join(provider.GetProviderCacheDir("esoui"), "screenshots", fmt.Sprintf("%s.json", cleanESOUIID(id)))
+}
+
+// GetScreenshots parses the landing page of an ESOUI addon to extract screenshot image/thumbnail URLs.
+// Results are cached on disk for 24 hours.
+func (c *Client) GetScreenshots(id string) ([]domain.AddonScreenshot, error) {
+	id = cleanESOUIID(id)
+	cachePath := getScreenshotsCachePath(id)
+
+	// Check disk cache (24 hours)
+	info, err := os.Stat(cachePath)
+	if err == nil && time.Since(info.ModTime()) < 24*time.Hour {
+		data, err := os.ReadFile(cachePath)
+		if err == nil {
+			var cached []domain.AddonScreenshot
+			if err := json.Unmarshal(data, &cached); err == nil {
+				logger.Debugf("Loaded screenshots for addon %s from disk cache (cached %v ago)", id, time.Since(info.ModTime()).Round(time.Second))
+				return cached, nil
+			}
+		}
+	}
+
+	logger.Debugf("Scraping screenshots for addon ID %s from ESOUI landing page", id)
+	url := fmt.Sprintf("%s/downloads/info%s.html", BaseURL, id)
+	req, err := http.NewRequest(http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "Mundus/1.0.0")
+
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("404 Not Found: addon page not found")
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status code: %d", resp.StatusCode)
+	}
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	screenshots := ParseScreenshotsHTML(string(bodyBytes))
+
+	// Save to disk cache
+	os.MkdirAll(filepath.Dir(cachePath), 0755)
+	if data, err := json.Marshal(screenshots); err == nil {
+		if err := os.WriteFile(cachePath, data, 0644); err != nil {
+			logger.Errorf("Failed to write screenshots cache for %s: %v", id, err)
+		}
+	}
+
+	return screenshots, nil
+}
+
+// Regex compilation for parsing screenshots in landing page HTML
+var (
+	lightboxRegex = regexp.MustCompile(`(?i)<a[^>]+class=["']lightbox["'][^>]*>([\s\S]*?)<\/a>`)
+	hrefRegex     = regexp.MustCompile(`(?i)href=["']([^"']+)["']`)
+	titleRegex    = regexp.MustCompile(`(?i)title=["']([^"']*)["']`)
+	imgSrcRegex   = regexp.MustCompile(`(?i)<img[^>]+src=["']([^"']+)["']`)
+)
+
+// ParseScreenshotsHTML parses ESOUI landing page HTML to find screenshots.
+func ParseScreenshotsHTML(html string) []domain.AddonScreenshot {
+	var screenshots []domain.AddonScreenshot
+	seen := make(map[string]bool)
+
+	// Find all lightbox anchors
+	anchors := lightboxRegex.FindAllStringSubmatch(html, -1)
+	for _, match := range anchors {
+		fullTag := match[0]
+		innerContent := match[1]
+
+		// Must have rel="filepics"
+		if !strings.Contains(fullTag, `rel="filepics"`) && !strings.Contains(fullTag, `rel='filepics'`) {
+			continue
+		}
+
+		// Must contain an image tag
+		imgMatch := imgSrcRegex.FindStringSubmatch(innerContent)
+		if len(imgMatch) < 2 {
+			continue
+		}
+		thumbURL := imgMatch[1]
+
+		// Extract href
+		hrefMatch := hrefRegex.FindStringSubmatch(fullTag)
+		if len(hrefMatch) < 2 {
+			continue
+		}
+		fullURL := hrefMatch[1]
+
+		// Skip if not preview/pvw links (which are standard preview images)
+		if !strings.Contains(fullURL, "preview/pvw") {
+			continue
+		}
+
+		// Extract optional title
+		title := ""
+		titleMatch := titleRegex.FindStringSubmatch(fullTag)
+		if len(titleMatch) >= 2 {
+			title = titleMatch[1]
+			// Basic HTML entity decode for common ones
+			title = htmlDecode(title)
+		}
+
+		// Normalize URLs
+		fullURL = normalizeURL(fullURL)
+		thumbURL = normalizeURL(thumbURL)
+
+		if seen[fullURL] {
+			continue
+		}
+		seen[fullURL] = true
+
+		screenshots = append(screenshots, domain.AddonScreenshot{
+			URL:          fullURL,
+			ThumbnailURL: thumbURL,
+			Title:        title,
+		})
+	}
+
+	return screenshots
+}
+
+func normalizeURL(url string) string {
+	if strings.HasPrefix(url, "//") {
+		return "https:" + url
+	}
+	if strings.HasPrefix(url, "/") {
+		return "https://www.esoui.com" + url
+	}
+	return url
+}
+
+func htmlDecode(s string) string {
+	s = strings.ReplaceAll(s, "&amp;", "&")
+	s = strings.ReplaceAll(s, "&quot;", "\"")
+	s = strings.ReplaceAll(s, "&apos;", "'")
+	s = strings.ReplaceAll(s, "&lt;", "<")
+	s = strings.ReplaceAll(s, "&gt;", ">")
+	return s
 }
