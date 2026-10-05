@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.36.1
+
+### Patch Changes
+
+- d89d567: Allow installing, updating, and uninstalling addons directly from the creator profile popup modal.
+
 ## 0.36.0
 
 ### Minor Changes
