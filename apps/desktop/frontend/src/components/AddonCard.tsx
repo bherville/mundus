@@ -107,51 +107,116 @@ export function AddonCard({
   const displayDesc = addon.description || fetchedDesc || "";
 
   if (compact) {
+    let compactCardStyle = "bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full";
+    if (onClick) {
+      compactCardStyle += " cursor-pointer hover:border-eso-gold/30";
+    }
+
     return (
-      <div className="bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full">
-        <div className="flex items-center justify-between gap-3 min-w-0 w-full">
-          <div className="min-w-0 flex-1">
-            <h4
-              className="text-sm font-semibold text-eso-light truncate"
-              title={addon.name}
-            >
-              {addon.name}
-            </h4>
-            <div className="text-xs text-eso-stone flex items-center gap-2 mt-0.5">
-              <span>
-                By{" "}
-                {addon.author ? (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      openAuthorModal(addon.author, addon.provider_name || selectedProvider);
-                    }}
-                    className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
-                  >
-                    <span>{addon.author}</span>
-                    {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
-                      <Heart className="w-3 h-3 text-red-400 fill-red-400 shrink-0" />
-                    )}
-                  </button>
-                ) : (
-                  <span className="text-eso-light">Unknown</span>
+      <>
+        <div className={compactCardStyle} onClick={onClick}>
+          <div className="flex items-center justify-between gap-3 min-w-0 w-full">
+            <div className="min-w-0 flex-1">
+              <h4
+                className="text-sm font-semibold text-eso-light truncate"
+                title={addon.name}
+              >
+                {addon.name}
+              </h4>
+              <div className="text-xs text-eso-stone flex items-center gap-2 mt-0.5">
+                <span>
+                  By{" "}
+                  {addon.author ? (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openAuthorModal(addon.author, addon.provider_name || selectedProvider);
+                      }}
+                      className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
+                    >
+                      <span>{addon.author}</span>
+                      {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
+                        <Heart className="w-3 h-3 text-red-400 fill-red-400 shrink-0" />
+                      )}
+                    </button>
+                  ) : (
+                    <span className="text-eso-light">Unknown</span>
+                  )}
+                </span>
+                <span>•</span>
+                <span className="font-mono text-xs">v{addon.version}</span>
+                {addon.provider_name && (
+                  <>
+                    <span>•</span>
+                    <ProviderBadge providerName={addon.provider_name} />
+                  </>
                 )}
-              </span>
-              <span>•</span>
-              <span className="font-mono text-xs">v{addon.version}</span>
-              {addon.provider_name && (
+              </div>
+            </div>
+            <div className="shrink-0 flex items-center gap-2">
+              <StatusBadge status={displayStatus} />
+              {displayStatus !== "upgrading" && displayStatus !== "queued" && (
                 <>
-                  <span>•</span>
-                  <ProviderBadge providerName={addon.provider_name} />
+                  {status === "available" && onInstall && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onInstall(); }}
+                      disabled={isInstalling}
+                      className="flex items-center justify-center p-1.5 bg-eso-gold text-eso-navy rounded-md hover:bg-yellow-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Install"
+                    >
+                      {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                    </button>
+                  )}
+                  {status === "update_ready" && onUpdate && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); onUpdate(); }}
+                      disabled={isInstalling}
+                      className="flex items-center justify-center p-1.5 bg-eso-gold text-eso-navy rounded-md hover:bg-yellow-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Update"
+                    >
+                      {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                    </button>
+                  )}
+                  {status !== "available" && status !== "Unmanaged" && status !== "Conflict" && onRemove && (
+                    <button
+                      onClick={(e) => { e.stopPropagation(); setShowUninstallModal(true); }}
+                      className="flex items-center justify-center p-1.5 text-eso-stone hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors"
+                      title="Uninstall"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </>
               )}
             </div>
           </div>
-          <div className="shrink-0">
-            <StatusBadge status={displayStatus} />
-          </div>
         </div>
-      </div>
+
+        <ConfirmModal
+          isOpen={showUninstallModal}
+          title="Uninstall Addon"
+          message={`Are you sure you want to uninstall ${addon.name}?`}
+          confirmText="Uninstall"
+          isDestructive={true}
+          onConfirm={() => {
+            setShowUninstallModal(false);
+            useAddonStore.getState().removeAddon(addon.id, removeVars);
+          }}
+          onCancel={() => setShowUninstallModal(false)}
+        >
+          <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
+            <input
+              type="checkbox"
+              checked={removeVars}
+              onChange={(e) => setRemoveVars(e.target.checked)}
+              className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
+            />
+            <span className="text-sm font-medium text-eso-light">
+              Delete stored variables (SavedVariables)
+            </span>
+          </label>
+        </ConfirmModal>
+      </>
     );
   }
 
