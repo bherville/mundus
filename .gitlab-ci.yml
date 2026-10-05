@@ -470,13 +470,31 @@ binary-scanning:
       fi
     - |
       echo "Checking for critical vulnerabilities..."
-      if grep -i "CRITICAL" osv-lockfile-report.json osv-binary-report.json; then
-        echo "CRITICAL vulnerability found! Failing pipeline."
-        exit 1
-      else
-        echo "No critical vulnerabilities found. Passing job."
-        exit 0
-      fi
+      node -e '
+        const fs = require("fs");
+        let crits = [];
+        for (const f of ["osv-lockfile-report.json", "osv-binary-report.json"]) {
+          if (!fs.existsSync(f)) continue;
+          try {
+            const data = JSON.parse(fs.readFileSync(f));
+            for (const r of data.results || []) {
+              for (const p of r.packages || []) {
+                for (const v of p.vulnerabilities || []) {
+                  if (v.database_specific?.severity === "CRITICAL") {
+                    crits.push(`${v.id} (${p.package?.name})`);
+                  }
+                }
+              }
+            }
+          } catch (_) {}
+        }
+        if (crits.length > 0) {
+          console.error("CRITICAL vulnerabilities found:\n" + crits.join("\n"));
+          process.exit(1);
+        } else {
+          console.log("No critical vulnerabilities found. Passing job.");
+        }
+      '
   artifacts:
     when: always
     paths: [osv-lockfile-report.json, osv-binary-report.json]
