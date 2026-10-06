@@ -422,6 +422,7 @@ func TestLocalStore_NewLocalStore_And_Detection(t *testing.T) {
 
 	t.Setenv("USERPROFILE", tmpDir)
 	t.Setenv("HOME", tmpDir)
+	t.Setenv("AppData", filepath.Join(tmpDir, ".config")) // Added for Windows os.UserConfigDir() compatibility
 
 	// Create expected folder structure for detection
 	// We handle linux candidates
@@ -505,6 +506,7 @@ func TestInitViper(t *testing.T) {
 
 	t.Setenv("USERPROFILE", tmpDir)
 	t.Setenv("HOME", tmpDir)
+	t.Setenv("AppData", filepath.Join(tmpDir, ".config")) // Added for Windows os.UserConfigDir() compatibility
 
 	// 1. Create old config dir and files for migration
 	oldDir := filepath.Join(tmpDir, ".mundus")

@@ -138,6 +138,10 @@ export function OpenLocalFolder(arg1) {
   return window['go']['main']['App']['OpenLocalFolder'](arg1);
 }
 
+export function PreviewImportAddons() {
+  return window['go']['main']['App']['PreviewImportAddons']();
+}
+
 export function QueueAnalyzeUnmanaged() {
   return window['go']['main']['App']['QueueAnalyzeUnmanaged']();
 }
@@ -172,6 +176,10 @@ export function QueueDownload(arg1) {
 
 export function QueueImportAddons() {
   return window['go']['main']['App']['QueueImportAddons']();
+}
+
+export function QueueImportSelected(arg1) {
+  return window['go']['main']['App']['QueueImportSelected'](arg1);
 }
 
 export function QueueReinstall(arg1, arg2) {

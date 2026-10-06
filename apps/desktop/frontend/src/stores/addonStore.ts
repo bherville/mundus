@@ -19,6 +19,8 @@ import {
   QueueRemove,
   QueueReinstall,
   QueueImportAddons,
+  PreviewImportAddons,
+  QueueImportSelected,
   QueueAutoLink,
   QueueResolveDependencies,
   QueueUpdateMetadata,
@@ -109,6 +111,8 @@ interface AddonState {
   exportAddons: (format: string) => Promise<string>;
   exportWizardTasks: (format: string) => Promise<string>;
   importAddons: () => Promise<number>;
+  previewImportAddons: () => Promise<domain.Addon[] | null>;
+  queueImportSelected: (ids: string[]) => Promise<void>;
   removeAddon: (id: string, removeVars?: boolean) => Promise<void>;
   removeAddons: (ids: string[], removeVars?: boolean) => Promise<void>;
   reinstallAddon: (id: string, removeVars?: boolean) => Promise<void>;
@@ -455,6 +459,27 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     } catch (err: any) {
       set({ error: err.message || String(err) });
       return 0;
+    }
+  },
+
+  previewImportAddons: async () => {
+    set({ error: null });
+    try {
+      const addons = await PreviewImportAddons();
+      return addons || null;
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      throw err;
+    }
+  },
+
+  queueImportSelected: async (ids: string[]) => {
+    set({ error: null });
+    try {
+      await QueueImportSelected(ids);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      throw err;
     }
   },
 

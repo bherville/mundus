@@ -2,5 +2,8 @@
   "name": "desktop-backend",
   "version": "0.36.0",
   "private": true,
-  "description": "Mundus Desktop Backend"
+  "description": "Mundus Desktop Backend",
+  "dependencies": {
+    "husky": "^9.1.7"
+  }
 }

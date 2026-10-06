@@ -76,6 +76,8 @@ export function OpenBackupFolder():Promise<void>;
 
 export function OpenLocalFolder(arg1:string):Promise<void>;
 
+export function PreviewImportAddons():Promise<Array<domain.Addon>>;
+
 export function QueueAnalyzeUnmanaged():Promise<void>;
 
 export function QueueAppUpdateCheck():Promise<void>;
@@ -93,6 +95,8 @@ export function QueueDeleteProfile(arg1:string):Promise<void>;
 export function QueueDownload(arg1:string):Promise<void>;
 
 export function QueueImportAddons():Promise<void>;
+
+export function QueueImportSelected(arg1:Array<string>):Promise<void>;
 
 export function QueueReinstall(arg1:string,arg2:boolean):Promise<void>;
 
