@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.36.2
+
+### Patch Changes
+
+- Version bump
+
 ## 0.36.1
 
 ### Patch Changes

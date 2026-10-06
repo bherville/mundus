@@ -1,3 +1,9 @@
+## 0.36.2
+
+### Patch Changes
+
+- Version bump
+
 ## 0.36.1
 
 ## 0.36.0
