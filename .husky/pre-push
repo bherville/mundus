@@ -8,5 +8,5 @@ pnpm exec changeset status --since=origin/main || {
 }
 
 # Run tests
-script -q -c "pnpm test" /dev/null || exit 1
+FORCE_COLOR=1 pnpm test || exit 1
 

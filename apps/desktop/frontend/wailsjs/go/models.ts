@@ -210,6 +210,7 @@ export namespace domain {
 	}
 	
 	
+	
 	export class FollowedAuthor {
 	    provider: string;
 	    name: string;

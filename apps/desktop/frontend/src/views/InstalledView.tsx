@@ -5,6 +5,7 @@ import { AddonCard } from "../components/AddonCard";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
 import { LinkingWizardModal } from "../components/LinkingWizardModal";
+import { ImportWizardModal } from "../components/ImportWizardModal";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import {
   PackageOpen,
@@ -41,7 +42,8 @@ export function InstalledView() {
     isInstalling,
     upgradingAddons,
     exportAddons,
-    importAddons,
+    previewImportAddons,
+    queueImportSelected,
     relinkAllAddons,
     updates,
     updateAll,
@@ -60,6 +62,7 @@ export function InstalledView() {
   const [categoryFilter, setCategoryFilter] = React.useState("");
   const [authorFilter, setAuthorFilter] = React.useState("");
   const [sortOption, setSortOption] = React.useState("needs-attention");
+  const [importWizardAddons, setImportWizardAddons] = React.useState<domain.Addon[] | null>(null);
 
   useEffect(() => {
     fetchInstalled();
@@ -355,11 +358,28 @@ export function InstalledView() {
 
   const handleImport = async () => {
     try {
-      const count = await importAddons();
-      if (count > 0) {
-        toast.success(`Successfully queued ${count} addons for import.`);
-        LogInfo(`Successfully queued ${count} addons for import.`);
+      const addons = await previewImportAddons();
+      if (addons && addons.length > 0) {
+        setImportWizardAddons(addons);
+      } else if (addons !== null) {
+        // File parsed but contained no addons
+        toast.error("No addons found in the selected file.");
       }
+      // null means user cancelled the file dialog — do nothing
+    } catch (err) {
+      LogError(`Import preview failed: ${err}`);
+      toast.error(`Import failed: ${err}`);
+    }
+  };
+
+  const handleImportConfirm = async (selectedIds: string[]) => {
+    setImportWizardAddons(null);
+    try {
+      await queueImportSelected(selectedIds);
+      toast.success(
+        `Successfully queued ${selectedIds.length} addon${selectedIds.length !== 1 ? "s" : ""} for import.`,
+      );
+      LogInfo(`Successfully queued ${selectedIds.length} addons for import.`);
     } catch (err) {
       LogError(`Import failed: ${err}`);
       toast.error(`Import failed: ${err}`);
@@ -743,6 +763,12 @@ export function InstalledView() {
           </div>
         )}
         <LinkingWizardModal />
+        <ImportWizardModal
+          isOpen={importWizardAddons !== null}
+          addons={importWizardAddons || []}
+          onConfirm={handleImportConfirm}
+          onCancel={() => setImportWizardAddons(null)}
+        />
       </div>
     </>
   );

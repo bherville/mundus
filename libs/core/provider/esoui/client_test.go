@@ -18,16 +18,16 @@ import (
 
 func TestToAddonMetadata(t *testing.T) {
 	apiAddon := APIAddon{
-		UIID:            "12345",
-		UIName:          "|cFF0000Test Addon|r",
-		UIAuthorName:    "AuthorName",
-		UIVersion:       "1.0.0",
-		UIDescription:   "Test Description",
-		UICategory:      "Utilities",
-		UIDownload:      "https://cdn.example.com/file.zip",
-		UIFileInfoURL:   "https://www.esoui.com/downloads/info12345-TestAddon",
-		UIChangeLog:     "None", // should become empty
-		UIDate:          1617264000,
+		UIID:          "12345",
+		UIName:        "|cFF0000Test Addon|r",
+		UIAuthorName:  "AuthorName",
+		UIVersion:     "1.0.0",
+		UIDescription: "Test Description",
+		UICategory:    "Utilities",
+		UIDownload:    "https://cdn.example.com/file.zip",
+		UIFileInfoURL: "https://www.esoui.com/downloads/info12345-TestAddon",
+		UIChangeLog:   "None", // should become empty
+		UIDate:        1617264000,
 	}
 
 	meta := apiAddon.ToAddonMetadata()
@@ -72,6 +72,7 @@ func TestClient_GetFileList_And_Caching(t *testing.T) {
 	// Override config dir using environment variable or custom config
 	t.Setenv("USERPROFILE", tmpDir) // Windows
 	t.Setenv("HOME", tmpDir)        // Unix
+	t.Setenv("AppData", tmpDir)     // Added for Windows os.UserConfigDir() compatibility
 
 	addons := []APIAddon{
 		{UIID: "1", UIName: "Addon One", UIVersion: "1.0"},
@@ -119,7 +120,6 @@ func TestClient_GetFileList_And_Caching(t *testing.T) {
 	if _, err := os.Stat(cachePath); os.IsNotExist(err) {
 		t.Errorf("Expected cache file %q to be created on disk, but it was not", cachePath)
 	}
-
 
 	// 2. Second fetch (should use memory cache, no server call)
 	list2, err := client.GetFileList()
@@ -311,7 +311,7 @@ func TestESOUIProvider(t *testing.T) {
 	installed := []domain.Addon{
 		{Metadata: domain.AddonMetadata{ID: "1", Version: "0.9.0", Name: "Addon A"}}, // needs update
 		{Metadata: domain.AddonMetadata{ID: "2", Version: "2.1.0", Name: "Addon B"}}, // up to date
-		{Metadata: domain.AddonMetadata{ID: "", Name: "Unmanaged"}},                 // unmanaged
+		{Metadata: domain.AddonMetadata{ID: "", Name: "Unmanaged"}},                  // unmanaged
 	}
 
 	// CheckUpdate
@@ -387,6 +387,7 @@ func TestClient_GetFileList_JsonError(t *testing.T) {
 	tmpDir := t.TempDir()
 	t.Setenv("HOME", tmpDir)
 	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("AppData", tmpDir) // Added for Windows os.UserConfigDir() compatibility
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("invalid-json"))
@@ -409,7 +410,6 @@ func TestClient_GetFileList_JsonError(t *testing.T) {
 func TestClient_GetDetails_Errors(t *testing.T) {
 	client := NewClient()
 	client.ClearCache()
-
 
 	// 1. Server returns invalid JSON
 	server1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -443,7 +443,6 @@ func TestClient_GetDetails_Errors(t *testing.T) {
 func TestClient_Download_Errors(t *testing.T) {
 	client := NewClient()
 	client.ClearCache()
-
 
 	// 1. Details endpoint returns addon with no download URL
 	server1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -518,6 +517,7 @@ func TestClient_LegacyCacheCleanup(t *testing.T) {
 	t.Setenv("USERPROFILE", tmpDir)
 	t.Setenv("HOME", tmpDir)
 	t.Setenv("XDG_CONFIG_HOME", tmpDir)
+	t.Setenv("AppData", tmpDir) // Added for Windows os.UserConfigDir() compatibility
 
 	// Pre-create the legacy cache directory and files
 	configDir, err := os.UserConfigDir()
@@ -564,15 +564,15 @@ func TestClient_GetScreenshots(t *testing.T) {
 	mockHTML := `
 <html>
 <body>
-	<div class="TabTab" id="tabB0">
-		<div class="fileinfo-pics">
-			<div style="padding-top:5px">
-				<div><a href="//cdn-eso.mmoui.com/preview/pvw11408.png" class="lightbox" rel="filepics" title="Main Screenshot"><img src="//cdn-eso.mmoui.com/preview/pvw11408_thumb.png" alt="" /></a></div>
-				<div><a href="//cdn-eso.mmoui.com/preview/pvw11409.png" class="lightbox" rel="filepics" title="Boss Helper" style="display:none"><img src="//cdn-eso.mmoui.com/preview/pvw11409_thumb.png" alt="" /></a></div>
-				<a href="//cdn-eso.mmoui.com/preview/pvw11408.png" class="lightbox" rel="filepics">View 2 Screenshots</a>
-			</div>
-		</div>
-	</div>
+  <div class="TabTab" id="tabB0">
+    <div class="fileinfo-pics">
+      <div style="padding-top:5px">
+        <div><a href="//cdn-eso.mmoui.com/preview/pvw11408.png" class="lightbox" rel="filepics" title="Main Screenshot"><img src="//cdn-eso.mmoui.com/preview/pvw11408_thumb.png" alt="" /></a></div>
+        <div><a href="//cdn-eso.mmoui.com/preview/pvw11409.png" class="lightbox" rel="filepics" title="Boss Helper" style="display:none"><img src="//cdn-eso.mmoui.com/preview/pvw11409_thumb.png" alt="" /></a></div>
+        <a href="//cdn-eso.mmoui.com/preview/pvw11408.png" class="lightbox" rel="filepics">View 2 Screenshots</a>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
 `
@@ -656,4 +656,3 @@ func TestIntegration_GetScreenshotsReal(t *testing.T) {
 		t.Error("Expected to find screenshots for addon 3354, but got 0")
 	}
 }
-

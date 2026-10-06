@@ -761,6 +761,74 @@ func (a *App) QueueImportAddons() error {
 	return nil
 }
 
+// PreviewImportAddons opens a file dialog, parses the selected export file, and
+// returns the list of addons contained in it without queuing any installs.
+// This allows the frontend to display an import wizard before committing.
+func (a *App) PreviewImportAddons() ([]domain.Addon, error) {
+	opts := runtime.OpenDialogOptions{
+		Title: "Select Addon Export File",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "Addon Export Files (*.json, *.csv)",
+				Pattern:     "*.json;*.csv",
+			},
+		},
+	}
+
+	filePath, err := runtime.OpenFileDialog(a.ctx, opts)
+	if err != nil {
+		return nil, fmt.Errorf("failed to open file dialog: %w", err)
+	}
+
+	if filePath == "" {
+		return nil, nil // User cancelled
+	}
+
+	logger.Infof("Previewing import from file: %s", filePath)
+
+	importer, err := importaddon.GetImporter(filePath)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := os.ReadFile(filePath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read import file: %w", err)
+	}
+
+	addons, err := importer.Import(data)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse import file: %w", err)
+	}
+
+	return addons, nil
+}
+
+// QueueImportSelected queues downloads for the given list of addon IDs.
+// This is called after the user reviews the import wizard and confirms their selection.
+func (a *App) QueueImportSelected(ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+
+	logger.Infof("Queueing import for %d selected addons", len(ids))
+	a.queuem.Add(queue.TypeImportAddons, "Importing Addons", func(ctx context.Context, setName func(string), progress func(string)) error {
+		for i, id := range ids {
+			select {
+			case <-ctx.Done():
+				return fmt.Errorf("cancelled")
+			default:
+			}
+
+			progress(fmt.Sprintf("[%d/%d] Queuing %s...", i+1, len(ids), id))
+			a.QueueDownload(id)
+		}
+		return nil
+	})
+
+	return nil
+}
+
 // ResolveConflict manually links an addon after user selected the correct match.
 func (a *App) ResolveConflict(folderName string, matchedID string) error {
 	logger.Infof("Resolving conflict for folder '%s' with ID '%s'", folderName, matchedID)
