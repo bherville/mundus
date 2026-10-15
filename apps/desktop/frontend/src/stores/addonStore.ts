@@ -348,10 +348,11 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   checkUpdates: async (force: boolean = false) => {
-    set({ isScanningUpdates: true, error: null, updates: [] });
+    // Don't clear existing updates — keep showing them while the new scan runs.
+    set({ isScanningUpdates: true, error: null });
     try {
       await QueueUpdateCheck(force);
-      // State is now updated via events
+      // State is now updated via events ("update-found" per addon, then "updates-ready" at the end)
     } catch (err: any) {
       set({ error: err.message || String(err), isScanningUpdates: false });
     }
@@ -1122,6 +1123,11 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         }
         return state;
       });
+    });
+    EventsOn("updates-ready", (updates: domain.AddonMetadata[]) => {
+      // Authoritative full list emitted at the end of a scan — replace the
+      // accumulated list so we never show stale or duplicate entries.
+      set({ updates: Array.isArray(updates) ? updates : [] });
     });
     EventsOn("update-check-finished", () => {
       set({ isScanningUpdates: false });

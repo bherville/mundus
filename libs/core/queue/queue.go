@@ -69,8 +69,9 @@ type Manager struct {
 	taskChan chan *Task
 	mu       sync.RWMutex
 
-	maxDownloads int
-	downloadSem  chan struct{}
+	maxDownloads   int
+	downloadSem    chan struct{}
+	updateCheckSem chan struct{} // limits concurrent update-check tasks to 1
 
 	lastEmit      time.Time
 	emitScheduled bool
@@ -84,11 +85,12 @@ type Manager struct {
 func NewManager() *Manager {
 	logger.Info("Initializing Queue Manager")
 	m := &Manager{
-		tasks:        make([]*Task, 0),
-		taskChan:     make(chan *Task, 100),
-		maxDownloads: 3, // Default, will be updated via SetDownloadConcurrency
-		downloadSem:  make(chan struct{}, 3),
-		eventsEmit:   runtime.EventsEmit,
+		tasks:          make([]*Task, 0),
+		taskChan:       make(chan *Task, 100),
+		maxDownloads:   3, // Default, will be updated via SetDownloadConcurrency
+		downloadSem:    make(chan struct{}, 3),
+		updateCheckSem: make(chan struct{}, 1), // only 1 update check at a time
+		eventsEmit:     runtime.EventsEmit,
 	}
 	return m
 }
@@ -236,8 +238,9 @@ func (m *Manager) worker() {
 				}
 			}
 
-			if task.Type == TypeDownload {
-				// Wait for a token
+			switch task.Type {
+			case TypeDownload, TypeReinstall:
+				// Download/reinstall tasks run concurrently, bounded by downloadSem.
 				sem <- struct{}{}
 				wg.Add(1)
 				go func(t *Task, ctx context.Context, c context.CancelFunc, s chan struct{}) {
@@ -245,8 +248,19 @@ func (m *Manager) worker() {
 					defer func() { <-s }()
 					runTask(t, ctx, c)
 				}(task, taskCtx, cancel, sem)
-			} else {
-				// Run non-download tasks sequentially, blocking the queue
+			case TypeUpdateCheck:
+				// Update checks run in their own goroutine so installs and other
+				// user actions are never blocked by a long-running scan.
+				ucSem := m.updateCheckSem
+				ucSem <- struct{}{}
+				wg.Add(1)
+				go func(t *Task, ctx context.Context, c context.CancelFunc, s chan struct{}) {
+					defer wg.Done()
+					defer func() { <-s }()
+					runTask(t, ctx, c)
+				}(task, taskCtx, cancel, ucSem)
+			default:
+				// All other tasks run sequentially, blocking the queue worker.
 				runTask(task, taskCtx, cancel)
 			}
 		}

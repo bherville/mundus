@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Toaster, toast } from "react-hot-toast";
 import { LogError, EventsOn, EventsOff } from "../wailsjs/runtime/runtime";
 import {
@@ -188,7 +188,7 @@ export default function App() {
     i18n.changeLanguage(config.locale);
   }, [config?.locale]);
 
-  const runUpdateChecks = () => {
+  const runUpdateChecks = useCallback(() => {
     toast("Scanning for addon updates...", { icon: "🔍" });
     checkUpdates();
 
@@ -196,7 +196,7 @@ export default function App() {
     QueueAppUpdateCheck().catch((err: any) =>
       LogError(`Failed to queue app update check: ${err}`),
     );
-  };
+  }, [checkUpdates]);
 
   // Run update check once on startup if enabled
   useEffect(() => {
@@ -209,7 +209,7 @@ export default function App() {
         runUpdateChecks();
       }
     }
-  }, [config, checkUpdates]);
+  }, [config, runUpdateChecks]);
 
   if (configLoading && !config) {
     return (
