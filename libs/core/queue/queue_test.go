@@ -71,3 +71,39 @@ func TestManager_SetDownloadConcurrency(t *testing.T) {
 		t.Errorf("Expected max downloads 1 when setting <=0, got %d", m.maxDownloads)
 	}
 }
+
+func TestManager_UpdateChecksDoNotBlockDownloads(t *testing.T) {
+	m := NewManager()
+	m.eventsEmit = nil
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	m.Start(ctx)
+
+	blockUpdateCheck := make(chan struct{})
+	defer close(blockUpdateCheck)
+
+	// Queue two update checks (simulating addon update check + app update check on startup)
+	m.Add(TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, updateName func(string), updateProgress func(string)) error {
+		<-blockUpdateCheck
+		return nil
+	})
+	m.Add(TypeUpdateCheck, "Checking App Version", func(ctx context.Context, updateName func(string), updateProgress func(string)) error {
+		<-blockUpdateCheck
+		return nil
+	})
+
+	// Queue a download behind the two update checks
+	downloadDone := make(chan struct{})
+	m.Add(TypeDownload, "Download Addon", func(ctx context.Context, updateName func(string), updateProgress func(string)) error {
+		close(downloadDone)
+		return nil
+	})
+
+	select {
+	case <-downloadDone:
+		// Success: download was not blocked by the two queued update checks
+	case <-time.After(500 * time.Millisecond):
+		t.Fatalf("Expected TypeDownload task to execute without being blocked by multiple TypeUpdateCheck tasks")
+	}
+}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Toaster, toast } from "react-hot-toast";
 import { LogError, EventsOn, EventsOff } from "../wailsjs/runtime/runtime";
 import {
@@ -188,28 +188,30 @@ export default function App() {
     i18n.changeLanguage(config.locale);
   }, [config?.locale]);
 
-  const runUpdateChecks = () => {
+  const runUpdateChecks = useCallback(() => {
     toast("Scanning for addon updates...", { icon: "🔍" });
-    checkUpdates();
+    checkUpdates(true);
 
     // Also queue check for app updates
     QueueAppUpdateCheck().catch((err: any) =>
       LogError(`Failed to queue app update check: ${err}`),
     );
-  };
+  }, [checkUpdates]);
 
   // Run update check once on startup if enabled
   useEffect(() => {
-    if (config && !hasCheckedUpdates.current) {
-      if (!config.update_check_prompted) {
-        setShowConsentModal(true);
-        hasCheckedUpdates.current = true;
-      } else if (config.auto_check_updates) {
-        hasCheckedUpdates.current = true;
-        runUpdateChecks();
-      }
+    if (!config || !config.setup_complete || hasCheckedUpdates.current) {
+      return;
     }
-  }, [config, checkUpdates]);
+
+    if (config.auto_check_updates) {
+      hasCheckedUpdates.current = true;
+      runUpdateChecks();
+    } else if (!config.update_check_prompted) {
+      hasCheckedUpdates.current = true;
+      setShowConsentModal(true);
+    }
+  }, [config, runUpdateChecks]);
 
   if (configLoading && !config) {
     return (

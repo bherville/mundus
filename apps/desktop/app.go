@@ -212,6 +212,9 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	ttl := time.Duration(cfg.CatalogCacheTTL) * time.Second
 	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
+	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
+		runtime.EventsEmit(a.ctx, eventName, data)
+	})
 
 	if a.queuem != nil {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
@@ -949,8 +952,9 @@ func (a *App) OpenLocalFolder(folderName string) error {
 	return browser.OpenFile(addonDir)
 }
 
-// QueueUpdateCheck adds a task to the queue to check all addons for updates sequentially.
-// It emits "update-found" events to the frontend when an update is discovered.
+// QueueUpdateCheck adds a task to the queue to check all addons for updates.
+// It emits "update-found" events for each update discovered, and a final
+// "updates-ready" event with the complete list when the scan is done.
 func (a *App) QueueUpdateCheck(force bool) error {
 	logger.Infof("Queueing update check (force: %v)", force)
 	if force {
@@ -958,7 +962,9 @@ func (a *App) QueueUpdateCheck(force bool) error {
 	}
 	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Starting update check...")
-		time.Sleep(1 * time.Second) // Ensure visibility in the queue UI
+		if force {
+			a.addonm.ClearCache()
+		}
 		installed, err := a.ListInstalledAddons()
 		if err != nil {
 			return err
@@ -968,10 +974,6 @@ func (a *App) QueueUpdateCheck(force bool) error {
 		concurrency := cfg.QueueConcurrentUpdateChecks
 		if concurrency <= 0 {
 			concurrency = 3
-		}
-		delayMs := cfg.QueueUpdateCheckDelayMs
-		if delayMs <= 0 {
-			delayMs = 1000
 		}
 
 		ignoredMap := make(map[string]bool)
@@ -1005,6 +1007,10 @@ func (a *App) QueueUpdateCheck(force bool) error {
 			numWorkers = len(toCheck)
 		}
 
+		// Collect all discovered updates so we can emit a final consolidated event.
+		var updatesMu sync.Mutex
+		allUpdates := make([]domain.AddonMetadata, 0)
+
 		var wg sync.WaitGroup
 		for w := 0; w < numWorkers; w++ {
 			wg.Add(1)
@@ -1027,13 +1033,12 @@ func (a *App) QueueUpdateCheck(force bool) error {
 						atomic.AddInt32(&updatesFound, 1)
 						runtime.EventsEmit(a.ctx, "update-found", update)
 						statusMsg = " (Update available!)"
+						updatesMu.Lock()
+						allUpdates = append(allUpdates, *update)
+						updatesMu.Unlock()
 					}
 
 					progress(fmt.Sprintf("[%d/%d] Checked %s%s", curr, totalToCheck, addon.Metadata.Name, statusMsg))
-
-					if curr < int32(totalToCheck) {
-						// Removed sleep due to new instantaneous API caching
-					}
 				}
 			}()
 		}
@@ -1048,6 +1053,10 @@ func (a *App) QueueUpdateCheck(force bool) error {
 			a.storer.SaveConfig(cfg)
 		}
 
+		// Emit a consolidated event with the full updates list so the frontend
+		// can reliably set its state even if individual "update-found" events
+		// arrived before listeners were ready.
+		runtime.EventsEmit(a.ctx, "updates-ready", allUpdates)
 		runtime.EventsEmit(a.ctx, "update-check-finished")
 		progress(fmt.Sprintf("Finished. Found %d updates.", updatesFound))
 		return nil

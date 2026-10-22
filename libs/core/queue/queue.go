@@ -69,8 +69,9 @@ type Manager struct {
 	taskChan chan *Task
 	mu       sync.RWMutex
 
-	maxDownloads int
-	downloadSem  chan struct{}
+	maxDownloads   int
+	downloadSem    chan struct{}
+	updateCheckSem chan struct{} // limits concurrent update-check tasks to 1
 
 	lastEmit      time.Time
 	emitScheduled bool
@@ -84,11 +85,12 @@ type Manager struct {
 func NewManager() *Manager {
 	logger.Info("Initializing Queue Manager")
 	m := &Manager{
-		tasks:        make([]*Task, 0),
-		taskChan:     make(chan *Task, 100),
-		maxDownloads: 3, // Default, will be updated via SetDownloadConcurrency
-		downloadSem:  make(chan struct{}, 3),
-		eventsEmit:   runtime.EventsEmit,
+		tasks:          make([]*Task, 0),
+		taskChan:       make(chan *Task, 100),
+		maxDownloads:   3, // Default, will be updated via SetDownloadConcurrency
+		downloadSem:    make(chan struct{}, 3),
+		updateCheckSem: make(chan struct{}, 1), // only 1 update check at a time
+		eventsEmit:     runtime.EventsEmit,
 	}
 	return m
 }
@@ -178,20 +180,34 @@ func (m *Manager) worker() {
 				m.mu.Unlock()
 				continue
 			}
-			task.Status = StatusRunning
-			task.Progress = "Starting..."
-			
+
 			taskCtx, cancel := context.WithCancel(m.ctx)
 			task.cancel = cancel
-			m.appendLog(task, "Task started execution")
-			logger.Debugf("Queue picked up task: [%s] %s", task.ID, task.Name)
-			
-			// We need to capture the current semaphore
+
+			// Capture the current semaphores while holding the lock.
 			sem := m.downloadSem
+			ucSem := m.updateCheckSem
 			m.mu.Unlock()
-			m.emit()
 
 			runTask := func(t *Task, ctx context.Context, cancel context.CancelFunc) {
+				defer cancel()
+
+				m.mu.Lock()
+				if t.Status == StatusCancelled {
+					t.cancel = nil
+					t.Progress = "Cancelled"
+					m.appendLog(t, "Task was cancelled by user")
+					m.mu.Unlock()
+					m.emit()
+					return
+				}
+				t.Status = StatusRunning
+				t.Progress = "Starting..."
+				m.appendLog(t, "Task started execution")
+				logger.Debugf("Queue picked up task: [%s] %s", t.ID, t.Name)
+				m.mu.Unlock()
+				m.emit()
+
 				err := t.execution(ctx, func(name string) {
 					m.mu.Lock()
 					t.Name = name
@@ -229,24 +245,60 @@ func (m *Manager) worker() {
 				
 				m.emit()
 				if m.ctx != nil && m.eventsEmit != nil {
-					m.eventsEmit(m.ctx, "queue-task-finished")
+					m.eventsEmit(m.ctx, "queue-task-finished", t)
 				}
 				if m.OnTaskFinished != nil {
 					m.OnTaskFinished(t)
 				}
 			}
 
-			if task.Type == TypeDownload {
-				// Wait for a token
-				sem <- struct{}{}
+			switch task.Type {
+			case TypeDownload, TypeReinstall:
+				// Download/reinstall tasks run concurrently, bounded by downloadSem.
+				// Acquire the semaphore inside the goroutine so the main worker loop
+				// never blocks while dispatching other task types.
 				wg.Add(1)
 				go func(t *Task, ctx context.Context, c context.CancelFunc, s chan struct{}) {
 					defer wg.Done()
-					defer func() { <-s }()
-					runTask(t, ctx, c)
+					select {
+					case s <- struct{}{}:
+						defer func() { <-s }()
+						runTask(t, ctx, c)
+					case <-ctx.Done():
+						c()
+						m.mu.Lock()
+						t.cancel = nil
+						if t.Status == StatusCancelled {
+							t.Progress = "Cancelled"
+						}
+						m.mu.Unlock()
+						m.emit()
+					}
 				}(task, taskCtx, cancel, sem)
-			} else {
-				// Run non-download tasks sequentially, blocking the queue
+			case TypeUpdateCheck:
+				// Update checks run in their own goroutine bounded by updateCheckSem
+				// so installs and other user actions are never blocked by a long-running scan,
+				// even when multiple update checks (addon + app) are queued together.
+				wg.Add(1)
+				go func(t *Task, ctx context.Context, c context.CancelFunc, s chan struct{}) {
+					defer wg.Done()
+					select {
+					case s <- struct{}{}:
+						defer func() { <-s }()
+						runTask(t, ctx, c)
+					case <-ctx.Done():
+						c()
+						m.mu.Lock()
+						t.cancel = nil
+						if t.Status == StatusCancelled {
+							t.Progress = "Cancelled"
+						}
+						m.mu.Unlock()
+						m.emit()
+					}
+				}(task, taskCtx, cancel, ucSem)
+			default:
+				// All other tasks run sequentially, blocking the queue worker.
 				runTask(task, taskCtx, cancel)
 			}
 		}
