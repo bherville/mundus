@@ -61,6 +61,7 @@ export function GeneralSettings() {
               <button
                 onClick={async () => {
                   await updateConfig({
+                    update_check_prompted: true,
                     auto_check_updates: !config.auto_check_updates,
                   });
                   toast.success(

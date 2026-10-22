@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { domain, manager, esoui } from "../../wailsjs/go/models";
-import { EventsOn } from "../../wailsjs/runtime/runtime";
+import { EventsOn, EventsOff } from "../../wailsjs/runtime/runtime";
+import { useSettingsStore } from "./settingsStore";
 import {
   ListInstalledAddons,
   SearchAddons,
@@ -347,7 +348,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
-  checkUpdates: async (force: boolean = false) => {
+  checkUpdates: async (force: boolean = true) => {
     // Don't clear existing updates — keep showing them while the new scan runs.
     set({ isScanningUpdates: true, error: null });
     try {
@@ -1075,6 +1076,15 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   initAddonListener: () => {
+    EventsOff(
+      "analyze-unmanaged-complete",
+      "addon-state-changed",
+      "update-found",
+      "updates-ready",
+      "update-check-finished",
+      "context-changed",
+    );
+
     EventsOn("analyze-unmanaged-complete", (tasks: UnmanagedMatchTask[]) => {
       set({
         unmanagedTasks: tasks || [],
@@ -1111,8 +1121,25 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         }
       });
     });
-    EventsOn("queue-task-finished", () => {
-      set({ isInstalling: {}, upgradingAddons: {} });
+    EventsOn("queue-task-finished", (finishedTask?: any) => {
+      if (finishedTask?.type === "UpdateCheck") {
+        return;
+      }
+      if (finishedTask?.target_id) {
+        const targetId = finishedTask.target_id;
+        set((state) => {
+          const nextInstalling = { ...state.isInstalling };
+          const nextUpgrading = { ...state.upgradingAddons };
+          delete nextInstalling[targetId];
+          delete nextUpgrading[targetId];
+          return {
+            isInstalling: nextInstalling,
+            upgradingAddons: nextUpgrading,
+          };
+        });
+      } else {
+        set({ isInstalling: {}, upgradingAddons: {} });
+      }
       get().fetchInstalled();
     });
     EventsOn("update-found", (update: domain.AddonMetadata) => {
@@ -1131,6 +1158,14 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     });
     EventsOn("update-check-finished", () => {
       set({ isScanningUpdates: false });
+    });
+    EventsOn("context-changed", () => {
+      set({ updates: [] });
+      get().fetchInstalled();
+      get().fetchDependencyGraph();
+      if (useSettingsStore.getState().config?.auto_check_updates) {
+        get().checkUpdates(true);
+      }
     });
   },
 }));

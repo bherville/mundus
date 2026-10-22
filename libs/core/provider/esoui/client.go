@@ -63,14 +63,14 @@ func cleanupLegacyCache() {
 // ClearCache invalidates the global filelist, category cache, and details cache.
 func (c *Client) ClearCache() {
 	globalFileLock.Lock()
+	defer globalFileLock.Unlock()
+	globalCategoryLock.Lock()
+	defer globalCategoryLock.Unlock()
+
 	globalFileList = nil
 	lastFetch = time.Time{}
-	globalFileLock.Unlock()
-
-	globalCategoryLock.Lock()
 	globalCategoryList = nil
 	lastCategoryFetch = time.Time{}
-	globalCategoryLock.Unlock()
 
 	_ = provider.ClearProviderCacheDir("esoui")
 }

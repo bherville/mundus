@@ -212,6 +212,9 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	ttl := time.Duration(cfg.CatalogCacheTTL) * time.Second
 	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
 	a.addonm = manager.New(provider, a.storer)
+	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
+		runtime.EventsEmit(a.ctx, eventName, data)
+	})
 
 	if a.queuem != nil {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
@@ -959,6 +962,9 @@ func (a *App) QueueUpdateCheck(force bool) error {
 	}
 	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Starting update check...")
+		if force {
+			a.addonm.ClearCache()
+		}
 		installed, err := a.ListInstalledAddons()
 		if err != nil {
 			return err
@@ -1003,7 +1009,7 @@ func (a *App) QueueUpdateCheck(force bool) error {
 
 		// Collect all discovered updates so we can emit a final consolidated event.
 		var updatesMu sync.Mutex
-		var allUpdates []domain.AddonMetadata
+		allUpdates := make([]domain.AddonMetadata, 0)
 
 		var wg sync.WaitGroup
 		for w := 0; w < numWorkers; w++ {

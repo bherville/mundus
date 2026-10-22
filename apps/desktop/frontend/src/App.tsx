@@ -190,7 +190,7 @@ export default function App() {
 
   const runUpdateChecks = useCallback(() => {
     toast("Scanning for addon updates...", { icon: "🔍" });
-    checkUpdates();
+    checkUpdates(true);
 
     // Also queue check for app updates
     QueueAppUpdateCheck().catch((err: any) =>
@@ -200,14 +200,16 @@ export default function App() {
 
   // Run update check once on startup if enabled
   useEffect(() => {
-    if (config && !hasCheckedUpdates.current) {
-      if (!config.update_check_prompted) {
-        setShowConsentModal(true);
-        hasCheckedUpdates.current = true;
-      } else if (config.auto_check_updates) {
-        hasCheckedUpdates.current = true;
-        runUpdateChecks();
-      }
+    if (!config || !config.setup_complete || hasCheckedUpdates.current) {
+      return;
+    }
+
+    if (config.auto_check_updates) {
+      hasCheckedUpdates.current = true;
+      runUpdateChecks();
+    } else if (!config.update_check_prompted) {
+      hasCheckedUpdates.current = true;
+      setShowConsentModal(true);
     }
   }, [config, runUpdateChecks]);
 

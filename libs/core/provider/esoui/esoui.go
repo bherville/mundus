@@ -123,7 +123,7 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(cur
 			continue
 		}
 
-		remote, exists := addonMap[local.Metadata.ID]
+		remote, exists := addonMap[cleanESOUIID(local.Metadata.ID)]
 		if !exists {
 			continue
 		}
@@ -151,8 +151,9 @@ func (p *ESOUIProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, 
 
 	catMap, _ := p.client.GetCategoryMap()
 
+	localID := cleanESOUIID(local.Metadata.ID)
 	for _, remote := range list {
-		if remote.UIID == local.Metadata.ID {
+		if remote.UIID == localID {
 			if IsNewerVersion(remote.UIVersion, local.Metadata.Version) {
 				meta := remote.ToAddonMetadata()
 				p.mapCategory(&meta, catMap)
