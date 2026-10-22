@@ -1,5 +1,11 @@
 # mundus-core
 
+## 0.36.3
+
+### Patch Changes
+
+- 39fab6c: Fix addon update check not running/updating on startup and prevent update checks/installs from blocking the queue and freezing the UI
+
 ## 0.36.2
 
 ## 0.36.1
