@@ -6,6 +6,20 @@ import (
 )
 
 func TestGetAddonsURL(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_REGISTRY_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_REGISTRY_URL", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_REGISTRY_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_REGISTRY_URL")
+
+	oldMode := UpdateMode
+	defer func() { UpdateMode = oldMode }()
+	UpdateMode = "cloudflare"
+
 	// Test default
 	if url := GetAddonsURL(); url != "https://apps.bherville.com/mundus-addons" {
 		t.Errorf("Expected default addons URL to be https://apps.bherville.com/mundus-addons, got %s", url)
@@ -13,8 +27,6 @@ func TestGetAddonsURL(t *testing.T) {
 
 	// Test environment variable override
 	os.Setenv("MUNDUS_REGISTRY_URL", "https://custom.bherville.com/addons")
-	defer os.Unsetenv("MUNDUS_REGISTRY_URL")
-
 	if url := GetAddonsURL(); url != "https://custom.bherville.com/addons" {
 		t.Errorf("Expected custom addons URL, got %s", url)
 	}
@@ -22,16 +34,23 @@ func TestGetAddonsURL(t *testing.T) {
 	os.Unsetenv("MUNDUS_REGISTRY_URL")
 
 	// Test b2-direct mode
-	oldMode := UpdateMode
-	defer func() { UpdateMode = oldMode }()
 	UpdateMode = "b2-direct"
-
 	if url := GetAddonsURL(); url != B2AddonsURL {
 		t.Errorf("Expected B2AddonsURL in b2-direct mode, got %s", url)
 	}
 }
 
 func TestGetReleasesURL(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_RELEASES_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_RELEASES_URL", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_RELEASES_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_RELEASES_URL")
+
 	// Test default
 	if url := GetReleasesURL(); url != "https://apps.bherville.com/mundus" {
 		t.Errorf("Expected default releases URL to be https://apps.bherville.com/mundus, got %s", url)
@@ -39,8 +58,6 @@ func TestGetReleasesURL(t *testing.T) {
 
 	// Test environment variable override
 	os.Setenv("MUNDUS_RELEASES_URL", "https://custom.bherville.com/mundus")
-	defer os.Unsetenv("MUNDUS_RELEASES_URL")
-
 	if url := GetReleasesURL(); url != "https://custom.bherville.com/mundus" {
 		t.Errorf("Expected custom releases URL, got %s", url)
 	}
@@ -56,6 +73,16 @@ func TestGetLegacyURLs(t *testing.T) {
 }
 
 func TestIsCloudflareCDN(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_UPDATE_MODE")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_UPDATE_MODE", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_UPDATE_MODE")
+		}
+	}()
+	os.Unsetenv("MUNDUS_UPDATE_MODE")
+
 	oldMode := UpdateMode
 	defer func() { UpdateMode = oldMode }()
 
@@ -70,9 +97,12 @@ func TestIsCloudflareCDN(t *testing.T) {
 	}
 
 	os.Setenv("MUNDUS_UPDATE_MODE", "cloudflare")
-	defer os.Unsetenv("MUNDUS_UPDATE_MODE")
-
 	if !IsCloudflareCDN() {
 		t.Errorf("Expected true when MUNDUS_UPDATE_MODE=cloudflare")
+	}
+
+	os.Setenv("MUNDUS_UPDATE_MODE", "b2-direct")
+	if IsCloudflareCDN() {
+		t.Errorf("Expected false when MUNDUS_UPDATE_MODE=b2-direct")
 	}
 }
