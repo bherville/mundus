@@ -520,6 +520,24 @@ export namespace main {
 	        this.checksum = source["checksum"];
 	    }
 	}
+	export class ShareLinksResult {
+	    web: string;
+	    uri: string;
+	    count?: number;
+	    skipped_count?: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new ShareLinksResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.web = source["web"];
+	        this.uri = source["uri"];
+	        this.count = source["count"];
+	        this.skipped_count = source["skipped_count"];
+	    }
+	}
 	export class UpdateInfo {
 	    version: string;
 	    release_date: string;
@@ -706,6 +724,27 @@ export namespace profile {
 		    }
 		    return a;
 		}
+	}
+
+}
+
+export namespace share {
+	
+	export class SharePayload {
+	    kind: string;
+	    addon_id?: string;
+	    addon_ids?: string[];
+	
+	    static createFrom(source: any = {}) {
+	        return new SharePayload(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.addon_id = source["addon_id"];
+	        this.addon_ids = source["addon_ids"];
+	    }
 	}
 
 }

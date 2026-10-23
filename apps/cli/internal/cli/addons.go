@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/share"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -39,6 +41,150 @@ func init() {
 	rootCmd.AddCommand(updateCmd)
 	autolinkCmd.Flags().IntVarP(&autolinkConcurrency, "concurrency", "c", 3, "Number of concurrent addon queries")
 	rootCmd.AddCommand(autolinkCmd)
+
+	shareCmd.Flags().BoolVarP(&shareAll, "all", "a", false, "Share all installed addons")
+	shareCmd.Flags().BoolVarP(&shareRaw, "raw", "r", false, "Output raw mundus:// URI instead of web link")
+	rootCmd.AddCommand(shareCmd)
+
+	importLinkCmd.Flags().BoolVarP(&importLinkYes, "yes", "y", false, "Automatically confirm installation without prompting")
+	rootCmd.AddCommand(importLinkCmd)
+}
+
+var (
+	shareAll      bool
+	shareRaw      bool
+	importLinkYes bool
+)
+
+var shareCmd = &cobra.Command{
+	Use:   "share [id_or_url]",
+	Short: "Generate share link for an addon or all installed addons",
+	Run: func(cmd *cobra.Command, args []string) {
+		if shareAll {
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			installed, err := ctx.AddonManager.ListInstalled()
+			if err != nil {
+				PrintError(fmt.Errorf("failed to list installed addons: %w", err))
+				return
+			}
+			ids, skipped := share.FilterShareableAddons(installed)
+			if len(ids) == 0 {
+				PrintError(fmt.Errorf("no shareable managed addons found"))
+				return
+			}
+			if shareRaw {
+				link, err := share.BuildListURI(ids)
+				if err != nil {
+					PrintError(err)
+					return
+				}
+				fmt.Println(link)
+			} else {
+				link, err := share.BuildListWebLink("", ids)
+				if err != nil {
+					PrintError(err)
+					return
+				}
+				fmt.Println(link)
+			}
+			if skipped > 0 {
+				fmt.Fprintf(os.Stderr, "Note: %d unmanaged addon(s) were excluded from the share link.\n", skipped)
+			}
+			return
+		}
+
+		if len(args) == 0 {
+			PrintError(fmt.Errorf("please provide an addon ID or use --all to share your installed addon list"))
+			return
+		}
+
+		id := manager.ParseAddonID(args[0])
+		if id == "" {
+			PrintError(fmt.Errorf("invalid addon ID: %s", args[0]))
+			return
+		}
+
+		if shareRaw {
+			link, err := share.BuildAddonURI(id)
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			fmt.Println(link)
+		} else {
+			link, err := share.BuildAddonWebLink("", id)
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			fmt.Println(link)
+		}
+	},
+}
+
+var importLinkCmd = &cobra.Command{
+	Use:   "import-link <url_or_uri>",
+	Short: "Import addon(s) from a share link or mundus:// URI",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		payload, err := share.Parse(args[0])
+		if err != nil {
+			PrintError(fmt.Errorf("failed to parse share link: %w", err))
+			return
+		}
+
+		var idsToInstall []string
+		if payload.Kind == share.KindSingleAddon {
+			idsToInstall = []string{payload.AddonID}
+		} else {
+			idsToInstall = payload.AddonIDs
+		}
+
+		if len(idsToInstall) == 0 {
+			PrintError(fmt.Errorf("no addons found in the share link"))
+			return
+		}
+
+		fmt.Printf("Found %d addon(s) to install:\n", len(idsToInstall))
+		for _, id := range idsToInstall {
+			fmt.Printf("  - %s\n", id)
+		}
+
+		if !importLinkYes {
+			fmt.Printf("\nDo you want to proceed with installing %d addon(s)? [y/N]: ", len(idsToInstall))
+			var response string
+			fmt.Scanln(&response)
+			resp := strings.ToLower(strings.TrimSpace(response))
+			if resp != "y" && resp != "yes" {
+				fmt.Println("Import cancelled.")
+				return
+			}
+		}
+
+		successCount := 0
+		for _, id := range idsToInstall {
+			fmt.Printf("Installing %s...\n", id)
+			meta, err := ctx.AddonManager.Install(id)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "Failed to install %s: %v\n", id, err)
+			} else {
+				fmt.Printf("✓ Installed %s (%s)\n", meta.Name, meta.Version)
+				successCount++
+			}
+		}
+
+		fmt.Printf("\nFinished: %d of %d addons installed successfully.\n", successCount, len(idsToInstall))
+	},
 }
 
 var autolinkConcurrency int

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleName</key>
+    <string>Mundus</string>
+    <key>CFBundleExecutable</key>
+    <string>mundus</string>
+    <key>CFBundleIdentifier</key>
+    <string>gitlab.com.bherville.mundus.desktop</string>
+    <key>CFBundleVersion</key>
+    <string>1.0.0</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleIconFile</key>
+    <string>icons</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>10.15.0</string>
+    <key>NSHighResolutionCapable</key>
+    <string>true</string>
+    <key>NSHumanReadableCopyright</key>
+    <string>© 2026 Bherville</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>Mundus URL Handler</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>mundus</string>
+            </array>
+        </dict>
+    </array>
+</dict>
+</plist>
+

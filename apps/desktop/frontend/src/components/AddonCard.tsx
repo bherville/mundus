@@ -10,12 +10,13 @@ import {
   Heart,
 } from "lucide-react";
 import { domain } from "../../wailsjs/go/models";
+import { LogError } from "../../wailsjs/runtime/runtime";
 import { StatusBadge } from "./StatusBadge";
 import { UnmanagedResolver } from "./UnmanagedResolver";
 import { ActionMenu } from "./ActionMenu";
 import { ConfirmModal } from "./ConfirmModal";
 import { useAddonStore } from "../stores/addonStore";
-import { GetAddonDetails } from "../../wailsjs/go/main/App";
+import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
 import { toast } from "react-hot-toast";
 import {
   buildInstalledDependencyKeys,
@@ -256,6 +257,23 @@ export function AddonCard({
       toast.error(`Failed to toggle addon: ${err.message || err}`);
     } finally {
       setIsToggling(false);
+    }
+  };
+
+  const handleShare = async (raw = false) => {
+    if (!addon?.id) return;
+    try {
+      const links = await GetAddonShareLinks(addon.id);
+      const text = raw ? links.uri : links.web;
+      await navigator.clipboard.writeText(text);
+      toast.success(
+        raw
+          ? "mundus:// URI copied to clipboard!"
+          : "Share link copied to clipboard!",
+      );
+    } catch (err: any) {
+      LogError(`Failed to generate share link: ${err}`);
+      toast.error(`Failed to share: ${err.message || String(err)}`);
     }
   };
 
@@ -591,6 +609,8 @@ export function AddonCard({
                       onOpenFolder={() =>
                         useAddonStore.getState().openLocalFolder(folderName)
                       }
+                      onShare={addon.id ? () => handleShare(false) : undefined}
+                      onShareRaw={addon.id ? () => handleShare(true) : undefined}
                     />
                   </div>
                 )}
