@@ -7,6 +7,8 @@ import {
   ApplyAppUpdate,
   GetInitialURI,
   GetAddonDetails,
+  ParseShareLink,
+  PreviewSharedAddons,
 } from "../wailsjs/go/main/App";
 import { Layout } from "./components/Layout";
 import { InstalledView } from "./views/InstalledView";
@@ -55,61 +57,106 @@ export default function App() {
   const hasCheckedUpdates = useRef(false);
 
   const handleMundusURI = async (uri: string) => {
-    if (!uri || !uri.toLowerCase().startsWith("mundus://")) return;
+    if (!uri) return;
 
     // Decode URL-encoded characters (like %3A for colon) repeatedly if needed
-    let decodedUri = uri;
+    let decodedUri = uri.trim();
     try {
-      decodedUri = decodeURIComponent(uri);
+      decodedUri = decodeURIComponent(decodedUri);
       decodedUri = decodeURIComponent(decodedUri);
     } catch (e) {
       // Ignore if double decode throws
     }
 
-    // We expect: mundus://install/<addon_id>
-    const cleaned = decodedUri.replace(/^mundus:\/\//i, "");
-    if (!cleaned.toLowerCase().startsWith("install/")) {
-      LogError(`Unknown mundus URI format: ${decodedUri}`);
-      return;
-    }
-
-    const addonId = cleaned.substring(8).replace(/\/$/, "").trim();
-    if (!addonId) return;
-
     const store = useAddonStore.getState();
-    let installed = store.installed;
-    if (installed.length === 0) {
-      try {
-        await store.fetchInstalled();
-        installed = useAddonStore.getState().installed;
-      } catch (err) {
-        LogError(`Failed to fetch installed addons during URI handling: ${err}`);
-      }
-    }
 
-    // Check if already installed
-    const installedAddon = installed.find(
-      (a) =>
-        a.metadata?.id === addonId ||
-        a.metadata?.id === `mundus:${addonId}` ||
-        a.metadata?.id === addonId.replace(/^mundus:/, "")
-    );
-
-    if (installedAddon) {
-      toast.success("Addon is already installed. Opening details...");
-      store.setActiveAddonDetails(installedAddon);
-      window.location.hash = "#/installed";
-    } else {
-      toast("Installing addon from web link...", { icon: "📦" });
-      window.location.hash = "#/browse";
-      try {
-        const details = await GetAddonDetails(addonId);
-        store.setActiveAddonDetails(details);
-        await store.openDependencyModal(addonId, details);
-      } catch (err: any) {
-        LogError(`Failed to install addon from URI: ${err}`);
-        toast.error(`Failed to load addon: ${err.message || String(err)}`);
+    try {
+      const payload = await ParseShareLink(decodedUri);
+      if (
+        payload.kind === "list" &&
+        payload.addon_ids &&
+        payload.addon_ids.length > 0
+      ) {
+        toast("Opening shared addon list...", { icon: "📦" });
+        window.location.hash = "#/installed";
+        try {
+          const addons = await PreviewSharedAddons(payload.addon_ids);
+          if (addons && addons.length > 0) {
+            store.setImportWizardAddons(addons);
+          } else {
+            toast.error("No valid addons found in the shared link.");
+          }
+        } catch (err: any) {
+          LogError(`Failed to preview shared addons: ${err}`);
+          toast.error(
+            `Failed to load shared addons: ${err.message || String(err)}`,
+          );
+        }
+        return;
       }
+
+      if (payload.kind === "addon" && payload.addon_id) {
+        const addonId = payload.addon_id;
+        let installed = store.installed;
+        if (installed.length === 0) {
+          try {
+            await store.fetchInstalled();
+            installed = useAddonStore.getState().installed;
+          } catch (err) {
+            LogError(
+              `Failed to fetch installed addons during URI handling: ${err}`,
+            );
+          }
+        }
+
+        // Check if already installed
+        const installedAddon = installed.find(
+          (a) =>
+            a.metadata?.id === addonId ||
+            a.metadata?.id === `mundus:${addonId}` ||
+            a.metadata?.id === addonId.replace(/^mundus:/, ""),
+        );
+
+        if (installedAddon) {
+          toast.success("Addon is already installed. Opening details...");
+          store.setActiveAddonDetails(installedAddon);
+          window.location.hash = "#/installed";
+        } else {
+          toast("Installing addon from share link...", { icon: "📦" });
+          window.location.hash = "#/browse";
+          try {
+            const details = await GetAddonDetails(addonId);
+            store.setActiveAddonDetails(details);
+            await store.openDependencyModal(addonId, details);
+          } catch (err: any) {
+            LogError(`Failed to install addon from URI: ${err}`);
+            toast.error(`Failed to load addon: ${err.message || String(err)}`);
+          }
+        }
+        return;
+      }
+    } catch (parseErr) {
+      // Fallback for legacy format if ParseShareLink failed
+      const cleaned = decodedUri.replace(/^mundus:\/\//i, "");
+      if (cleaned.toLowerCase().startsWith("install/")) {
+        const addonId = cleaned.substring(8).replace(/\/$/, "").trim();
+        if (addonId) {
+          toast("Installing addon from web link...", { icon: "📦" });
+          window.location.hash = "#/browse";
+          try {
+            const details = await GetAddonDetails(addonId);
+            store.setActiveAddonDetails(details);
+            await store.openDependencyModal(addonId, details);
+          } catch (err: any) {
+            LogError(`Failed to install addon from URI: ${err}`);
+            toast.error(`Failed to load addon: ${err.message || String(err)}`);
+          }
+          return;
+        }
+      }
+      LogError(
+        `Unknown or invalid Mundus share URI: ${decodedUri} (${parseErr})`,
+      );
     }
   };
 

@@ -14,6 +14,9 @@ var (
 	// CloudflareReleasesURL is the base CDN URL for Mundus app releases
 	CloudflareReleasesURL = "https://apps.bherville.com/mundus"
 
+	// CloudflareShareURL is the base web URL for Mundus share links
+	CloudflareShareURL = "https://apps.bherville.com/mundus/s"
+
 	// LegacyAddonsURL is the legacy CDN URL for Mundus addons
 	LegacyAddonsURL = "https://mundus.bherville.com/addons"
 
@@ -41,6 +44,14 @@ func GetReleasesURL() string {
 		return envURL
 	}
 	return CloudflareReleasesURL
+}
+
+// GetShareBaseURL returns the configured share landing page base URL based on environment.
+func GetShareBaseURL() string {
+	if envURL := os.Getenv("MUNDUS_SHARE_URL"); envURL != "" {
+		return envURL
+	}
+	return CloudflareShareURL
 }
 
 // GetLegacyAddonsURL returns the legacy addon registry URL for fallback checks.

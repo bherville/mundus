@@ -8,6 +8,7 @@ import {
   Eye,
   Globe,
   FolderOpen,
+  Share2,
 } from "lucide-react";
 
 export interface ActionMenuProps {
@@ -18,6 +19,8 @@ export interface ActionMenuProps {
   onToggleIgnore?: () => void;
   onViewWebsite?: () => void;
   onOpenFolder?: () => void;
+  onShare?: () => void;
+  onShareRaw?: () => void;
 }
 
 export function ActionMenu({
@@ -28,6 +31,8 @@ export function ActionMenu({
   onToggleIgnore,
   onViewWebsite,
   onOpenFolder,
+  onShare,
+  onShareRaw,
 }: ActionMenuProps) {
   return (
     <Menu as="div" className="relative inline-block text-left">
@@ -60,6 +65,29 @@ export function ActionMenu({
               >
                 <Globe className="w-4 h-4" />
                 View Website
+              </button>
+            </MenuItem>
+          )}
+
+          {onShare && (
+            <MenuItem>
+              <button
+                onClick={onShare}
+                className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+              >
+                <Share2 className="w-4 h-4 text-eso-gold" />
+                Share Addon
+              </button>
+            </MenuItem>
+          )}
+
+          {onShareRaw && (
+            <MenuItem>
+              <button
+                onClick={onShareRaw}
+                className="group flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-eso-stone/80 hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white pl-9"
+              >
+                Copy mundus:// URI
               </button>
             </MenuItem>
           )}

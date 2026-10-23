@@ -50,6 +50,10 @@ export function GetAddonDetails(arg1) {
   return window['go']['main']['App']['GetAddonDetails'](arg1);
 }
 
+export function GetAddonShareLinks(arg1) {
+  return window['go']['main']['App']['GetAddonShareLinks'](arg1);
+}
+
 export function GetAuthorAddons(arg1, arg2) {
   return window['go']['main']['App']['GetAuthorAddons'](arg1, arg2);
 }
@@ -88,6 +92,10 @@ export function GetHookCollisions() {
 
 export function GetInitialURI() {
   return window['go']['main']['App']['GetInitialURI']();
+}
+
+export function GetInstalledShareLinks() {
+  return window['go']['main']['App']['GetInstalledShareLinks']();
 }
 
 export function GetProviders() {
@@ -138,8 +146,16 @@ export function OpenLocalFolder(arg1) {
   return window['go']['main']['App']['OpenLocalFolder'](arg1);
 }
 
+export function ParseShareLink(arg1) {
+  return window['go']['main']['App']['ParseShareLink'](arg1);
+}
+
 export function PreviewImportAddons() {
   return window['go']['main']['App']['PreviewImportAddons']();
+}
+
+export function PreviewSharedAddons(arg1) {
+  return window['go']['main']['App']['PreviewSharedAddons'](arg1);
 }
 
 export function QueueAnalyzeUnmanaged() {

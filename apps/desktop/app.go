@@ -24,6 +24,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
+	"gitlab.com/bherville/mundus/libs/core/share"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/profile"
@@ -71,6 +72,18 @@ func (a *App) onSecondInstanceLaunch(data options.SecondInstanceData) {
 			runtime.EventsEmit(a.ctx, "mundus-uri", arg)
 			break
 		}
+	}
+}
+
+// handleUrlOpen handles URLs dispatched by macOS LaunchServices or OS deep link handlers.
+func (a *App) handleUrlOpen(url string) {
+	logger.Infof("OS URL opened: %s", url)
+	if a.ctx != nil {
+		runtime.WindowUnminimise(a.ctx)
+		runtime.WindowShow(a.ctx)
+		runtime.EventsEmit(a.ctx, "mundus-uri", url)
+	} else if a.initialURI == "" {
+		a.initialURI = url
 	}
 }
 
@@ -627,6 +640,132 @@ func (a *App) ExportAddons(format string) (string, error) {
 	}
 
 	return savePath, nil
+}
+
+// ShareLinksResult holds the web URL and mundus:// URI for sharing addons.
+type ShareLinksResult struct {
+	Web          string `json:"web"`
+	URI          string `json:"uri"`
+	Count        int    `json:"count,omitempty"`
+	SkippedCount int    `json:"skipped_count,omitempty"`
+}
+
+// GetAddonShareLinks generates both the HTTPS web share URL and the mundus:// custom URI for a single addon.
+func (a *App) GetAddonShareLinks(addonID string) (*ShareLinksResult, error) {
+	webLink, err := share.BuildAddonWebLink("", addonID)
+	if err != nil {
+		return nil, err
+	}
+	uri, err := share.BuildAddonURI(addonID)
+	if err != nil {
+		return nil, err
+	}
+	return &ShareLinksResult{
+		Web: webLink,
+		URI: uri,
+	}, nil
+}
+
+// GetInstalledShareLinks generates both the HTTPS web share URL and the mundus:// custom URI for all installed managed addons.
+func (a *App) GetInstalledShareLinks() (*ShareLinksResult, error) {
+	installed, err := a.ListInstalledAddons()
+	if err != nil {
+		return nil, fmt.Errorf("failed to list installed addons: %w", err)
+	}
+
+	ids, skipped := share.FilterShareableAddons(installed)
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("no shareable managed addons found")
+	}
+
+	webLink, err := share.BuildListWebLink("", ids)
+	if err != nil {
+		return nil, err
+	}
+	uri, err := share.BuildListURI(ids)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ShareLinksResult{
+		Web:          webLink,
+		URI:          uri,
+		Count:        len(ids),
+		SkippedCount: skipped,
+	}, nil
+}
+
+// ParseShareLink parses a share link (web URL or mundus:// URI) and returns the payload.
+func (a *App) ParseShareLink(rawLink string) (*share.SharePayload, error) {
+	return share.Parse(rawLink)
+}
+
+// PreviewSharedAddons resolves metadata for a list of shared addon IDs without installing them,
+// returning domain.Addon objects suitable for display in the import wizard.
+func (a *App) PreviewSharedAddons(ids []string) ([]domain.Addon, error) {
+	if len(ids) == 0 {
+		return nil, fmt.Errorf("no addon IDs provided")
+	}
+
+	installed, _ := a.ListInstalledAddons()
+	installedMap := make(map[string]domain.Addon)
+	for _, inst := range installed {
+		if inst.Metadata.ID != "" {
+			installedMap[inst.Metadata.ID] = inst
+			norm := manager.ParseAddonID(inst.Metadata.ID)
+			if norm != "" {
+				installedMap[norm] = inst
+			}
+		}
+	}
+
+	// Filter and sanitize IDs
+	var validIDs []string
+	seen := make(map[string]bool)
+	for _, raw := range ids {
+		norm := manager.ParseAddonID(raw)
+		if norm != "" && !seen[norm] {
+			seen[norm] = true
+			validIDs = append(validIDs, norm)
+		}
+	}
+
+	results := make([]domain.Addon, len(validIDs))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 5) // max 5 concurrent requests
+
+	for idx, id := range validIDs {
+		if existing, ok := installedMap[id]; ok {
+			results[idx] = existing
+			continue
+		}
+
+		wg.Add(1)
+		go func(i int, addonID string) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+
+			meta, err := a.addonm.GetAddonDetails(addonID)
+			if err == nil && meta != nil {
+				results[i] = domain.Addon{
+					Metadata: *meta,
+					Status:   domain.StatusAvailable,
+				}
+			} else {
+				results[i] = domain.Addon{
+					Metadata: domain.AddonMetadata{
+						ID:   addonID,
+						Name: addonID,
+					},
+					Status: domain.StatusAvailable,
+				}
+			}
+		}(idx, id)
+	}
+
+	wg.Wait()
+	return results, nil
 }
 
 // ExportWizardTasks exports a list of UnmanagedMatchTask objects to a user-selected file.

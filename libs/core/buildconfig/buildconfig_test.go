@@ -63,6 +63,29 @@ func TestGetReleasesURL(t *testing.T) {
 	}
 }
 
+func TestGetShareBaseURL(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_SHARE_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_SHARE_URL", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_SHARE_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_SHARE_URL")
+
+	// Test default
+	if url := GetShareBaseURL(); url != "https://apps.bherville.com/mundus/s" {
+		t.Errorf("Expected default share URL to be https://apps.bherville.com/mundus/s, got %s", url)
+	}
+
+	// Test environment variable override
+	os.Setenv("MUNDUS_SHARE_URL", "https://custom.bherville.com/share")
+	if url := GetShareBaseURL(); url != "https://custom.bherville.com/share" {
+		t.Errorf("Expected custom share URL, got %s", url)
+	}
+}
+
 func TestGetLegacyURLs(t *testing.T) {
 	if url := GetLegacyAddonsURL(); url != "https://mundus.bherville.com/addons" {
 		t.Errorf("Expected legacy addons URL, got %s", url)

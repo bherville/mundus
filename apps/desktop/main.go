@@ -16,6 +16,7 @@ import (
 	wailslogger "github.com/wailsapp/wails/v2/pkg/logger"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/mac"
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 
 	"gitlab.com/bherville/mundus/libs/core/logger"
@@ -120,6 +121,11 @@ func main() {
 				},
 				Windows: &windows.Options{
 					WebviewUserDataPath: filepath.Dir(logPath),
+				},
+				Mac: &mac.Options{
+					OnUrlOpen: func(url string) {
+						app.handleUrlOpen(url)
+					},
 				},
 				SingleInstanceLock: &options.SingleInstanceLock{
 					UniqueId: "gitlab.com.bherville.mundus.desktop",

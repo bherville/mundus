@@ -155,6 +155,9 @@ interface AddonState {
   };
   openAuthorModal: (name: string, provider: string) => void;
   closeAuthorModal: () => void;
+
+  importWizardAddons: domain.Addon[] | null;
+  setImportWizardAddons: (addons: domain.Addon[] | null) => void;
 }
 
 export const useAddonStore = create<AddonState>((set, get) => ({
@@ -170,6 +173,9 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     name: "",
     provider: "",
   },
+  importWizardAddons: null,
+  setImportWizardAddons: (addons: domain.Addon[] | null) =>
+    set({ importWizardAddons: addons }),
   selectedProvider: "",
   dependencyGraph: undefined,
   isLoading: false,

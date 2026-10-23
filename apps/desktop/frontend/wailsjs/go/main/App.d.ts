@@ -7,6 +7,7 @@ import {backup} from '../models';
 import {store} from '../models';
 import {esoui} from '../models';
 import {profile} from '../models';
+import {share} from '../models';
 
 export function AnalyzeLoadImpact():Promise<Record<string, domain.LoadMetrics>>;
 
@@ -32,6 +33,8 @@ export function GetActiveContext():Promise<string>;
 
 export function GetAddonDetails(arg1:string):Promise<domain.AddonMetadata>;
 
+export function GetAddonShareLinks(arg1:string):Promise<main.ShareLinksResult>;
+
 export function GetAuthorAddons(arg1:string,arg2:string):Promise<Array<domain.AddonMetadata>>;
 
 export function GetAvailableDrives():Promise<Array<string>>;
@@ -51,6 +54,8 @@ export function GetFollowedAuthors():Promise<Array<domain.FollowedAuthor>>;
 export function GetHookCollisions():Promise<Array<domain.HookCollision>>;
 
 export function GetInitialURI():Promise<string>;
+
+export function GetInstalledShareLinks():Promise<main.ShareLinksResult>;
 
 export function GetProviders():Promise<Array<domain.ProviderInfo>>;
 
@@ -76,7 +81,11 @@ export function OpenBackupFolder():Promise<void>;
 
 export function OpenLocalFolder(arg1:string):Promise<void>;
 
+export function ParseShareLink(arg1:string):Promise<share.SharePayload>;
+
 export function PreviewImportAddons():Promise<Array<domain.Addon>>;
+
+export function PreviewSharedAddons(arg1:Array<string>):Promise<Array<domain.Addon>>;
 
 export function QueueAnalyzeUnmanaged():Promise<void>;
 

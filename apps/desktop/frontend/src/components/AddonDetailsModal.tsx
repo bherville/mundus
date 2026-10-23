@@ -19,11 +19,13 @@ import {
   Network,
   Boxes,
   Heart,
+  Share2,
 } from "lucide-react";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { useAddonStore } from "../stores/addonStore";
 import { domain } from "../../wailsjs/go/models";
-import { GetAddonDetails } from "../../wailsjs/go/main/App";
+import { LogError } from "../../wailsjs/runtime/runtime";
+import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
 import { StatusBadge } from "./StatusBadge";
 import { DependencyResolver } from "./DependencyResolver";
 import { ProviderBadge } from "./UIComponents";
@@ -252,6 +254,23 @@ export function AddonDetailsModal() {
     }
   };
 
+  const handleShare = async (raw = false) => {
+    if (!addon?.id) return;
+    try {
+      const links = await GetAddonShareLinks(addon.id);
+      const text = raw ? links.uri : links.web;
+      await navigator.clipboard.writeText(text);
+      toast.success(
+        raw
+          ? "mundus:// URI copied to clipboard!"
+          : "Share link copied to clipboard!",
+      );
+    } catch (err: any) {
+      LogError(`Failed to generate share link: ${err}`);
+      toast.error(`Failed to share: ${err.message || String(err)}`);
+    }
+  };
+
   const handleToggle = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const newStatus = !isEnabled;
@@ -344,6 +363,44 @@ export function AddonDetailsModal() {
                 >
                   <ExternalLink className="w-5 h-5" />
                 </button>
+              )}
+              {addon.id && (
+                <Menu
+                  as="div"
+                  className="relative inline-block text-left shrink-0 mt-1"
+                >
+                  <MenuButton
+                    className="text-eso-stone hover:text-eso-gold transition-colors focus:outline-none"
+                    title="Share Addon"
+                  >
+                    <Share2 className="w-5 h-5" />
+                  </MenuButton>
+                  <MenuItems
+                    transition
+                    className="absolute left-0 mt-2 w-48 origin-top-left rounded-xl bg-eso-navy border border-eso-charcoal shadow-lg ring-1 ring-black ring-opacity-5 focus:outline-none z-50 transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0"
+                  >
+                    <div className="p-1">
+                      <MenuItem>
+                        <button
+                          onClick={() => handleShare(false)}
+                          className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+                        >
+                          <Share2 className="w-4 h-4 text-eso-gold" />
+                          Copy Share Link
+                        </button>
+                      </MenuItem>
+                      <MenuItem>
+                        <button
+                          onClick={() => handleShare(true)}
+                          className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+                        >
+                          <Copy className="w-4 h-4" />
+                          Copy mundus:// URI
+                        </button>
+                      </MenuItem>
+                    </div>
+                  </MenuItems>
+                </Menu>
               )}
               {status !== "available" && (
                 <button
