@@ -1,5 +1,7 @@
 # desktop-frontend
 
+## 0.37.0
+
 ## 0.36.3
 
 ### Patch Changes
