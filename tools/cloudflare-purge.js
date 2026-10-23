@@ -7,10 +7,10 @@ async function main() {
   if (
     !process.env.CLOUDFLARE_ZONE_ID ||
     !process.env.CLOUDFLARE_API_TOKEN ||
-    !process.env.MUNDUS_CDN_URL
+    (!process.env.MUNDUS_CDN_URL && !process.env.MUNDUS_RELEASES_URL)
   ) {
     throw new Error(
-      "Missing required environment variables: CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN, or MUNDUS_CDN_URL",
+      "Missing required environment variables: CLOUDFLARE_ZONE_ID, CLOUDFLARE_API_TOKEN, or MUNDUS_CDN_URL/MUNDUS_RELEASES_URL",
     );
   }
 
@@ -27,23 +27,47 @@ async function main() {
     return;
   }
 
-  let base = (process.env.MUNDUS_RELEASES_URL || process.env.MUNDUS_CDN_URL).replace(/\/$/, "");
-  if (!base.endsWith("/releases")) {
-    base += "/releases";
-  }
-  const urlsToPurge = files.map((f) => `${base}/${f}`);
+  const primaryBase = (
+    process.env.MUNDUS_RELEASES_URL ||
+    `${(process.env.MUNDUS_CDN_URL || "https://apps.bherville.com").replace(/\/$/, "")}/mundus`
+  ).replace(/\/$/, "");
 
-  console.log(`Prepared ${urlsToPurge.length} URL(s) for cache purge:`);
+  const legacyBase = (
+    process.env.MUNDUS_LEGACY_RELEASES_URL ||
+    "https://mundus.bherville.com/releases"
+  ).replace(/\/$/, "");
+
+  const baseUrls = [primaryBase];
+  if (legacyBase && legacyBase !== primaryBase) {
+    baseUrls.push(legacyBase);
+  }
+
+  const urlsToPurge = [];
+  for (const b of baseUrls) {
+    for (const file of files) {
+      urlsToPurge.push(`${b}/${file}`);
+    }
+  }
+
+  console.log(
+    `Prepared ${urlsToPurge.length} URL(s) for cache purge across ${baseUrls.length} base(s):`,
+  );
+  baseUrls.forEach((b) => console.log(`  Base: ${b}`));
   urlsToPurge.forEach((url, idx) => {
     console.log(`  [${idx + 1}/${urlsToPurge.length}] ${url}`);
   });
   console.log("");
 
   // Cloudflare prefix purge requires that URI schemes (http:// or https://) be omitted.
-  const prefixBase = base.replace(/^https?:\/\//, "");
-  console.log(`Purging path prefixes from Cloudflare cache (to clear Slice / Range chunks):`);
-  console.log(`  - ${prefixBase}/`);
-  console.log(`  - ${prefixBase}`);
+  const prefixes = [];
+  for (const b of baseUrls) {
+    const prefixBase = b.replace(/^https?:\/\//, "");
+    prefixes.push(`${prefixBase}/`, prefixBase);
+  }
+  console.log(
+    `Purging path prefixes from Cloudflare cache (to clear Slice / Range chunks):`,
+  );
+  prefixes.forEach((p) => console.log(`  - ${p}`));
   const prefixResponse = await fetch(
     `https://api.cloudflare.com/client/v4/zones/${process.env.CLOUDFLARE_ZONE_ID}/purge_cache`,
     {
@@ -52,13 +76,15 @@ async function main() {
         Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ prefixes: [`${prefixBase}/`, prefixBase] }),
+      body: JSON.stringify({ prefixes }),
     },
   );
 
   const prefixResult = await prefixResponse.json();
   if (prefixResult.success) {
-    console.log(`Successfully purged path prefixes. (API Request ID: ${prefixResult.result?.id || "N/A"})\n`);
+    console.log(
+      `Successfully purged path prefixes. (API Request ID: ${prefixResult.result?.id || "N/A"})\n`,
+    );
   } else {
     console.error("Cloudflare prefix cache purge failed:", prefixResult.errors);
     throw new Error(
@@ -92,12 +118,34 @@ async function main() {
 
     const result = await response.json();
     if (result.success) {
-      console.log(`Successfully purged batch ${batchNum} of ${totalBatches}. (API Request ID: ${result.result?.id || "N/A"})\n`);
+      console.log(
+        `Successfully purged batch ${batchNum} of ${totalBatches}. (API Request ID: ${result.result?.id || "N/A"})\n`,
+      );
     } else {
-      console.error(`Cloudflare cache purge failed for batch ${batchNum}:`, result.errors);
+      console.error(
+        `Cloudflare cache purge failed for batch ${batchNum}:`,
+        result.errors,
+      );
       throw new Error(
         `Cloudflare cache purge failed: ${JSON.stringify(result.errors)}`,
       );
+    }
+  }
+
+  // Direct Worker cache refresh via Cache-Control: no-cache
+  // The b2-private-proxy worker honors Cache-Control: no-cache by bypassing caches.default,
+  // fetching fresh objects from B2, and overwriting the cache entry with ctx.waitUntil(cache.put(...)).
+  console.log(
+    "Refreshing Cloudflare Worker Cache API entries via Cache-Control: no-cache...",
+  );
+  for (const url of urlsToPurge) {
+    try {
+      const refreshRes = await fetch(url, {
+        headers: { "Cache-Control": "no-cache" },
+      });
+      console.log(`  [${refreshRes.status}] Refreshed ${url}`);
+    } catch (err) {
+      console.warn(`  Failed to refresh ${url}: ${err.message}`);
     }
   }
 
@@ -105,27 +153,45 @@ async function main() {
   console.log("Waiting 3 seconds for cache purge to propagate...");
   await new Promise((resolve) => setTimeout(resolve, 3000));
 
-  const verifyUrl = `${base}/latest-version.json`;
-  console.log(`Verifying purge state of manifest: ${verifyUrl}`);
-  try {
-    const headResponse = await fetch(verifyUrl, {
-      method: "HEAD",
-    });
-    console.log("Verification Response Headers:");
-    console.log(`  CF-Cache-Status : ${headResponse.headers.get("cf-cache-status") || "N/A"}`);
-    console.log(`  Cache-Control   : ${headResponse.headers.get("cache-control") || "N/A"}`);
-    console.log(`  Last-Modified   : ${headResponse.headers.get("last-modified") || "N/A"}`);
-    console.log(`  Age             : ${headResponse.headers.get("age") || "N/A"}`);
-    console.log(`  ETag            : ${headResponse.headers.get("etag") || "N/A"}`);
+  for (const base of baseUrls) {
+    const verifyUrl = `${base}/latest-version.json`;
+    console.log(`Verifying purge state of manifest: ${verifyUrl}`);
+    try {
+      const headResponse = await fetch(verifyUrl, {
+        method: "HEAD",
+      });
+      console.log("Verification Response Headers:");
+      console.log(
+        `  CF-Cache-Status : ${headResponse.headers.get("cf-cache-status") || "N/A"}`,
+      );
+      console.log(
+        `  Cache-Control   : ${headResponse.headers.get("cache-control") || "N/A"}`,
+      );
+      console.log(
+        `  Last-Modified   : ${headResponse.headers.get("last-modified") || "N/A"}`,
+      );
+      console.log(
+        `  Age             : ${headResponse.headers.get("age") || "N/A"}`,
+      );
+      console.log(
+        `  ETag            : ${headResponse.headers.get("etag") || "N/A"}`,
+      );
 
-    const cacheStatus = headResponse.headers.get("cf-cache-status");
-    if (cacheStatus === "HIT") {
-      console.warn("WARNING: Manifest still shows cache HIT. This may be due to CDN propagation delay. The cache will self-heal shortly based on the configured Cache-Control headers.");
-    } else {
-      console.log("Cache purge verification successful (non-HIT status received).");
+      const cacheStatus = headResponse.headers.get("cf-cache-status");
+      if (cacheStatus === "HIT") {
+        console.warn(
+          `WARNING: Manifest at ${verifyUrl} still shows cache HIT. This may be due to CDN propagation delay. The cache will self-heal shortly based on the configured Cache-Control headers.`,
+        );
+      } else {
+        console.log(
+          `Cache purge verification for ${verifyUrl} successful (status: ${headResponse.status}, cf-cache-status: ${cacheStatus || "MISS/BYPASS"}).`,
+        );
+      }
+    } catch (err) {
+      console.warn(
+        `Cache purge verification for ${verifyUrl} skipped due to error: ${err.message}`,
+      );
     }
-  } catch (err) {
-    console.warn(`Cache purge verification skipped due to error: ${err.message}`);
   }
 }
 

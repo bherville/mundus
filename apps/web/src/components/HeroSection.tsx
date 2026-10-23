@@ -58,7 +58,7 @@ export const HeroSection: React.FC = () => {
         </a>
         <a
           id="hero-addons-btn"
-          href="https://mundus.bherville.com/addons"
+          href="https://apps.bherville.com/mundus-addons"
           target="_blank"
           rel="noopener noreferrer"
           style={{ textDecoration: "none" }}

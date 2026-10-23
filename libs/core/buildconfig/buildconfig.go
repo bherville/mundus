@@ -9,10 +9,16 @@ var (
 	UpdateMode = "cloudflare"
 
 	// CloudflareAddonsURL is the base CDN URL for Mundus addons
-	CloudflareAddonsURL = "https://mundus.bherville.com/addons"
+	CloudflareAddonsURL = "https://apps.bherville.com/mundus-addons"
 
 	// CloudflareReleasesURL is the base CDN URL for Mundus app releases
-	CloudflareReleasesURL = "https://mundus.bherville.com/releases"
+	CloudflareReleasesURL = "https://apps.bherville.com/mundus"
+
+	// LegacyAddonsURL is the legacy CDN URL for Mundus addons
+	LegacyAddonsURL = "https://mundus.bherville.com/addons"
+
+	// LegacyReleasesURL is the legacy CDN URL for Mundus app releases
+	LegacyReleasesURL = "https://mundus.bherville.com/releases"
 
 	// B2AddonsURL is the default direct B2 bucket URL for Mundus addons
 	B2AddonsURL = "https://f004.backblazeb2.com/file/mundus-addons"
@@ -35,6 +41,16 @@ func GetReleasesURL() string {
 		return envURL
 	}
 	return CloudflareReleasesURL
+}
+
+// GetLegacyAddonsURL returns the legacy addon registry URL for fallback checks.
+func GetLegacyAddonsURL() string {
+	return LegacyAddonsURL
+}
+
+// GetLegacyReleasesURL returns the legacy releases URL for fallback checks.
+func GetLegacyReleasesURL() string {
+	return LegacyReleasesURL
 }
 
 // IsCloudflareCDN returns true if updates should be pulled via Cloudflare CDN without B2 authentication.

@@ -1,0 +1,108 @@
+package buildconfig
+
+import (
+	"os"
+	"testing"
+)
+
+func TestGetAddonsURL(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_REGISTRY_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_REGISTRY_URL", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_REGISTRY_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_REGISTRY_URL")
+
+	oldMode := UpdateMode
+	defer func() { UpdateMode = oldMode }()
+	UpdateMode = "cloudflare"
+
+	// Test default
+	if url := GetAddonsURL(); url != "https://apps.bherville.com/mundus-addons" {
+		t.Errorf("Expected default addons URL to be https://apps.bherville.com/mundus-addons, got %s", url)
+	}
+
+	// Test environment variable override
+	os.Setenv("MUNDUS_REGISTRY_URL", "https://custom.bherville.com/addons")
+	if url := GetAddonsURL(); url != "https://custom.bherville.com/addons" {
+		t.Errorf("Expected custom addons URL, got %s", url)
+	}
+
+	os.Unsetenv("MUNDUS_REGISTRY_URL")
+
+	// Test b2-direct mode
+	UpdateMode = "b2-direct"
+	if url := GetAddonsURL(); url != B2AddonsURL {
+		t.Errorf("Expected B2AddonsURL in b2-direct mode, got %s", url)
+	}
+}
+
+func TestGetReleasesURL(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_RELEASES_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_RELEASES_URL", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_RELEASES_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_RELEASES_URL")
+
+	// Test default
+	if url := GetReleasesURL(); url != "https://apps.bherville.com/mundus" {
+		t.Errorf("Expected default releases URL to be https://apps.bherville.com/mundus, got %s", url)
+	}
+
+	// Test environment variable override
+	os.Setenv("MUNDUS_RELEASES_URL", "https://custom.bherville.com/mundus")
+	if url := GetReleasesURL(); url != "https://custom.bherville.com/mundus" {
+		t.Errorf("Expected custom releases URL, got %s", url)
+	}
+}
+
+func TestGetLegacyURLs(t *testing.T) {
+	if url := GetLegacyAddonsURL(); url != "https://mundus.bherville.com/addons" {
+		t.Errorf("Expected legacy addons URL, got %s", url)
+	}
+	if url := GetLegacyReleasesURL(); url != "https://mundus.bherville.com/releases" {
+		t.Errorf("Expected legacy releases URL, got %s", url)
+	}
+}
+
+func TestIsCloudflareCDN(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_UPDATE_MODE")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_UPDATE_MODE", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_UPDATE_MODE")
+		}
+	}()
+	os.Unsetenv("MUNDUS_UPDATE_MODE")
+
+	oldMode := UpdateMode
+	defer func() { UpdateMode = oldMode }()
+
+	UpdateMode = "cloudflare"
+	if !IsCloudflareCDN() {
+		t.Errorf("Expected true when UpdateMode=cloudflare")
+	}
+
+	UpdateMode = "b2-direct"
+	if IsCloudflareCDN() {
+		t.Errorf("Expected false when UpdateMode=b2-direct")
+	}
+
+	os.Setenv("MUNDUS_UPDATE_MODE", "cloudflare")
+	if !IsCloudflareCDN() {
+		t.Errorf("Expected true when MUNDUS_UPDATE_MODE=cloudflare")
+	}
+
+	os.Setenv("MUNDUS_UPDATE_MODE", "b2-direct")
+	if IsCloudflareCDN() {
+		t.Errorf("Expected false when MUNDUS_UPDATE_MODE=b2-direct")
+	}
+}

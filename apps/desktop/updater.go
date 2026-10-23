@@ -150,6 +150,22 @@ func (a *App) checkForAppUpdatesWithProgress(progress func(string)) (*UpdateInfo
 			err = errReq
 		}
 
+		if info == nil && buildconfig.GetLegacyReleasesURL() != "" && buildconfig.GetLegacyReleasesURL() != buildconfig.GetReleasesURL() {
+			legacyUpdateURL := fmt.Sprintf("%s/latest-version.json", strings.TrimSuffix(buildconfig.GetLegacyReleasesURL(), "/"))
+			if reqLegacy, errReqLegacy := http.NewRequest("GET", legacyUpdateURL, nil); errReqLegacy == nil {
+				if respLegacy, errRespLegacy := http.DefaultClient.Do(reqLegacy); errRespLegacy == nil {
+					if respLegacy.StatusCode == http.StatusOK {
+						var decodedInfo UpdateInfo
+						if errDec := json.NewDecoder(respLegacy.Body).Decode(&decodedInfo); errDec == nil {
+							info = &decodedInfo
+							reportProgress(progress, fmt.Sprintf("Retrieved latest version manifest from legacy host: %s", info.Version))
+						}
+					}
+					respLegacy.Body.Close()
+				}
+			}
+		}
+
 		if info == nil {
 			reportProgress(progress, "CDN check failed. Using GitLab Releases API fallback...")
 			time.Sleep(200 * time.Millisecond)
@@ -384,6 +400,20 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 		}
 
 		resp, err := http.DefaultClient.Do(req)
+		if (err != nil || resp.StatusCode != http.StatusOK) && buildconfig.IsCloudflareCDN() && buildconfig.GetLegacyReleasesURL() != "" && buildconfig.GetLegacyReleasesURL() != buildconfig.GetReleasesURL() {
+			if resp != nil {
+				resp.Body.Close()
+			}
+			legacyDownloadURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetLegacyReleasesURL(), "/"), platformInfo.Filename)
+			if legacyReq, legacyErr := http.NewRequest("GET", legacyDownloadURL, nil); legacyErr == nil {
+				if legacyResp, errResp := http.DefaultClient.Do(legacyReq); errResp == nil && legacyResp.StatusCode == http.StatusOK {
+					resp = legacyResp
+					err = nil
+				} else if legacyResp != nil {
+					resp = legacyResp
+				}
+			}
+		}
 		if err != nil {
 			return fmt.Errorf("failed to download update: %w", err)
 		}
