@@ -44,7 +44,7 @@ export const Navbar: React.FC = () => {
             Features
           </a>
           <a
-            href="https://mundus.bherville.com/addons"
+            href="https://apps.bherville.com/mundus-addons"
             target="_blank"
             rel="noopener noreferrer"
             className="text-sm text-secondary hover:text-gold transition font-medium flex items-center gap-1"

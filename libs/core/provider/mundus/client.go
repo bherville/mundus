@@ -181,7 +181,7 @@ func (c *Client) authorizeB2() error {
 func (c *Client) getURL(relativePath string) string {
 	rel := strings.TrimPrefix(relativePath, "/")
 	base := strings.TrimSuffix(c.baseURL, "/")
-	if strings.HasSuffix(base, "/addons") && strings.HasPrefix(rel, "addons/") {
+	if (strings.HasSuffix(base, "/addons") || strings.HasSuffix(base, "/mundus-addons")) && strings.HasPrefix(rel, "addons/") {
 		rel = strings.TrimPrefix(rel, "addons/")
 	}
 	return fmt.Sprintf("%s/%s", base, rel)
@@ -219,6 +219,23 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 	}
 
 	resp, err := c.http.Do(req)
+	if (err != nil || (resp != nil && resp.StatusCode >= 400)) && buildconfig.IsCloudflareCDN() && c.baseURL == buildconfig.CloudflareAddonsURL {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		legacyRel := strings.TrimPrefix(relativePath, "/")
+		if strings.HasPrefix(legacyRel, "addons/") {
+			legacyRel = strings.TrimPrefix(legacyRel, "addons/")
+		}
+		legacyURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.LegacyAddonsURL, "/"), legacyRel)
+		if legacyReq, legacyErr := http.NewRequest("GET", legacyURL, nil); legacyErr == nil {
+			if legacyResp, errDo := c.http.Do(legacyReq); errDo == nil && legacyResp.StatusCode == http.StatusOK {
+				return legacyResp, nil
+			} else if legacyResp != nil {
+				return legacyResp, nil
+			}
+		}
+	}
 	if err != nil {
 		return nil, err
 	}

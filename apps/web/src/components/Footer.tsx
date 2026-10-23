@@ -30,7 +30,7 @@ export const Footer: React.FC = () => {
             GitLab
           </a>
           <a
-            href="https://mundus.bherville.com/addons"
+            href="https://apps.bherville.com/mundus-addons"
             target="_blank"
             rel="noopener noreferrer"
             className="hover:text-gold transition font-medium"

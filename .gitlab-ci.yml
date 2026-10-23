@@ -24,6 +24,9 @@ variables:
   KUBERNETES_MEMORY_REQUEST: "1Gi"
   KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
   MUNDUS_UPDATE_MODE: "cloudflare"
+  MUNDUS_CDN_URL: "https://apps.bherville.com"
+  MUNDUS_RELEASES_URL: "https://apps.bherville.com/mundus"
+  MUNDUS_LEGACY_RELEASES_URL: "https://mundus.bherville.com/releases"
 
 cache:
   - key:
@@ -659,4 +662,3 @@ deploy-ui:
     - pnpm exec nx build web
     - echo "Deploying web UI to Cloudflare Pages..."
     - npx wrangler pages deploy dist/apps/web --project-name mundus --branch $CI_COMMIT_BRANCH
-
