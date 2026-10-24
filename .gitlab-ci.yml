@@ -39,17 +39,12 @@ variables:
 # ---------------------------------------------------------------------------
 # Cache definitions (opt-in per job — there is deliberately NO global cache:).
 # Jobs list only the caches they actually use, e.g.:
-#   cache: [*cache_pnpm, *cache_nx]
+#   cache: [*cache_go_mod, *cache_nx]
 # Use `cache: []` for jobs that need none.
 # ---------------------------------------------------------------------------
 .cache-definitions:
-  pnpm: &cache_pnpm
-    key:
-      files:
-        - pnpm-lock.yaml
-    paths:
-      - .pnpm-store/
-    policy: pull
+  # NOTE: no pnpm cache — the pnpm store is baked into the ci-builder image
+  # (see tools/Dockerfile), which avoids restoring/saving ~50k files per job.
   go_mod: &cache_go_mod
     key:
       files:
@@ -85,14 +80,14 @@ variables:
     - export NX_HEAD="HEAD"
     - if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then git fetch origin "$NX_BASE" --depth=1 || true; else git fetch --depth=2 || true; fi
 
-# Node jobs: base + pnpm install (pnpm store cache, read-only).
+# Node jobs: base + pnpm install (links from the pnpm store baked into the image).
 .setup_linux:
   extends: .base_linux
-  cache:
-    - *cache_pnpm
   before_script:
     - !reference [.base_linux, before_script]
-    - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
+    # The image ships a pnpm store seeded from the lockfile (/pnpm-store);
+    # packages missing from it (stale image) are fetched on demand.
+    - pnpm config set store-dir "${PNPM_STORE_DIR:-/pnpm-store}"
     - pnpm install --frozen-lockfile --prefer-offline
 
 .security_notify:
@@ -137,10 +132,13 @@ build-builder:
     GIT_DEPTH: "1"
     BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
-    # FIX: Restrict both Main branch pushes and MRs to only run when the Dockerfile actually changes
+    # Rebuild only when the Dockerfile or the lockfile (which seeds the baked pnpm store) changes
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - tools/Dockerfile
+        - tools/Dockerfile.dockerignore
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
   before_script:
     - |
       if [ -S /var/run/docker.sock ]; then
@@ -162,33 +160,31 @@ build-builder:
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
     - docker run --privileged --rm $BINFMT_IMAGE --install all
     - docker buildx create --use
-    - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
+    - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -f $CI_PROJECT_DIR/tools/Dockerfile -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR
 
 cache-warm:
-  # Single writer for the pnpm store and Go module caches. Runs only when the
-  # lockfiles change (or on a schedule); every other job pulls these caches.
+  # Single writer for the Go module cache (the pnpm store is baked into the
+  # image). Runs only when the Go sums change or on a schedule; every other job
+  # pulls this cache.
   stage: prepare
-  extends: .setup_linux
+  extends: .base_linux
   cache:
-    - <<: *cache_pnpm
-      policy: pull-push
     - <<: *cache_go_mod
       policy: pull-push
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
-        - pnpm-lock.yaml
         - go.work.sum
         - libs/core/go.sum
+        - apps/*/go.sum
   script:
-    - go mod download all || go work sync || true
+    - go mod download all || true
 
 .test_base:
   stage: test
   extends: .setup_linux
   cache:
-    - *cache_pnpm
     - *cache_nx
     - *cache_go_mod
     - *cache_go_build
@@ -230,7 +226,6 @@ build-frontend:
   stage: test
   extends: .setup_linux
   cache:
-    - *cache_pnpm
     - *cache_nx
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -322,7 +317,6 @@ dependency-scanning:
   stage: dep-scan
   extends: [.setup_linux, .security_notify]
   cache:
-    - *cache_pnpm
     - *cache_go_mod
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -436,7 +430,6 @@ build-linux:
   stage: build
   extends: .setup_linux
   cache:
-    - *cache_pnpm
     - *cache_nx
     - *cache_go_mod
     - *cache_go_build
@@ -486,7 +479,6 @@ build-windows:
   stage: build
   extends: .setup_linux
   cache:
-    - *cache_pnpm
     - *cache_nx
     - *cache_go_mod
     - *cache_go_build
@@ -746,7 +738,6 @@ deploy-ui:
   stage: release
   extends: .setup_linux
   cache:
-    - *cache_pnpm
     - *cache_nx
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
