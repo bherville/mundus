@@ -140,6 +140,12 @@ Section "Mundus Desktop UI" SecUI
   System::Call 'shell32.dll::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, i 0, i 0)'
   ExecWait '"$WINDIR\System32\ie4uinit.exe" -show'
 
+  ; Register mundus:// custom protocol scheme in Windows
+  WriteRegStr HKCR "mundus" "" "URL:Mundus Protocol"
+  WriteRegStr HKCR "mundus" "URL Protocol" ""
+  WriteRegStr HKCR "mundus\DefaultIcon" "" "$INSTDIR\mundus.exe,0"
+  WriteRegStr HKCR "mundus\shell\open\command" "" '"$INSTDIR\mundus.exe" "%1"'
+
 SectionEnd
 
 ;--------------------------------
@@ -216,6 +222,7 @@ Section "Uninstall"
   ; Remove registry keys
   DeleteRegKey HKCU "Software\Mundus"
   DeleteRegKey HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Mundus"
+  DeleteRegKey HKCR "mundus"
 
 SectionEnd
 
