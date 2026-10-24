@@ -1,6 +1,6 @@
 {
   "name": "desktop-backend",
-  "version": "0.39.1",
+  "version": "0.39.2",
   "private": true,
   "description": "Mundus Desktop Backend",
   "dependencies": {

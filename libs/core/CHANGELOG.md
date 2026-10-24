@@ -1,5 +1,11 @@
 # mundus-core
 
+## 0.39.2
+
+### Patch Changes
+
+- 0dc223b: feat(share): add fast-path local resolution for compact stateless short links (`/s/a_<id>`, `/s/l_<data>`)
+
 ## 0.39.1
 
 ### Patch Changes
