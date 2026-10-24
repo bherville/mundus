@@ -86,6 +86,59 @@ func TestGetShareBaseURL(t *testing.T) {
 	}
 }
 
+func TestGetShortBaseURL(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_SHORT_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_SHORT_URL", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_SHORT_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_SHORT_URL")
+
+	// Test default
+	if url := GetShortBaseURL(); url != "https://apps.bherville.com/s" {
+		t.Errorf("Expected default short URL to be https://apps.bherville.com/s, got %s", url)
+	}
+
+	// Test environment variable override
+	os.Setenv("MUNDUS_SHORT_URL", "https://custom.bherville.com/s")
+	if url := GetShortBaseURL(); url != "https://custom.bherville.com/s" {
+		t.Errorf("Expected custom short URL, got %s", url)
+	}
+}
+
+func TestGetShortenEndpoint(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_SHORTEN_ENDPOINT")
+	oldShare := os.Getenv("MUNDUS_SHARE_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_SHORTEN_ENDPOINT", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_SHORTEN_ENDPOINT")
+		}
+		if oldShare != "" {
+			os.Setenv("MUNDUS_SHARE_URL", oldShare)
+		} else {
+			os.Unsetenv("MUNDUS_SHARE_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_SHORTEN_ENDPOINT")
+	os.Unsetenv("MUNDUS_SHARE_URL")
+
+	// Test default
+	if url := GetShortenEndpoint(); url != "https://apps.bherville.com/mundus/s/api/shorten" {
+		t.Errorf("Expected default shorten endpoint to be https://apps.bherville.com/mundus/s/api/shorten, got %s", url)
+	}
+
+	// Test environment variable override
+	os.Setenv("MUNDUS_SHORTEN_ENDPOINT", "https://custom.bherville.com/api/shorten")
+	if url := GetShortenEndpoint(); url != "https://custom.bherville.com/api/shorten" {
+		t.Errorf("Expected custom shorten endpoint, got %s", url)
+	}
+}
+
 func TestGetLegacyURLs(t *testing.T) {
 	if url := GetLegacyAddonsURL(); url != "https://mundus.bherville.com/addons" {
 		t.Errorf("Expected legacy addons URL, got %s", url)

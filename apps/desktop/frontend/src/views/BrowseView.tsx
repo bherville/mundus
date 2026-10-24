@@ -44,6 +44,7 @@ export function BrowseView() {
     setSelectedProvider,
     fetchProviders,
     isFollowingAuthor,
+    openShareLink,
   } = useAddonStore();
 
   useEffect(() => {
@@ -101,6 +102,25 @@ export function BrowseView() {
     searchAddon?: domain.AddonMetadata,
   ) => {
     setLocalError(null);
+    const trimmed = (urlOrId || "").trim();
+
+    if (
+      !searchAddon &&
+      (trimmed.startsWith("mundus:") ||
+        trimmed.startsWith("http://") ||
+        trimmed.startsWith("https://"))
+    ) {
+      setIsResolvingDeps(true);
+      try {
+        await openShareLink(trimmed);
+        return;
+      } catch (err: any) {
+        // Fall back to direct modal resolution
+      } finally {
+        setIsResolvingDeps(false);
+      }
+    }
+
     if (searchAddon) {
       setResolvingAddonId(urlOrId);
     } else {

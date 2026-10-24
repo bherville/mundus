@@ -17,6 +17,9 @@ var (
 	// CloudflareShareURL is the base web URL for Mundus share links
 	CloudflareShareURL = "https://apps.bherville.com/mundus/s"
 
+	// CloudflareShortBaseURL is the base short URL domain for Mundus share links
+	CloudflareShortBaseURL = "https://apps.bherville.com/s"
+
 	// LegacyAddonsURL is the legacy CDN URL for Mundus addons
 	LegacyAddonsURL = "https://mundus.bherville.com/addons"
 
@@ -52,6 +55,22 @@ func GetShareBaseURL() string {
 		return envURL
 	}
 	return CloudflareShareURL
+}
+
+// GetShortBaseURL returns the configured short link base URL based on environment.
+func GetShortBaseURL() string {
+	if envURL := os.Getenv("MUNDUS_SHORT_URL"); envURL != "" {
+		return envURL
+	}
+	return CloudflareShortBaseURL
+}
+
+// GetShortenEndpoint returns the API endpoint for creating short links.
+func GetShortenEndpoint() string {
+	if envURL := os.Getenv("MUNDUS_SHORTEN_ENDPOINT"); envURL != "" {
+		return envURL
+	}
+	return GetShareBaseURL() + "/api/shorten"
 }
 
 // GetLegacyAddonsURL returns the legacy addon registry URL for fallback checks.

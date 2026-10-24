@@ -5,7 +5,6 @@ import { AddonCard } from "../components/AddonCard";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
 import { LinkingWizardModal } from "../components/LinkingWizardModal";
-import { ImportWizardModal } from "../components/ImportWizardModal";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import {
   PackageOpen,
@@ -57,8 +56,8 @@ export function InstalledView() {
     setSearchQuery,
     openMissingDependenciesModal,
     updateAllMetadata,
-    importWizardAddons,
     setImportWizardAddons,
+    openShareLink,
   } = useAddonStore();
   const tasks = useQueueStore((s) => s.tasks);
   const [showMenu, setShowMenu] = React.useState(false);
@@ -379,7 +378,11 @@ export function InstalledView() {
     try {
       const addons = await previewImportAddons();
       if (addons && addons.length > 0) {
-        setImportWizardAddons(addons);
+        setImportWizardAddons(addons, {
+          title: "Import Addons",
+          subtitle: "Review addons from your export file before importing",
+          confirmText: "Import",
+        });
       } else if (addons !== null) {
         // File parsed but contained no addons
         toast.error("No addons found in the selected file.");
@@ -387,20 +390,6 @@ export function InstalledView() {
       // null means user cancelled the file dialog — do nothing
     } catch (err) {
       LogError(`Import preview failed: ${err}`);
-      toast.error(`Import failed: ${err}`);
-    }
-  };
-
-  const handleImportConfirm = async (selectedIds: string[]) => {
-    setImportWizardAddons(null);
-    try {
-      await queueImportSelected(selectedIds);
-      toast.success(
-        `Successfully queued ${selectedIds.length} addon${selectedIds.length !== 1 ? "s" : ""} for import.`,
-      );
-      LogInfo(`Successfully queued ${selectedIds.length} addons for import.`);
-    } catch (err) {
-      LogError(`Import failed: ${err}`);
       toast.error(`Import failed: ${err}`);
     }
   };
@@ -481,7 +470,22 @@ export function InstalledView() {
                     className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3 disabled:opacity-50"
                   >
                     <Download className="w-4 h-4 text-eso-gold rotate-180" />
-                    Import Addons
+                    Import Addons (File)
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowMenu(false);
+                      const link = window.prompt(
+                        "Enter Mundus share link or URI (e.g. https://apps.bherville.com/s/... or mundus://import?...):",
+                      );
+                      if (link) {
+                        openShareLink(link);
+                      }
+                    }}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                  >
+                    <PackageOpen className="w-4 h-4 text-eso-gold" />
+                    Open Shared Link...
                   </button>
                   <button
                     onClick={() => {
@@ -792,12 +796,6 @@ export function InstalledView() {
           </div>
         )}
         <LinkingWizardModal />
-        <ImportWizardModal
-          isOpen={importWizardAddons !== null}
-          addons={importWizardAddons || []}
-          onConfirm={handleImportConfirm}
-          onCancel={() => setImportWizardAddons(null)}
-        />
       </div>
     </>
   );

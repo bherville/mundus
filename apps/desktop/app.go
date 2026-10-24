@@ -67,9 +67,12 @@ func (a *App) onSecondInstanceLaunch(data options.SecondInstanceData) {
 		runtime.WindowShow(a.ctx)
 	}
 	for _, arg := range data.Args {
-		if strings.HasPrefix(arg, "mundus://") {
-			logger.Info(fmt.Sprintf("Forwarding mundus URI to frontend: %s", arg))
-			runtime.EventsEmit(a.ctx, "mundus-uri", arg)
+		cleanArg := strings.Trim(strings.TrimSpace(arg), `"'`)
+		if strings.HasPrefix(cleanArg, "mundus://") ||
+			strings.HasPrefix(cleanArg, "http://") ||
+			strings.HasPrefix(cleanArg, "https://") {
+			logger.Info(fmt.Sprintf("Forwarding mundus URI to frontend: %s", cleanArg))
+			runtime.EventsEmit(a.ctx, "mundus-uri", cleanArg)
 			break
 		}
 	}

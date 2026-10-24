@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/buildconfig"
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -42,6 +44,86 @@ type SharePayload struct {
 	AddonIDs []string `json:"addon_ids,omitempty"`
 }
 
+// ShortenRequest represents the JSON request sent to the shortener API.
+type ShortenRequest struct {
+	Type string   `json:"type"`
+	ID   string   `json:"id,omitempty"`
+	IDs  []string `json:"ids,omitempty"`
+}
+
+// ShortenResponse represents the JSON response from the shortener API.
+type ShortenResponse struct {
+	ShortURL  string `json:"short_url"`
+	Slug      string `json:"slug"`
+	Type      string `json:"type"`
+	Count     int    `json:"count"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+// ShortenHTTPClient is the HTTP client used to interact with the URL shortener API.
+var ShortenHTTPClient = &http.Client{
+	Timeout: 2500 * time.Millisecond,
+}
+
+// ShortenPayload sends a payload to the shortener API.
+func ShortenPayload(reqBody ShortenRequest) (string, error) {
+	endpoint := buildconfig.GetShortenEndpoint()
+	if endpoint == "" {
+		return "", errors.New("shorten endpoint not configured")
+	}
+
+	payloadBytes, err := json.Marshal(reqBody)
+	if err != nil {
+		return "", err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payloadBytes))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Mundus-Client", "mundus-desktop")
+
+	resp, err := ShortenHTTPClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("shorten request failed with status: %d", resp.StatusCode)
+	}
+
+	var res ShortenResponse
+	reader := io.LimitReader(resp.Body, 64*1024)
+	if err := json.NewDecoder(reader).Decode(&res); err != nil {
+		return "", fmt.Errorf("failed to decode shortener response: %w", err)
+	}
+
+	if res.ShortURL == "" {
+		return "", errors.New("empty short URL in response")
+	}
+
+	return res.ShortURL, nil
+}
+
+// ShortenList sends an addon list to the shortener API.
+func ShortenList(ids []string) (string, error) {
+	return ShortenPayload(ShortenRequest{
+		Type: "list",
+		IDs:  ids,
+	})
+}
+
+// ShortenAddon sends a single addon ID to the shortener API.
+func ShortenAddon(id string) (string, error) {
+	return ShortenPayload(ShortenRequest{
+		Type: "addon",
+		ID:   id,
+	})
+}
+
 // BuildAddonURI builds a mundus://install/<id> custom URI for a single addon.
 func BuildAddonURI(addonID string) (string, error) {
 	id := manager.ParseAddonID(addonID)
@@ -51,8 +133,8 @@ func BuildAddonURI(addonID string) (string, error) {
 	return fmt.Sprintf("%s://install/%s", Scheme, id), nil
 }
 
-// BuildAddonWebLink builds an HTTPS web landing link (e.g. https://apps.bherville.com/mundus/s/a/<id>).
-func BuildAddonWebLink(baseURL, addonID string) (string, error) {
+// BuildAddonWebLinkDirect builds an unshortened HTTPS web landing link (e.g. https://apps.bherville.com/mundus/s/a/<id>).
+func BuildAddonWebLinkDirect(baseURL, addonID string) (string, error) {
 	if baseURL == "" {
 		baseURL = buildconfig.GetShareBaseURL()
 	}
@@ -63,6 +145,22 @@ func BuildAddonWebLink(baseURL, addonID string) (string, error) {
 		return "", errors.New("invalid or empty addon ID")
 	}
 	return fmt.Sprintf("%s/a/%s", baseURL, id), nil
+}
+
+// BuildAddonWebLink builds an HTTPS web landing link, attempting to obtain a short link with graceful fallback to the direct link.
+func BuildAddonWebLink(baseURL, addonID string) (string, error) {
+	id := manager.ParseAddonID(addonID)
+	if id == "" {
+		return "", errors.New("invalid or empty addon ID")
+	}
+
+	// Attempt short URL generation
+	if shortURL, err := ShortenAddon(id); err == nil && shortURL != "" {
+		return shortURL, nil
+	}
+
+	// Graceful fallback to direct link
+	return BuildAddonWebLinkDirect(baseURL, id)
 }
 
 // FilterShareableAddons returns a deduplicated list of valid addon IDs and the count of skipped unmanaged addons.
@@ -97,17 +195,12 @@ func BuildListURI(addonIDs []string) (string, error) {
 	return fmt.Sprintf("%s://import?%s", Scheme, queryString), nil
 }
 
-// BuildListWebLink builds an HTTPS web landing link (e.g. https://apps.bherville.com/mundus/s/l?v=1&ids=...).
-func BuildListWebLink(baseURL string, addonIDs []string) (string, error) {
+// BuildListWebLinkDirect builds an unshortened HTTPS web landing link with query parameters.
+func BuildListWebLinkDirect(baseURL string, validIDs []string) (string, error) {
 	if baseURL == "" {
 		baseURL = buildconfig.GetShareBaseURL()
 	}
 	baseURL = strings.TrimRight(baseURL, "/")
-
-	validIDs, err := sanitizeIDList(addonIDs)
-	if err != nil {
-		return "", err
-	}
 
 	queryString, err := encodeListQuery(validIDs)
 	if err != nil {
@@ -115,6 +208,22 @@ func BuildListWebLink(baseURL string, addonIDs []string) (string, error) {
 	}
 
 	return fmt.Sprintf("%s/l?%s", baseURL, queryString), nil
+}
+
+// BuildListWebLink builds an HTTPS web landing link, attempting to obtain a short link with graceful fallback to the direct link.
+func BuildListWebLink(baseURL string, addonIDs []string) (string, error) {
+	validIDs, err := sanitizeIDList(addonIDs)
+	if err != nil {
+		return "", err
+	}
+
+	// Attempt short URL generation
+	if shortURL, err := ShortenList(validIDs); err == nil && shortURL != "" {
+		return shortURL, nil
+	}
+
+	// Graceful fallback to direct link
+	return BuildListWebLinkDirect(baseURL, validIDs)
 }
 
 // Parse extracts and validates a SharePayload from a mundus:// URI or HTTPS web share URL.
@@ -151,6 +260,31 @@ func Parse(rawInput string) (*SharePayload, error) {
 				if id == "" {
 					return nil, errors.New("invalid addon ID in web link")
 				}
+				return &SharePayload{
+					Kind:    KindSingleAddon,
+					AddonID: id,
+				}, nil
+			}
+		}
+
+		// Look for /s/x/<slug>
+		for i, part := range parts {
+			if part == "x" && i+1 < len(parts) {
+				slug := parts[i+1]
+				return ResolveShortLink(slug)
+			}
+		}
+
+		// Look for /s/<slug> (length 2 parts: ["s", slug])
+		if len(parts) == 2 && parts[0] == "s" && parts[1] != "l" && parts[1] != "a" && parts[1] != "api" {
+			slug := parts[1]
+			return ResolveShortLink(slug)
+		}
+
+		// Look for direct /mundus/s/<id>
+		if len(parts) == 3 && parts[0] == "mundus" && parts[1] == "s" && parts[2] != "l" && parts[2] != "api" && parts[2] != "appicon.png" {
+			id := manager.ParseAddonID(parts[2])
+			if id != "" {
 				return &SharePayload{
 					Kind:    KindSingleAddon,
 					AddonID: id,
@@ -339,5 +473,71 @@ func decompressIDs(encoded string) ([]string, error) {
 	}
 
 	return ids, nil
+}
+
+// ResolveShortLink resolves a short slug by calling the resolve API.
+func ResolveShortLink(slug string) (*SharePayload, error) {
+	if slug == "" {
+		return nil, errors.New("empty slug")
+	}
+
+	resolveBase := strings.TrimRight(buildconfig.GetShareBaseURL(), "/")
+	resolveURL := fmt.Sprintf("%s/api/resolve/%s", resolveBase, url.PathEscape(slug))
+
+	req, err := http.NewRequest(http.MethodGet, resolveURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("X-Mundus-Client", "mundus-desktop")
+
+	resp, err := ShortenHTTPClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to resolve short link: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, fmt.Errorf("short link not found or expired: %s", slug)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("short link resolution failed with status: %d", resp.StatusCode)
+	}
+
+	var res struct {
+		Type  string   `json:"type"`
+		ID    string   `json:"id"`
+		IDs   []string `json:"ids"`
+		Error string   `json:"error"`
+	}
+
+	reader := io.LimitReader(resp.Body, 64*1024)
+	if err := json.NewDecoder(reader).Decode(&res); err != nil {
+		return nil, fmt.Errorf("failed to parse resolved short link payload: %w", err)
+	}
+
+	if res.Type == "addon" {
+		id := manager.ParseAddonID(res.ID)
+		if id == "" {
+			return nil, errors.New("resolved addon ID is invalid")
+		}
+		return &SharePayload{
+			Kind:    KindSingleAddon,
+			AddonID: id,
+		}, nil
+	}
+
+	if res.Type == "list" {
+		validIDs, err := sanitizeIDList(res.IDs)
+		if err != nil {
+			return nil, fmt.Errorf("resolved addon list is invalid: %w", err)
+		}
+		return &SharePayload{
+			Kind:     KindAddonList,
+			AddonIDs: validIDs,
+		}, nil
+	}
+
+	return nil, fmt.Errorf("unknown resolved share type: %s", res.Type)
 }
 

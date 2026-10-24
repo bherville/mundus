@@ -27,6 +27,7 @@ import { useProfileStore } from "./stores/profileStore";
 import { AddonDetailsModal } from "./components/AddonDetailsModal";
 import { AuthorDetailsModal } from "./components/AuthorDetailsModal";
 import { DependencyConfirmModal } from "./components/DependencyConfirmModal";
+import { ImportWizardModal } from "./components/ImportWizardModal";
 import { PerformanceView } from "./views/PerformanceView";
 import { UpdateBanner, UpdateInfo } from "./components/UpdateBanner";
 import { UpdateConsentModal } from "./components/UpdateConsentModal";
@@ -50,7 +51,18 @@ export default function App() {
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
-  const { updates, checkUpdates, initAddonListener, authorModal, closeAuthorModal } = useAddonStore();
+  const {
+    updates,
+    checkUpdates,
+    initAddonListener,
+    authorModal,
+    closeAuthorModal,
+    importWizardAddons,
+    importWizardOptions,
+    setImportWizardAddons,
+    queueImportSelected,
+    openShareLink,
+  } = useAddonStore();
   const { initQueueListener } = useQueueStore();
   const { initBackupListener } = useBackupStore();
   const { initProfileListener } = useProfileStore();
@@ -58,105 +70,23 @@ export default function App() {
 
   const handleMundusURI = async (uri: string) => {
     if (!uri) return;
-
-    // Decode URL-encoded characters (like %3A for colon) repeatedly if needed
-    let decodedUri = uri.trim();
     try {
-      decodedUri = decodeURIComponent(decodedUri);
-      decodedUri = decodeURIComponent(decodedUri);
-    } catch (e) {
-      // Ignore if double decode throws
+      await openShareLink(uri);
+    } catch (err: any) {
+      LogError(`Failed to handle Mundus URI: ${err}`);
     }
+  };
 
-    const store = useAddonStore.getState();
-
+  const handleImportConfirm = async (selectedIds: string[]) => {
+    setImportWizardAddons(null);
     try {
-      const payload = await ParseShareLink(decodedUri);
-      if (
-        payload.kind === "list" &&
-        payload.addon_ids &&
-        payload.addon_ids.length > 0
-      ) {
-        toast("Opening shared addon list...", { icon: "📦" });
-        window.location.hash = "#/installed";
-        try {
-          const addons = await PreviewSharedAddons(payload.addon_ids);
-          if (addons && addons.length > 0) {
-            store.setImportWizardAddons(addons);
-          } else {
-            toast.error("No valid addons found in the shared link.");
-          }
-        } catch (err: any) {
-          LogError(`Failed to preview shared addons: ${err}`);
-          toast.error(
-            `Failed to load shared addons: ${err.message || String(err)}`,
-          );
-        }
-        return;
-      }
-
-      if (payload.kind === "addon" && payload.addon_id) {
-        const addonId = payload.addon_id;
-        let installed = store.installed;
-        if (installed.length === 0) {
-          try {
-            await store.fetchInstalled();
-            installed = useAddonStore.getState().installed;
-          } catch (err) {
-            LogError(
-              `Failed to fetch installed addons during URI handling: ${err}`,
-            );
-          }
-        }
-
-        // Check if already installed
-        const installedAddon = installed.find(
-          (a) =>
-            a.metadata?.id === addonId ||
-            a.metadata?.id === `mundus:${addonId}` ||
-            a.metadata?.id === addonId.replace(/^mundus:/, ""),
-        );
-
-        if (installedAddon) {
-          toast.success("Addon is already installed. Opening details...");
-          store.setActiveAddonDetails(installedAddon);
-          window.location.hash = "#/installed";
-        } else {
-          toast("Installing addon from share link...", { icon: "📦" });
-          window.location.hash = "#/browse";
-          try {
-            const details = await GetAddonDetails(addonId);
-            store.setActiveAddonDetails(details);
-            await store.openDependencyModal(addonId, details);
-          } catch (err: any) {
-            LogError(`Failed to install addon from URI: ${err}`);
-            toast.error(`Failed to load addon: ${err.message || String(err)}`);
-          }
-        }
-        return;
-      }
-    } catch (parseErr) {
-      // Fallback for legacy format if ParseShareLink failed
-      const cleaned = decodedUri.replace(/^mundus:\/\//i, "");
-      if (cleaned.toLowerCase().startsWith("install/")) {
-        const addonId = cleaned.substring(8).replace(/\/$/, "").trim();
-        if (addonId) {
-          toast("Installing addon from web link...", { icon: "📦" });
-          window.location.hash = "#/browse";
-          try {
-            const details = await GetAddonDetails(addonId);
-            store.setActiveAddonDetails(details);
-            await store.openDependencyModal(addonId, details);
-          } catch (err: any) {
-            LogError(`Failed to install addon from URI: ${err}`);
-            toast.error(`Failed to load addon: ${err.message || String(err)}`);
-          }
-          return;
-        }
-      }
-      LogError(
-        `Unknown or invalid Mundus share URI: ${decodedUri} (${parseErr})`,
+      await queueImportSelected(selectedIds);
+      toast.success(
+        `Successfully queued ${selectedIds.length} addon${selectedIds.length !== 1 ? "s" : ""} for install.`,
       );
+    } catch (err) {
+      LogError(`Import failed: ${err}`);
+      toast.error(`Import failed: ${err}`);
     }
   };
 
@@ -353,6 +283,15 @@ export default function App() {
         providerName={authorModal.provider}
       />
       <DependencyConfirmModal />
+      <ImportWizardModal
+        isOpen={importWizardAddons !== null}
+        addons={importWizardAddons || []}
+        title={importWizardOptions?.title}
+        subtitle={importWizardOptions?.subtitle}
+        confirmText={importWizardOptions?.confirmText}
+        onConfirm={handleImportConfirm}
+        onCancel={() => setImportWizardAddons(null)}
+      />
       <Toaster
         position="bottom-right"
         toastOptions={{

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { domain, manager, esoui } from "../../wailsjs/go/models";
-import { EventsOn, EventsOff } from "../../wailsjs/runtime/runtime";
+import { EventsOn, EventsOff, LogError } from "../../wailsjs/runtime/runtime";
+import { toast } from "react-hot-toast";
 import { useSettingsStore } from "./settingsStore";
 import {
   ListInstalledAddons,
@@ -35,6 +36,8 @@ import {
   GetFollowedAuthors,
   GetAuthorAddons,
   LinkAuthors,
+  ParseShareLink,
+  PreviewSharedAddons,
 } from "../../wailsjs/go/main/App";
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import {
@@ -157,7 +160,12 @@ interface AddonState {
   closeAuthorModal: () => void;
 
   importWizardAddons: domain.Addon[] | null;
-  setImportWizardAddons: (addons: domain.Addon[] | null) => void;
+  importWizardOptions: { title?: string; subtitle?: string; confirmText?: string } | null;
+  setImportWizardAddons: (
+    addons: domain.Addon[] | null,
+    options?: { title?: string; subtitle?: string; confirmText?: string } | null,
+  ) => void;
+  openShareLink: (rawLink: string) => Promise<void>;
 }
 
 export const useAddonStore = create<AddonState>((set, get) => ({
@@ -174,8 +182,83 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     provider: "",
   },
   importWizardAddons: null,
-  setImportWizardAddons: (addons: domain.Addon[] | null) =>
-    set({ importWizardAddons: addons }),
+  importWizardOptions: null,
+  setImportWizardAddons: (
+    addons: domain.Addon[] | null,
+    options: { title?: string; subtitle?: string; confirmText?: string } | null = null,
+  ) => set({ importWizardAddons: addons, importWizardOptions: options }),
+  openShareLink: async (rawLink: string) => {
+    const trimmed = (rawLink || "").trim().replace(/^["']|["']$/g, "");
+    if (!trimmed) return;
+
+    let decoded = trimmed;
+    try {
+      decoded = decodeURIComponent(trimmed);
+    } catch (e) {
+      // Ignore decode error
+    }
+
+    try {
+      const payload = await ParseShareLink(trimmed).catch(async () => {
+        return await ParseShareLink(decoded);
+      });
+
+      if (
+        payload.kind === "list" &&
+        payload.addon_ids &&
+        payload.addon_ids.length > 0
+      ) {
+        toast("Opening shared addon list...", { icon: "📦" });
+        const addons = await PreviewSharedAddons(payload.addon_ids);
+        if (addons && addons.length > 0) {
+          get().setImportWizardAddons(addons, {
+            title: "Shared Addon List",
+            subtitle: "Review and select addons from the shared list to install",
+            confirmText: "Install Selected",
+          });
+        } else {
+          toast.error("No valid addons found in the shared link.");
+        }
+        return;
+      }
+
+      if (payload.kind === "addon" && payload.addon_id) {
+        const addonId = payload.addon_id;
+        let installed = get().installed;
+        if (installed.length === 0) {
+          try {
+            await get().fetchInstalled();
+            installed = get().installed;
+          } catch (err) {
+            LogError(`Failed to fetch installed addons: ${err}`);
+          }
+        }
+
+        const installedAddon = installed.find(
+          (a) =>
+            a.metadata?.id === addonId ||
+            a.metadata?.id === `mundus:${addonId}` ||
+            a.metadata?.id === addonId.replace(/^mundus:/, ""),
+        );
+
+        if (installedAddon) {
+          toast.success("Addon is already installed. Opening details...");
+          get().setActiveAddonDetails(installedAddon);
+          window.location.hash = "#/installed";
+        } else {
+          toast("Installing addon from share link...", { icon: "📦" });
+          window.location.hash = "#/browse";
+          const details = await GetAddonDetails(addonId);
+          get().setActiveAddonDetails(details);
+          await get().openDependencyModal(addonId, details);
+        }
+        return;
+      }
+    } catch (err: any) {
+      LogError(`Failed to open share link: ${err}`);
+      toast.error(`Failed to open share link: ${err?.message || String(err)}`);
+    }
+  },
   selectedProvider: "",
   dependencyGraph: undefined,
   isLoading: false,
