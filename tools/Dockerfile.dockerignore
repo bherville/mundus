@@ -1,0 +1,7 @@
+# Build context is the repo root; only the files needed to seed the pnpm store.
+*
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!package.json
+!.npmrc
+!.pnpmrc

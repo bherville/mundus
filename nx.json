@@ -12,8 +12,15 @@
       "!{projectRoot}/**/*.test.*",
       "!{projectRoot}/README.md"
     ],
+    "versionless": [
+      "default",
+      "!{projectRoot}/package.json",
+      "!{projectRoot}/CHANGELOG.md",
+      "!{projectRoot}/versioninfo.json",
+      "!{projectRoot}/wails.json"
+    ],
     "sharedGlobals": [
-      "{workspaceRoot}/package.json",
+      "{workspaceRoot}/pnpm-lock.yaml",
       "{workspaceRoot}/pnpm-workspace.yaml",
       "{workspaceRoot}/nx.json",
       "{workspaceRoot}/tsconfig.base.json"
@@ -32,11 +39,11 @@
     },
     "test": {
       "cache": true,
-      "inputs": ["default", "^default"]
+      "inputs": ["versionless", "^versionless"]
     },
     "lint": {
       "cache": true,
-      "inputs": ["default", "^default"]
+      "inputs": ["versionless", "^versionless"]
     },
     "dev": {
       "cache": false

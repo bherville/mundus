@@ -114,3 +114,16 @@ COPY --from=security-builder /usr/local/bin/gosec /usr/local/bin/gosec
 COPY --from=security-builder /usr/local/bin/osv-scanner /usr/local/bin/osv-scanner
 COPY --from=security-builder /go/bin/govulncheck $GOPATH/bin/govulncheck
 COPY --from=security-builder /go/bin/go-licenses $GOPATH/bin/go-licenses
+
+# ---------------------------------------------------------------------------
+# Seed the pnpm content-addressable store with every package in the lockfile so
+# `pnpm install --frozen-lockfile --prefer-offline` in CI only has to link
+# files instead of restoring a ~50k-file cache from object storage.
+# Kept as the LAST layer so lockfile bumps only rebuild this layer.
+# Build context is the repo root (see tools/Dockerfile.dockerignore).
+# ---------------------------------------------------------------------------
+ENV PNPM_STORE_DIR=/pnpm-store
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc .pnpmrc /tmp/pnpm-seed/
+RUN cd /tmp/pnpm-seed \
+    && pnpm fetch --store-dir "$PNPM_STORE_DIR" \
+    && rm -rf /tmp/pnpm-seed
