@@ -20,7 +20,6 @@ export interface ActionMenuProps {
   onViewWebsite?: () => void;
   onOpenFolder?: () => void;
   onShare?: () => void;
-  onShareRaw?: () => void;
 }
 
 export function ActionMenu({
@@ -32,7 +31,6 @@ export function ActionMenu({
   onViewWebsite,
   onOpenFolder,
   onShare,
-  onShareRaw,
 }: ActionMenuProps) {
   return (
     <Menu as="div" className="relative inline-block text-left">
@@ -77,17 +75,6 @@ export function ActionMenu({
               >
                 <Share2 className="w-4 h-4 text-eso-gold" />
                 Share Addon
-              </button>
-            </MenuItem>
-          )}
-
-          {onShareRaw && (
-            <MenuItem>
-              <button
-                onClick={onShareRaw}
-                className="group flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-eso-stone/80 hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white pl-9"
-              >
-                Copy mundus:// URI
               </button>
             </MenuItem>
           )}
