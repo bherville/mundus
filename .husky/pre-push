@@ -2,7 +2,7 @@ echo "Running pre-push checks..."
 
 # Check if a changeset is present
 echo "Checking for changesets..."
-pnpm exec changeset status --since=origin/main || {
+NODE_OPTIONS="--experimental-require-module" pnpm exec changeset status --since=origin/main || {
   echo "Error: Missing changeset! Please run 'pnpm changeset' to document your changes."
   exit 1
 }
