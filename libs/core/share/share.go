@@ -97,7 +97,7 @@ func BuildListURI(addonIDs []string) (string, error) {
 	return fmt.Sprintf("%s://import?%s", Scheme, queryString), nil
 }
 
-// BuildListWebLink builds an HTTPS web landing link with query parameters stored in the URL fragment.
+// BuildListWebLink builds an HTTPS web landing link (e.g. https://apps.bherville.com/mundus/s/l?v=1&ids=...).
 func BuildListWebLink(baseURL string, addonIDs []string) (string, error) {
 	if baseURL == "" {
 		baseURL = buildconfig.GetShareBaseURL()
@@ -114,8 +114,7 @@ func BuildListWebLink(baseURL string, addonIDs []string) (string, error) {
 		return "", err
 	}
 
-	// Fragment ensures the addon list payload does not hit the web server logs
-	return fmt.Sprintf("%s/l#%s", baseURL, queryString), nil
+	return fmt.Sprintf("%s/l?%s", baseURL, queryString), nil
 }
 
 // Parse extracts and validates a SharePayload from a mundus:// URI or HTTPS web share URL.
@@ -161,9 +160,9 @@ func Parse(rawInput string) (*SharePayload, error) {
 
 		// Look for /s/l or /l (list share)
 		if len(parts) > 0 && parts[len(parts)-1] == "l" {
-			rawQuery := u.Fragment
+			rawQuery := u.RawQuery
 			if rawQuery == "" {
-				rawQuery = u.RawQuery
+				rawQuery = u.Fragment
 			}
 			return parseListQuery(rawQuery)
 		}

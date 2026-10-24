@@ -41,6 +41,17 @@ func init() {
 	}
 }
 
+func getWebviewUserDataPath() string {
+	if cacheDir, err := os.UserCacheDir(); err == nil {
+		p := filepath.Join(cacheDir, "Mundus", "WebView2")
+		_ = os.MkdirAll(p, 0755)
+		return p
+	}
+	p := filepath.Join(os.TempDir(), "Mundus", "WebView2")
+	_ = os.MkdirAll(p, 0755)
+	return p
+}
+
 func main() {
 	cobra.MousetrapHelpText = ""
 	
@@ -120,7 +131,10 @@ func main() {
 					Assets: frontend,
 				},
 				Windows: &windows.Options{
-					WebviewUserDataPath: filepath.Dir(logPath),
+					WebviewUserDataPath:                 getWebviewUserDataPath(),
+					WebviewDisableRendererCodeIntegrity: true,
+					ResizeDebounceMS:                    50,
+					WebviewGpuIsDisabled:                os.Getenv("MUNDUS_DISABLE_GPU") == "1",
 				},
 				Mac: &mac.Options{
 					OnUrlOpen: func(url string) {
