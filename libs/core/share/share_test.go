@@ -6,6 +6,9 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -250,6 +253,146 @@ func TestDecompressOversizedPayloadProtection(t *testing.T) {
 	_, err := Parse(uri)
 	if err == nil {
 		t.Fatalf("expected error for oversized payload, got nil")
+	}
+}
+
+func TestShortenServiceSuccess(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Mundus-Client") != "mundus-desktop" {
+			t.Errorf("expected X-Mundus-Client header")
+		}
+
+		var req ShortenRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
+		slug := "k9F2a"
+		if req.Type == "addon" {
+			slug = "a1B2c"
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(ShortenResponse{
+			ShortURL: "https://apps.bherville.com/s/" + slug,
+			Slug:     slug,
+			Type:     req.Type,
+			Count:    len(req.IDs),
+		})
+	}))
+	defer server.Close()
+
+	os.Setenv("MUNDUS_SHORTEN_ENDPOINT", server.URL)
+	defer os.Unsetenv("MUNDUS_SHORTEN_ENDPOINT")
+
+	// Test ShortenList
+	shortListURL, err := ShortenList([]string{"4756", "1234"})
+	if err != nil {
+		t.Fatalf("ShortenList() failed: %v", err)
+	}
+	if shortListURL != "https://apps.bherville.com/s/k9F2a" {
+		t.Errorf("unexpected shortListURL: %s", shortListURL)
+	}
+
+	// Test BuildListWebLink with shortener enabled
+	webLink, err := BuildListWebLink("", []string{"4756", "1234"})
+	if err != nil {
+		t.Fatalf("BuildListWebLink() failed: %v", err)
+	}
+	if webLink != "https://apps.bherville.com/s/k9F2a" {
+		t.Errorf("BuildListWebLink() did not return short URL: %s", webLink)
+	}
+
+	// Test ShortenAddon
+	shortAddonURL, err := ShortenAddon("4756")
+	if err != nil {
+		t.Fatalf("ShortenAddon() failed: %v", err)
+	}
+	if shortAddonURL != "https://apps.bherville.com/s/a1B2c" {
+		t.Errorf("unexpected shortAddonURL: %s", shortAddonURL)
+	}
+
+	// Test BuildAddonWebLink with shortener enabled
+	addonWebLink, err := BuildAddonWebLink("", "4756")
+	if err != nil {
+		t.Fatalf("BuildAddonWebLink() failed: %v", err)
+	}
+	if addonWebLink != "https://apps.bherville.com/s/a1B2c" {
+		t.Errorf("BuildAddonWebLink() did not return short URL: %s", addonWebLink)
+	}
+}
+
+func TestShortenServiceFallback(t *testing.T) {
+	// Point to non-existent endpoint to simulate network failure
+	os.Setenv("MUNDUS_SHORTEN_ENDPOINT", "http://127.0.0.1:59999/error")
+	defer os.Unsetenv("MUNDUS_SHORTEN_ENDPOINT")
+
+	// BuildListWebLink should gracefully fall back to direct query string
+	link, err := BuildListWebLink("", []string{"4756", "1234"})
+	if err != nil {
+		t.Fatalf("BuildListWebLink() failed on fallback: %v", err)
+	}
+	if !strings.Contains(link, "/l?") || !strings.Contains(link, "ids=4756%2C1234") {
+		t.Errorf("BuildListWebLink() did not fall back to direct link: %s", link)
+	}
+
+	// BuildAddonWebLink should gracefully fall back to direct /a/<id>
+	addonLink, err := BuildAddonWebLink("", "4756")
+	if err != nil {
+		t.Fatalf("BuildAddonWebLink() failed on fallback: %v", err)
+	}
+	if addonLink != "https://apps.bherville.com/mundus/s/a/4756" {
+		t.Errorf("BuildAddonWebLink() did not fall back to direct link: %s", addonLink)
+	}
+}
+
+func TestResolveShortLinkAndParse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/k9F2a") {
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"type": "list",
+				"ids":  []string{"4756", "1234", "mundus:profiler"},
+			})
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, "/a1B2c") {
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"type": "addon",
+				"id":   "esoui:4756",
+			})
+			return
+		}
+		http.Error(w, `{"error":"not found"}`, http.StatusNotFound)
+	}))
+	defer server.Close()
+
+	os.Setenv("MUNDUS_SHARE_URL", server.URL)
+	defer os.Unsetenv("MUNDUS_SHARE_URL")
+
+	// Test parsing /s/:slug
+	payload, err := Parse("https://apps.bherville.com/s/k9F2a")
+	if err != nil {
+		t.Fatalf("Parse(/s/k9F2a) failed: %v", err)
+	}
+	if payload.Kind != KindAddonList || len(payload.AddonIDs) != 3 {
+		t.Errorf("unexpected payload from /s/k9F2a: %+v", payload)
+	}
+
+	// Test parsing /mundus/s/x/:slug
+	payload, err = Parse("https://apps.bherville.com/mundus/s/x/a1B2c")
+	if err != nil {
+		t.Fatalf("Parse(/mundus/s/x/a1B2c) failed: %v", err)
+	}
+	if payload.Kind != KindSingleAddon || payload.AddonID != "esoui:4756" {
+		t.Errorf("unexpected payload from /mundus/s/x/a1B2c: %+v", payload)
+	}
+
+	// Test 404 not found
+	_, err = Parse("https://apps.bherville.com/s/unknownSlug")
+	if err == nil {
+		t.Fatalf("expected error for non-existent slug, got nil")
 	}
 }
 
