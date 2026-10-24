@@ -394,6 +394,28 @@ func TestResolveShortLinkAndParse(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected error for non-existent slug, got nil")
 	}
+
+	// Test stateless single addon slug /s/a_477
+	payload, err = Parse("https://apps.bherville.com/s/a_477")
+	if err != nil {
+		t.Fatalf("Parse(/s/a_477) failed: %v", err)
+	}
+	if payload.Kind != KindSingleAddon || payload.AddonID != "477" {
+		t.Errorf("unexpected payload from /s/a_477: %+v", payload)
+	}
+
+	// Test stateless list slug
+	encodedList, err := compressIDs([]string{"1089", "1091", "111"})
+	if err != nil {
+		t.Fatalf("compressIDs failed: %v", err)
+	}
+	payload, err = Parse("https://apps.bherville.com/s/l_" + encodedList)
+	if err != nil {
+		t.Fatalf("Parse(/s/l_...) failed: %v", err)
+	}
+	if payload.Kind != KindAddonList || len(payload.AddonIDs) != 3 {
+		t.Errorf("unexpected payload from /s/l_...: %+v", payload)
+	}
 }
 
 func TestParseBrowserNormalizedURIs(t *testing.T) {

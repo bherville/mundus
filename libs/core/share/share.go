@@ -488,6 +488,28 @@ func ResolveShortLink(slug string) (*SharePayload, error) {
 		return nil, errors.New("empty slug")
 	}
 
+	// Fast path for stateless slugs (can be resolved offline with zero network latency)
+	if strings.HasPrefix(slug, "a_") {
+		id := manager.ParseAddonID(slug[2:])
+		if id != "" {
+			return &SharePayload{
+				Kind:    KindSingleAddon,
+				AddonID: id,
+			}, nil
+		}
+	}
+	if strings.HasPrefix(slug, "l_") {
+		rawB64 := slug[2:]
+		if decompressed, err := decompressIDs(rawB64); err == nil {
+			if validIDs, err := sanitizeIDList(decompressed); err == nil {
+				return &SharePayload{
+					Kind:     KindAddonList,
+					AddonIDs: validIDs,
+				}, nil
+			}
+		}
+	}
+
 	resolveBase := strings.TrimRight(buildconfig.GetShareBaseURL(), "/")
 	resolveURL := fmt.Sprintf("%s/api/resolve/%s", resolveBase, url.PathEscape(slug))
 
