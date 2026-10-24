@@ -315,7 +315,8 @@ func Parse(rawInput string) (*SharePayload, error) {
 	cleaned = strings.TrimLeft(cleaned, "/")
 
 	// Match install/<id>
-	if strings.HasPrefix(strings.ToLower(cleaned), "install/") {
+	lowerCleaned := strings.ToLower(cleaned)
+	if strings.HasPrefix(lowerCleaned, "install/") {
 		addonID := strings.TrimSpace(cleaned[len("install/"):])
 		addonID = strings.Trim(addonID, "/")
 		id := manager.ParseAddonID(addonID)
@@ -328,10 +329,15 @@ func Parse(rawInput string) (*SharePayload, error) {
 		}, nil
 	}
 
-	// Match import?...
-	if strings.HasPrefix(strings.ToLower(cleaned), "import?") || strings.HasPrefix(strings.ToLower(cleaned), "import#") {
-		queryPart := cleaned[len("import?"): ]
-		return parseListQuery(queryPart)
+	// Match import?... or import/?... or import#... or import/#... or list?...
+	for _, prefix := range []string{"import", "list"} {
+		if strings.HasPrefix(lowerCleaned, prefix) {
+			rest := cleaned[len(prefix):]
+			rest = strings.TrimPrefix(rest, "/")
+			if strings.HasPrefix(rest, "?") || strings.HasPrefix(rest, "#") {
+				return parseListQuery(rest)
+			}
+		}
 	}
 
 	return nil, fmt.Errorf("unknown Mundus URI or link format: %s", rawInput)
@@ -388,6 +394,7 @@ func encodeListQuery(ids []string) (string, error) {
 func parseListQuery(rawQuery string) (*SharePayload, error) {
 	rawQuery = strings.TrimPrefix(rawQuery, "?")
 	rawQuery = strings.TrimPrefix(rawQuery, "#")
+	rawQuery = strings.TrimSuffix(rawQuery, "/")
 
 	vals, err := url.ParseQuery(rawQuery)
 	if err != nil {
