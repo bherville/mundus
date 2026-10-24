@@ -156,20 +156,31 @@ func TestBuildAndParseListURI(t *testing.T) {
 		}
 	})
 
-	t.Run("web link uses fragment hash", func(t *testing.T) {
+	t.Run("web link uses query string", func(t *testing.T) {
 		ids := []string{"100", "200", "mundus:addon"}
 		webLink, err := BuildListWebLink("https://apps.bherville.com/mundus/s", ids)
 		if err != nil {
 			t.Fatalf("BuildListWebLink() error: %v", err)
 		}
 
-		if !strings.Contains(webLink, "/s/l#") {
-			t.Errorf("expected /s/l# fragment in web link, got %s", webLink)
+		if !strings.Contains(webLink, "/s/l?") {
+			t.Errorf("expected /s/l? query string in web link, got %s", webLink)
 		}
 
 		payload, err := Parse(webLink)
 		if err != nil {
 			t.Fatalf("Parse() failed: %v", err)
+		}
+		if payload.Kind != KindAddonList || len(payload.AddonIDs) != 3 {
+			t.Fatalf("unexpected payload: %+v", payload)
+		}
+	})
+
+	t.Run("web link supports legacy fragment hash", func(t *testing.T) {
+		legacyLink := "https://apps.bherville.com/mundus/s/l#v=1&ids=100,200,mundus:addon"
+		payload, err := Parse(legacyLink)
+		if err != nil {
+			t.Fatalf("Parse() failed for legacy link: %v", err)
 		}
 		if payload.Kind != KindAddonList || len(payload.AddonIDs) != 3 {
 			t.Fatalf("unexpected payload: %+v", payload)
