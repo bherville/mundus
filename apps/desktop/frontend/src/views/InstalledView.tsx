@@ -358,11 +358,10 @@ export function InstalledView() {
     }
   };
 
-  const handleShareList = async (rawProtocol = false) => {
+  const handleShareList = async () => {
     try {
       const result = await GetInstalledShareLinks();
-      const linkToCopy = rawProtocol ? result.uri : result.web;
-      await navigator.clipboard.writeText(linkToCopy);
+      await navigator.clipboard.writeText(result.web);
       const skippedNote =
         result.skipped_count && result.skipped_count > 0
           ? ` (${result.skipped_count} unmanaged addon${result.skipped_count !== 1 ? "s" : ""} skipped)`
@@ -519,21 +518,12 @@ export function InstalledView() {
                   <button
                     onClick={() => {
                       setShowMenu(false);
-                      handleShareList(false);
+                      handleShareList();
                     }}
                     className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
                   >
                     <Share2 className="w-4 h-4 text-eso-gold" />
                     Share Addon List
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowMenu(false);
-                      handleShareList(true);
-                    }}
-                    className="w-full text-left px-4 py-2 text-xs text-eso-stone hover:bg-eso-charcoal-light hover:text-eso-light transition-colors flex items-center gap-3 pl-11"
-                  >
-                    Copy raw mundus:// URI
                   </button>
 
                   <div className="h-px bg-eso-charcoal-light/50 my-1"></div>

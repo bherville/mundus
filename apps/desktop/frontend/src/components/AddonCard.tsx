@@ -260,17 +260,12 @@ export function AddonCard({
     }
   };
 
-  const handleShare = async (raw = false) => {
+  const handleShare = async () => {
     if (!addon?.id) return;
     try {
       const links = await GetAddonShareLinks(addon.id);
-      const text = raw ? links.uri : links.web;
-      await navigator.clipboard.writeText(text);
-      toast.success(
-        raw
-          ? "mundus:// URI copied to clipboard!"
-          : "Share link copied to clipboard!",
-      );
+      await navigator.clipboard.writeText(links.web);
+      toast.success("Share link copied to clipboard!");
     } catch (err: any) {
       LogError(`Failed to generate share link: ${err}`);
       toast.error(`Failed to share: ${err.message || String(err)}`);
@@ -609,8 +604,7 @@ export function AddonCard({
                       onOpenFolder={() =>
                         useAddonStore.getState().openLocalFolder(folderName)
                       }
-                      onShare={addon.id ? () => handleShare(false) : undefined}
-                      onShareRaw={addon.id ? () => handleShare(true) : undefined}
+                      onShare={addon.id ? handleShare : undefined}
                     />
                   </div>
                 )}
