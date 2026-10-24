@@ -65,13 +65,17 @@ func (a *App) onSecondInstanceLaunch(data options.SecondInstanceData) {
 	if a.ctx != nil {
 		runtime.WindowUnminimise(a.ctx)
 		runtime.WindowShow(a.ctx)
+		runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		runtime.WindowSetAlwaysOnTop(a.ctx, false)
 	}
 	for _, arg := range data.Args {
 		cleanArg := strings.Trim(strings.TrimSpace(arg), `"'`)
-		if strings.HasPrefix(cleanArg, "mundus://") ||
-			strings.HasPrefix(cleanArg, "http://") ||
-			strings.HasPrefix(cleanArg, "https://") {
-			logger.Info(fmt.Sprintf("Forwarding mundus URI to frontend: %s", cleanArg))
+		lower := strings.ToLower(cleanArg)
+		if strings.HasPrefix(lower, "mundus://") ||
+			strings.HasPrefix(lower, "mundus:") ||
+			strings.HasPrefix(lower, "http://") ||
+			strings.HasPrefix(lower, "https://") {
+			logger.Infof("Forwarding mundus URI to frontend: %s", cleanArg)
 			runtime.EventsEmit(a.ctx, "mundus-uri", cleanArg)
 			break
 		}
@@ -84,6 +88,8 @@ func (a *App) handleUrlOpen(url string) {
 	if a.ctx != nil {
 		runtime.WindowUnminimise(a.ctx)
 		runtime.WindowShow(a.ctx)
+		runtime.WindowSetAlwaysOnTop(a.ctx, true)
+		runtime.WindowSetAlwaysOnTop(a.ctx, false)
 		runtime.EventsEmit(a.ctx, "mundus-uri", url)
 	} else if a.initialURI == "" {
 		a.initialURI = url

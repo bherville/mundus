@@ -396,3 +396,52 @@ func TestResolveShortLinkAndParse(t *testing.T) {
 	}
 }
 
+func TestParseBrowserNormalizedURIs(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		wantKind Kind
+		wantLen  int
+	}{
+		{
+			name:     "mundus://import/?ids=...",
+			input:    "mundus://import/?ids=1089,1091,111",
+			wantKind: KindAddonList,
+			wantLen:  3,
+		},
+		{
+			name:     "mundus://list/?ids=...",
+			input:    "mundus://list/?ids=1089,1091",
+			wantKind: KindAddonList,
+			wantLen:  2,
+		},
+		{
+			name:     "mundus://import/?ids=... with trailing slash",
+			input:    "mundus://import/?ids=1089,1091,111/",
+			wantKind: KindAddonList,
+			wantLen:  3,
+		},
+		{
+			name:     "mundus://import?ids=...",
+			input:    "mundus://import?ids=1089,1091,111",
+			wantKind: KindAddonList,
+			wantLen:  3,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			payload, err := Parse(tt.input)
+			if err != nil {
+				t.Fatalf("Parse(%q) returned error: %v", tt.input, err)
+			}
+			if payload.Kind != tt.wantKind {
+				t.Errorf("Parse(%q) Kind = %v, want %v", tt.input, payload.Kind, tt.wantKind)
+			}
+			if len(payload.AddonIDs) != tt.wantLen {
+				t.Errorf("Parse(%q) AddonIDs len = %d, want %d", tt.input, len(payload.AddonIDs), tt.wantLen)
+			}
+		})
+	}
+}
+
