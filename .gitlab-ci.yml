@@ -662,3 +662,13 @@ deploy-ui:
     - pnpm exec nx build web
     - echo "Deploying web UI to Cloudflare Pages..."
     - npx wrangler pages deploy dist/apps/web --project-name mundus --branch $CI_COMMIT_BRANCH
+
+trigger-portal-deploy:
+  stage: release
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  needs:
+    - job: cloudflare-cache-purge
+  trigger:
+    project: bherville/apps/portal
+    branch: main
