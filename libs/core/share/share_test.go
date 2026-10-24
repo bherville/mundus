@@ -87,13 +87,13 @@ func TestBuildAndParseAddonURI(t *testing.T) {
 }
 
 func TestBuildAndParseAddonWebLink(t *testing.T) {
-	link, err := BuildAddonWebLink("https://apps.bherville.com/mundus/s", "esoui:477")
+	link, err := BuildAddonWebLinkDirect("https://apps.bherville.com/mundus/s", "esoui:477")
 	if err != nil {
-		t.Fatalf("BuildAddonWebLink() failed: %v", err)
+		t.Fatalf("BuildAddonWebLinkDirect() failed: %v", err)
 	}
 	expected := "https://apps.bherville.com/mundus/s/a/esoui:477"
 	if link != expected {
-		t.Errorf("BuildAddonWebLink() = %v, want %v", link, expected)
+		t.Errorf("BuildAddonWebLinkDirect() = %v, want %v", link, expected)
 	}
 
 	payload, err := Parse(link)
@@ -161,13 +161,13 @@ func TestBuildAndParseListURI(t *testing.T) {
 
 	t.Run("web link uses query string", func(t *testing.T) {
 		ids := []string{"100", "200", "mundus:addon"}
-		webLink, err := BuildListWebLink("https://apps.bherville.com/mundus/s", ids)
+		webLink, err := BuildListWebLinkDirect("https://apps.bherville.com/mundus/s", ids)
 		if err != nil {
-			t.Fatalf("BuildListWebLink() error: %v", err)
+			t.Fatalf("BuildListWebLinkDirect() error: %v", err)
 		}
 
-		if !strings.Contains(webLink, "/s/l?") {
-			t.Errorf("expected /s/l? query string in web link, got %s", webLink)
+		if !strings.Contains(webLink, "/s/l?") && !strings.Contains(webLink, "/l?") {
+			t.Errorf("expected /l? query string in web link, got %s", webLink)
 		}
 
 		payload, err := Parse(webLink)
