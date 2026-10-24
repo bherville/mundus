@@ -20,6 +20,14 @@ variables:
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
   GIT_DEPTH: "1"
+  # Faster cache/artifact archiving (native fastzip, lowest compression level).
+  FF_USE_FASTZIP: "true"
+  CACHE_COMPRESSION_LEVEL: "fastest"
+  ARTIFACT_COMPRESSION_LEVEL: "fast"
+  TRANSFER_METER_FREQUENCY: "10s"
+  # Caches are read-only by default. Only cache-warm (and main builds for the
+  # Go build / Nx caches) override this to pull-push.
+  CACHE_POLICY: "pull"
   KUBERNETES_CPU_REQUEST: "500m"
   KUBERNETES_MEMORY_REQUEST: "1Gi"
   KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
@@ -28,32 +36,42 @@ variables:
   MUNDUS_RELEASES_URL: "https://apps.bherville.com/mundus"
   MUNDUS_LEGACY_RELEASES_URL: "https://mundus.bherville.com/releases"
 
-cache:
-  - key:
+# ---------------------------------------------------------------------------
+# Cache definitions (opt-in per job — there is deliberately NO global cache:).
+# Jobs list only the caches they actually use, e.g.:
+#   cache: [*cache_pnpm, *cache_nx]
+# Use `cache: []` for jobs that need none.
+# ---------------------------------------------------------------------------
+.cache-definitions:
+  pnpm: &cache_pnpm
+    key:
       files:
         - pnpm-lock.yaml
     paths:
       - .pnpm-store/
-  - key:
+    policy: pull
+  go_mod: &cache_go_mod
+    key:
       files:
         - go.work.sum
         - libs/core/go.sum
     paths:
       - .go/pkg/mod/
-  - key: "go-build-cache-$CI_COMMIT_REF_SLUG"
-    fallback_keys:
-      - "go-build-cache-main"
-      - "go-build-cache-"
+    policy: pull
+  # Shared (not per-branch) keys; only main pushes via $CACHE_POLICY.
+  go_build: &cache_go_build
+    key: "go-build-cache-main"
     paths:
       - .go/cache/
-  - key: "nx-build-cache-$CI_COMMIT_REF_SLUG"
-    fallback_keys:
-      - "nx-build-cache-main"
-      - "nx-build-cache-"
+    policy: $CACHE_POLICY
+  nx: &cache_nx
+    key: "nx-build-cache-main"
     paths:
       - .nx/cache/
+    policy: $CACHE_POLICY
 
-.setup_linux:
+# Base: image, runner tags and git fetch only. No dependency install, no cache.
+.base_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
     pull_policy: if-not-present
@@ -61,10 +79,19 @@ cache:
     - node
     - linux
     - shared
+  cache: []
   before_script:
     - export NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
     - export NX_HEAD="HEAD"
     - if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then git fetch origin "$NX_BASE" --depth=1 || true; else git fetch --depth=2 || true; fi
+
+# Node jobs: base + pnpm install (pnpm store cache, read-only).
+.setup_linux:
+  extends: .base_linux
+  cache:
+    - *cache_pnpm
+  before_script:
+    - !reference [.base_linux, before_script]
     - pnpm config set store-dir $CI_PROJECT_DIR/.pnpm-store
     - pnpm install --frozen-lockfile --prefer-offline
 
@@ -103,6 +130,7 @@ build-builder:
     - node
     - linux
     - shared
+  cache: []
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
@@ -136,33 +164,74 @@ build-builder:
     - docker buildx create --use
     - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR/tools
 
-test:
+cache-warm:
+  # Single writer for the pnpm store and Go module caches. Runs only when the
+  # lockfiles change (or on a schedule); every other job pulls these caches.
+  stage: prepare
+  extends: .setup_linux
+  cache:
+    - <<: *cache_pnpm
+      policy: pull-push
+    - <<: *cache_go_mod
+      policy: pull-push
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - pnpm-lock.yaml
+        - go.work.sum
+        - libs/core/go.sum
+  script:
+    - go mod download all || go work sync || true
+
+.test_base:
   stage: test
   extends: .setup_linux
+  cache:
+    - *cache_pnpm
+    - *cache_nx
+    - *cache_go_mod
+    - *cache_go_build
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# test and lint are split by language so Go and non-Go projects run in parallel.
+# nx affected exits 0 when nothing is affected.
+test-go:
+  extends: .test_base
   script:
-    # Use nx affected so only projects with changed files are tested.
-    # Falls back gracefully: if nothing is affected the command exits 0.
-    - pnpm exec nx affected -t test --base=$NX_BASE --head=$NX_HEAD
+    - pnpm exec nx affected -t test --projects='tag:language:go' --base=$NX_BASE --head=$NX_HEAD
   artifacts:
     when: always
     reports:
       junit: "**/report.xml"
 
-lint:
-  stage: test
-  extends: .setup_linux
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+test-js:
+  extends: .test_base
   script:
-    - pnpm exec nx affected -t lint --base=$NX_BASE --head=$NX_HEAD
+    - pnpm exec nx affected -t test --projects='!tag:language:go' --base=$NX_BASE --head=$NX_HEAD
+  artifacts:
+    when: always
+    reports:
+      junit: "**/report.xml"
+
+lint-go:
+  extends: .test_base
+  script:
+    - pnpm exec nx affected -t lint --projects='tag:language:go' --base=$NX_BASE --head=$NX_HEAD
+
+lint-js:
+  extends: .test_base
+  script:
+    - pnpm exec nx affected -t lint --projects='!tag:language:go' --base=$NX_BASE --head=$NX_HEAD
 
 build-frontend:
   stage: test
   extends: .setup_linux
+  cache:
+    - *cache_pnpm
+    - *cache_nx
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -180,7 +249,9 @@ build-frontend:
 
 sast-go:
   stage: sast
-  extends: [.setup_linux, .security_notify]
+  extends: [.base_linux, .security_notify]
+  cache:
+    - *cache_go_mod
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -202,6 +273,7 @@ sast-ts:
     name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/semgrep/semgrep:latest
     pull_policy: if-not-present
   tags: [node, linux, shared]
+  cache: []
   extends: .security_notify
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -223,7 +295,7 @@ sast-ts:
 
 secret-detection:
   stage: secrets
-  extends: [.setup_linux, .security_notify]
+  extends: [.base_linux, .security_notify]
   variables:
     GIT_DEPTH: "0"
   rules:
@@ -249,6 +321,9 @@ secret-detection:
 dependency-scanning:
   stage: dep-scan
   extends: [.setup_linux, .security_notify]
+  cache:
+    - *cache_pnpm
+    - *cache_go_mod
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -257,9 +332,8 @@ dependency-scanning:
         - "**/go.sum"
         - "**/package.json"
         - "**/pnpm-lock.yaml"
-  needs:
-    - job: test
-    - job: build-frontend
+  # Scans are independent of build outputs; start immediately.
+  needs: []
   script:
     - cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt || true
     - cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt || true
@@ -279,9 +353,8 @@ license-check:
         - "**/go.sum"
         - "**/package.json"
         - "**/pnpm-lock.yaml"
-  needs:
-    - job: test
-    - job: build-frontend
+  # Scans are independent of build outputs; start immediately.
+  needs: []
   variables:
     ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
   script:
@@ -300,7 +373,8 @@ determine-version:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   needs:
-    - job: test
+    - job: test-go
+    - job: test-js
     - job: build-frontend
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
@@ -361,11 +435,19 @@ determine-version:
 build-linux:
   stage: build
   extends: .setup_linux
+  cache:
+    - *cache_pnpm
+    - *cache_nx
+    - *cache_go_mod
+    - *cache_go_build
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      variables:
+        CACHE_POLICY: "pull-push"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   needs:
-    - job: test
+    - job: test-go
+    - job: test-js
     - job: build-frontend
     - job: determine-version
       artifacts: true
@@ -403,11 +485,19 @@ build-linux:
 build-windows:
   stage: build
   extends: .setup_linux
+  cache:
+    - *cache_pnpm
+    - *cache_nx
+    - *cache_go_mod
+    - *cache_go_build
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      variables:
+        CACHE_POLICY: "pull-push"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   needs:
-    - job: test
+    - job: test-go
+    - job: test-js
     - job: build-frontend
     - job: determine-version
       artifacts: true
@@ -450,7 +540,7 @@ build-windows:
 
 binary-scanning:
   stage: release
-  extends: [.setup_linux, .security_notify]
+  extends: [.base_linux, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -637,7 +727,7 @@ release:
 
 cloudflare-cache-purge:
   stage: release
-  extends: .setup_linux
+  extends: .base_linux
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   needs:
@@ -655,6 +745,9 @@ cloudflare-cache-purge:
 deploy-ui:
   stage: release
   extends: .setup_linux
+  cache:
+    - *cache_pnpm
+    - *cache_nx
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
