@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.38.1
+
+### Patch Changes
+
+- b96be64: Register mundus:// URL protocol scheme in Windows installer (NSIS) and clean up on uninstall.
+
 ## 0.38.0
 
 ### Minor Changes
