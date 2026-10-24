@@ -53,11 +53,12 @@ type ShortenRequest struct {
 
 // ShortenResponse represents the JSON response from the shortener API.
 type ShortenResponse struct {
-	ShortURL string `json:"short_url"`
-	Slug     string `json:"slug"`
-	Type     string `json:"type"`
-	Count    int    `json:"count"`
-	Error    string `json:"error,omitempty"`
+	ShortURL  string `json:"short_url"`
+	Slug      string `json:"slug"`
+	Type      string `json:"type"`
+	Count     int    `json:"count"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
+	Error     string `json:"error,omitempty"`
 }
 
 // ShortenHTTPClient is the HTTP client used to interact with the URL shortener API.
