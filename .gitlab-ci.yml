@@ -198,7 +198,13 @@ cache-warm:
 test-go:
   extends: .test_base
   script:
-    - pnpm exec nx affected -t test --projects='tag:language:go' --base=$NX_BASE --head=$NX_HEAD
+    - |
+      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+      if [ -n "$AFFECTED" ]; then
+        pnpm exec nx run-many -t test --projects="$AFFECTED"
+      else
+        echo "No Go projects affected. Skipping tests."
+      fi
   artifacts:
     when: always
     reports:
@@ -207,7 +213,13 @@ test-go:
 test-js:
   extends: .test_base
   script:
-    - pnpm exec nx affected -t test --projects='!tag:language:go' --base=$NX_BASE --head=$NX_HEAD
+    - |
+      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+      if [ -n "$AFFECTED" ]; then
+        pnpm exec nx run-many -t test --projects="$AFFECTED"
+      else
+        echo "No non-Go projects affected. Skipping tests."
+      fi
   artifacts:
     when: always
     reports:
@@ -216,12 +228,24 @@ test-js:
 lint-go:
   extends: .test_base
   script:
-    - pnpm exec nx affected -t lint --projects='tag:language:go' --base=$NX_BASE --head=$NX_HEAD
+    - |
+      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+      if [ -n "$AFFECTED" ]; then
+        pnpm exec nx run-many -t lint --projects="$AFFECTED"
+      else
+        echo "No Go projects affected. Skipping lint."
+      fi
 
 lint-js:
   extends: .test_base
   script:
-    - pnpm exec nx affected -t lint --projects='!tag:language:go' --base=$NX_BASE --head=$NX_HEAD
+    - |
+      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+      if [ -n "$AFFECTED" ]; then
+        pnpm exec nx run-many -t lint --projects="$AFFECTED"
+      else
+        echo "No non-Go projects affected. Skipping lint."
+      fi
 
 build-frontend:
   stage: test
