@@ -31,6 +31,9 @@ interface ImportWizardModalProps {
   addons: domain.Addon[];
   onConfirm: (selectedIds: string[]) => void;
   onCancel: () => void;
+  title?: string;
+  subtitle?: string;
+  confirmText?: string;
 }
 
 export function ImportWizardModal({
@@ -38,6 +41,9 @@ export function ImportWizardModal({
   addons,
   onConfirm,
   onCancel,
+  title = "Import Wizard",
+  subtitle = "Review addons from your export file before importing",
+  confirmText = "Import",
 }: ImportWizardModalProps) {
   const { installed, setActiveAddonDetails } = useAddonStore();
   const [sortOption, setSortOption] = useState<SortOption>("not-installed-first");
@@ -178,10 +184,10 @@ export function ImportWizardModal({
             </div>
             <div>
               <h2 className="text-lg font-display font-semibold text-eso-light">
-                Import Wizard
+                {title}
               </h2>
               <p className="text-xs text-eso-stone mt-0.5">
-                Review addons from your export file before importing
+                {subtitle}
               </p>
             </div>
           </div>
@@ -342,7 +348,7 @@ export function ImportWizardModal({
               ) : (
                 <Download className="w-4 h-4" />
               )}
-              Import {selectedCount > 0 ? `(${selectedCount})` : ""}
+              {confirmText} {selectedCount > 0 ? `(${selectedCount})` : ""}
             </button>
           </div>
         </div>

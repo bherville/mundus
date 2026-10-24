@@ -112,8 +112,11 @@ func main() {
 
 			var initialURI string
 			for _, arg := range os.Args[1:] {
-				if strings.HasPrefix(arg, "mundus://") {
-					initialURI = arg
+				cleanArg := strings.Trim(strings.TrimSpace(arg), `"'`)
+				if strings.HasPrefix(cleanArg, "mundus://") ||
+					strings.HasPrefix(cleanArg, "http://") ||
+					strings.HasPrefix(cleanArg, "https://") {
+					initialURI = cleanArg
 					break
 				}
 			}
