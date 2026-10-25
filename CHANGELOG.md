@@ -1,3 +1,9 @@
+## 0.40.0
+
+### Minor Changes
+
+- fdd50e0: feat(privacy): add privacy settings page and onboarding wizard step with outside service opt-outs (#63)
+
 ## 0.39.2
 
 ## 0.39.1
