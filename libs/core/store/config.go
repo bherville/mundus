@@ -40,6 +40,9 @@ type Config struct {
 	IgnoredAppVersion           string             `json:"ignored_app_version" mapstructure:"ignored_app_version"`
 	UpdateCheckPrompted         bool               `json:"update_check_prompted" mapstructure:"update_check_prompted"`
 	AutoCheckUpdates            bool               `json:"auto_check_updates" mapstructure:"auto_check_updates"`
+	AutoCheckAddonUpdates       bool               `json:"auto_check_addon_updates" mapstructure:"auto_check_addon_updates"`
+	ShareShortenerEnabled       bool               `json:"share_shortener_enabled" mapstructure:"share_shortener_enabled"`
+	LoadRemoteMedia             bool               `json:"load_remote_media" mapstructure:"load_remote_media"`
 	LastUpdateCheck             string             `json:"last_update_check" mapstructure:"last_update_check"`
 	Theme                       string             `json:"theme" mapstructure:"theme"`
 	Locale                      string             `json:"locale" mapstructure:"locale"`
@@ -65,15 +68,28 @@ func (s *LocalStore) GetConfig() (Config, error) {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok || os.IsNotExist(err) {
 			// fallback to return default struct if file missing, viper defaults handle the rest
 			return Config{
-				ActiveBackend: "esoui",
-				APIKeys:       make(map[string]string),
-				Contexts:      make(map[string]Context),
-				Version:       "1.0",
-				Theme:         "system",
-				Locale:        "en",
+				ActiveBackend:         "esoui",
+				APIKeys:               make(map[string]string),
+				Contexts:              make(map[string]Context),
+				Version:               "1.0",
+				Theme:                 "system",
+				Locale:                "en",
+				AutoCheckUpdates:      true,
+				AutoCheckAddonUpdates: true,
+				ShareShortenerEnabled: true,
+				LoadRemoteMedia:       true,
 			}, nil
 		}
 	}
+
+	viper.SetDefault("active_backend", "esoui")
+	viper.SetDefault("version", "1.0")
+	viper.SetDefault("theme", "system")
+	viper.SetDefault("locale", "en")
+	viper.SetDefault("auto_check_updates", true)
+	viper.SetDefault("auto_check_addon_updates", true)
+	viper.SetDefault("share_shortener_enabled", true)
+	viper.SetDefault("load_remote_media", true)
 
 	var config Config
 	

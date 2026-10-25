@@ -19,7 +19,9 @@ import {
   Boxes,
   Heart,
   Share2,
+  Image as ImageIcon,
 } from "lucide-react";
+import { useSettingsStore } from "../stores/settingsStore";
 import { useAddonStore } from "../stores/addonStore";
 import { domain } from "../../wailsjs/go/models";
 import { LogError } from "../../wailsjs/runtime/runtime";
@@ -134,7 +136,12 @@ export function AddonDetailsModal() {
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(false);
   const [isRequiredByExpanded, setIsRequiredByExpanded] = useState(false);
   const [isDependenciesExpanded, setIsDependenciesExpanded] = useState(false);
-  const [fetchedScreenshots, setFetchedScreenshots] = useState<domain.AddonScreenshot[]>([]);
+  const [fetchedScreenshots, setFetchedScreenshots] = useState<
+    domain.AddonScreenshot[]
+  >([]);
+  const loadRemoteMedia = useSettingsStore(
+    (s) => s.config?.load_remote_media !== false,
+  );
 
   useEffect(() => {
     if (activeAddonDetails) {
@@ -234,9 +241,10 @@ export function AddonDetailsModal() {
     ? localInfo.installed_path.split(/[\\/]/).pop() || ""
     : addon.name || addon.id || "";
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
-  const screenshots = fetchedScreenshots.length > 0
-    ? fetchedScreenshots
-    : addon.screenshots || [];
+  const screenshots =
+    fetchedScreenshots.length > 0
+      ? fetchedScreenshots
+      : addon.screenshots || [];
 
   const isPublicUrl = (url?: string, name?: string) => {
     if (!url) return false;
@@ -386,12 +394,18 @@ export function AddonDetailsModal() {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      openAuthorModal(addon.author, addon.provider_name || selectedProvider);
+                      openAuthorModal(
+                        addon.author,
+                        addon.provider_name || selectedProvider,
+                      );
                     }}
                     className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
                   >
                     <span>{addon.author}</span>
-                    {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
+                    {isFollowingAuthor(
+                      addon.provider_name || selectedProvider,
+                      addon.author,
+                    ) && (
                       <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400 shrink-0" />
                     )}
                   </button>
@@ -538,7 +552,10 @@ export function AddonDetailsModal() {
             </div>
           </div>
 
-          <AddonScreenshotGallery screenshots={screenshots} openBrowserURL={openBrowserURL} />
+          <AddonScreenshotGallery
+            screenshots={screenshots}
+            openBrowserURL={openBrowserURL}
+          />
 
           {/* Change Log */}
           {addon.id && (
@@ -713,12 +730,24 @@ export function AddonDetailsModal() {
                             {...props}
                           />
                         ),
-                        img: ({ node, ...props }) => (
-                          <img
-                            className="max-w-full h-auto rounded"
-                            {...props}
-                          />
-                        ),
+                        img: ({ node, ...props }) => {
+                          if (!loadRemoteMedia) {
+                            return (
+                              <span className="inline-flex items-center gap-1.5 px-2 py-1 bg-eso-charcoal/60 rounded border border-eso-charcoal text-eso-stone text-xs my-1">
+                                <ImageIcon className="w-3.5 h-3.5 text-eso-gold" />
+                                <span>
+                                  [Remote image hidden by Privacy settings]
+                                </span>
+                              </span>
+                            );
+                          }
+                          return (
+                            <img
+                              className="max-w-full h-auto rounded"
+                              {...props}
+                            />
+                          );
+                        },
                       }}
                     >
                       {bbCodeToMarkdown(
@@ -813,9 +842,21 @@ export function AddonDetailsModal() {
                         {...props}
                       />
                     ),
-                    img: ({ node, ...props }) => (
-                      <img className="max-w-full h-auto rounded" {...props} />
-                    ),
+                    img: ({ node, ...props }) => {
+                      if (!loadRemoteMedia) {
+                        return (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-1 bg-eso-charcoal/60 rounded border border-eso-charcoal text-eso-stone text-xs my-1">
+                            <ImageIcon className="w-3.5 h-3.5 text-eso-gold" />
+                            <span>
+                              [Remote image hidden by Privacy settings]
+                            </span>
+                          </span>
+                        );
+                      }
+                      return (
+                        <img className="max-w-full h-auto rounded" {...props} />
+                      );
+                    },
                   }}
                 >
                   {bbCodeToMarkdown(fetchedDescription || addon.description) ||
