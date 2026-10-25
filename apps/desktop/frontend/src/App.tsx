@@ -172,13 +172,21 @@ export default function App() {
   }, [config?.locale]);
 
   const runUpdateChecks = useCallback(() => {
-    toast("Scanning for addon updates...", { icon: "🔍" });
-    checkUpdates(true);
+    const currentConfig = useSettingsStore.getState().config;
+    const shouldCheckAddons = currentConfig?.auto_check_addon_updates !== false;
+    const shouldCheckApp = currentConfig?.auto_check_updates !== false;
 
-    // Also queue check for app updates
-    QueueAppUpdateCheck().catch((err: any) =>
-      LogError(`Failed to queue app update check: ${err}`),
-    );
+    if (shouldCheckAddons) {
+      toast("Scanning for addon updates...", { icon: "🔍" });
+      checkUpdates(true);
+    }
+
+    if (shouldCheckApp) {
+      // Also queue check for app updates
+      QueueAppUpdateCheck().catch((err: any) =>
+        LogError(`Failed to queue app update check: ${err}`),
+      );
+    }
   }, [checkUpdates]);
 
   // Run update check once on startup if enabled
@@ -187,7 +195,10 @@ export default function App() {
       return;
     }
 
-    if (config.auto_check_updates) {
+    const shouldCheckAddons = config.auto_check_addon_updates !== false;
+    const shouldCheckApp = config.auto_check_updates !== false;
+
+    if (shouldCheckAddons || shouldCheckApp) {
       hasCheckedUpdates.current = true;
       runUpdateChecks();
     } else if (!config.update_check_prompted) {

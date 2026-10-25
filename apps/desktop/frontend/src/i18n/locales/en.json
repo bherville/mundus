@@ -34,6 +34,26 @@
     "backups": {
       "title": "Backups & Cloud"
     },
+    "privacy": {
+      "title": "Privacy & Network",
+      "subtitle": "Manage external network access, cloud services, and offline fallbacks.",
+      "sharingTitle": "Sharing & Link Privacy",
+      "shortenerTitle": "Use URL Shortener for Shared Links",
+      "shortenerDesc": "Uses apps.bherville.com to generate compact share links. When disabled, generates direct web links locally without network requests. Rich Discord previews remain supported.",
+      "networkTitle": "Network & Updates",
+      "appUpdatesTitle": "Automatically Check for Application Updates",
+      "appUpdatesDesc": "Checks for new Mundus application releases on startup.",
+      "addonUpdatesTitle": "Automatically Check for Addon Updates",
+      "addonUpdatesDesc": "Scans installed addons against online catalogs in the background. When disabled, addon management operates completely offline.",
+      "mediaTitle": "Media & Content",
+      "remoteMediaTitle": "Load Remote Addon Media",
+      "remoteMediaDesc": "Loads screenshots and thumbnails from MMOUI CDN. When disabled, displays local placeholder icons to prevent IP exposure to third-party image hosts.",
+      "disclosureTitle": "Privacy & Data Disclosure",
+      "localCompanionTitle": "100% Local Companion Storage",
+      "localCompanionDesc": "Companion addon logs (mundus-reporter, mundus-inspector) are stored strictly on your local disk in SavedVariables. No game logs or performance data are ever transmitted to any server.",
+      "zeroTelemetryTitle": "Zero Telemetry Guarantee",
+      "zeroTelemetryDesc": "Mundus contains zero tracking, analytics, user profiling, or corporate telemetry. Your addon collection and usage habits remain entirely private."
+    },
     "advanced": {
       "title": "Advanced"
     }

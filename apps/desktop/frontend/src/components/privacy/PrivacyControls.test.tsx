@@ -1,0 +1,102 @@
+import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { PrivacyControls, PrivacyValues } from "./PrivacyControls";
+import "../../i18n/config";
+
+describe("PrivacyControls", () => {
+  const initialValues: PrivacyValues = {
+    share_shortener_enabled: true,
+    auto_check_updates: true,
+    auto_check_addon_updates: true,
+    load_remote_media: true,
+  };
+
+  it("renders all privacy sections and disclosure cards", () => {
+    render(
+      <PrivacyControls
+        variant="settings"
+        values={initialValues}
+        onChange={vi.fn()}
+      />,
+    );
+
+    // Section headings & items
+    expect(screen.getByText("Sharing & Link Privacy")).toBeInTheDocument();
+    expect(
+      screen.getByText("Use URL Shortener for Shared Links"),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Network & Updates")).toBeInTheDocument();
+    expect(
+      screen.getByText("Automatically Check for Application Updates"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Automatically Check for Addon Updates"),
+    ).toBeInTheDocument();
+
+    expect(screen.getByText("Media & Content")).toBeInTheDocument();
+    expect(screen.getByText("Load Remote Addon Media")).toBeInTheDocument();
+
+    // Disclosure cards
+    expect(screen.getByText("Privacy & Data Disclosure")).toBeInTheDocument();
+    expect(
+      screen.getByText("100% Local Companion Storage"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Zero Telemetry Guarantee")).toBeInTheDocument();
+  });
+
+  it("calls onChange when toggling switches in controlled mode", () => {
+    const handleChange = vi.fn();
+    render(
+      <PrivacyControls
+        variant="wizard"
+        values={initialValues}
+        onChange={handleChange}
+      />,
+    );
+
+    const switches = screen.getAllByRole("switch");
+    expect(switches.length).toBe(4);
+
+    // Toggle shortener
+    fireEvent.click(switches[0]);
+    expect(handleChange).toHaveBeenCalledWith("share_shortener_enabled", false);
+
+    // Toggle app updates
+    fireEvent.click(switches[1]);
+    expect(handleChange).toHaveBeenCalledWith("auto_check_updates", false);
+
+    // Toggle addon updates
+    fireEvent.click(switches[2]);
+    expect(handleChange).toHaveBeenCalledWith(
+      "auto_check_addon_updates",
+      false,
+    );
+
+    // Toggle remote media
+    fireEvent.click(switches[3]);
+    expect(handleChange).toHaveBeenCalledWith("load_remote_media", false);
+  });
+
+  it("renders properly with disabled states", () => {
+    const customValues: PrivacyValues = {
+      share_shortener_enabled: false,
+      auto_check_updates: false,
+      auto_check_addon_updates: false,
+      load_remote_media: false,
+    };
+
+    render(
+      <PrivacyControls
+        variant="settings"
+        values={customValues}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const switches = screen.getAllByRole("switch");
+    switches.forEach((sw) => {
+      expect(sw).toHaveAttribute("aria-checked", "false");
+    });
+  });
+});
