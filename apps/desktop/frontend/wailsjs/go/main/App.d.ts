@@ -35,6 +35,8 @@ export function GetAddonDetails(arg1:string):Promise<domain.AddonMetadata>;
 
 export function GetAddonShareLinks(arg1:string):Promise<main.ShareLinksResult>;
 
+export function GetAppChangelog():Promise<string>;
+
 export function GetAuthorAddons(arg1:string,arg2:string):Promise<Array<domain.AddonMetadata>>;
 
 export function GetAvailableDrives():Promise<Array<string>>;

@@ -27,7 +27,16 @@ export function SettingsView({ subView }: SettingsViewProps) {
       id: "general",
       label: t("settings.general.title"),
       icon: Settings,
-      keywords: ["automation", "updates", "minion", "migration"],
+      keywords: [
+        "automation",
+        "updates",
+        "minion",
+        "migration",
+        "prompts",
+        "dialogs",
+        "never show again",
+        "whats new",
+      ],
     },
     {
       id: "appearance",

@@ -9,6 +9,7 @@ import {
   GetAddonDetails,
   ParseShareLink,
   PreviewSharedAddons,
+  GetVersion,
 } from "../wailsjs/go/main/App";
 import { Layout } from "./components/Layout";
 import { InstalledView } from "./views/InstalledView";
@@ -32,6 +33,7 @@ import { PerformanceView } from "./views/PerformanceView";
 import { UpdateBanner, UpdateInfo } from "./components/UpdateBanner";
 import { UpdateConsentModal } from "./components/UpdateConsentModal";
 import { UpdateProgressModal } from "./components/UpdateProgressModal";
+import { WhatsNewModal } from "./components/WhatsNewModal";
 import { applyThemeToDOM, getThemeBase } from "./themes/engine";
 import i18n from "./i18n/config";
 
@@ -48,6 +50,10 @@ export default function App() {
   const [showConsentModal, setShowConsentModal] = useState(false);
   const [isUpdatingApp, setIsUpdatingApp] = useState(false);
   const [updateProgressMessage, setUpdateProgressMessage] = useState("");
+  const [showWhatsNewModal, setShowWhatsNewModal] = useState(false);
+  const [currentAppVersion, setCurrentAppVersion] = useState<string>("");
+  const [previousAppVersion, setPreviousAppVersion] = useState<string | undefined>(undefined);
+  const hasCheckedWhatsNew = useRef(false);
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
@@ -190,6 +196,45 @@ export default function App() {
     }
   }, [config, runUpdateChecks]);
 
+  // Check for post-upgrade What's New modal
+  useEffect(() => {
+    if (!config || !config.setup_complete || hasCheckedWhatsNew.current) {
+      return;
+    }
+
+    hasCheckedWhatsNew.current = true;
+
+    GetVersion()
+      .then(async (currentVer: string) => {
+        if (!currentVer) return;
+        setCurrentAppVersion(currentVer);
+        const lastSeen = config.last_seen_app_version;
+
+        if (!lastSeen) {
+          // If no last seen version is recorded, record current version without prompting
+          await useSettingsStore.getState().setLastSeenAppVersion(currentVer);
+          return;
+        }
+
+        if (lastSeen !== currentVer && currentVer !== "dev") {
+          // Upgrade detected!
+          setPreviousAppVersion(lastSeen);
+          // Persist the current version so it is never shown again for this version
+          await useSettingsStore.getState().setLastSeenAppVersion(currentVer);
+
+          const isSuppressed = useSettingsStore
+            .getState()
+            .isPromptSuppressed("whats_new");
+          if (!isSuppressed) {
+            setShowWhatsNewModal(true);
+          }
+        }
+      })
+      .catch((err: any) => {
+        LogError(`Failed to verify app version for What's New: ${err}`);
+      });
+  }, [config]);
+
   if (configLoading && !config) {
     return (
       <div className="flex h-full bg-eso-charcoal items-center justify-center">
@@ -291,6 +336,16 @@ export default function App() {
         confirmText={importWizardOptions?.confirmText}
         onConfirm={handleImportConfirm}
         onCancel={() => setImportWizardAddons(null)}
+      />
+      <WhatsNewModal
+        isOpen={showWhatsNewModal}
+        version={currentAppVersion || "latest"}
+        sinceVersion={previousAppVersion}
+        onClose={() => setShowWhatsNewModal(false)}
+        onOpenFullChangelog={() => {
+          setShowWhatsNewModal(false);
+          window.location.hash = "#/about";
+        }}
       />
       <Toaster
         position="bottom-right"

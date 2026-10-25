@@ -820,6 +820,8 @@ export namespace store {
 	    enable_notifications: boolean;
 	    followed_authors: domain.FollowedAuthor[];
 	    author_links: domain.AuthorLink[];
+	    last_seen_app_version: string;
+	    suppressed_prompts: Record<string, boolean>;
 	
 	    static createFrom(source: any = {}) {
 	        return new Config(source);
@@ -859,6 +861,8 @@ export namespace store {
 	        this.enable_notifications = source["enable_notifications"];
 	        this.followed_authors = this.convertValues(source["followed_authors"], domain.FollowedAuthor);
 	        this.author_links = this.convertValues(source["author_links"], domain.AuthorLink);
+	        this.last_seen_app_version = source["last_seen_app_version"];
+	        this.suppressed_prompts = source["suppressed_prompts"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

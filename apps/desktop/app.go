@@ -203,6 +203,14 @@ func (a *App) shutdown(ctx context.Context) {
 //go:embed wails.json
 var wailsJSON []byte
 
+//go:embed CHANGELOG.md
+var desktopChangelog string
+
+// GetAppChangelog returns the bundled desktop changelog markdown
+func (a *App) GetAppChangelog() (string, error) {
+	return desktopChangelog, nil
+}
+
 // GetVersion returns the application version from the embedded wails.json
 func (a *App) GetVersion() string {
 	var config struct {

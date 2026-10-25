@@ -1,5 +1,11 @@
+// @vitest-environment node
 import { describe, it, expect } from "vitest";
-import { parseChangelogVersions } from "./changelogParser";
+import {
+  parseChangelogVersions,
+  parseReleaseSections,
+  parseAppReleaseHighlights,
+  hasHighlights,
+} from "./changelogParser";
 
 describe("changelogParser", () => {
   it("should handle empty or null input", () => {
@@ -350,5 +356,79 @@ v1.0.0
     expect(result).toHaveLength(1);
     expect(result[0].version).toBe("0.30.4");
     expect(result[0].content).toBe(text);
+  });
+
+  describe("parseReleaseSections & parseAppReleaseHighlights", () => {
+    const sampleChangelog = `# desktop-backend
+
+## 0.39.2
+
+## 0.39.1
+
+### Patch Changes
+
+- b5aaa8c: fix(share): support browser normalized URIs
+  - Details line 1
+  - Details line 2
+
+## 0.39.0
+
+### Minor Changes
+
+- e2112d5: feat(share): integrate URL shortener service (#62)
+  - Added shortener endpoint
+
+### Patch Changes
+
+- 1234567: fix(sync): fixed sync issue
+
+## 0.38.0
+
+### Minor Changes
+
+- 7654321: feat(ui): added new UI features
+`;
+
+    it("should parse release sections into major, minor, patch categories", () => {
+      const parsed = parseReleaseSections(
+        "0.39.0",
+        `### Minor Changes\n\n- e2112d5: feat(share): integrate URL shortener service (#62)\n  - Added shortener endpoint\n\n### Patch Changes\n\n- 1234567: fix(sync): fixed sync issue`,
+      );
+
+      expect(parsed.version).toBe("0.39.0");
+      expect(parsed.minor).toHaveLength(1);
+      expect(parsed.minor[0].commit).toBe("e2112d5");
+      expect(parsed.minor[0].title).toBe("feat(share): integrate URL shortener service (#62)");
+      expect(parsed.minor[0].details).toBe("- Added shortener endpoint");
+
+      expect(parsed.patch).toHaveLength(1);
+      expect(parsed.patch[0].commit).toBe("1234567");
+      expect(parsed.patch[0].title).toBe("fix(sync): fixed sync issue");
+
+      expect(hasHighlights(parsed)).toBe(true);
+    });
+
+    it("should extract highlights for target version with fallback when empty", () => {
+      // 0.39.2 has no notes, so it should fall back to 0.39.1 notes
+      const highlights = parseAppReleaseHighlights(sampleChangelog, "0.39.2");
+      expect(highlights).toHaveLength(1);
+      expect(highlights[0].version).toContain("0.39.2");
+      expect(highlights[0].patch).toHaveLength(1);
+      expect(highlights[0].patch[0].commit).toBe("b5aaa8c");
+    });
+
+    it("should aggregate multiple versions when user jumped multiple releases", () => {
+      // User updated from 0.38.0 to 0.39.1
+      const highlights = parseAppReleaseHighlights(sampleChangelog, "0.39.1", "0.38.0");
+      expect(highlights).toHaveLength(2); // 0.39.1 and 0.39.0
+      expect(highlights[0].version).toBe("0.39.1");
+      expect(highlights[1].version).toBe("0.39.0");
+    });
+
+    it("should handle dev version gracefully", () => {
+      const highlights = parseAppReleaseHighlights(sampleChangelog, "dev");
+      expect(highlights.length).toBeGreaterThanOrEqual(1);
+      expect(hasHighlights(highlights[0])).toBe(true);
+    });
   });
 });

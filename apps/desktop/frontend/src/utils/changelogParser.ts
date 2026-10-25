@@ -4,6 +4,240 @@ export interface ChangelogEntry {
   content: string;
 }
 
+export interface HighlightItem {
+  commit?: string;
+  title: string;
+  details: string;
+}
+
+export interface AppReleaseHighlight {
+  version: string;
+  major: HighlightItem[];
+  minor: HighlightItem[]; // Features
+  patch: HighlightItem[]; // Improvements & Fixes
+  other: HighlightItem[];
+  rawContent: string;
+}
+
+/**
+ * Checks whether an AppReleaseHighlight contains any parsed items.
+ */
+export function hasHighlights(highlight: AppReleaseHighlight): boolean {
+  return (
+    highlight.major.length > 0 ||
+    highlight.minor.length > 0 ||
+    highlight.patch.length > 0 ||
+    highlight.other.length > 0
+  );
+}
+
+/**
+ * Parses markdown changelog sections into structured highlight items for a given release.
+ */
+export function parseReleaseSections(
+  version: string,
+  content: string,
+): AppReleaseHighlight {
+  const result: AppReleaseHighlight = {
+    version,
+    major: [],
+    minor: [],
+    patch: [],
+    other: [],
+    rawContent: content,
+  };
+
+  if (!content || !content.trim()) {
+    return result;
+  }
+
+  // Split into sections by H3 headers (### Major Changes, ### Minor Changes, etc.)
+  const sectionRegex = /^###\s+(.+)$/gm;
+  const sections: { title: string; body: string }[] = [];
+  let match: RegExpExecArray | null;
+  let lastIndex = 0;
+  let currentSectionTitle = "Other";
+
+  const matches: { title: string; index: number }[] = [];
+  while ((match = sectionRegex.exec(content)) !== null) {
+    matches.push({ title: match[1].trim(), index: match.index });
+  }
+
+  if (matches.length === 0) {
+    // No H3 sections, put everything in other or parse as list items directly
+    sections.push({ title: "Other", body: content });
+  } else {
+    // If there is content before the first H3
+    if (matches[0].index > 0) {
+      const pre = content.substring(0, matches[0].index).trim();
+      if (pre) {
+        sections.push({ title: "Other", body: pre });
+      }
+    }
+
+    for (let i = 0; i < matches.length; i++) {
+      const start = matches[i].index;
+      // skip past the header line
+      const headerEnd = content.indexOf("\n", start);
+      const bodyStart = headerEnd !== -1 ? headerEnd + 1 : start;
+      const bodyEnd =
+        i + 1 < matches.length ? matches[i + 1].index : content.length;
+      sections.push({
+        title: matches[i].title,
+        body: content.substring(bodyStart, bodyEnd).trim(),
+      });
+    }
+  }
+
+  // Parse items from each section
+  for (const sec of sections) {
+    const items = parseSectionItems(sec.body);
+    const lowerTitle = sec.title.toLowerCase();
+
+    if (lowerTitle.includes("major")) {
+      result.major.push(...items);
+    } else if (lowerTitle.includes("minor")) {
+      result.minor.push(...items);
+    } else if (lowerTitle.includes("patch")) {
+      result.patch.push(...items);
+    } else {
+      result.other.push(...items);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Parses individual bullet items from a section body.
+ */
+function parseSectionItems(body: string): HighlightItem[] {
+  if (!body) return [];
+
+  const items: HighlightItem[] = [];
+  const lines = body.split(/\r?\n/);
+
+  let currentItem: HighlightItem | null = null;
+  let detailLines: string[] = [];
+
+  const commitItemRegex = /^[-*]\s+(?:([0-9a-f]{7,8}):\s*)?(.*)$/;
+
+  for (const line of lines) {
+    // Check if this line starts a top-level list item (not indented)
+    const topLevelMatch = line.match(/^[-*]\s+(.*)$/);
+    const isIndented = /^\s+[-*]/.test(line) || /^\s{2,}/.test(line);
+
+    if (topLevelMatch && !isIndented) {
+      if (currentItem) {
+        currentItem.details = detailLines.join("\n").trim();
+        items.push(currentItem);
+        detailLines = [];
+      }
+
+      const match = line.match(commitItemRegex);
+      const commit = match && match[1] ? match[1] : undefined;
+      const title = match && match[2] ? match[2].trim() : topLevelMatch[1].trim();
+
+      currentItem = {
+        commit,
+        title,
+        details: "",
+      };
+    } else if (currentItem) {
+      detailLines.push(line);
+    }
+  }
+
+  if (currentItem) {
+    currentItem.details = detailLines.join("\n").trim();
+    items.push(currentItem);
+  }
+
+  return items;
+}
+
+/**
+ * Extracts and parses release highlights for Mundus desktop app.
+ * If targetVersion is 'dev' or not found, it finds the latest version with release content.
+ * If sinceVersion is provided, it aggregates highlights across the upgraded versions.
+ */
+export function parseAppReleaseHighlights(
+  changelogMarkdown: string,
+  targetVersion: string,
+  sinceVersion?: string,
+): AppReleaseHighlight[] {
+  if (!changelogMarkdown) return [];
+
+  const entries = parseChangelogVersions(changelogMarkdown);
+  if (entries.length === 0) return [];
+
+  const cleanVer = (v: string) => v.replace(/^v/i, "").trim();
+  const targetClean = cleanVer(targetVersion);
+  const sinceClean = sinceVersion ? cleanVer(sinceVersion) : null;
+
+  // Find index of target entry
+  let targetIndex = entries.findIndex(
+    (e) => cleanVer(e.version) === targetClean,
+  );
+
+  // If running in dev mode or version not found in changelog, default to the latest version entry with notes
+  if (targetIndex === -1 || targetClean === "dev") {
+    targetIndex = entries.findIndex((e) => e.content.trim().length > 0);
+    if (targetIndex === -1) targetIndex = 0;
+  }
+
+  // Find since index if provided
+  let sinceIndex = -1;
+  if (sinceClean && sinceClean !== targetClean && sinceClean !== "dev") {
+    sinceIndex = entries.findIndex((e) => cleanVer(e.version) === sinceClean);
+  }
+
+  // Determine which entries to include
+  const selectedEntries: ChangelogEntry[] = [];
+  if (sinceIndex !== -1 && sinceIndex > targetIndex) {
+    // Include all releases between target and since (exclusive of since)
+    for (let i = targetIndex; i < sinceIndex; i++) {
+      selectedEntries.push(entries[i]);
+    }
+  } else {
+    selectedEntries.push(entries[targetIndex]);
+  }
+
+  // Parse each selected entry
+  const highlights: AppReleaseHighlight[] = [];
+  for (const entry of selectedEntries) {
+    const highlight = parseReleaseSections(entry.version, entry.content);
+    highlights.push(highlight);
+  }
+
+  // If the target version has no notes, but older versions do, and only 1 was selected,
+  // check if we can fall back to the closest previous release with notes so the user isn't shown an empty modal.
+  if (
+    highlights.length === 1 &&
+    !hasHighlights(highlights[0]) &&
+    targetIndex + 1 < entries.length
+  ) {
+    for (let i = targetIndex + 1; i < entries.length; i++) {
+      if (entries[i].content.trim().length > 0) {
+        const fallback = parseReleaseSections(
+          entries[i].version,
+          entries[i].content,
+        );
+        if (hasHighlights(fallback)) {
+          // Keep the target version header so user sees their version, but include the latest notes
+          highlights[0] = {
+            ...fallback,
+            version: `${highlights[0].version} (Notes from v${fallback.version})`,
+          };
+          break;
+        }
+      }
+    }
+  }
+
+  return highlights;
+}
+
 /**
  * Parses a raw changelog string from ESOUI and attempts to split it into discrete version entries
  * based on common formatting heuristics (e.g. [B]v1.2.3[/B], 1.2.3 - Date, 2021-07-24).

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { FolderOpen, Plus, Trash2, CheckCircle2, Search } from "lucide-react";
 import { AutoDetectModal } from "../components/AutoDetectModal";
+import { GetVersion } from "../../wailsjs/go/main/App";
 
 export function SetupWizardView() {
   const { updateConfig, selectDirectory, addContext, switchContext } =
@@ -58,8 +59,16 @@ export function SetupWizardView() {
       await switchContext(contexts[0].name);
     }
 
+    let currentVersion = "";
+    try {
+      currentVersion = await GetVersion();
+    } catch {
+      // ignore
+    }
+
     await updateConfig({
       setup_complete: true,
+      last_seen_app_version: currentVersion,
     });
   };
 

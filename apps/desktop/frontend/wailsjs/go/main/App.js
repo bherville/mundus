@@ -54,6 +54,10 @@ export function GetAddonShareLinks(arg1) {
   return window['go']['main']['App']['GetAddonShareLinks'](arg1);
 }
 
+export function GetAppChangelog() {
+  return window['go']['main']['App']['GetAppChangelog']();
+}
+
 export function GetAuthorAddons(arg1, arg2) {
   return window['go']['main']['App']['GetAuthorAddons'](arg1, arg2);
 }
