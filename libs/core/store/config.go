@@ -56,9 +56,11 @@ type Config struct {
 	WindowPosY                  int                `json:"window_pos_y,omitempty" mapstructure:"window_pos_y"`
 	WindowMaximized             bool               `json:"window_maximized,omitempty" mapstructure:"window_maximized"`
 	CatalogCacheTTL             int                `json:"catalog_cache_ttl" mapstructure:"catalog_cache_ttl"`
-	EnableNotifications        bool               `json:"enable_notifications" mapstructure:"enable_notifications"`
-	FollowedAuthors             []domain.FollowedAuthor `json:"followed_authors" mapstructure:"followed_authors"`
-	AuthorLinks                 []domain.AuthorLink     `json:"author_links" mapstructure:"author_links"`
+	EnableNotifications        bool                    `json:"enable_notifications" mapstructure:"enable_notifications"`
+	FollowedAuthors            []domain.FollowedAuthor `json:"followed_authors" mapstructure:"followed_authors"`
+	AuthorLinks                []domain.AuthorLink     `json:"author_links" mapstructure:"author_links"`
+	LastSeenAppVersion         string                  `json:"last_seen_app_version" mapstructure:"last_seen_app_version"`
+	SuppressedPrompts          map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
 }
 
 // GetConfig retrieves the application configuration using Viper.
@@ -78,6 +80,7 @@ func (s *LocalStore) GetConfig() (Config, error) {
 				AutoCheckAddonUpdates: true,
 				ShareShortenerEnabled: true,
 				LoadRemoteMedia:       true,
+				SuppressedPrompts:     make(map[string]bool),
 			}, nil
 		}
 	}
@@ -100,6 +103,9 @@ func (s *LocalStore) GetConfig() (Config, error) {
 
 	if config.APIKeys == nil {
 		config.APIKeys = make(map[string]string)
+	}
+	if config.SuppressedPrompts == nil {
+		config.SuppressedPrompts = make(map[string]bool)
 	}
 	if config.Contexts == nil {
 		config.Contexts = make(map[string]Context)
@@ -164,6 +170,9 @@ func (s *LocalStore) GetConfig() (Config, error) {
 func (s *LocalStore) SaveConfig(cfg Config) error {
 	if cfg.APIKeys == nil {
 		cfg.APIKeys = make(map[string]string)
+	}
+	if cfg.SuppressedPrompts == nil {
+		cfg.SuppressedPrompts = make(map[string]bool)
 	}
 
 	data, err := json.MarshalIndent(cfg, "", "  ")

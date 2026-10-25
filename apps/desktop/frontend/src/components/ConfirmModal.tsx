@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { X, AlertTriangle, HelpCircle } from "lucide-react";
 import {
   Dialog,
@@ -6,6 +6,7 @@ import {
   DialogTitle,
   DialogBackdrop,
 } from "@headlessui/react";
+import { useSettingsStore } from "../stores/settingsStore";
 
 export interface ConfirmModalProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ export interface ConfirmModalProps {
   confirmText?: string;
   cancelText?: string;
   isDestructive?: boolean;
+  suppressKey?: string;
+  suppressLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
   children?: React.ReactNode;
@@ -26,10 +29,27 @@ export function ConfirmModal({
   confirmText = "Confirm",
   cancelText = "Cancel",
   isDestructive = false,
+  suppressKey,
+  suppressLabel,
   onConfirm,
   onCancel,
   children,
 }: ConfirmModalProps) {
+  const [neverShowAgain, setNeverShowAgain] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setNeverShowAgain(false);
+    }
+  }, [isOpen]);
+
+  const handleConfirm = () => {
+    if (suppressKey && neverShowAgain) {
+      useSettingsStore.getState().setPromptSuppressed(suppressKey, true);
+    }
+    onConfirm();
+  };
+
   return (
     <Dialog open={isOpen} onClose={onCancel} className="relative z-50">
       <DialogBackdrop
@@ -66,23 +86,39 @@ export function ConfirmModal({
             {children && <div>{children}</div>}
           </div>
 
-          <div className="p-4 border-t border-eso-charcoal flex justify-end gap-3 bg-eso-charcoal/10 rounded-b-xl">
-            <button
-              onClick={onCancel}
-              className="px-4 py-2 text-eso-light bg-eso-charcoal hover:bg-eso-charcoal-light rounded-lg transition-colors border border-eso-charcoal outline-none focus:ring-2 focus:ring-eso-gold"
-            >
-              {cancelText}
-            </button>
-            <button
-              onClick={onConfirm}
-              className={`px-4 py-2 font-semibold rounded-lg transition-colors outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-eso-navy ${
-                isDestructive
-                  ? "bg-red-500 hover:bg-red-600 text-eso-light border border-red-600 focus:ring-red-500"
-                  : "bg-eso-gold hover:bg-yellow-500 text-eso-navy border border-transparent focus:ring-eso-gold"
-              }`}
-            >
-              {confirmText}
-            </button>
+          <div className="p-4 border-t border-eso-charcoal flex items-center justify-between gap-3 bg-eso-charcoal/10 rounded-b-xl">
+            {suppressKey ? (
+              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-eso-stone hover:text-eso-light transition-colors">
+                <input
+                  type="checkbox"
+                  checked={neverShowAgain}
+                  onChange={(e) => setNeverShowAgain(e.target.checked)}
+                  className="w-4 h-4 rounded bg-eso-charcoal/50 border-eso-charcoal text-eso-gold focus:ring-eso-gold focus:ring-offset-0 cursor-pointer accent-eso-gold"
+                />
+                <span>{suppressLabel || "Don't ask again"}</span>
+              </label>
+            ) : (
+              <div />
+            )}
+
+            <div className="flex items-center gap-3">
+              <button
+                onClick={onCancel}
+                className="px-4 py-2 text-eso-light bg-eso-charcoal hover:bg-eso-charcoal-light rounded-lg transition-colors border border-eso-charcoal outline-none focus:ring-2 focus:ring-eso-gold"
+              >
+                {cancelText}
+              </button>
+              <button
+                onClick={handleConfirm}
+                className={`px-4 py-2 font-semibold rounded-lg transition-colors outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-eso-navy ${
+                  isDestructive
+                    ? "bg-red-500 hover:bg-red-600 text-eso-light border border-red-600 focus:ring-red-500"
+                    : "bg-eso-gold hover:bg-yellow-500 text-eso-navy border border-transparent focus:ring-eso-gold"
+                }`}
+              >
+                {confirmText}
+              </button>
+            </div>
           </div>
         </DialogPanel>
       </div>

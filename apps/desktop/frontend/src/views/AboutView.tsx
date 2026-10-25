@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ExternalLink, RefreshCw, Download } from "lucide-react";
+import { ExternalLink, RefreshCw, Download, Sparkles } from "lucide-react";
 import { SiGitlab } from "@icons-pack/react-simple-icons";
 import {
   BrowserOpenURL,
@@ -14,6 +14,7 @@ import {
 import { toast } from "react-hot-toast";
 import { UpdateInfo } from "../components/UpdateBanner";
 import { ChangelogModal } from "../components/ChangelogModal";
+import { WhatsNewModal } from "../components/WhatsNewModal";
 import { useTranslation } from "react-i18next";
 
 export function AboutView() {
@@ -22,6 +23,7 @@ export function AboutView() {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
   const [isChangelogOpen, setIsChangelogOpen] = useState(false);
+  const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -155,6 +157,13 @@ export function AboutView() {
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4 border-t border-eso-charcoal/50">
             <button
+              onClick={() => setIsWhatsNewOpen(true)}
+              className="flex items-center gap-2 px-6 py-3 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-eso-gold/10 group"
+            >
+              <Sparkles className="w-5 h-5 text-eso-gold group-hover:scale-110 transition-transform" />
+              <span>{t("whatsNew.title", "What's New in Mundus")}</span>
+            </button>
+            <button
               onClick={openRepo}
               className="flex items-center gap-2 px-6 py-3 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-eso-gold/10 group"
             >
@@ -172,6 +181,12 @@ export function AboutView() {
         </p>
         <p className="text-eso-stone/60 text-xs">{t("about.disclaimer")}</p>
       </div>
+
+      <WhatsNewModal
+        isOpen={isWhatsNewOpen}
+        version={version}
+        onClose={() => setIsWhatsNewOpen(false)}
+      />
 
       {updateInfo && (
         <ChangelogModal

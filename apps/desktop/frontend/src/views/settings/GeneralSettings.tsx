@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useAddonStore } from "../../stores/addonStore";
-import { RefreshCw, Key } from "lucide-react";
+import { RefreshCw, Key, MessageSquareOff, RotateCcw } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ImportMinionConfig } from "../../../wailsjs/go/main/App";
 import { Environment } from "../../../wailsjs/runtime/runtime";
+import { useTranslation } from "react-i18next";
 
 export function GeneralSettings() {
-  const { config, updateConfig } = useSettingsStore();
+  const { config, updateConfig, resetAllSuppressedPrompts } = useSettingsStore();
   const [isDesktop, setIsDesktop] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     Environment()
@@ -154,6 +156,74 @@ export function GeneralSettings() {
                 className="flex items-center gap-2 px-6 py-2.5 bg-eso-gold text-eso-navy font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors"
               >
                 <span>Import from Minion</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Prompts & Dialogs */}
+        <div className="p-6 border-t border-eso-charcoal">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2 bg-eso-charcoal rounded-lg">
+              <MessageSquareOff className="w-5 h-5 text-eso-gold" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-eso-light">
+                {t("prompts.title", "Prompts & Dialogs")}
+              </h3>
+              <p className="text-sm text-eso-stone">
+                {t(
+                  "prompts.subtitle",
+                  "Manage confirmation dialogs and informational modals that have been dismissed permanently.",
+                )}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {config.suppressed_prompts &&
+            Object.keys(config.suppressed_prompts).length > 0 ? (
+              <div className="bg-eso-charcoal/20 border border-eso-charcoal/50 rounded-lg p-3 text-xs text-eso-stone space-y-1">
+                <p className="font-semibold text-eso-light">
+                  Active Dismissed Prompts:
+                </p>
+                <ul className="list-disc list-inside space-y-0.5 text-eso-stone/80">
+                  {config.suppressed_prompts["whats_new"] && (
+                    <li>{t("prompts.whatsNewSuppressed", "What's New modal is currently suppressed on updates")}</li>
+                  )}
+                  {Object.keys(config.suppressed_prompts)
+                    .filter((k) => k !== "whats_new")
+                    .map((k) => (
+                      <li key={k}>Custom confirmation suppressed: {k}</li>
+                    ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="text-xs text-eso-stone/70">
+                {t("prompts.noPromptsSuppressed", "No prompts or modals are currently suppressed.")}
+              </p>
+            )}
+
+            <div className="flex justify-between items-center pt-2">
+              <span className="text-sm text-eso-stone">
+                Reset all opt-in <strong>"Never Show Again"</strong> choices across the application.
+              </span>
+
+              <button
+                onClick={async () => {
+                  try {
+                    await resetAllSuppressedPrompts();
+                    toast.success(
+                      t("prompts.resetToast", "All 'Never Show Again' preferences have been reset."),
+                    );
+                  } catch (e: any) {
+                    toast.error("Error resetting prompts: " + e);
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal rounded-lg transition-colors text-sm font-medium"
+              >
+                <RotateCcw className="w-4 h-4 text-eso-stone" />
+                <span>{t("prompts.resetButton", "Reset 'Never Show Again' Prompts")}</span>
               </button>
             </div>
           </div>

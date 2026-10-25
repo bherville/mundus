@@ -36,6 +36,12 @@ interface SettingsState {
   authenticateGoogleDrive: () => Promise<void>;
   autoDetectContexts: (drives: string[]) => Promise<Record<string, string>>;
   getAvailableDrives: () => Promise<string[]>;
+
+  // Prompt suppression & version helpers
+  isPromptSuppressed: (key: string) => boolean;
+  setPromptSuppressed: (key: string, suppressed: boolean) => Promise<void>;
+  resetAllSuppressedPrompts: () => Promise<void>;
+  setLastSeenAppVersion: (version: string) => Promise<void>;
 }
 
 export const useSettingsStore = create<SettingsState>((set, get) => ({
@@ -68,6 +74,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         ...currentConfig.api_keys,
         ...(updates.api_keys || {}),
       },
+      suppressed_prompts: updates.suppressed_prompts !== undefined
+        ? updates.suppressed_prompts
+        : { ...(currentConfig.suppressed_prompts || {}) },
     });
 
     set({ isLoading: true, error: null });
@@ -187,5 +196,45 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ error: err.message || String(err) });
       return [];
     }
+  },
+
+  isPromptSuppressed: (key: string) => {
+    const config = get().config;
+    return !!(config?.suppressed_prompts && config.suppressed_prompts[key]);
+  },
+
+  setPromptSuppressed: async (key: string, suppressed: boolean) => {
+    const currentConfig = get().config;
+    if (!currentConfig) return;
+    const suppressedPrompts = { ...(currentConfig.suppressed_prompts || {}) };
+    if (suppressed) {
+      suppressedPrompts[key] = true;
+    } else {
+      delete suppressedPrompts[key];
+    }
+    await get().updateConfig({
+      suppressed_prompts: suppressedPrompts,
+    });
+  },
+
+  resetAllSuppressedPrompts: async () => {
+    const currentConfig = get().config;
+    if (!currentConfig) return;
+    const newConfig = new store.Config({
+      ...currentConfig,
+      suppressed_prompts: {},
+      ignored_app_version: "",
+    });
+    set({ isLoading: true, error: null });
+    try {
+      await SaveSettings(newConfig);
+      set({ config: newConfig, isLoading: false });
+    } catch (err: any) {
+      set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
+  setLastSeenAppVersion: async (version: string) => {
+    await get().updateConfig({ last_seen_app_version: version });
   },
 }));

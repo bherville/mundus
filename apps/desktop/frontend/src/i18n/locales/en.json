@@ -103,5 +103,25 @@
     "enable": "Enable Auto-Check",
     "toastEnabled": "Automatic updates enabled!",
     "toastDisabled": "Automatic updates disabled."
+  },
+  "whatsNew": {
+    "title": "What's New in Mundus",
+    "subtitle": "Discover the latest features, enhancements, and fixes in this release.",
+    "newFeatures": "New Features",
+    "improvementsAndFixes": "Improvements & Fixes",
+    "majorChanges": "Major Changes",
+    "otherChanges": "Other Changes",
+    "noNotes": "Welcome to version {{version}}! Check out the repository for the latest commits and releases.",
+    "neverShowAgain": "Don't show What's New after future updates",
+    "gotIt": "Got It!",
+    "viewFullChangelog": "View Full Changelog"
+  },
+  "prompts": {
+    "title": "Prompts & Dialogs",
+    "subtitle": "Manage confirmation dialogs and informational modals that have been dismissed permanently.",
+    "resetButton": "Reset 'Never Show Again' Prompts",
+    "resetToast": "All 'Never Show Again' preferences have been reset.",
+    "whatsNewSuppressed": "What's New modal is currently suppressed on updates",
+    "noPromptsSuppressed": "No prompts or modals are currently suppressed"
   }
 }

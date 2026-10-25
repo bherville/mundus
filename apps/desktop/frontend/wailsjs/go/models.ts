@@ -822,6 +822,8 @@ export namespace store {
     enable_notifications: boolean;
     followed_authors: domain.FollowedAuthor[];
     author_links: domain.AuthorLink[];
+    last_seen_app_version: string;
+    suppressed_prompts: Record<string, boolean>;
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -871,6 +873,8 @@ export namespace store {
         source["author_links"],
         domain.AuthorLink,
       );
+      this.last_seen_app_version = source["last_seen_app_version"];
+      this.suppressed_prompts = source["suppressed_prompts"] || {};
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {

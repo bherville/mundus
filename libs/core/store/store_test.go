@@ -484,9 +484,23 @@ func TestLocalStore_NewLocalStore_And_Detection(t *testing.T) {
 		t.Fatalf("GetConfig failed: %v", err)
 	}
 	cfg.CatalogCacheTTL = 60
+	cfg.LastSeenAppVersion = "0.39.2"
+	cfg.SuppressedPrompts["whats_new"] = true
 	err = s.SaveConfig(cfg)
 	if err != nil {
 		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	// Verify persistence of LastSeenAppVersion and SuppressedPrompts
+	cfgReloaded, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("Reloading config failed: %v", err)
+	}
+	if cfgReloaded.LastSeenAppVersion != "0.39.2" {
+		t.Errorf("Expected LastSeenAppVersion '0.39.2', got %q", cfgReloaded.LastSeenAppVersion)
+	}
+	if !cfgReloaded.SuppressedPrompts["whats_new"] {
+		t.Errorf("Expected SuppressedPrompts['whats_new'] to be true")
 	}
 }
 

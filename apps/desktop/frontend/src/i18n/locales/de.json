@@ -103,5 +103,25 @@
     "enable": "Automatische Prüfung aktivieren",
     "toastEnabled": "Automatische Updates aktiviert!",
     "toastDisabled": "Automatische Updates deaktiviert."
+  },
+  "whatsNew": {
+    "title": "Neuigkeiten in Mundus",
+    "subtitle": "Entdecken Sie die neuesten Funktionen, Verbesserungen und Korrekturen in dieser Version.",
+    "newFeatures": "Neue Funktionen",
+    "improvementsAndFixes": "Verbesserungen & Korrekturen",
+    "majorChanges": "Wichtige Änderungen",
+    "otherChanges": "Sonstige Änderungen",
+    "noNotes": "Willkommen bei Version {{version}}! Besuchen Sie das Repository für ausführliche Versionshinweise.",
+    "neverShowAgain": "Nach zukünftigen Updates nicht mehr anzeigen",
+    "gotIt": "Verstanden!",
+    "viewFullChangelog": "Vollständiges Changelog anzeigen"
+  },
+  "prompts": {
+    "title": "Eingabeaufforderungen & Dialoge",
+    "subtitle": "Bestätigungsdialoge und Informationsfenster verwalten, die dauerhaft ausgeblendet wurden.",
+    "resetButton": "„Nicht mehr anzeigen“-Einstellungen zurücksetzen",
+    "resetToast": "Alle „Nicht mehr anzeigen“-Einstellungen wurden zurückgesetzt.",
+    "whatsNewSuppressed": "Das Neuigkeiten-Fenster ist derzeit bei Updates deaktiviert",
+    "noPromptsSuppressed": "Derzeit sind keine Dialoge oder Fenster ausgeblendet"
   }
 }

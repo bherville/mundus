@@ -11,6 +11,7 @@ import {
   Shield,
 } from "lucide-react";
 import { AutoDetectModal } from "../components/AutoDetectModal";
+import { GetVersion } from "../../wailsjs/go/main/App";
 import {
   PrivacyControls,
   PrivacyValues,
@@ -89,8 +90,16 @@ export function SetupWizardView() {
       await switchContext(contexts[0].name);
     }
 
+    let currentVersion = "";
+    try {
+      currentVersion = await GetVersion();
+    } catch {
+      // ignore
+    }
+
     await updateConfig({
       setup_complete: true,
+      last_seen_app_version: currentVersion,
       update_check_prompted: true,
       share_shortener_enabled: privacyValues.share_shortener_enabled,
       auto_check_updates: privacyValues.auto_check_updates,
