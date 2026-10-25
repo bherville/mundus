@@ -78,15 +78,15 @@ export function AddonCard({
   onClick,
   compact,
 }: AddonCardProps) {
-  const [showUninstallModal, setShowUninstallModal] = useState(false);
   const [showReinstallModal, setShowReinstallModal] = useState(false);
-  const [removeVars, setRemoveVars] = useState(false);
+  const [reinstallRemoveVars, setReinstallRemoveVars] = useState(false);
   const [showDependsOn, setShowDependsOn] = useState(false);
   const [showRequiredBy, setShowRequiredBy] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [fetchedDesc, setFetchedDesc] = useState<string | null>(null);
 
-  const { openAuthorModal, isFollowingAuthor, selectedProvider } = useAddonStore();
+  const { openAuthorModal, isFollowingAuthor, selectedProvider } =
+    useAddonStore();
   const tasks = useQueueStore((s) => s.tasks);
   const folderName = propFolderName || addon.id || addon.name || "";
   const queueStatus = getAddonQueueStatus(addon.id, folderName, tasks);
@@ -108,7 +108,8 @@ export function AddonCard({
   const displayDesc = addon.description || fetchedDesc || "";
 
   if (compact) {
-    let compactCardStyle = "bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full";
+    let compactCardStyle =
+      "bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full";
     if (onClick) {
       compactCardStyle += " cursor-pointer hover:border-eso-gold/30";
     }
@@ -131,12 +132,18 @@ export function AddonCard({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        openAuthorModal(addon.author, addon.provider_name || selectedProvider);
+                        openAuthorModal(
+                          addon.author,
+                          addon.provider_name || selectedProvider,
+                        );
                       }}
                       className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
                     >
                       <span>{addon.author}</span>
-                      {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
+                      {isFollowingAuthor(
+                        addon.provider_name || selectedProvider,
+                        addon.author,
+                      ) && (
                         <Heart className="w-3 h-3 text-red-400 fill-red-400 shrink-0" />
                       )}
                     </button>
@@ -160,63 +167,60 @@ export function AddonCard({
                 <>
                   {status === "available" && onInstall && (
                     <button
-                      onClick={(e) => { e.stopPropagation(); onInstall(); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onInstall();
+                      }}
                       disabled={isInstalling}
                       className="flex items-center justify-center p-1.5 bg-eso-gold text-eso-navy rounded-md hover:bg-yellow-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Install"
                     >
-                      {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+                      {isInstalling ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Download className="w-4 h-4" />
+                      )}
                     </button>
                   )}
                   {status === "update_ready" && onUpdate && (
                     <button
-                      onClick={(e) => { e.stopPropagation(); onUpdate(); }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdate();
+                      }}
                       disabled={isInstalling}
                       className="flex items-center justify-center p-1.5 bg-eso-gold text-eso-navy rounded-md hover:bg-yellow-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Update"
                     >
-                      {isInstalling ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowUpCircle className="w-4 h-4" />}
+                      {isInstalling ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <ArrowUpCircle className="w-4 h-4" />
+                      )}
                     </button>
                   )}
-                  {status !== "available" && status !== "Unmanaged" && status !== "Conflict" && onRemove && (
-                    <button
-                      onClick={(e) => { e.stopPropagation(); setShowUninstallModal(true); }}
-                      className="flex items-center justify-center p-1.5 text-eso-stone hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors"
-                      title="Uninstall"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  )}
+                  {status !== "available" &&
+                    status !== "Unmanaged" &&
+                    status !== "Conflict" &&
+                    onRemove && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          useAddonStore
+                            .getState()
+                            .openUninstallModal(addon, folderName);
+                        }}
+                        className="flex items-center justify-center p-1.5 text-eso-stone hover:text-red-400 hover:bg-red-500/10 rounded-md transition-colors"
+                        title="Uninstall"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
                 </>
               )}
             </div>
           </div>
         </div>
-
-        <ConfirmModal
-          isOpen={showUninstallModal}
-          title="Uninstall Addon"
-          message={`Are you sure you want to uninstall ${addon.name}?`}
-          confirmText="Uninstall"
-          isDestructive={true}
-          onConfirm={() => {
-            setShowUninstallModal(false);
-            useAddonStore.getState().removeAddon(addon.id, removeVars);
-          }}
-          onCancel={() => setShowUninstallModal(false)}
-        >
-          <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
-            <input
-              type="checkbox"
-              checked={removeVars}
-              onChange={(e) => setRemoveVars(e.target.checked)}
-              className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
-            />
-            <span className="text-sm font-medium text-eso-light">
-              Delete stored variables (SavedVariables)
-            </span>
-          </label>
-        </ConfirmModal>
       </>
     );
   }
@@ -355,12 +359,18 @@ export function AddonCard({
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    openAuthorModal(addon.author, addon.provider_name || selectedProvider);
+                    openAuthorModal(
+                      addon.author,
+                      addon.provider_name || selectedProvider,
+                    );
                   }}
                   className="text-eso-light hover:text-eso-gold transition-colors hover:underline cursor-pointer inline-flex items-center gap-1 font-medium"
                 >
                   <span>{addon.author}</span>
-                  {isFollowingAuthor(addon.provider_name || selectedProvider, addon.author) && (
+                  {isFollowingAuthor(
+                    addon.provider_name || selectedProvider,
+                    addon.author,
+                  ) && (
                     <Heart className="w-3.5 h-3.5 text-red-400 fill-red-400 shrink-0" />
                   )}
                 </button>
@@ -588,7 +598,11 @@ export function AddonCard({
                     <ActionMenu
                       status={status}
                       isIgnored={addon.ignored}
-                      onUninstall={() => setShowUninstallModal(true)}
+                      onUninstall={() =>
+                        useAddonStore
+                          .getState()
+                          .openUninstallModal(addon, folderName)
+                      }
                       onReinstall={() => setShowReinstallModal(true)}
                       onToggleIgnore={() =>
                         useAddonStore
@@ -636,31 +650,6 @@ export function AddonCard({
       </div>
 
       <ConfirmModal
-        isOpen={showUninstallModal}
-        title="Uninstall Addon"
-        message={`Are you sure you want to uninstall ${addon.name}?`}
-        confirmText="Uninstall"
-        isDestructive={true}
-        onConfirm={() => {
-          setShowUninstallModal(false);
-          useAddonStore.getState().removeAddon(addon.id, removeVars);
-        }}
-        onCancel={() => setShowUninstallModal(false)}
-      >
-        <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
-          <input
-            type="checkbox"
-            checked={removeVars}
-            onChange={(e) => setRemoveVars(e.target.checked)}
-            className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
-          />
-          <span className="text-sm font-medium text-eso-light">
-            Delete stored variables (SavedVariables)
-          </span>
-        </label>
-      </ConfirmModal>
-
-      <ConfirmModal
         isOpen={showReinstallModal}
         title="Reinstall Addon"
         message={`Are you sure you want to reinstall ${addon.name}? This will re-download and extract the addon.`}
@@ -668,15 +657,15 @@ export function AddonCard({
         isDestructive={true}
         onConfirm={() => {
           setShowReinstallModal(false);
-          useAddonStore.getState().reinstallAddon(addon.id, removeVars);
+          useAddonStore.getState().reinstallAddon(addon.id, reinstallRemoveVars);
         }}
         onCancel={() => setShowReinstallModal(false)}
       >
         <label className="flex items-center gap-3 mt-4 p-3 bg-eso-charcoal/30 rounded-lg cursor-pointer hover:bg-eso-charcoal/50 transition-colors border border-eso-charcoal">
           <input
             type="checkbox"
-            checked={removeVars}
-            onChange={(e) => setRemoveVars(e.target.checked)}
+            checked={reinstallRemoveVars}
+            onChange={(e) => setReinstallRemoveVars(e.target.checked)}
             className="w-5 h-5 accent-red-500 rounded border-eso-charcoal bg-eso-navy text-red-500 focus:ring-red-500 cursor-pointer"
           />
           <span className="text-sm font-medium text-eso-light">

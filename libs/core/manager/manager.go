@@ -306,30 +306,159 @@ func (m *AddonManager) GetDependencyGraph() (domain.DependencyGraph, error) {
 
 	// Identify orphans
 	for folderName, node := range graph.Nodes {
-		isLibFolder := false
-		if len(folderName) >= 3 {
-			// Case-insensitive check for "lib" prefix
-			if folderName[:3] == "Lib" || folderName[:3] == "lib" || folderName[:3] == "LIB" {
-				isLibFolder = true
-			}
-		}
-
-		// Some addons might just specify "library" in Category
-		isLibCategory := false
-		if node.Addon.Metadata.Category != "" {
-			// Simple check, or could use strings.Contains
-			cat := node.Addon.Metadata.Category
-			if cat == "Library" || cat == "library" || cat == "Libraries" {
-				isLibCategory = true
-			}
-		}
-
-		if (isLibFolder || isLibCategory) && len(node.DependentDirs) == 0 {
+		if isLibraryNode(folderName, node.Addon.Metadata.Category) && len(node.DependentDirs) == 0 {
 			graph.Orphans = append(graph.Orphans, node.Addon)
 		}
 	}
 
 	return graph, nil
+}
+
+// isLibraryNode checks if an addon qualifies as a library based on its folder name or category.
+func isLibraryNode(folderName string, category string) bool {
+	if len(folderName) >= 3 && strings.EqualFold(folderName[:3], "lib") {
+		return true
+	}
+	if category != "" {
+		cat := strings.ToLower(category)
+		if cat == "library" || cat == "libraries" || strings.Contains(cat, "librar") {
+			return true
+		}
+	}
+	return false
+}
+
+// GetOrphanCandidates simulates the removal of the given addon IDs and returns any libraries
+// in their dependency tree that would have zero remaining dependents if those addons are uninstalled.
+func (m *AddonManager) GetOrphanCandidates(addonIDs []string) ([]domain.Addon, error) {
+	graph, err := m.GetDependencyGraph()
+	if err != nil {
+		return nil, err
+	}
+
+	normalizedToFolder := make(map[string]string)
+	for folderName := range graph.Nodes {
+		normalizedToFolder[strings.ToLower(domain.NormalizeDependencyName(folderName))] = folderName
+	}
+
+	resolveFolder := func(name string) string {
+		if _, ok := graph.Nodes[name]; ok {
+			return name
+		}
+		if f, ok := normalizedToFolder[strings.ToLower(domain.NormalizeDependencyName(name))]; ok {
+			return f
+		}
+		return name
+	}
+
+	// 1. Identify target folders for the uninstalled addons
+	targetFolders := make(map[string]bool)
+	for _, id := range addonIDs {
+		matched := false
+		for folder, node := range graph.Nodes {
+			if (node.Addon.Metadata.ID != "" && node.Addon.Metadata.ID == id) || strings.EqualFold(folder, id) {
+				targetFolders[folder] = true
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			if _, ok := graph.Nodes[id]; ok {
+				targetFolders[id] = true
+			}
+		}
+	}
+
+	if len(targetFolders) == 0 {
+		return nil, nil
+	}
+
+	// 2. Discover all library candidates reachable from targetFolders
+	candidates := make(map[string]bool)
+	var candidateList []string
+	queue := make([]string, 0, len(targetFolders))
+	for f := range targetFolders {
+		queue = append(queue, f)
+	}
+
+	for len(queue) > 0 {
+		curr := queue[0]
+		queue = queue[1:]
+
+		node, ok := graph.Nodes[curr]
+		if !ok {
+			continue
+		}
+
+		for _, dep := range node.DependencyDirs {
+			depFolder := resolveFolder(dep)
+			depNode, ok := graph.Nodes[depFolder]
+			if !ok {
+				continue
+			}
+
+			// Don't include the target addons themselves as candidate library orphans
+			if targetFolders[depFolder] {
+				continue
+			}
+
+			// Only consider library addons
+			if !isLibraryNode(depFolder, depNode.Addon.Metadata.Category) {
+				continue
+			}
+
+			if !candidates[depFolder] {
+				candidates[depFolder] = true
+				candidateList = append(candidateList, depFolder)
+				queue = append(queue, depFolder)
+			}
+		}
+	}
+
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+
+	// 3. Determine which candidates are "alive" (have dependents outside targetFolders and candidates)
+	alive := make(map[string]bool)
+	aliveQueue := make([]string, 0)
+
+	for c := range candidates {
+		cNode := graph.Nodes[c]
+		for _, dep := range cNode.DependentDirs {
+			// If a dependent is not in targetFolders and not in candidates, it is an active addon staying installed
+			if !targetFolders[dep] && !candidates[dep] {
+				alive[c] = true
+				aliveQueue = append(aliveQueue, c)
+				break
+			}
+		}
+	}
+
+	// 4. Propagate "aliveness": if C is alive, all its dependencies are also alive
+	for len(aliveQueue) > 0 {
+		curr := aliveQueue[0]
+		aliveQueue = aliveQueue[1:]
+
+		node := graph.Nodes[curr]
+		for _, dep := range node.DependencyDirs {
+			depFolder := resolveFolder(dep)
+			if candidates[depFolder] && !alive[depFolder] {
+				alive[depFolder] = true
+				aliveQueue = append(aliveQueue, depFolder)
+			}
+		}
+	}
+
+	// 5. Any candidate that is not alive is an orphaned library candidate!
+	var orphans []domain.Addon
+	for _, c := range candidateList {
+		if !alive[c] {
+			orphans = append(orphans, graph.Nodes[c].Addon)
+		}
+	}
+
+	return orphans, nil
 }
 
 // CheckUpdates returns metadata for any installed addons with newer versions available.

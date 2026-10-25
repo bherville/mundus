@@ -109,6 +109,7 @@ export function AddonDetailsModal() {
     isInstalling,
     installAddon,
     removeAddon,
+    openUninstallModal,
     reinstallAddon,
     openLocalFolder,
     openBrowserURL,
@@ -524,9 +525,8 @@ export function AddonDetailsModal() {
                     </button>
                     <button
                       onClick={() => {
-                        if (addon.id) {
-                          removeAddon(addon.id, false);
-                          handleClose();
+                        if (addon) {
+                          openUninstallModal(addon, folderName);
                         }
                       }}
                       disabled={isAddonInstalling}

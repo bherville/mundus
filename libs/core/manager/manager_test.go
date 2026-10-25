@@ -150,3 +150,80 @@ func TestManagerUpdateAllMetadata(t *testing.T) {
 	}
 }
 
+func TestGetOrphanCandidates(t *testing.T) {
+	provider := &MockProvider{}
+	store := &MockStore{
+		installed: []domain.Addon{
+			{
+				InstalledPath: "/addons/AddonA",
+				Metadata:      domain.AddonMetadata{ID: "1", Name: "Addon A", Dependencies: []string{"LibFoo", "LibShared"}},
+			},
+			{
+				InstalledPath: "/addons/AddonB",
+				Metadata:      domain.AddonMetadata{ID: "2", Name: "Addon B", Dependencies: []string{"LibShared"}},
+			},
+			{
+				InstalledPath: "/addons/LibFoo",
+				Metadata:      domain.AddonMetadata{ID: "3", Name: "LibFoo", Dependencies: []string{"LibTransitive"}},
+			},
+			{
+				InstalledPath: "/addons/LibTransitive",
+				Metadata:      domain.AddonMetadata{ID: "4", Name: "LibTransitive"},
+			},
+			{
+				InstalledPath: "/addons/LibShared",
+				Metadata:      domain.AddonMetadata{ID: "5", Name: "LibShared"},
+			},
+			{
+				InstalledPath: "/addons/LibUnrelated",
+				Metadata:      domain.AddonMetadata{ID: "6", Name: "LibUnrelated"},
+			},
+		},
+	}
+
+	mgr := manager.New(provider, store)
+
+	// Test 1: Uninstalling Addon A should orphan LibFoo and LibTransitive, but NOT LibShared (needed by Addon B) and NOT LibUnrelated
+	orphans, err := mgr.GetOrphanCandidates([]string{"1"})
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if len(orphans) != 2 {
+		t.Fatalf("Expected 2 orphan candidates, got %d", len(orphans))
+	}
+
+	orphanNames := make(map[string]bool)
+	for _, o := range orphans {
+		orphanNames[o.Metadata.Name] = true
+	}
+
+	if !orphanNames["LibFoo"] || !orphanNames["LibTransitive"] {
+		t.Errorf("Expected LibFoo and LibTransitive to be orphaned, got: %v", orphans)
+	}
+	if orphanNames["LibShared"] {
+		t.Errorf("LibShared should NOT be orphaned because Addon B depends on it")
+	}
+
+	// Test 2: Uninstalling both Addon A and Addon B should orphan LibFoo, LibTransitive, AND LibShared
+	bothOrphans, err := mgr.GetOrphanCandidates([]string{"1", "2"})
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if len(bothOrphans) != 3 {
+		t.Fatalf("Expected 3 orphan candidates when removing both, got %d", len(bothOrphans))
+	}
+
+	// Test 3: Uninstalling Addon B only (which only depends on LibShared, still needed by Addon A)
+	bOrphans, err := mgr.GetOrphanCandidates([]string{"2"})
+	if err != nil {
+		t.Fatalf("Unexpected error: %v", err)
+	}
+
+	if len(bOrphans) != 0 {
+		t.Fatalf("Expected 0 orphan candidates for Addon B, got %d: %v", len(bOrphans), bOrphans)
+	}
+}
+
+

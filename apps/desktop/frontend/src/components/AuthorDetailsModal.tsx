@@ -32,7 +32,7 @@ export function AuthorDetailsModal({
     installed,
     isInstalling,
     installAddon,
-    removeAddon,
+    openUninstallModal,
     updateAll,
   } = useAddonStore();
 
@@ -86,7 +86,7 @@ export function AuthorDetailsModal({
 
   // Identify all unique providers for the addons
   const distinctProviders = Array.from(
-    new Set(addons.map((a) => a.provider_name || providerName).filter(Boolean))
+    new Set(addons.map((a) => a.provider_name || providerName).filter(Boolean)),
   );
 
   return (
@@ -112,7 +112,9 @@ export function AuthorDetailsModal({
                   {authorName}
                 </DialogTitle>
                 <div className="flex flex-wrap items-center gap-2 mt-1">
-                  <span className="text-xs text-eso-stone">Registry Profiles:</span>
+                  <span className="text-xs text-eso-stone">
+                    Registry Profiles:
+                  </span>
                   {distinctProviders.map((prov) => (
                     <ProviderBadge key={prov} providerName={prov} />
                   ))}
@@ -129,7 +131,9 @@ export function AuthorDetailsModal({
                     : "bg-eso-gold text-eso-navy border-transparent hover:bg-yellow-500"
                 }`}
               >
-                <Heart className={`w-4 h-4 ${following ? "fill-red-400" : ""}`} />
+                <Heart
+                  className={`w-4 h-4 ${following ? "fill-red-400" : ""}`}
+                />
                 <span>{following ? "Following" : "Follow Creator"}</span>
               </button>
               <button
@@ -146,7 +150,9 @@ export function AuthorDetailsModal({
             {loading ? (
               <div className="flex flex-col items-center justify-center py-20 gap-4">
                 <Loader2 className="w-8 h-8 animate-spin text-eso-gold" />
-                <p className="text-sm text-eso-stone">Fetching creator's catalog...</p>
+                <p className="text-sm text-eso-stone">
+                  Fetching creator's catalog...
+                </p>
               </div>
             ) : error ? (
               <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-400">
@@ -155,7 +161,9 @@ export function AuthorDetailsModal({
             ) : addons.length === 0 ? (
               <div className="text-center py-20">
                 <Sparkles className="w-12 h-12 text-eso-charcoal mx-auto mb-3" />
-                <p className="text-eso-stone text-sm">No addons found for this creator.</p>
+                <p className="text-eso-stone text-sm">
+                  No addons found for this creator.
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -168,7 +176,7 @@ export function AuthorDetailsModal({
                       status={status}
                       isInstalling={isInstalling[addon.id]}
                       onInstall={() => installAddon(addon.id)}
-                      onRemove={() => removeAddon(addon.id)}
+                      onRemove={() => openUninstallModal(addon)}
                       onUpdate={() => installAddon(addon.id)}
                       compact
                     />
@@ -183,7 +191,8 @@ export function AuthorDetailsModal({
             <span>{addons.length} addons listed</span>
             {following && (
               <span className="flex items-center gap-1 text-eso-gold">
-                <Heart className="w-3.5 h-3.5 fill-eso-gold" /> You follow this creator
+                <Heart className="w-3.5 h-3.5 fill-eso-gold" /> You follow this
+                creator
               </span>
             )}
           </div>

@@ -28,6 +28,7 @@ import { useProfileStore } from "./stores/profileStore";
 import { AddonDetailsModal } from "./components/AddonDetailsModal";
 import { AuthorDetailsModal } from "./components/AuthorDetailsModal";
 import { DependencyConfirmModal } from "./components/DependencyConfirmModal";
+import { UninstallModal } from "./components/UninstallModal";
 import { ImportWizardModal } from "./components/ImportWizardModal";
 import { PerformanceView } from "./views/PerformanceView";
 import { UpdateBanner, UpdateInfo } from "./components/UpdateBanner";
@@ -52,7 +53,9 @@ export default function App() {
   const [updateProgressMessage, setUpdateProgressMessage] = useState("");
   const [showWhatsNewModal, setShowWhatsNewModal] = useState(false);
   const [currentAppVersion, setCurrentAppVersion] = useState<string>("");
-  const [previousAppVersion, setPreviousAppVersion] = useState<string | undefined>(undefined);
+  const [previousAppVersion, setPreviousAppVersion] = useState<
+    string | undefined
+  >(undefined);
   const hasCheckedWhatsNew = useRef(false);
   const currentView = currentRoute.view;
   const subView = currentRoute.subView;
@@ -339,6 +342,7 @@ export default function App() {
         providerName={authorModal.provider}
       />
       <DependencyConfirmModal />
+      <UninstallModal />
       <ImportWizardModal
         isOpen={importWizardAddons !== null}
         addons={importWizardAddons || []}

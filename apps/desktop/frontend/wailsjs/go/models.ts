@@ -874,7 +874,7 @@ export namespace store {
         domain.AuthorLink,
       );
       this.last_seen_app_version = source["last_seen_app_version"];
-      this.suppressed_prompts = source["suppressed_prompts"] || {};
+      this.suppressed_prompts = source["suppressed_prompts"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
