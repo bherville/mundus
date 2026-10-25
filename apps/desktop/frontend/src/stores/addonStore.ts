@@ -12,6 +12,7 @@ import {
   ExportAddons,
   SearchDependency,
   GetDependencyGraph,
+  GetOrphanCandidates,
   IgnoreUpdate,
   UpdateAllAddons,
   QueueUpdateCheck,
@@ -162,6 +163,19 @@ interface AddonState {
   openAuthorModal: (name: string, provider: string) => void;
   closeAuthorModal: () => void;
 
+  uninstallModal: {
+    isOpen: boolean;
+    addon: domain.Addon | domain.AddonMetadata | null;
+    folderName?: string;
+    orphanCandidates: domain.Addon[];
+    isLoadingCandidates: boolean;
+  };
+  openUninstallModal: (
+    addon: domain.Addon | domain.AddonMetadata,
+    folderName?: string,
+  ) => Promise<void>;
+  closeUninstallModal: () => void;
+
   importWizardAddons: domain.Addon[] | null;
   importWizardOptions: {
     title?: string;
@@ -191,6 +205,13 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     isOpen: false,
     name: "",
     provider: "",
+  },
+  uninstallModal: {
+    isOpen: false,
+    addon: null,
+    folderName: undefined,
+    orphanCandidates: [],
+    isLoadingCandidates: false,
   },
   importWizardAddons: null,
   importWizardOptions: null,
@@ -314,6 +335,67 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         isOpen: false,
         name: "",
         provider: "",
+      },
+    });
+  },
+
+  openUninstallModal: async (addon, folderName) => {
+    set({
+      uninstallModal: {
+        isOpen: true,
+        addon,
+        folderName,
+        orphanCandidates: [],
+        isLoadingCandidates: true,
+      },
+    });
+
+    const id =
+      (addon as domain.AddonMetadata)?.id ||
+      (addon as domain.Addon)?.metadata?.id ||
+      folderName ||
+      "";
+
+    try {
+      if (id) {
+        const candidates = await GetOrphanCandidates([id]);
+        const current = get().uninstallModal;
+        if (current.isOpen && current.addon === addon) {
+          set({
+            uninstallModal: {
+              ...current,
+              orphanCandidates: candidates || [],
+              isLoadingCandidates: false,
+            },
+          });
+        }
+      } else {
+        set((state) => ({
+          uninstallModal: {
+            ...state.uninstallModal,
+            isLoadingCandidates: false,
+          },
+        }));
+      }
+    } catch (err: any) {
+      console.error("Failed to fetch orphan candidates:", err);
+      set((state) => ({
+        uninstallModal: {
+          ...state.uninstallModal,
+          isLoadingCandidates: false,
+        },
+      }));
+    }
+  },
+
+  closeUninstallModal: () => {
+    set({
+      uninstallModal: {
+        isOpen: false,
+        addon: null,
+        folderName: undefined,
+        orphanCandidates: [],
+        isLoadingCandidates: false,
       },
     });
   },

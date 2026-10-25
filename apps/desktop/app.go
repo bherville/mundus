@@ -1091,6 +1091,12 @@ func (a *App) GetDependencyGraph() (domain.DependencyGraph, error) {
 	return a.addonm.GetDependencyGraph()
 }
 
+// GetOrphanCandidates simulates the removal of the given addon IDs and returns any libraries
+// in their dependency tree that would have zero remaining dependents if those addons are uninstalled.
+func (a *App) GetOrphanCandidates(addonIDs []string) ([]domain.Addon, error) {
+	return a.addonm.GetOrphanCandidates(addonIDs)
+}
+
 // AnalyzeLoadImpact calculates heuristic load metrics for all installed addons.
 func (a *App) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
 	return a.addonm.AnalyzeLoadImpact()

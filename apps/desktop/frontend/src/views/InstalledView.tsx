@@ -22,7 +22,10 @@ import {
   Info,
 } from "lucide-react";
 import { LoadingView, ErrorBox, EmptyState } from "../components/UIComponents";
-import { QueueAutoLink, GetInstalledShareLinks } from "../../wailsjs/go/main/App";
+import {
+  QueueAutoLink,
+  GetInstalledShareLinks,
+} from "../../wailsjs/go/main/App";
 import { domain } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
 import {
@@ -39,6 +42,7 @@ export function InstalledView() {
     fetchDependencyGraph,
     dependencyGraph,
     removeAddon,
+    openUninstallModal,
     isInstalling,
     upgradingAddons,
     exportAddons,
@@ -730,7 +734,7 @@ export function InstalledView() {
                     }
                     onRemove={
                       addon.status !== "Unmanaged"
-                        ? () => removeAddon(addon.metadata?.id)
+                        ? () => openUninstallModal(addon, folderName)
                         : undefined
                     }
                     onUpdate={
