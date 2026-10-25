@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.41.0
+
+### Minor Changes
+
+- 3c67ed3: feat(whats-new): add post-upgrade "What's New" modal with changelog parsing and unified prompt suppression (#65)
+
 ## 0.40.0
 
 ### Minor Changes
