@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.42.0
+
+### Minor Changes
+
+- 8f093dd: feat(deps): prompt and clean up orphaned library dependencies on addon uninstall (#64)
+
 ## 0.41.0
 
 ### Minor Changes
