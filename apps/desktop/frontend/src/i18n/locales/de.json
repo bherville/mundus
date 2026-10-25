@@ -34,6 +34,26 @@
     "backups": {
       "title": "Backups & Cloud"
     },
+    "privacy": {
+      "title": "Datenschutz & Netzwerk",
+      "subtitle": "Verwalten Sie externen Netzwerkzugriff, Cloud-Dienste und Offline-Fallbacks.",
+      "sharingTitle": "Freigabe & Link-Datenschutz",
+      "shortenerTitle": "URL-Kürzer für geteilte Links verwenden",
+      "shortenerDesc": "Verwendet apps.bherville.com, um kompakte Freigabe-Links zu generieren. Wenn deaktiviert, werden direkte Weblinks lokal ohne Netzwerkanfragen erstellt. Rich Discord-Vorschauen bleiben unterstützt.",
+      "networkTitle": "Netzwerk & Aktualisierungen",
+      "appUpdatesTitle": "Automatisch nach App-Updates suchen",
+      "appUpdatesDesc": "Sucht beim Start nach neuen Mundus-Anwendungsversionen.",
+      "addonUpdatesTitle": "Automatisch nach Addon-Updates suchen",
+      "addonUpdatesDesc": "Prüft installierte Addons im Hintergrund gegen Online-Kataloge. Wenn deaktiviert, arbeitet die Addon-Verwaltung vollständig offline.",
+      "mediaTitle": "Medien & Inhalte",
+      "remoteMediaTitle": "Externe Addon-Medien laden",
+      "remoteMediaDesc": "Lädt Screenshots und Vorschaubilder vom MMOUI CDN. Wenn deaktiviert, werden lokale Platzhaltersymbole angezeigt, um Ihre IP-Adresse vor Drittanbietern zu schützen.",
+      "disclosureTitle": "Datenschutz & Datenoffenlegung",
+      "localCompanionTitle": "100% Lokaler Begleiter-Speicher",
+      "localCompanionDesc": "Begleiter-Addon-Protokolle (mundus-reporter, mundus-inspector) werden ausschließlich auf Ihrer lokalen Festplatte in SavedVariables gespeichert. Es werden niemals Spielprotokolle oder Leistungsdaten an Server übertragen.",
+      "zeroTelemetryTitle": "Keine-Telemetrie-Garantie",
+      "zeroTelemetryDesc": "Mundus enthält keinerlei Tracking, Analysen, Benutzerprofilierung oder Unternehmens-Telemetrie. Ihre Addon-Sammlung und Nutzungsgewohnheiten bleiben vollkommen privat."
+    },
     "advanced": {
       "title": "Erweitert"
     }

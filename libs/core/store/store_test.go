@@ -550,3 +550,61 @@ func createMockZip(files map[string]string) []byte {
 	w.Close()
 	return buf.Bytes()
 }
+
+func TestPrivacyConfigDefaultsAndPersistence(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "privacy_config_test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	configPath := filepath.Join(tmpDir, "config.json")
+	s := &LocalStore{configPath: configPath}
+
+	// 1. Missing file -> check defaults
+	cfg, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig on missing file failed: %v", err)
+	}
+	if !cfg.ShareShortenerEnabled {
+		t.Errorf("Expected default ShareShortenerEnabled = true, got false")
+	}
+	if !cfg.LoadRemoteMedia {
+		t.Errorf("Expected default LoadRemoteMedia = true, got false")
+	}
+	if !cfg.AutoCheckAddonUpdates {
+		t.Errorf("Expected default AutoCheckAddonUpdates = true, got false")
+	}
+	if !cfg.AutoCheckUpdates {
+		t.Errorf("Expected default AutoCheckUpdates = true, got false")
+	}
+
+	// 2. Explicitly disable privacy settings and save
+	cfg.ShareShortenerEnabled = false
+	cfg.LoadRemoteMedia = false
+	cfg.AutoCheckAddonUpdates = false
+	cfg.AutoCheckUpdates = false
+
+	if err := s.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	// 3. Read back and verify persistence
+	loaded, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig after save failed: %v", err)
+	}
+	if loaded.ShareShortenerEnabled {
+		t.Errorf("Expected loaded ShareShortenerEnabled = false, got true")
+	}
+	if loaded.LoadRemoteMedia {
+		t.Errorf("Expected loaded LoadRemoteMedia = false, got true")
+	}
+	if loaded.AutoCheckAddonUpdates {
+		t.Errorf("Expected loaded AutoCheckAddonUpdates = false, got true")
+	}
+	if loaded.AutoCheckUpdates {
+		t.Errorf("Expected loaded AutoCheckUpdates = false, got true")
+	}
+}
+

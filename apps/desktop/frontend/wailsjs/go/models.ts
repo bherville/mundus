@@ -1,885 +1,894 @@
 export namespace backup {
-	
-	export class BackupMeta {
-	    filename: string;
-	    size: number;
-	    // Go type: time
-	    created_at: any;
-	
-	    static createFrom(source: any = {}) {
-	        return new BackupMeta(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.filename = source["filename"];
-	        this.size = source["size"];
-	        this.created_at = this.convertValues(source["created_at"], null);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
+  export class BackupMeta {
+    filename: string;
+    size: number;
+    // Go type: time
+    created_at: any;
 
+    static createFrom(source: any = {}) {
+      return new BackupMeta(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.filename = source["filename"];
+      this.size = source["size"];
+      this.created_at = this.convertValues(source["created_at"], null);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
 }
 
 export namespace domain {
-	
-	export class LoadMetrics {
-	    folder_size_bytes: number;
-	    lua_file_count: number;
-	    sv_size_bytes: number;
-	    impact_score: number;
-	    impact_level: string;
-	    measured_load_ms?: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new LoadMetrics(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.folder_size_bytes = source["folder_size_bytes"];
-	        this.lua_file_count = source["lua_file_count"];
-	        this.sv_size_bytes = source["sv_size_bytes"];
-	        this.impact_score = source["impact_score"];
-	        this.impact_level = source["impact_level"];
-	        this.measured_load_ms = source["measured_load_ms"];
-	    }
-	}
-	export class AddonScreenshot {
-	    url: string;
-	    thumbnail_url: string;
-	    title?: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new AddonScreenshot(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.url = source["url"];
-	        this.thumbnail_url = source["thumbnail_url"];
-	        this.title = source["title"];
-	    }
-	}
-	export class AddonDependency {
-	    name: string;
-	    provider?: string;
-	    id?: string;
-	    url?: string;
-	    version_requirement?: string;
-	    optional?: boolean;
-	
-	    static createFrom(source: any = {}) {
-	        return new AddonDependency(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.provider = source["provider"];
-	        this.id = source["id"];
-	        this.url = source["url"];
-	        this.version_requirement = source["version_requirement"];
-	        this.optional = source["optional"];
-	    }
-	}
-	export class AddonMetadata {
-	    id: string;
-	    name: string;
-	    author: string;
-	    version: string;
-	    description: string;
-	    category: string;
-	    download_url: string;
-	    url: string;
-	    dependencies: string[];
-	    structured_deps?: AddonDependency[];
-	    sha256?: string;
-	    changelog?: string;
-	    changelog_url: string;
-	    ignored?: boolean;
-	    has_conflict?: boolean;
-	    conflicts?: AddonMetadata[];
-	    last_updated?: number;
-	    provider_name?: string;
-	    install_date?: number;
-	    screenshots?: AddonScreenshot[];
-	
-	    static createFrom(source: any = {}) {
-	        return new AddonMetadata(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.name = source["name"];
-	        this.author = source["author"];
-	        this.version = source["version"];
-	        this.description = source["description"];
-	        this.category = source["category"];
-	        this.download_url = source["download_url"];
-	        this.url = source["url"];
-	        this.dependencies = source["dependencies"];
-	        this.structured_deps = this.convertValues(source["structured_deps"], AddonDependency);
-	        this.sha256 = source["sha256"];
-	        this.changelog = source["changelog"];
-	        this.changelog_url = source["changelog_url"];
-	        this.ignored = source["ignored"];
-	        this.has_conflict = source["has_conflict"];
-	        this.conflicts = this.convertValues(source["conflicts"], AddonMetadata);
-	        this.last_updated = source["last_updated"];
-	        this.provider_name = source["provider_name"];
-	        this.install_date = source["install_date"];
-	        this.screenshots = this.convertValues(source["screenshots"], AddonScreenshot);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class Addon {
-	    metadata: AddonMetadata;
-	    status: string;
-	    installed_path: string;
-	    is_enabled: boolean;
-	    manifest_name?: string;
-	    load_metrics?: LoadMetrics;
-	
-	    static createFrom(source: any = {}) {
-	        return new Addon(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.metadata = this.convertValues(source["metadata"], AddonMetadata);
-	        this.status = source["status"];
-	        this.installed_path = source["installed_path"];
-	        this.is_enabled = source["is_enabled"];
-	        this.manifest_name = source["manifest_name"];
-	        this.load_metrics = this.convertValues(source["load_metrics"], LoadMetrics);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	
-	
-	
-	export class FollowedAuthor {
-	    provider: string;
-	    name: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new FollowedAuthor(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.provider = source["provider"];
-	        this.name = source["name"];
-	    }
-	}
-	export class AuthorLink {
-	    id: string;
-	    alias: string;
-	    authors: FollowedAuthor[];
-	
-	    static createFrom(source: any = {}) {
-	        return new AuthorLink(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.alias = source["alias"];
-	        this.authors = this.convertValues(source["authors"], FollowedAuthor);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class Category {
-	    id: string;
-	    name: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new Category(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.name = source["name"];
-	    }
-	}
-	export class DependencyNode {
-	    addon: Addon;
-	    dependent_dirs: string[];
-	    dependency_dirs: string[];
-	
-	    static createFrom(source: any = {}) {
-	        return new DependencyNode(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.addon = this.convertValues(source["addon"], Addon);
-	        this.dependent_dirs = source["dependent_dirs"];
-	        this.dependency_dirs = source["dependency_dirs"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class DependencyGraph {
-	    nodes: Record<string, DependencyNode>;
-	    orphans: Addon[];
-	
-	    static createFrom(source: any = {}) {
-	        return new DependencyGraph(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.nodes = this.convertValues(source["nodes"], DependencyNode, true);
-	        this.orphans = this.convertValues(source["orphans"], Addon);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	
-	export class ErrorLogEntry {
-	    message: string;
-	    timestamp: number;
-	    count: number;
-	    suspected_addon?: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new ErrorLogEntry(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.message = source["message"];
-	        this.timestamp = source["timestamp"];
-	        this.count = source["count"];
-	        this.suspected_addon = source["suspected_addon"];
-	    }
-	}
-	
-	export class HookCaller {
-	    addon: string;
-	    line: string;
-	    count: number;
-	    timestamp: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new HookCaller(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.addon = source["addon"];
-	        this.line = source["line"];
-	        this.count = source["count"];
-	        this.timestamp = source["timestamp"];
-	    }
-	}
-	export class HookCollision {
-	    target: string;
-	    type: string;
-	    callers: HookCaller[];
-	
-	    static createFrom(source: any = {}) {
-	        return new HookCollision(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.target = source["target"];
-	        this.type = source["type"];
-	        this.callers = this.convertValues(source["callers"], HookCaller);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	
-	export class ProviderInfo {
-	    id: string;
-	    name: string;
-	    is_default: boolean;
-	
-	    static createFrom(source: any = {}) {
-	        return new ProviderInfo(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.name = source["name"];
-	        this.is_default = source["is_default"];
-	    }
-	}
+  export class LoadMetrics {
+    folder_size_bytes: number;
+    lua_file_count: number;
+    sv_size_bytes: number;
+    impact_score: number;
+    impact_level: string;
+    measured_load_ms?: number;
 
+    static createFrom(source: any = {}) {
+      return new LoadMetrics(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.folder_size_bytes = source["folder_size_bytes"];
+      this.lua_file_count = source["lua_file_count"];
+      this.sv_size_bytes = source["sv_size_bytes"];
+      this.impact_score = source["impact_score"];
+      this.impact_level = source["impact_level"];
+      this.measured_load_ms = source["measured_load_ms"];
+    }
+  }
+  export class AddonScreenshot {
+    url: string;
+    thumbnail_url: string;
+    title?: string;
+
+    static createFrom(source: any = {}) {
+      return new AddonScreenshot(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.url = source["url"];
+      this.thumbnail_url = source["thumbnail_url"];
+      this.title = source["title"];
+    }
+  }
+  export class AddonDependency {
+    name: string;
+    provider?: string;
+    id?: string;
+    url?: string;
+    version_requirement?: string;
+    optional?: boolean;
+
+    static createFrom(source: any = {}) {
+      return new AddonDependency(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.name = source["name"];
+      this.provider = source["provider"];
+      this.id = source["id"];
+      this.url = source["url"];
+      this.version_requirement = source["version_requirement"];
+      this.optional = source["optional"];
+    }
+  }
+  export class AddonMetadata {
+    id: string;
+    name: string;
+    author: string;
+    version: string;
+    description: string;
+    category: string;
+    download_url: string;
+    url: string;
+    dependencies: string[];
+    structured_deps?: AddonDependency[];
+    sha256?: string;
+    changelog?: string;
+    changelog_url: string;
+    ignored?: boolean;
+    has_conflict?: boolean;
+    conflicts?: AddonMetadata[];
+    last_updated?: number;
+    provider_name?: string;
+    install_date?: number;
+    screenshots?: AddonScreenshot[];
+
+    static createFrom(source: any = {}) {
+      return new AddonMetadata(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.name = source["name"];
+      this.author = source["author"];
+      this.version = source["version"];
+      this.description = source["description"];
+      this.category = source["category"];
+      this.download_url = source["download_url"];
+      this.url = source["url"];
+      this.dependencies = source["dependencies"];
+      this.structured_deps = this.convertValues(
+        source["structured_deps"],
+        AddonDependency,
+      );
+      this.sha256 = source["sha256"];
+      this.changelog = source["changelog"];
+      this.changelog_url = source["changelog_url"];
+      this.ignored = source["ignored"];
+      this.has_conflict = source["has_conflict"];
+      this.conflicts = this.convertValues(source["conflicts"], AddonMetadata);
+      this.last_updated = source["last_updated"];
+      this.provider_name = source["provider_name"];
+      this.install_date = source["install_date"];
+      this.screenshots = this.convertValues(
+        source["screenshots"],
+        AddonScreenshot,
+      );
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+  export class Addon {
+    metadata: AddonMetadata;
+    status: string;
+    installed_path: string;
+    is_enabled: boolean;
+    manifest_name?: string;
+    load_metrics?: LoadMetrics;
+
+    static createFrom(source: any = {}) {
+      return new Addon(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.metadata = this.convertValues(source["metadata"], AddonMetadata);
+      this.status = source["status"];
+      this.installed_path = source["installed_path"];
+      this.is_enabled = source["is_enabled"];
+      this.manifest_name = source["manifest_name"];
+      this.load_metrics = this.convertValues(
+        source["load_metrics"],
+        LoadMetrics,
+      );
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
+  export class FollowedAuthor {
+    provider: string;
+    name: string;
+
+    static createFrom(source: any = {}) {
+      return new FollowedAuthor(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.provider = source["provider"];
+      this.name = source["name"];
+    }
+  }
+  export class AuthorLink {
+    id: string;
+    alias: string;
+    authors: FollowedAuthor[];
+
+    static createFrom(source: any = {}) {
+      return new AuthorLink(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.alias = source["alias"];
+      this.authors = this.convertValues(source["authors"], FollowedAuthor);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+  export class Category {
+    id: string;
+    name: string;
+
+    static createFrom(source: any = {}) {
+      return new Category(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.name = source["name"];
+    }
+  }
+  export class DependencyNode {
+    addon: Addon;
+    dependent_dirs: string[];
+    dependency_dirs: string[];
+
+    static createFrom(source: any = {}) {
+      return new DependencyNode(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = this.convertValues(source["addon"], Addon);
+      this.dependent_dirs = source["dependent_dirs"];
+      this.dependency_dirs = source["dependency_dirs"];
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+  export class DependencyGraph {
+    nodes: Record<string, DependencyNode>;
+    orphans: Addon[];
+
+    static createFrom(source: any = {}) {
+      return new DependencyGraph(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.nodes = this.convertValues(source["nodes"], DependencyNode, true);
+      this.orphans = this.convertValues(source["orphans"], Addon);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
+  export class ErrorLogEntry {
+    message: string;
+    timestamp: number;
+    count: number;
+    suspected_addon?: string;
+
+    static createFrom(source: any = {}) {
+      return new ErrorLogEntry(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.message = source["message"];
+      this.timestamp = source["timestamp"];
+      this.count = source["count"];
+      this.suspected_addon = source["suspected_addon"];
+    }
+  }
+
+  export class HookCaller {
+    addon: string;
+    line: string;
+    count: number;
+    timestamp: number;
+
+    static createFrom(source: any = {}) {
+      return new HookCaller(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = source["addon"];
+      this.line = source["line"];
+      this.count = source["count"];
+      this.timestamp = source["timestamp"];
+    }
+  }
+  export class HookCollision {
+    target: string;
+    type: string;
+    callers: HookCaller[];
+
+    static createFrom(source: any = {}) {
+      return new HookCollision(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.target = source["target"];
+      this.type = source["type"];
+      this.callers = this.convertValues(source["callers"], HookCaller);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
+  export class ProviderInfo {
+    id: string;
+    name: string;
+    is_default: boolean;
+
+    static createFrom(source: any = {}) {
+      return new ProviderInfo(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.name = source["name"];
+      this.is_default = source["is_default"];
+    }
+  }
 }
 
 export namespace esoui {
-	
-	export class APICompatibility {
-	    version: string;
-	    name: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new APICompatibility(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.version = source["version"];
-	        this.name = source["name"];
-	    }
-	}
-	export class APIAddon {
-	    UID: string;
-	    UIName: string;
-	    UIAuthorName: string;
-	    UIVersion: string;
-	    UIDescription: string;
-	    UICATID: string;
-	    UICompatibility: APICompatibility[];
-	    UIDate: number;
-	    UIDownloadTotal: string;
-	    UIFileInfoURL: string;
-	    UIDownload: string;
-	    UIDir: string[];
-	    UIChangeLog: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new APIAddon(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.UID = source["UID"];
-	        this.UIName = source["UIName"];
-	        this.UIAuthorName = source["UIAuthorName"];
-	        this.UIVersion = source["UIVersion"];
-	        this.UIDescription = source["UIDescription"];
-	        this.UICATID = source["UICATID"];
-	        this.UICompatibility = this.convertValues(source["UICompatibility"], APICompatibility);
-	        this.UIDate = source["UIDate"];
-	        this.UIDownloadTotal = source["UIDownloadTotal"];
-	        this.UIFileInfoURL = source["UIFileInfoURL"];
-	        this.UIDownload = source["UIDownload"];
-	        this.UIDir = source["UIDir"];
-	        this.UIChangeLog = source["UIChangeLog"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
+  export class APICompatibility {
+    version: string;
+    name: string;
 
+    static createFrom(source: any = {}) {
+      return new APICompatibility(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.version = source["version"];
+      this.name = source["name"];
+    }
+  }
+  export class APIAddon {
+    UID: string;
+    UIName: string;
+    UIAuthorName: string;
+    UIVersion: string;
+    UIDescription: string;
+    UICATID: string;
+    UICompatibility: APICompatibility[];
+    UIDate: number;
+    UIDownloadTotal: string;
+    UIFileInfoURL: string;
+    UIDownload: string;
+    UIDir: string[];
+    UIChangeLog: string;
+
+    static createFrom(source: any = {}) {
+      return new APIAddon(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.UID = source["UID"];
+      this.UIName = source["UIName"];
+      this.UIAuthorName = source["UIAuthorName"];
+      this.UIVersion = source["UIVersion"];
+      this.UIDescription = source["UIDescription"];
+      this.UICATID = source["UICATID"];
+      this.UICompatibility = this.convertValues(
+        source["UICompatibility"],
+        APICompatibility,
+      );
+      this.UIDate = source["UIDate"];
+      this.UIDownloadTotal = source["UIDownloadTotal"];
+      this.UIFileInfoURL = source["UIFileInfoURL"];
+      this.UIDownload = source["UIDownload"];
+      this.UIDir = source["UIDir"];
+      this.UIChangeLog = source["UIChangeLog"];
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
 }
 
 export namespace main {
-	
-	export class PlatformUpdateInfo {
-	    filename: string;
-	    checksum: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new PlatformUpdateInfo(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.filename = source["filename"];
-	        this.checksum = source["checksum"];
-	    }
-	}
-	export class ShareLinksResult {
-	    web: string;
-	    uri: string;
-	    count?: number;
-	    skipped_count?: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new ShareLinksResult(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.web = source["web"];
-	        this.uri = source["uri"];
-	        this.count = source["count"];
-	        this.skipped_count = source["skipped_count"];
-	    }
-	}
-	export class UpdateInfo {
-	    version: string;
-	    release_date: string;
-	    release_notes: string;
-	    platforms: Record<string, PlatformUpdateInfo>;
-	
-	    static createFrom(source: any = {}) {
-	        return new UpdateInfo(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.version = source["version"];
-	        this.release_date = source["release_date"];
-	        this.release_notes = source["release_notes"];
-	        this.platforms = this.convertValues(source["platforms"], PlatformUpdateInfo, true);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
+  export class PlatformUpdateInfo {
+    filename: string;
+    checksum: string;
 
+    static createFrom(source: any = {}) {
+      return new PlatformUpdateInfo(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.filename = source["filename"];
+      this.checksum = source["checksum"];
+    }
+  }
+  export class ShareLinksResult {
+    web: string;
+    uri: string;
+    count?: number;
+    skipped_count?: number;
+
+    static createFrom(source: any = {}) {
+      return new ShareLinksResult(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.web = source["web"];
+      this.uri = source["uri"];
+      this.count = source["count"];
+      this.skipped_count = source["skipped_count"];
+    }
+  }
+  export class UpdateInfo {
+    version: string;
+    release_date: string;
+    release_notes: string;
+    platforms: Record<string, PlatformUpdateInfo>;
+
+    static createFrom(source: any = {}) {
+      return new UpdateInfo(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.version = source["version"];
+      this.release_date = source["release_date"];
+      this.release_notes = source["release_notes"];
+      this.platforms = this.convertValues(
+        source["platforms"],
+        PlatformUpdateInfo,
+        true,
+      );
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
 }
 
 export namespace manager {
-	
-	export class DependencyResolution {
-	    results: esoui.APIAddon[];
-	    best_match_id: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new DependencyResolution(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.results = this.convertValues(source["results"], esoui.APIAddon);
-	        this.best_match_id = source["best_match_id"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class MatchScore {
-	    addon: esoui.APIAddon;
-	    ratio: number;
-	
-	    static createFrom(source: any = {}) {
-	        return new MatchScore(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.addon = this.convertValues(source["addon"], esoui.APIAddon);
-	        this.ratio = source["ratio"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	export class UnmanagedMatchTask {
-	    folderName: string;
-	    title: string;
-	    author: string;
-	    version: string;
-	    description: string;
-	    matches: MatchScore[];
-	    isMissingDependency?: boolean;
-	
-	    static createFrom(source: any = {}) {
-	        return new UnmanagedMatchTask(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.folderName = source["folderName"];
-	        this.title = source["title"];
-	        this.author = source["author"];
-	        this.version = source["version"];
-	        this.description = source["description"];
-	        this.matches = this.convertValues(source["matches"], MatchScore);
-	        this.isMissingDependency = source["isMissingDependency"];
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
+  export class DependencyResolution {
+    results: esoui.APIAddon[];
+    best_match_id: string;
 
+    static createFrom(source: any = {}) {
+      return new DependencyResolution(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.results = this.convertValues(source["results"], esoui.APIAddon);
+      this.best_match_id = source["best_match_id"];
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+  export class MatchScore {
+    addon: esoui.APIAddon;
+    ratio: number;
+
+    static createFrom(source: any = {}) {
+      return new MatchScore(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = this.convertValues(source["addon"], esoui.APIAddon);
+      this.ratio = source["ratio"];
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+  export class UnmanagedMatchTask {
+    folderName: string;
+    title: string;
+    author: string;
+    version: string;
+    description: string;
+    matches: MatchScore[];
+    isMissingDependency?: boolean;
+
+    static createFrom(source: any = {}) {
+      return new UnmanagedMatchTask(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.folderName = source["folderName"];
+      this.title = source["title"];
+      this.author = source["author"];
+      this.version = source["version"];
+      this.description = source["description"];
+      this.matches = this.convertValues(source["matches"], MatchScore);
+      this.isMissingDependency = source["isMissingDependency"];
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
 }
 
 export namespace profile {
-	
-	export class Profile {
-	    id: string;
-	    name: string;
-	    // Go type: time
-	    created_at: any;
-	
-	    static createFrom(source: any = {}) {
-	        return new Profile(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.id = source["id"];
-	        this.name = source["name"];
-	        this.created_at = this.convertValues(source["created_at"], null);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
+  export class Profile {
+    id: string;
+    name: string;
+    // Go type: time
+    created_at: any;
 
+    static createFrom(source: any = {}) {
+      return new Profile(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.name = source["name"];
+      this.created_at = this.convertValues(source["created_at"], null);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
 }
 
 export namespace share {
-	
-	export class SharePayload {
-	    kind: string;
-	    addon_id?: string;
-	    addon_ids?: string[];
-	
-	    static createFrom(source: any = {}) {
-	        return new SharePayload(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.kind = source["kind"];
-	        this.addon_id = source["addon_id"];
-	        this.addon_ids = source["addon_ids"];
-	    }
-	}
+  export class SharePayload {
+    kind: string;
+    addon_id?: string;
+    addon_ids?: string[];
 
+    static createFrom(source: any = {}) {
+      return new SharePayload(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.kind = source["kind"];
+      this.addon_id = source["addon_id"];
+      this.addon_ids = source["addon_ids"];
+    }
+  }
 }
 
 export namespace store {
-	
-	export class S3Config {
-	    endpoint: string;
-	    region: string;
-	    bucket: string;
-	    access_key: string;
-	    secret_key: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new S3Config(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.endpoint = source["endpoint"];
-	        this.region = source["region"];
-	        this.bucket = source["bucket"];
-	        this.access_key = source["access_key"];
-	        this.secret_key = source["secret_key"];
-	    }
-	}
-	export class Context {
-	    name: string;
-	    addon_path: string;
-	    saved_variables_path: string;
-	
-	    static createFrom(source: any = {}) {
-	        return new Context(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.name = source["name"];
-	        this.addon_path = source["addon_path"];
-	        this.saved_variables_path = source["saved_variables_path"];
-	    }
-	}
-	export class Config {
-	    addon_path: string;
-	    saved_variables_path: string;
-	    contexts: Record<string, Context>;
-	    default_context: string;
-	    backup_path: string;
-	    cloud_provider: string;
-	    cloud_backup_prefix: string;
-	    s3_config: S3Config;
-	    gdrive_token: string;
-	    active_backend: string;
-	    api_keys: Record<string, string>;
-	    version: string;
-	    setup_complete: boolean;
-	    ignored_app_version: string;
-	    update_check_prompted: boolean;
-	    auto_check_updates: boolean;
-	    last_update_check: string;
-	    theme: string;
-	    locale: string;
-	    queue_concurrent_downloads: number;
-	    queue_concurrent_update_checks: number;
-	    queue_concurrent_auto_links: number;
-	    queue_update_check_delay_ms: number;
-	    window_width?: number;
-	    window_height?: number;
-	    window_pos_x?: number;
-	    window_pos_y?: number;
-	    window_maximized?: boolean;
-	    catalog_cache_ttl: number;
-	    enable_notifications: boolean;
-	    followed_authors: domain.FollowedAuthor[];
-	    author_links: domain.AuthorLink[];
-	
-	    static createFrom(source: any = {}) {
-	        return new Config(source);
-	    }
-	
-	    constructor(source: any = {}) {
-	        if ('string' === typeof source) source = JSON.parse(source);
-	        this.addon_path = source["addon_path"];
-	        this.saved_variables_path = source["saved_variables_path"];
-	        this.contexts = this.convertValues(source["contexts"], Context, true);
-	        this.default_context = source["default_context"];
-	        this.backup_path = source["backup_path"];
-	        this.cloud_provider = source["cloud_provider"];
-	        this.cloud_backup_prefix = source["cloud_backup_prefix"];
-	        this.s3_config = this.convertValues(source["s3_config"], S3Config);
-	        this.gdrive_token = source["gdrive_token"];
-	        this.active_backend = source["active_backend"];
-	        this.api_keys = source["api_keys"];
-	        this.version = source["version"];
-	        this.setup_complete = source["setup_complete"];
-	        this.ignored_app_version = source["ignored_app_version"];
-	        this.update_check_prompted = source["update_check_prompted"];
-	        this.auto_check_updates = source["auto_check_updates"];
-	        this.last_update_check = source["last_update_check"];
-	        this.theme = source["theme"];
-	        this.locale = source["locale"];
-	        this.queue_concurrent_downloads = source["queue_concurrent_downloads"];
-	        this.queue_concurrent_update_checks = source["queue_concurrent_update_checks"];
-	        this.queue_concurrent_auto_links = source["queue_concurrent_auto_links"];
-	        this.queue_update_check_delay_ms = source["queue_update_check_delay_ms"];
-	        this.window_width = source["window_width"];
-	        this.window_height = source["window_height"];
-	        this.window_pos_x = source["window_pos_x"];
-	        this.window_pos_y = source["window_pos_y"];
-	        this.window_maximized = source["window_maximized"];
-	        this.catalog_cache_ttl = source["catalog_cache_ttl"];
-	        this.enable_notifications = source["enable_notifications"];
-	        this.followed_authors = this.convertValues(source["followed_authors"], domain.FollowedAuthor);
-	        this.author_links = this.convertValues(source["author_links"], domain.AuthorLink);
-	    }
-	
-		convertValues(a: any, classs: any, asMap: boolean = false): any {
-		    if (!a) {
-		        return a;
-		    }
-		    if (a.slice && a.map) {
-		        return (a as any[]).map(elem => this.convertValues(elem, classs));
-		    } else if ("object" === typeof a) {
-		        if (asMap) {
-		            for (const key of Object.keys(a)) {
-		                a[key] = new classs(a[key]);
-		            }
-		            return a;
-		        }
-		        return new classs(a);
-		    }
-		    return a;
-		}
-	}
-	
+  export class S3Config {
+    endpoint: string;
+    region: string;
+    bucket: string;
+    access_key: string;
+    secret_key: string;
 
+    static createFrom(source: any = {}) {
+      return new S3Config(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.endpoint = source["endpoint"];
+      this.region = source["region"];
+      this.bucket = source["bucket"];
+      this.access_key = source["access_key"];
+      this.secret_key = source["secret_key"];
+    }
+  }
+  export class Context {
+    name: string;
+    addon_path: string;
+    saved_variables_path: string;
+
+    static createFrom(source: any = {}) {
+      return new Context(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.name = source["name"];
+      this.addon_path = source["addon_path"];
+      this.saved_variables_path = source["saved_variables_path"];
+    }
+  }
+  export class Config {
+    addon_path: string;
+    saved_variables_path: string;
+    contexts: Record<string, Context>;
+    default_context: string;
+    backup_path: string;
+    cloud_provider: string;
+    cloud_backup_prefix: string;
+    s3_config: S3Config;
+    gdrive_token: string;
+    active_backend: string;
+    api_keys: Record<string, string>;
+    version: string;
+    setup_complete: boolean;
+    ignored_app_version: string;
+    update_check_prompted: boolean;
+    auto_check_updates: boolean;
+    auto_check_addon_updates: boolean;
+    share_shortener_enabled: boolean;
+    load_remote_media: boolean;
+    last_update_check: string;
+    theme: string;
+    locale: string;
+    queue_concurrent_downloads: number;
+    queue_concurrent_update_checks: number;
+    queue_concurrent_auto_links: number;
+    queue_update_check_delay_ms: number;
+    window_width?: number;
+    window_height?: number;
+    window_pos_x?: number;
+    window_pos_y?: number;
+    window_maximized?: boolean;
+    catalog_cache_ttl: number;
+    enable_notifications: boolean;
+    followed_authors: domain.FollowedAuthor[];
+    author_links: domain.AuthorLink[];
+
+    static createFrom(source: any = {}) {
+      return new Config(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon_path = source["addon_path"];
+      this.saved_variables_path = source["saved_variables_path"];
+      this.contexts = this.convertValues(source["contexts"], Context, true);
+      this.default_context = source["default_context"];
+      this.backup_path = source["backup_path"];
+      this.cloud_provider = source["cloud_provider"];
+      this.cloud_backup_prefix = source["cloud_backup_prefix"];
+      this.s3_config = this.convertValues(source["s3_config"], S3Config);
+      this.gdrive_token = source["gdrive_token"];
+      this.active_backend = source["active_backend"];
+      this.api_keys = source["api_keys"];
+      this.version = source["version"];
+      this.setup_complete = source["setup_complete"];
+      this.ignored_app_version = source["ignored_app_version"];
+      this.update_check_prompted = source["update_check_prompted"];
+      this.auto_check_updates = source["auto_check_updates"];
+      this.auto_check_addon_updates = source["auto_check_addon_updates"];
+      this.share_shortener_enabled = source["share_shortener_enabled"];
+      this.load_remote_media = source["load_remote_media"];
+      this.last_update_check = source["last_update_check"];
+      this.theme = source["theme"];
+      this.locale = source["locale"];
+      this.queue_concurrent_downloads = source["queue_concurrent_downloads"];
+      this.queue_concurrent_update_checks =
+        source["queue_concurrent_update_checks"];
+      this.queue_concurrent_auto_links = source["queue_concurrent_auto_links"];
+      this.queue_update_check_delay_ms = source["queue_update_check_delay_ms"];
+      this.window_width = source["window_width"];
+      this.window_height = source["window_height"];
+      this.window_pos_x = source["window_pos_x"];
+      this.window_pos_y = source["window_pos_y"];
+      this.window_maximized = source["window_maximized"];
+      this.catalog_cache_ttl = source["catalog_cache_ttl"];
+      this.enable_notifications = source["enable_notifications"];
+      this.followed_authors = this.convertValues(
+        source["followed_authors"],
+        domain.FollowedAuthor,
+      );
+      this.author_links = this.convertValues(
+        source["author_links"],
+        domain.AuthorLink,
+      );
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
 }
-

@@ -56,6 +56,15 @@ export function GeneralSettings() {
                 <br />
                 If enabled, Mundus will automatically scan for available updates
                 in the background when the app starts.
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.hash = "#/settings/privacy";
+                  }}
+                  className="text-xs text-eso-gold/80 block mt-1 hover:underline cursor-pointer text-left"
+                >
+                  Manage all network & privacy opt-outs &rarr;
+                </button>
               </span>
 
               <button

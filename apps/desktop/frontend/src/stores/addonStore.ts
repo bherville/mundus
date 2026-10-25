@@ -148,7 +148,10 @@ interface AddonState {
   fetchFollowedAuthors: () => Promise<void>;
   followAuthor: (providerName: string, authorName: string) => Promise<void>;
   unfollowAuthor: (providerName: string, authorName: string) => Promise<void>;
-  getAuthorAddons: (providerName: string, authorName: string) => Promise<domain.AddonMetadata[]>;
+  getAuthorAddons: (
+    providerName: string,
+    authorName: string,
+  ) => Promise<domain.AddonMetadata[]>;
   isFollowingAuthor: (providerName: string, authorName: string) => boolean;
 
   authorModal: {
@@ -160,10 +163,18 @@ interface AddonState {
   closeAuthorModal: () => void;
 
   importWizardAddons: domain.Addon[] | null;
-  importWizardOptions: { title?: string; subtitle?: string; confirmText?: string } | null;
+  importWizardOptions: {
+    title?: string;
+    subtitle?: string;
+    confirmText?: string;
+  } | null;
   setImportWizardAddons: (
     addons: domain.Addon[] | null,
-    options?: { title?: string; subtitle?: string; confirmText?: string } | null,
+    options?: {
+      title?: string;
+      subtitle?: string;
+      confirmText?: string;
+    } | null,
   ) => void;
   openShareLink: (rawLink: string) => Promise<void>;
 }
@@ -185,7 +196,11 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   importWizardOptions: null,
   setImportWizardAddons: (
     addons: domain.Addon[] | null,
-    options: { title?: string; subtitle?: string; confirmText?: string } | null = null,
+    options: {
+      title?: string;
+      subtitle?: string;
+      confirmText?: string;
+    } | null = null,
   ) => set({ importWizardAddons: addons, importWizardOptions: options }),
   openShareLink: async (rawLink: string) => {
     const trimmed = (rawLink || "").trim().replace(/^["']|["']$/g, "");
@@ -213,7 +228,8 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         if (addons && addons.length > 0) {
           get().setImportWizardAddons(addons, {
             title: "Shared Addon List",
-            subtitle: "Review and select addons from the shared list to install",
+            subtitle:
+              "Review and select addons from the shared list to install",
             confirmText: "Install Selected",
           });
         } else {
@@ -1160,7 +1176,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     return list.some(
       (fa) =>
         fa.provider?.toLowerCase() === providerName?.toLowerCase() &&
-        fa.name?.toLowerCase() === authorName?.toLowerCase()
+        fa.name?.toLowerCase() === authorName?.toLowerCase(),
     );
   },
 
@@ -1252,7 +1268,9 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       set({ updates: [] });
       get().fetchInstalled();
       get().fetchDependencyGraph();
-      if (useSettingsStore.getState().config?.auto_check_updates) {
+      if (
+        useSettingsStore.getState().config?.auto_check_addon_updates !== false
+      ) {
         get().checkUpdates(true);
       }
     });

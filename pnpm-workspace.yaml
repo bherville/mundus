@@ -6,3 +6,5 @@ packages:
 allowBuilds:
   esbuild: true
   nx: true
+overrides:
+  "jsdom": "^25.0.1"

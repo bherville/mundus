@@ -452,6 +452,9 @@ func (a *App) GetChangeLog(id string) (string, error) {
 
 // ListInstalledAddons returns all locally installed addons.
 func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
+	if a.addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
 	return a.addonm.ListInstalled()
 }
 
@@ -661,7 +664,20 @@ type ShareLinksResult struct {
 
 // GetAddonShareLinks generates both the HTTPS web share URL and the mundus:// custom URI for a single addon.
 func (a *App) GetAddonShareLinks(addonID string) (*ShareLinksResult, error) {
-	webLink, err := share.BuildAddonWebLink("", addonID)
+	useShortener := true
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			useShortener = cfg.ShareShortenerEnabled
+		}
+	}
+
+	var webLink string
+	var err error
+	if useShortener {
+		webLink, err = share.BuildAddonWebLink("", addonID)
+	} else {
+		webLink, err = share.BuildAddonWebLinkDirect("", addonID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -687,7 +703,19 @@ func (a *App) GetInstalledShareLinks() (*ShareLinksResult, error) {
 		return nil, fmt.Errorf("no shareable managed addons found")
 	}
 
-	webLink, err := share.BuildListWebLink("", ids)
+	useShortener := true
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			useShortener = cfg.ShareShortenerEnabled
+		}
+	}
+
+	var webLink string
+	if useShortener {
+		webLink, err = share.BuildListWebLink("", ids)
+	} else {
+		webLink, err = share.BuildListWebLinkDirect("", ids)
+	}
 	if err != nil {
 		return nil, err
 	}
