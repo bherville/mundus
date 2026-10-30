@@ -14,6 +14,9 @@ import (
 // It sets the config file location, establishes default values,
 // and binds environment variables.
 func InitViper() error {
+	viperMu.Lock()
+	defer viperMu.Unlock()
+
 	configDir, err := os.UserConfigDir()
 	if err != nil {
 		return fmt.Errorf("could not find user config directory: %w", err)

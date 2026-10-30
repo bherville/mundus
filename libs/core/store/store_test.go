@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -621,4 +622,51 @@ func TestPrivacyConfigDefaultsAndPersistence(t *testing.T) {
 		t.Errorf("Expected loaded AutoCheckUpdates = false, got true")
 	}
 }
+
+func TestConcurrentConfigAccess(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	os.MkdirAll(addonDir, 0755)
+
+	s := &LocalStore{
+		basePath:   tmpDir,
+		configPath: filepath.Join(tmpDir, "config.json"),
+		addonPath:  addonDir,
+	}
+
+	cfg, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("Initial GetConfig failed: %v", err)
+	}
+	cfg.Contexts["Live"] = Context{Name: "Live", AddonPath: addonDir}
+	cfg.DefaultContext = "Live"
+	if err := s.SaveConfig(cfg); err != nil {
+		t.Fatalf("Initial SaveConfig failed: %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for j := 0; j < 25; j++ {
+				c, err := s.GetConfig()
+				if err != nil {
+					t.Errorf("GetConfig failed: %v", err)
+					return
+				}
+				_ = s.GetActiveContext()
+				if id == 0 && j%5 == 0 {
+					c.LastSeenAppVersion = "0.41.0"
+					_ = s.SaveConfig(c)
+				}
+				if id == 1 && j%7 == 0 {
+					_ = s.SetActiveContext("Live")
+				}
+			}
+		}(i)
+	}
+	wg.Wait()
+}
+
 

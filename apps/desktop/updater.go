@@ -323,6 +323,9 @@ func (a *App) checkGitLabUpdatesWithProgress(progress func(string)) (*UpdateInfo
 
 // QueueAppUpdateCheck adds a task to the queue to check for application updates.
 func (a *App) QueueAppUpdateCheck() error {
+	if a.queuem == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
 	a.queuem.Add(queue.TypeUpdateCheck, "Checking App Version", func(ctx context.Context, setName func(string), progress func(string)) error {
 		info, err := a.checkForAppUpdatesWithProgress(progress)
 		if err != nil {

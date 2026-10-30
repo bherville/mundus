@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -57,6 +58,10 @@ func main() {
 	
 	if logPath != "" {
 		os.MkdirAll(filepath.Dir(logPath), 0755)
+		if crashFile, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666); err == nil {
+			_ = debug.SetCrashOutput(crashFile, debug.CrashOptions{})
+			_ = crashFile.Close()
+		}
 		// We temporarily disable redirecting stdout/stderr so we can see raw loader panics in CMD
 		// f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0666)
 		// if err == nil {
