@@ -105,12 +105,23 @@ func NewLocalStore() (*LocalStore, error) {
 
 // GetActiveContext returns the name of the active context.
 func (s *LocalStore) GetActiveContext() string {
+	viperMu.Lock()
+	defer viperMu.Unlock()
 	return s.activeContext
+}
+
+func (s *LocalStore) getAddonPath() string {
+	viperMu.Lock()
+	defer viperMu.Unlock()
+	return s.addonPath
 }
 
 // SetActiveContext changes the active context and re-evaluates the addon path.
 func (s *LocalStore) SetActiveContext(name string) error {
-	cfg, err := s.GetConfig()
+	viperMu.Lock()
+	defer viperMu.Unlock()
+
+	cfg, err := s.getConfigLocked()
 	if err != nil {
 		return err
 	}
@@ -140,7 +151,7 @@ func (s *LocalStore) SetActiveContext(name string) error {
 
 	// Persist as the default context for next startup
 	cfg.DefaultContext = name
-	return s.SaveConfig(cfg)
+	return s.saveConfigLocked(cfg)
 }
 
 // ListInstalled scans the addon directory and returns installed addons.
@@ -157,8 +168,9 @@ func (s *LocalStore) SetActiveContext(name string) error {
 //     inside the same ZIP) without requiring any hardcoded name lists.
 func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 	var addons []domain.Addon
+	baseAddonPath := s.getAddonPath()
 
-	entries, err := os.ReadDir(s.addonPath)
+	entries, err := os.ReadDir(baseAddonPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return addons, nil
@@ -203,7 +215,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		addTopLevel(entry.Name())
 
 		// Index all sub-folder names at any depth within this addon's directory.
-		addonPath := filepath.Join(s.addonPath, entry.Name())
+		addonPath := filepath.Join(baseAddonPath, entry.Name())
 		filepath.WalkDir(addonPath, func(path string, d fs.DirEntry, err error) error {
 			if err != nil || !d.IsDir() {
 				return nil
@@ -241,7 +253,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 			continue
 		}
 
-		addonPath := filepath.Join(s.addonPath, entry.Name())
+		addonPath := filepath.Join(baseAddonPath, entry.Name())
 		info, err := entry.Info()
 		var installDate int64
 		if err == nil {
@@ -361,9 +373,11 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 // The archive contents usually have the top-level folder inside the ZIP.
 // ESOUI ZIPs extract into a folder. We don't want to create an extra nested folder.
 func (s *LocalStore) Install(metadata domain.AddonMetadata, archiveBytes []byte) error {
+	baseAddonPath := s.getAddonPath()
+
 	// Extract zip archive directly into AddOn directory
 	// The zip itself contains the addon folder(s)
-	if err := s.extractZip(archiveBytes, s.addonPath); err != nil {
+	if err := s.extractZip(archiveBytes, baseAddonPath); err != nil {
 		return fmt.Errorf("failed to extract addon: %w", err)
 	}
 
@@ -386,7 +400,7 @@ func (s *LocalStore) Install(metadata domain.AddonMetadata, archiveBytes []byte)
 	}
 
 	for _, dir := range dirs {
-		addonDir := filepath.Join(s.addonPath, dir)
+		addonDir := filepath.Join(baseAddonPath, dir)
 		metaPath := filepath.Join(addonDir, "mundus.json")
 		os.WriteFile(metaPath, metaDataBytes, 0644)
 	}

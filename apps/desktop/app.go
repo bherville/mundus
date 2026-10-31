@@ -38,6 +38,7 @@ import (
 
 // App is the Go entry point for the Wails desktop host.
 type App struct {
+	mu         sync.RWMutex
 	ctx        context.Context
 	addonm     *manager.AddonManager
 	backupm    *backup.Manager
@@ -45,6 +46,18 @@ type App struct {
 	storer     store.LocalStorer
 	queuem     *queue.Manager
 	initialURI string
+}
+
+func (a *App) getAddonManager() *manager.AddonManager {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	return a.addonm
+}
+
+func (a *App) setAddonManager(m *manager.AddonManager) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.addonm = m
 }
 
 // NewApp creates a new App instance.
@@ -139,11 +152,11 @@ func (a *App) startup(ctx context.Context) {
 		ttl = time.Duration(cfg.CatalogCacheTTL) * time.Second
 	}
 	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
-	a.addonm = manager.New(provider, a.storer)
-	
-	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
+	addonm := manager.New(provider, a.storer)
+	addonm.SetEventCallback(func(eventName string, data interface{}) {
 		runtime.EventsEmit(ctx, eventName, data)
 	})
+	a.setAddonManager(addonm)
 
 	// Initialize backup manager
 	a.backupm = backup.NewManager(a.storer)
@@ -238,19 +251,30 @@ func (a *App) SaveSettings(cfg store.Config) error {
 		return fmt.Errorf("store not initialized")
 	}
 
-	// Re-initialize provider and manager
-	ttl := time.Duration(cfg.CatalogCacheTTL) * time.Second
-	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
-	a.addonm = manager.New(provider, a.storer)
-	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
-		runtime.EventsEmit(a.ctx, eventName, data)
-	})
+	prevCfg, prevErr := a.storer.GetConfig()
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return err
+	}
+
+	// Re-initialize provider and manager if not yet initialized or if catalog cache TTL changed
+	if a.getAddonManager() == nil || (prevErr == nil && prevCfg.CatalogCacheTTL != cfg.CatalogCacheTTL) {
+		ttl := time.Duration(cfg.CatalogCacheTTL) * time.Second
+		if ttl <= 0 {
+			ttl = 1 * time.Hour
+		}
+		provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
+		addonm := manager.New(provider, a.storer)
+		addonm.SetEventCallback(func(eventName string, data interface{}) {
+			runtime.EventsEmit(a.ctx, eventName, data)
+		})
+		a.setAddonManager(addonm)
+	}
 
 	if a.queuem != nil {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
 	}
 
-	return a.storer.SaveConfig(cfg)
+	return nil
 }
 
 // GetActiveContext returns the name of the active context.
@@ -276,10 +300,11 @@ func (a *App) SetActiveContext(name string) error {
 		ttl = time.Duration(cfg.CatalogCacheTTL) * time.Second
 	}
 	provider := catalog.New(composite.New(esoui.NewESOUIProvider(), a.newMundusProvider()), ttl)
-	a.addonm = manager.New(provider, a.storer)
-	a.addonm.SetEventCallback(func(eventName string, data interface{}) {
+	addonm := manager.New(provider, a.storer)
+	addonm.SetEventCallback(func(eventName string, data interface{}) {
 		runtime.EventsEmit(a.ctx, eventName, data)
 	})
+	a.setAddonManager(addonm)
 
 	runtime.EventsEmit(a.ctx, "context-changed", name)
 	runtime.EventsEmit(a.ctx, "update-check-finished")
@@ -335,11 +360,17 @@ func (a *App) SelectBackupDir() (string, error) {
 
 // GetBackups returns all available backups.
 func (a *App) GetBackups() ([]backup.BackupMeta, error) {
+	if a.backupm == nil {
+		return nil, fmt.Errorf("backup manager not initialized")
+	}
 	return a.backupm.ListBackups()
 }
 
 // QueueCreateBackup adds a backup task to the background queue.
 func (a *App) QueueCreateBackup(name string) {
+	if a.queuem == nil || a.backupm == nil {
+		return
+	}
 	logger.Infof("Queueing backup with name: %s", name)
 	a.queuem.Add(queue.TypeCreateBackup, "Creating Backup: "+name, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Creating backup...")
@@ -349,6 +380,9 @@ func (a *App) QueueCreateBackup(name string) {
 
 // QueueRestoreBackup adds a restore backup task to the background queue.
 func (a *App) QueueRestoreBackup(filename string) {
+	if a.queuem == nil || a.backupm == nil {
+		return
+	}
 	logger.Infof("Queueing restore for backup: %s", filename)
 	a.queuem.Add(queue.TypeRestoreBackup, "Restoring Backup: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Restoring backup...")
@@ -358,6 +392,9 @@ func (a *App) QueueRestoreBackup(filename string) {
 
 // QueueDeleteBackup adds a delete backup task to the background queue.
 func (a *App) QueueDeleteBackup(filename string) {
+	if a.queuem == nil || a.backupm == nil {
+		return
+	}
 	logger.Infof("Queueing deletion for backup: %s", filename)
 	a.queuem.Add(queue.TypeDeleteBackup, "Deleting Backup: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Deleting backup...")
@@ -367,11 +404,17 @@ func (a *App) QueueDeleteBackup(filename string) {
 
 // AuthenticateGDrive begins the OAuth flow for Google Drive.
 func (a *App) AuthenticateGDrive() error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
 	return backup.AuthenticateGDrive(a.storer)
 }
 
 // OpenBackupFolder opens the backup directory in the OS file explorer or browser.
 func (a *App) OpenBackupFolder() error {
+	if a.backupm == nil {
+		return fmt.Errorf("backup manager not initialized")
+	}
 	loc, typ, err := a.backupm.GetStorageLocation()
 	if err != nil {
 		return err
@@ -389,11 +432,17 @@ func (a *App) OpenBackupFolder() error {
 
 // ListProfiles returns all saved AddOn profiles.
 func (a *App) ListProfiles() ([]profile.Profile, error) {
+	if a.profilem == nil {
+		return nil, fmt.Errorf("profile manager not initialized")
+	}
 	return a.profilem.ListProfiles()
 }
 
 // QueueSaveProfile adds a save profile task to the background queue.
 func (a *App) QueueSaveProfile(name string) {
+	if a.queuem == nil || a.profilem == nil {
+		return
+	}
 	logger.Infof("Queueing save profile with name: %s", name)
 	a.queuem.Add(queue.TypeSaveProfile, "Saving Profile: "+name, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Saving profile...")
@@ -403,6 +452,9 @@ func (a *App) QueueSaveProfile(name string) {
 
 // QueueApplyProfile adds an apply profile task to the background queue.
 func (a *App) QueueApplyProfile(id string) {
+	if a.queuem == nil || a.profilem == nil {
+		return
+	}
 	logger.Infof("Queueing apply profile with ID: %s", id)
 	a.queuem.Add(queue.TypeApplyProfile, "Applying Profile", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Applying profile...")
@@ -412,6 +464,9 @@ func (a *App) QueueApplyProfile(id string) {
 
 // QueueDeleteProfile adds a delete profile task to the background queue.
 func (a *App) QueueDeleteProfile(id string) {
+	if a.queuem == nil || a.profilem == nil {
+		return
+	}
 	logger.Infof("Queueing delete profile with ID: %s", id)
 	a.queuem.Add(queue.TypeDeleteProfile, "Deleting Profile", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Deleting profile...")
@@ -421,23 +476,39 @@ func (a *App) QueueDeleteProfile(id string) {
 
 // GetProviders returns list of available sub-providers.
 func (a *App) GetProviders() []domain.ProviderInfo {
-	return a.addonm.GetProviders()
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil
+	}
+	return addonm.GetProviders()
 }
 
 // SearchAddons searches for addons by query string and provider.
 func (a *App) SearchAddons(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
-	return a.addonm.Search(query, provider)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.Search(query, provider)
 }
 
 // GetCategories returns all available categories from the provider.
 func (a *App) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
-	return a.addonm.GetCategories(provider)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetCategories(provider)
 }
 
 // BrowseAddons returns all addons from the catalog, optionally filtered by category name and provider.
 // If category is empty, all addons are returned.
 func (a *App) BrowseAddons(category string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
-	catalog, err := a.addonm.GetCatalog(provider)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	catalog, err := addonm.GetCatalog(provider)
 	if err != nil {
 		return nil, err
 	}
@@ -455,33 +526,50 @@ func (a *App) BrowseAddons(category string, provider domain.ProviderInfo) ([]dom
 
 // GetChangeLog fetches the changelog text for a specific addon by ID.
 func (a *App) GetChangeLog(id string) (string, error) {
-	return a.addonm.GetChangeLog(id)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return "", fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetChangeLog(id)
 }
 
 // ListInstalledAddons returns all locally installed addons.
 func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
-	if a.addonm == nil {
+	addonm := a.getAddonManager()
+	if addonm == nil {
 		return nil, fmt.Errorf("addon manager not initialized")
 	}
-	return a.addonm.ListInstalled()
+	return addonm.ListInstalled()
 }
 
 // GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
 func (a *App) GetAddonDetails(urlOrID string) (*domain.AddonMetadata, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
 	id := manager.ParseAddonID(urlOrID)
 	if id == "" {
 		return nil, fmt.Errorf("invalid addon URL or ID")
 	}
-	return a.addonm.GetAddonDetails(id)
+	return addonm.GetAddonDetails(id)
 }
 
 // LinkUnmanagedAddon links an unmanaged addon to an ESOUI ID.
 func (a *App) LinkUnmanagedAddon(folderName string, id string) error {
-	return a.addonm.LinkUnmanagedAddon(folderName, id)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.LinkUnmanagedAddon(folderName, id)
 }
 
 func (a *App) LinkUnmanagedWithConflict(folderName string, title string, matches []esoui.APIAddon) error {
-	return a.addonm.LinkUnmanagedWithConflict(folderName, title, matches)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.LinkUnmanagedWithConflict(folderName, title, matches)
 }
 
 // ImportMinionConfig opens a file dialog to parse a minion.xml file and links all found addons.
@@ -566,7 +654,11 @@ func (a *App) ImportMinionConfig() error {
 					}
 				} else {
 					// Fallback to downloading/installing if directory info is missing
-					_, err = a.addonm.Install(uid)
+					if addonm := a.getAddonManager(); addonm != nil {
+						_, err = addonm.Install(uid)
+					} else {
+						err = fmt.Errorf("addon manager not initialized")
+					}
 				}
 
 				mu.Lock()
@@ -610,8 +702,12 @@ func (a *App) ImportMinionConfig() error {
 
 // SearchDependency searches for a dependency and returns potential matches and the best fuzzy match ID.
 func (a *App) SearchDependency(depName string) (*manager.DependencyResolution, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
 	logger.Infof("Searching for dependency: %s", depName)
-	return a.addonm.SearchDependency(depName)
+	return addonm.SearchDependency(depName)
 }
 
 
@@ -791,7 +887,12 @@ func (a *App) PreviewSharedAddons(ids []string) ([]domain.Addon, error) {
 			sem <- struct{}{}
 			defer func() { <-sem }()
 
-			meta, err := a.addonm.GetAddonDetails(addonID)
+			addonm := a.getAddonManager()
+			var meta *domain.AddonMetadata
+			var err error
+			if addonm != nil {
+				meta, err = addonm.GetAddonDetails(addonID)
+			}
 			if err == nil && meta != nil {
 				results[i] = domain.Addon{
 					Metadata: *meta,
@@ -890,6 +991,10 @@ func (a *App) QueueImportAddons() error {
 
 	if filePath == "" {
 		return nil // User cancelled
+	}
+
+	if a.queuem == nil {
+		return fmt.Errorf("queue manager not initialized")
 	}
 
 	logger.Infof("Queueing import from file: %s", filePath)
@@ -997,6 +1102,9 @@ func (a *App) QueueImportSelected(ids []string) error {
 	if len(ids) == 0 {
 		return nil
 	}
+	if a.queuem == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
 
 	logger.Infof("Queueing import for %d selected addons", len(ids))
 	a.queuem.Add(queue.TypeImportAddons, "Importing Addons", func(ctx context.Context, setName func(string), progress func(string)) error {
@@ -1046,8 +1154,15 @@ func (a *App) RelinkAllAddons() error {
 
 // QueueUpdateMetadata adds a metadata update task to the background queue.
 func (a *App) QueueUpdateMetadata() {
+	if a.queuem == nil {
+		return
+	}
 	a.queuem.Add(queue.TypeUpdateMetadata, "Updating Addons Metadata", func(ctx context.Context, setName func(string), progress func(string)) error {
-		_, err := a.addonm.UpdateAllMetadata(ctx, progress)
+		addonm := a.getAddonManager()
+		if addonm == nil {
+			return fmt.Errorf("addon manager not initialized")
+		}
+		_, err := addonm.UpdateAllMetadata(ctx, progress)
 		return err
 	})
 }
@@ -1056,6 +1171,9 @@ func (a *App) QueueUpdateMetadata() {
 
 // QueueRemove adds a task to remove one or more addons by ID.
 func (a *App) QueueRemove(ids []string, removeSavedVars bool) {
+	if a.queuem == nil {
+		return
+	}
 	logger.Infof("Queueing removal for %d addons", len(ids))
 	a.queuem.Add(queue.TypeRemove, fmt.Sprintf("Removing %d Addons", len(ids)), func(ctx context.Context, setName func(string), progress func(string)) error {
 		for i, id := range ids {
@@ -1073,7 +1191,11 @@ func (a *App) QueueRemove(ids []string, removeSavedVars bool) {
 				}
 			}
 			progress(fmt.Sprintf("Removing addon ID: %s...", id))
-			if err := a.addonm.Remove(id, removeSavedVars); err != nil {
+			addonm := a.getAddonManager()
+			if addonm == nil {
+				return fmt.Errorf("addon manager not initialized")
+			}
+			if err := addonm.Remove(id, removeSavedVars); err != nil {
 				logger.Errorf("Failed to remove addon %s: %v", id, err)
 			}
 		}
@@ -1083,47 +1205,78 @@ func (a *App) QueueRemove(ids []string, removeSavedVars bool) {
 
 // SetAddonEnabled enables or disables an addon.
 func (a *App) SetAddonEnabled(folderName string, enabled bool) error {
-	return a.addonm.SetAddonEnabled(folderName, enabled)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.SetAddonEnabled(folderName, enabled)
 }
 
 // GetDependencyGraph returns the dependency tree and orphaned libraries.
 func (a *App) GetDependencyGraph() (domain.DependencyGraph, error) {
-	return a.addonm.GetDependencyGraph()
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return domain.DependencyGraph{}, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetDependencyGraph()
 }
 
 // GetOrphanCandidates simulates the removal of the given addon IDs and returns any libraries
 // in their dependency tree that would have zero remaining dependents if those addons are uninstalled.
 func (a *App) GetOrphanCandidates(addonIDs []string) ([]domain.Addon, error) {
-	return a.addonm.GetOrphanCandidates(addonIDs)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetOrphanCandidates(addonIDs)
 }
 
 // AnalyzeLoadImpact calculates heuristic load metrics for all installed addons.
 func (a *App) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error) {
-	return a.addonm.AnalyzeLoadImpact()
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.AnalyzeLoadImpact()
 }
 
 // GetErrorLogs retrieves recorded in-game Lua errors.
 func (a *App) GetErrorLogs() ([]domain.ErrorLogEntry, error) {
-	return a.addonm.GetErrorLogs()
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetErrorLogs()
 }
 
 // GetHookCollisions retrieves recorded hook conflicts.
 func (a *App) GetHookCollisions() ([]domain.HookCollision, error) {
-	return a.addonm.GetHookCollisions()
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetHookCollisions()
 }
 
 
 // QueueReinstall adds a reinstall task to the background queue.
 func (a *App) QueueReinstall(id string, removeSavedVars bool) {
+	if a.queuem == nil {
+		return
+	}
 	logger.Infof("Queueing reinstall for addon: %s", id)
 	a.queuem.AddWithTarget(queue.TypeReinstall, id, fmt.Sprintf("Reinstalling Addon: %s", id), func(ctx context.Context, setName func(string), progress func(string)) error {
+		addonm := a.getAddonManager()
+		if addonm == nil {
+			return fmt.Errorf("addon manager not initialized")
+		}
 		progress("Removing old version...")
-		err := a.addonm.Remove(id, removeSavedVars)
+		err := addonm.Remove(id, removeSavedVars)
 		if err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("failed to remove existing addon: %w", err)
 		}
 		progress("Installing new version...")
-		meta, err := a.addonm.Install(id)
+		meta, err := addonm.Install(id)
 		if meta != nil && meta.Name != "" {
 			setName("Reinstalling: " + meta.Name)
 		}
@@ -1133,6 +1286,9 @@ func (a *App) QueueReinstall(id string, removeSavedVars bool) {
 
 // OpenLocalFolder opens the addon's installation directory in the OS file explorer.
 func (a *App) OpenLocalFolder(folderName string) error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
 	cfg, err := a.storer.GetConfig()
 	if err != nil {
 		return err
@@ -1146,14 +1302,23 @@ func (a *App) OpenLocalFolder(folderName string) error {
 // It emits "update-found" events for each update discovered, and a final
 // "updates-ready" event with the complete list when the scan is done.
 func (a *App) QueueUpdateCheck(force bool) error {
+	if a.queuem == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
 	logger.Infof("Queueing update check (force: %v)", force)
 	if force {
-		a.addonm.ClearCache()
+		if addonm := a.getAddonManager(); addonm != nil {
+			addonm.ClearCache()
+		}
 	}
 	a.queuem.Add(queue.TypeUpdateCheck, "Checking for Updates", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Starting update check...")
+		addonm := a.getAddonManager()
+		if addonm == nil {
+			return fmt.Errorf("addon manager not initialized")
+		}
 		if force {
-			a.addonm.ClearCache()
+			addonm.ClearCache()
 		}
 		installed, err := a.ListInstalledAddons()
 		if err != nil {
@@ -1213,7 +1378,11 @@ func (a *App) QueueUpdateCheck(force bool) error {
 					default:
 					}
 
-					update, err := a.addonm.CheckUpdateForAddon(addon)
+					mgr := a.getAddonManager()
+					if mgr == nil {
+						return
+					}
+					update, err := mgr.CheckUpdateForAddon(addon)
 					curr := atomic.AddInt32(&checkedCount, 1)
 
 					statusMsg := ""
@@ -1281,11 +1450,17 @@ func (a *App) UpdateAllAddons(ids []string) error {
 
 // CancelTask cancels a queued or running task by ID.
 func (a *App) CancelTask(id string) error {
+	if a.queuem == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
 	return a.queuem.CancelTask(id)
 }
 
 // QueueDownload adds a download task to the background queue.
 func (a *App) QueueDownload(urlOrID string) error {
+	if a.queuem == nil {
+		return fmt.Errorf("queue manager not initialized")
+	}
 	id := manager.ParseAddonID(urlOrID)
 	if id == "" {
 		return fmt.Errorf("invalid addon URL or ID")
@@ -1298,8 +1473,12 @@ func (a *App) QueueDownload(urlOrID string) error {
 		default:
 		}
 
+		addonm := a.getAddonManager()
+		if addonm == nil {
+			return fmt.Errorf("addon manager not initialized")
+		}
 		progress("Starting download...")
-		meta, err := a.addonm.Install(id)
+		meta, err := addonm.Install(id)
 		if meta != nil && meta.Name != "" {
 			setName("Downloading: " + meta.Name)
 		}
@@ -1310,7 +1489,14 @@ func (a *App) QueueDownload(urlOrID string) error {
 
 // QueueAutoLink adds an auto-link batch task to the background queue.
 func (a *App) QueueAutoLink() {
+	if a.queuem == nil {
+		return
+	}
 	a.queuem.Add(queue.TypeAutoLink, "Auto-linking Addons", func(ctx context.Context, setName func(string), progress func(string)) error {
+		addonm := a.getAddonManager()
+		if addonm == nil {
+			return fmt.Errorf("addon manager not initialized")
+		}
 		cfg, _ := a.storer.GetConfig()
 		concurrency := cfg.QueueConcurrentAutoLinks
 		if concurrency <= 0 {
@@ -1321,7 +1507,7 @@ func (a *App) QueueAutoLink() {
 			delay = 1000
 		}
 
-		resolved, err := a.addonm.AutoLinkUnmanaged(ctx, concurrency, delay, progress)
+		resolved, err := addonm.AutoLinkUnmanaged(ctx, concurrency, delay, progress)
 		if err != nil && err.Error() != "cancelled" {
 			return err
 		}
@@ -1337,7 +1523,14 @@ func (a *App) QueueAutoLink() {
 
 // QueueAnalyzeUnmanaged adds an async task to analyze unmanaged addons and emits the results.
 func (a *App) QueueAnalyzeUnmanaged() {
+	if a.queuem == nil {
+		return
+	}
 	a.queuem.Add(queue.TypeAnalyzeUnmanaged, "Analyzing Unmanaged Addons", func(ctx context.Context, setName func(string), progress func(string)) error {
+		addonm := a.getAddonManager()
+		if addonm == nil {
+			return fmt.Errorf("addon manager not initialized")
+		}
 		cfg, _ := a.storer.GetConfig()
 		concurrency := cfg.QueueConcurrentAutoLinks
 		if concurrency <= 0 {
@@ -1349,7 +1542,7 @@ func (a *App) QueueAnalyzeUnmanaged() {
 		}
 
 		progress("Starting analysis...")
-		tasks, err := a.addonm.AnalyzeUnmanaged(ctx, concurrency, delay, progress)
+		tasks, err := addonm.AnalyzeUnmanaged(ctx, concurrency, delay, progress)
 		if err != nil && err.Error() != "cancelled" {
 			return err
 		}
@@ -1362,6 +1555,9 @@ func (a *App) QueueAnalyzeUnmanaged() {
 
 // QueueResolveDependencies adds an async task to find and download missing dependencies.
 func (a *App) QueueResolveDependencies(deps []string) {
+	if a.queuem == nil {
+		return
+	}
 	a.queuem.Add(queue.TypeResolveDependencies, "Resolving Dependencies", func(ctx context.Context, setName func(string), progress func(string)) error {
 		var resolvedCount, errorCount int
 		var tasks []manager.UnmanagedMatchTask
@@ -1455,26 +1651,46 @@ func (a *App) newMundusProvider() *mundus.MundusProvider {
 
 // FollowAuthor adds an author to the followed authors list in local config.
 func (a *App) FollowAuthor(providerName string, authorName string) error {
-	return a.addonm.FollowAuthor(providerName, authorName)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.FollowAuthor(providerName, authorName)
 }
 
 // UnfollowAuthor removes an author from the followed authors list in local config.
 func (a *App) UnfollowAuthor(providerName string, authorName string) error {
-	return a.addonm.UnfollowAuthor(providerName, authorName)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.UnfollowAuthor(providerName, authorName)
 }
 
 // GetFollowedAuthors retrieves the list of followed authors.
 func (a *App) GetFollowedAuthors() ([]domain.FollowedAuthor, error) {
-	return a.addonm.GetFollowedAuthors()
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetFollowedAuthors()
 }
 
 // GetAuthorAddons retrieves all addons published by the author across linked providers.
 func (a *App) GetAuthorAddons(providerName string, authorName string) ([]domain.AddonMetadata, error) {
-	return a.addonm.GetAuthorAddons(providerName, authorName)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetAuthorAddons(providerName, authorName)
 }
 
 // LinkAuthors manually links multiple provider-scoped author names together under an alias.
 func (a *App) LinkAuthors(alias string, authors []domain.FollowedAuthor) error {
-	return a.addonm.LinkAuthors(alias, authors)
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.LinkAuthors(alias, authors)
 }
 

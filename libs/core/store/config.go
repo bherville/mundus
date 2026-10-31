@@ -3,10 +3,14 @@ package store
 import (
 	"encoding/json"
 	"os"
+	"sync"
 
 	"github.com/spf13/viper"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
+
+// viperMu serializes access to the global Viper instance and config file operations.
+var viperMu sync.Mutex
 
 // Config holds the application configuration.
 type S3Config struct {
@@ -65,6 +69,12 @@ type Config struct {
 
 // GetConfig retrieves the application configuration using Viper.
 func (s *LocalStore) GetConfig() (Config, error) {
+	viperMu.Lock()
+	defer viperMu.Unlock()
+	return s.getConfigLocked()
+}
+
+func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetConfigFile(s.configPath)
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok || os.IsNotExist(err) {
@@ -168,6 +178,12 @@ func (s *LocalStore) GetConfig() (Config, error) {
 
 // SaveConfig persists the application configuration.
 func (s *LocalStore) SaveConfig(cfg Config) error {
+	viperMu.Lock()
+	defer viperMu.Unlock()
+	return s.saveConfigLocked(cfg)
+}
+
+func (s *LocalStore) saveConfigLocked(cfg Config) error {
 	if cfg.APIKeys == nil {
 		cfg.APIKeys = make(map[string]string)
 	}
@@ -183,6 +199,7 @@ func (s *LocalStore) SaveConfig(cfg Config) error {
 	// Write directly to file so it's clean, then tell Viper to re-read it
 	err = os.WriteFile(s.configPath, data, 0644)
 	if err == nil {
+		viper.SetConfigFile(s.configPath)
 		_ = viper.ReadInConfig() // refresh viper state
 	}
 	return err

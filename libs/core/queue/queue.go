@@ -152,6 +152,15 @@ func (m *Manager) Add(taskType TaskType, name string, execution func(ctx context
 	m.AddWithTarget(taskType, "", name, execution)
 }
 
+func cloneTaskLocked(t *Task) Task {
+	cp := *t
+	if t.Logs != nil {
+		cp.Logs = make([]string, len(t.Logs))
+		copy(cp.Logs, t.Logs)
+	}
+	return cp
+}
+
 // GetTasks returns a copy of the current task list for Wails binding (optional).
 func (m *Manager) GetTasks() []Task {
 	m.mu.RLock()
@@ -160,7 +169,7 @@ func (m *Manager) GetTasks() []Task {
 	// Create a copy so we don't leak pointers
 	copyTasks := make([]Task, len(m.tasks))
 	for i, t := range m.tasks {
-		copyTasks[i] = *t
+		copyTasks[i] = cloneTaskLocked(t)
 	}
 	return copyTasks
 }
@@ -241,14 +250,15 @@ func (m *Manager) worker() {
 					m.appendLog(t, "Task completed successfully")
 					logger.Infof("Task [%s] completed successfully", t.ID)
 				}
+				finishedCopy := cloneTaskLocked(t)
 				m.mu.Unlock()
 				
 				m.emit()
 				if m.ctx != nil && m.eventsEmit != nil {
-					m.eventsEmit(m.ctx, "queue-task-finished", t)
+					m.eventsEmit(m.ctx, "queue-task-finished", &finishedCopy)
 				}
 				if m.OnTaskFinished != nil {
-					m.OnTaskFinished(t)
+					m.OnTaskFinished(&finishedCopy)
 				}
 			}
 
@@ -329,10 +339,19 @@ func (m *Manager) emit() {
 
 func (m *Manager) doEmit() {
 	m.mu.RLock()
-	defer m.mu.RUnlock()
+	ctx := m.ctx
+	emitFn := m.eventsEmit
+	var tasksSnapshot []Task
+	if ctx != nil && emitFn != nil {
+		tasksSnapshot = make([]Task, len(m.tasks))
+		for i, t := range m.tasks {
+			tasksSnapshot[i] = cloneTaskLocked(t)
+		}
+	}
+	m.mu.RUnlock()
 
-	if m.ctx != nil && m.eventsEmit != nil {
-		m.eventsEmit(m.ctx, "queue-update", m.tasks)
+	if ctx != nil && emitFn != nil {
+		emitFn(ctx, "queue-update", tasksSnapshot)
 	}
 }
 

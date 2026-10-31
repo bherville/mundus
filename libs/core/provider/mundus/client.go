@@ -84,6 +84,7 @@ type Client struct {
 	appKey      string
 	authToken   string
 	downloadURL string
+	authMutex   sync.Mutex
 	index       *RegistryIndex
 	indexTime   time.Time
 	indexMutex  sync.Mutex
@@ -140,6 +141,9 @@ func (c *Client) ClearCache() {
 }
 
 func (c *Client) authorizeB2() error {
+	c.authMutex.Lock()
+	defer c.authMutex.Unlock()
+
 	if c.keyID == "" || c.appKey == "" {
 		return nil
 	}
@@ -187,16 +191,24 @@ func (c *Client) getURL(relativePath string) string {
 	return fmt.Sprintf("%s/%s", base, rel)
 }
 
+func (c *Client) getAuthState() (string, string) {
+	c.authMutex.Lock()
+	defer c.authMutex.Unlock()
+	return c.authToken, c.downloadURL
+}
+
 func (c *Client) get(relativePath string) (*http.Response, error) {
 	useB2Auth := !buildconfig.IsCloudflareCDN() && c.keyID != "" && c.appKey != ""
-	if useB2Auth && c.authToken == "" {
+	authToken, downloadURL := c.getAuthState()
+	if useB2Auth && authToken == "" {
 		if err := c.authorizeB2(); err != nil {
 			return nil, err
 		}
+		authToken, downloadURL = c.getAuthState()
 	}
 
 	var requestURL string
-	if !buildconfig.IsCloudflareCDN() && c.downloadURL != "" {
+	if !buildconfig.IsCloudflareCDN() && downloadURL != "" {
 		bucketName := os.Getenv("B2_ADDON_BUCKET_NAME")
 		if bucketName == "" {
 			bucketName = os.Getenv("B2_BUCKET_NAME")
@@ -204,7 +216,7 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		if bucketName == "" {
 			bucketName = "mundus-addons"
 		}
-		requestURL = fmt.Sprintf("%s/file/%s/%s", c.downloadURL, bucketName, strings.TrimPrefix(relativePath, "/"))
+		requestURL = fmt.Sprintf("%s/file/%s/%s", downloadURL, bucketName, strings.TrimPrefix(relativePath, "/"))
 	} else {
 		requestURL = c.getURL(relativePath)
 	}
@@ -214,8 +226,8 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		return nil, err
 	}
 
-	if !buildconfig.IsCloudflareCDN() && c.authToken != "" {
-		req.Header.Set("Authorization", c.authToken)
+	if !buildconfig.IsCloudflareCDN() && authToken != "" {
+		req.Header.Set("Authorization", authToken)
 	}
 
 	resp, err := c.http.Do(req)
@@ -245,8 +257,9 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		if err := c.authorizeB2(); err != nil {
 			return nil, err
 		}
+		authToken, downloadURL = c.getAuthState()
 
-		if c.downloadURL != "" {
+		if downloadURL != "" {
 			bucketName := os.Getenv("B2_ADDON_BUCKET_NAME")
 			if bucketName == "" {
 				bucketName = os.Getenv("B2_BUCKET_NAME")
@@ -254,7 +267,7 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 			if bucketName == "" {
 				bucketName = "mundus-addons"
 			}
-			requestURL = fmt.Sprintf("%s/file/%s/%s", c.downloadURL, bucketName, strings.TrimPrefix(relativePath, "/"))
+			requestURL = fmt.Sprintf("%s/file/%s/%s", downloadURL, bucketName, strings.TrimPrefix(relativePath, "/"))
 		} else {
 			requestURL = c.getURL(relativePath)
 		}
@@ -263,8 +276,8 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		if err != nil {
 			return nil, err
 		}
-		if c.authToken != "" {
-			req.Header.Set("Authorization", c.authToken)
+		if authToken != "" {
+			req.Header.Set("Authorization", authToken)
 		}
 		resp, err = c.http.Do(req)
 		if err != nil {
