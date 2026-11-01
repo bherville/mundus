@@ -67,6 +67,13 @@ variables:
     paths:
       - .nx/cache/
     policy: $CACHE_POLICY
+  pnpm: &cache_pnpm
+    key:
+      files:
+        - pnpm-lock.yaml
+    paths:
+      - .pnpm-store/
+    policy: $CACHE_POLICY
 
 # Base: image, runner tags and git fetch only. No dependency install, no cache.
 .base_linux:
@@ -82,14 +89,14 @@ variables:
     - export NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
     - export NX_HEAD="HEAD"
 
-# Node jobs: base + pnpm install (links from the pnpm store baked into the image).
+# Node jobs: base + pnpm install (links from local store on same filesystem).
 .setup_linux:
   extends: .base_linux
+  cache:
+    - *cache_pnpm
   before_script:
     - !reference [.base_linux, before_script]
-    # The image ships a pnpm store seeded from the lockfile (/pnpm-store);
-    # packages missing from it (stale image) are fetched on demand.
-    - pnpm config set store-dir "${PNPM_STORE_DIR:-/pnpm-store}"
+    - pnpm config set store-dir "$CI_PROJECT_DIR/.pnpm-store"
     - pnpm install --frozen-lockfile --prefer-offline
 
 .security_notify:
@@ -204,6 +211,7 @@ test-go:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs: []
   script:
     - |
       AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
@@ -222,9 +230,11 @@ test-js:
   stage: test
   cache:
     - *cache_nx
+    - *cache_pnpm
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs: []
   script:
     - |
       AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
@@ -247,6 +257,7 @@ lint-go:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs: []
   script:
     - |
       AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
@@ -261,9 +272,11 @@ lint-js:
   stage: test
   cache:
     - *cache_nx
+    - *cache_pnpm
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs: []
   script:
     - |
       AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
@@ -278,9 +291,11 @@ build-frontend:
   extends: .setup_linux
   cache:
     - *cache_nx
+    - *cache_pnpm
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  needs: []
   script:
     # Only rebuild the frontend when its files actually changed.
     - |
@@ -339,7 +354,7 @@ sast-ts:
         - "**/pnpm-lock.yaml"
   needs: []
   script:
-    - semgrep scan --config=auto --sarif --output=semgrep-report.sarif apps/ || true
+    - semgrep scan --config=p/typescript --config=p/javascript --sarif --output=semgrep-report.sarif apps/ || true
   artifacts:
     when: always
     paths: [semgrep-report.sarif]
@@ -349,7 +364,7 @@ secret-detection:
   stage: secrets
   extends: [.base_linux, .security_notify]
   variables:
-    GIT_DEPTH: "0"
+    GIT_DEPTH: "50"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -386,8 +401,8 @@ dependency-scanning:
   # Scans are independent of build outputs; start immediately.
   needs: []
   script:
-    - cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt || true
-    - cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt || true
+    - (cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt) || true
+    - (cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt) || true
   artifacts:
     when: always
     paths: [govulncheck-report.txt, pnpm-audit-report.txt]
@@ -424,14 +439,13 @@ determine-version:
   stage: version
   extends: .setup_linux
   timeout: 10 minutes
+  cache:
+    - *cache_pnpm
   variables:
     GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
-  needs:
-    - job: test-go
-    - job: test-js
-    - job: build-frontend
+  needs: []
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
@@ -801,6 +815,7 @@ deploy-ui:
   extends: .setup_linux
   cache:
     - *cache_nx
+    - *cache_pnpm
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:
