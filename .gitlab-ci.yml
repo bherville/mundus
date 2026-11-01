@@ -96,6 +96,11 @@ variables:
     - *cache_pnpm
   before_script:
     - !reference [.base_linux, before_script]
+    - |
+      if [ ! -d "$CI_PROJECT_DIR/.pnpm-store" ] && [ -d /pnpm-store ]; then
+        echo "Seeding local pnpm store from container image..."
+        cp -a /pnpm-store "$CI_PROJECT_DIR/.pnpm-store"
+      fi
     - pnpm config set store-dir "$CI_PROJECT_DIR/.pnpm-store"
     - pnpm install --frozen-lockfile --prefer-offline
 
@@ -214,11 +219,16 @@ test-go:
   needs: []
   script:
     - |
-      AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-      if [ -n "$AFFECTED" ]; then
-        nx run-many -t test --projects="$AFFECTED" --parallel=2
+      if command -v nx >/dev/null 2>&1; then
+        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+        if [ -n "$AFFECTED" ]; then
+          nx run-many -t test --projects="$AFFECTED" --parallel=2
+        else
+          echo "No Go projects affected. Skipping tests."
+        fi
       else
-        echo "No Go projects affected. Skipping tests."
+        echo "nx command not found in image; running go test directly..."
+        go test -p 2 ./libs/core/... ./apps/cli/... ./apps/desktop/...
       fi
   artifacts:
     when: always
@@ -260,11 +270,16 @@ lint-go:
   needs: []
   script:
     - |
-      AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-      if [ -n "$AFFECTED" ]; then
-        nx run-many -t lint --projects="$AFFECTED" --parallel=2
+      if command -v nx >/dev/null 2>&1; then
+        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+        if [ -n "$AFFECTED" ]; then
+          nx run-many -t lint --projects="$AFFECTED" --parallel=2
+        else
+          echo "No Go projects affected. Skipping lint."
+        fi
       else
-        echo "No Go projects affected. Skipping lint."
+        echo "nx command not found in image; running go vet directly..."
+        go vet ./libs/core/... ./apps/cli/... ./apps/desktop/...
       fi
 
 lint-js:
