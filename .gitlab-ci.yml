@@ -563,6 +563,7 @@ build-windows:
 binary-scanning:
   stage: release
   extends: [.base_linux, .security_notify]
+  timeout: 15 minutes
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -574,34 +575,86 @@ binary-scanning:
   script:
     # If the build jobs were skipped (MR with no backend/cli changes) there are
     # no binaries to scan. Run only the lockfile scan and skip the binary scan.
-    - osv-scanner -r . --format json > osv-lockfile-report.json || true
     - |
+      run_osv_lockfile_scan() {
+        report="$1"
+        shift
+        scan_status=0
+        timeout --foreground --signal=TERM --kill-after=10s 2m \
+          osv-scanner scan source --format json "$@" > "$report" || scan_status=$?
+
+        case "$scan_status" in
+          0|1) ;;
+          *)
+            echo "OSV lockfile scan failed (exit $scan_status): $*" >&2
+            exit "$scan_status"
+            ;;
+        esac
+
+        node -e '
+          const fs = require("fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+          if (!Array.isArray(report.results)) {
+            throw new Error(`${process.argv[1]} is missing the results array`);
+          }
+        ' "$report"
+      }
+
+      run_osv_lockfile_scan osv-pnpm-report.json --lockfile pnpm-lock.yaml
+      run_osv_lockfile_scan osv-desktop-npm-report.json --lockfile apps/desktop/package-lock.json
+      run_osv_lockfile_scan osv-core-go-report.json --lockfile libs/core/go.mod
+      run_osv_lockfile_scan osv-cli-go-report.json --lockfile apps/cli/go.mod
+      run_osv_lockfile_scan osv-desktop-go-report.json --lockfile apps/desktop/go.mod
+
       LINUX_BIN=$(ls apps/desktop/build/bin/mundus-linux-* 2>/dev/null | head -1 || true)
       if [ -n "$LINUX_BIN" ]; then
-        osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
+        scan_status=0
+        timeout --foreground --signal=TERM --kill-after=10s 2m \
+          osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || scan_status=$?
+        case "$scan_status" in
+          0|1) ;;
+          *)
+            echo "OSV binary scan failed (exit $scan_status)." >&2
+            exit "$scan_status"
+            ;;
+        esac
       else
         echo "No binaries present (build was skipped for this MR). Skipping binary scan."
-        echo "{}" > osv-binary-report.json
+        echo '{"results":[]}' > osv-binary-report.json
       fi
+      node -e '
+        const fs = require("fs");
+        const report = JSON.parse(fs.readFileSync("osv-binary-report.json", "utf8"));
+        if (!Array.isArray(report.results)) {
+          throw new Error("osv-binary-report.json is missing the results array");
+        }
+      '
     - |
       echo "Checking for critical vulnerabilities..."
       node -e '
         const fs = require("fs");
         let crits = [];
-        for (const f of ["osv-lockfile-report.json", "osv-binary-report.json"]) {
-          if (!fs.existsSync(f)) continue;
-          try {
-            const data = JSON.parse(fs.readFileSync(f));
-            for (const r of data.results || []) {
-              for (const p of r.packages || []) {
-                for (const v of p.vulnerabilities || []) {
-                  if (v.database_specific?.severity === "CRITICAL") {
-                    crits.push(`${v.id} (${p.package?.name})`);
-                  }
+        for (const f of [
+          "osv-pnpm-report.json",
+          "osv-desktop-npm-report.json",
+          "osv-core-go-report.json",
+          "osv-cli-go-report.json",
+          "osv-desktop-go-report.json",
+          "osv-binary-report.json",
+        ]) {
+          const data = JSON.parse(fs.readFileSync(f, "utf8"));
+          if (!Array.isArray(data.results)) {
+            throw new Error(`${f} is missing the results array`);
+          }
+          for (const r of data.results) {
+            for (const p of r.packages || []) {
+              for (const v of p.vulnerabilities || []) {
+                if (v.database_specific?.severity === "CRITICAL") {
+                  crits.push(`${v.id} (${p.package?.name})`);
                 }
               }
             }
-          } catch (_) {}
+          }
         }
         if (crits.length > 0) {
           console.error("CRITICAL vulnerabilities found:\n" + crits.join("\n"));
@@ -612,7 +665,13 @@ binary-scanning:
       '
   artifacts:
     when: always
-    paths: [osv-lockfile-report.json, osv-binary-report.json]
+    paths:
+      - osv-pnpm-report.json
+      - osv-desktop-npm-report.json
+      - osv-core-go-report.json
+      - osv-cli-go-report.json
+      - osv-desktop-go-report.json
+      - osv-binary-report.json
     expire_in: 1 week
 
 release:
