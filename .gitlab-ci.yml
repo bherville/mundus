@@ -372,7 +372,7 @@ secret-detection:
 
 dependency-scanning:
   stage: dep-scan
-  extends: [.setup_linux, .security_notify]
+  extends: [.base_linux, .security_notify]
   cache:
     - *cache_go_mod
   rules:
@@ -395,7 +395,7 @@ dependency-scanning:
 
 license-check:
   stage: dep-scan
-  extends: [.base_linux, .security_notify]
+  extends: [.setup_linux, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -409,7 +409,12 @@ license-check:
   variables:
     ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
   script:
-    - license-checker --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
+    - |
+      if command -v license-checker >/dev/null 2>&1; then
+        license-checker --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
+      else
+        pnpm dlx license-checker@25.0.1 --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
+      fi
   artifacts:
     when: always
     paths: [license-checker-report.json]
