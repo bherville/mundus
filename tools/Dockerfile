@@ -143,4 +143,5 @@ WORKDIR /tmp/pnpm-seed
 COPY . ./
 RUN pnpm install --frozen-lockfile \
     && tar -cf /opt/node_modules.tar node_modules apps/*/node_modules apps/desktop/frontend/node_modules \
-    && rm -rf /tmp/pnpm-seed
+    && rm -rf /tmp/pnpm-seed /pnpm-store /root/.local/share/pnpm /root/.cache
+WORKDIR /

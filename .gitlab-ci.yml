@@ -54,12 +54,14 @@ variables:
     - !reference [.base_linux, before_script]
     - |
       if [ -f /opt/node_modules.tar ]; then
-        echo "Extracting pre-baked workspace node_modules..."
+        echo "Extracting pre-baked workspace node_modules in tmpfs..."
         tar -xf /opt/node_modules.tar
+      else
+        echo "Pre-baked node_modules not found, falling back to pnpm install..."
+        pnpm config set store-dir /pnpm-store
+        pnpm config set package-import-method copy
+        pnpm install --prefer-offline
       fi
-      pnpm config set store-dir /pnpm-store
-      pnpm config set package-import-method copy
-      pnpm install --prefer-offline
 
 .security_notify:
   after_script:
