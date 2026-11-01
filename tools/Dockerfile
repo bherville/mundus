@@ -13,13 +13,9 @@ ENV CGO_ENABLED=0
 ENV GOOS=linux
 ENV GOARCH=$TARGETARCH
 
-# Build tools only — security tools are in their own stage below.
-# Each on its own RUN layer for better cache granularity.
-RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
-RUN go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
-RUN go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
-RUN go install gitlab.com/gitlab-org/cli/cmd/glab@latest
-RUN go install gotest.tools/gotestsum@latest
+# Build tools with retries for network resilience
+RUN for i in 1 2 3 4 5; do go install github.com/wailsapp/wails/v2/cmd/wails@latest && break || sleep 5; done
+RUN for i in 1 2 3 4 5; do go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest && break || sleep 5; done
 
 # ---------------------------------------------------------------------------
 # Stage 2: Security tools — always built natively on the CI runner platform.
@@ -30,8 +26,6 @@ RUN go install gotest.tools/gotestsum@latest
 # ---------------------------------------------------------------------------
 FROM --platform=$BUILDPLATFORM golang:bookworm AS security-builder
 
-# Resolve the runner arch (arm64 → arm64, amd64 → amd64) for download URLs.
-# This makes prebuilt binary downloads work correctly on both arm64 and amd64 runners.
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
 
@@ -51,22 +45,20 @@ RUN ARCH=$(dpkg --print-architecture) \
     | tar -xz -C /usr/local/bin gosec
 
 # osv-scanner v2.3.5 — publishes arm64 + amd64 prebuilt binaries
-# Note: osv-scanner uses uname-style arch names (arm64, amd64) not Debian-style
 RUN ARCH=$(dpkg --print-architecture) \
     && curl -fsSL "https://github.com/google/osv-scanner/releases/download/v2.3.5/osv-scanner_linux_${ARCH}" \
     -o /usr/local/bin/osv-scanner \
     && chmod +x /usr/local/bin/osv-scanner
 
-# govulncheck — no prebuilt binary, use go install with module cache mount
-# to avoid redownloading on every build
+# govulncheck — no prebuilt binary, use go install with module cache mount and retry loop
 RUN --mount=type=cache,target=/root/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go install golang.org/x/vuln/cmd/govulncheck@latest
+    for i in 1 2 3 4 5; do go install golang.org/x/vuln/cmd/govulncheck@latest && break || sleep 5; done
 
-# go-licenses — no prebuilt binary, use go install with module cache mount
+# go-licenses — no prebuilt binary, use go install with module cache mount and retry loop
 RUN --mount=type=cache,target=/root/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    go install github.com/google/go-licenses@latest
+    for i in 1 2 3 4 5; do go install github.com/google/go-licenses@latest && break || sleep 5; done
 
 # ---------------------------------------------------------------------------
 # Stage 3: Final CI builder image
@@ -105,10 +97,24 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; 
     && rm go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg
 
-# Install global nx and license-checker to avoid runtime network downloads (pnpm dlx / npx)
+# Install global nx and license-checker
 RUN npm install -g nx@20.8.4 license-checker@25.0.1
 
-# Copy cross-compiled build tools
+# Install prebuilt CLI binaries (glab, nfpm, gotestsum)
+RUN ARCH=$(dpkg --print-architecture) \
+    && curl -fsSL "https://gitlab.com/gitlab-org/cli/-/releases/v1.54.0/downloads/glab_1.54.0_linux_${ARCH}.tar.gz" \
+    | tar -xz -C /usr/local/bin --strip-components=1 bin/glab
+
+RUN ARCH=$(dpkg --print-architecture) \
+    && ARCH2=$(echo $ARCH | sed 's/amd64/x86_64/') \
+    && curl -fsSL "https://github.com/goreleaser/nfpm/releases/download/v2.41.3/nfpm_2.41.3_Linux_${ARCH2}.tar.gz" \
+    | tar -xz -C /usr/local/bin nfpm
+
+RUN ARCH=$(dpkg --print-architecture) \
+    && curl -fsSL "https://github.com/gotestyourself/gotestsum/releases/download/v1.12.0/gotestsum_1.12.0_linux_${ARCH}.tar.gz" \
+    | tar -xz -C /usr/local/bin gotestsum
+
+# Copy cross-compiled build tools from go-builder
 COPY --from=go-builder /go/bin/* $GOPATH/bin/
 
 # Copy prebuilt security binaries from security-builder
@@ -130,14 +136,11 @@ RUN cd /tmp/go-seed \
     && rm -rf /tmp/go-seed
 
 # ---------------------------------------------------------------------------
-# Seed the pnpm content-addressable store with every package in the lockfile so
-# `pnpm install --frozen-lockfile --prefer-offline` in CI only has to link
-# files instead of restoring a ~50k-file cache from object storage.
-# Kept as the LAST layer so lockfile bumps only rebuild this layer.
-# Build context is the repo root (see tools/Dockerfile.dockerignore).
+# Pre-install frontend workspace node_modules and pack as an uncompressed tarball
 # ---------------------------------------------------------------------------
 ENV PNPM_STORE_DIR=/pnpm-store
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc .pnpmrc /tmp/pnpm-seed/
-RUN cd /tmp/pnpm-seed \
-    && pnpm fetch --store-dir "$PNPM_STORE_DIR" \
+WORKDIR /tmp/pnpm-seed
+COPY . ./
+RUN pnpm install --frozen-lockfile \
+    && tar -cf /opt/node_modules.tar node_modules apps/*/node_modules apps/desktop/frontend/node_modules \
     && rm -rf /tmp/pnpm-seed

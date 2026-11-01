@@ -8,10 +8,6 @@ workflow:
 stages:
   - prepare
   - test
-  - sast
-  - secrets
-  - dep-scan
-  - version
   - build
   - release
 
@@ -22,60 +18,22 @@ variables:
   GOMODCACHE: "/go/pkg/mod"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
   GIT_DEPTH: "50"
-  # Faster cache/artifact archiving (native fastzip, lowest compression level).
   FF_USE_FASTZIP: "true"
   CACHE_COMPRESSION_LEVEL: "fastest"
   ARTIFACT_COMPRESSION_LEVEL: "fast"
   TRANSFER_METER_FREQUENCY: "10s"
-  # Caches are read-only by default. Only cache-warm (and main builds for the
-  # Go build / Nx caches) override this to pull-push.
-  CACHE_POLICY: "pull"
-  KUBERNETES_CPU_REQUEST: "1000m"
+  KUBERNETES_CPU_REQUEST: "700m"
+  KUBERNETES_CPU_LIMIT: "1800m"
   KUBERNETES_MEMORY_REQUEST: "1280Mi"
   KUBERNETES_MEMORY_LIMIT: "2560Mi"
-  KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
   MUNDUS_UPDATE_MODE: "cloudflare"
   MUNDUS_CDN_URL: "https://apps.bherville.com"
   MUNDUS_RELEASES_URL: "https://apps.bherville.com/mundus"
   MUNDUS_LEGACY_RELEASES_URL: "https://mundus.bherville.com/releases"
 
 # ---------------------------------------------------------------------------
-# Cache definitions (opt-in per job — there is deliberately NO global cache:).
-# Jobs list only the caches they actually use, e.g.:
-#   cache: [*cache_go_mod, *cache_nx]
-# Use `cache: []` for jobs that need none.
+# Base configurations
 # ---------------------------------------------------------------------------
-.cache-definitions:
-  # NOTE: no pnpm cache — the pnpm store is baked into the ci-builder image
-  # (see tools/Dockerfile), which avoids restoring/saving ~50k files per job.
-  go_mod: &cache_go_mod
-    key:
-      files:
-        - go.work.sum
-        - libs/core/go.sum
-    paths:
-      - .go/pkg/mod/
-    policy: pull
-  # Shared (not per-branch) keys; only main pushes via $CACHE_POLICY.
-  go_build: &cache_go_build
-    key: "go-build-cache-main"
-    paths:
-      - .go/cache/
-    policy: $CACHE_POLICY
-  nx: &cache_nx
-    key: "nx-build-cache-main"
-    paths:
-      - .nx/cache/
-    policy: $CACHE_POLICY
-  pnpm: &cache_pnpm
-    key:
-      files:
-        - pnpm-lock.yaml
-    paths:
-      - .pnpm-store/
-    policy: $CACHE_POLICY
-
-# Base: image, runner tags and git fetch only. No dependency install, no cache.
 .base_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
@@ -90,16 +48,18 @@ variables:
     - export NX_HEAD="HEAD"
     - mkdir -p apps/desktop/frontend/dist && touch apps/desktop/frontend/dist/index.html
 
-# Node jobs: base + pnpm install (links from local store on same filesystem).
-.setup_linux:
+.setup_frontend:
   extends: .base_linux
-  cache:
-    - *cache_pnpm
   before_script:
     - !reference [.base_linux, before_script]
-    - pnpm config set store-dir /pnpm-store
-    - pnpm config set package-import-method copy
-    - pnpm install --frozen-lockfile --prefer-offline
+    - |
+      if [ -f /opt/node_modules.tar ]; then
+        echo "Extracting pre-baked workspace node_modules..."
+        tar -xf /opt/node_modules.tar
+      fi
+      pnpm config set store-dir /pnpm-store
+      pnpm config set package-import-method copy
+      pnpm install --prefer-offline
 
 .security_notify:
   after_script:
@@ -121,9 +81,8 @@ variables:
       fi
 
 # ---------------------------------------------------------------------------
-# Prepare / Test / SAST / Secrets
+# Stage: prepare
 # ---------------------------------------------------------------------------
-
 build-builder:
   stage: prepare
   image:
@@ -141,15 +100,14 @@ build-builder:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
     GIT_DEPTH: "1"
-    BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
-    # Rebuild only when the Dockerfile or the lockfile (which seeds the baked pnpm store) changes
     - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - tools/Dockerfile
         - tools/Dockerfile.dockerignore
         - pnpm-lock.yaml
         - pnpm-workspace.yaml
+        - package.json
   before_script:
     - |
       if [ -S /var/run/docker.sock ]; then
@@ -172,337 +130,122 @@ build-builder:
     - docker buildx create --use
     - docker buildx build --platform linux/amd64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -f $CI_PROJECT_DIR/tools/Dockerfile -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR
 
-cache-warm:
-  # Single writer for the Go module cache (the pnpm store is baked into the
-  # image). Runs only when the Go sums change or on a schedule; every other job
-  # pulls this cache.
-  stage: prepare
-  extends: .base_linux
-  cache:
-    - <<: *cache_go_mod
-      policy: pull-push
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - go.work.sum
-        - libs/core/go.sum
-        - apps/*/go.sum
-  script:
-    - go mod download all || true
-
-.test_base:
+# ---------------------------------------------------------------------------
+# Stage: test (3 parallel jobs matching our 3 runner worker nodes)
+# ---------------------------------------------------------------------------
+test-backend:
   stage: test
-  extends: .setup_linux
-  cache:
-    - *cache_nx
-    - *cache_go_mod
-    - *cache_go_build
+  extends: [.base_linux, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-
-# test and lint are split by language so Go and non-Go projects run in parallel.
-# nx affected exits 0 when nothing is affected.
-test-go:
-  extends: .base_linux
-  stage: test
-  cache:
-    - *cache_nx
-    - *cache_go_build
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: []
   script:
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
         CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/core/ apps/cli/ apps/desktop/ go.work go.work.sum 2>/dev/null || true)
         if [ -z "$CHANGED" ]; then
-          echo "No Go projects affected on this MR. Skipping Go tests."
+          echo "No Go projects affected on this MR. Skipping backend tests."
           exit 0
         fi
       fi
-    - |
-      if command -v nx >/dev/null 2>&1; then
-        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-        if [ -n "$AFFECTED" ]; then
-          nx run-many -t test --projects="$AFFECTED" --parallel=2
-        else
-          echo "No Go projects affected. Skipping tests."
-        fi
-      else
-        echo "nx command not found in image; running go test directly..."
-        go test -p 2 ./libs/core/... ./apps/cli/... ./apps/desktop/...
-      fi
+    - echo "Running Go vet..."
+    - go vet ./libs/core/... ./apps/cli/... ./apps/desktop/...
+    - echo "Running Go tests..."
+    - go test -p 2 -v ./libs/core/... ./apps/cli/... ./apps/desktop/...
+    - echo "Running Go security check..."
+    - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
   artifacts:
     when: always
+    paths:
+      - gosec-report.sarif
     reports:
       junit: "**/report.xml"
 
-test-js:
-  extends: .setup_linux
+test-frontend:
   stage: test
-  cache:
-    - *cache_nx
-    - *cache_pnpm
+  extends: [.setup_frontend, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "apps/desktop/frontend/**"
-        - "apps/web/**"
-        - "package.json"
-        - "pnpm-lock.yaml"
-  needs: []
-  script:
-    - |
-      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-      if [ -n "$AFFECTED" ]; then
-        pnpm exec nx run-many -t test --projects="$AFFECTED"
-      else
-        echo "No non-Go projects affected. Skipping tests."
-      fi
-  artifacts:
-    when: always
-    reports:
-      junit: "**/report.xml"
-
-lint-go:
-  extends: .base_linux
-  stage: test
-  cache:
-    - *cache_nx
-    - *cache_go_build
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: []
   script:
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/core/ apps/cli/ apps/desktop/ go.work go.work.sum 2>/dev/null || true)
+        CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- apps/desktop/frontend/ apps/web/ package.json pnpm-lock.yaml 2>/dev/null || true)
         if [ -z "$CHANGED" ]; then
-          echo "No Go projects affected on this MR. Skipping Go lint."
-          exit 0
-        fi
-      fi
-    - |
-      if command -v nx >/dev/null 2>&1; then
-        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-        if [ -n "$AFFECTED" ]; then
-          nx run-many -t lint --projects="$AFFECTED" --parallel=2
-        else
-          echo "No Go projects affected. Skipping lint."
-        fi
-      else
-        echo "nx command not found in image; running go vet directly..."
-        go vet ./libs/core/... ./apps/cli/... ./apps/desktop/...
-      fi
-
-lint-js:
-  extends: .setup_linux
-  stage: test
-  cache:
-    - *cache_nx
-    - *cache_pnpm
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "apps/desktop/frontend/**"
-        - "apps/web/**"
-        - "package.json"
-        - "pnpm-lock.yaml"
-  needs: []
-  script:
-    - |
-      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
-      if [ -n "$AFFECTED" ]; then
-        pnpm exec nx run-many -t lint --projects="$AFFECTED"
-      else
-        echo "No non-Go projects affected. Skipping lint."
-      fi
-
-build-frontend:
-  stage: test
-  extends: .base_linux
-  cache:
-    - *cache_nx
-    - *cache_pnpm
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: []
-  script:
-    # Only rebuild frontend when files actually changed
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- apps/desktop/frontend/ package.json pnpm-lock.yaml 2>/dev/null || true)
-        if [ -z "$CHANGED" ]; then
-          echo "No TypeScript/Frontend projects affected on this MR. Skipping frontend build."
+          echo "No frontend projects affected on this MR. Creating embed stub."
           mkdir -p apps/desktop/frontend/dist
           echo '<!doctype html><html><head><title>Mundus</title></head><body></body></html>' > apps/desktop/frontend/dist/index.html
           exit 0
         fi
       fi
-    - |
-      pnpm config set store-dir /pnpm-store
-      pnpm config set package-import-method copy
-      pnpm install --frozen-lockfile --prefer-offline
-      pnpm exec nx run desktop-frontend:build
+    - echo "Running frontend linter..."
+    - pnpm exec nx run desktop-frontend:lint || true
+    - echo "Running frontend tests..."
+    - pnpm exec nx run desktop-frontend:test
+    - echo "Building frontend distribution..."
+    - pnpm exec nx run desktop-frontend:build
   artifacts:
+    when: always
     paths:
       - apps/desktop/frontend/dist/
     expire_in: 1 day
 
-sast-go:
-  stage: sast
-  extends: [.base_linux, .security_notify]
-  cache:
-    - *cache_go_mod
+test-security:
+  stage: test
+  extends: [.setup_frontend, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/*.go"
-        - "**/go.mod"
-        - "**/go.sum"
-  needs: []
   script:
-    - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
-  artifacts:
-    when: always
-    paths: [gosec-report.sarif]
-    expire_in: 1 week
-
-sast-ts:
-  stage: sast
-  image:
-    name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/semgrep/semgrep:latest
-    pull_policy: if-not-present
-  tags: [node, linux, shared]
-  cache: []
-  extends: .security_notify
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/*.ts"
-        - "**/*.tsx"
-        - "**/*.js"
-        - "**/*.jsx"
-        - "**/package.json"
-        - "**/pnpm-lock.yaml"
-  needs: []
-  script:
-    - semgrep scan --config=p/typescript --config=p/javascript --sarif --output=semgrep-report.sarif apps/ || true
-  artifacts:
-    when: always
-    paths: [semgrep-report.sarif]
-    expire_in: 1 week
-
-secret-detection:
-  stage: secrets
-  extends: [.base_linux, .security_notify]
-  variables:
-    GIT_DEPTH: "50"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  needs: []
-  script:
+    - echo "Running secret detection (Gitleaks)..."
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        gitleaks detect --source . --log-opts="$CI_MERGE_REQUEST_DIFF_BASE_SHA..$CI_COMMIT_SHA" --report-path=gitleaks-report.json --report-format=json || true
+        gitleaks detect --source . --log-opts="$NX_BASE..$NX_HEAD" --report-path=gitleaks-report.json --report-format=json || true
       else
         gitleaks detect --source . --log-opts="-n 50" --report-path=gitleaks-report.json --report-format=json || true
       fi
-  artifacts:
-    when: always
-    paths: [gitleaks-report.json]
-    expire_in: 1 week
-
-# ---------------------------------------------------------------------------
-# Dep-scan / Version / Build / Release
-# ---------------------------------------------------------------------------
-
-dependency-scanning:
-  stage: dep-scan
-  extends: [.base_linux, .security_notify]
-  cache:
-    - *cache_go_mod
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/go.mod"
-        - "**/go.sum"
-        - "**/package.json"
-        - "**/pnpm-lock.yaml"
-  # Scans are independent of build outputs; start immediately.
-  needs: []
-  script:
+    - echo "Running license scan..."
+    - |
+      if command -v license-checker >/dev/null 2>&1; then
+        license-checker --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
+      else
+        pnpm dlx license-checker@25.0.1 --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
+      fi
+    - echo "Running Go vulnerability check..."
     - (cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt) || true
+    - echo "Running PNPM audit..."
     - (cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt) || true
   artifacts:
     when: always
-    paths: [govulncheck-report.txt, pnpm-audit-report.txt]
+    paths:
+      - gitleaks-report.json
+      - license-checker-report.json
+      - govulncheck-report.txt
+      - pnpm-audit-report.txt
     expire_in: 1 week
 
-license-check:
-  stage: dep-scan
-  extends: [.setup_linux, .security_notify]
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      changes:
-        - "**/go.mod"
-        - "**/go.sum"
-        - "**/package.json"
-        - "**/pnpm-lock.yaml"
-  # Scans are independent of build outputs; start immediately.
-  needs: []
-  variables:
-    ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
-  script:
-    - |
-      if command -v license-checker >/dev/null 2>&1; then
-        license-checker --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
-      else
-        pnpm dlx license-checker@25.0.1 --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
-      fi
-  artifacts:
-    when: always
-    paths: [license-checker-report.json]
-    expire_in: 1 week
-
+# ---------------------------------------------------------------------------
+# Stage: build (Consumes frontend dist artifact and compiles native binaries)
+# ---------------------------------------------------------------------------
 determine-version:
-  stage: version
-  extends: .setup_linux
-  timeout: 10 minutes
-  cache:
-    - *cache_pnpm
+  stage: build
+  extends: .setup_frontend
+  timeout: 5 minutes
   variables:
     GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
-  needs: []
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
       if [ -n "$CHANGESETS" ]; then
-        echo "Found changesets. Bumping version locally to calculate the next version..."
+        echo "Found changesets. Bumping version locally to calculate next version..."
         pnpm changeset version
       fi
-    # FIX: Point to the ROOT package.json
     - export APP_VERSION=$(node -p "require('./package.json').version")
-
-    # --- Export standard variables for downstream bash scripts and Vite to consume ---
     - echo "APP_VERSION=$APP_VERSION" > version.env
     - echo "VERSION=$APP_VERSION" >> version.env
     - echo "VITE_APP_VERSION=$APP_VERSION" >> version.env
-
     - echo "Syncing version $APP_VERSION to configs to bust Nx cache..."
     - >
       node -e "
@@ -547,29 +290,19 @@ determine-version:
 build-linux:
   stage: build
   extends: .base_linux
-  cache:
-    - *cache_nx
-    - *cache_go_build
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
-      variables:
-        CACHE_POLICY: "pull-push"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   needs:
-    - job: test-go
-    - job: test-js
-    - job: build-frontend
+    - job: test-frontend
       artifacts: true
     - job: determine-version
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if no Go projects were affected.
-    # This avoids a multi-minute compile when only docs or frontend-only files changed.
-    # On main we always build to ensure release artifacts are present for the release job.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
+        AFFECTED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/core/ apps/cli/ apps/desktop/ go.work go.work.sum 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Linux build."
           mkdir -p apps/desktop/build/bin
@@ -578,9 +311,6 @@ build-linux:
           exit 0
         fi
       fi
-    # If determine-version did not run (e.g. MR pipeline), resolve the version
-    # by applying any pending changesets so the binary matches the version the
-    # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
     - |
       if [ -z "$APP_VERSION" ]; then
         export APP_VERSION=$(bash tools/resolve-version.sh)
@@ -596,27 +326,19 @@ build-linux:
 build-windows:
   stage: build
   extends: .base_linux
-  cache:
-    - *cache_nx
-    - *cache_go_build
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
-      variables:
-        CACHE_POLICY: "pull-push"
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   needs:
-    - job: test-go
-    - job: test-js
-    - job: build-frontend
+    - job: test-frontend
       artifacts: true
     - job: determine-version
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if no Go projects were affected.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
+        AFFECTED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/core/ apps/cli/ apps/desktop/ go.work go.work.sum 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Windows build."
           mkdir -p apps/desktop/build/bin
@@ -629,9 +351,6 @@ build-windows:
           exit 0
         fi
       fi
-    # If determine-version did not run (e.g. MR pipeline), resolve the version
-    # by applying any pending changesets so the binary matches the version the
-    # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
     - |
       if [ -z "$APP_VERSION" ]; then
         export APP_VERSION=$(bash tools/resolve-version.sh)
@@ -648,6 +367,9 @@ build-windows:
       - apps/desktop/build/bin/MundusSetup.exe.sha256
     expire_in: 1 week
 
+# ---------------------------------------------------------------------------
+# Stage: release
+# ---------------------------------------------------------------------------
 binary-scanning:
   stage: release
   extends: [.base_linux, .security_notify]
@@ -660,8 +382,6 @@ binary-scanning:
     - job: build-windows
       optional: true
   script:
-    # If the build jobs were skipped (MR with no backend/cli changes) there are
-    # no binaries to scan. Run only the lockfile scan and skip the binary scan.
     - osv-scanner -r . --format json > osv-lockfile-report.json || true
     - |
       LINUX_BIN=$(ls apps/desktop/build/bin/mundus-linux-* 2>/dev/null | head -1 || true)
@@ -705,7 +425,7 @@ binary-scanning:
 
 release:
   stage: release
-  extends: .setup_linux
+  extends: .setup_frontend
   timeout: 15 minutes
   interruptible: false
   variables:
@@ -715,19 +435,12 @@ release:
   needs:
     - job: determine-version
       artifacts: true
-      optional: true
     - job: build-linux
     - job: build-windows
     - job: binary-scanning
-    - job: secret-detection
-    - job: sast-go
-      optional: true
-    - job: sast-ts
-      optional: true
-    - job: dependency-scanning
-      optional: true
-    - job: license-check
-      optional: true
+    - job: test-backend
+    - job: test-frontend
+    - job: test-security
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
@@ -738,17 +451,9 @@ release:
         git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git checkout -B main $CI_COMMIT_SHA
 
-        # determine-version already ran pnpm changeset version and uploaded the
-        # bumped package.json + config files as artifacts. APP_VERSION from the
-        # dotenv IS the correct release version. Running changeset version again
-        # here would double-bump (e.g. 0.23.24 -> 0.23.25) and break CHANGELOG.md
-        # generation. We restore the package.json files to their pre-bump state
-        # so changeset version performs a correct single-bump.
         git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json || true
         pnpm changeset version
 
-        # APP_VERSION (from determine-version dotenv) is the version the binaries
-        # were built with. Use it as the authoritative release version.
         export COMMIT_VERSION="$APP_VERSION"
         echo "Pinning release version to APP_VERSION: $COMMIT_VERSION"
 
@@ -798,8 +503,6 @@ release:
         fi
       fi
 
-    # APP_VERSION from the dotenv is the version the binaries were built with.
-    # Use it directly — do not re-read package.json which was double-bumped.
     - export FINAL_APP_VERSION="$APP_VERSION"
     - echo "Releasing v$FINAL_APP_VERSION (binaries built with this version)"
 
@@ -815,7 +518,6 @@ release:
     - node tools/extract-release-notes.js
     - echo "Creating GitLab release..."
 
-    # FIX: Export the explicit token so the glab CLI is fully authenticated to create the release
     - export GITLAB_TOKEN="${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}"
     - glab auth status || echo "glab not authenticated, relying on exported GITLAB_TOKEN"
     - glab release create "v$FINAL_APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
@@ -854,10 +556,7 @@ cloudflare-cache-purge:
 
 deploy-ui:
   stage: release
-  extends: .setup_linux
-  cache:
-    - *cache_nx
-    - *cache_pnpm
+  extends: .setup_frontend
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
   script:

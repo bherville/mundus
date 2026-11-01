@@ -5,6 +5,13 @@
 !package.json
 !.npmrc
 !.pnpmrc
+!tools/package.json
+!libs/core/package.json
+!apps/web/package.json
+!apps/cli/package.json
+!apps/desktop/frontend/wailsjs/runtime/package.json
+!apps/desktop/frontend/package.json
+!apps/desktop/package.json
 !go.work
 !go.work.sum
 !libs/core/go.mod
