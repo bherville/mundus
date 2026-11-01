@@ -26,6 +26,7 @@
     "@commitlint/config-conventional": "^19.8.1",
     "@nx/workspace": "^20.8.4",
     "@types/node": "^22.20.0",
+    "human-id": "^2.0.1",
     "husky": "^9.1.7",
     "nx": "^20.8.4",
     "prettier": "^3.8.4",
