@@ -19,6 +19,7 @@ variables:
   HUSKY: "0"
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
+  GOPROXY: "https://proxy.golang.org|direct"
   GIT_DEPTH: "1"
   # Faster cache/artifact archiving (native fastzip, lowest compression level).
   FF_USE_FASTZIP: "true"
@@ -46,10 +47,7 @@ variables:
   # NOTE: no pnpm cache — the pnpm store is baked into the ci-builder image
   # (see tools/Dockerfile), which avoids restoring/saving ~50k files per job.
   go_mod: &cache_go_mod
-    key:
-      files:
-        - go.work.sum
-        - libs/core/go.sum
+    key: go-mod-cache
     paths:
       - .go/pkg/mod/
     policy: pull
@@ -133,8 +131,8 @@ build-builder:
     GIT_DEPTH: "1"
     BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
-    # Rebuild only when the Dockerfile or the lockfile (which seeds the baked pnpm store) changes
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    # Only update the shared builder image from main, never from an MR.
+    - if: '$CI_COMMIT_BRANCH == "main"'
       changes:
         - tools/Dockerfile
         - tools/Dockerfile.dockerignore
@@ -165,22 +163,29 @@ build-builder:
 
 cache-warm:
   # Single writer for the Go module cache (the pnpm store is baked into the
-  # image). Runs only when the Go sums change or on a schedule; every other job
-  # pulls this cache.
+  # image). Main pipelines populate the cache before parallel Go test jobs run.
   stage: prepare
   extends: .base_linux
+  needs:
+    - job: build-builder
+      optional: true
   cache:
     - <<: *cache_go_mod
       policy: pull-push
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - go.work.sum
         - libs/core/go.sum
         - apps/*/go.sum
   script:
-    - go mod download all || true
+    - |
+        for module_dir in libs/core apps/cli apps/desktop; do
+          echo "Warming Go module cache from $module_dir..."
+          (cd "$module_dir" && GOWORK=off go mod download)
+        done
 
 .test_base:
   stage: test

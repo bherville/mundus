@@ -5,13 +5,14 @@ ARG BUILDPLATFORM_ARCH=linux/amd64
 # ---------------------------------------------------------------------------
 # Stage 1: Cross-compile build tools for the target platform
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:bookworm AS go-builder
+FROM --platform=$BUILDPLATFORM golang:1.26.4-bookworm AS go-builder
 
 ARG TARGETARCH
 
 ENV CGO_ENABLED=0
 ENV GOOS=linux
 ENV GOARCH=$TARGETARCH
+ENV GOPROXY=https://proxy.golang.org|direct
 
 # Build tools only — security tools are in their own stage below.
 # Each on its own RUN layer for better cache granularity.
@@ -28,7 +29,9 @@ RUN go install gotest.tools/gotestsum@latest
 # Tools with prebuilt binaries use curl to avoid compile time entirely.
 # Tools without prebuilt binaries use go install with module cache mounts.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:bookworm AS security-builder
+FROM --platform=$BUILDPLATFORM golang:1.26.4-bookworm AS security-builder
+
+ENV GOPROXY=https://proxy.golang.org|direct
 
 # Resolve the runner arch (arm64 → arm64, amd64 → amd64) for download URLs.
 # This makes prebuilt binary downloads work correctly on both arm64 and amd64 runners.
@@ -95,12 +98,13 @@ RUN corepack enable && corepack prepare pnpm@11.8.0 --activate
 
 ARG TARGETARCH
 
-# Install Go 1.22.4
-ENV GO_VERSION=1.22.4
+# Install the workspace's Go version so CI jobs don't download toolchains at runtime.
+ENV GO_VERSION=1.26.4
 ENV GOPATH=/go
 ENV PATH=$PATH:/usr/local/go/bin:$GOPATH/bin
+ENV GOPROXY=https://proxy.golang.org|direct
 RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; fi \
-    && curl -fsSL -O https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
+    && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSLO https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && tar -C /usr/local -xzf go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && rm go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg
