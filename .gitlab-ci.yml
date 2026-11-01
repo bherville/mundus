@@ -97,12 +97,8 @@ variables:
     - *cache_pnpm
   before_script:
     - !reference [.base_linux, before_script]
-    - |
-      if [ ! -d "$CI_PROJECT_DIR/.pnpm-store" ] && [ -d /pnpm-store ]; then
-        echo "Seeding local pnpm store from container image..."
-        cp -a /pnpm-store "$CI_PROJECT_DIR/.pnpm-store"
-      fi
-    - pnpm config set store-dir "$CI_PROJECT_DIR/.pnpm-store"
+    - pnpm config set store-dir /pnpm-store
+    - pnpm config set package-import-method copy
     - pnpm install --frozen-lockfile --prefer-offline
 
 .security_notify:
@@ -351,11 +347,8 @@ build-frontend:
         fi
       fi
     - |
-      if [ ! -d "$CI_PROJECT_DIR/.pnpm-store" ] && [ -d /pnpm-store ]; then
-        echo "Seeding local pnpm store from container image..."
-        cp -a /pnpm-store "$CI_PROJECT_DIR/.pnpm-store"
-      fi
-      pnpm config set store-dir "$CI_PROJECT_DIR/.pnpm-store"
+      pnpm config set store-dir /pnpm-store
+      pnpm config set package-import-method copy
       pnpm install --frozen-lockfile --prefer-offline
       pnpm exec nx run desktop-frontend:build
   artifacts:
