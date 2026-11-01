@@ -139,9 +139,9 @@ RUN cd /tmp/go-seed \
 # Pre-install frontend workspace node_modules and pack as an uncompressed tarball
 # ---------------------------------------------------------------------------
 ENV PNPM_STORE_DIR=/pnpm-store
-WORKDIR /tmp/pnpm-seed
+WORKDIR /builds/bherville/apps/mundus
 COPY . ./
 RUN pnpm install --frozen-lockfile \
     && tar -cf /opt/node_modules.tar node_modules apps/*/node_modules apps/desktop/frontend/node_modules \
-    && rm -rf /tmp/pnpm-seed /pnpm-store /root/.local/share/pnpm /root/.cache
+    && rm -rf /builds/bherville/apps/mundus /pnpm-store /root/.local/share/pnpm /root/.cache
 WORKDIR /

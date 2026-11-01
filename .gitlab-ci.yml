@@ -22,10 +22,10 @@ variables:
   CACHE_COMPRESSION_LEVEL: "fastest"
   ARTIFACT_COMPRESSION_LEVEL: "fast"
   TRANSFER_METER_FREQUENCY: "10s"
-  KUBERNETES_CPU_REQUEST: "700m"
-  KUBERNETES_CPU_LIMIT: "1800m"
-  KUBERNETES_MEMORY_REQUEST: "1280Mi"
-  KUBERNETES_MEMORY_LIMIT: "2560Mi"
+  KUBERNETES_CPU_REQUEST: "500m"
+  KUBERNETES_CPU_LIMIT: "1500m"
+  KUBERNETES_MEMORY_REQUEST: "768Mi"
+  KUBERNETES_MEMORY_LIMIT: "1536Mi"
   MUNDUS_UPDATE_MODE: "cloudflare"
   MUNDUS_CDN_URL: "https://apps.bherville.com"
   MUNDUS_RELEASES_URL: "https://apps.bherville.com/mundus"
@@ -181,11 +181,11 @@ test-frontend:
         fi
       fi
     - echo "Running frontend linter..."
-    - pnpm exec nx run desktop-frontend:lint || true
+    - ./node_modules/.bin/nx run desktop-frontend:lint || true
     - echo "Running frontend tests..."
-    - pnpm exec nx run desktop-frontend:test
+    - ./node_modules/.bin/nx run desktop-frontend:test
     - echo "Building frontend distribution..."
-    - pnpm exec nx run desktop-frontend:build
+    - ./node_modules/.bin/nx run desktop-frontend:build
   artifacts:
     when: always
     paths:
@@ -213,10 +213,10 @@ test-security:
       else
         pnpm dlx license-checker@25.0.1 --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
       fi
-    - echo "Running Go vulnerability check..."
-    - (cd apps/desktop && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt) || true
     - echo "Running PNPM audit..."
     - (cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt) || true
+    - echo "Running Go vulnerability check (CLI & Core)..."
+    - (cd apps/cli && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt) || true
   artifacts:
     when: always
     paths:
@@ -389,6 +389,7 @@ binary-scanning:
       LINUX_BIN=$(ls apps/desktop/build/bin/mundus-linux-* 2>/dev/null | head -1 || true)
       if [ -n "$LINUX_BIN" ]; then
         osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
+        govulncheck -mode=binary "$LINUX_BIN" 2>&1 | tee govulncheck-binary-report.txt || true
       else
         echo "No binaries present (build was skipped for this MR). Skipping binary scan."
         echo "{}" > osv-binary-report.json
@@ -422,7 +423,7 @@ binary-scanning:
       '
   artifacts:
     when: always
-    paths: [osv-lockfile-report.json, osv-binary-report.json]
+    paths: [osv-lockfile-report.json, osv-binary-report.json, govulncheck-binary-report.txt]
     expire_in: 1 week
 
 release:
