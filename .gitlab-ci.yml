@@ -609,11 +609,21 @@ binary-scanning:
       run_osv_lockfile_scan osv-cli-go-report.json --lockfile apps/cli/go.mod
       run_osv_lockfile_scan osv-desktop-go-report.json --lockfile apps/desktop/go.mod
 
-      LINUX_BIN=$(ls apps/desktop/build/bin/mundus-linux-* 2>/dev/null | head -1 || true)
-      if [ -n "$LINUX_BIN" ]; then
+      BINARIES=()
+      for binary in \
+        apps/desktop/build/bin/mundus-linux-* \
+        apps/desktop/build/bin/mundus-cli-linux-* \
+        apps/desktop/build/bin/mundus-windows-amd64.exe \
+        apps/desktop/build/bin/mundus-cli-windows-amd64.exe; do
+        if [ -f "$binary" ] && [[ "$binary" != *-skipped* ]]; then
+          BINARIES+=("$binary")
+        fi
+      done
+
+      if [ "${#BINARIES[@]}" -gt 0 ]; then
         scan_status=0
         timeout --foreground --signal=TERM --kill-after=10s 2m \
-          osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || scan_status=$?
+          osv-scanner "${BINARIES[@]}" --format json > osv-binary-report.json || scan_status=$?
         case "$scan_status" in
           0|1) ;;
           *)
