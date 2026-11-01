@@ -37,7 +37,7 @@ variables:
 .base_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
-    pull_policy: if-not-present
+    pull_policy: always
   tags:
     - node
     - linux
