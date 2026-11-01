@@ -595,29 +595,29 @@ binary-scanning:
       mkdir -p govulncheck-binary-reports
       BINARY_REPORTS=()
       for binary in "${BINARIES[@]}"; do
-        report="govulncheck-binary-reports/$(basename "$binary").jsonl"
+        report="govulncheck-binary-reports/$(basename "$binary").json"
+        raw_report="${report}.stream"
         scan_status=0
         timeout --foreground --signal=TERM --kill-after=10s 2m \
-          govulncheck -json -mode=binary "$binary" > "$report" || scan_status=$?
+          govulncheck -json -mode=binary "$binary" > "$raw_report" || scan_status=$?
         if [ "$scan_status" -ne 0 ]; then
           echo "Go binary vulnerability scan failed for $binary (exit $scan_status)." >&2
           exit "$scan_status"
         fi
+        jq -s . "$raw_report" > "$report"
+        rm "$raw_report"
         BINARY_REPORTS+=("$report")
       done
       node -e '
         const fs = require("fs");
         const path = require("path");
         const results = process.argv.slice(1).map((filename) => {
-          const events = fs.readFileSync(filename, "utf8")
-            .split(/\r?\n/)
-            .filter(Boolean)
-            .map((line) => JSON.parse(line));
-          if (events.length === 0) {
+          const events = JSON.parse(fs.readFileSync(filename, "utf8"));
+          if (!Array.isArray(events) || events.length === 0) {
             throw new Error(`${filename} contains no govulncheck events`);
           }
           return {
-            binary: path.basename(filename, ".jsonl"),
+            binary: path.basename(filename, ".json"),
             events,
           };
         });
