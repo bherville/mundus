@@ -88,6 +88,7 @@ variables:
   before_script:
     - export NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
     - export NX_HEAD="HEAD"
+    - mkdir -p apps/desktop/frontend/dist && touch apps/desktop/frontend/dist/index.html
 
 # Node jobs: base + pnpm install (links from local store on same filesystem).
 .setup_linux:
@@ -219,6 +220,14 @@ test-go:
   needs: []
   script:
     - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/core/ apps/cli/ apps/desktop/ go.work go.work.sum 2>/dev/null || true)
+        if [ -z "$CHANGED" ]; then
+          echo "No Go projects affected on this MR. Skipping Go tests."
+          exit 0
+        fi
+      fi
+    - |
       if command -v nx >/dev/null 2>&1; then
         AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
         if [ -n "$AFFECTED" ]; then
@@ -244,6 +253,11 @@ test-js:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - "apps/desktop/frontend/**"
+        - "apps/web/**"
+        - "package.json"
+        - "pnpm-lock.yaml"
   needs: []
   script:
     - |
@@ -270,6 +284,14 @@ lint-go:
   needs: []
   script:
     - |
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+        CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/core/ apps/cli/ apps/desktop/ go.work go.work.sum 2>/dev/null || true)
+        if [ -z "$CHANGED" ]; then
+          echo "No Go projects affected on this MR. Skipping Go lint."
+          exit 0
+        fi
+      fi
+    - |
       if command -v nx >/dev/null 2>&1; then
         AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
         if [ -n "$AFFECTED" ]; then
@@ -291,6 +313,11 @@ lint-js:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - "apps/desktop/frontend/**"
+        - "apps/web/**"
+        - "package.json"
+        - "pnpm-lock.yaml"
   needs: []
   script:
     - |
@@ -303,7 +330,7 @@ lint-js:
 
 build-frontend:
   stage: test
-  extends: .setup_linux
+  extends: .base_linux
   cache:
     - *cache_nx
     - *cache_pnpm
@@ -312,18 +339,25 @@ build-frontend:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   needs: []
   script:
-    # Only rebuild the frontend when its files actually changed.
+    # Only rebuild frontend when files actually changed
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:ts 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
+        CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- apps/desktop/frontend/ package.json pnpm-lock.yaml 2>/dev/null || true)
+        if [ -z "$CHANGED" ]; then
           echo "No TypeScript/Frontend projects affected on this MR. Skipping frontend build."
           mkdir -p apps/desktop/frontend/dist
           echo '<!doctype html><html><head><title>Mundus</title></head><body></body></html>' > apps/desktop/frontend/dist/index.html
           exit 0
         fi
       fi
-    - pnpm nx run desktop-frontend:build
+    - |
+      if [ ! -d "$CI_PROJECT_DIR/.pnpm-store" ] && [ -d /pnpm-store ]; then
+        echo "Seeding local pnpm store from container image..."
+        cp -a /pnpm-store "$CI_PROJECT_DIR/.pnpm-store"
+      fi
+      pnpm config set store-dir "$CI_PROJECT_DIR/.pnpm-store"
+      pnpm install --frozen-lockfile --prefer-offline
+      pnpm exec nx run desktop-frontend:build
   artifacts:
     paths:
       - apps/desktop/frontend/dist/
