@@ -44,7 +44,7 @@ node -e "
 
 # Build desktop first — this generates build/windows/icon.ico from appicon.png
 rm -f apps/desktop/build/windows/icon.ico
-pnpm nx run desktop-backend:build -c windows-amd64
+nx run desktop-backend:build -c windows-amd64
 
 # Generate Windows resources for CLI (icon + version info)
 # Must happen after desktop build since it references build/windows/icon.ico
@@ -53,6 +53,6 @@ cd apps/cli
 go generate
 cd ../..
 
-pnpm exec nx run desktop-backend:package -c windows-amd64
+nx run desktop-backend:package -c windows-amd64
 
 echo "Windows AMD64 build complete."

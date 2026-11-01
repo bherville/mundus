@@ -17,9 +17,11 @@ stages:
 
 variables:
   HUSKY: "0"
-  GOPATH: "$CI_PROJECT_DIR/.go"
+  NX_DAEMON: "false"
+  GOPATH: "/go"
+  GOMODCACHE: "/go/pkg/mod"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
-  GIT_DEPTH: "1"
+  GIT_DEPTH: "50"
   # Faster cache/artifact archiving (native fastzip, lowest compression level).
   FF_USE_FASTZIP: "true"
   CACHE_COMPRESSION_LEVEL: "fastest"
@@ -28,8 +30,9 @@ variables:
   # Caches are read-only by default. Only cache-warm (and main builds for the
   # Go build / Nx caches) override this to pull-push.
   CACHE_POLICY: "pull"
-  KUBERNETES_CPU_REQUEST: "500m"
-  KUBERNETES_MEMORY_REQUEST: "1Gi"
+  KUBERNETES_CPU_REQUEST: "1000m"
+  KUBERNETES_MEMORY_REQUEST: "1280Mi"
+  KUBERNETES_MEMORY_LIMIT: "2560Mi"
   KUBERNETES_EPHEMERAL_STORAGE_REQUEST: "1Gi"
   MUNDUS_UPDATE_MODE: "cloudflare"
   MUNDUS_CDN_URL: "https://apps.bherville.com"
@@ -74,8 +77,6 @@ variables:
     - node
     - linux
     - shared
-  variables:
-    GIT_DEPTH: "0"
   cache: []
   before_script:
     - export NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
@@ -196,12 +197,19 @@ cache-warm:
 # test and lint are split by language so Go and non-Go projects run in parallel.
 # nx affected exits 0 when nothing is affected.
 test-go:
-  extends: .test_base
+  extends: .base_linux
+  stage: test
+  cache:
+    - *cache_nx
+    - *cache_go_build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - |
-      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+      AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
       if [ -n "$AFFECTED" ]; then
-        pnpm exec nx run-many -t test --projects="$AFFECTED"
+        nx run-many -t test --projects="$AFFECTED" --parallel=2
       else
         echo "No Go projects affected. Skipping tests."
       fi
@@ -211,7 +219,13 @@ test-go:
       junit: "**/report.xml"
 
 test-js:
-  extends: .test_base
+  extends: .setup_linux
+  stage: test
+  cache:
+    - *cache_nx
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - |
       AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
@@ -226,18 +240,31 @@ test-js:
       junit: "**/report.xml"
 
 lint-go:
-  extends: .test_base
+  extends: .base_linux
+  stage: test
+  cache:
+    - *cache_nx
+    - *cache_go_build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - |
-      AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+      AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
       if [ -n "$AFFECTED" ]; then
-        pnpm exec nx run-many -t lint --projects="$AFFECTED"
+        nx run-many -t lint --projects="$AFFECTED" --parallel=2
       else
         echo "No Go projects affected. Skipping lint."
       fi
 
 lint-js:
-  extends: .test_base
+  extends: .setup_linux
+  stage: test
+  cache:
+    - *cache_nx
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
     - |
       AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects='!tag:language:go' 2>/dev/null | tr '\n' ',' | sed 's/,$//')
@@ -262,10 +289,16 @@ build-frontend:
         AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:ts 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No TypeScript/Frontend projects affected on this MR. Skipping frontend build."
+          mkdir -p apps/desktop/frontend/dist
+          echo '<!doctype html><html><head><title>Mundus</title></head><body></body></html>' > apps/desktop/frontend/dist/index.html
           exit 0
         fi
       fi
     - pnpm nx run desktop-frontend:build
+  artifacts:
+    paths:
+      - apps/desktop/frontend/dist/
+    expire_in: 1 day
 
 sast-go:
   stage: sast
@@ -363,7 +396,7 @@ dependency-scanning:
 
 license-check:
   stage: dep-scan
-  extends: [.setup_linux, .security_notify]
+  extends: [.base_linux, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -377,7 +410,7 @@ license-check:
   variables:
     ALLOWED_LICENSES: "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0"
   script:
-    - pnpm dlx license-checker --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
+    - license-checker --onlyAllow "$ALLOWED_LICENSES" --excludePrivatePackages --out license-checker-report.json --json
   artifacts:
     when: always
     paths: [license-checker-report.json]
@@ -453,10 +486,9 @@ determine-version:
 
 build-linux:
   stage: build
-  extends: .setup_linux
+  extends: .base_linux
   cache:
     - *cache_nx
-    - *cache_go_mod
     - *cache_go_build
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -467,6 +499,7 @@ build-linux:
     - job: test-go
     - job: test-js
     - job: build-frontend
+      artifacts: true
     - job: determine-version
       artifacts: true
       optional: true
@@ -476,7 +509,7 @@ build-linux:
     # On main we always build to ensure release artifacts are present for the release job.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
+        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Linux build."
           mkdir -p apps/desktop/build/bin
@@ -502,10 +535,9 @@ build-linux:
 
 build-windows:
   stage: build
-  extends: .setup_linux
+  extends: .base_linux
   cache:
     - *cache_nx
-    - *cache_go_mod
     - *cache_go_build
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -516,6 +548,7 @@ build-windows:
     - job: test-go
     - job: test-js
     - job: build-frontend
+      artifacts: true
     - job: determine-version
       artifacts: true
       optional: true
@@ -523,7 +556,7 @@ build-windows:
     # On MR pipelines: skip the build entirely if no Go projects were affected.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
+        AFFECTED=$(nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Windows build."
           mkdir -p apps/desktop/build/bin

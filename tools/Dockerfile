@@ -95,8 +95,8 @@ RUN corepack enable && corepack prepare pnpm@11.8.0 --activate
 
 ARG TARGETARCH
 
-# Install Go 1.22.4
-ENV GO_VERSION=1.22.4
+# Install Go 1.26.4
+ENV GO_VERSION=1.26.4
 ENV GOPATH=/go
 ENV PATH=$PATH:/usr/local/go/bin:$GOPATH/bin
 RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; fi \
@@ -104,6 +104,9 @@ RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; 
     && tar -C /usr/local -xzf go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && rm go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg
+
+# Install global nx and license-checker to avoid runtime network downloads (pnpm dlx / npx)
+RUN npm install -g nx@20.8.4 license-checker@25.0.1
 
 # Copy cross-compiled build tools
 COPY --from=go-builder /go/bin/* $GOPATH/bin/
@@ -114,6 +117,17 @@ COPY --from=security-builder /usr/local/bin/gosec /usr/local/bin/gosec
 COPY --from=security-builder /usr/local/bin/osv-scanner /usr/local/bin/osv-scanner
 COPY --from=security-builder /go/bin/govulncheck $GOPATH/bin/govulncheck
 COPY --from=security-builder /go/bin/go-licenses $GOPATH/bin/go-licenses
+
+# ---------------------------------------------------------------------------
+# Seed the Go module cache so jobs do not download modules at runtime
+# ---------------------------------------------------------------------------
+COPY go.work go.work.sum* /tmp/go-seed/
+COPY libs/core/go.mod libs/core/go.sum* /tmp/go-seed/libs/core/
+COPY apps/cli/go.mod apps/cli/go.sum* /tmp/go-seed/apps/cli/
+COPY apps/desktop/go.mod apps/desktop/go.sum* /tmp/go-seed/apps/desktop/
+RUN cd /tmp/go-seed \
+    && go mod download all || true \
+    && rm -rf /tmp/go-seed
 
 # ---------------------------------------------------------------------------
 # Seed the pnpm content-addressable store with every package in the lockfile so

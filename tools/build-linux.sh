@@ -41,6 +41,6 @@ node -e "
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
 "
 
-pnpm exec nx run desktop-backend:package -c $NX_CONFIG
+nx run desktop-backend:package -c $NX_CONFIG
 
 echo "Linux $ARCH build complete."

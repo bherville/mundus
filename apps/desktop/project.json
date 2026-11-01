@@ -55,17 +55,17 @@
       ],
       "options": {
         "cwd": "apps/desktop",
-        "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download"
+        "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download"
       },
       "configurations": {
         "windows-amd64": {
-          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 embed -platform windows/amd64"
+          "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 embed -platform windows/amd64"
         },
         "linux-amd64": {
-          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/amd64"
+          "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/amd64"
         },
         "linux-arm64": {
-          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64"
+          "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64"
         }
       }
     },
@@ -100,6 +100,14 @@
         }
       }
     },
+    "ensure-dist": {
+      "executor": "nx:run-commands",
+      "outputs": ["{projectRoot}/frontend/dist"],
+      "options": {
+        "cwd": "apps/desktop",
+        "command": "node -e 'const fs=require(\"fs\"); const p=\"frontend/dist\"; if(!fs.existsSync(p)){fs.mkdirSync(p,{recursive:true});fs.writeFileSync(p+\"/index.html\",\"<!doctype html><html><head><title>Mundus</title></head><body></body></html>\");}'"
+      }
+    },
     "test": {
       "executor": "nx:run-commands",
       "outputs": ["{projectRoot}/report.xml"],
@@ -107,7 +115,7 @@
         "cwd": "apps/desktop",
         "command": "gotestsum --junitfile report.xml --format testname -- -tags webkit2_41 ./..."
       },
-      "dependsOn": ["desktop-frontend:build"]
+      "dependsOn": ["ensure-dist"]
     },
     "lint": {
       "executor": "nx:run-commands",
@@ -115,7 +123,7 @@
         "cwd": "apps/desktop",
         "command": "go vet ./..."
       },
-      "dependsOn": ["desktop-frontend:build"]
+      "dependsOn": ["ensure-dist"]
     }
   }
 }
