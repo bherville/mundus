@@ -541,9 +541,7 @@ binary-scanning:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   needs:
     - job: build-linux
-      optional: true
     - job: build-windows
-      optional: true
   script:
     - |
       run_osv_lockfile_scan() {
@@ -578,8 +576,10 @@ binary-scanning:
 
       BINARIES=()
       for binary in \
-        apps/desktop/build/bin/mundus-linux-* \
-        apps/desktop/build/bin/mundus-cli-linux-* \
+        apps/desktop/build/bin/mundus-linux-amd64 \
+        apps/desktop/build/bin/mundus-linux-arm64 \
+        apps/desktop/build/bin/mundus-cli-linux-amd64 \
+        apps/desktop/build/bin/mundus-cli-linux-arm64 \
         apps/desktop/build/bin/mundus-windows-amd64.exe \
         apps/desktop/build/bin/mundus-cli-windows-amd64.exe; do
         if [ -s "$binary" ]; then
@@ -587,26 +587,61 @@ binary-scanning:
         fi
       done
 
-      if [ "${#BINARIES[@]}" -gt 0 ]; then
+      if [ "${#BINARIES[@]}" -eq 0 ]; then
+        echo "No non-empty executable artifacts were received from the required build jobs." >&2
+        exit 1
+      fi
+
+      mkdir -p govulncheck-binary-reports
+      BINARY_REPORTS=()
+      for binary in "${BINARIES[@]}"; do
+        report="govulncheck-binary-reports/$(basename "$binary").jsonl"
         scan_status=0
         timeout --foreground --signal=TERM --kill-after=10s 2m \
-          osv-scanner "${BINARIES[@]}" --format json > osv-binary-report.json || scan_status=$?
-        case "$scan_status" in
-          0|1) ;;
-          *)
-            echo "OSV binary scan failed (exit $scan_status)." >&2
-            exit "$scan_status"
-            ;;
-        esac
-      else
-        echo "No non-empty build binaries are available. Skipping binary scan."
-        echo '{"results":[]}' > osv-binary-report.json
-      fi
+          govulncheck -json -mode=binary "$binary" > "$report" || scan_status=$?
+        if [ "$scan_status" -ne 0 ]; then
+          echo "Go binary vulnerability scan failed for $binary (exit $scan_status)." >&2
+          exit "$scan_status"
+        fi
+        BINARY_REPORTS+=("$report")
+      done
       node -e '
         const fs = require("fs");
-        const report = JSON.parse(fs.readFileSync("osv-binary-report.json", "utf8"));
+        const path = require("path");
+        const results = process.argv.slice(1).map((filename) => {
+          const events = fs.readFileSync(filename, "utf8")
+            .split(/\r?\n/)
+            .filter(Boolean)
+            .map((line) => JSON.parse(line));
+          if (events.length === 0) {
+            throw new Error(`${filename} contains no govulncheck events`);
+          }
+          return {
+            binary: path.basename(filename, ".jsonl"),
+            events,
+          };
+        });
+        const findingCount = results.reduce(
+          (count, result) => count + result.events.filter((event) => event.finding).length,
+          0,
+        );
+        if (findingCount > 0) {
+          console.warn(
+            "Go binary findings are advisory here because the Go vulnerability database " +
+              "does not assign severity; the critical-only gate uses OSV lockfile results.",
+          );
+        }
+        fs.writeFileSync(
+          "govuln-binary-report.json",
+          JSON.stringify({ results }, null, 2),
+        );
+        console.log(`govulncheck reported ${findingCount} binary finding(s).`);
+      ' "${BINARY_REPORTS[@]}"
+      node -e '
+        const fs = require("fs");
+        const report = JSON.parse(fs.readFileSync("govuln-binary-report.json", "utf8"));
         if (!Array.isArray(report.results)) {
-          throw new Error("osv-binary-report.json is missing the results array");
+          throw new Error("govuln-binary-report.json is missing the results array");
         }
       '
     - |
@@ -620,7 +655,7 @@ binary-scanning:
           "osv-core-go-report.json",
           "osv-cli-go-report.json",
           "osv-desktop-go-report.json",
-          "osv-binary-report.json",
+          "govuln-binary-report.json",
         ]) {
           const data = JSON.parse(fs.readFileSync(f, "utf8"));
           if (!Array.isArray(data.results)) {
@@ -651,7 +686,7 @@ binary-scanning:
       - osv-core-go-report.json
       - osv-cli-go-report.json
       - osv-desktop-go-report.json
-      - osv-binary-report.json
+      - govuln-binary-report.json
     expire_in: 1 week
 
 release:
