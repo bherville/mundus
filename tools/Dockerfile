@@ -16,7 +16,7 @@ ENV GOPROXY=https://proxy.golang.org|direct
 
 # Build tools only — security tools are in their own stage below.
 # Each on its own RUN layer for better cache granularity.
-RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
+RUN go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
 RUN go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
 RUN go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
 RUN go install gitlab.com/gitlab-org/cli/cmd/glab@latest

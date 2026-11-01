@@ -67,7 +67,7 @@ variables:
 .base_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
-    pull_policy: if-not-present
+    pull_policy: always
   tags:
     - node
     - linux
@@ -261,16 +261,11 @@ build-frontend:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
-    # Only rebuild the frontend when its files actually changed.
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:ts 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
-          echo "No TypeScript/Frontend projects affected on this MR. Skipping frontend build."
-          exit 0
-        fi
-      fi
     - pnpm nx run desktop-frontend:build
+  artifacts:
+    paths:
+      - apps/desktop/frontend/dist/
+    expire_in: 1 day
 
 sast-go:
   stage: sast
@@ -459,6 +454,8 @@ determine-version:
 build-linux:
   stage: build
   extends: .setup_linux
+  variables:
+    WAILS_SKIP_FRONTEND: "-s"
   cache:
     - *cache_nx
     - *cache_go_mod
@@ -494,6 +491,8 @@ build-linux:
 build-windows:
   stage: build
   extends: .setup_linux
+  variables:
+    WAILS_SKIP_FRONTEND: "-s"
   cache:
     - *cache_nx
     - *cache_go_mod

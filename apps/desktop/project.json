@@ -55,17 +55,17 @@
       ],
       "options": {
         "cwd": "apps/desktop",
-        "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download"
+        "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download $WAILS_SKIP_FRONTEND"
       },
       "configurations": {
         "windows-amd64": {
-          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 embed -platform windows/amd64"
+          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 embed -platform windows/amd64 $WAILS_SKIP_FRONTEND"
         },
         "linux-amd64": {
-          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/amd64"
+          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/amd64 $WAILS_SKIP_FRONTEND"
         },
         "linux-arm64": {
-          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64"
+          "command": "wails build -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64 $WAILS_SKIP_FRONTEND"
         }
       }
     },
