@@ -2,6 +2,7 @@
 set -e
 
 export GOFLAGS="-buildvcs=false"
+export GOMAXPROCS=2
 export MUNDUS_UPDATE_MODE="${MUNDUS_UPDATE_MODE:-cloudflare}"
 export MUNDUS_LDFLAGS="-X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientID=$GDRIVE_CLIENT_ID -X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientSecret=$GDRIVE_CLIENT_SECRET -X gitlab.com/bherville/mundus/libs/core/buildconfig.UpdateMode=$MUNDUS_UPDATE_MODE"
 
@@ -44,15 +45,15 @@ node -e "
 
 # Build desktop first — this generates build/windows/icon.ico from appicon.png
 rm -f apps/desktop/build/windows/icon.ico
-nx run desktop-backend:build -c windows-amd64
+mkdir -p apps/desktop/build/bin
+echo "Building Desktop binary (windows/amd64)..."
+(cd apps/desktop && wails build -s -m -skipbindings -ldflags "$MUNDUS_LDFLAGS" -tags webkit2_41 -webview2 embed -platform windows/amd64)
 
 # Generate Windows resources for CLI (icon + version info)
 # Must happen after desktop build since it references build/windows/icon.ico
-echo "Generating CLI Windows resources..."
-cd apps/cli
-go generate
-cd ../..
+echo "Generating CLI Windows resources and building CLI binary..."
+(cd apps/cli && go generate && GOOS=windows GOARCH=amd64 go build -ldflags "$MUNDUS_LDFLAGS" -o ../desktop/build/bin/mundus-cli.exe .)
 
-nx run desktop-backend:package -c windows-amd64
+bash tools/package-windows.sh
 
 echo "Windows AMD64 build complete."

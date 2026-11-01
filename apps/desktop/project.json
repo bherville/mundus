@@ -3,7 +3,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "sourceRoot": "apps/desktop",
-  "implicitDependencies": ["desktop-frontend", "core", "cli"],
+  "implicitDependencies": ["desktop-frontend", "core"],
   "tags": ["scope:app", "type:app", "platform:desktop", "language:go"],
   "targets": {
     "dev": {
@@ -55,17 +55,17 @@
       ],
       "options": {
         "cwd": "apps/desktop",
-        "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download"
+        "command": "wails build -s -m -skipbindings -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download"
       },
       "configurations": {
         "windows-amd64": {
-          "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 embed -platform windows/amd64"
+          "command": "wails build -s -m -skipbindings -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 embed -platform windows/amd64"
         },
         "linux-amd64": {
-          "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/amd64"
+          "command": "wails build -s -m -skipbindings -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/amd64"
         },
         "linux-arm64": {
-          "command": "wails build -s -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64"
+          "command": "wails build -s -m -skipbindings -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64"
         }
       }
     },

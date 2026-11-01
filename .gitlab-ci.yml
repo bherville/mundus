@@ -37,7 +37,7 @@ variables:
 .base_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
-    pull_policy: always
+    pull_policy: if-not-present
   tags:
     - node
     - linux
@@ -54,8 +54,9 @@ variables:
     - !reference [.base_linux, before_script]
     - |
       if [ -f /opt/node_modules.tar ]; then
-        echo "Extracting pre-baked workspace node_modules in tmpfs..."
+        echo "Extracting pre-baked workspace node_modules..."
         tar -xf /opt/node_modules.tar
+        sed -i "s|/tmp/pnpm-seed|$CI_PROJECT_DIR|g" node_modules/.modules.yaml 2>/dev/null || true
       else
         echo "Pre-baked node_modules not found, falling back to pnpm install..."
         pnpm config set store-dir /pnpm-store
@@ -103,13 +104,22 @@ build-builder:
     DOCKER_TLS_CERTDIR: ""
     GIT_DEPTH: "1"
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
       changes:
         - tools/Dockerfile
         - tools/Dockerfile.dockerignore
         - pnpm-lock.yaml
         - pnpm-workspace.yaml
         - package.json
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - tools/Dockerfile
+        - tools/Dockerfile.dockerignore
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - package.json
+      when: manual
+      allow_failure: true
   before_script:
     - |
       if [ -S /var/run/docker.sock ]; then

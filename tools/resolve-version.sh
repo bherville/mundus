@@ -25,8 +25,10 @@ RESOLVED="$CURRENT"
 
 if [ -n "$CHANGESETS" ]; then
   # Ask changesets for the planned next version without mutating any files.
+  # Only invoke the changeset CLI if local node_modules is already extracted;
+  # otherwise use a fast pure-Node parser so we never trigger an implicit pnpm install.
   STATUS_FILE="$(mktemp).json"
-  if pnpm changeset status --output "$STATUS_FILE" >/dev/null 2>&1; then
+  if [ -x "./node_modules/.bin/changeset" ] && ./node_modules/.bin/changeset status --output "$STATUS_FILE" >/dev/null 2>&1; then
     # changeset status emits { "releases": [{ "name": "...", "newVersion": "x.y.z" }, ...] }
     NEXT=$(node -e "
       try {
@@ -34,6 +36,29 @@ if [ -n "$CHANGESETS" ]; then
         const s = JSON.parse(fs.readFileSync('$STATUS_FILE', 'utf8'));
         const root = (s.releases || []).find(r => r.name === 'mundus') || (s.releases || [])[0];
         process.stdout.write(root && root.newVersion ? root.newVersion : '');
+      } catch (e) { process.stdout.write(''); }
+    ")
+    [ -n "$NEXT" ] && RESOLVED="$NEXT"
+  else
+    NEXT=$(node -e "
+      try {
+        const fs = require('fs');
+        const files = fs.readdirSync('.changeset').filter(f => f.endsWith('.md') && f !== 'README.md');
+        let bump = '';
+        const order = { '': 0, patch: 1, minor: 2, major: 3 };
+        for (const f of files) {
+          const content = fs.readFileSync('.changeset/' + f, 'utf8');
+          const m = content.match(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---/);
+          if (!m) continue;
+          for (const line of m[1].split(/\\r?\\n/)) {
+            const b = (line.split(':')[1] || '').trim().replace(/['\"]/g, '');
+            if (order[b] > order[bump]) bump = b;
+          }
+        }
+        const p = '$CURRENT'.split('.').map(Number);
+        if (bump === 'major') process.stdout.write((p[0]+1) + '.0.0');
+        else if (bump === 'minor') process.stdout.write(p[0] + '.' + (p[1]+1) + '.0');
+        else if (bump === 'patch') process.stdout.write(p[0] + '.' + p[1] + '.' + (p[2]+1));
       } catch (e) { process.stdout.write(''); }
     ")
     [ -n "$NEXT" ] && RESOLVED="$NEXT"

@@ -2,6 +2,7 @@
 set -e
 
 export GOFLAGS="-buildvcs=false"
+export GOMAXPROCS=2
 export MUNDUS_UPDATE_MODE="${MUNDUS_UPDATE_MODE:-cloudflare}"
 export MUNDUS_LDFLAGS="-X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientID=$GDRIVE_CLIENT_ID -X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientSecret=$GDRIVE_CLIENT_SECRET -X gitlab.com/bherville/mundus/libs/core/buildconfig.UpdateMode=$MUNDUS_UPDATE_MODE"
 
@@ -41,6 +42,13 @@ node -e "
   fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
 "
 
-nx run desktop-backend:package -c $NX_CONFIG
+echo "Building CLI binary (linux/$ARCH)..."
+mkdir -p apps/desktop/build/bin
+(cd apps/cli && GOOS=linux GOARCH=$ARCH go build -ldflags "$MUNDUS_LDFLAGS" -o ../desktop/build/bin/mundus-cli .)
+
+echo "Building Desktop binary (linux/$ARCH)..."
+(cd apps/desktop && wails build -s -m -skipbindings -ldflags "$MUNDUS_LDFLAGS" -tags webkit2_41 -webview2 download -platform linux/$ARCH)
+
+ARCH=$ARCH bash tools/package-linux.sh
 
 echo "Linux $ARCH build complete."
