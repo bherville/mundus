@@ -19,6 +19,7 @@ variables:
   HUSKY: "0"
   GOPATH: "$CI_PROJECT_DIR/.go"
   GOCACHE: "$CI_PROJECT_DIR/.go/cache"
+  GOPROXY: "https://proxy.golang.org|direct"
   GIT_DEPTH: "1"
   # Faster cache/artifact archiving (native fastzip, lowest compression level).
   FF_USE_FASTZIP: "true"
@@ -46,10 +47,7 @@ variables:
   # NOTE: no pnpm cache — the pnpm store is baked into the ci-builder image
   # (see tools/Dockerfile), which avoids restoring/saving ~50k files per job.
   go_mod: &cache_go_mod
-    key:
-      files:
-        - go.work.sum
-        - libs/core/go.sum
+    key: go-mod-cache
     paths:
       - .go/pkg/mod/
     policy: pull
@@ -69,7 +67,7 @@ variables:
 .base_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
-    pull_policy: if-not-present
+    pull_policy: always
   tags:
     - node
     - linux
@@ -133,8 +131,8 @@ build-builder:
     GIT_DEPTH: "1"
     BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
-    # Rebuild only when the Dockerfile or the lockfile (which seeds the baked pnpm store) changes
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    # Only update the shared builder image from main, never from an MR.
+    - if: '$CI_COMMIT_BRANCH == "main"'
       changes:
         - tools/Dockerfile
         - tools/Dockerfile.dockerignore
@@ -165,22 +163,29 @@ build-builder:
 
 cache-warm:
   # Single writer for the Go module cache (the pnpm store is baked into the
-  # image). Runs only when the Go sums change or on a schedule; every other job
-  # pulls this cache.
+  # image). Main pipelines populate the cache before parallel Go test jobs run.
   stage: prepare
   extends: .base_linux
+  needs:
+    - job: build-builder
+      optional: true
   cache:
     - <<: *cache_go_mod
       policy: pull-push
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
-    - if: '$CI_COMMIT_BRANCH == "main" || $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - go.work.sum
         - libs/core/go.sum
         - apps/*/go.sum
   script:
-    - go mod download all || true
+    - |
+        for module_dir in libs/core apps/cli apps/desktop; do
+          echo "Warming Go module cache from $module_dir..."
+          (cd "$module_dir" && GOWORK=off go mod download)
+        done
 
 .test_base:
   stage: test
@@ -256,16 +261,11 @@ build-frontend:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   script:
-    # Only rebuild the frontend when its files actually changed.
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:ts 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
-          echo "No TypeScript/Frontend projects affected on this MR. Skipping frontend build."
-          exit 0
-        fi
-      fi
     - pnpm nx run desktop-frontend:build
+  artifacts:
+    paths:
+      - apps/desktop/frontend/dist/
+    expire_in: 1 day
 
 sast-go:
   stage: sast
@@ -454,6 +454,8 @@ determine-version:
 build-linux:
   stage: build
   extends: .setup_linux
+  variables:
+    WAILS_SKIP_FRONTEND: "-s"
   cache:
     - *cache_nx
     - *cache_go_mod
@@ -471,20 +473,6 @@ build-linux:
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if no Go projects were affected.
-    # This avoids a multi-minute compile when only docs or frontend-only files changed.
-    # On main we always build to ensure release artifacts are present for the release job.
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
-          echo "No Go projects affected on this MR. Skipping Linux build."
-          mkdir -p apps/desktop/build/bin
-          touch apps/desktop/build/bin/mundus-linux-skipped
-          touch apps/desktop/build/bin/mundus-cli-linux-skipped
-          exit 0
-        fi
-      fi
     # If determine-version did not run (e.g. MR pipeline), resolve the version
     # by applying any pending changesets so the binary matches the version the
     # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
@@ -503,6 +491,8 @@ build-linux:
 build-windows:
   stage: build
   extends: .setup_linux
+  variables:
+    WAILS_SKIP_FRONTEND: "-s"
   cache:
     - *cache_nx
     - *cache_go_mod
@@ -520,22 +510,6 @@ build-windows:
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if no Go projects were affected.
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
-          echo "No Go projects affected on this MR. Skipping Windows build."
-          mkdir -p apps/desktop/build/bin
-          touch apps/desktop/build/bin/mundus-windows-amd64.exe
-          touch apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
-          touch apps/desktop/build/bin/mundus-cli-windows-amd64.exe
-          touch apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
-          touch apps/desktop/build/bin/MundusSetup.exe
-          touch apps/desktop/build/bin/MundusSetup.exe.sha256
-          exit 0
-        fi
-      fi
     # If determine-version did not run (e.g. MR pipeline), resolve the version
     # by applying any pending changesets so the binary matches the version the
     # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
@@ -558,45 +532,144 @@ build-windows:
 binary-scanning:
   stage: release
   extends: [.base_linux, .security_notify]
+  timeout: 15 minutes
+  variables:
+    GOMEMLIMIT: "1000MiB"
+    GOGC: "50"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
   needs:
     - job: build-linux
-      optional: true
     - job: build-windows
-      optional: true
   script:
-    # If the build jobs were skipped (MR with no backend/cli changes) there are
-    # no binaries to scan. Run only the lockfile scan and skip the binary scan.
-    - osv-scanner -r . --format json > osv-lockfile-report.json || true
     - |
-      LINUX_BIN=$(ls apps/desktop/build/bin/mundus-linux-* 2>/dev/null | head -1 || true)
-      if [ -n "$LINUX_BIN" ]; then
-        osv-scanner apps/desktop/build/bin/mundus-linux-* apps/desktop/build/bin/mundus-cli-linux-* apps/desktop/build/bin/mundus-windows-amd64.exe apps/desktop/build/bin/mundus-cli-windows-amd64.exe --format json > osv-binary-report.json || true
-      else
-        echo "No binaries present (build was skipped for this MR). Skipping binary scan."
-        echo "{}" > osv-binary-report.json
+      run_osv_lockfile_scan() {
+        report="$1"
+        shift
+        scan_status=0
+        timeout --foreground --signal=TERM --kill-after=10s 2m \
+          osv-scanner scan source --format json "$@" > "$report" || scan_status=$?
+
+        case "$scan_status" in
+          0|1) ;;
+          *)
+            echo "OSV lockfile scan failed (exit $scan_status): $*" >&2
+            exit "$scan_status"
+            ;;
+        esac
+
+        node -e '
+          const fs = require("fs");
+          const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+          if (!Array.isArray(report.results)) {
+            throw new Error(`${process.argv[1]} is missing the results array`);
+          }
+        ' "$report"
+      }
+
+      run_osv_lockfile_scan osv-pnpm-report.json --lockfile pnpm-lock.yaml
+      run_osv_lockfile_scan osv-desktop-npm-report.json --lockfile apps/desktop/package-lock.json
+      run_osv_lockfile_scan osv-core-go-report.json --lockfile libs/core/go.mod
+      run_osv_lockfile_scan osv-cli-go-report.json --lockfile apps/cli/go.mod
+      run_osv_lockfile_scan osv-desktop-go-report.json --lockfile apps/desktop/go.mod
+
+      BINARIES=()
+      for binary in \
+        apps/desktop/build/bin/mundus-linux-amd64 \
+        apps/desktop/build/bin/mundus-linux-arm64 \
+        apps/desktop/build/bin/mundus-cli-linux-amd64 \
+        apps/desktop/build/bin/mundus-cli-linux-arm64 \
+        apps/desktop/build/bin/mundus-windows-amd64.exe \
+        apps/desktop/build/bin/mundus-cli-windows-amd64.exe; do
+        if [ -s "$binary" ]; then
+          BINARIES+=("$binary")
+        fi
+      done
+
+      if [ "${#BINARIES[@]}" -eq 0 ]; then
+        echo "No non-empty executable artifacts were received from the required build jobs." >&2
+        exit 1
       fi
+
+      mkdir -p govulncheck-binary-reports
+      BINARY_REPORTS=()
+      for binary in "${BINARIES[@]}"; do
+        report="govulncheck-binary-reports/$(basename "$binary").json"
+        raw_report="${report}.stream"
+        scan_status=0
+        timeout --foreground --signal=TERM --kill-after=10s 2m \
+          govulncheck -json -mode=binary "$binary" > "$raw_report" || scan_status=$?
+        if [ "$scan_status" -ne 0 ]; then
+          echo "Go binary vulnerability scan failed for $binary (exit $scan_status)." >&2
+          exit "$scan_status"
+        fi
+        jq -s . "$raw_report" > "$report"
+        rm "$raw_report"
+        BINARY_REPORTS+=("$report")
+      done
+      node -e '
+        const fs = require("fs");
+        const path = require("path");
+        const results = process.argv.slice(1).map((filename) => {
+          const events = JSON.parse(fs.readFileSync(filename, "utf8"));
+          if (!Array.isArray(events) || events.length === 0) {
+            throw new Error(`${filename} contains no govulncheck events`);
+          }
+          return {
+            binary: path.basename(filename, ".json"),
+            events,
+          };
+        });
+        const findingCount = results.reduce(
+          (count, result) => count + result.events.filter((event) => event.finding).length,
+          0,
+        );
+        if (findingCount > 0) {
+          console.warn(
+            "Go binary findings are advisory here because the Go vulnerability database " +
+              "does not assign severity; the critical-only gate uses OSV lockfile results.",
+          );
+        }
+        fs.writeFileSync(
+          "govuln-binary-report.json",
+          JSON.stringify({ results }, null, 2),
+        );
+        console.log(`govulncheck reported ${findingCount} binary finding(s).`);
+      ' "${BINARY_REPORTS[@]}"
+      node -e '
+        const fs = require("fs");
+        const report = JSON.parse(fs.readFileSync("govuln-binary-report.json", "utf8"));
+        if (!Array.isArray(report.results)) {
+          throw new Error("govuln-binary-report.json is missing the results array");
+        }
+      '
     - |
       echo "Checking for critical vulnerabilities..."
       node -e '
         const fs = require("fs");
         let crits = [];
-        for (const f of ["osv-lockfile-report.json", "osv-binary-report.json"]) {
-          if (!fs.existsSync(f)) continue;
-          try {
-            const data = JSON.parse(fs.readFileSync(f));
-            for (const r of data.results || []) {
-              for (const p of r.packages || []) {
-                for (const v of p.vulnerabilities || []) {
-                  if (v.database_specific?.severity === "CRITICAL") {
-                    crits.push(`${v.id} (${p.package?.name})`);
-                  }
+        for (const f of [
+          "osv-pnpm-report.json",
+          "osv-desktop-npm-report.json",
+          "osv-core-go-report.json",
+          "osv-cli-go-report.json",
+          "osv-desktop-go-report.json",
+          "govuln-binary-report.json",
+        ]) {
+          const data = JSON.parse(fs.readFileSync(f, "utf8"));
+          if (!Array.isArray(data.results)) {
+            throw new Error(`${f} is missing the results array`);
+          }
+          for (const r of data.results) {
+            for (const p of r.packages || []) {
+              for (const v of p.vulnerabilities || []) {
+                if (v.database_specific?.severity === "CRITICAL") {
+                  crits.push(`${v.id} (${p.package?.name})`);
                 }
               }
             }
-          } catch (_) {}
+          }
         }
         if (crits.length > 0) {
           console.error("CRITICAL vulnerabilities found:\n" + crits.join("\n"));
@@ -607,7 +680,13 @@ binary-scanning:
       '
   artifacts:
     when: always
-    paths: [osv-lockfile-report.json, osv-binary-report.json]
+    paths:
+      - osv-pnpm-report.json
+      - osv-desktop-npm-report.json
+      - osv-core-go-report.json
+      - osv-cli-go-report.json
+      - osv-desktop-go-report.json
+      - govuln-binary-report.json
     expire_in: 1 week
 
 release:
