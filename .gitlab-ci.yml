@@ -484,9 +484,6 @@ build-linux:
         AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Linux build."
-          mkdir -p apps/desktop/build/bin
-          touch apps/desktop/build/bin/mundus-linux-skipped
-          touch apps/desktop/build/bin/mundus-cli-linux-skipped
           exit 0
         fi
       fi
@@ -531,13 +528,6 @@ build-windows:
         AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
         if [ -z "$AFFECTED" ]; then
           echo "No Go projects affected on this MR. Skipping Windows build."
-          mkdir -p apps/desktop/build/bin
-          touch apps/desktop/build/bin/mundus-windows-amd64.exe
-          touch apps/desktop/build/bin/mundus-windows-amd64.exe.sha256
-          touch apps/desktop/build/bin/mundus-cli-windows-amd64.exe
-          touch apps/desktop/build/bin/mundus-cli-windows-amd64.exe.sha256
-          touch apps/desktop/build/bin/MundusSetup.exe
-          touch apps/desktop/build/bin/MundusSetup.exe.sha256
           exit 0
         fi
       fi
@@ -615,7 +605,7 @@ binary-scanning:
         apps/desktop/build/bin/mundus-cli-linux-* \
         apps/desktop/build/bin/mundus-windows-amd64.exe \
         apps/desktop/build/bin/mundus-cli-windows-amd64.exe; do
-        if [ -f "$binary" ] && [[ "$binary" != *-skipped* ]]; then
+        if [ -s "$binary" ]; then
           BINARIES+=("$binary")
         fi
       done
@@ -632,7 +622,7 @@ binary-scanning:
             ;;
         esac
       else
-        echo "No binaries present (build was skipped for this MR). Skipping binary scan."
+        echo "No non-empty build binaries are available. Skipping binary scan."
         echo '{"results":[]}' > osv-binary-report.json
       fi
       node -e '
