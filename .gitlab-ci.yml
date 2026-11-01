@@ -564,6 +564,9 @@ binary-scanning:
   stage: release
   extends: [.base_linux, .security_notify]
   timeout: 15 minutes
+  variables:
+    GOMEMLIMIT: "1000MiB"
+    GOGC: "50"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
