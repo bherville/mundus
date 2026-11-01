@@ -476,17 +476,6 @@ build-linux:
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if no Go projects were affected.
-    # This avoids a multi-minute compile when only docs or frontend-only files changed.
-    # On main we always build to ensure release artifacts are present for the release job.
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
-          echo "No Go projects affected on this MR. Skipping Linux build."
-          exit 0
-        fi
-      fi
     # If determine-version did not run (e.g. MR pipeline), resolve the version
     # by applying any pending changesets so the binary matches the version the
     # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
@@ -522,15 +511,6 @@ build-windows:
       artifacts: true
       optional: true
   script:
-    # On MR pipelines: skip the build entirely if no Go projects were affected.
-    - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        AFFECTED=$(pnpm exec nx show projects --affected --base=$NX_BASE --head=$NX_HEAD --projects=tag:language:go 2>/dev/null || true)
-        if [ -z "$AFFECTED" ]; then
-          echo "No Go projects affected on this MR. Skipping Windows build."
-          exit 0
-        fi
-      fi
     # If determine-version did not run (e.g. MR pipeline), resolve the version
     # by applying any pending changesets so the binary matches the version the
     # release job will tag. On main, the dotenv artifact already sets APP_VERSION.
@@ -566,8 +546,6 @@ binary-scanning:
     - job: build-windows
       optional: true
   script:
-    # If the build jobs were skipped (MR with no backend/cli changes) there are
-    # no binaries to scan. Run only the lockfile scan and skip the binary scan.
     - |
       run_osv_lockfile_scan() {
         report="$1"
