@@ -19,7 +19,7 @@ ENV GOPROXY=https://proxy.golang.org|direct
 RUN go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
 RUN go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
 RUN go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest
-RUN go install gitlab.com/gitlab-org/cli/cmd/glab@latest
+RUN go install gitlab.com/gitlab-org/cli/cmd/glab@v1.100.0
 RUN go install gotest.tools/gotestsum@latest
 
 # ---------------------------------------------------------------------------

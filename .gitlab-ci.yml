@@ -341,6 +341,11 @@ secret-detection:
 dependency-scanning:
   stage: dep-scan
   extends: [.setup_linux, .security_notify]
+  timeout: 30 minutes
+  variables:
+    GOMEMLIMIT: "900MiB"
+    GOGC: "50"
+    GOMAXPROCS: "2"
   cache:
     - *cache_go_mod
   rules:
@@ -351,6 +356,7 @@ dependency-scanning:
         - "**/go.sum"
         - "**/package.json"
         - "**/pnpm-lock.yaml"
+        - ".gitlab-ci.yml"
   # Scans are independent of build outputs; start immediately.
   needs: []
   script:
