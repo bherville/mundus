@@ -129,7 +129,6 @@ build-builder:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
     GIT_DEPTH: "1"
-    BINFMT_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/tonistiigi/binfmt:qemu-v10.2.3"
   rules:
     # Only update the shared builder image from main, never from an MR.
     - if: '$CI_COMMIT_BRANCH == "main"'
@@ -157,9 +156,9 @@ build-builder:
   script:
     - echo "$CI_DEPENDENCY_PROXY_PASSWORD" | docker login "$CI_DEPENDENCY_PROXY_SERVER" -u "$CI_DEPENDENCY_PROXY_USER" --password-stdin
     - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" $CI_REGISTRY
-    - docker run --privileged --rm $BINFMT_IMAGE --install all
     - docker buildx create --use
-    - docker buildx build --platform linux/amd64,linux/arm64 --build-arg BUILDPLATFORM_ARCH=linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -f $CI_PROJECT_DIR/tools/Dockerfile -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR
+    # All CI runners use amd64; avoid building an unused arm64 image under QEMU.
+    - docker buildx build --platform linux/amd64 --cache-from=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache --cache-to=type=registry,ref=$CI_REGISTRY_IMAGE/ci-builder-cache,mode=max -f $CI_PROJECT_DIR/tools/Dockerfile -t $CI_REGISTRY_IMAGE/ci-builder:latest --push $CI_PROJECT_DIR
 
 cache-warm:
   # Single writer for the Go module cache (the pnpm store is baked into the
