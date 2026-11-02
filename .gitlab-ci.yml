@@ -537,7 +537,7 @@ build-windows:
 binary-scanning:
   stage: release
   extends: [.base_linux, .security_notify]
-  timeout: 15 minutes
+  timeout: 30 minutes
   variables:
     GOMEMLIMIT: "1000MiB"
     GOGC: "50"
@@ -549,35 +549,31 @@ binary-scanning:
     - job: build-windows
   script:
     - |
-      run_osv_lockfile_scan() {
-        report="$1"
-        shift
-        scan_status=0
-        timeout --foreground --signal=TERM --kill-after=10s 2m \
-          osv-scanner scan source --format json "$@" > "$report" || scan_status=$?
+      osv_status=0
+      timeout --foreground --signal=TERM --kill-after=10s 5m \
+        osv-scanner scan source --format json \
+        --lockfile pnpm-lock.yaml \
+        --lockfile apps/desktop/package-lock.json \
+        --lockfile libs/core/go.mod \
+        --lockfile apps/cli/go.mod \
+        --lockfile apps/desktop/go.mod \
+        > osv-lockfile-report.json || osv_status=$?
 
-        case "$scan_status" in
-          0|1) ;;
-          *)
-            echo "OSV lockfile scan failed (exit $scan_status): $*" >&2
-            exit "$scan_status"
-            ;;
-        esac
+      case "$osv_status" in
+        0|1) ;;
+        *)
+          echo "OSV lockfile scan failed (exit $osv_status)." >&2
+          exit "$osv_status"
+          ;;
+      esac
 
-        node -e '
-          const fs = require("fs");
-          const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-          if (!Array.isArray(report.results)) {
-            throw new Error(`${process.argv[1]} is missing the results array`);
-          }
-        ' "$report"
-      }
-
-      run_osv_lockfile_scan osv-pnpm-report.json --lockfile pnpm-lock.yaml
-      run_osv_lockfile_scan osv-desktop-npm-report.json --lockfile apps/desktop/package-lock.json
-      run_osv_lockfile_scan osv-core-go-report.json --lockfile libs/core/go.mod
-      run_osv_lockfile_scan osv-cli-go-report.json --lockfile apps/cli/go.mod
-      run_osv_lockfile_scan osv-desktop-go-report.json --lockfile apps/desktop/go.mod
+      node -e '
+        const fs = require("fs");
+        const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+        if (!Array.isArray(report.results)) {
+          throw new Error(`${process.argv[1]} is missing the results array`);
+        }
+      ' osv-lockfile-report.json
 
       BINARIES=()
       for binary in \
@@ -655,11 +651,7 @@ binary-scanning:
         const fs = require("fs");
         let crits = [];
         for (const f of [
-          "osv-pnpm-report.json",
-          "osv-desktop-npm-report.json",
-          "osv-core-go-report.json",
-          "osv-cli-go-report.json",
-          "osv-desktop-go-report.json",
+          "osv-lockfile-report.json",
           "govuln-binary-report.json",
         ]) {
           const data = JSON.parse(fs.readFileSync(f, "utf8"));
@@ -686,11 +678,7 @@ binary-scanning:
   artifacts:
     when: always
     paths:
-      - osv-pnpm-report.json
-      - osv-desktop-npm-report.json
-      - osv-core-go-report.json
-      - osv-cli-go-report.json
-      - osv-desktop-go-report.json
+      - osv-lockfile-report.json
       - govuln-binary-report.json
     expire_in: 1 week
 
