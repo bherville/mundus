@@ -537,7 +537,7 @@ build-windows:
 binary-scanning:
   stage: release
   extends: [.base_linux, .security_notify]
-  timeout: 30 minutes
+  timeout: 45 minutes
   variables:
     GOMEMLIMIT: "1000MiB"
     GOGC: "50"
@@ -550,7 +550,7 @@ binary-scanning:
   script:
     - |
       osv_status=0
-      timeout --foreground --signal=TERM --kill-after=10s 5m \
+      timeout --foreground --signal=TERM --kill-after=10s 15m \
         osv-scanner scan source --format json \
         --lockfile pnpm-lock.yaml \
         --lockfile apps/desktop/package-lock.json \
