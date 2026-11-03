@@ -1,6 +1,9 @@
 package esoui
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -115,16 +118,39 @@ func TestIsNewerVersion(t *testing.T) {
 }
 
 func TestESOUIProvider_GetCategories(t *testing.T) {
+	tmpDir := t.TempDir()
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("AppData", tmpDir)
+	t.Setenv("XDG_CONFIG_HOME", tmpDir)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != APICategoryListEndpoint {
+			t.Errorf("Unexpected request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`[{"UICATID":"1","UICATTitle":" Utilities "},{"UICATID":"2","UICATTitle":"Combat"}]`))
+	}))
+	defer server.Close()
+
+	oldBaseURL := BaseAPIURL
+	BaseAPIURL = server.URL
+	t.Cleanup(func() { BaseAPIURL = oldBaseURL })
+
 	provider := NewESOUIProvider()
+	provider.ClearCache()
+	t.Cleanup(provider.ClearCache)
 	cats, err := provider.GetCategories(domain.ProviderInfo{})
 	if err != nil {
 		t.Fatalf("GetCategories failed: %v", err)
 	}
-	t.Logf("Categories count: %d", len(cats))
-	if len(cats) > 0 {
-		t.Logf("First category: %+v", cats[0])
-	} else {
-		t.Error("No categories returned")
+	want := []domain.Category{
+		{ID: "1", Name: "Utilities"},
+		{ID: "2", Name: "Combat"},
+	}
+	if !reflect.DeepEqual(cats, want) {
+		t.Errorf("GetCategories() = %+v; want %+v", cats, want)
 	}
 }
-
