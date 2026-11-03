@@ -8,3 +8,4 @@ allowBuilds:
   nx: true
 overrides:
   "jsdom": "^25.0.1"
+  "human-id": "2.0.1"
