@@ -24,8 +24,6 @@ variables:
   TRANSFER_METER_FREQUENCY: "10s"
   KUBERNETES_CPU_REQUEST: "500m"
   KUBERNETES_CPU_LIMIT: "1500m"
-  KUBERNETES_MEMORY_REQUEST: "768Mi"
-  KUBERNETES_MEMORY_LIMIT: "1536Mi"
   MUNDUS_UPDATE_MODE: "cloudflare"
   MUNDUS_CDN_URL: "https://apps.bherville.com"
   MUNDUS_RELEASES_URL: "https://apps.bherville.com/mundus"
