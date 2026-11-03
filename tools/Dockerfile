@@ -5,16 +5,17 @@ ARG BUILDPLATFORM_ARCH=linux/amd64
 # ---------------------------------------------------------------------------
 # Stage 1: Cross-compile build tools for the target platform
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:bookworm AS go-builder
+FROM --platform=$BUILDPLATFORM golang:1.26.4-bookworm AS go-builder
 
 ARG TARGETARCH
 
 ENV CGO_ENABLED=0
 ENV GOOS=linux
 ENV GOARCH=$TARGETARCH
+ENV GOPROXY=https://proxy.golang.org|direct
 
 # Build tools with retries for network resilience
-RUN for i in 1 2 3 4 5; do go install github.com/wailsapp/wails/v2/cmd/wails@latest && break || sleep 5; done
+RUN for i in 1 2 3 4 5; do go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0 && break || sleep 5; done
 RUN for i in 1 2 3 4 5; do go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@latest && break || sleep 5; done
 
 # ---------------------------------------------------------------------------
@@ -24,7 +25,9 @@ RUN for i in 1 2 3 4 5; do go install github.com/josephspurrier/goversioninfo/cm
 # Tools with prebuilt binaries use curl to avoid compile time entirely.
 # Tools without prebuilt binaries use go install with module cache mounts.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:bookworm AS security-builder
+FROM --platform=$BUILDPLATFORM golang:1.26.4-bookworm AS security-builder
+
+ENV GOPROXY=https://proxy.golang.org|direct
 
 ARG TARGETPLATFORM
 ARG BUILDPLATFORM
@@ -87,12 +90,13 @@ RUN corepack enable && corepack prepare pnpm@11.8.0 --activate
 
 ARG TARGETARCH
 
-# Install Go 1.26.4
+# Install the workspace's Go version so CI jobs don't download toolchains at runtime.
 ENV GO_VERSION=1.26.4
 ENV GOPATH=/go
 ENV PATH=$PATH:/usr/local/go/bin:$GOPATH/bin
+ENV GOPROXY=https://proxy.golang.org|direct
 RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; fi \
-    && curl -fsSL -O https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
+    && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSLO https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && tar -C /usr/local -xzf go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && rm go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg
