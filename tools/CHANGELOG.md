@@ -1,5 +1,11 @@
 # mundus-tools
 
+## 0.42.1
+
+### Patch Changes
+
+- f1dd689: Overhaul CI pipeline, runner config, and dependency caching to dramatically reduce build times and prevent OOM/node resource starvation
+
 ## 0.42.0
 
 ## 0.41.0

@@ -1,0 +1,1019 @@
+! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-11.8.0.tgz
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ minimatch has a ReDoS via repeated wildcards with      │
+│                     │ non-matching literal in pattern                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ minimatch                                              │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=9.0.0 <9.0.6                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=9.0.6                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>minimatch                   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch                │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>minimatch                           │
+│                     │                                                        │
+│                     │ ... Found 4 paths, run `pnpm why minimatch` for more   │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-3ppc-4f35-3m26      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ minimatch has ReDoS: matchOne() combinatorial          │
+│                     │ backtracking via multiple non-adjacent GLOBSTAR        │
+│                     │ segments                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ minimatch                                              │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=9.0.0 <9.0.7                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=9.0.7                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>minimatch                   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch                │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>minimatch                           │
+│                     │                                                        │
+│                     │ ... Found 4 paths, run `pnpm why minimatch` for more   │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-7r86-cg39-jmmj      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ minimatch ReDoS: nested *() extglobs generate          │
+│                     │ catastrophically backtracking regular expressions      │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ minimatch                                              │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=9.0.0 <9.0.7                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=9.0.7                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>minimatch                   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch                │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>minimatch                           │
+│                     │                                                        │
+│                     │ ... Found 4 paths, run `pnpm why minimatch` for more   │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-23c5-xmqv-rm74      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Picomatch has a ReDoS vulnerability via extglob        │
+│                     │ quantifiers                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ picomatch                                              │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <4.0.4                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=4.0.4                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>picomatch                              │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-c2c7-rcm5-vvqj      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via exponential-time expansion of │
+│                     │ consecutive non-expanding {} groups                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=2.0.0 <2.1.2                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=2.1.2                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/                                   │
+│                     │ devkit>ejs>jake>filelist>minimatch>brace-expansion     │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>minimatch>brace-expansion   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch>brace-         │
+│                     │ expansion                                              │
+│                     │                                                        │
+│                     │ ... Found 5 paths, run `pnpm why brace-expansion` for  │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-3jxr-9vmj-r5cp      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via exponential-time expansion of │
+│                     │ consecutive non-expanding {} groups                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <5.0.7                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=5.0.7                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>@typescript-eslint/   │
+│                     │ typescript-estree>minimatch>brace-expansion            │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>eslint>@eslint/       │
+│                     │ config-array>minimatch>brace-expansion                 │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/                             │
+│                     │ parser>eslint>minimatch>brace-expansion                │
+│                     │                                                        │
+│                     │ ... Found 54 paths, run `pnpm why brace-expansion` for │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-3jxr-9vmj-r5cp      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ js-yaml: YAML merge-key chains can force quadratic CPU │
+│                     │ consumption                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ js-yaml                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <4.3.0                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=4.3.0                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@changesets/cli>@changesets/get-release-             │
+│                     │ plan>@changesets/read>@changesets/parse>js-yaml        │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/read>@changesets/        │
+│                     │ parse>js-yaml                                          │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>cosmiconfig>js-yaml │
+│                     │                                                        │
+│                     │ ... Found 4 paths, run `pnpm why js-yaml` for more     │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-52cp-r559-cp3m      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ js-yaml: YAML merge-key chains can force quadratic CPU │
+│                     │ consumption                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ js-yaml                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.15.0                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.15.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@changesets/get-dependents-    │
+│                     │ graph>@manypkg/get-packages>read-yaml-file>js-yaml     │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@changesets/should-skip-       │
+│                     │ package>@manypkg/get-packages>read-yaml-file>js-yaml   │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@manypkg/get-packages>read-    │
+│                     │ yaml-file>js-yaml                                      │
+│                     │                                                        │
+│                     │ ... Found 33 paths, run `pnpm why js-yaml` for more    │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-52cp-r559-cp3m      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ fast-uri vulnerable to host confusion via literal      │
+│                     │ backslash authority delimiter                          │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ fast-uri                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <=3.1.3                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.1.4                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@commitlint/cli>@commitlint/load>@commitlint/config- │
+│                     │ validator>ajv>fast-uri                                 │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>@commitlint/        │
+│                     │ resolve-extends>@commitlint/config-validator>ajv>fast- │
+│                     │ uri                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-v2hh-gcrm-f6hx      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via unbounded expansion length    │
+│                     │ causing an out-of-memory process crash                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=2.0.0 <2.1.3                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=2.1.3                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/                                   │
+│                     │ devkit>ejs>jake>filelist>minimatch>brace-expansion     │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>minimatch>brace-expansion   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch>brace-         │
+│                     │ expansion                                              │
+│                     │                                                        │
+│                     │ ... Found 5 paths, run `pnpm why brace-expansion` for  │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-mh99-v99m-4gvg      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via unbounded expansion length    │
+│                     │ causing an out-of-memory process crash                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <5.0.8                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=5.0.8                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>@typescript-eslint/   │
+│                     │ typescript-estree>minimatch>brace-expansion            │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>eslint>@eslint/       │
+│                     │ config-array>minimatch>brace-expansion                 │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/                             │
+│                     │ parser>eslint>minimatch>brace-expansion                │
+│                     │                                                        │
+│                     │ ... Found 54 paths, run `pnpm why brace-expansion` for │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-mh99-v99m-4gvg      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ fast-uri vulnerable to host confusion via backslash    │
+│                     │ authority introducer                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ fast-uri                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.1.5                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.1.5                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@commitlint/cli>@commitlint/load>@commitlint/config- │
+│                     │ validator>ajv>fast-uri                                 │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>@commitlint/        │
+│                     │ resolve-extends>@commitlint/config-validator>ajv>fast- │
+│                     │ uri                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-7p8r-x3mc-p8w7      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via unbounded intermediate        │
+│                     │ arrays, bypassing the CVE-2026-14257 mitigation        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <5.0.9                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=5.0.9                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>@typescript-eslint/   │
+│                     │ typescript-estree>minimatch>brace-expansion            │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>eslint>@eslint/       │
+│                     │ config-array>minimatch>brace-expansion                 │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/                             │
+│                     │ parser>eslint>minimatch>brace-expansion                │
+│                     │                                                        │
+│                     │ ... Found 54 paths, run `pnpm why brace-expansion` for │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-rgw5-rvv9-x895      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via unbounded intermediate        │
+│                     │ arrays, bypassing the CVE-2026-14257 mitigation        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=2.0.0 <2.1.4                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=2.1.4                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/                                   │
+│                     │ devkit>ejs>jake>filelist>minimatch>brace-expansion     │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>minimatch>brace-expansion   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch>brace-         │
+│                     │ expansion                                              │
+│                     │                                                        │
+│                     │ ... Found 5 paths, run `pnpm why brace-expansion` for  │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-rgw5-rvv9-x895      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Nx: Zip-Slip in the self-hosted remote cache           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ nx                                                     │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=20.8.0 <22.7.7                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=22.7.7                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx                          │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx                                     │
+│                     │                                                        │
+│                     │ .>nx                                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-vp3h-ghgh-jr7g      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ JS-YAML: Quadratic CPU consumption in !!omap           │
+│                     │ resolution (3.x and 4.x) — CVE-2026-59870 fix not      │
+│                     │ backported                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ js-yaml                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.15.1                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.15.1                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@changesets/get-dependents-    │
+│                     │ graph>@manypkg/get-packages>read-yaml-file>js-yaml     │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@changesets/should-skip-       │
+│                     │ package>@manypkg/get-packages>read-yaml-file>js-yaml   │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@manypkg/get-packages>read-    │
+│                     │ yaml-file>js-yaml                                      │
+│                     │                                                        │
+│                     │ ... Found 33 paths, run `pnpm why js-yaml` for more    │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-5p4m-2wfm-xmqj      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ JS-YAML: Quadratic CPU consumption in !!omap           │
+│                     │ resolution (3.x and 4.x) — CVE-2026-59870 fix not      │
+│                     │ backported                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ js-yaml                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <4.3.1                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=4.3.1                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@changesets/cli>@changesets/get-release-             │
+│                     │ plan>@changesets/read>@changesets/parse>js-yaml        │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/read>@changesets/        │
+│                     │ parse>js-yaml                                          │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>cosmiconfig>js-yaml │
+│                     │                                                        │
+│                     │ ... Found 4 paths, run `pnpm why js-yaml` for more     │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-5p4m-2wfm-xmqj      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ nanoid: non-secure generators can loop indefinitely    │
+│                     │ with negative size                                     │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ nanoid                                                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <3.3.16                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.3.16                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@tailwindcss/                  │
+│                     │ vite>vite>postcss>nanoid                               │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-                │
+│                     │ react>vite>postcss>nanoid                              │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>vite>postcss>nanoid            │
+│                     │                                                        │
+│                     │ ... Found 8 paths, run `pnpm why nanoid` for more      │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-28wg-ghj8-5hjv      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ nanoid: custom generators can loop indefinitely when   │
+│                     │ size is zero                                           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ nanoid                                                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <3.3.18                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.3.18                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@tailwindcss/                  │
+│                     │ vite>vite>postcss>nanoid                               │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-                │
+│                     │ react>vite>postcss>nanoid                              │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>vite>postcss>nanoid            │
+│                     │                                                        │
+│                     │ ... Found 8 paths, run `pnpm why nanoid` for more      │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-2v37-7h3g-55p8      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ PostCSS: Path Traversal in Previous Source Map         │
+│                     │ Auto-Loading (sourceMappingURL) leads to Arbitrary     │
+│                     │ .map File Disclosure                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ postcss                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <=8.5.17                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=8.5.18                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@tailwindcss/vite>vite>postcss │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-                │
+│                     │ react>vite>postcss                                     │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>vite>postcss                   │
+│                     │                                                        │
+│                     │ ... Found 8 paths, run `pnpm why postcss` for more     │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-r28c-9q8g-f849      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Browserslist: Unbounded memory growth (no cache        │
+│                     │ eviction) via distinct query results, leading to       │
+│                     │ eventual OOM                                           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ browserslist                                           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <=4.28.6                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=4.28.7                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@vitejs/plugin-react>@babel/   │
+│                     │ core>@babel/helper-compilation-targets>browserslist    │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-react>@babel/   │
+│                     │ plugin-transform-react-jsx-self>@babel/core>@babel/    │
+│                     │ helper-compilation-targets>browserslist                │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-react>@babel/   │
+│                     │ plugin-transform-react-jsx-source>@babel/core>@babel/  │
+│                     │ helper-compilation-targets>browserslist                │
+│                     │                                                        │
+│                     │ ... Found 7 paths, run `pnpm why browserslist` for     │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-c83g-rgw3-j3cx      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Browserslist: Uncaught crash / prototype write via     │
+│                     │ untrusted browserslist-stats.json custom stats         │
+│                     │ (normalizeStats)                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ browserslist                                           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <=4.28.6                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=4.28.7                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@vitejs/plugin-react>@babel/   │
+│                     │ core>@babel/helper-compilation-targets>browserslist    │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-react>@babel/   │
+│                     │ plugin-transform-react-jsx-self>@babel/core>@babel/    │
+│                     │ helper-compilation-targets>browserslist                │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-react>@babel/   │
+│                     │ plugin-transform-react-jsx-source>@babel/core>@babel/  │
+│                     │ helper-compilation-targets>browserslist                │
+│                     │                                                        │
+│                     │ ... Found 7 paths, run `pnpm why browserslist` for     │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-73wf-gq98-2v4g      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Axios Node HTTP adapter can use an inherited proxy     │
+│                     │ after interceptor config cloning                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ axios                                                  │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.15.2 <1.18.0                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.18.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios                    │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios                               │
+│                     │                                                        │
+│                     │ .>nx>axios                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-gcfj-64vw-6mp9      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ fast-uri vulnerable to server-side request forgery via │
+│                     │ malformed IPv6 normalization                           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ fast-uri                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.1.6                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.1.6                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@commitlint/cli>@commitlint/load>@commitlint/config- │
+│                     │ validator>ajv>fast-uri                                 │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>@commitlint/        │
+│                     │ resolve-extends>@commitlint/config-validator>ajv>fast- │
+│                     │ uri                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-f65p-4m7j-42xc      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ fast-uri vulnerable to server-side request forgery via │
+│                     │ repeated hostname percent-decoding                     │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ fast-uri                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.1.2 <3.1.6                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.1.6                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@commitlint/cli>@commitlint/load>@commitlint/config- │
+│                     │ validator>ajv>fast-uri                                 │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>@commitlint/        │
+│                     │ resolve-extends>@commitlint/config-validator>ajv>fast- │
+│                     │ uri                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-fph4-wmhf-6fwf      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ fast-uri vulnerable to host confusion via              │
+│                     │ percent-encoded scheme normalization                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ fast-uri                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.1.6                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.1.6                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@commitlint/cli>@commitlint/load>@commitlint/config- │
+│                     │ validator>ajv>fast-uri                                 │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>@commitlint/        │
+│                     │ resolve-extends>@commitlint/config-validator>ajv>fast- │
+│                     │ uri                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-jqff-g426-hqxp      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ js-yaml: maxTotalMergeKeys does not limit CPU use for  │
+│                     │ empty merge sources                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ js-yaml                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.15.2                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.15.2                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@changesets/get-dependents-    │
+│                     │ graph>@manypkg/get-packages>read-yaml-file>js-yaml     │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@changesets/should-skip-       │
+│                     │ package>@manypkg/get-packages>read-yaml-file>js-yaml   │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/apply-release-           │
+│                     │ plan>@changesets/config>@manypkg/get-packages>read-    │
+│                     │ yaml-file>js-yaml                                      │
+│                     │                                                        │
+│                     │ ... Found 33 paths, run `pnpm why js-yaml` for more    │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-2883-xcg3-v3hh      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ js-yaml: maxTotalMergeKeys does not limit CPU use for  │
+│                     │ empty merge sources                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ js-yaml                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <4.3.2                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=4.3.2                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@changesets/cli>@changesets/get-release-             │
+│                     │ plan>@changesets/read>@changesets/parse>js-yaml        │
+│                     │                                                        │
+│                     │ .>@changesets/cli>@changesets/read>@changesets/        │
+│                     │ parse>js-yaml                                          │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>cosmiconfig>js-yaml │
+│                     │                                                        │
+│                     │ ... Found 4 paths, run `pnpm why js-yaml` for more     │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-2883-xcg3-v3hh      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ fast-uri vulnerable to host confusion via failed IDN   │
+│                     │ canonicalization                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ fast-uri                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.1.3                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.1.3                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@commitlint/cli>@commitlint/load>@commitlint/config- │
+│                     │ validator>ajv>fast-uri                                 │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>@commitlint/        │
+│                     │ resolve-extends>@commitlint/config-validator>ajv>fast- │
+│                     │ uri                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-4c8g-83qw-93j6      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ fast-uri vulnerable to authority injection via an      │
+│                     │ unvalidated port in serialize                          │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ fast-uri                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=3.0.0 <3.1.7                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=3.1.7                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@commitlint/cli>@commitlint/load>@commitlint/config- │
+│                     │ validator>ajv>fast-uri                                 │
+│                     │                                                        │
+│                     │ .>@commitlint/cli>@commitlint/load>@commitlint/        │
+│                     │ resolve-extends>@commitlint/config-validator>ajv>fast- │
+│                     │ uri                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-qw65-cvwx-89v3      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via uncontrolled recursion on     │
+│                     │ nested brace groups causing stack exhaustion           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=2.0.0 <2.1.6                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=2.1.6                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/                                   │
+│                     │ devkit>ejs>jake>filelist>minimatch>brace-expansion     │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>minimatch>brace-expansion   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch>brace-         │
+│                     │ expansion                                              │
+│                     │                                                        │
+│                     │ ... Found 5 paths, run `pnpm why brace-expansion` for  │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-qhr7-859c-m2p7      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via uncontrolled recursion on     │
+│                     │ nested brace groups causing stack exhaustion           │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <5.0.11                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=5.0.11                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>@typescript-eslint/   │
+│                     │ typescript-estree>minimatch>brace-expansion            │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>eslint>@eslint/       │
+│                     │ config-array>minimatch>brace-expansion                 │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/                             │
+│                     │ parser>eslint>minimatch>brace-expansion                │
+│                     │                                                        │
+│                     │ ... Found 54 paths, run `pnpm why brace-expansion` for │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-qhr7-859c-m2p7      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via uncontrolled recursion in     │
+│                     │ parseCommaParts causing stack exhaustion               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=2.0.0 <2.1.5                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=2.1.5                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/                                   │
+│                     │ devkit>ejs>jake>filelist>minimatch>brace-expansion     │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>minimatch>brace-expansion   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>@nx/devkit>nx>minimatch>brace-         │
+│                     │ expansion                                              │
+│                     │                                                        │
+│                     │ ... Found 5 paths, run `pnpm why brace-expansion` for  │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-6j4f-fj2g-mc7p      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ brace-expansion: DoS via uncontrolled recursion in     │
+│                     │ parseCommaParts causing stack exhaustion               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ brace-expansion                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=4.0.0 <5.0.10                                        │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=5.0.10                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>@typescript-eslint/   │
+│                     │ typescript-estree>minimatch>brace-expansion            │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/parser>eslint>@eslint/       │
+│                     │ config-array>minimatch>brace-expansion                 │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@typescript-eslint/eslint-     │
+│                     │ plugin>@typescript-eslint/                             │
+│                     │ parser>eslint>minimatch>brace-expansion                │
+│                     │                                                        │
+│                     │ ... Found 54 paths, run `pnpm why brace-expansion` for │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-6j4f-fj2g-mc7p      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Axios: ReDoS (O(N²)) in shouldBypassProxy host         │
+│                     │ normalization, reachable via untrusted redirect        │
+│                     │ Location                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ axios                                                  │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.15.0 <1.20.0                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.20.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios                    │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios                               │
+│                     │                                                        │
+│                     │ .>nx>axios                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-mghh-pgcx-3jjj      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Axios: Prototype Pollution Gadget in axios toFormData  │
+│                     │ Options                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ axios                                                  │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.15.1 <1.20.0                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.20.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios                    │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios                               │
+│                     │                                                        │
+│                     │ .>nx>axios                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-x97p-jq2g-jp4f      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Axios: HTTP/2 adapter bypasses configured DNS lookup   │
+│                     │ and proxy controls                                     │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ axios                                                  │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.13.0 <1.20.0                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.20.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios                    │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios                               │
+│                     │                                                        │
+│                     │ .>nx>axios                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-3pq3-5fj3-cg6v      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Axios: Denial of Service via Unhandled 'error' Event   │
+│                     │ in HTTP/2 ClientHttp2Session Initialization            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ axios                                                  │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.13.0 <1.20.0                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.20.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios                    │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios                               │
+│                     │                                                        │
+│                     │ .>nx>axios                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-542g-h47m-68v8      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Axios: Node HTTP adapter prototype-pollution gadget    │
+│                     │ allows request socket hijack via inherited             │
+│                     │ createConnection                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ axios                                                  │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.15.2 <1.20.0                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.20.0                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios                    │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios                               │
+│                     │                                                        │
+│                     │ .>nx>axios                                             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-m8m8-qj5v-23w3      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ source-map-js allows event-loop denial of service      │
+│                     │ through indexed source-map section offsets             │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ source-map-js                                          │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.0.0 <1.2.2                                         │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.2.2                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@tailwindcss/                  │
+│                     │ vite>@tailwindcss/node>source-map-js                   │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@tailwindcss/                  │
+│                     │ vite>vite>postcss>source-map-js                        │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-                │
+│                     │ react>vite>postcss>source-map-js                       │
+│                     │                                                        │
+│                     │ ... Found 10 paths, run `pnpm why source-map-js` for   │
+│                     │ more information                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-68fv-2mgg-jv7q      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Nx: OS command injection via git revisions and remote  │
+│                     │ refs                                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ nx                                                     │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=14.0.0 <22.7.8                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=22.7.8                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx                          │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx                                     │
+│                     │                                                        │
+│                     │ .>nx                                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-w2vw-w76x-qr89      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Nx daemon and plugin worker sockets are accessible to  │
+│                     │ other local users                                      │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ nx                                                     │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=14.6.0 <22.7.9                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=22.7.9                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx                          │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx                                     │
+│                     │                                                        │
+│                     │ .>nx                                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-w3vv-58gj-gw77      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ follow-redirects array-form headers bypass             │
+│                     │ cross-origin credential stripping                      │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ follow-redirects                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.16.0 <1.16.1                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.16.1                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios>follow-redirects   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios>follow-redirects              │
+│                     │                                                        │
+│                     │ .>nx>axios>follow-redirects                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-q3jh-wrc6-jgq8      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ follow-redirects sensitiveHeaders regex escaping can   │
+│                     │ expose credential headers                              │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ follow-redirects                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.16.0 <1.16.1                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.16.1                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios>follow-redirects   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios>follow-redirects              │
+│                     │                                                        │
+│                     │ .>nx>axios>follow-redirects                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-8r9p-f939-6h3c      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ launch-editor: `fs.existsSync()` existence check can   │
+│                     │ be bypassed on Windows                                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ vite                                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <=6.4.3                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=6.4.4                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>@tailwindcss/vite>vite         │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>@vitejs/plugin-react>vite      │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>vite                           │
+│                     │                                                        │
+│                     │ ... Found 8 paths, run `pnpm why vite` for more        │
+│                     │ information                                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-587h-7wmj-h5pm      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ Zod can exhaust memory while validating oversized      │
+│                     │ constrained collections                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ zod                                                    │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ <4.6.6                                                 │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=4.6.6                                                │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ apps__desktop__frontend>eslint-plugin-react-hooks>zod  │
+│                     │                                                        │
+│                     │ apps__desktop__frontend>eslint-plugin-react-hooks>zod- │
+│                     │ validation-error>zod                                   │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-mrhx-c7xc-m3w5      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+┌─────────────────────┬────────────────────────────────────────────────────────┐
+│ high                │ follow-redirects: Cross-realm sensitiveHeaders arrays  │
+│                     │ are discarded and custom credentials can follow        │
+│                     │ redirects                                              │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Package             │ follow-redirects                                       │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Vulnerable versions │ >=1.16.0 <=1.16.1                                      │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Patched versions    │ >=1.16.2                                               │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ Paths               │ .>@nx/workspace>@nx/devkit>nx>axios>follow-redirects   │
+│                     │                                                        │
+│                     │ .>@nx/workspace>nx>axios>follow-redirects              │
+│                     │                                                        │
+│                     │ .>nx>axios>follow-redirects                            │
+├─────────────────────┼────────────────────────────────────────────────────────┤
+│ More info           │ https://github.com/advisories/GHSA-mrwp-f3q8-3g9p      │
+└─────────────────────┴────────────────────────────────────────────────────────┘
+86 vulnerabilities found
+Severity: 3 low | 36 moderate | 47 high
