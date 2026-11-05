@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   Lock,
   LucideIcon,
+  Users,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -17,6 +18,8 @@ export interface PrivacyValues {
   auto_check_updates: boolean;
   auto_check_addon_updates: boolean;
   load_remote_media: boolean;
+  social_enabled?: boolean;
+  social_privacy_mode?: string;
 }
 
 interface SettingToggleRowProps {
@@ -105,6 +108,11 @@ export function PrivacyControls({
           config?.load_remote_media !== undefined
             ? config.load_remote_media
             : true,
+        social_enabled:
+          config?.social_enabled !== undefined
+            ? config.social_enabled
+            : true,
+        social_privacy_mode: config?.social_privacy_mode || "public",
       };
 
   const handleToggle = async (key: keyof PrivacyValues, val: boolean) => {
@@ -201,6 +209,56 @@ export function PrivacyControls({
             checked={currentValues.load_remote_media}
             onChange={(checked) => handleToggle("load_remote_media", checked)}
           />
+        </div>
+      </div>
+
+      {/* 4. Social Sharing & Visibility */}
+      <div className={cardClasses}>
+        <div>
+          <h3 className="text-base font-semibold text-eso-light mb-1">
+            Social Sharing & In-App Discovery
+          </h3>
+          <p className="text-xs text-eso-stone">
+            Control your in-app discoverability and who can share addons with you.
+          </p>
+        </div>
+
+        <div className="divide-y divide-eso-charcoal/40">
+          <SettingToggleRow
+            icon={Users}
+            title="Enable In-App Social Sharing"
+            description="Allow discovering users and sharing addons directly within Mundus."
+            checked={currentValues.social_enabled !== false}
+            onChange={(checked) => handleToggle("social_enabled" as any, checked)}
+          />
+
+          <div className="py-3 flex justify-between items-center gap-4">
+            <div>
+              <h4 className="text-sm font-semibold text-eso-light">
+                Discoverability & Sharing Privacy
+              </h4>
+              <p className="text-xs text-eso-stone mt-0.5">
+                Choose who can find your profile and send addon shares to your inbox.
+              </p>
+            </div>
+            <select
+              value={currentValues.social_privacy_mode || "public"}
+              onChange={async (e) => {
+                const val = e.target.value;
+                if (isControlled) {
+                  propOnChange("social_privacy_mode" as any, val as any);
+                } else {
+                  await updateConfig({ social_privacy_mode: val });
+                  toast.success("Privacy mode updated");
+                }
+              }}
+              className="bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-1.5 text-sm text-eso-light focus:outline-none focus:border-eso-gold"
+            >
+              <option value="public">Public (Everyone)</option>
+              <option value="friends_only">Friends Only</option>
+              <option value="private">Private (Hidden)</option>
+            </select>
+          </div>
         </div>
       </div>
 

@@ -20,9 +20,11 @@ import {
   Heart,
   Share2,
   Image as ImageIcon,
+  Send,
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useAddonStore } from "../stores/addonStore";
+import { useSocialStore } from "../stores/socialStore";
 import { domain } from "../../wailsjs/go/models";
 import { LogError } from "../../wailsjs/runtime/runtime";
 import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
@@ -367,13 +369,28 @@ export function AddonDetailsModal() {
                 </button>
               )}
               {addon.id && (
-                <button
-                  onClick={handleShare}
-                  className="text-eso-stone hover:text-eso-gold transition-colors shrink-0 mt-1"
-                  title="Share Addon"
-                >
-                  <Share2 className="w-5 h-5" />
-                </button>
+                <>
+                  <button
+                    onClick={handleShare}
+                    className="text-eso-stone hover:text-eso-gold transition-colors shrink-0 mt-1"
+                    title="Copy Share Link"
+                  >
+                    <Share2 className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() =>
+                      useSocialStore.getState().openShareModal({
+                        kind: "addon",
+                        addonId: addon.id,
+                        addonName: addon.name,
+                      })
+                    }
+                    className="text-eso-stone hover:text-eso-gold transition-colors shrink-0 mt-1"
+                    title="Share with User..."
+                  >
+                    <Send className="w-5 h-5" />
+                  </button>
+                </>
               )}
               {status !== "available" && (
                 <button

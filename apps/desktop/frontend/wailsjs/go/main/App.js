@@ -289,3 +289,74 @@ export function UnfollowAuthor(arg1, arg2) {
 export function UpdateAllAddons(arg1) {
   return window["go"]["main"]["App"]["UpdateAllAddons"](arg1);
 }
+
+export function RegisterSocialProfile(arg1, arg2, arg3, arg4) {
+  return window["go"]["main"]["App"]["RegisterSocialProfile"](
+    arg1,
+    arg2,
+    arg3,
+    arg4,
+  );
+}
+
+export function UpdateSocialProfile(arg1, arg2, arg3, arg4) {
+  return window["go"]["main"]["App"]["UpdateSocialProfile"](
+    arg1,
+    arg2,
+    arg3,
+    arg4,
+  );
+}
+
+export function SearchSocialUsers(arg1) {
+  return window["go"]["main"]["App"]["SearchSocialUsers"](arg1);
+}
+
+export function SendSocialShare(arg1, arg2, arg3, arg4, arg5) {
+  return window["go"]["main"]["App"]["SendSocialShare"](
+    arg1,
+    arg2,
+    arg3,
+    arg4,
+    arg5,
+  );
+}
+
+export function GetSocialNotifications() {
+  return window["go"]["main"]["App"]["GetSocialNotifications"]();
+}
+
+export function UpdateSocialNotificationStatus(arg1, arg2) {
+  return window["go"]["main"]["App"]["UpdateSocialNotificationStatus"](
+    arg1,
+    arg2,
+  );
+}
+
+export function DeleteSocialNotification(arg1) {
+  return window["go"]["main"]["App"]["DeleteSocialNotification"](arg1);
+}
+
+export function GetSocialFriends() {
+  return window["go"]["main"]["App"]["GetSocialFriends"]();
+}
+
+export function SendSocialFriendRequest(arg1) {
+  return window["go"]["main"]["App"]["SendSocialFriendRequest"](arg1);
+}
+
+export function RespondSocialFriendRequest(arg1, arg2) {
+  return window["go"]["main"]["App"]["RespondSocialFriendRequest"](arg1, arg2);
+}
+
+export function RemoveSocialFriend(arg1) {
+  return window["go"]["main"]["App"]["RemoveSocialFriend"](arg1);
+}
+
+export function BlockSocialUser(arg1) {
+  return window["go"]["main"]["App"]["BlockSocialUser"](arg1);
+}
+
+export function UnblockSocialUser(arg1) {
+  return window["go"]["main"]["App"]["UnblockSocialUser"](arg1);
+}

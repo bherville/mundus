@@ -109,6 +109,29 @@ func TestGetShortBaseURL(t *testing.T) {
 	}
 }
 
+func TestGetSocialBaseURL(t *testing.T) {
+	oldEnv := os.Getenv("MUNDUS_SOCIAL_URL")
+	defer func() {
+		if oldEnv != "" {
+			os.Setenv("MUNDUS_SOCIAL_URL", oldEnv)
+		} else {
+			os.Unsetenv("MUNDUS_SOCIAL_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_SOCIAL_URL")
+
+	// Test default
+	if url := GetSocialBaseURL(); url != "https://apps.bherville.com/mundus" {
+		t.Errorf("Expected default social base URL to be https://apps.bherville.com/mundus, got %s", url)
+	}
+
+	// Test environment variable override
+	os.Setenv("MUNDUS_SOCIAL_URL", "http://127.0.0.1:8787")
+	if url := GetSocialBaseURL(); url != "http://127.0.0.1:8787" {
+		t.Errorf("Expected custom social URL, got %s", url)
+	}
+}
+
 func TestGetShortenEndpoint(t *testing.T) {
 	oldEnv := os.Getenv("MUNDUS_SHORTEN_ENDPOINT")
 	oldShare := os.Getenv("MUNDUS_SHARE_URL")

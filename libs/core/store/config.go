@@ -65,6 +65,13 @@ type Config struct {
 	AuthorLinks                []domain.AuthorLink     `json:"author_links" mapstructure:"author_links"`
 	LastSeenAppVersion         string                  `json:"last_seen_app_version" mapstructure:"last_seen_app_version"`
 	SuppressedPrompts          map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
+	SocialEnabled              bool                    `json:"social_enabled" mapstructure:"social_enabled"`
+	SocialUserID               string                  `json:"social_user_id,omitempty" mapstructure:"social_user_id"`
+	SocialHandle               string                  `json:"social_handle,omitempty" mapstructure:"social_handle"`
+	SocialDisplayName          string                  `json:"social_display_name,omitempty" mapstructure:"social_display_name"`
+	SocialEmail                string                  `json:"social_email,omitempty" mapstructure:"social_email"`
+	SocialToken                string                  `json:"social_token,omitempty" mapstructure:"social_token"`
+	SocialPrivacyMode          string                  `json:"social_privacy_mode,omitempty" mapstructure:"social_privacy_mode"` // "public", "friends_only", "private"
 }
 
 // GetConfig retrieves the application configuration using Viper.
@@ -90,6 +97,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				AutoCheckAddonUpdates: true,
 				ShareShortenerEnabled: true,
 				LoadRemoteMedia:       true,
+				SocialEnabled:         true,
+				SocialPrivacyMode:     "public",
 				SuppressedPrompts:     make(map[string]bool),
 			}, nil
 		}
@@ -103,6 +112,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("auto_check_addon_updates", true)
 	viper.SetDefault("share_shortener_enabled", true)
 	viper.SetDefault("load_remote_media", true)
+	viper.SetDefault("social_enabled", true)
+	viper.SetDefault("social_privacy_mode", "public")
 
 	var config Config
 	

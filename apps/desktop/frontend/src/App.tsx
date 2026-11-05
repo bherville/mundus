@@ -35,6 +35,9 @@ import { UpdateBanner, UpdateInfo } from "./components/UpdateBanner";
 import { UpdateConsentModal } from "./components/UpdateConsentModal";
 import { UpdateProgressModal } from "./components/UpdateProgressModal";
 import { WhatsNewModal } from "./components/WhatsNewModal";
+import { ShareWithUserModal } from "./components/social/ShareWithUserModal";
+import { SocialInboxDrawer } from "./components/social/SocialInboxDrawer";
+import { useSocialStore } from "./stores/socialStore";
 import { applyThemeToDOM, getThemeBase } from "./themes/engine";
 import i18n from "./i18n/config";
 
@@ -105,6 +108,7 @@ export default function App() {
     initAddonListener();
     initBackupListener();
     initProfileListener();
+    const cleanupSocial = useSocialStore.getState().initSocialListener();
 
     // Check for initial launch URI
     GetInitialURI()
@@ -143,6 +147,7 @@ export default function App() {
     }
 
     return () => {
+      cleanupSocial();
       window.removeEventListener("hashchange", handleHashChange);
       EventsOff("app-update-found");
       EventsOff("app-update-progress");
@@ -362,6 +367,8 @@ export default function App() {
           window.location.hash = "#/about";
         }}
       />
+      <ShareWithUserModal />
+      <SocialInboxDrawer />
       <Toaster
         position="bottom-right"
         toastOptions={{

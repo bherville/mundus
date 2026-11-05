@@ -9,6 +9,8 @@ describe("PrivacyControls", () => {
     auto_check_updates: true,
     auto_check_addon_updates: true,
     load_remote_media: true,
+    social_enabled: true,
+    social_privacy_mode: "public",
   };
 
   it("renders all privacy sections and disclosure cards", () => {
@@ -37,6 +39,13 @@ describe("PrivacyControls", () => {
     expect(screen.getByText("Media & Content")).toBeInTheDocument();
     expect(screen.getByText("Load Remote Addon Media")).toBeInTheDocument();
 
+    expect(
+      screen.getByText("Social Sharing & In-App Discovery"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Enable In-App Social Sharing"),
+    ).toBeInTheDocument();
+
     // Disclosure cards
     expect(screen.getByText("Privacy & Data Disclosure")).toBeInTheDocument();
     expect(
@@ -56,7 +65,7 @@ describe("PrivacyControls", () => {
     );
 
     const switches = screen.getAllByRole("switch");
-    expect(switches.length).toBe(4);
+    expect(switches.length).toBe(5);
 
     // Toggle shortener
     fireEvent.click(switches[0]);
@@ -76,6 +85,10 @@ describe("PrivacyControls", () => {
     // Toggle remote media
     fireEvent.click(switches[3]);
     expect(handleChange).toHaveBeenCalledWith("load_remote_media", false);
+
+    // Toggle social
+    fireEvent.click(switches[4]);
+    expect(handleChange).toHaveBeenCalledWith("social_enabled", false);
   });
 
   it("renders properly with disabled states", () => {
@@ -84,6 +97,8 @@ describe("PrivacyControls", () => {
       auto_check_updates: false,
       auto_check_addon_updates: false,
       load_remote_media: false,
+      social_enabled: false,
+      social_privacy_mode: "private",
     };
 
     render(

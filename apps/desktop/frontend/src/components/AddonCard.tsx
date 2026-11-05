@@ -16,6 +16,7 @@ import { UnmanagedResolver } from "./UnmanagedResolver";
 import { ActionMenu } from "./ActionMenu";
 import { ConfirmModal } from "./ConfirmModal";
 import { useAddonStore } from "../stores/addonStore";
+import { useSocialStore } from "../stores/socialStore";
 import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
 import { toast } from "react-hot-toast";
 import {
@@ -619,6 +620,16 @@ export function AddonCard({
                         useAddonStore.getState().openLocalFolder(folderName)
                       }
                       onShare={addon.id ? handleShare : undefined}
+                      onShareWithUser={
+                        addon.id
+                          ? () =>
+                              useSocialStore.getState().openShareModal({
+                                kind: "addon",
+                                addonId: addon.id,
+                                addonName: addon.name,
+                              })
+                          : undefined
+                      }
                     />
                   </div>
                 )}

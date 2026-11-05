@@ -10,6 +10,7 @@ import {
   PackageOpen,
   Download,
   Share2,
+  Send,
   RefreshCw,
   Loader2,
   Search,
@@ -28,6 +29,7 @@ import {
 } from "../../wailsjs/go/main/App";
 import { domain } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
+import { useSocialStore } from "../stores/socialStore";
 import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
@@ -532,6 +534,23 @@ export function InstalledView() {
                   >
                     <Share2 className="w-4 h-4 text-eso-gold" />
                     Share Addon List
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowMenu(false);
+                      const ids = installed
+                        .map((a) => a.metadata?.id)
+                        .filter(Boolean);
+                      useSocialStore.getState().openShareModal({
+                        kind: "list",
+                        addonIds: ids,
+                        listTitle: "Installed Addons",
+                      });
+                    }}
+                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
+                  >
+                    <Send className="w-4 h-4 text-eso-gold" />
+                    Share List with User...
                   </button>
 
                   <div className="h-px bg-eso-charcoal-light/50 my-1"></div>

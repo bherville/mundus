@@ -9,6 +9,7 @@ import {
   Globe,
   FolderOpen,
   Share2,
+  Send,
 } from "lucide-react";
 
 export interface ActionMenuProps {
@@ -20,6 +21,7 @@ export interface ActionMenuProps {
   onViewWebsite?: () => void;
   onOpenFolder?: () => void;
   onShare?: () => void;
+  onShareWithUser?: () => void;
 }
 
 export function ActionMenu({
@@ -31,6 +33,7 @@ export function ActionMenu({
   onViewWebsite,
   onOpenFolder,
   onShare,
+  onShareWithUser,
 }: ActionMenuProps) {
   return (
     <Menu as="div" className="relative inline-block text-left">
@@ -74,7 +77,19 @@ export function ActionMenu({
                 className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
               >
                 <Share2 className="w-4 h-4 text-eso-gold" />
-                Share Addon
+                Copy Share Link
+              </button>
+            </MenuItem>
+          )}
+
+          {onShareWithUser && (
+            <MenuItem>
+              <button
+                onClick={onShareWithUser}
+                className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+              >
+                <Send className="w-4 h-4 text-eso-gold" />
+                Share with User...
               </button>
             </MenuItem>
           )}

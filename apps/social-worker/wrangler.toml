@@ -1,0 +1,25 @@
+name = "mundus-social-worker"
+main = "src/index.ts"
+compatibility_date = "2024-04-03"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "apps.bherville.com/mundus/api/*", zone_name = "bherville.com" }
+]
+
+[triggers]
+crons = ["0 3 * * *"] # Daily cleanup of expired shares at 03:00 UTC
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mundus-social-db"
+database_id = "mundus-social-db"
+
+[durable_objects]
+bindings = [
+  { name = "NOTIFICATION_HUB", class_name = "UserNotificationHub" }
+]
+
+[[migrations]]
+tag = "v1"
+new_classes = ["UserNotificationHub"]

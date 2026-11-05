@@ -1,0 +1,322 @@
+package social
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"gitlab.com/bherville/mundus/libs/core/buildconfig"
+)
+
+// Client is the HTTP client for communicating with the Mundus social backend.
+type Client struct {
+	httpClient *http.Client
+	baseURL    string
+	token      string
+}
+
+// NewClient creates a new social API client.
+func NewClient(token string) *Client {
+	baseURL := strings.TrimRight(buildconfig.GetSocialBaseURL(), "/")
+	return &Client{
+		httpClient: &http.Client{
+			Timeout: 10 * time.Second,
+		},
+		baseURL: baseURL,
+		token:   token,
+	}
+}
+
+// SetToken updates the client's bearer token.
+func (c *Client) SetToken(token string) {
+	c.token = token
+}
+
+// SetBaseURL overrides the base URL (useful for testing).
+func (c *Client) SetBaseURL(baseURL string) {
+	c.baseURL = strings.TrimRight(baseURL, "/")
+}
+
+// RegisterProfileResponse represents the response returned when registering a new user profile.
+type RegisterProfileResponse struct {
+	User  UserProfile `json:"user"`
+	Token string      `json:"token"`
+}
+
+func (c *Client) newRequest(method, endpoint string, body interface{}) (*http.Request, error) {
+	var bodyReader io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		bodyReader = bytes.NewReader(b)
+	}
+
+	relEndpoint := strings.TrimPrefix(endpoint, "/")
+	// If baseURL does not already end with /api and endpoint doesn't start with api/, prefix it
+	var fullURL string
+	if strings.HasSuffix(c.baseURL, "/api") || strings.HasPrefix(relEndpoint, "api/") {
+		fullURL = fmt.Sprintf("%s/%s", c.baseURL, relEndpoint)
+	} else {
+		fullURL = fmt.Sprintf("%s/api/%s", c.baseURL, relEndpoint)
+	}
+
+	req, err := http.NewRequest(method, fullURL, bodyReader)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("X-Mundus-Client", "mundus-desktop")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+
+	return req, nil
+}
+
+func (c *Client) doRequest(req *http.Request, out interface{}) error {
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusTooManyRequests {
+		return errors.New("rate limit exceeded, please try again in a moment")
+	}
+
+	if resp.StatusCode >= 400 {
+		var errRes struct {
+			Error string `json:"error"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 8*1024)).Decode(&errRes)
+		if errRes.Error != "" {
+			return errors.New(errRes.Error)
+		}
+		return fmt.Errorf("request failed with status code %d", resp.StatusCode)
+	}
+
+	if out != nil && resp.StatusCode != http.StatusNoContent {
+		return json.NewDecoder(io.LimitReader(resp.Body, 128*1024)).Decode(out)
+	}
+
+	return nil
+}
+
+// RegisterProfile registers a new user handle with optional email and privacy mode.
+func (c *Client) RegisterProfile(handle, displayName, email, privacyMode string) (*RegisterProfileResponse, error) {
+	reqBody := map[string]string{
+		"handle":       handle,
+		"display_name": displayName,
+		"email":        email,
+		"privacy_mode": privacyMode,
+	}
+
+	req, err := c.newRequest(http.MethodPost, "users/register", reqBody)
+	if err != nil {
+		return nil, err
+	}
+
+	var res RegisterProfileResponse
+	if err := c.doRequest(req, &res); err != nil {
+		return nil, err
+	}
+
+	c.token = res.Token
+	return &res, nil
+}
+
+// GetMyProfile returns the authenticated user's profile.
+func (c *Client) GetMyProfile() (*UserProfile, error) {
+	req, err := c.newRequest(http.MethodGet, "users/me", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var profile UserProfile
+	if err := c.doRequest(req, &profile); err != nil {
+		return nil, err
+	}
+
+	return &profile, nil
+}
+
+// UpdateMyProfile updates the authenticated user's handle, display name, email, or privacy mode.
+func (c *Client) UpdateMyProfile(handle, displayName, email, privacyMode string) (*UserProfile, error) {
+	reqBody := map[string]string{
+		"handle":       handle,
+		"display_name": displayName,
+		"email":        email,
+		"privacy_mode": privacyMode,
+	}
+
+	req, err := c.newRequest(http.MethodPatch, "users/me", reqBody)
+	if err != nil {
+		return nil, err
+	}
+
+	var profile UserProfile
+	if err := c.doRequest(req, &profile); err != nil {
+		return nil, err
+	}
+
+	return &profile, nil
+}
+
+// SearchUsers discovers users by @handle, email, or user ID.
+func (c *Client) SearchUsers(query string) ([]UserSearchResult, error) {
+	cleanQuery := strings.TrimSpace(query)
+	if cleanQuery == "" {
+		return nil, nil
+	}
+
+	endpoint := fmt.Sprintf("users/search?q=%s", url.QueryEscape(cleanQuery))
+	req, err := c.newRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var res struct {
+		Users []UserSearchResult `json:"users"`
+	}
+	if err := c.doRequest(req, &res); err != nil {
+		return nil, err
+	}
+
+	return res.Users, nil
+}
+
+// SendShare dispatches an addon or addon list to a recipient.
+func (c *Client) SendShare(shareReq ShareRequest) (*SocialNotification, error) {
+	req, err := c.newRequest(http.MethodPost, "social/share", shareReq)
+	if err != nil {
+		return nil, err
+	}
+
+	var notification SocialNotification
+	if err := c.doRequest(req, &notification); err != nil {
+		return nil, err
+	}
+
+	return &notification, nil
+}
+
+// GetNotifications returns all incoming shared items and notifications.
+func (c *Client) GetNotifications() ([]SocialNotification, error) {
+	req, err := c.newRequest(http.MethodGet, "social/notifications", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var res struct {
+		Notifications []SocialNotification `json:"notifications"`
+	}
+	if err := c.doRequest(req, &res); err != nil {
+		return nil, err
+	}
+
+	return res.Notifications, nil
+}
+
+// UpdateNotificationStatus updates the status of an inbox item ("read", "installed", "dismissed").
+func (c *Client) UpdateNotificationStatus(id, status string) error {
+	reqBody := map[string]string{"status": status}
+	req, err := c.newRequest(http.MethodPatch, fmt.Sprintf("social/notifications/%s", url.PathEscape(id)), reqBody)
+	if err != nil {
+		return err
+	}
+
+	return c.doRequest(req, nil)
+}
+
+// DeleteNotification permanently removes a notification from the inbox.
+func (c *Client) DeleteNotification(id string) error {
+	req, err := c.newRequest(http.MethodDelete, fmt.Sprintf("social/notifications/%s", url.PathEscape(id)), nil)
+	if err != nil {
+		return err
+	}
+
+	return c.doRequest(req, nil)
+}
+
+// GetFriendsOverview returns friends, incoming/outgoing requests, and blocked users.
+func (c *Client) GetFriendsOverview() (*FriendsOverview, error) {
+	req, err := c.newRequest(http.MethodGet, "social/friends", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var overview FriendsOverview
+	if err := c.doRequest(req, &overview); err != nil {
+		return nil, err
+	}
+
+	return &overview, nil
+}
+
+// SendFriendRequest sends a friend request to a target user.
+func (c *Client) SendFriendRequest(targetUserID string) error {
+	reqBody := map[string]string{"user_id": targetUserID}
+	req, err := c.newRequest(http.MethodPost, "social/friends/request", reqBody)
+	if err != nil {
+		return err
+	}
+
+	return c.doRequest(req, nil)
+}
+
+// RespondFriendRequest accepts or declines an incoming friend request.
+func (c *Client) RespondFriendRequest(requesterID string, accept bool) error {
+	reqBody := map[string]interface{}{
+		"requester_id": requesterID,
+		"accept":       accept,
+	}
+	req, err := c.newRequest(http.MethodPost, "social/friends/respond", reqBody)
+	if err != nil {
+		return err
+	}
+
+	return c.doRequest(req, nil)
+}
+
+// RemoveFriend unfriends an existing friend.
+func (c *Client) RemoveFriend(friendID string) error {
+	req, err := c.newRequest(http.MethodDelete, fmt.Sprintf("social/friends/%s", url.PathEscape(friendID)), nil)
+	if err != nil {
+		return err
+	}
+
+	return c.doRequest(req, nil)
+}
+
+// BlockUser blocks a user.
+func (c *Client) BlockUser(targetUserID string) error {
+	reqBody := map[string]string{"user_id": targetUserID}
+	req, err := c.newRequest(http.MethodPost, "social/blocks", reqBody)
+	if err != nil {
+		return err
+	}
+
+	return c.doRequest(req, nil)
+}
+
+// UnblockUser removes a block on a user.
+func (c *Client) UnblockUser(targetUserID string) error {
+	req, err := c.newRequest(http.MethodDelete, fmt.Sprintf("social/blocks/%s", url.PathEscape(targetUserID)), nil)
+	if err != nil {
+		return err
+	}
+
+	return c.doRequest(req, nil)
+}
