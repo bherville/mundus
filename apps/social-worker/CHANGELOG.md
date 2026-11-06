@@ -1,5 +1,11 @@
 # social-worker
 
+## 0.47.3
+
+### Patch Changes
+
+- da0809b: Fix friends and blocked users list decoding bug and show blocked users empty state in Inbox and Privacy settings
+
 ## 0.47.2
 
 ## 0.47.1
