@@ -106,8 +106,15 @@ export function SocialInboxDrawer() {
   const unreadCount = notifications.filter((n) => n.status === "unread").length;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-eso-navy border-l border-eso-charcoal w-full max-w-md h-full flex flex-col shadow-2xl animate-slide-left">
+    <div
+      data-testid="social-inbox-backdrop"
+      onClick={() => setInboxOpen(false)}
+      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm animate-fade-in"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-eso-navy border-l border-eso-charcoal w-full max-w-md h-full flex flex-col shadow-2xl animate-slide-left"
+      >
         {/* Header */}
         <div className="p-6 border-b border-eso-charcoal flex justify-between items-center bg-eso-navy/90">
           <div className="flex items-center gap-3">
