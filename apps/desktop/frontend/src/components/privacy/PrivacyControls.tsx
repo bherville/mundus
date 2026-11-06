@@ -1,7 +1,8 @@
-import React from "react";
-import { LucideIcon, ShieldCheck, Lock } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { LucideIcon, ShieldCheck, Lock, User, Mail, Save, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useSocialStore } from "../../stores/socialStore";
 import { toast } from "react-hot-toast";
 import {
   PRIVACY_CATEGORIES,
@@ -206,6 +207,11 @@ export function PrivacyControls({
                   getLocalized,
                 ),
               )}
+
+              {/* In Settings variant, provide Social Profile editor under Social category if profile exists */}
+              {category.id === "social" && config?.social_handle && (
+                <SocialProfileEditor config={config} />
+              )}
             </div>
           </div>
         );
@@ -366,5 +372,126 @@ function renderServiceItem(
         </div>
       )}
     </React.Fragment>
+  );
+}
+
+function SocialProfileEditor({ config }: { config: any }) {
+  const { t } = useTranslation();
+  const { fetchConfig } = useSettingsStore();
+  const { updateProfile } = useSocialStore();
+
+  const [displayName, setDisplayName] = useState(
+    config.social_display_name || "",
+  );
+  const [email, setEmail] = useState(config.social_email || "");
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    setDisplayName(config.social_display_name || "");
+    setEmail(config.social_email || "");
+  }, [config.social_display_name, config.social_email]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+    try {
+      await updateProfile(
+        config.social_handle,
+        displayName.trim() || config.social_handle,
+        email.trim(),
+        config.social_privacy_mode || "public",
+      );
+      await fetchConfig();
+      toast.success(
+        t(
+          "settings.privacy.socialProfileSaved",
+          "Social profile updated successfully.",
+        ),
+      );
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update profile");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="pt-4 mt-2">
+      <div className="p-4 bg-eso-charcoal/20 border border-eso-charcoal/60 rounded-xl space-y-4">
+        <div>
+          <h4 className="text-sm font-semibold text-eso-light flex items-center gap-2">
+            <User className="w-4 h-4 text-eso-gold" />
+            {t("settings.privacy.socialProfileTitle", "Social Profile")}
+          </h4>
+          <p className="text-xs text-eso-stone mt-0.5">
+            {t(
+              "settings.privacy.socialProfileDesc",
+              "Manage your registered @handle, public display name, and discovery email.",
+            )}
+          </p>
+        </div>
+
+        <form onSubmit={handleSaveProfile} className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] font-semibold text-eso-stone mb-1 uppercase tracking-wider">
+                {t("settings.privacy.socialHandleLabel", "Your Handle")}
+              </label>
+              <input
+                type="text"
+                readOnly
+                disabled
+                value={`@${config.social_handle}`}
+                className="w-full bg-eso-charcoal/40 border border-eso-charcoal rounded-lg px-3 py-1.5 text-xs text-eso-stone font-mono cursor-not-allowed"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-eso-stone mb-1 uppercase tracking-wider">
+                {t("settings.privacy.socialDisplayNameLabel", "Display Name")}
+              </label>
+              <input
+                type="text"
+                placeholder={config.social_handle}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                className="w-full bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-eso-stone mb-1 uppercase tracking-wider">
+                {t("settings.privacy.socialEmailLabel", "Discovery Email")}
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-2.5 top-2 w-3.5 h-3.5 text-eso-stone" />
+                <input
+                  type="email"
+                  placeholder="e.g. dragonborn@tamriel.org"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full bg-eso-charcoal border border-eso-charcoal-light rounded-lg pl-8 pr-3 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-eso-gold text-eso-navy text-xs font-bold rounded-lg hover:bg-yellow-500 transition-colors shadow disabled:opacity-50 cursor-pointer"
+            >
+              {isSaving ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Save className="w-3.5 h-3.5" />
+              )}
+              <span>Save Profile</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }

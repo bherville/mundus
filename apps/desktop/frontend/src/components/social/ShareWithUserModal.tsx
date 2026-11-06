@@ -40,6 +40,7 @@ export function ShareWithUserModal() {
   // Quick Handle Setup state if current user has no profile
   const [handleInput, setHandleInput] = useState("");
   const [displayNameInput, setDisplayNameInput] = useState("");
+  const [emailInput, setEmailInput] = useState("");
   const [isSettingUpProfile, setIsSettingUpProfile] = useState(false);
 
   const hasProfile = Boolean(config?.social_handle && config?.social_token);
@@ -114,7 +115,7 @@ export function ShareWithUserModal() {
       await registerProfile(
         handleInput.trim(),
         displayNameInput.trim() || handleInput.trim(),
-        "",
+        emailInput.trim(),
         "public",
       );
       await fetchConfig();
@@ -201,6 +202,18 @@ export function ShareWithUserModal() {
                   placeholder="e.g. The Last Dragonborn"
                   value={displayNameInput}
                   onChange={(e) => setDisplayNameInput(e.target.value)}
+                  className="w-full bg-eso-charcoal/50 border border-eso-charcoal rounded-lg px-4 py-2.5 text-sm text-eso-light focus:outline-none focus:border-eso-gold"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-eso-stone mb-1 uppercase tracking-wider">
+                  Email Address (optional)
+                </label>
+                <input
+                  type="email"
+                  placeholder="e.g. dragonborn@tamriel.org"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
                   className="w-full bg-eso-charcoal/50 border border-eso-charcoal rounded-lg px-4 py-2.5 text-sm text-eso-light focus:outline-none focus:border-eso-gold"
                 />
               </div>
