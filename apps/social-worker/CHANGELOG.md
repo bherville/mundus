@@ -1,5 +1,11 @@
 # social-worker
 
+## 0.47.1
+
+### Patch Changes
+
+- 5997eeb: fix(social): fix friend request acceptance, improve blocked users discoverability, enrich shared addon details, and rename to Inbox
+
 ## 0.47.0
 
 ### Minor Changes
