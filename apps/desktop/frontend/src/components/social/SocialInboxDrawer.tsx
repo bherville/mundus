@@ -711,11 +711,15 @@ export function SocialInboxDrawer() {
               </div>
 
               {/* Blocked Users Section */}
-              {blockedUsers.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-eso-charcoal">
-                  <h4 className="text-xs font-bold text-eso-stone uppercase tracking-wider flex items-center justify-between">
-                    <span>Blocked Users ({blockedUsers.length})</span>
-                  </h4>
+              <div className="space-y-2 pt-2 border-t border-eso-charcoal">
+                <h4 className="text-xs font-bold text-eso-stone uppercase tracking-wider flex items-center justify-between">
+                  <span>Blocked Users ({blockedUsers.length})</span>
+                </h4>
+                {blockedUsers.length === 0 ? (
+                  <div className="text-xs text-eso-stone/50 italic py-2">
+                    No blocked users.
+                  </div>
+                ) : (
                   <div className="space-y-2">
                     {blockedUsers.map((b) => (
                       <div
@@ -746,8 +750,8 @@ export function SocialInboxDrawer() {
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           )}
         </div>

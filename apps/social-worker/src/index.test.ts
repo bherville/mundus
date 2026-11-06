@@ -424,7 +424,9 @@ class MockD1Database {
       return { success: true };
     }
 
-    if (s.startsWith("DELETE FROM shares WHERE expires_at < ?")) {
+    if (
+      s.startsWith("DELETE FROM shares WHERE expires_at < ?")
+    ) {
       const initial = this.tables.shares.length;
       this.tables.shares = this.tables.shares.filter(
         (sh) => sh.expires_at >= params[0],
@@ -433,6 +435,41 @@ class MockD1Database {
         success: true,
         meta: { changes: initial - this.tables.shares.length },
       };
+    }
+
+    // social/friends queries
+    if (s.includes("FROM friendships f") && s.includes("1 as is_friend")) {
+      const userId = params[0];
+      const friends = this.tables.friendships
+        .filter((f) => f.user_id === userId && f.status === "accepted")
+        .map((f) => {
+          const u = this.tables.users.find((user) => user.id === f.friend_id);
+          return {
+            id: u?.id || f.friend_id,
+            handle: u?.handle || "friend",
+            display_name: u?.display_name || "Friend",
+            privacy_mode: u?.privacy_mode || "public",
+            is_friend: 1, // simulated SQLite integer
+          };
+        });
+      return { results: friends };
+    }
+
+    if (s.includes("FROM blocks b") && s.includes("0 as is_friend")) {
+      const blockerId = params[0];
+      const blocked = this.tables.blocks
+        .filter((b) => b.blocker_id === blockerId)
+        .map((b) => {
+          const u = this.tables.users.find((user) => user.id === b.blocked_id);
+          return {
+            id: u?.id || b.blocked_id,
+            handle: u?.handle || "blocked",
+            display_name: u?.display_name || "Blocked",
+            privacy_mode: u?.privacy_mode || "public",
+            is_friend: 0, // simulated SQLite integer
+          };
+        });
+      return { results: blocked };
     }
 
     return { results: [] };
@@ -1261,6 +1298,21 @@ describe("Social Worker Endpoints", () => {
       expect(friendReqRes.status).toBe(403);
       const errBody = await friendReqRes.json();
       expect(errBody.code).toBe("BLOCKED");
+
+      // Verify GET /mundus/api/v1/social/friends returns boolean is_friend for friends and blocked users
+      const friendsRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/social/friends", {
+          headers: { Authorization: `Bearer ${tokenAlice}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(friendsRes.status).toBe(200);
+      const friendsData = await friendsRes.json();
+      expect(friendsData.blocked_users.length).toBe(1);
+      expect(friendsData.blocked_users[0].id).toBe(userBob.id);
+      expect(typeof friendsData.blocked_users[0].is_friend).toBe("boolean");
+      expect(friendsData.blocked_users[0].is_friend).toBe(false);
     });
   });
 

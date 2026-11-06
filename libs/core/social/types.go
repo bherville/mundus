@@ -1,5 +1,7 @@
 package social
 
+import "encoding/json"
+
 // UserProfile represents the profile information of a registered Mundus user.
 type UserProfile struct {
 	ID          string `json:"id"`
@@ -18,6 +20,32 @@ type UserSearchResult struct {
 	DisplayName string `json:"display_name"`
 	PrivacyMode string `json:"privacy_mode"`
 	IsFriend    bool   `json:"is_friend"`
+}
+
+// UnmarshalJSON handles both boolean and SQLite integer representations (1 / 0) for is_friend.
+func (u *UserSearchResult) UnmarshalJSON(data []byte) error {
+	type Alias UserSearchResult
+	aux := struct {
+		IsFriendRaw json.RawMessage `json:"is_friend"`
+		*Alias
+	}{
+		Alias: (*Alias)(u),
+	}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if len(aux.IsFriendRaw) > 0 {
+		var b bool
+		if err := json.Unmarshal(aux.IsFriendRaw, &b); err == nil {
+			u.IsFriend = b
+		} else {
+			var num int
+			if err := json.Unmarshal(aux.IsFriendRaw, &num); err == nil {
+				u.IsFriend = num != 0
+			}
+		}
+	}
+	return nil
 }
 
 // ShareRequest represents the outgoing payload to share an addon or list.
