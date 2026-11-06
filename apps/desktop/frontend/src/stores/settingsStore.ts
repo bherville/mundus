@@ -38,8 +38,11 @@ interface SettingsState {
   getAvailableDrives: () => Promise<string[]>;
 
   // Prompt suppression & version helpers
+  sessionSuppressedPrompts: Record<string, boolean>;
   isPromptSuppressed: (key: string) => boolean;
+  isSessionPromptSuppressed: (key: string) => boolean;
   setPromptSuppressed: (key: string, suppressed: boolean) => Promise<void>;
+  setSessionPromptSuppressed: (key: string, suppressed: boolean) => void;
   resetAllSuppressedPrompts: () => Promise<void>;
   setLastSeenAppVersion: (version: string) => Promise<void>;
 }
@@ -49,6 +52,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   activeContextName: null,
   isLoading: false,
   error: null,
+  sessionSuppressedPrompts: {},
 
   fetchConfig: async () => {
     set({ isLoading: true, error: null });
@@ -206,6 +210,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     return !!(config?.suppressed_prompts && config.suppressed_prompts[key]);
   },
 
+  isSessionPromptSuppressed: (key: string) => {
+    return !!get().sessionSuppressedPrompts[key];
+  },
+
   setPromptSuppressed: async (key: string, suppressed: boolean) => {
     const currentConfig = get().config;
     if (!currentConfig) return;
@@ -220,6 +228,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     });
   },
 
+  setSessionPromptSuppressed: (key: string, suppressed: boolean) => {
+    const sessionSuppressedPrompts = { ...get().sessionSuppressedPrompts };
+    if (suppressed) {
+      sessionSuppressedPrompts[key] = true;
+    } else {
+      delete sessionSuppressedPrompts[key];
+    }
+    set({ sessionSuppressedPrompts });
+  },
+
   resetAllSuppressedPrompts: async () => {
     const currentConfig = get().config;
     if (!currentConfig) return;
@@ -228,7 +246,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       suppressed_prompts: {},
       ignored_app_version: "",
     });
-    set({ isLoading: true, error: null });
+    set({ isLoading: true, error: null, sessionSuppressedPrompts: {} });
     try {
       await SaveSettings(newConfig);
       set({ config: newConfig, isLoading: false });

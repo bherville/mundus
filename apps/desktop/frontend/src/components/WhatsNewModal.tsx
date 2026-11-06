@@ -34,6 +34,8 @@ export interface WhatsNewModalProps {
   onOpenFullChangelog?: () => void;
 }
 
+export type WhatsNewDismissPreference = "default" | "session" | "permanent";
+
 export function WhatsNewModal({
   isOpen,
   version,
@@ -42,18 +44,30 @@ export function WhatsNewModal({
   onOpenFullChangelog,
 }: WhatsNewModalProps) {
   const { t } = useTranslation();
-  const { setPromptSuppressed, isPromptSuppressed } = useSettingsStore();
+  const {
+    setPromptSuppressed,
+    isPromptSuppressed,
+    setSessionPromptSuppressed,
+    isSessionPromptSuppressed,
+  } = useSettingsStore();
 
   const [highlights, setHighlights] = useState<AppReleaseHighlight[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [neverShowAgain, setNeverShowAgain] = useState(false);
+  const [dismissPreference, setDismissPreference] =
+    useState<WhatsNewDismissPreference>("default");
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     if (!isOpen) return;
 
     // Check if previously suppressed
-    setNeverShowAgain(isPromptSuppressed("whats_new"));
+    if (isPromptSuppressed("whats_new")) {
+      setDismissPreference("permanent");
+    } else if (isSessionPromptSuppressed("whats_new")) {
+      setDismissPreference("session");
+    } else {
+      setDismissPreference("default");
+    }
     setIsLoading(true);
 
     GetAppChangelog()
@@ -68,11 +82,20 @@ export function WhatsNewModal({
       .finally(() => {
         setIsLoading(false);
       });
-  }, [isOpen, version, sinceVersion, isPromptSuppressed]);
+  }, [isOpen, version, sinceVersion, isPromptSuppressed, isSessionPromptSuppressed]);
 
   const handleDismiss = async () => {
     try {
-      await setPromptSuppressed("whats_new", neverShowAgain);
+      if (dismissPreference === "permanent") {
+        setSessionPromptSuppressed("whats_new", false);
+        await setPromptSuppressed("whats_new", true);
+      } else if (dismissPreference === "session") {
+        setSessionPromptSuppressed("whats_new", true);
+        await setPromptSuppressed("whats_new", false);
+      } else {
+        setSessionPromptSuppressed("whats_new", false);
+        await setPromptSuppressed("whats_new", false);
+      }
     } catch (err) {
       console.error("Failed to update prompt suppression:", err);
     }
@@ -280,22 +303,46 @@ export function WhatsNewModal({
           </div>
 
           {/* Footer */}
-          <div className="p-4 border-t border-eso-charcoal flex flex-col sm:flex-row items-center justify-between gap-4 bg-eso-charcoal/10 rounded-b-xl shrink-0">
-            {/* Opt-out Checkbox */}
-            <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-eso-stone hover:text-eso-light transition-colors">
-              <input
-                type="checkbox"
-                checked={neverShowAgain}
-                onChange={(e) => setNeverShowAgain(e.target.checked)}
-                className="w-4 h-4 rounded bg-eso-charcoal/50 border-eso-charcoal text-eso-gold focus:ring-eso-gold focus:ring-offset-0 cursor-pointer accent-eso-gold"
-              />
-              <span>
-                {t(
-                  "whatsNew.neverShowAgain",
-                  "Don't show What's New after future updates",
-                )}
-              </span>
-            </label>
+          <div className="p-4 border-t border-eso-charcoal flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-eso-charcoal/10 rounded-b-xl shrink-0">
+            {/* Dismissal Preference Options */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <label
+                htmlFor="whats-new-dismiss-preference"
+                className="text-xs text-eso-stone whitespace-nowrap"
+              >
+                {t("whatsNew.dismissPreferenceLabel", "After future updates:")}
+              </label>
+              <select
+                id="whats-new-dismiss-preference"
+                aria-label={t("whatsNew.dismissPreferenceLabel", "After future updates:")}
+                value={dismissPreference}
+                onChange={(e) =>
+                  setDismissPreference(
+                    e.target.value as WhatsNewDismissPreference,
+                  )
+                }
+                className="bg-eso-charcoal text-xs text-eso-light border border-eso-charcoal-light/60 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-eso-gold cursor-pointer"
+              >
+                <option value="default">
+                  {t(
+                    "whatsNew.showOnFutureUpdates",
+                    "Show What's New after future updates",
+                  )}
+                </option>
+                <option value="session">
+                  {t(
+                    "whatsNew.dontShowSession",
+                    "Don't show for this current session.",
+                  )}
+                </option>
+                <option value="permanent">
+                  {t(
+                    "whatsNew.neverShowAgain",
+                    "Don't show again. Turn off permanently.",
+                  )}
+                </option>
+              </select>
+            </div>
 
             {/* Actions */}
             <div className="flex items-center gap-2 w-full sm:w-auto justify-end">

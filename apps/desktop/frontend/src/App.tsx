@@ -289,9 +289,10 @@ export default function App() {
           // Persist the current version so it is never shown again for this version
           await useSettingsStore.getState().setLastSeenAppVersion(currentVer);
 
-          const isSuppressed = useSettingsStore
-            .getState()
-            .isPromptSuppressed("whats_new");
+          const settingsState = useSettingsStore.getState();
+          const isSuppressed =
+            settingsState.isPromptSuppressed("whats_new") ||
+            settingsState.isSessionPromptSuppressed("whats_new");
           if (!isSuppressed) {
             setShowWhatsNewModal(true);
           }
