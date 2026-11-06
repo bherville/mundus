@@ -16,6 +16,8 @@ crons = ["0 3 * * *"] # Daily cleanup of expired shares at 03:00 UTC
 binding = "DB"
 database_name = "mundus-social-db"
 database_id = "3a659272-169c-471d-b131-6f192aab01cf"
+migrations_dir = "migrations"
+migrations_table = "d1_migrations"
 
 [durable_objects]
 bindings = [

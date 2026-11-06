@@ -10,14 +10,36 @@ interface Env {
   CF_ACCESS_AUD?: string;
 }
 
-// In-memory sliding window rate limiter
+// In-memory sliding window rate limiter with bounded capacity and TTL sweep
+const MAX_RATE_LIMIT_ENTRIES = 1000;
 const rateLimits = new Map<string, { start: number; count: number }>();
+
 function checkRateLimit(
   key: string,
   limit: number,
   windowSec: number,
 ): boolean {
   const now = Date.now();
+
+  // Bounded map protection: sweep expired keys when size exceeds threshold
+  if (rateLimits.size > MAX_RATE_LIMIT_ENTRIES) {
+    for (const [k, v] of rateLimits.entries()) {
+      if (now - v.start > windowSec * 1000) {
+        rateLimits.delete(k);
+      }
+    }
+    // If still over cap after sweeping, evict oldest entries
+    if (rateLimits.size > MAX_RATE_LIMIT_ENTRIES) {
+      const keysToEvict = Array.from(rateLimits.keys()).slice(
+        0,
+        rateLimits.size - MAX_RATE_LIMIT_ENTRIES,
+      );
+      for (const k of keysToEvict) {
+        rateLimits.delete(k);
+      }
+    }
+  }
+
   const entry = rateLimits.get(key);
   if (!entry || now - entry.start > windowSec * 1000) {
     rateLimits.set(key, { start: now, count: 1 });
@@ -1014,7 +1036,7 @@ export default {
             );
           }
           const existing: any = await env.DB.prepare(
-            "SELECT id FROM users WHERE LOWER(handle) = LOWER(?) AND id != ?",
+            "SELECT id FROM users WHERE handle = ? AND id != ?",
           )
             .bind(rawHandle, currentUser.id)
             .first();
@@ -1032,7 +1054,7 @@ export default {
               : null;
           if (newEmail) {
             const existingEmail: any = await env.DB.prepare(
-              "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
+              "SELECT id FROM users WHERE email = ? AND id != ?",
             )
               .bind(newEmail, currentUser.id)
               .first();
@@ -1146,12 +1168,12 @@ export default {
          FROM users u
          WHERE u.id != ?
            AND u.privacy_mode != 'private'
-           AND (u.handle LIKE '%' || ? || '%' OR u.display_name LIKE '%' || ? || '%' OR u.email = ? OR u.id = ?)
+           AND (u.handle = ? OR u.handle LIKE ? || '%' OR u.display_name LIKE ? || '%' OR u.handle LIKE '%' || ? || '%' OR u.display_name LIKE '%' || ? || '%' OR u.email = ? OR u.id = ?)
            AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?))
          ORDER BY
            CASE
-             WHEN LOWER(u.handle) = LOWER(?) THEN 1
-             WHEN LOWER(u.handle) LIKE LOWER(?) || '%' THEN 2
+             WHEN u.handle = ? THEN 1
+             WHEN u.handle LIKE ? || '%' THEN 2
              ELSE 3
            END,
            u.handle ASC
@@ -1160,6 +1182,9 @@ export default {
         .bind(
           currentUser.id,
           currentUser.id,
+          q,
+          q,
+          q,
           q,
           q,
           q.toLowerCase(),
