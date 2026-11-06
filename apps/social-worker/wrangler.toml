@@ -13,7 +13,7 @@ crons = ["0 3 * * *"] # Daily cleanup of expired shares at 03:00 UTC
 [[d1_databases]]
 binding = "DB"
 database_name = "mundus-social-db"
-database_id = "mundus-social-db"
+database_id = "3a659272-169c-471d-b131-6f192aab01cf"
 
 [durable_objects]
 bindings = [
@@ -22,4 +22,4 @@ bindings = [
 
 [[migrations]]
 tag = "v1"
-new_classes = ["UserNotificationHub"]
+new_sqlite_classes = ["UserNotificationHub"]
