@@ -4,7 +4,9 @@ compatibility_date = "2024-04-03"
 compatibility_flags = ["nodejs_compat"]
 
 routes = [
-  { pattern = "apps.bherville.com/mundus/api/*", zone_name = "bherville.com" }
+  { pattern = "apps.bherville.com/mundus/api/*", zone_name = "bherville.com" },
+  { pattern = "apps.bherville.com/mundus/admin*", zone_name = "bherville.com" },
+  { pattern = "apps.bherville.com/admin*", zone_name = "bherville.com" }
 ]
 
 [triggers]

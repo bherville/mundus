@@ -1,0 +1,12 @@
+---
+"social-admin": patch
+"social-worker": patch
+"web": patch
+---
+
+fix(social-admin): fix CSS cascade layer margin/padding override and add custom domain routing
+
+- Fix CSS reset by placing box-sizing and root sizing into `@layer base`, resolving the unlayered `*` rule overriding all Tailwind v4 utility padding and margins.
+- Define `@theme` font utilities and missing keyframe animations (`animate-fadeIn`, `animate-scaleIn`).
+- Add zone routes in `apps/social-worker/wrangler.toml` for `apps.bherville.com/mundus/admin*` and `apps.bherville.com/admin*`.
+- Implement transparent routing and SPA fallback in `apps/social-worker` fetch handler to proxy admin console requests from `apps.bherville.com` to the deployed Pages instance.
