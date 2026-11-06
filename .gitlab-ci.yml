@@ -16,7 +16,7 @@ variables:
   NX_DAEMON: "false"
   GOPATH: "/go"
   GOMODCACHE: "/go/pkg/mod"
-  GOCACHE: "/tmp/go-cache"
+  GOCACHE: "/go/cache"
   GOPROXY: "https://proxy.golang.org|direct"
   GIT_DEPTH: "50"
   FF_USE_FASTZIP: "true"
@@ -24,7 +24,9 @@ variables:
   ARTIFACT_COMPRESSION_LEVEL: "fast"
   TRANSFER_METER_FREQUENCY: "10s"
   KUBERNETES_CPU_REQUEST: "500m"
-  KUBERNETES_CPU_LIMIT: "1500m"
+  KUBERNETES_CPU_LIMIT: "4000m"
+  KUBERNETES_MEMORY_REQUEST: "2Gi"
+  KUBERNETES_MEMORY_LIMIT: "4Gi"
   MUNDUS_UPDATE_MODE: "cloudflare"
   MUNDUS_CDN_URL: "https://apps.bherville.com"
   MUNDUS_RELEASES_URL: "https://apps.bherville.com/mundus"
@@ -36,7 +38,7 @@ variables:
 .base_linux:
   image:
     name: $CI_REGISTRY_IMAGE/ci-builder:latest
-    pull_policy: always
+    pull_policy: if-not-present
   tags:
     - node
     - linux
@@ -48,14 +50,19 @@ variables:
     - mkdir -p apps/desktop/frontend/dist && touch apps/desktop/frontend/dist/index.html
   after_script:
     - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" 2>/dev/null || true
-    - rm -rf /tmp/pnpm-seed /tmp/go-cache 2>/dev/null || true
 
 .setup_frontend:
   extends: .base_linux
   before_script:
     - !reference [.base_linux, before_script]
     - |
-      if [ -f /opt/node_modules.tar ]; then
+      if [ -d /opt/pnpm-seed/node_modules ]; then
+        echo "Linking pre-baked workspace node_modules from /opt/pnpm-seed..."
+        ln -sfn /opt/pnpm-seed/node_modules "$CI_PROJECT_DIR/node_modules"
+        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web"
+        ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules"
+        [ -d /opt/pnpm-seed/apps/web/node_modules ] && ln -sfn /opt/pnpm-seed/apps/web/node_modules "$CI_PROJECT_DIR/apps/web/node_modules" || true
+      elif [ -f /opt/node_modules.tar ]; then
         echo "Extracting pre-baked workspace node_modules to /tmp/pnpm-seed..."
         mkdir -p /tmp/pnpm-seed
         tar -xf /opt/node_modules.tar -C /tmp/pnpm-seed
@@ -74,7 +81,6 @@ variables:
 .security_notify:
   after_script:
     - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" 2>/dev/null || true
-    - rm -rf /tmp/pnpm-seed /tmp/go-cache 2>/dev/null || true
     - |
       if [ "$CI_JOB_STATUS" = "failed" ] && [ -n "$SLACK_WEBHOOK_URL" ]; then
         curl -fsSL -X POST "$SLACK_WEBHOOK_URL" \
@@ -172,7 +178,7 @@ test-backend:
     - echo "Running Go vet..."
     - go vet ./libs/core/... ./apps/cli/... ./apps/desktop/...
     - echo "Running Go tests..."
-    - go test -p 2 -v ./libs/core/... ./apps/cli/... ./apps/desktop/...
+    - go test -v ./libs/core/... ./apps/cli/... ./apps/desktop/...
     - echo "Running Go security check..."
     - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
   artifacts:
@@ -217,15 +223,19 @@ test-security:
       fi
     - echo "Running license scan..."
     - |
+      TARGET_SEED="$CI_PROJECT_DIR"
+      if [ -d /opt/pnpm-seed ]; then
+        TARGET_SEED="/opt/pnpm-seed"
+      elif [ -d /tmp/pnpm-seed ]; then
+        TARGET_SEED="/tmp/pnpm-seed"
+      fi
       if command -v license-checker >/dev/null 2>&1; then
-        license-checker --start /tmp/pnpm-seed --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
+        license-checker --start "$TARGET_SEED" --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
       else
-        pnpm dlx license-checker@25.0.1 --start /tmp/pnpm-seed --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
+        pnpm dlx license-checker@25.0.1 --start "$TARGET_SEED" --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
       fi
     - echo "Running PNPM audit..."
     - (cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt) || true
-    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" 2>/dev/null || true
-    - rm -rf /tmp/pnpm-seed 2>/dev/null || true
     - echo "Running Go vulnerability check (CLI & Core)..."
     - (cd apps/cli && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt) || true
   artifacts:
