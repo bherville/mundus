@@ -17,6 +17,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { useSocialStore } from "../../stores/socialStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { useAddonStore } from "../../stores/addonStore";
 import { PreviewSharedAddons } from "../../../wailsjs/go/main/App";
 import { formatDistanceToNow } from "date-fns";
@@ -41,7 +42,12 @@ export function SocialInboxDrawer() {
     searchUsers,
     fetchNotifications,
     fetchFriends,
+    requestOnboarding,
+    dismissProfileResetNotice,
   } = useSocialStore();
+
+  const config = useSettingsStore((s) => s.config);
+  const hasProfileResetNotice = Boolean(config?.social_profile_reset_notice);
 
   const { openShareLink, setImportWizardAddons, installed, catalog } = useAddonStore();
 
@@ -251,7 +257,17 @@ export function SocialInboxDrawer() {
     }
   };
 
-  const unreadCount = notifications.filter((n) => n.status === "unread").length;
+  const unreadNotificationsCount = notifications.filter(
+    (n) => n.status === "unread",
+  ).length;
+  const inboxUnreadCount =
+    unreadNotificationsCount + (hasProfileResetNotice ? 1 : 0);
+  const friendsUnreadCount = incomingRequests.length;
+  const totalNewCount = inboxUnreadCount + friendsUnreadCount;
+
+  const incomingIds = new Set(incomingRequests.map((r) => r.user_id));
+  const outgoingIds = new Set(outgoingRequests.map((r) => r.user_id));
+  const friendIds = new Set(friends.map((f) => f.id));
 
   return (
     <div
@@ -270,9 +286,12 @@ export function SocialInboxDrawer() {
               <Inbox className="w-5 h-5 text-eso-gold" />
               Inbox
             </h2>
-            {unreadCount > 0 && (
-              <span className="bg-eso-gold text-eso-navy font-bold text-xs px-2 py-0.5 rounded-full">
-                {unreadCount} new
+            {totalNewCount > 0 && (
+              <span
+                data-testid="inbox-header-badge"
+                className="bg-eso-gold text-eso-navy font-bold text-xs px-2 py-0.5 rounded-full"
+              >
+                {totalNewCount} new
               </span>
             )}
           </div>
@@ -296,6 +315,14 @@ export function SocialInboxDrawer() {
           >
             <Inbox className="w-4 h-4" />
             Inbox ({notifications.length})
+            {inboxUnreadCount > 0 && (
+              <span
+                data-testid="inbox-tab-badge"
+                className="bg-eso-gold text-eso-navy text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+              >
+                {inboxUnreadCount}
+              </span>
+            )}
           </button>
           <button
             onClick={() => setActiveTab("friends")}
@@ -307,8 +334,13 @@ export function SocialInboxDrawer() {
           >
             <Users className="w-4 h-4" />
             Friends ({friends.length})
-            {incomingRequests.length > 0 && (
-              <span className="w-2 h-2 rounded-full bg-eso-gold animate-pulse" />
+            {friendsUnreadCount > 0 && (
+              <span
+                data-testid="friends-tab-badge"
+                className="bg-eso-gold text-eso-navy text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+              >
+                {friendsUnreadCount}
+              </span>
             )}
           </button>
         </div>
@@ -317,6 +349,40 @@ export function SocialInboxDrawer() {
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {activeTab === "inbox" ? (
             <>
+              {hasProfileResetNotice && (
+                <div
+                  data-testid="profile-reset-notice"
+                  className="p-4 rounded-xl border bg-amber-950/30 border-amber-700/60 shadow-sm space-y-3"
+                >
+                  <div className="flex items-center gap-2 font-semibold text-sm text-amber-300">
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                    <span>System Notice</span>
+                    <span className="bg-eso-gold/20 text-eso-gold text-[10px] font-bold px-1.5 py-0.5 rounded">
+                      NEW
+                    </span>
+                  </div>
+                  <p className="text-xs text-eso-light">
+                    Your social profile was reset or removed. Please claim a new
+                    @handle.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => requestOnboarding()}
+                      className="px-3 py-1.5 bg-eso-gold text-eso-navy text-xs font-bold rounded-lg hover:bg-yellow-500 transition-colors"
+                    >
+                      Claim New @Handle
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => dismissProfileResetNotice()}
+                      className="px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-stone text-xs rounded-lg transition-colors"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
               {notifications.length === 0 ? (
               <div className="text-center py-20 text-eso-stone space-y-2">
                 <Inbox className="w-10 h-10 mx-auto text-eso-charcoal-light" />
@@ -579,6 +645,25 @@ export function SocialInboxDrawer() {
                             @{u.handle}
                           </div>
                         </div>
+                        {friendIds.has(u.id) || u.is_friend ? (
+                          <span className="px-2.5 py-1 bg-eso-charcoal text-emerald-400 font-semibold text-xs rounded">
+                            Friends ✓
+                          </span>
+                        ) : outgoingIds.has(u.id) ? (
+                          <span
+                            data-testid={`search-pending-${u.id}`}
+                            className="px-2.5 py-1 bg-eso-charcoal text-eso-stone font-semibold text-xs rounded"
+                          >
+                            Pending
+                          </span>
+                        ) : incomingIds.has(u.id) ? (
+                          <button
+                            onClick={() => handleRespond(u.id, u.handle, true)}
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded transition-colors"
+                          >
+                            Accept Request
+                          </button>
+                        ) : (
                         <button
                           onClick={async () => {
                             try {
@@ -594,6 +679,7 @@ export function SocialInboxDrawer() {
                         >
                           Add Friend
                         </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -651,6 +737,48 @@ export function SocialInboxDrawer() {
                             Block
                           </button>
                         </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Pending (sent) Requests */}
+              {outgoingRequests.length > 0 && (
+                <div className="space-y-2" data-testid="pending-sent-requests">
+                  <h4 className="text-xs font-bold text-eso-stone uppercase tracking-wider">
+                    Pending Sent Requests ({outgoingRequests.length})
+                  </h4>
+                  <div className="space-y-2">
+                    {outgoingRequests.map((req) => (
+                      <div
+                        key={req.user_id}
+                        className="p-3 bg-eso-charcoal/30 border border-eso-charcoal rounded-xl flex items-center justify-between"
+                      >
+                        <div>
+                          <div className="text-sm font-semibold text-eso-light flex items-center gap-2">
+                            <span>{req.display_name}</span>
+                            <span className="bg-eso-charcoal text-eso-stone text-[10px] font-bold px-1.5 py-0.5 rounded">
+                              Pending
+                            </span>
+                          </div>
+                          <div className="text-xs text-eso-stone">
+                            @{req.handle}
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            try {
+                              await removeFriend(req.user_id);
+                              toast(`Cancelled request to @${req.handle}`);
+                            } catch (err: any) {
+                              toast.error(err.message || "Failed to cancel request");
+                            }
+                          }}
+                          className="text-xs text-eso-stone hover:text-red-400 underline"
+                        >
+                          Cancel
+                        </button>
                       </div>
                     ))}
                   </div>

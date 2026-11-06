@@ -52,6 +52,8 @@ describe("socialStore", () => {
       incomingRequests: [],
       outgoingRequests: [],
       blockedUsers: [],
+      hasLoadedNotifications: false,
+      hasLoadedFriends: false,
     });
   });
 
@@ -146,5 +148,104 @@ describe("socialStore", () => {
     );
     expect(GetSocialNotifications).toHaveBeenCalled();
     expect(GetSocialFriends).toHaveBeenCalled();
+  });
+
+  it("toasts for the first incoming share even when the previous inbox was empty", async () => {
+    vi.mocked(GetSocialNotifications)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: "first-share-1",
+          status: "unread",
+          sender_handle: "carol",
+          kind: "addon",
+        } as any,
+      ]);
+
+    await useSocialStore.getState().fetchNotifications(); // initial load (empty)
+    expect(toast).not.toHaveBeenCalled();
+
+    await useSocialStore.getState().fetchNotifications(); // first item arrives
+    expect(toast).toHaveBeenCalledWith(
+      "@carol shared an addon with you!",
+      expect.objectContaining({ icon: "🎁" }),
+    );
+  });
+
+  it("summarizes pending items on first load and toasts new friend requests afterwards", async () => {
+    vi.mocked(GetSocialFriends)
+      .mockResolvedValueOnce({
+        friends: [],
+        incoming_requests: [
+          { user_id: "pending-a", handle: "dave", display_name: "Dave", created_at: 1 },
+        ],
+        outgoing_requests: [],
+        blocked_users: [],
+      } as any)
+      .mockResolvedValueOnce({
+        friends: [],
+        incoming_requests: [
+          { user_id: "pending-a", handle: "dave", display_name: "Dave", created_at: 1 },
+          { user_id: "pending-b", handle: "erin", display_name: "Erin", created_at: 2 },
+        ],
+        outgoing_requests: [],
+        blocked_users: [],
+      } as any);
+
+    await useSocialStore.getState().fetchFriends();
+    expect(toast).toHaveBeenCalledWith(
+      "You have 1 pending friend request",
+      expect.objectContaining({ icon: "👋" }),
+    );
+
+    vi.mocked(toast).mockClear();
+    await useSocialStore.getState().fetchFriends();
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(
+      "@erin sent you a friend request!",
+      expect.objectContaining({ icon: "👋" }),
+    );
+  });
+
+  it("does not toast the same friend request twice from stream and polling", async () => {
+    let capturedHandler: any = null;
+    vi.mocked(EventsOn).mockImplementation((event: string, handler: any) => {
+      if (event === "social-event") capturedHandler = handler;
+      return () => {};
+    });
+    vi.mocked(GetSocialNotifications).mockResolvedValue([]);
+    vi.mocked(GetSocialFriends)
+      .mockResolvedValueOnce({
+        friends: [],
+        incoming_requests: [],
+        outgoing_requests: [],
+        blocked_users: [],
+      } as any)
+      .mockResolvedValue({
+        friends: [],
+        incoming_requests: [
+          { user_id: "dedupe-1", handle: "frank", display_name: "Frank", created_at: 3 },
+        ],
+        outgoing_requests: [],
+        blocked_users: [],
+      } as any);
+
+    const cleanup = useSocialStore.getState().initSocialListener();
+    await Promise.resolve();
+    await Promise.resolve();
+    vi.mocked(toast).mockClear();
+
+    capturedHandler({
+      id: "evt-dedupe",
+      type: "friend:request",
+      sender: { id: "dedupe-1", handle: "frank" },
+    });
+    await new Promise((r) => setTimeout(r, 0));
+
+    const requestToasts = vi
+      .mocked(toast)
+      .mock.calls.filter(([msg]) => String(msg).includes("@frank sent you"));
+    expect(requestToasts.length).toBe(1);
+    cleanup();
   });
 });

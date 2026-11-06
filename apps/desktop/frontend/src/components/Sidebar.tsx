@@ -34,9 +34,13 @@ export function Sidebar({
   );
   const { t } = useTranslation();
   const { notifications, incomingRequests, setInboxOpen } = useSocialStore();
+  const hasProfileResetNotice = useSettingsStore((s) =>
+    Boolean(s.config?.social_profile_reset_notice),
+  );
   const unreadSocialCount =
     notifications.filter((n) => n.status === "unread").length +
-    incomingRequests.length;
+    incomingRequests.length +
+    (hasProfileResetNotice ? 1 : 0);
 
   const navItems = [
     {
@@ -112,7 +116,10 @@ export function Sidebar({
                 <span className="font-medium">{t("nav.inbox", "Inbox")}</span>
               </div>
               {unreadSocialCount > 0 && (
-                <span className="bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full">
+                <span
+                  data-testid="sidebar-inbox-badge"
+                  className="bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full"
+                >
                   {unreadSocialCount}
                 </span>
               )}

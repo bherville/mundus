@@ -102,6 +102,17 @@ export function SocialOnboardingModal({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-5">
+          {config?.social_profile_reset_notice && (
+            <div
+              data-testid="onboarding-reset-banner"
+              className="p-3 rounded-xl border border-amber-700/60 bg-amber-950/30 text-xs text-amber-200"
+            >
+              {t(
+                "socialOnboarding.profileResetNotice",
+                "Your social profile was reset or removed. Please claim a new @handle.",
+              )}
+            </div>
+          )}
           <div className="p-4 bg-eso-charcoal/40 rounded-xl border border-eso-charcoal text-xs space-y-1">
             <p className="font-semibold text-eso-gold">
               {t(

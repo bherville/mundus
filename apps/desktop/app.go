@@ -403,6 +403,7 @@ func (a *App) handleSocialAccountRevoked() {
 			cfg.SocialDisplayName = ""
 			cfg.SocialEmail = ""
 			cfg.SocialToken = ""
+			cfg.SocialProfileResetNotice = true
 			if cfg.SuppressedPrompts != nil {
 				delete(cfg.SuppressedPrompts, "social_onboarding")
 			}
@@ -1922,6 +1923,7 @@ func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode stri
 		cfg.SocialToken = res.Token
 		cfg.SocialPrivacyMode = res.User.PrivacyMode
 		cfg.SocialEnabled = true
+		cfg.SocialProfileResetNotice = false
 		_ = a.storer.SaveConfig(cfg)
 	}
 
