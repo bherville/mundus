@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Users, User, CheckCircle, Loader2 } from "lucide-react";
+import { X, Users, User, Mail, CheckCircle, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
@@ -20,6 +20,7 @@ export function SocialOnboardingModal({
 
   const [handleInput, setHandleInput] = useState("");
   const [displayNameInput, setDisplayNameInput] = useState("");
+  const [emailInput, setEmailInput] = useState("");
   const [privacyMode, setPrivacyMode] = useState(
     config?.social_privacy_mode || "public",
   );
@@ -45,7 +46,7 @@ export function SocialOnboardingModal({
       await registerProfile(
         cleanHandle,
         displayNameInput.trim() || cleanHandle,
-        "",
+        emailInput.trim(),
         privacyMode,
       );
       await fetchConfig();
@@ -151,6 +152,28 @@ export function SocialOnboardingModal({
                 )}
                 value={displayNameInput}
                 onChange={(e) => setDisplayNameInput(e.target.value)}
+                className="w-full bg-eso-charcoal/50 border border-eso-charcoal rounded-lg pl-9 pr-4 py-2 text-sm text-eso-light focus:outline-none focus:border-eso-gold"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-eso-stone mb-1 uppercase tracking-wider">
+              {t(
+                "socialOnboarding.emailLabel",
+                "Email Address (optional)",
+              )}
+            </label>
+            <div className="relative">
+              <Mail className="absolute left-3 top-2.5 w-4 h-4 text-eso-stone" />
+              <input
+                type="email"
+                placeholder={t(
+                  "socialOnboarding.emailPlaceholder",
+                  "e.g. dragonborn@tamriel.org",
+                )}
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
                 className="w-full bg-eso-charcoal/50 border border-eso-charcoal rounded-lg pl-9 pr-4 py-2 text-sm text-eso-light focus:outline-none focus:border-eso-gold"
               />
             </div>
