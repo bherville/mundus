@@ -1,5 +1,15 @@
 # desktop-frontend
 
+## 0.44.0
+
+### Minor Changes
+
+- e028743: feat(privacy,social): enhance social handle onboarding, unify privacy settings UI, and automate new privacy feature prompts (#74)
+
+### Patch Changes
+
+- 53e8cab: Updated addon updating/upgrading color from purple to bright green across status badges and card borders.
+
 ## 0.43.2
 
 ## 0.43.1

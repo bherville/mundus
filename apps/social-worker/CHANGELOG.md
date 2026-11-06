@@ -1,5 +1,7 @@
 # social-worker
 
+## 0.44.0
+
 ## 0.43.2
 
 ### Patch Changes
