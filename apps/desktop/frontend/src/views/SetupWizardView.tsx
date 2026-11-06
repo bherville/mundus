@@ -42,6 +42,9 @@ export function SetupWizardView() {
         : true,
     load_remote_media:
       config?.load_remote_media !== undefined ? config.load_remote_media : true,
+    social_enabled:
+      config?.social_enabled !== undefined ? config.social_enabled : true,
+    social_privacy_mode: config?.social_privacy_mode || "public",
   });
 
   const handleAutoDetectSuccess = (detected: Record<string, string>) => {
@@ -105,6 +108,8 @@ export function SetupWizardView() {
       auto_check_updates: privacyValues.auto_check_updates,
       auto_check_addon_updates: privacyValues.auto_check_addon_updates,
       load_remote_media: privacyValues.load_remote_media,
+      social_enabled: privacyValues.social_enabled,
+      social_privacy_mode: privacyValues.social_privacy_mode,
     });
   };
 

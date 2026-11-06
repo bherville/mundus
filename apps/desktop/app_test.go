@@ -168,3 +168,53 @@ func TestGetInstalledShareLinks_DirectWhenShortenerDisabled(t *testing.T) {
 		t.Errorf("expected Count = 2, got %d", links.Count)
 	}
 }
+
+func TestSocial_OptOutHonoredWhenDisabledOrNoToken(t *testing.T) {
+	// Case 1: SocialEnabled is false
+	mockDisabled := &mockStore{
+		cfg: store.Config{
+			SocialEnabled: false,
+			SocialToken:   "some-token",
+		},
+	}
+	appDisabled := &App{storer: mockDisabled}
+
+	notifs, err := appDisabled.GetSocialNotifications()
+	if err != nil || len(notifs) != 0 {
+		t.Fatalf("expected empty notifications when SocialEnabled is false, got %v, err=%v", notifs, err)
+	}
+
+	friends, err := appDisabled.GetSocialFriends()
+	if err != nil || len(friends.Friends) != 0 {
+		t.Fatalf("expected empty friends when SocialEnabled is false, got %v, err=%v", friends, err)
+	}
+
+	results, err := appDisabled.SearchSocialUsers("alice")
+	if err != nil || len(results) != 0 {
+		t.Fatalf("expected empty search results when SocialEnabled is false, got %v, err=%v", results, err)
+	}
+
+	_, err = appDisabled.SendSocialShare("user1", "addon", "123", nil, "hello")
+	if err == nil || !strings.Contains(err.Error(), "disabled in privacy settings") {
+		t.Fatalf("expected error indicating social sharing is disabled, got %v", err)
+	}
+
+	// Case 2: SocialToken is empty
+	mockNoToken := &mockStore{
+		cfg: store.Config{
+			SocialEnabled: true,
+			SocialToken:   "",
+		},
+	}
+	appNoToken := &App{storer: mockNoToken}
+
+	notifs2, err := appNoToken.GetSocialNotifications()
+	if err != nil || len(notifs2) != 0 {
+		t.Fatalf("expected empty notifications when SocialToken is empty, got %v, err=%v", notifs2, err)
+	}
+
+	friends2, err := appNoToken.GetSocialFriends()
+	if err != nil || len(friends2.Friends) != 0 {
+		t.Fatalf("expected empty friends when SocialToken is empty, got %v, err=%v", friends2, err)
+	}
+}
