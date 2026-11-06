@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
 import {
   MoreVertical,
@@ -10,6 +10,8 @@ import {
   FolderOpen,
   Share2,
   Send,
+  ChevronRight,
+  Copy,
 } from "lucide-react";
 
 export interface ActionMenuProps {
@@ -35,9 +37,14 @@ export function ActionMenu({
   onShare,
   onShareWithUser,
 }: ActionMenuProps) {
+  const [showShareOptions, setShowShareOptions] = useState(false);
+
   return (
     <Menu as="div" className="relative inline-block text-left">
-      <MenuButton className="p-2 text-eso-stone hover:text-white hover:bg-eso-charcoal/50 rounded-lg transition-colors outline-none focus:ring-2 focus:ring-eso-gold">
+      <MenuButton
+        onClick={() => setShowShareOptions(false)}
+        className="p-2 text-eso-stone hover:text-white hover:bg-eso-charcoal/50 rounded-lg transition-colors outline-none focus:ring-2 focus:ring-eso-gold"
+      >
         <MoreVertical className="w-5 h-5" />
       </MenuButton>
 
@@ -70,28 +77,83 @@ export function ActionMenu({
             </MenuItem>
           )}
 
-          {onShare && (
-            <MenuItem>
+          {Boolean(onShare && onShareWithUser) ? (
+            <div className="py-0.5">
               <button
-                onClick={onShare}
-                className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowShareOptions(!showShareOptions);
+                }}
+                className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors"
               >
-                <Share2 className="w-4 h-4 text-eso-gold" />
-                Copy Share Link
+                <div className="flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-eso-gold" />
+                  <span>Share Addon</span>
+                </div>
+                <ChevronRight
+                  className={`w-4 h-4 text-eso-stone transition-transform duration-150 ${showShareOptions ? "rotate-90 text-white" : ""}`}
+                />
               </button>
-            </MenuItem>
-          )}
 
-          {onShareWithUser && (
-            <MenuItem>
-              <button
-                onClick={onShareWithUser}
-                className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
-              >
-                <Send className="w-4 h-4 text-eso-gold" />
-                Share with User...
-              </button>
-            </MenuItem>
+              {showShareOptions && (
+                <div className="mt-1 ml-4 pl-2 border-l border-eso-charcoal space-y-0.5 animate-fade-in">
+                  <MenuItem>
+                    {({ close }) => (
+                      <button
+                        onClick={() => {
+                          onShare?.();
+                          close();
+                        }}
+                        className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
+                      >
+                        <Copy className="w-3.5 h-3.5 text-eso-gold" />
+                        Copy Share Link
+                      </button>
+                    )}
+                  </MenuItem>
+                  <MenuItem>
+                    {({ close }) => (
+                      <button
+                        onClick={() => {
+                          onShareWithUser?.();
+                          close();
+                        }}
+                        className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
+                      >
+                        <Send className="w-3.5 h-3.5 text-eso-gold" />
+                        Share with User...
+                      </button>
+                    )}
+                  </MenuItem>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              {onShare && (
+                <MenuItem>
+                  <button
+                    onClick={onShare}
+                    className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+                  >
+                    <Share2 className="w-4 h-4 text-eso-gold" />
+                    Copy Share Link
+                  </button>
+                </MenuItem>
+              )}
+              {onShareWithUser && (
+                <MenuItem>
+                  <button
+                    onClick={onShareWithUser}
+                    className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+                  >
+                    <Send className="w-4 h-4 text-eso-gold" />
+                    Share with User...
+                  </button>
+                </MenuItem>
+              )}
+            </>
           )}
 
           {onToggleIgnore && (

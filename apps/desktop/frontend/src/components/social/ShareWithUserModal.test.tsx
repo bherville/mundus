@@ -11,6 +11,11 @@ vi.mock("react-hot-toast", () => ({
   },
 }));
 
+vi.mock("../../../wailsjs/go/main/App", () => ({
+  GetAddonShareLinks: vi.fn().mockResolvedValue({ web: "https://mundus.app/a/123" }),
+  GetInstalledShareLinks: vi.fn().mockResolvedValue({ web: "https://mundus.app/list/xyz" }),
+}));
+
 describe("ShareWithUserModal", () => {
   const mockClose = vi.fn();
   const mockSearch = vi.fn();

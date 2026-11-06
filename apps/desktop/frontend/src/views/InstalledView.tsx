@@ -21,6 +21,8 @@ import {
   Wand2,
   Activity,
   Info,
+  ChevronRight,
+  Copy,
 } from "lucide-react";
 import { LoadingView, ErrorBox, EmptyState } from "../components/UIComponents";
 import {
@@ -67,6 +69,7 @@ export function InstalledView() {
   } = useAddonStore();
   const tasks = useQueueStore((s) => s.tasks);
   const [showMenu, setShowMenu] = React.useState(false);
+  const [showShareSubmenu, setShowShareSubmenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState("");
   const [authorFilter, setAuthorFilter] = React.useState("");
   const [sortOption, setSortOption] = React.useState("needs-attention");
@@ -525,33 +528,53 @@ export function InstalledView() {
                     <Download className="w-4 h-4 text-eso-stone" />
                     Export as CSV
                   </button>
-                  <button
-                    onClick={() => {
-                      setShowMenu(false);
-                      handleShareList();
-                    }}
-                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                  >
-                    <Share2 className="w-4 h-4 text-eso-gold" />
-                    Share Addon List
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowMenu(false);
-                      const ids = installed
-                        .map((a) => a.metadata?.id)
-                        .filter(Boolean);
-                      useSocialStore.getState().openShareModal({
-                        kind: "list",
-                        addonIds: ids,
-                        listTitle: "Installed Addons",
-                      });
-                    }}
-                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                  >
-                    <Send className="w-4 h-4 text-eso-gold" />
-                    Share List with User...
-                  </button>
+                  <div>
+                    <button
+                      onClick={() => setShowShareSubmenu(!showShareSubmenu)}
+                      className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center justify-between"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Share2 className="w-4 h-4 text-eso-gold" />
+                        <span>Share Addon List</span>
+                      </div>
+                      <ChevronRight
+                        className={`w-4 h-4 text-eso-stone transition-transform duration-150 ${showShareSubmenu ? "rotate-90 text-eso-gold" : ""}`}
+                      />
+                    </button>
+                    {showShareSubmenu && (
+                      <div className="bg-eso-navy/40 border-y border-eso-charcoal-light/30 pl-11 pr-3 py-1 space-y-1 animate-fade-in">
+                        <button
+                          onClick={() => {
+                            setShowMenu(false);
+                            setShowShareSubmenu(false);
+                            handleShareList();
+                          }}
+                          className="w-full text-left py-2 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
+                        >
+                          <Copy className="w-3.5 h-3.5 text-eso-gold" />
+                          Copy Share Link
+                        </button>
+                        <button
+                          onClick={() => {
+                            setShowMenu(false);
+                            setShowShareSubmenu(false);
+                            const ids = installed
+                              .map((a) => a.metadata?.id)
+                              .filter(Boolean);
+                            useSocialStore.getState().openShareModal({
+                              kind: "list",
+                              addonIds: ids,
+                              listTitle: "Installed Addons",
+                            });
+                          }}
+                          className="w-full text-left py-2 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
+                        >
+                          <Send className="w-3.5 h-3.5 text-eso-gold" />
+                          Share with User...
+                        </button>
+                      </div>
+                    )}
+                  </div>
 
                   <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
 
@@ -586,7 +609,10 @@ export function InstalledView() {
               {showMenu && (
                 <div
                   className="fixed inset-0 z-40"
-                  onClick={() => setShowMenu(false)}
+                  onClick={() => {
+                    setShowMenu(false);
+                    setShowShareSubmenu(false);
+                  }}
                 />
               )}
             </div>

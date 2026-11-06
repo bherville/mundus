@@ -8,10 +8,15 @@ import {
   Users,
   CheckCircle,
   AlertCircle,
+  Copy,
 } from "lucide-react";
 import { useSocialStore, ShareTarget } from "../../stores/socialStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { social } from "../../../wailsjs/go/models";
+import {
+  GetAddonShareLinks,
+  GetInstalledShareLinks,
+} from "../../../wailsjs/go/main/App";
 import { toast } from "react-hot-toast";
 
 export function ShareWithUserModal() {
@@ -359,27 +364,52 @@ export function ShareWithUserModal() {
               </div>
 
               {/* Action buttons */}
-              <div className="flex justify-end gap-3 pt-2">
+              <div className="flex items-center justify-between pt-3 border-t border-eso-charcoal">
                 <button
                   type="button"
-                  onClick={closeShareModal}
-                  className="px-4 py-2 bg-eso-charcoal text-eso-light font-medium rounded-lg hover:bg-eso-charcoal-light transition-colors text-sm"
+                  onClick={async () => {
+                    try {
+                      if (shareModalTarget.kind === "list") {
+                        const links = await GetInstalledShareLinks();
+                        await navigator.clipboard.writeText(links.web);
+                      } else if (shareModalTarget.addonId) {
+                        const links = await GetAddonShareLinks(shareModalTarget.addonId);
+                        await navigator.clipboard.writeText(links.web);
+                      }
+                      toast.success("Share link copied to clipboard!");
+                    } catch (err: any) {
+                      toast.error("Failed to copy link: " + (err.message || String(err)));
+                    }
+                  }}
+                  className="px-3 py-2 bg-eso-charcoal/50 hover:bg-eso-charcoal text-eso-stone hover:text-eso-light rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5"
+                  title="Copy web link to clipboard"
                 >
-                  Cancel
+                  <Copy className="w-3.5 h-3.5 text-eso-gold" />
+                  Copy Share Link
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={!selectedUser || isLoading}
-                  className="px-5 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors text-sm flex items-center gap-2 disabled:opacity-50"
-                >
-                  {isLoading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Send className="w-4 h-4" />
-                  )}
-                  Send Share
-                </button>
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={closeShareModal}
+                    className="px-4 py-2 bg-eso-charcoal text-eso-light font-medium rounded-lg hover:bg-eso-charcoal-light transition-colors text-sm"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSend}
+                    disabled={!selectedUser || isLoading}
+                    className="px-5 py-2 bg-eso-gold text-eso-navy font-bold rounded-lg hover:bg-yellow-500 transition-colors text-sm flex items-center gap-2 disabled:opacity-50"
+                  >
+                    {isLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                    Send Share
+                  </button>
+                </div>
               </div>
             </>
           )}
