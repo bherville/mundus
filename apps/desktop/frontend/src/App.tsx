@@ -28,6 +28,7 @@ import { useProfileStore } from "./stores/profileStore";
 import { AddonDetailsModal } from "./components/AddonDetailsModal";
 import { AuthorDetailsModal } from "./components/AuthorDetailsModal";
 import { DependencyConfirmModal } from "./components/DependencyConfirmModal";
+import { isPrivacyServiceEnabled } from "./privacy/registry";
 import { UninstallModal } from "./components/UninstallModal";
 import { ImportWizardModal } from "./components/ImportWizardModal";
 import { PerformanceView } from "./views/PerformanceView";
@@ -181,8 +182,14 @@ export default function App() {
 
   const runUpdateChecks = useCallback(() => {
     const currentConfig = useSettingsStore.getState().config;
-    const shouldCheckAddons = currentConfig?.auto_check_addon_updates !== false;
-    const shouldCheckApp = currentConfig?.auto_check_updates !== false;
+    const shouldCheckAddons = isPrivacyServiceEnabled(
+      currentConfig,
+      "addon_updates",
+    );
+    const shouldCheckApp = isPrivacyServiceEnabled(
+      currentConfig,
+      "app_updates",
+    );
 
     if (shouldCheckAddons) {
       toast("Scanning for addon updates...", { icon: "🔍" });
@@ -203,8 +210,11 @@ export default function App() {
       return;
     }
 
-    const shouldCheckAddons = config.auto_check_addon_updates !== false;
-    const shouldCheckApp = config.auto_check_updates !== false;
+    const shouldCheckAddons = isPrivacyServiceEnabled(
+      config,
+      "addon_updates",
+    );
+    const shouldCheckApp = isPrivacyServiceEnabled(config, "app_updates");
 
     if (shouldCheckAddons || shouldCheckApp) {
       hasCheckedUpdates.current = true;
@@ -324,7 +334,7 @@ export default function App() {
             setShowConsentModal(false);
             // If enabled, run the checks now
             const updatedConfig = useSettingsStore.getState().config;
-            if (updatedConfig?.auto_check_updates) {
+            if (isPrivacyServiceEnabled(updatedConfig, "app_updates")) {
               runUpdateChecks();
             }
           }}

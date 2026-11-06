@@ -13,7 +13,11 @@ import (
 	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 )
+
+// Storer is an alias for LocalStorer.
+type Storer = LocalStorer
 
 // LocalStorer defines the interface for local addon storage.
 type LocalStorer interface {
@@ -542,3 +546,13 @@ func getZipTopLevelDirs(zipData []byte) ([]string, error) {
 
 	return dirs, nil
 }
+
+// IsServiceEnabled checks whether the given privacy service is enabled.
+func (s *LocalStore) IsServiceEnabled(id privacy.ServiceID) bool {
+	cfg, err := s.GetConfig()
+	if err != nil {
+		return false
+	}
+	return cfg.IsServiceEnabled(id)
+}
+

@@ -13,6 +13,7 @@ import {
   ChevronRight,
   Copy,
 } from "lucide-react";
+import { PrivacyGate } from "../privacy/PrivacyGate";
 
 export interface ActionMenuProps {
   status: string;
@@ -112,20 +113,22 @@ export function ActionMenu({
                       </button>
                     )}
                   </MenuItem>
-                  <MenuItem>
-                    {({ close }) => (
-                      <button
-                        onClick={() => {
-                          onShareWithUser?.();
-                          close();
-                        }}
-                        className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
-                      >
-                        <Send className="w-3.5 h-3.5 text-eso-gold" />
-                        Share with User...
-                      </button>
-                    )}
-                  </MenuItem>
+                  <PrivacyGate service="social_sharing">
+                    <MenuItem>
+                      {({ close }) => (
+                        <button
+                          onClick={() => {
+                            onShareWithUser?.();
+                            close();
+                          }}
+                          className="group flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
+                        >
+                          <Send className="w-3.5 h-3.5 text-eso-gold" />
+                          Share with User...
+                        </button>
+                      )}
+                    </MenuItem>
+                  </PrivacyGate>
                 </div>
               )}
             </div>
@@ -143,15 +146,17 @@ export function ActionMenu({
                 </MenuItem>
               )}
               {onShareWithUser && (
-                <MenuItem>
-                  <button
-                    onClick={onShareWithUser}
-                    className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
-                  >
-                    <Send className="w-4 h-4 text-eso-gold" />
-                    Share with User...
-                  </button>
-                </MenuItem>
+                <PrivacyGate service="social_sharing">
+                  <MenuItem>
+                    <button
+                      onClick={onShareWithUser}
+                      className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+                    >
+                      <Send className="w-4 h-4 text-eso-gold" />
+                      Share with User...
+                    </button>
+                  </MenuItem>
+                </PrivacyGate>
               )}
             </>
           )}

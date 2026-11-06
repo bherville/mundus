@@ -1,0 +1,131 @@
+package privacy
+
+import "github.com/spf13/viper"
+
+// ServiceID identifies a controlled external or network service.
+type ServiceID string
+
+const (
+	ServiceShareShortener ServiceID = "share_shortener"
+	ServiceAppUpdates     ServiceID = "app_updates"
+	ServiceAddonUpdates   ServiceID = "addon_updates"
+	ServiceRemoteMedia    ServiceID = "remote_media"
+	ServiceSocialSharing  ServiceID = "social_sharing"
+)
+
+// ServiceCategory groups related external services.
+type ServiceCategory string
+
+const (
+	CategorySharing ServiceCategory = "sharing"
+	CategoryNetwork ServiceCategory = "network"
+	CategoryMedia   ServiceCategory = "media"
+	CategorySocial  ServiceCategory = "social"
+)
+
+// ServiceDefinition provides declarative metadata for a privacy-controlled service.
+type ServiceDefinition struct {
+	ID          ServiceID       `json:"id"`
+	ConfigKey   string          `json:"config_key"`
+	Category    ServiceCategory `json:"category"`
+	DefaultBool bool            `json:"default_bool"`
+	Endpoints   []string        `json:"endpoints"`
+	TitleKey    string          `json:"title_key"`
+	DescKey     string          `json:"desc_key"`
+}
+
+const (
+	ConfigKeySocialPrivacyMode = "social_privacy_mode"
+	DefaultSocialPrivacyMode   = "public"
+)
+
+// allRegisteredServices defines the canonical list of privacy-governed services.
+var allRegisteredServices = []ServiceDefinition{
+	{
+		ID:          ServiceShareShortener,
+		ConfigKey:   "share_shortener_enabled",
+		Category:    CategorySharing,
+		DefaultBool: true,
+		Endpoints:   []string{"https://apps.bherville.com/mundus/s/*"},
+		TitleKey:    "settings.privacy.shortenerTitle",
+		DescKey:     "settings.privacy.shortenerDesc",
+	},
+	{
+		ID:          ServiceAppUpdates,
+		ConfigKey:   "auto_check_updates",
+		Category:    CategoryNetwork,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://gitlab.com/api/v4/projects/83372077/releases",
+			"https://*.backblazeb2.com/*",
+		},
+		TitleKey: "settings.privacy.appUpdatesTitle",
+		DescKey:  "settings.privacy.appUpdatesDesc",
+	},
+	{
+		ID:          ServiceAddonUpdates,
+		ConfigKey:   "auto_check_addon_updates",
+		Category:    CategoryNetwork,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://api.esoui.com/*",
+			"https://apps.bherville.com/mundus/catalog/*",
+		},
+		TitleKey: "settings.privacy.addonUpdatesTitle",
+		DescKey:  "settings.privacy.addonUpdatesDesc",
+	},
+	{
+		ID:          ServiceRemoteMedia,
+		ConfigKey:   "load_remote_media",
+		Category:    CategoryMedia,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://cdn.esoui.com/*",
+			"https://*.mmoui.com/*",
+		},
+		TitleKey: "settings.privacy.remoteMediaTitle",
+		DescKey:  "settings.privacy.remoteMediaDesc",
+	},
+	{
+		ID:          ServiceSocialSharing,
+		ConfigKey:   "social_enabled",
+		Category:    CategorySocial,
+		DefaultBool: true,
+		Endpoints:   []string{"https://apps.bherville.com/mundus/api/*"},
+		TitleKey:    "settings.privacy.socialTitle",
+		DescKey:     "settings.privacy.socialDesc",
+	},
+}
+
+// AllServices returns a copy of all registered service definitions.
+func AllServices() []ServiceDefinition {
+	services := make([]ServiceDefinition, len(allRegisteredServices))
+	copy(services, allRegisteredServices)
+	return services
+}
+
+// GetService looks up a service definition by ID.
+func GetService(id ServiceID) (ServiceDefinition, bool) {
+	for _, s := range allRegisteredServices {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return ServiceDefinition{}, false
+}
+
+// ApplyDefaults sets the default configuration values for all privacy services in Viper.
+func ApplyDefaults(v *viper.Viper) {
+	if v == nil {
+		for _, s := range allRegisteredServices {
+			viper.SetDefault(s.ConfigKey, s.DefaultBool)
+		}
+		viper.SetDefault(ConfigKeySocialPrivacyMode, DefaultSocialPrivacyMode)
+		return
+	}
+
+	for _, s := range allRegisteredServices {
+		v.SetDefault(s.ConfigKey, s.DefaultBool)
+	}
+	v.SetDefault(ConfigKeySocialPrivacyMode, DefaultSocialPrivacyMode)
+}

@@ -16,6 +16,10 @@ import {
   PrivacyControls,
   PrivacyValues,
 } from "../components/privacy/PrivacyControls";
+import {
+  extractPrivacyValues,
+  buildPrivacyConfigPatch,
+} from "../privacy/registry";
 
 export function SetupWizardView() {
   const { config, updateConfig, selectDirectory, addContext, switchContext } =
@@ -27,25 +31,9 @@ export function SetupWizardView() {
   >([{ name: "Live", addonPath: "" }]);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [privacyValues, setPrivacyValues] = useState<PrivacyValues>({
-    share_shortener_enabled:
-      config?.share_shortener_enabled !== undefined
-        ? config.share_shortener_enabled
-        : true,
-    auto_check_updates:
-      config?.auto_check_updates !== undefined
-        ? config.auto_check_updates
-        : true,
-    auto_check_addon_updates:
-      config?.auto_check_addon_updates !== undefined
-        ? config.auto_check_addon_updates
-        : true,
-    load_remote_media:
-      config?.load_remote_media !== undefined ? config.load_remote_media : true,
-    social_enabled:
-      config?.social_enabled !== undefined ? config.social_enabled : true,
-    social_privacy_mode: config?.social_privacy_mode || "public",
-  });
+  const [privacyValues, setPrivacyValues] = useState<PrivacyValues>(() =>
+    extractPrivacyValues(config),
+  );
 
   const handleAutoDetectSuccess = (detected: Record<string, string>) => {
     const newContexts: { name: string; addonPath: string }[] = [];
@@ -104,12 +92,7 @@ export function SetupWizardView() {
       setup_complete: true,
       last_seen_app_version: currentVersion,
       update_check_prompted: true,
-      share_shortener_enabled: privacyValues.share_shortener_enabled,
-      auto_check_updates: privacyValues.auto_check_updates,
-      auto_check_addon_updates: privacyValues.auto_check_addon_updates,
-      load_remote_media: privacyValues.load_remote_media,
-      social_enabled: privacyValues.social_enabled,
-      social_privacy_mode: privacyValues.social_privacy_mode,
+      ...buildPrivacyConfigPatch(privacyValues),
     });
   };
 

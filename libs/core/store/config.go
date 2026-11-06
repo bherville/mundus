@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/viper"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 )
 
 // viperMu serializes access to the global Viper instance and config file operations.
@@ -74,6 +75,27 @@ type Config struct {
 	SocialPrivacyMode          string                  `json:"social_privacy_mode,omitempty" mapstructure:"social_privacy_mode"` // "public", "friends_only", "private"
 }
 
+// IsServiceEnabled checks whether the given privacy service is enabled in this configuration.
+func (c Config) IsServiceEnabled(id privacy.ServiceID) bool {
+	switch id {
+	case privacy.ServiceShareShortener:
+		return c.ShareShortenerEnabled
+	case privacy.ServiceAppUpdates:
+		return c.AutoCheckUpdates
+	case privacy.ServiceAddonUpdates:
+		return c.AutoCheckAddonUpdates
+	case privacy.ServiceRemoteMedia:
+		return c.LoadRemoteMedia
+	case privacy.ServiceSocialSharing:
+		return c.SocialEnabled
+	default:
+		if svc, found := privacy.GetService(id); found {
+			return svc.DefaultBool
+		}
+		return false
+	}
+}
+
 // GetConfig retrieves the application configuration using Viper.
 func (s *LocalStore) GetConfig() (Config, error) {
 	viperMu.Lock()
@@ -86,21 +108,31 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if err := viper.ReadInConfig(); err != nil {
 		if _, ok := err.(viper.ConfigFileNotFoundError); ok || os.IsNotExist(err) {
 			// fallback to return default struct if file missing, viper defaults handle the rest
-			return Config{
-				ActiveBackend:         "esoui",
-				APIKeys:               make(map[string]string),
-				Contexts:              make(map[string]Context),
-				Version:               "1.0",
-				Theme:                 "system",
-				Locale:                "en",
-				AutoCheckUpdates:      true,
-				AutoCheckAddonUpdates: true,
-				ShareShortenerEnabled: true,
-				LoadRemoteMedia:       true,
-				SocialEnabled:         true,
-				SocialPrivacyMode:     "public",
-				SuppressedPrompts:     make(map[string]bool),
-			}, nil
+			defaultCfg := Config{
+				ActiveBackend:     "esoui",
+				APIKeys:           make(map[string]string),
+				Contexts:          make(map[string]Context),
+				Version:           "1.0",
+				Theme:             "system",
+				Locale:            "en",
+				SocialPrivacyMode: privacy.DefaultSocialPrivacyMode,
+				SuppressedPrompts: make(map[string]bool),
+			}
+			for _, svc := range privacy.AllServices() {
+				switch svc.ID {
+				case privacy.ServiceShareShortener:
+					defaultCfg.ShareShortenerEnabled = svc.DefaultBool
+				case privacy.ServiceAppUpdates:
+					defaultCfg.AutoCheckUpdates = svc.DefaultBool
+				case privacy.ServiceAddonUpdates:
+					defaultCfg.AutoCheckAddonUpdates = svc.DefaultBool
+				case privacy.ServiceRemoteMedia:
+					defaultCfg.LoadRemoteMedia = svc.DefaultBool
+				case privacy.ServiceSocialSharing:
+					defaultCfg.SocialEnabled = svc.DefaultBool
+				}
+			}
+			return defaultCfg, nil
 		}
 	}
 
@@ -108,12 +140,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("version", "1.0")
 	viper.SetDefault("theme", "system")
 	viper.SetDefault("locale", "en")
-	viper.SetDefault("auto_check_updates", true)
-	viper.SetDefault("auto_check_addon_updates", true)
-	viper.SetDefault("share_shortener_enabled", true)
-	viper.SetDefault("load_remote_media", true)
-	viper.SetDefault("social_enabled", true)
-	viper.SetDefault("social_privacy_mode", "public")
+	privacy.ApplyDefaults(nil)
 
 	var config Config
 	

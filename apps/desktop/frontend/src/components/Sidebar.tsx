@@ -16,6 +16,7 @@ import { useSocialStore } from "../stores/socialStore";
 import { QueueModal } from "./QueueModal";
 import { TaskStatusBadge } from "./TaskComponents";
 import { useTranslation } from "react-i18next";
+import { PrivacyGate } from "../privacy/PrivacyGate";
 
 interface SidebarProps {
   currentView: string;
@@ -33,11 +34,9 @@ export function Sidebar({
   );
   const { t } = useTranslation();
   const { notifications, setInboxOpen } = useSocialStore();
-  const { config } = useSettingsStore();
   const unreadSocialCount = notifications.filter(
     (n) => n.status === "unread",
   ).length;
-  const isSocialEnabled = config?.social_enabled !== false;
 
   const navItems = [
     {
@@ -103,7 +102,7 @@ export function Sidebar({
         </div>
 
         <div className="p-4 mb-4 border-t border-eso-charcoal space-y-1">
-          {isSocialEnabled && (
+          <PrivacyGate service="social_sharing">
             <button
               onClick={() => setInboxOpen(true)}
               className="w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
@@ -118,7 +117,7 @@ export function Sidebar({
                 </span>
               )}
             </button>
-          )}
+          </PrivacyGate>
 
           <button
             onClick={() => onChangeView("settings")}
