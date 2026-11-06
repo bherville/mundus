@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.48.0
+
+### Patch Changes
+
+- 218cf55: Social Inbox: show pending sent friend requests, add numbered badges on the Inbox button/tabs, fix missed toasts for the first incoming item, and persist the "social profile was reset" warning as an Inbox system notice
+
 ## 0.47.4
 
 ## 0.47.3
