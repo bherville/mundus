@@ -164,6 +164,7 @@ export const useSocialStore = create<SocialState>((set, get) => ({
           outgoingRequests: [],
           blockedUsers: [],
         });
+        useSettingsStore.getState().setSessionPromptSuppressed("social_onboarding", false);
         useSettingsStore.getState().fetchConfig();
         toast("Your social profile was reset or removed. Please claim a new @handle.", {
           icon: "ℹ️",
