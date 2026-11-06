@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.45.0
+
+### Minor Changes
+
+- 5b65065: feat(social): allow users to set and manage social discovery email in onboarding and privacy settings
+
 ## 0.44.1
 
 ### Patch Changes
