@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   X,
   Inbox,
@@ -11,9 +11,14 @@ import {
   Send,
   UserPlus,
   Loader2,
+  Package,
+  Layers,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { useSocialStore } from "../../stores/socialStore";
 import { useAddonStore } from "../../stores/addonStore";
+import { PreviewSharedAddons } from "../../../wailsjs/go/main/App";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "react-hot-toast";
 
@@ -38,12 +43,15 @@ export function SocialInboxDrawer() {
     fetchFriends,
   } = useSocialStore();
 
-  const { openShareLink, setImportWizardAddons } = useAddonStore();
+  const { openShareLink, setImportWizardAddons, installed, catalog } = useAddonStore();
 
   const [activeTab, setActiveTab] = useState<"inbox" | "friends">("inbox");
   const [friendQuery, setFriendQuery] = useState("");
   const [friendSearchResults, setFriendSearchResults] = useState<any[]>([]);
   const [isSearchingFriends, setIsSearchingFriends] = useState(false);
+  const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
+  const [expandedListNotifs, setExpandedListNotifs] = useState<Record<string, boolean>>({});
+  const [resolvedAddonMeta, setResolvedAddonMeta] = useState<Record<string, any>>({});
 
   useEffect(() => {
     if (isInboxOpen) {
@@ -80,6 +88,83 @@ export function SocialInboxDrawer() {
     };
   }, [friendQuery, searchUsers]);
 
+  // Resolve metadata for addons referenced in notifications
+  useEffect(() => {
+    if (!isInboxOpen || notifications.length === 0) return;
+
+    const neededIds = new Set<string>();
+    for (const notif of notifications) {
+      if (notif.kind === "addon" && notif.addon_id) {
+        neededIds.add(notif.addon_id);
+      } else if (notif.kind === "list" && notif.addon_ids) {
+        for (const id of notif.addon_ids) {
+          if (id) neededIds.add(id);
+        }
+      }
+    }
+
+    const installedMap = new Map<string, any>();
+    for (const inst of installed || []) {
+      if (inst?.metadata?.id) {
+        installedMap.set(inst.metadata.id, inst.metadata);
+        installedMap.set(inst.metadata.id.replace(/^mundus:/, ""), inst.metadata);
+      }
+    }
+
+    const catalogMap = new Map<string, any>();
+    for (const cat of catalog || []) {
+      if (cat?.id) {
+        catalogMap.set(cat.id, cat);
+        catalogMap.set(cat.id.replace(/^mundus:/, ""), cat);
+      }
+    }
+
+    const initialResolved: Record<string, any> = {};
+    const missingIds: string[] = [];
+
+    for (const id of neededIds) {
+      const clean = id.replace(/^mundus:/, "");
+      if (installedMap.has(id)) {
+        initialResolved[id] = { ...installedMap.get(id), is_installed: true };
+      } else if (installedMap.has(clean)) {
+        initialResolved[id] = { ...installedMap.get(clean), is_installed: true };
+      } else if (catalogMap.has(id)) {
+        initialResolved[id] = { ...catalogMap.get(id), is_installed: false };
+      } else if (catalogMap.has(clean)) {
+        initialResolved[id] = { ...catalogMap.get(clean), is_installed: false };
+      } else {
+        missingIds.push(id);
+      }
+    }
+
+    setResolvedAddonMeta((prev) => ({ ...prev, ...initialResolved }));
+
+    if (missingIds.length > 0) {
+      let isMounted = true;
+      PreviewSharedAddons(missingIds)
+        .then((previewList: any[]) => {
+          if (!isMounted || !Array.isArray(previewList)) return;
+          setResolvedAddonMeta((prev) => {
+            const next = { ...prev };
+            for (const item of previewList) {
+              const m = item?.metadata || item;
+              if (m?.id) {
+                next[m.id] = {
+                  ...m,
+                  is_installed: item.status === "Installed" || Boolean(installedMap.get(m.id)),
+                };
+              }
+            }
+            return next;
+          });
+        })
+        .catch(() => {});
+      return () => {
+        isMounted = false;
+      };
+    }
+  }, [isInboxOpen, notifications, installed, catalog]);
+
   if (!isInboxOpen) return null;
 
   const handleInspect = async (notif: any) => {
@@ -112,6 +197,60 @@ export function SocialInboxDrawer() {
     }
   };
 
+  const handleBlockWithFeedback = async (
+    userId: string,
+    handle: string,
+  ) => {
+    try {
+      await blockUser(userId);
+      toast(
+        (t) => (
+          <div className="flex items-center gap-2">
+            <span>Blocked @{handle}</span>
+            <button
+              onClick={async () => {
+                toast.dismiss(t.id);
+                try {
+                  await unblockUser(userId);
+                  toast.success(`Unblocked @${handle}`);
+                } catch {
+                  toast.error(`Failed to unblock @${handle}`);
+                }
+              }}
+              className="px-2 py-0.5 bg-eso-gold text-eso-navy text-xs font-bold rounded hover:bg-yellow-500"
+            >
+              Undo
+            </button>
+          </div>
+        ),
+        { duration: 6000 },
+      );
+    } catch (err: any) {
+      toast.error(err.message || "Failed to block user");
+    }
+  };
+
+  const handleRespond = async (
+    requesterId: string,
+    handle: string,
+    accept: boolean,
+  ) => {
+    const key = `respond-${requesterId}`;
+    setActionLoading((prev) => ({ ...prev, [key]: true }));
+    try {
+      await respondFriendRequest(requesterId, accept);
+      if (accept) {
+        toast.success(`Accepted friend request from @${handle}!`);
+      } else {
+        toast(`Declined friend request from @${handle}`);
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to respond to friend request");
+    } finally {
+      setActionLoading((prev) => ({ ...prev, [key]: false }));
+    }
+  };
+
   const unreadCount = notifications.filter((n) => n.status === "unread").length;
 
   return (
@@ -129,7 +268,7 @@ export function SocialInboxDrawer() {
           <div className="flex items-center gap-3">
             <h2 className="text-xl font-bold text-eso-light flex items-center gap-2">
               <Inbox className="w-5 h-5 text-eso-gold" />
-              Social & Inbox
+              Inbox
             </h2>
             {unreadCount > 0 && (
               <span className="bg-eso-gold text-eso-navy font-bold text-xs px-2 py-0.5 rounded-full">
@@ -177,7 +316,8 @@ export function SocialInboxDrawer() {
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {activeTab === "inbox" ? (
-            notifications.length === 0 ? (
+            <>
+              {notifications.length === 0 ? (
               <div className="text-center py-20 text-eso-stone space-y-2">
                 <Inbox className="w-10 h-10 mx-auto text-eso-charcoal-light" />
                 <p className="text-sm">Your inbox is clear.</p>
@@ -216,16 +356,13 @@ export function SocialInboxDrawer() {
                     </div>
                     <div className="flex items-center gap-1">
                       <button
-                        onClick={async () => {
-                          if (notif.sender_id) {
-                            try {
-                              await blockUser(notif.sender_id);
-                              toast.success(`Blocked @${notif.sender_handle}`);
-                            } catch (err: any) {
-                              toast.error(err.message || "Failed to block user");
-                            }
-                          }
-                        }}
+                        onClick={() =>
+                          notif.sender_id &&
+                          handleBlockWithFeedback(
+                            notif.sender_id,
+                            notif.sender_handle,
+                          )
+                        }
                         className="p-1.5 text-eso-stone hover:text-amber-400 rounded transition-colors"
                         title={`Block @${notif.sender_handle}`}
                       >
@@ -247,11 +384,126 @@ export function SocialInboxDrawer() {
                     </p>
                   )}
 
+                  {/* Rich Addon / List Details */}
+                  {notif.kind === "addon" && notif.addon_id && (
+                    <div className="bg-eso-charcoal/40 border border-eso-charcoal rounded-lg p-2.5 mb-3">
+                      {resolvedAddonMeta[notif.addon_id] ? (
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-eso-light truncate flex items-center gap-1.5">
+                              <Package className="w-3.5 h-3.5 text-eso-gold shrink-0" />
+                              {resolvedAddonMeta[notif.addon_id].name ||
+                                `Addon ${notif.addon_id}`}
+                            </span>
+                            {resolvedAddonMeta[notif.addon_id].is_installed && (
+                              <span className="bg-emerald-950/60 text-emerald-400 border border-emerald-800 text-[10px] font-bold px-1.5 py-0.2 rounded shrink-0">
+                                Installed
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-eso-stone">
+                            {resolvedAddonMeta[notif.addon_id].author && (
+                              <span>by {resolvedAddonMeta[notif.addon_id].author}</span>
+                            )}
+                            {resolvedAddonMeta[notif.addon_id].version && (
+                              <span>v{resolvedAddonMeta[notif.addon_id].version}</span>
+                            )}
+                            {resolvedAddonMeta[notif.addon_id].category && (
+                              <span className="bg-eso-navy/60 px-1.5 py-0.5 rounded text-[10px]">
+                                {resolvedAddonMeta[notif.addon_id].category}
+                              </span>
+                            )}
+                          </div>
+                          {resolvedAddonMeta[notif.addon_id].description && (
+                            <p className="text-[11px] text-eso-stone line-clamp-2 pt-0.5">
+                              {resolvedAddonMeta[notif.addon_id].description}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2 text-xs text-eso-stone">
+                          <Package className="w-3.5 h-3.5 text-eso-gold shrink-0" />
+                          <span>Addon ID: {notif.addon_id}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {notif.kind === "list" && notif.addon_ids && (
+                    <div className="bg-eso-charcoal/40 border border-eso-charcoal rounded-lg p-2.5 mb-3 space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold text-eso-light">
+                        <span className="flex items-center gap-1.5">
+                          <Layers className="w-3.5 h-3.5 text-eso-gold" />
+                          Shared Addon List ({notif.addon_ids.length} items)
+                        </span>
+                        {notif.addon_ids.length > 3 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedListNotifs((prev) => ({
+                                ...prev,
+                                [notif.id]: !prev[notif.id],
+                              }))
+                            }
+                            className="text-[11px] text-eso-gold hover:underline flex items-center gap-0.5"
+                          >
+                            {expandedListNotifs[notif.id] ? (
+                              <>
+                                <span>Show Less</span>
+                                <ChevronUp className="w-3 h-3" />
+                              </>
+                            ) : (
+                              <>
+                                <span>Show All</span>
+                                <ChevronDown className="w-3 h-3" />
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        {(expandedListNotifs[notif.id]
+                          ? notif.addon_ids
+                          : notif.addon_ids.slice(0, 3)
+                        ).map((aid: string) => {
+                          const meta = resolvedAddonMeta[aid];
+                          return (
+                            <div
+                              key={aid}
+                              className="flex items-center justify-between text-xs py-1 border-t border-eso-charcoal/40 first:border-0"
+                            >
+                              <div className="truncate pr-2">
+                                <span className="font-medium text-eso-light">
+                                  {meta?.name || `Addon ${aid}`}
+                                </span>
+                                {meta?.author && (
+                                  <span className="text-[10px] text-eso-stone ml-1">
+                                    by {meta.author}
+                                  </span>
+                                )}
+                              </div>
+                              {meta?.is_installed ? (
+                                <span className="text-[10px] text-emerald-400 font-bold shrink-0">
+                                  ✓ Installed
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-eso-stone shrink-0">
+                                  Not installed
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-xs font-semibold text-eso-gold">
                       {notif.kind === "list"
-                        ? `Shared Addon List (${notif.addon_ids?.length || 0} addons)`
-                        : `Single Addon (${notif.addon_id})`}
+                        ? `${notif.addon_ids?.length || 0} Addons in List`
+                        : ((notif.addon_id && resolvedAddonMeta[notif.addon_id]?.name) || `Single Addon (${notif.addon_id})`)}
                     </span>
                     <button
                       onClick={() => handleInspect(notif)}
@@ -263,7 +515,27 @@ export function SocialInboxDrawer() {
                   </div>
                 </div>
               ))
-            )
+            )}
+
+            {/* Blocked Users hint banner in Inbox tab */}
+            {blockedUsers.length > 0 && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("friends")}
+                  className="w-full py-2 px-3 bg-eso-charcoal/30 hover:bg-eso-charcoal/60 border border-eso-charcoal/60 rounded-xl text-xs text-eso-stone hover:text-eso-light transition-colors flex items-center justify-between"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-eso-gold" />
+                    <span>{blockedUsers.length} blocked user{blockedUsers.length !== 1 ? "s" : ""}</span>
+                  </span>
+                  <span className="text-eso-gold text-[11px] font-semibold underline">
+                    Manage in Friends tab →
+                  </span>
+                </button>
+              </div>
+            )}
+          </>
           ) : (
             <div className="space-y-6">
               {/* Add Friend Search */}
@@ -350,26 +622,30 @@ export function SocialInboxDrawer() {
                         </div>
                         <div className="flex gap-2">
                           <button
-                            onClick={() => respondFriendRequest(req.user_id, true)}
-                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded transition-colors"
+                            disabled={actionLoading[`respond-${req.user_id}`]}
+                            onClick={() =>
+                              handleRespond(req.user_id, req.handle, true)
+                            }
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs rounded transition-colors flex items-center gap-1"
                           >
+                            {actionLoading[`respond-${req.user_id}`] && (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            )}
                             Accept
                           </button>
                           <button
-                            onClick={() => respondFriendRequest(req.user_id, false)}
-                            className="px-2.5 py-1 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-stone text-xs rounded transition-colors"
+                            disabled={actionLoading[`respond-${req.user_id}`]}
+                            onClick={() =>
+                              handleRespond(req.user_id, req.handle, false)
+                            }
+                            className="px-2.5 py-1 bg-eso-charcoal hover:bg-eso-charcoal-light disabled:opacity-50 text-eso-stone text-xs rounded transition-colors"
                           >
                             Decline
                           </button>
                           <button
-                            onClick={async () => {
-                              try {
-                                await blockUser(req.user_id);
-                                toast.success(`Blocked @${req.handle}`);
-                              } catch (err: any) {
-                                toast.error(err.message || "Failed to block user");
-                              }
-                            }}
+                            onClick={() =>
+                              handleBlockWithFeedback(req.user_id, req.handle)
+                            }
                             className="px-2.5 py-1 bg-eso-charcoal hover:bg-red-950/40 text-red-400 text-xs rounded transition-colors"
                           >
                             Block
@@ -407,13 +683,22 @@ export function SocialInboxDrawer() {
                         </div>
                         <div className="flex gap-2">
                           <button
-                            onClick={() => removeFriend(f.id)}
+                            onClick={async () => {
+                              try {
+                                await removeFriend(f.id);
+                                toast.success(`Removed @${f.handle} from friends`);
+                              } catch (err: any) {
+                                toast.error(err.message || "Failed to unfriend");
+                              }
+                            }}
                             className="text-xs text-eso-stone hover:text-red-400 underline"
                           >
                             Unfriend
                           </button>
                           <button
-                            onClick={() => blockUser(f.id)}
+                            onClick={() =>
+                              handleBlockWithFeedback(f.id, f.handle)
+                            }
                             className="text-xs text-red-400 hover:text-red-300 underline"
                           >
                             Block

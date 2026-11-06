@@ -4,11 +4,28 @@ import { SocialInboxDrawer } from "./SocialInboxDrawer";
 import { useSocialStore } from "../../stores/socialStore";
 import { useAddonStore } from "../../stores/addonStore";
 
+vi.mock("../../../wailsjs/go/main/App", () => ({
+  PreviewSharedAddons: vi.fn().mockResolvedValue([
+    {
+      metadata: {
+        id: "123",
+        name: "Inventory Grid View",
+        author: "AwesomeDev",
+        version: "2.1.0",
+        category: "Inventory",
+        description: "Replaces the inventory list with a modern grid view.",
+      },
+      status: "Available",
+    },
+  ]),
+}));
+
 vi.mock("react-hot-toast", () => ({
-  toast: {
+  toast: Object.assign(vi.fn(), {
     success: vi.fn(),
     error: vi.fn(),
-  },
+    dismiss: vi.fn(),
+  }),
 }));
 
 describe("SocialInboxDrawer", () => {
@@ -76,7 +93,7 @@ describe("SocialInboxDrawer", () => {
 
     render(<SocialInboxDrawer />);
 
-    expect(screen.getByText("Social & Inbox")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Inbox", level: 2 })).toBeInTheDocument();
     expect(screen.getByText("1 new")).toBeInTheDocument();
     expect(screen.getByText("@alice")).toBeInTheDocument();
     expect(screen.getByText('"Try this addon!"')).toBeInTheDocument();
@@ -155,9 +172,72 @@ describe("SocialInboxDrawer", () => {
 
     render(<SocialInboxDrawer />);
 
-    const panelHeader = screen.getByText("Social & Inbox");
+    const panelHeader = screen.getByRole("heading", { name: "Inbox", level: 2 });
     fireEvent.click(panelHeader);
 
     expect(mockSetInboxOpen).not.toHaveBeenCalled();
+  });
+
+  it("handles accepting a friend request with feedback", async () => {
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [],
+      friends: [],
+      incomingRequests: [
+        {
+          user_id: "req-1",
+          handle: "charlie",
+          display_name: "Charlie Brown",
+          created_at: Date.now(),
+        },
+      ],
+      outgoingRequests: [],
+      blockedUsers: [],
+      respondFriendRequest: mockRespondFriend.mockResolvedValueOnce(undefined),
+    });
+
+    render(<SocialInboxDrawer />);
+
+    const friendsTabButton = screen.getByRole("button", { name: /Friends/i });
+    fireEvent.click(friendsTabButton);
+
+    expect(screen.getByText("Charlie Brown")).toBeInTheDocument();
+    expect(screen.getByText("@charlie")).toBeInTheDocument();
+
+    const acceptButton = screen.getByRole("button", { name: /Accept/i });
+    fireEvent.click(acceptButton);
+
+    await waitFor(() => {
+      expect(mockRespondFriend).toHaveBeenCalledWith("req-1", true);
+    });
+  });
+
+  it("shows blocked users navigation banner in Inbox tab when blocked users exist", () => {
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [],
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      blockedUsers: [
+        {
+          id: "blocked-1",
+          handle: "badguy",
+          display_name: "Bad Guy",
+          privacy_mode: "public",
+          is_friend: false,
+        },
+      ],
+    });
+
+    render(<SocialInboxDrawer />);
+
+    expect(screen.getByText(/1 blocked user/i)).toBeInTheDocument();
+    expect(screen.getByText(/Manage in Friends tab/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/Manage in Friends tab/i));
+    expect(screen.getByText("Bad Guy")).toBeInTheDocument();
   });
 });

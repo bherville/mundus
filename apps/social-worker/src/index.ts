@@ -1528,15 +1528,25 @@ export default {
       const body: any = await request.json().catch(() => ({}));
       const requesterId =
         typeof body.requester_id === "string" ? body.requester_id.trim() : "";
+      if (!requesterId || requesterId === currentUser.id) {
+        return jsonResponse({ error: "Invalid requester user" }, 400);
+      }
       const accept = Boolean(body.accept);
       const now = Date.now();
 
       if (accept) {
         await env.DB.prepare(
-          `UPDATE friendships SET status = 'accepted', updated_at = ?
-           WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
+          `INSERT OR REPLACE INTO friendships (user_id, friend_id, status, requester_id, created_at, updated_at)
+           VALUES (?, ?, 'accepted', ?, ?, ?)`,
         )
-          .bind(now, currentUser.id, requesterId, requesterId, currentUser.id)
+          .bind(currentUser.id, requesterId, requesterId, now, now)
+          .run();
+
+        await env.DB.prepare(
+          `INSERT OR REPLACE INTO friendships (user_id, friend_id, status, requester_id, created_at, updated_at)
+           VALUES (?, ?, 'accepted', ?, ?, ?)`,
+        )
+          .bind(requesterId, currentUser.id, requesterId, now, now)
           .run();
 
         // Push real-time event to original requester's Durable Object
