@@ -240,14 +240,15 @@ export default function App() {
     // 2. Check for Social onboarding if enabled and user has no @handle (prompted on startup or after revocation)
     const isSocialEnabled = isPrivacyServiceEnabled(config, "social_sharing");
     const hasHandle = Boolean(config.social_handle && config.social_token);
-    const isSuppressed = useSettingsStore
-      .getState()
-      .isPromptSuppressed("social_onboarding");
+    const settingsState = useSettingsStore.getState();
+    const isSuppressed =
+      settingsState.isPromptSuppressed("social_onboarding") ||
+      settingsState.isSessionPromptSuppressed("social_onboarding");
 
     if (isSocialEnabled && !hasHandle && !isSuppressed && !showSocialOnboarding) {
       setShowSocialOnboarding(true);
     }
-  }, [config, showSocialOnboarding]);
+  }, [config]);
 
   // Run update check once on startup if enabled
   useEffect(() => {
@@ -436,9 +437,10 @@ export default function App() {
             const hasHandle = Boolean(
               updatedConfig?.social_handle && updatedConfig?.social_token,
             );
-            const isSuppressed = useSettingsStore
-              .getState()
-              .isPromptSuppressed("social_onboarding");
+            const settingsState = useSettingsStore.getState();
+            const isSuppressed =
+              settingsState.isPromptSuppressed("social_onboarding") ||
+              settingsState.isSessionPromptSuppressed("social_onboarding");
             if (isSocialEnabled && !hasHandle && !isSuppressed) {
               setShowSocialOnboarding(true);
             }

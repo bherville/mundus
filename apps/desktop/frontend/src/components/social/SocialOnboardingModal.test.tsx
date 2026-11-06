@@ -10,6 +10,7 @@ vi.mock("../../stores/socialStore");
 
 describe("SocialOnboardingModal", () => {
   const mockSetPromptSuppressed = vi.fn().mockResolvedValue(undefined);
+  const mockSetSessionPromptSuppressed = vi.fn();
   const mockFetchConfig = vi.fn().mockResolvedValue(undefined);
   const mockRegisterProfile = vi.fn().mockResolvedValue({
     id: "user-1",
@@ -29,6 +30,7 @@ describe("SocialOnboardingModal", () => {
       },
       fetchConfig: mockFetchConfig,
       setPromptSuppressed: mockSetPromptSuppressed,
+      setSessionPromptSuppressed: mockSetSessionPromptSuppressed,
     });
     (useSocialStore as any).mockReturnValue({
       registerProfile: mockRegisterProfile,
@@ -83,10 +85,32 @@ describe("SocialOnboardingModal", () => {
     fireEvent.click(skipBtn);
 
     await waitFor(() => {
+      expect(mockSetSessionPromptSuppressed).toHaveBeenCalledWith(
+        "social_onboarding",
+        true,
+      );
       expect(mockSetPromptSuppressed).toHaveBeenCalledWith(
         "social_onboarding",
         true,
       );
+      expect(handleClose).toHaveBeenCalled();
+    });
+  });
+
+  it("suppresses prompt for current session when Skip for Now is clicked without neverShowAgain", async () => {
+    const handleClose = vi.fn();
+
+    render(<SocialOnboardingModal isOpen={true} onClose={handleClose} />);
+
+    const skipBtn = screen.getByText("Skip for Now");
+    fireEvent.click(skipBtn);
+
+    await waitFor(() => {
+      expect(mockSetSessionPromptSuppressed).toHaveBeenCalledWith(
+        "social_onboarding",
+        true,
+      );
+      expect(mockSetPromptSuppressed).not.toHaveBeenCalled();
       expect(handleClose).toHaveBeenCalled();
     });
   });

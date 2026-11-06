@@ -15,7 +15,12 @@ export function SocialOnboardingModal({
   onClose,
 }: SocialOnboardingModalProps) {
   const { t } = useTranslation();
-  const { config, fetchConfig, setPromptSuppressed } = useSettingsStore();
+  const {
+    config,
+    fetchConfig,
+    setPromptSuppressed,
+    setSessionPromptSuppressed,
+  } = useSettingsStore();
   const { registerProfile } = useSocialStore();
 
   const [handleInput, setHandleInput] = useState("");
@@ -30,6 +35,7 @@ export function SocialOnboardingModal({
   if (!isOpen) return null;
 
   const handleDismiss = async () => {
+    setSessionPromptSuppressed("social_onboarding", true);
     if (neverShowAgain) {
       await setPromptSuppressed("social_onboarding", true);
     }
