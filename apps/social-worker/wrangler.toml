@@ -22,6 +22,9 @@ bindings = [
   { name = "NOTIFICATION_HUB", class_name = "UserNotificationHub" }
 ]
 
+[vars]
+CF_ACCESS_AUD = "57568be2b856d988c45db453c33734ac4e3517f6757cc0fb371ca6873d2bacd7"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["UserNotificationHub"]

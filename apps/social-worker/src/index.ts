@@ -58,9 +58,11 @@ function jsonResponse(
 
 function normalizePath(pathname: string): string {
   let path = pathname.replace(/^\/+|\/+$/g, "");
-  // Support both direct /api/... and path-based /mundus/api/...
+  // Support direct /api/..., path-based /mundus/api/..., and console-nested /mundus/admin/api/...
   if (path.startsWith("mundus/api/")) {
     path = path.slice("mundus/api/".length);
+  } else if (path.startsWith("mundus/admin/api/")) {
+    path = path.slice("mundus/admin/api/".length);
   } else if (path.startsWith("api/")) {
     path = path.slice("api/".length);
   }
@@ -203,6 +205,7 @@ export default {
     if (
       (url.pathname.startsWith("/mundus/admin") ||
         url.pathname.startsWith("/admin")) &&
+      !url.pathname.startsWith("/mundus/admin/api/") &&
       !url.pathname.startsWith("/mundus/api/") &&
       !url.pathname.startsWith("/api/")
     ) {

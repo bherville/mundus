@@ -490,6 +490,19 @@ describe("Social Worker Endpoints", () => {
       expect(res2.status).toBe(200);
       const data = await res2.json();
       expect(data.stats).toBeDefined();
+
+      // 3. Nested /mundus/admin/api path works identically
+      const req3 = new Request("http://localhost/mundus/admin/api/admin/stats", {
+        method: "GET",
+        headers: {
+          Authorization: "Bearer super-secret-admin-token-12345",
+          "Cf-Access-Jwt-Assertion": fakeJwt,
+        },
+      });
+      const res3 = await worker.fetch(req3, env, {});
+      expect(res3.status).toBe(200);
+      const data3 = await res3.json();
+      expect(data3.stats).toBeDefined();
     });
 
     it("returns admin stats and aggregates", async () => {
