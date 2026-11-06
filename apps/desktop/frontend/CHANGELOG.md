@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.44.1
+
+### Patch Changes
+
+- 4f65b38: feat(desktop): add session and permanent dismissal options to What's New dialog and Settings toggle (#66)
+
 ## 0.44.0
 
 ### Minor Changes
