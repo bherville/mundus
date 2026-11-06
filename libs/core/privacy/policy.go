@@ -84,6 +84,37 @@ func IsEnabled(target any, id ServiceID) bool {
 	return false
 }
 
+// ApplyStructDefaults populates boolean fields on a configuration struct pointer
+// matching registered privacy service ConfigKeys with their DefaultBool values.
+func ApplyStructDefaults(target any) {
+	val := reflect.ValueOf(target)
+	if val.Kind() != reflect.Pointer || val.IsNil() {
+		return
+	}
+	elem := val.Elem()
+	if elem.Kind() != reflect.Struct {
+		return
+	}
+	typ := elem.Type()
+	for _, svc := range allRegisteredServices {
+		if svc.ConfigKey == "" {
+			continue
+		}
+		for i := 0; i < elem.NumField(); i++ {
+			sf := typ.Field(i)
+			if sf.Type.Kind() != reflect.Bool || !elem.Field(i).CanSet() {
+				continue
+			}
+			jsonTag := strings.Split(sf.Tag.Get("json"), ",")[0]
+			mapTag := strings.Split(sf.Tag.Get("mapstructure"), ",")[0]
+			if jsonTag == svc.ConfigKey || mapTag == svc.ConfigKey {
+				elem.Field(i).SetBool(svc.DefaultBool)
+				break
+			}
+		}
+	}
+}
+
 // RequireEnabled returns ErrServiceOptedOut if the service is not enabled.
 func RequireEnabled(target any, id ServiceID) error {
 	if !IsEnabled(target, id) {

@@ -3,6 +3,9 @@ package privacy_test
 import (
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -198,4 +201,56 @@ func TestRegistry_FrontendParity(t *testing.T) {
 		}
 	}
 }
+
+// TestAST_NoUnguardedHTTPCallsInCore scans all non-test Go files in libs/core to ensure
+// no code calls http.Get, http.Post, http.Head, http.PostForm, or uses http.DefaultClient
+// directly, enforcing that all HTTP clients use configurable/privacy-guarded transports.
+func TestAST_NoUnguardedHTTPCallsInCore(t *testing.T) {
+	coreRoot := filepath.Join("..")
+	forbiddenSelectors := map[string]bool{
+		"Get":           true,
+		"Post":          true,
+		"Head":          true,
+		"PostForm":      true,
+		"DefaultClient": true,
+	}
+
+	err := filepath.Walk(coreRoot, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+
+		fset := token.NewFileSet()
+		node, parseErr := parser.ParseFile(fset, path, nil, 0)
+		if parseErr != nil {
+			t.Fatalf("failed to parse %s: %v", path, parseErr)
+		}
+
+		ast.Inspect(node, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			ident, ok := sel.X.(*ast.Ident)
+			if !ok || ident.Name != "http" {
+				return true
+			}
+			if forbiddenSelectors[sel.Sel.Name] {
+				pos := fset.Position(sel.Pos())
+				t.Errorf("forbidden unguarded http.%s usage at %s:%d — use an *http.Client with privacy.NewGuardedTransport instead",
+					sel.Sel.Name, path, pos.Line)
+			}
+			return true
+		})
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed walking libs/core: %v", err)
+	}
+}
+
 

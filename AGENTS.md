@@ -12,10 +12,10 @@ Mundus is built with a strict, defense-in-depth **Privacy Framework**. No featur
 1. **Service Registration**:
    - Every external network capability or third-party integration must be registered with a unique `ServiceID` in [`libs/core/privacy/registry.go`](libs/core/privacy/registry.go) (`allRegisteredServices`), specifying its `ConfigKey`, `Category`, `DefaultBool`, `Endpoints`, and i18n keys.
 2. **Configuration & Policy Wiring**:
-   - Add the corresponding configuration field to `store.Config` in [`libs/core/store/config.go`](libs/core/store/config.go).
-   - Map the `ServiceID` in `Config.IsServiceEnabled(...)` ([`libs/core/store/config.go`](libs/core/store/config.go)) and `privacy.IsEnabled(...)` ([`libs/core/privacy/policy.go`](libs/core/privacy/policy.go)).
+   - Add the corresponding boolean configuration field to `store.Config` in [`libs/core/store/config.go`](libs/core/store/config.go) with `json:"<config_key>"` and `mapstructure:"<config_key>"` tags matching `ServiceDefinition.ConfigKey`.
+   - `privacy.IsEnabled(...)` and `privacy.ApplyStructDefaults(...)` ([`libs/core/privacy/policy.go`](libs/core/privacy/policy.go)) automatically resolve fields by their `ConfigKey` struct tags.
 3. **Transport-Level Enforcement**:
-   - Never use an unguarded `http.DefaultClient` or `http.DefaultTransport` for privacy-governed services.
+   - Never use an unguarded `http.DefaultClient`, `http.Get`, `http.Post`, or `http.DefaultTransport` for privacy-governed services (enforced by `TestAST_NoUnguardedHTTPCallsInCore` in [`libs/core/privacy/policy_test.go`](libs/core/privacy/policy_test.go)).
    - Always wrap the service's HTTP transport with `privacy.NewGuardedTransport(baseTransport, storer, serviceID)` so that if a user opts out, any outbound HTTP request is deterministically blocked at the transport layer (`privacy.ErrServiceOptedOut`).
 4. **Application & RPC Guards**:
    - In [`apps/desktop/app.go`](apps/desktop/app.go), check `privacy.RequireEnabled(cfg, serviceID)` before executing service operations or starting background streams/pollers.
@@ -23,7 +23,7 @@ Mundus is built with a strict, defense-in-depth **Privacy Framework**. No featur
 
 ### Frontend Requirements (`apps/desktop/frontend/src/privacy`)
 1. **Frontend Registry Parity**:
-   - Keep [`apps/desktop/frontend/src/privacy/registry.ts`](apps/desktop/frontend/src/privacy/registry.ts) (`PRIVACY_SERVICES` and `PRIVACY_CATEGORIES`) in sync with the Go backend registry, including endpoint patterns and `subControl` definitions.
+   - Keep [`apps/desktop/frontend/src/privacy/registry.ts`](apps/desktop/frontend/src/privacy/registry.ts) (`PRIVACY_SERVICES` and `PRIVACY_CATEGORIES`) in sync with the Go backend registry, including endpoint patterns and `subControl` definitions (enforced by `TestRegistry_FrontendParity` in [`libs/core/privacy/policy_test.go`](libs/core/privacy/policy_test.go) and `TestConfig_PrivacyServicesReflectionParity` in [`libs/core/store/store_test.go`](libs/core/store/store_test.go)).
 2. **UI Gating**:
    - Wrap feature entry points with `<PrivacyGate serviceId="...">` ([`PrivacyGate.tsx`](apps/desktop/frontend/src/privacy/PrivacyGate.tsx)) or check `usePrivacyService(serviceId)` / `isPrivacyServiceEnabled(config, serviceId)` so disabled features gracefully hide or display an opt-in prompt.
 
