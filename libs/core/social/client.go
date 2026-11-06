@@ -43,6 +43,21 @@ func (c *Client) SetBaseURL(baseURL string) {
 	c.baseURL = strings.TrimRight(baseURL, "/")
 }
 
+// SetTransport sets the HTTP RoundTripper for the client's HTTP transport.
+func (c *Client) SetTransport(rt http.RoundTripper) {
+	if c.httpClient == nil {
+		c.httpClient = &http.Client{
+			Timeout: 10 * time.Second,
+		}
+	}
+	c.httpClient.Transport = rt
+}
+
+// SetHTTPClient sets the client's underlying HTTP client.
+func (c *Client) SetHTTPClient(client *http.Client) {
+	c.httpClient = client
+}
+
 // RegisterProfileResponse represents the response returned when registering a new user profile.
 type RegisterProfileResponse struct {
 	User  UserProfile `json:"user"`

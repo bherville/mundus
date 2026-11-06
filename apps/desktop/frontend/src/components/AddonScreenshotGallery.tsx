@@ -8,7 +8,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { domain } from "../../wailsjs/go/models";
-import { useSettingsStore } from "../stores/settingsStore";
+import { usePrivacyService } from "../privacy/usePrivacyService";
 
 interface AddonScreenshotGalleryProps {
   screenshots: domain.AddonScreenshot[];
@@ -21,9 +21,7 @@ export function AddonScreenshotGallery({
 }: AddonScreenshotGalleryProps) {
   const [isExpanded, setIsExpanded] = useState(true);
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
-  const loadRemoteMedia = useSettingsStore(
-    (s) => s.config?.load_remote_media !== false,
-  );
+  const { isEnabled: loadRemoteMedia } = usePrivacyService("remote_media");
 
   // Handle keyboard navigation for Lightbox
   useEffect(() => {

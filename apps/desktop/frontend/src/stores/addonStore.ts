@@ -3,6 +3,7 @@ import { domain, manager, esoui } from "../../wailsjs/go/models";
 import { EventsOn, EventsOff, LogError } from "../../wailsjs/runtime/runtime";
 import { toast } from "react-hot-toast";
 import { useSettingsStore } from "./settingsStore";
+import { isPrivacyServiceEnabled } from "../privacy/registry";
 import {
   ListInstalledAddons,
   SearchAddons,
@@ -1352,7 +1353,10 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       get().fetchInstalled();
       get().fetchDependencyGraph();
       if (
-        useSettingsStore.getState().config?.auto_check_addon_updates !== false
+        isPrivacyServiceEnabled(
+          useSettingsStore.getState().config,
+          "addon_updates",
+        )
       ) {
         get().checkUpdates(true);
       }

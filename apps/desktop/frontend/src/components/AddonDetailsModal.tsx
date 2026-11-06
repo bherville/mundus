@@ -33,6 +33,8 @@ import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
 import { StatusBadge } from "./StatusBadge";
 import { DependencyResolver } from "./DependencyResolver";
 import { ProviderBadge } from "./UIComponents";
+import { PrivacyGate } from "../privacy/PrivacyGate";
+import { usePrivacyService } from "../privacy/usePrivacyService";
 import { AddonScreenshotGallery } from "./AddonScreenshotGallery";
 import {
   parseChangelogVersions,
@@ -144,9 +146,7 @@ export function AddonDetailsModal() {
   const [fetchedScreenshots, setFetchedScreenshots] = useState<
     domain.AddonScreenshot[]
   >([]);
-  const loadRemoteMedia = useSettingsStore(
-    (s) => s.config?.load_remote_media !== false,
-  );
+  const { isEnabled: loadRemoteMedia } = usePrivacyService("remote_media");
 
   useEffect(() => {
     if (activeAddonDetails) {
@@ -393,21 +393,23 @@ export function AddonDetailsModal() {
                           Copy Share Link
                         </button>
                       </MenuItem>
-                      <MenuItem>
-                        <button
-                          onClick={() =>
-                            useSocialStore.getState().openShareModal({
-                              kind: "addon",
-                              addonId: addon.id,
-                              addonName: addon.name,
-                            })
-                          }
-                          className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
-                        >
-                          <Send className="w-4 h-4 text-eso-gold" />
-                          Share with User...
-                        </button>
-                      </MenuItem>
+                      <PrivacyGate service="social_sharing">
+                        <MenuItem>
+                          <button
+                            onClick={() =>
+                              useSocialStore.getState().openShareModal({
+                                kind: "addon",
+                                addonId: addon.id,
+                                addonName: addon.name,
+                              })
+                            }
+                            className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
+                          >
+                            <Send className="w-4 h-4 text-eso-gold" />
+                            Share with User...
+                          </button>
+                        </MenuItem>
+                      </PrivacyGate>
                     </div>
                   </MenuItems>
                 </Menu>

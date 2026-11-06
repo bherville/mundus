@@ -113,5 +113,8 @@ describe("PrivacyControls", () => {
     switches.forEach((sw) => {
       expect(sw).toHaveAttribute("aria-checked", "false");
     });
+
+    const select = screen.getByRole("combobox");
+    expect(select).toBeDisabled();
   });
 });

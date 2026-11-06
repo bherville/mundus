@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/viper"
 	"gitlab.com/bherville/mundus/libs/core/logger"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 )
 
 // InitViper configures the global Viper instance.
@@ -79,14 +80,11 @@ func InitViper() error {
 	viper.SetDefault("version", "1.0")
 	viper.SetDefault("theme", "system")
 	viper.SetDefault("locale", "en")
-	viper.SetDefault("auto_check_updates", true)
-	viper.SetDefault("auto_check_addon_updates", true)
-	viper.SetDefault("share_shortener_enabled", true)
-	viper.SetDefault("load_remote_media", true)
 	viper.SetDefault("queue_concurrent_downloads", 3)
 	viper.SetDefault("queue_concurrent_update_checks", 3)
 	viper.SetDefault("queue_concurrent_auto_links", 3)
 	viper.SetDefault("queue_update_check_delay_ms", 1000)
+	privacy.ApplyDefaults(nil)
 
 	// Attempt to read the existing config file
 	if err := viper.ReadInConfig(); err != nil {

@@ -6,6 +6,8 @@ import (
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
+	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -64,6 +66,9 @@ func (m *mockStore) GetActiveContext() string {
 }
 func (m *mockStore) SetActiveContext(name string) error {
 	return nil
+}
+func (m *mockStore) IsServiceEnabled(id privacy.ServiceID) bool {
+	return m.cfg.IsServiceEnabled(id)
 }
 
 type mockProvider struct{}
@@ -216,5 +221,59 @@ func TestSocial_OptOutHonoredWhenDisabledOrNoToken(t *testing.T) {
 	friends2, err := appNoToken.GetSocialFriends()
 	if err != nil || len(friends2.Friends) != 0 {
 		t.Fatalf("expected empty friends when SocialToken is empty, got %v, err=%v", friends2, err)
+	}
+}
+
+func TestPrivacy_SaveSettingsLifecycleCleanup(t *testing.T) {
+	mock := &mockStore{
+		cfg: store.Config{
+			SocialEnabled: true,
+			SocialToken:   "dummy-token",
+		},
+	}
+	app := &App{storer: mock}
+
+	// Manually set a mock socials stream manager
+	app.socials = social.NewStreamManager("dummy-token", func(e social.StreamEvent) {})
+
+	// Save settings disabling social_sharing
+	newCfg := mock.cfg
+	newCfg.SocialEnabled = false
+	if err := app.SaveSettings(newCfg); err != nil {
+		t.Fatalf("SaveSettings failed: %v", err)
+	}
+
+	app.mu.Lock()
+	socials := app.socials
+	app.mu.Unlock()
+
+	if socials != nil {
+		t.Errorf("expected socials stream to be stopped and nil when social_sharing is disabled, got %v", socials)
+	}
+}
+
+func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
+	mock := &mockStore{
+		cfg: store.Config{
+			ShareShortenerEnabled: true,
+			AutoCheckUpdates:      false,
+			SocialEnabled:         true,
+		},
+	}
+	app := &App{storer: mock}
+
+	defs := app.GetPrivacyDefinitions()
+	if len(defs) != 5 {
+		t.Fatalf("expected 5 definitions, got %d", len(defs))
+	}
+
+	if !app.CheckPrivacyService("share_shortener") {
+		t.Errorf("expected share_shortener to be enabled")
+	}
+	if app.CheckPrivacyService("app_updates") {
+		t.Errorf("expected app_updates to be disabled")
+	}
+	if !app.CheckService("social_sharing") {
+		t.Errorf("expected CheckService alias to return true for social_sharing")
 	}
 }

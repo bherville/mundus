@@ -18,6 +18,7 @@ import {
 import { EventsOn, EventsOff, LogError } from "../../wailsjs/runtime/runtime";
 import { toast } from "react-hot-toast";
 import { useSettingsStore } from "./settingsStore";
+import { isPrivacyServiceEnabled } from "../privacy/registry";
 
 export interface ShareTarget {
   kind: "addon" | "list";
@@ -89,7 +90,10 @@ export const useSocialStore = create<SocialState>((set, get) => ({
 
   initSocialListener: () => {
     const config = useSettingsStore.getState().config;
-    if (config?.social_enabled === false || !config?.social_token) {
+    if (
+      !isPrivacyServiceEnabled(config, "social_sharing") ||
+      !config?.social_token
+    ) {
       return () => {};
     }
 
@@ -128,7 +132,10 @@ export const useSocialStore = create<SocialState>((set, get) => ({
 
   fetchNotifications: async () => {
     const config = useSettingsStore.getState().config;
-    if (config?.social_enabled === false || !config?.social_token) {
+    if (
+      !isPrivacyServiceEnabled(config, "social_sharing") ||
+      !config?.social_token
+    ) {
       set({ notifications: [] });
       return;
     }
@@ -142,7 +149,10 @@ export const useSocialStore = create<SocialState>((set, get) => ({
 
   fetchFriends: async () => {
     const config = useSettingsStore.getState().config;
-    if (config?.social_enabled === false || !config?.social_token) {
+    if (
+      !isPrivacyServiceEnabled(config, "social_sharing") ||
+      !config?.social_token
+    ) {
       set({
         friends: [],
         incomingRequests: [],

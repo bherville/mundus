@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { LogInfo, LogError } from "../../wailsjs/runtime/runtime";
 import { useAddonStore } from "../stores/addonStore";
+import { PrivacyGate } from "../privacy/PrivacyGate";
 import { AddonCard } from "../components/AddonCard";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
@@ -554,24 +555,26 @@ export function InstalledView() {
                           <Copy className="w-3.5 h-3.5 text-eso-gold" />
                           Copy Share Link
                         </button>
-                        <button
-                          onClick={() => {
-                            setShowMenu(false);
-                            setShowShareSubmenu(false);
-                            const ids = installed
-                              .map((a) => a.metadata?.id)
-                              .filter(Boolean);
-                            useSocialStore.getState().openShareModal({
-                              kind: "list",
-                              addonIds: ids,
-                              listTitle: "Installed Addons",
-                            });
-                          }}
-                          className="w-full text-left py-2 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
-                        >
-                          <Send className="w-3.5 h-3.5 text-eso-gold" />
-                          Share with User...
-                        </button>
+                        <PrivacyGate service="social_sharing">
+                          <button
+                            onClick={() => {
+                              setShowMenu(false);
+                              setShowShareSubmenu(false);
+                              const ids = installed
+                                .map((a) => a.metadata?.id)
+                                .filter(Boolean);
+                              useSocialStore.getState().openShareModal({
+                                kind: "list",
+                                addonIds: ids,
+                                listTitle: "Installed Addons",
+                              });
+                            }}
+                            className="w-full text-left py-2 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
+                          >
+                            <Send className="w-3.5 h-3.5 text-eso-gold" />
+                            Share with User...
+                          </button>
+                        </PrivacyGate>
                       </div>
                     )}
                   </div>

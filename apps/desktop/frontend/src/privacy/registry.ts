@@ -1,0 +1,243 @@
+import {
+  Link2,
+  RefreshCw,
+  Package,
+  Image as ImageIcon,
+  Users,
+  LucideIcon,
+} from "lucide-react";
+
+export type PrivacyCategoryId = "sharing" | "network" | "media" | "social";
+
+export type PrivacyServiceId =
+  | "share_shortener"
+  | "app_updates"
+  | "addon_updates"
+  | "remote_media"
+  | "social_sharing";
+
+export interface PrivacyCategoryDefinition {
+  id: PrivacyCategoryId;
+  titleKey: string;
+  descKey: string;
+  defaultTitle: string;
+  defaultDesc: string;
+}
+
+export interface PrivacySubControlOption {
+  label: string;
+  value: string;
+}
+
+export interface PrivacySubControl {
+  id: string;
+  configKey: string;
+  title: string;
+  description: string;
+  type: "select";
+  options: PrivacySubControlOption[];
+  defaultValue: string;
+}
+
+export interface PrivacyServiceDefinition {
+  id: PrivacyServiceId;
+  configKey: string;
+  category: PrivacyCategoryId;
+  defaultBool: boolean;
+  titleKey: string;
+  descKey: string;
+  defaultTitle: string;
+  defaultDesc: string;
+  icon: LucideIcon;
+  endpoints: string[];
+  subControl?: PrivacySubControl;
+}
+
+export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
+  {
+    id: "sharing",
+    titleKey: "settings.privacy.sharingTitle",
+    descKey: "settings.privacy.sharingDesc",
+    defaultTitle: "Sharing & Link Privacy",
+    defaultDesc:
+      "Configure how Mundus generates shared addon links and communicates with URL shortening services.",
+  },
+  {
+    id: "network",
+    titleKey: "settings.privacy.networkTitle",
+    descKey: "settings.privacy.networkDesc",
+    defaultTitle: "Network & Updates",
+    defaultDesc:
+      "Control automatic background network requests for application and addon updates.",
+  },
+  {
+    id: "media",
+    titleKey: "settings.privacy.mediaTitle",
+    descKey: "settings.privacy.mediaDesc",
+    defaultTitle: "Media & Content",
+    defaultDesc:
+      "Control third-party content and image loading while browsing addons.",
+  },
+  {
+    id: "social",
+    titleKey: "settings.privacy.socialCategoryTitle",
+    descKey: "settings.privacy.socialCategoryDesc",
+    defaultTitle: "Social Sharing & In-App Discovery",
+    defaultDesc:
+      "Control your in-app discoverability and who can share addons with you.",
+  },
+];
+
+export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
+  {
+    id: "share_shortener",
+    configKey: "share_shortener_enabled",
+    category: "sharing",
+    defaultBool: true,
+    titleKey: "settings.privacy.shortenerTitle",
+    descKey: "settings.privacy.shortenerDesc",
+    defaultTitle: "Use URL Shortener for Shared Links",
+    defaultDesc:
+      "Create short https://apps.bherville.com/mundus/s/* links when sharing addons with others.",
+    icon: Link2,
+    endpoints: ["https://apps.bherville.com/mundus/s/*"],
+  },
+  {
+    id: "app_updates",
+    configKey: "auto_check_updates",
+    category: "network",
+    defaultBool: true,
+    titleKey: "settings.privacy.appUpdatesTitle",
+    descKey: "settings.privacy.appUpdatesDesc",
+    defaultTitle: "Automatically Check for Application Updates",
+    defaultDesc:
+      "Periodically query the GitLab Release API for new Mundus desktop versions.",
+    icon: RefreshCw,
+    endpoints: [
+      "https://gitlab.com/api/v4/projects/83372077/releases",
+      "https://*.backblazeb2.com/*",
+    ],
+  },
+  {
+    id: "addon_updates",
+    configKey: "auto_check_addon_updates",
+    category: "network",
+    defaultBool: true,
+    titleKey: "settings.privacy.addonUpdatesTitle",
+    descKey: "settings.privacy.addonUpdatesDesc",
+    defaultTitle: "Automatically Check for Addon Updates",
+    defaultDesc:
+      "Poll ESOUI and the Mundus Catalog at startup to detect outdated addons.",
+    icon: Package,
+    endpoints: [
+      "https://api.esoui.com/*",
+      "https://apps.bherville.com/mundus/catalog/*",
+    ],
+  },
+  {
+    id: "remote_media",
+    configKey: "load_remote_media",
+    category: "media",
+    defaultBool: true,
+    titleKey: "settings.privacy.remoteMediaTitle",
+    descKey: "settings.privacy.remoteMediaDesc",
+    defaultTitle: "Load Remote Addon Media",
+    defaultDesc:
+      "Allow loading screenshots and media from third-party image hosts in addon details.",
+    icon: ImageIcon,
+    endpoints: ["https://cdn.esoui.com/*", "https://*.mmoui.com/*"],
+  },
+  {
+    id: "social_sharing",
+    configKey: "social_enabled",
+    category: "social",
+    defaultBool: true,
+    titleKey: "settings.privacy.socialSharingTitle",
+    descKey: "settings.privacy.socialSharingDesc",
+    defaultTitle: "Enable In-App Social Sharing",
+    defaultDesc:
+      "Allow discovering users and sharing addons directly within Mundus.",
+    icon: Users,
+    endpoints: ["https://apps.bherville.com/mundus/api/*"],
+    subControl: {
+      id: "social_privacy_mode",
+      configKey: "social_privacy_mode",
+      title: "Discoverability & Sharing Privacy",
+      description:
+        "Choose who can find your profile and send addon shares to your inbox.",
+      type: "select",
+      options: [
+        { label: "Public (Everyone)", value: "public" },
+        { label: "Friends Only", value: "friends_only" },
+        { label: "Private (Hidden)", value: "private" },
+      ],
+      defaultValue: "public",
+    },
+  },
+];
+
+export interface PrivacyValues {
+  share_shortener_enabled: boolean;
+  auto_check_updates: boolean;
+  auto_check_addon_updates: boolean;
+  load_remote_media: boolean;
+  social_enabled?: boolean;
+  social_privacy_mode?: string;
+  [key: string]: any;
+}
+
+export function extractPrivacyValues(config: any): PrivacyValues {
+  const values: PrivacyValues = {
+    share_shortener_enabled: true,
+    auto_check_updates: true,
+    auto_check_addon_updates: true,
+    load_remote_media: true,
+    social_enabled: true,
+    social_privacy_mode: "public",
+  };
+
+  for (const svc of PRIVACY_SERVICES) {
+    if (config && config[svc.configKey] !== undefined) {
+      values[svc.configKey] = Boolean(config[svc.configKey]);
+    } else {
+      values[svc.configKey] = svc.defaultBool;
+    }
+
+    if (svc.subControl) {
+      if (config && config[svc.subControl.configKey] !== undefined) {
+        values[svc.subControl.configKey] = config[svc.subControl.configKey];
+      } else {
+        values[svc.subControl.configKey] = svc.subControl.defaultValue;
+      }
+    }
+  }
+
+  return values;
+}
+
+export function buildPrivacyConfigPatch(
+  values: PrivacyValues,
+): Record<string, any> {
+  const patch: Record<string, any> = {};
+  for (const svc of PRIVACY_SERVICES) {
+    if (values[svc.configKey] !== undefined) {
+      patch[svc.configKey] = values[svc.configKey];
+    }
+    if (svc.subControl && values[svc.subControl.configKey] !== undefined) {
+      patch[svc.subControl.configKey] = values[svc.subControl.configKey];
+    }
+  }
+  return patch;
+}
+
+export function isPrivacyServiceEnabled(
+  config: any,
+  serviceId: PrivacyServiceId,
+): boolean {
+  const svc = PRIVACY_SERVICES.find((s) => s.id === serviceId);
+  if (!svc) return false;
+  if (!config || config[svc.configKey] === undefined) {
+    return svc.defaultBool;
+  }
+  return Boolean(config[svc.configKey]);
+}
