@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/spf13/viper"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 )
 
 func TestParseDependsOnField(t *testing.T) {
@@ -668,5 +671,56 @@ func TestConcurrentConfigAccess(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestConfig_PrivacyServicesReflectionParity automatically enforces that every registered
+// privacy service in libs/core/privacy/registry.go has a corresponding boolean field on
+// store.Config with matching json/mapstructure tags and responds to opt-in/opt-out toggles.
+func TestConfig_PrivacyServicesReflectionParity(t *testing.T) {
+	cfgType := reflect.TypeOf(Config{})
+
+	for _, svc := range privacy.AllServices() {
+		var matchedField *reflect.StructField
+		for i := 0; i < cfgType.NumField(); i++ {
+			sf := cfgType.Field(i)
+			jsonTag := strings.Split(sf.Tag.Get("json"), ",")[0]
+			mapTag := strings.Split(sf.Tag.Get("mapstructure"), ",")[0]
+			if jsonTag == svc.ConfigKey && mapTag == svc.ConfigKey {
+				matchedField = &sf
+				break
+			}
+		}
+
+		if matchedField == nil {
+			t.Fatalf("privacy service %q (ConfigKey=%q) does not have a matching field on store.Config with json:%q and mapstructure:%q tags",
+				svc.ID, svc.ConfigKey, svc.ConfigKey, svc.ConfigKey)
+		}
+
+		if matchedField.Type.Kind() != reflect.Bool {
+			t.Fatalf("privacy service %q field %s on store.Config must be a bool, got %s",
+				svc.ID, matchedField.Name, matchedField.Type.Kind())
+		}
+
+		// Verify toggling true -> enabled, false -> disabled
+		var cfg Config
+		val := reflect.ValueOf(&cfg).Elem().FieldByName(matchedField.Name)
+
+		val.SetBool(true)
+		if !cfg.IsServiceEnabled(svc.ID) {
+			t.Errorf("Config.IsServiceEnabled(%q) returned false when %s=true", svc.ID, matchedField.Name)
+		}
+		if !privacy.IsEnabled(cfg, svc.ID) {
+			t.Errorf("privacy.IsEnabled(cfg, %q) returned false when %s=true", svc.ID, matchedField.Name)
+		}
+
+		val.SetBool(false)
+		if cfg.IsServiceEnabled(svc.ID) {
+			t.Errorf("Config.IsServiceEnabled(%q) returned true when %s=false", svc.ID, matchedField.Name)
+		}
+		if privacy.IsEnabled(cfg, svc.ID) {
+			t.Errorf("privacy.IsEnabled(cfg, %q) returned true when %s=false", svc.ID, matchedField.Name)
+		}
+	}
+}
+
 
 

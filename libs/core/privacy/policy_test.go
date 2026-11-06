@@ -2,8 +2,12 @@ package privacy_test
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -159,3 +163,39 @@ func TestPolicy_GuardedTransport(t *testing.T) {
 		t.Fatal("expected server to be reached when service enabled")
 	}
 }
+
+// TestRegistry_FrontendParity enforces that every privacy service registered in the Go backend
+// also has a corresponding entry in the desktop frontend privacy registry (which drives the
+// Settings -> Privacy opt-out toggles, Onboarding Wizard, and PrivacyFeatureModal).
+func TestRegistry_FrontendParity(t *testing.T) {
+	frontendRegistryPath := filepath.Join("..", "..", "..", "apps", "desktop", "frontend", "src", "privacy", "registry.ts")
+	data, err := os.ReadFile(frontendRegistryPath)
+	if err != nil {
+		t.Fatalf("failed to read frontend privacy registry at %s: %v", frontendRegistryPath, err)
+	}
+	content := string(data)
+
+	for _, svc := range privacy.AllServices() {
+		expectedID := fmt.Sprintf(`id: "%s"`, svc.ID)
+		if !strings.Contains(content, expectedID) {
+			t.Errorf("service %q is registered in Go (libs/core/privacy/registry.go) but missing %s in frontend registry (%s); user opt-out toggle will not be rendered!", svc.ID, expectedID, frontendRegistryPath)
+		}
+
+		expectedConfigKey := fmt.Sprintf(`configKey: "%s"`, svc.ConfigKey)
+		if !strings.Contains(content, expectedConfigKey) {
+			t.Errorf("service %q is missing matching %s in frontend registry (%s)", svc.ID, expectedConfigKey, frontendRegistryPath)
+		}
+
+		expectedCategory := fmt.Sprintf(`category: "%s"`, svc.Category)
+		if !strings.Contains(content, expectedCategory) {
+			t.Errorf("service %q is missing matching %s in frontend registry (%s)", svc.ID, expectedCategory, frontendRegistryPath)
+		}
+
+		for _, ep := range svc.Endpoints {
+			if !strings.Contains(content, fmt.Sprintf(`"%s"`, ep)) {
+				t.Errorf("service %q endpoint %q is missing from frontend registry (%s)", svc.ID, ep, frontendRegistryPath)
+			}
+		}
+	}
+}
+

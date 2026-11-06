@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 )
 
 // ErrServiceOptedOut is returned when a network request or action is blocked
@@ -32,8 +33,23 @@ func IsEnabled(target any, id ServiceID) bool {
 		val = val.Elem()
 	}
 
-	// 2. Inspect struct fields
+	// 2. Inspect struct fields by ConfigKey tag or field name
 	if val.Kind() == reflect.Struct {
+		if svc, found := GetService(id); found && svc.ConfigKey != "" {
+			typ := val.Type()
+			for i := 0; i < val.NumField(); i++ {
+				sf := typ.Field(i)
+				if sf.Type.Kind() != reflect.Bool {
+					continue
+				}
+				jsonTag := strings.Split(sf.Tag.Get("json"), ",")[0]
+				mapTag := strings.Split(sf.Tag.Get("mapstructure"), ",")[0]
+				if jsonTag == svc.ConfigKey || mapTag == svc.ConfigKey {
+					return val.Field(i).Bool()
+				}
+			}
+		}
+
 		var fieldName string
 		switch id {
 		case ServiceShareShortener:
