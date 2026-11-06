@@ -30,8 +30,8 @@ export function StatusBadge({ status }: StatusBadgeProps) {
       );
     case "upgrading":
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-500/15 text-purple-300 border border-purple-500/30 animate-pulse shadow-[0_0_10px_rgba(168,85,247,0.2)]">
-          <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-400" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-green-500/15 text-green-300 border border-green-500/30 animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.2)]">
+          <Loader2 className="w-3.5 h-3.5 animate-spin text-green-400" />
           Upgrading
         </span>
       );
