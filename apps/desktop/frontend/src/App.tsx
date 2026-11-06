@@ -196,7 +196,7 @@ export default function App() {
     return () => {
       cleanup?.();
     };
-  }, [config?.social_token, config?.privacy_services]);
+  }, [config?.social_token, config?.social_enabled]);
 
   const runUpdateChecks = useCallback(() => {
     const currentConfig = useSettingsStore.getState().config;

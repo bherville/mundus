@@ -166,8 +166,25 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       return;
     }
     try {
+      const prevIds = new Set(get().notifications.map((n) => n.id));
       const notifications = await GetSocialNotifications();
-      set({ notifications: notifications || [] });
+      const list = notifications || [];
+      // If we had existing notifications, notify user of newly arrived unread items
+      if (prevIds.size > 0) {
+        for (const notif of list) {
+          if (!prevIds.has(notif.id) && notif.status === "unread") {
+            const countText =
+              notif.kind === "list" && notif.addon_ids
+                ? `${notif.addon_ids.length} addons`
+                : "an addon";
+            toast(`@${notif.sender_handle} shared ${countText} with you!`, {
+              icon: "🎁",
+              duration: 5000,
+            });
+          }
+        }
+      }
+      set({ notifications: list });
     } catch (err: any) {
       LogError(`Failed to fetch social notifications: ${err}`);
     }
@@ -188,11 +205,25 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       return;
     }
     try {
+      const prevReqIds = new Set(
+        get().incomingRequests.map((r) => r.user_id),
+      );
       const overview = await GetSocialFriends();
       if (overview) {
+        const incoming = overview.incoming_requests || [];
+        if (prevReqIds.size > 0) {
+          for (const req of incoming) {
+            if (!prevReqIds.has(req.user_id)) {
+              toast(`@${req.handle} sent you a friend request!`, {
+                icon: "👋",
+                duration: 5000,
+              });
+            }
+          }
+        }
         set({
           friends: overview.friends || [],
-          incomingRequests: overview.incoming_requests || [],
+          incomingRequests: incoming,
           outgoingRequests: overview.outgoing_requests || [],
           blockedUsers: overview.blocked_users || [],
         });

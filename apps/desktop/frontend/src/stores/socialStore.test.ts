@@ -61,6 +61,7 @@ describe("socialStore", () => {
       if (event === "social-event") {
         capturedHandler = handler;
       }
+      return () => {};
     });
     vi.mocked(GetSocialNotifications).mockResolvedValueOnce([
       { id: "notif-1", status: "unread" } as any,
