@@ -709,5 +709,46 @@ describe("Social Worker Endpoints", () => {
       expect(mockDb.tables.users.length).toBe(0);
       expect(mockDb.tables.shares.length).toBe(0);
     });
+
+    it("handles admin web console routing and redirects", async () => {
+      // /mundus/admin -> redirect to /mundus/admin/
+      const req1 = new Request("https://apps.bherville.com/mundus/admin");
+      const res1 = await worker.fetch(req1, env, {});
+      expect(res1.status).toBe(302);
+      expect(res1.headers.get("Location")).toBe(
+        "https://apps.bherville.com/mundus/admin/",
+      );
+
+      // /admin -> redirect to /mundus/admin/
+      const req2 = new Request("https://apps.bherville.com/admin");
+      const res2 = await worker.fetch(req2, env, {});
+      expect(res2.status).toBe(302);
+      expect(res2.headers.get("Location")).toBe(
+        "https://apps.bherville.com/mundus/admin/",
+      );
+
+      // /mundus/admin/ proxy upstream
+      const originalFetch = globalThis.fetch;
+      try {
+        globalThis.fetch = (async (input: any) => {
+          const urlStr = typeof input === "string" ? input : input.url;
+          if (urlStr.includes("mundus-1ah.pages.dev")) {
+            return new Response("<!doctype html><title>Mundus Social Admin</title>", {
+              status: 200,
+              headers: { "Content-Type": "text/html" },
+            });
+          }
+          return originalFetch(input);
+        }) as any;
+
+        const req3 = new Request("https://apps.bherville.com/mundus/admin/");
+        const res3 = await worker.fetch(req3, env, {});
+        expect(res3.status).toBe(200);
+        const text = await res3.text();
+        expect(text).toContain("Mundus Social Admin");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
   });
 });

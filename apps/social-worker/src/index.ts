@@ -198,6 +198,55 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // Admin Web Console Routing: Proxy /mundus/admin* and /admin* to Cloudflare Pages
+    if (
+      (url.pathname.startsWith("/mundus/admin") ||
+        url.pathname.startsWith("/admin")) &&
+      !url.pathname.startsWith("/mundus/api/") &&
+      !url.pathname.startsWith("/api/")
+    ) {
+      if (
+        url.pathname === "/admin" ||
+        url.pathname === "/admin/" ||
+        url.pathname === "/mundus/admin"
+      ) {
+        return Response.redirect(`${url.origin}/mundus/admin/`, 302);
+      }
+
+      let targetPath = url.pathname;
+      if (targetPath.startsWith("/admin/")) {
+        targetPath = "/mundus" + targetPath;
+      }
+
+      const upstreamUrl = new URL(
+        targetPath + url.search,
+        "https://mundus-1ah.pages.dev",
+      );
+
+      const upstreamRes = await fetch(upstreamUrl.toString(), {
+        method: request.method,
+        headers: request.headers,
+        body:
+          request.method !== "GET" && request.method !== "HEAD"
+            ? request.body
+            : undefined,
+        redirect: "follow",
+      });
+
+      if (upstreamRes.status === 404 && !targetPath.includes(".")) {
+        const fallbackRes = await fetch(
+          "https://mundus-1ah.pages.dev/mundus/admin/index.html",
+        );
+        return new Response(fallbackRes.body, {
+          status: 200,
+          headers: fallbackRes.headers,
+        });
+      }
+
+      return upstreamRes;
+    }
+
     const path = normalizePath(url.pathname);
     const clientIP = request.headers.get("cf-connecting-ip") || "unknown";
 
