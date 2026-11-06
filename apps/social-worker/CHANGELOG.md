@@ -1,5 +1,11 @@
 # social-worker
 
+## 0.45.1
+
+### Patch Changes
+
+- 0b72887: Fix social push notifications, friend request delivery, and real-time inbox state across worker, desktop backend, and frontend.
+
 ## 0.45.0
 
 ## 0.44.1
