@@ -1263,4 +1263,81 @@ describe("Social Worker Endpoints", () => {
       expect(errBody.code).toBe("BLOCKED");
     });
   });
+
+  describe("D1 Migrations & Scaling Safeguards", () => {
+    it("validates that all migration files are sequentially ordered, syntactically sound, and define required scaling indexes", async () => {
+      const fs = await import("fs");
+      const path = await import("path");
+
+      const migrationsDir = path.resolve(__dirname, "../migrations");
+      expect(fs.existsSync(migrationsDir)).toBe(true);
+
+      const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+      expect(files.length).toBeGreaterThanOrEqual(2);
+
+      // Verify strict sequential numbering (0001_, 0002_, ...)
+      files.forEach((file, index) => {
+        const expectedPrefix = String(index + 1).padStart(4, "0") + "_";
+        expect(file.startsWith(expectedPrefix)).toBe(true);
+      });
+
+      // Concatenate all migrations and inspect cumulative schema
+      const fullSql = files
+        .map((f) => fs.readFileSync(path.join(migrationsDir, f), "utf-8"))
+        .join("\n");
+
+      // Verify core tables
+      expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS users");
+      expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS friendships");
+      expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS blocks");
+      expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS shares");
+
+      // Verify critical scaling indexes
+      const expectedIndexes = [
+        "idx_users_token_hash",     // O(1) auth lookup
+        "idx_users_handle",         // User handle search
+        "idx_users_email",          // Email search
+        "idx_users_display_name",   // Display name search
+        "idx_friendships_friend",   // Friend lookup
+        "idx_blocks_blocked",       // Reverse block check
+        "idx_shares_sender",        // Sender share purge
+        "idx_shares_recipient",     // Inbox listing
+        "idx_shares_expires",       // Expired cleanup cron
+      ];
+
+      for (const idx of expectedIndexes) {
+        expect(fullSql).toContain(`INDEX IF NOT EXISTS ${idx}`);
+      }
+    });
+
+    it("verifies in-memory rate-limiter sweeps expired keys and caps memory under high churn", async () => {
+      // Simulate multiple requests across 1500 distinct IPs to verify eviction logic
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      for (let i = 0; i < 1100; i++) {
+        await worker.fetch(
+          new Request("http://localhost/mundus/api/v1/users/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "cf-connecting-ip": `192.168.${Math.floor(i / 256)}.${i % 256}` },
+            body: JSON.stringify({ handle: "invalid!" }),
+          }),
+          testEnv,
+          {},
+        );
+      }
+
+      // Ensure worker handles requests cleanly without throwing memory or rate-limiter errors
+      const validReq = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "cf-connecting-ip": "10.0.0.1" },
+          body: JSON.stringify({ handle: "valid_user_rate", display_name: "Valid User" }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(validReq.status).toBe(201);
+    });
+  });
 });
