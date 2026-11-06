@@ -2,7 +2,7 @@ echo "Running pre-push checks..."
 
 # Check if a changeset is present
 echo "Checking for changesets..."
-env -u GIT_DIR NODE_OPTIONS="--experimental-require-module" pnpm exec changeset status --since=origin/main || {
+(unset GIT_DIR; NODE_OPTIONS="--experimental-require-module" pnpm exec changeset status --since=origin/main) || {
   echo "Error: Missing changeset! Please run 'pnpm changeset' to document your changes."
   exit 1
 }

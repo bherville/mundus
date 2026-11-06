@@ -321,6 +321,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
 
   openAuthorModal: (name: string, provider: string) => {
     set({
+      activeAddonDetails: null,
       authorModal: {
         isOpen: true,
         name,
