@@ -10,7 +10,7 @@ import (
 func TestClient_RegisterAndSearch(t *testing.T) {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/api/users/register", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/users/register", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
@@ -33,7 +33,7 @@ func TestClient_RegisterAndSearch(t *testing.T) {
 		})
 	})
 
-	mux.HandleFunc("/api/users/search", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/users/search", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query().Get("q")
 		if q == "" {
 			http.Error(w, "missing query", http.StatusBadRequest)
@@ -53,7 +53,7 @@ func TestClient_RegisterAndSearch(t *testing.T) {
 		})
 	})
 
-	mux.HandleFunc("/api/social/share", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/social/share", func(w http.ResponseWriter, r *http.Request) {
 		var req ShareRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -112,5 +112,23 @@ func TestClient_RegisterAndSearch(t *testing.T) {
 	}
 	if notif.ID != "notif-1" || notif.AddonID != "12345" {
 		t.Errorf("Unexpected notification: %+v", notif)
+	}
+
+	// 4. Unauthorized callback handling
+	var unauthorizedTriggered bool
+	client.SetOnUnauthorized(func() {
+		unauthorizedTriggered = true
+	})
+
+	mux.HandleFunc("/api/v1/users/me", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, `{"error":"Unauthorized: Invalid token"}`, http.StatusUnauthorized)
+	})
+
+	_, err = client.GetMyProfile()
+	if err == nil || err != ErrUnauthorized {
+		t.Fatalf("Expected ErrUnauthorized, got %v", err)
+	}
+	if !unauthorizedTriggered {
+		t.Errorf("Expected onUnauthorized callback to be called")
 	}
 }

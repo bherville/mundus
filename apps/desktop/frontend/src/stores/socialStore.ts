@@ -100,11 +100,32 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     get().fetchNotifications();
     get().fetchFriends();
 
+    // Background safety fallback polling (120s) in case socket reconnects during network sleep
+    const intervalId = setInterval(() => {
+      get().fetchNotifications();
+      get().fetchFriends();
+    }, 120000);
+
+    const seenEventIds = new Set<string>();
+
     const handleSocialEvent = (event: any) => {
+      if (event.id && seenEventIds.has(event.id)) {
+        return;
+      }
+      if (event.id) {
+        seenEventIds.add(event.id);
+      }
+
       if (event.type === "share:received" && event.notification) {
-        set((state) => ({
-          notifications: [event.notification, ...state.notifications],
-        }));
+        set((state) => {
+          const exists = state.notifications.some(
+            (n) => n.id === event.notification.id,
+          );
+          if (exists) return state;
+          return {
+            notifications: [event.notification, ...state.notifications],
+          };
+        });
         const countText =
           event.notification.kind === "list" && event.notification.addon_ids
             ? `${event.notification.addon_ids.length} addons`
@@ -116,16 +137,44 @@ export const useSocialStore = create<SocialState>((set, get) => ({
             duration: 5000,
           },
         );
-      } else if (
-        event.type === "friend:request" ||
-        event.type === "friend:accepted"
-      ) {
+      } else if (event.type === "friend:request") {
         get().fetchFriends();
+        const senderText = event.sender?.handle
+          ? `@${event.sender.handle}`
+          : "Someone";
+        toast(`${senderText} sent you a friend request!`, {
+          icon: "👋",
+          duration: 5000,
+        });
+      } else if (event.type === "friend:accepted") {
+        get().fetchFriends();
+        const senderText = event.sender?.handle
+          ? `@${event.sender.handle}`
+          : "Someone";
+        toast(`${senderText} accepted your friend request!`, {
+          icon: "🎉",
+          duration: 5000,
+        });
+      } else if (event.type === "account:deleted") {
+        seenEventIds.clear();
+        set({
+          notifications: [],
+          friends: [],
+          incomingRequests: [],
+          outgoingRequests: [],
+          blockedUsers: [],
+        });
+        useSettingsStore.getState().fetchConfig();
+        toast("Your social profile was reset or removed. Please claim a new @handle.", {
+          icon: "ℹ️",
+          duration: 6000,
+        });
       }
     };
 
     EventsOn("social-event", handleSocialEvent);
     return () => {
+      clearInterval(intervalId);
       EventsOff("social-event");
     };
   },
@@ -140,8 +189,25 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       return;
     }
     try {
+      const prevIds = new Set(get().notifications.map((n) => n.id));
       const notifications = await GetSocialNotifications();
-      set({ notifications: notifications || [] });
+      const list = notifications || [];
+      // If we had existing notifications, notify user of newly arrived unread items
+      if (prevIds.size > 0) {
+        for (const notif of list) {
+          if (!prevIds.has(notif.id) && notif.status === "unread") {
+            const countText =
+              notif.kind === "list" && notif.addon_ids
+                ? `${notif.addon_ids.length} addons`
+                : "an addon";
+            toast(`@${notif.sender_handle} shared ${countText} with you!`, {
+              icon: "🎁",
+              duration: 5000,
+            });
+          }
+        }
+      }
+      set({ notifications: list });
     } catch (err: any) {
       LogError(`Failed to fetch social notifications: ${err}`);
     }
@@ -162,11 +228,25 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       return;
     }
     try {
+      const prevReqIds = new Set(
+        get().incomingRequests.map((r) => r.user_id),
+      );
       const overview = await GetSocialFriends();
       if (overview) {
+        const incoming = overview.incoming_requests || [];
+        if (prevReqIds.size > 0) {
+          for (const req of incoming) {
+            if (!prevReqIds.has(req.user_id)) {
+              toast(`@${req.handle} sent you a friend request!`, {
+                icon: "👋",
+                duration: 5000,
+              });
+            }
+          }
+        }
         set({
           friends: overview.friends || [],
-          incomingRequests: overview.incoming_requests || [],
+          incomingRequests: incoming,
           outgoingRequests: overview.outgoing_requests || [],
           blockedUsers: overview.blocked_users || [],
         });
@@ -186,6 +266,8 @@ export const useSocialStore = create<SocialState>((set, get) => ({
         privacyMode,
       );
       set({ isLoading: false });
+      get().fetchNotifications();
+      get().fetchFriends();
       return profile;
     } catch (err: any) {
       set({ isLoading: false });

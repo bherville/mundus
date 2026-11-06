@@ -63,6 +63,7 @@ type FriendsOverview struct {
 
 // StreamEvent represents a real-time event pushed over WebSocket or SSE.
 type StreamEvent struct {
+	ID           string              `json:"id,omitempty"`
 	Type         string              `json:"type"` // "share:received", "friend:request", "friend:accepted", "ping"
 	Notification *SocialNotification `json:"notification,omitempty"`
 	Sender       *UserSearchResult   `json:"sender,omitempty"`

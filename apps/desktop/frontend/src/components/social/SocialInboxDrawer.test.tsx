@@ -22,11 +22,17 @@ describe("SocialInboxDrawer", () => {
   const mockSendFriendRequest = vi.fn();
   const mockSearchUsers = vi.fn();
   const mockOpenShareLink = vi.fn();
+  const mockFetchNotifications = vi.fn();
+  const mockFetchFriends = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
     useAddonStore.setState({
       openShareLink: mockOpenShareLink,
+    });
+    useSocialStore.setState({
+      fetchNotifications: mockFetchNotifications,
+      fetchFriends: mockFetchFriends,
     });
   });
 

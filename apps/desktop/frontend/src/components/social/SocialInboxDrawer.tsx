@@ -34,6 +34,8 @@ export function SocialInboxDrawer() {
     unblockUser,
     sendFriendRequest,
     searchUsers,
+    fetchNotifications,
+    fetchFriends,
   } = useSocialStore();
 
   const { openShareLink, setImportWizardAddons } = useAddonStore();
@@ -42,6 +44,13 @@ export function SocialInboxDrawer() {
   const [friendQuery, setFriendQuery] = useState("");
   const [friendSearchResults, setFriendSearchResults] = useState<any[]>([]);
   const [isSearchingFriends, setIsSearchingFriends] = useState(false);
+
+  useEffect(() => {
+    if (isInboxOpen) {
+      fetchNotifications();
+      fetchFriends();
+    }
+  }, [isInboxOpen, fetchNotifications, fetchFriends]);
 
   useEffect(() => {
     const trimmed = friendQuery.trim().replace(/^@/, "");

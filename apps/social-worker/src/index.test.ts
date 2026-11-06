@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import worker from "./index";
+import { UserNotificationHub } from "./hub";
 
 class MockD1PreparedStatement {
   sql: string;
@@ -289,6 +290,37 @@ class MockD1Database {
 
     if (s.startsWith("DELETE FROM users WHERE id = ?")) {
       this.tables.users = this.tables.users.filter((u) => u.id !== params[0]);
+      return { success: true };
+    }
+
+    if (s.startsWith("INSERT OR REPLACE INTO friendships")) {
+      const [user_id, friend_id, status, requester_id, created_at, updated_at] =
+        params;
+      this.tables.friendships = this.tables.friendships.filter(
+        (f) => !(f.user_id === user_id && f.friend_id === friend_id),
+      );
+      this.tables.friendships.push({
+        user_id,
+        friend_id,
+        status,
+        requester_id,
+        created_at,
+        updated_at,
+      });
+      return { success: true };
+    }
+
+    if (s.startsWith("UPDATE friendships SET status = 'accepted'")) {
+      const [updated_at, u1, f1, u2, f2] = params;
+      for (const f of this.tables.friendships) {
+        if (
+          (f.user_id === u1 && f.friend_id === f1) ||
+          (f.user_id === u2 && f.friend_id === f2)
+        ) {
+          f.status = "accepted";
+          f.updated_at = updated_at;
+        }
+      }
       return { success: true };
     }
 
@@ -695,7 +727,7 @@ describe("Social Worker Endpoints", () => {
     });
 
     it("purges all tables when confirmed with PURGE_ALL", async () => {
-      mockDb.tables.users.push({ id: "u1", handle: "purge_me" });
+      mockDb.tables.users.push({ id: "u1", handle: "purge_me", token_hash: "hash1" });
       mockDb.tables.shares.push({ id: "s1" });
 
       // Bad confirm keyword
@@ -770,6 +802,357 @@ describe("Social Worker Endpoints", () => {
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+
+    it("UserNotificationHub streams SSE and broadcasts notifications", async () => {
+      const mockState = {
+        acceptWebSocket: () => {},
+        getWebSockets: () => [],
+      };
+      const hub = new UserNotificationHub(mockState, {});
+
+      // 1. Connect via SSE GET
+      const sseReq = new Request("http://internal/stream", { method: "GET" });
+      const sseRes = await hub.fetch(sseReq);
+      expect(sseRes.status).toBe(200);
+      expect(sseRes.headers.get("Content-Type")).toBe("text/event-stream");
+      expect(sseRes.body).toBeTruthy();
+
+      const reader = sseRes.body!.getReader();
+      const decoder = new TextDecoder();
+
+      // Read initial keepalive ping
+      const initial = await reader.read();
+      expect(decoder.decode(initial.value)).toContain("data: ping\n\n");
+
+      // 2. Broadcast a notification via POST /notify
+      const eventPayload = JSON.stringify({
+        type: "share:received",
+        notification: { id: "notif-123", sender_handle: "alice" },
+      });
+      const notifyReq = new Request("http://internal/notify", {
+        method: "POST",
+        body: eventPayload,
+      });
+      const notifyRes = await hub.fetch(notifyReq);
+      expect(notifyRes.status).toBe(200);
+      const notifyData = await notifyRes.json();
+      expect(notifyData.sent).toBeGreaterThanOrEqual(1);
+
+      // 3. Reader should receive broadcasted event
+      const chunk = await reader.read();
+      const decoded = decoder.decode(chunk.value);
+      expect(decoded).toContain("notif-123");
+      expect(decoded).toContain("share:received");
+    });
+
+    it("persists unacknowledged events in Durable Outbox, replays on connect, and removes on ACK", async () => {
+      const storageMap = new Map<string, any>();
+      const mockStorage = {
+        map: storageMap,
+        alarm: null as number | null,
+        async get(k: string) { return storageMap.get(k); },
+        async put(k: string, v: any) { storageMap.set(k, v); },
+        async delete(k: string) { storageMap.delete(k); },
+        async list(opts?: any) {
+          const res = new Map<string, any>();
+          const prefix = opts?.prefix || "";
+          for (const [k, v] of storageMap.entries()) {
+            if (k.startsWith(prefix)) res.set(k, v);
+          }
+          return res;
+        },
+        async getAlarm() { return this.alarm; },
+        async setAlarm(t: number) { this.alarm = t; },
+      };
+
+      const mockState = {
+        storage: mockStorage,
+        acceptWebSocket: () => {},
+        getWebSockets: () => [],
+      };
+      const hub = new UserNotificationHub(mockState, {});
+
+      // 1. Post notification while user is offline (no WS or SSE connected)
+      const notifyRes = await hub.fetch(
+        new Request("http://internal/notify", {
+          method: "POST",
+          body: JSON.stringify({
+            id: "msg-offline-1",
+            type: "friend:accepted",
+            sender: { handle: "charlie" },
+          }),
+        }),
+      );
+      expect(notifyRes.status).toBe(200);
+      const resJson = await notifyRes.json();
+      expect(resJson.sent).toBe(0);
+      expect(resJson.queued).toBe(true);
+
+      // Verify event was saved into outbox storage and alarm was scheduled
+      expect(storageMap.size).toBe(1);
+      expect(mockStorage.alarm).toBeGreaterThan(Date.now());
+
+      // 2. Client connects via WebSocket -> Hub replays stored event
+      const sentFrames: string[] = [];
+      const mockClientWs = {
+        send: (msg: string) => sentFrames.push(msg),
+      };
+      // Mock acceptWebSocket capturing server socket
+      let serverWs: any = null;
+      mockState.acceptWebSocket = (server: any) => {
+        serverWs = server;
+        serverWs.send = (msg: string) => sentFrames.push(msg);
+      };
+
+      const wsUpgradeReq = new Request("http://internal/stream", {
+        headers: { Upgrade: "websocket" },
+      });
+      const wsUpgradeRes = await hub.fetch(wsUpgradeReq);
+      expect([101, 200]).toContain(wsUpgradeRes.status);
+
+      // Replay should have sent the offline message to the new socket
+      expect(sentFrames.length).toBe(1);
+      const replayed = JSON.parse(sentFrames[0]);
+      expect(replayed.id).toBe("msg-offline-1");
+      expect(replayed.type).toBe("friend:accepted");
+
+      // 3. Client acknowledges receipt of the event
+      await hub.webSocketMessage(serverWs, JSON.stringify({ type: "ack", id: "msg-offline-1" }));
+
+      // Event should now be deleted from outbox storage
+      expect(storageMap.size).toBe(0);
+
+      // 4. Test TTL alarm cleanup for expired events
+      storageMap.set("evt:000000000001000:expired-1", {
+        id: "expired-1",
+        timestamp: Date.now() - 8 * 24 * 60 * 60 * 1000, // 8 days ago
+      });
+      storageMap.set("evt:999999999999000:valid-1", {
+        id: "valid-1",
+        timestamp: Date.now(),
+      });
+      expect(storageMap.size).toBe(2);
+
+      await hub.alarm();
+      expect(storageMap.has("evt:000000000001000:expired-1")).toBe(false);
+      expect(storageMap.size).toBe(1);
+    });
+
+    it("dispatches real-time events for friend requests and friend acceptances", async () => {
+      const pushedEvents: any[] = [];
+      const mockHubInstance = {
+        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+          const method =
+            typeof input === "object" && "method" in input
+              ? input.method
+              : init?.method || "GET";
+          if (method === "POST") {
+            const bodyStr =
+              typeof input === "object" && "text" in input
+                ? await input.text()
+                : (init?.body as string);
+            pushedEvents.push(JSON.parse(bodyStr));
+            return new Response(JSON.stringify({ sent: 1 }), { status: 200 });
+          }
+          return new Response("Not found", { status: 404 });
+        },
+      };
+
+      const mockNotificationHubBinding = {
+        idFromName: (name: string) => name,
+        get: () => mockHubInstance,
+      };
+
+      env.NOTIFICATION_HUB = mockNotificationHubBinding;
+
+      // Register Alice & Bob through register endpoint
+      const regAlice = await worker.fetch(
+        new Request("http://localhost/mundus/api/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "alice",
+            display_name: "Alice",
+            privacy_mode: "public",
+          }),
+        }),
+        env,
+        {},
+      );
+      const { token: tokenAlice, user: userAlice } = await regAlice.json();
+
+      const regBob = await worker.fetch(
+        new Request("http://localhost/mundus/api/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "bob",
+            display_name: "Bob",
+            privacy_mode: "public",
+          }),
+        }),
+        env,
+        {},
+      );
+      const { token: tokenBob, user: userBob } = await regBob.json();
+
+      // Alice sends friend request to Bob
+      const req1 = new Request(
+        "http://localhost/mundus/api/social/friends/request",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenAlice}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ user_id: userBob.id }),
+        },
+      );
+      const res1 = await worker.fetch(req1, env, {});
+      expect(res1.status).toBe(200);
+
+      expect(pushedEvents.length).toBe(1);
+      expect(pushedEvents[0].type).toBe("friend:request");
+      expect(pushedEvents[0].sender.id).toBe(userAlice.id);
+      expect(pushedEvents[0].sender.handle).toBe("alice");
+
+      // Bob accepts Alice's friend request
+      const req2 = new Request(
+        "http://localhost/mundus/api/social/friends/respond",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenBob}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ requester_id: userAlice.id, accept: true }),
+        },
+      );
+      const res2 = await worker.fetch(req2, env, {});
+      expect(res2.status).toBe(200);
+
+      expect(pushedEvents.length).toBe(2);
+      expect(pushedEvents[1].type).toBe("friend:accepted");
+      expect(pushedEvents[1].sender.id).toBe(userBob.id);
+      expect(pushedEvents[1].sender.handle).toBe("bob");
+    });
+
+    it("supports /v1/ URL path versioning, backward compatibility, and rejects unsupported versions", async () => {
+      // 1. Versioned route: POST /mundus/api/v1/users/register
+      const v1Reg = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "v1user",
+            display_name: "V1 User",
+            privacy_mode: "public",
+          }),
+        }),
+        env,
+        {},
+      );
+      expect(v1Reg.status).toBe(201);
+      expect(v1Reg.headers.get("X-Mundus-API-Version")).toBe("1");
+      const { token } = await v1Reg.json();
+
+      // 2. Versioned route: GET /mundus/api/v1/users/me
+      const v1Me = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env,
+        {},
+      );
+      expect(v1Me.status).toBe(200);
+      expect(v1Me.headers.get("X-Mundus-API-Version")).toBe("1");
+
+      // 3. Backward compatible legacy route: GET /mundus/api/users/me
+      const legacyMe = await worker.fetch(
+        new Request("http://localhost/mundus/api/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env,
+        {},
+      );
+      expect(legacyMe.status).toBe(200);
+
+      // 4. Unsupported future version: GET /mundus/api/v99/users/me -> 400
+      const v99Me = await worker.fetch(
+        new Request("http://localhost/mundus/api/v99/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env,
+        {},
+      );
+      expect(v99Me.status).toBe(400);
+      const v99Body = await v99Me.json();
+      expect(v99Body.code).toBe("UNSUPPORTED_API_VERSION");
+    });
+
+    it("triggers hub revocation on DELETE users/me and DELETE admin/users/:id", async () => {
+      let revokedCount = 0;
+      const testDb = new MockD1Database();
+      const testEnv = {
+        ...env,
+        DB: testDb,
+        NOTIFICATION_HUB: {
+          idFromName: (name: string) => name,
+          get: (id: string) => ({
+            fetch: async (reqOrUrl: any, init?: any) => {
+              const url = typeof reqOrUrl === "string" ? reqOrUrl : reqOrUrl.url;
+              if (url.includes("/revoke")) {
+                revokedCount++;
+                return new Response(JSON.stringify({ success: true }), {
+                  headers: { "Content-Type": "application/json" },
+                });
+              }
+              return new Response("ok");
+            },
+          }),
+        },
+      };
+
+      // Register user
+      const reg = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "1.2.3.4",
+          },
+          body: JSON.stringify({
+            handle: "revoketest",
+            display_name: "Revoke Test",
+            privacy_mode: "public",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      const { user, token } = await reg.json();
+      // User deletes own account: DELETE /mundus/api/v1/users/me
+      const delRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(delRes.status).toBe(200);
+      expect(revokedCount).toBe(1);
+
+      // Subsequent call with token should be unauthorized
+      const meRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(meRes.status).toBe(401);
     });
   });
 });

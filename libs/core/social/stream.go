@@ -4,17 +4,23 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"gitlab.com/bherville/mundus/libs/core/buildconfig"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 )
 
-// StreamManager maintains a persistent SSE stream connection to the social notification endpoint.
+// ErrStreamUnauthorized indicates that the social stream returned 401 Unauthorized or closed due to revocation.
+var ErrStreamUnauthorized = errors.New("social stream unauthorized")
+
+// StreamManager maintains a persistent real-time connection (WebSocket with SSE fallback)
+// to the social notification hub.
 type StreamManager struct {
 	token      string
 	baseURL    string
@@ -97,9 +103,36 @@ func (sm *StreamManager) runLoop(ctx context.Context, baseURL, token string, onE
 		default:
 		}
 
-		err := sm.connectAndStream(ctx, baseURL, token, onEvent)
+		connectedAt := time.Now()
+		// Primary transport: WebSocket with automatic client ACK
+		err := sm.connectAndStreamWS(ctx, baseURL, token, onEvent)
+		if errors.Is(err, ErrStreamUnauthorized) {
+			logger.Warnf("Social stream received unauthorized (token revoked or account deleted). Stopping reconnect loop.")
+			if onEvent != nil {
+				onEvent(StreamEvent{Type: "account:deleted"})
+			}
+			sm.Stop()
+			return
+		}
 		if err != nil {
-			logger.Debugf("Social stream disconnected: %v. Reconnecting in %v...", err, backoff)
+			logger.Debugf("Social WebSocket failed (%v), attempting SSE fallback...", err)
+			// Secondary fallback: Server-Sent Events (SSE)
+			err = sm.connectAndStreamSSE(ctx, baseURL, token, onEvent)
+			if errors.Is(err, ErrStreamUnauthorized) {
+				logger.Warnf("Social stream SSE unauthorized. Stopping reconnect loop.")
+				if onEvent != nil {
+					onEvent(StreamEvent{Type: "account:deleted"})
+				}
+				sm.Stop()
+				return
+			}
+			if err != nil {
+				logger.Debugf("Social stream disconnected: %v. Reconnecting in %v...", err, backoff)
+			}
+		}
+
+		if time.Since(connectedAt) > 5*time.Second {
+			backoff = 1 * time.Second
 		}
 
 		select {
@@ -114,14 +147,105 @@ func (sm *StreamManager) runLoop(ctx context.Context, baseURL, token string, onE
 	}
 }
 
-func (sm *StreamManager) connectAndStream(ctx context.Context, baseURL, token string, onEvent func(StreamEvent)) error {
-	var fullURL string
-	rel := "api/social/notifications/stream"
+func (sm *StreamManager) buildStreamURL(baseURL string) string {
+	rel := "api/v1/social/notifications/stream"
 	if strings.HasSuffix(baseURL, "/api") {
-		fullURL = fmt.Sprintf("%s/social/notifications/stream", baseURL)
-	} else {
-		fullURL = fmt.Sprintf("%s/%s", baseURL, rel)
+		return fmt.Sprintf("%s/v1/social/notifications/stream", baseURL)
 	}
+	return fmt.Sprintf("%s/%s", baseURL, rel)
+}
+
+func (sm *StreamManager) toWebSocketURL(httpURL string) string {
+	if strings.HasPrefix(httpURL, "https://") {
+		return "wss://" + strings.TrimPrefix(httpURL, "https://")
+	}
+	if strings.HasPrefix(httpURL, "http://") {
+		return "ws://" + strings.TrimPrefix(httpURL, "http://")
+	}
+	return httpURL
+}
+
+func (sm *StreamManager) connectAndStreamWS(ctx context.Context, baseURL, token string, onEvent func(StreamEvent)) error {
+	fullURL := sm.buildStreamURL(baseURL)
+	wsURL := sm.toWebSocketURL(fullURL)
+
+	headers := http.Header{}
+	headers.Set("Authorization", "Bearer "+token)
+	headers.Set("X-Mundus-Client", "mundus-desktop")
+
+	dialer := websocket.DefaultDialer
+	conn, resp, err := dialer.DialContext(ctx, wsURL, headers)
+	if err != nil {
+		if resp != nil {
+			if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+				return ErrStreamUnauthorized
+			}
+			return fmt.Errorf("websocket dial returned HTTP %d: %w", resp.StatusCode, err)
+		}
+		return err
+	}
+	defer conn.Close()
+
+	// Goroutine to periodically send ping frames to keep connection alive
+	done := make(chan struct{})
+	defer close(done)
+
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-done:
+				return
+			case <-ticker.C:
+				_ = conn.WriteMessage(websocket.TextMessage, []byte("ping"))
+			}
+		}
+	}()
+
+	for {
+		select {
+		case <-ctx.Done():
+			_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
+			return nil
+		default:
+		}
+
+		_, message, readErr := conn.ReadMessage()
+		if readErr != nil {
+			if websocket.IsCloseError(readErr, 4001) {
+				return ErrStreamUnauthorized
+			}
+			return readErr
+		}
+
+		msgStr := strings.TrimSpace(string(message))
+		if msgStr == "pong" || msgStr == "" {
+			continue
+		}
+
+		var ev StreamEvent
+		if parseErr := json.Unmarshal(message, &ev); parseErr == nil {
+			// Acknowledge receipt of event to the server so it's removed from outbox
+			if ev.ID != "" {
+				ackPayload, _ := json.Marshal(map[string]string{
+					"type": "ack",
+					"id":   ev.ID,
+				})
+				_ = conn.WriteMessage(websocket.TextMessage, ackPayload)
+			}
+
+			if onEvent != nil {
+				onEvent(ev)
+			}
+		}
+	}
+}
+
+func (sm *StreamManager) connectAndStreamSSE(ctx context.Context, baseURL, token string, onEvent func(StreamEvent)) error {
+	fullURL := sm.buildStreamURL(baseURL)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
 	if err != nil {
@@ -141,6 +265,9 @@ func (sm *StreamManager) connectAndStream(ctx context.Context, baseURL, token st
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return ErrStreamUnauthorized
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("social stream returned HTTP %d", resp.StatusCode)
 	}

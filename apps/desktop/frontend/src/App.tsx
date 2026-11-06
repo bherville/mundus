@@ -119,7 +119,6 @@ export default function App() {
     initAddonListener();
     initBackupListener();
     initProfileListener();
-    const cleanupSocial = useSocialStore.getState().initSocialListener();
 
     // Check for initial launch URI
     GetInitialURI()
@@ -158,7 +157,6 @@ export default function App() {
     }
 
     return () => {
-      cleanupSocial();
       window.removeEventListener("hashchange", handleHashChange);
       EventsOff("app-update-found");
       EventsOff("app-update-progress");
@@ -190,6 +188,16 @@ export default function App() {
     i18n.changeLanguage(config.locale);
   }, [config?.locale]);
 
+  useEffect(() => {
+    const isSocialEnabled = isPrivacyServiceEnabled(config, "social_sharing");
+    if (!config || !isSocialEnabled || !config.social_token) return;
+
+    const cleanup = useSocialStore.getState().initSocialListener();
+    return () => {
+      cleanup?.();
+    };
+  }, [config?.social_token, config?.social_enabled]);
+
   const runUpdateChecks = useCallback(() => {
     const currentConfig = useSettingsStore.getState().config;
     const shouldCheckAddons = isPrivacyServiceEnabled(
@@ -214,33 +222,32 @@ export default function App() {
     }
   }, [checkUpdates]);
 
-  // Check for newly added privacy services or onboarding prompts once on startup
+  // Check for newly added privacy services or onboarding prompts
   const hasCheckedOnboarding = useRef(false);
   useEffect(() => {
-    if (!config || !config.setup_complete || hasCheckedOnboarding.current) {
+    if (!config || !config.setup_complete) {
       return;
     }
 
     // 1. Check for newly introduced privacy framework services
     const unack = getUnacknowledgedPrivacyServices(config);
-    if (unack.length > 0) {
+    if (unack.length > 0 && !hasCheckedOnboarding.current) {
       hasCheckedOnboarding.current = true;
       setUnackPrivacyServices(unack);
       return;
     }
 
-    // 2. Check for Social onboarding if enabled and user has no @handle
+    // 2. Check for Social onboarding if enabled and user has no @handle (prompted on startup or after revocation)
     const isSocialEnabled = isPrivacyServiceEnabled(config, "social_sharing");
     const hasHandle = Boolean(config.social_handle && config.social_token);
     const isSuppressed = useSettingsStore
       .getState()
       .isPromptSuppressed("social_onboarding");
 
-    if (isSocialEnabled && !hasHandle && !isSuppressed) {
-      hasCheckedOnboarding.current = true;
+    if (isSocialEnabled && !hasHandle && !isSuppressed && !showSocialOnboarding) {
       setShowSocialOnboarding(true);
     }
-  }, [config]);
+  }, [config, showSocialOnboarding]);
 
   // Run update check once on startup if enabled
   useEffect(() => {

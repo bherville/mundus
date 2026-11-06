@@ -51,12 +51,26 @@ function jsonResponse(
       "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers":
         "Content-Type, Authorization, X-Mundus-Client, X-Admin-Token, Cf-Access-Jwt-Assertion",
+      "X-Mundus-API-Version": "1",
       ...headers,
     },
   });
 }
 
-function normalizePath(pathname: string): string {
+function errorResponse(
+  message: string,
+  status = 400,
+  code?: string,
+  headers: Record<string, string> = {},
+) {
+  const body: Record<string, any> = { error: message };
+  if (code) {
+    body.code = code;
+  }
+  return jsonResponse(body, status, headers);
+}
+
+function normalizePath(pathname: string): { path: string; version: number } {
   let path = pathname.replace(/^\/+|\/+$/g, "");
   // Support direct /api/..., path-based /mundus/api/..., and console-nested /mundus/admin/api/...
   if (path.startsWith("mundus/api/")) {
@@ -66,7 +80,16 @@ function normalizePath(pathname: string): string {
   } else if (path.startsWith("api/")) {
     path = path.slice("api/".length);
   }
-  return path;
+
+  // Version prefix handling (e.g. v1/users/me -> path: users/me, version: 1)
+  let version = 1;
+  const versionMatch = path.match(/^v(\d+)\/(.*)$/);
+  if (versionMatch) {
+    version = parseInt(versionMatch[1], 10);
+    path = versionMatch[2];
+  }
+
+  return { path, version };
 }
 
 async function timingSafeEqualStr(a: string, b: string): Promise<boolean> {
@@ -258,7 +281,10 @@ export default {
       return upstreamRes;
     }
 
-    const path = normalizePath(url.pathname);
+    const { path, version } = normalizePath(url.pathname);
+    if (version !== 1) {
+      return errorResponse(`Unsupported API version: v${version}`, 400, "UNSUPPORTED_API_VERSION");
+    }
     const clientIP = request.headers.get("cf-connecting-ip") || "unknown";
 
     // 1. User Registration: POST users/register
@@ -414,9 +440,8 @@ export default {
         path.endsWith("/rotate-token") &&
         request.method === "POST"
       ) {
-        const userId = path.slice(
-          "admin/users/".length,
-          -"/rotate-token".length,
+        const userId = decodeURIComponent(
+          path.slice("admin/users/".length, -"/rotate-token".length),
         );
         const user: any = await env.DB.prepare(
           "SELECT id, handle FROM users WHERE id = ?",
@@ -424,7 +449,7 @@ export default {
           .bind(userId)
           .first();
         if (!user) {
-          return jsonResponse({ error: "User not found" }, 404);
+          return errorResponse("User not found", 404, "USER_NOT_FOUND");
         }
 
         const tokenBytes = new Uint8Array(32);
@@ -440,6 +465,17 @@ export default {
         )
           .bind(newTokenHash, now, userId)
           .run();
+
+        // Revoke active sessions / outbox for this user
+        if (env.NOTIFICATION_HUB) {
+          try {
+            const doId = env.NOTIFICATION_HUB.idFromName(userId);
+            const hub = env.NOTIFICATION_HUB.get(doId);
+            await hub.fetch("http://internal/revoke", { method: "POST" });
+          } catch (e) {
+            console.warn("Failed to notify hub of token rotation", e);
+          }
+        }
 
         return jsonResponse({
           success: true,
@@ -501,14 +537,14 @@ export default {
       }
 
       if (path.startsWith("admin/users/") && request.method === "PATCH") {
-        const userId = path.slice("admin/users/".length);
+        const userId = decodeURIComponent(path.slice("admin/users/".length));
         const user: any = await env.DB.prepare(
           "SELECT * FROM users WHERE id = ?",
         )
           .bind(userId)
           .first();
         if (!user) {
-          return jsonResponse({ error: "User not found" }, 404);
+          return errorResponse("User not found", 404, "USER_NOT_FOUND");
         }
 
         const body: any = await request.json().catch(() => ({}));
@@ -584,14 +620,14 @@ export default {
       }
 
       if (path.startsWith("admin/users/") && request.method === "DELETE") {
-        const userId = path.slice("admin/users/".length);
+        const userId = decodeURIComponent(path.slice("admin/users/".length));
         const user: any = await env.DB.prepare(
           "SELECT id, handle FROM users WHERE id = ?",
         )
           .bind(userId)
           .first();
         if (!user) {
-          return jsonResponse({ error: "User not found" }, 404);
+          return errorResponse("User not found", 404, "USER_NOT_FOUND");
         }
 
         if (typeof env.DB.batch === "function") {
@@ -626,6 +662,17 @@ export default {
           await env.DB.prepare("DELETE FROM users WHERE id = ?")
             .bind(userId)
             .run();
+        }
+
+        // Notify and purge user's NotificationHub Durable Object
+        if (env.NOTIFICATION_HUB) {
+          try {
+            const doId = env.NOTIFICATION_HUB.idFromName(userId);
+            const hub = env.NOTIFICATION_HUB.get(doId);
+            await hub.fetch("http://internal/revoke", { method: "POST" });
+          } catch (e) {
+            console.warn("Failed to notify hub of account deletion", e);
+          }
         }
 
         return jsonResponse({
@@ -886,11 +933,16 @@ export default {
       if (path === "admin/maintenance/purge-all" && request.method === "POST") {
         const body: any = await request.json().catch(() => ({}));
         if (body.confirm !== "PURGE_ALL") {
-          return jsonResponse(
-            { error: "Confirmation keyword PURGE_ALL required in body" },
+          return errorResponse(
+            "Confirmation keyword PURGE_ALL required in body",
             400,
+            "INVALID_CONFIRMATION",
           );
         }
+
+        // Fetch all user IDs to revoke their hubs
+        const allUsers: any = await env.DB.prepare("SELECT id FROM users").all();
+        const userIds: string[] = (allUsers.results || []).map((u: any) => u.id);
 
         if (typeof env.DB.batch === "function") {
           await env.DB.batch([
@@ -904,6 +956,17 @@ export default {
           await env.DB.prepare("DELETE FROM friendships").run();
           await env.DB.prepare("DELETE FROM blocks").run();
           await env.DB.prepare("DELETE FROM users").run();
+        }
+
+        // Revoke all hubs
+        if (env.NOTIFICATION_HUB && userIds.length > 0) {
+          await Promise.allSettled(
+            userIds.map((uid) => {
+              const doId = env.NOTIFICATION_HUB.idFromName(uid);
+              const hub = env.NOTIFICATION_HUB.get(doId);
+              return hub.fetch("http://internal/revoke", { method: "POST" });
+            }),
+          );
         }
 
         return jsonResponse({
@@ -933,23 +996,56 @@ export default {
       return jsonResponse({ error: "Unauthorized: Invalid token" }, 401);
     }
 
-    // 2. Profile: GET users/me, PATCH users/me
+    // 2. Profile: GET users/me, PATCH users/me, DELETE users/me
     if (path === "users/me") {
       if (request.method === "GET") {
         return jsonResponse(currentUser);
       }
       if (request.method === "PATCH") {
         const body: any = await request.json().catch(() => ({}));
+        let newHandle = currentUser.handle;
+        if (typeof body.handle === "string") {
+          const rawHandle = body.handle.trim().replace(/^@/, "");
+          if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(rawHandle)) {
+            return errorResponse(
+              "Handle must be 3-24 characters containing letters, numbers, dots, hyphens, or underscores",
+              400,
+              "INVALID_HANDLE",
+            );
+          }
+          const existing: any = await env.DB.prepare(
+            "SELECT id FROM users WHERE LOWER(handle) = LOWER(?) AND id != ?",
+          )
+            .bind(rawHandle, currentUser.id)
+            .first();
+          if (existing) {
+            return errorResponse("Handle is already taken", 409, "HANDLE_TAKEN");
+          }
+          newHandle = rawHandle;
+        }
+
+        let newEmail = currentUser.email;
+        if (body.email !== undefined) {
+          newEmail =
+            typeof body.email === "string" && body.email.trim()
+              ? body.email.trim().toLowerCase()
+              : null;
+          if (newEmail) {
+            const existingEmail: any = await env.DB.prepare(
+              "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
+            )
+              .bind(newEmail, currentUser.id)
+              .first();
+            if (existingEmail) {
+              return errorResponse("Email is already taken", 409, "EMAIL_TAKEN");
+            }
+          }
+        }
+
         const newDisplayName =
           typeof body.display_name === "string" && body.display_name.trim()
             ? body.display_name.trim()
             : currentUser.display_name;
-        const newEmail =
-          typeof body.email === "string"
-            ? body.email.trim()
-              ? body.email.trim().toLowerCase()
-              : null
-            : currentUser.email;
         const newPrivacy = ["public", "friends_only", "private"].includes(
           body.privacy_mode,
         )
@@ -957,18 +1053,78 @@ export default {
           : currentUser.privacy_mode;
         const now = Date.now();
 
-        await env.DB.prepare(
-          "UPDATE users SET display_name = ?, email = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
-        )
-          .bind(newDisplayName, newEmail, newPrivacy, now, currentUser.id)
-          .run();
+        try {
+          await env.DB.prepare(
+            "UPDATE users SET handle = ?, display_name = ?, email = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
+          )
+            .bind(newHandle, newDisplayName, newEmail, newPrivacy, now, currentUser.id)
+            .run();
+        } catch (err: any) {
+          if (err.message && err.message.includes("UNIQUE")) {
+            return errorResponse("Handle or email is already taken", 409, "CONFLICT");
+          }
+          return errorResponse("Failed to update profile: " + err.message, 500, "INTERNAL_ERROR");
+        }
 
         return jsonResponse({
           ...currentUser,
+          handle: newHandle,
           display_name: newDisplayName,
           email: newEmail,
           privacy_mode: newPrivacy,
           updated_at: now,
+        });
+      }
+      if (request.method === "DELETE") {
+        const userId = currentUser.id;
+        if (typeof env.DB.batch === "function") {
+          await env.DB.batch([
+            env.DB.prepare(
+              "DELETE FROM shares WHERE sender_id = ? OR recipient_id = ?",
+            ).bind(userId, userId),
+            env.DB.prepare(
+              "DELETE FROM friendships WHERE user_id = ? OR friend_id = ?",
+            ).bind(userId, userId),
+            env.DB.prepare(
+              "DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?",
+            ).bind(userId, userId),
+            env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+          ]);
+        } else {
+          await env.DB.prepare(
+            "DELETE FROM shares WHERE sender_id = ? OR recipient_id = ?",
+          )
+            .bind(userId, userId)
+            .run();
+          await env.DB.prepare(
+            "DELETE FROM friendships WHERE user_id = ? OR friend_id = ?",
+          )
+            .bind(userId, userId)
+            .run();
+          await env.DB.prepare(
+            "DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?",
+          )
+            .bind(userId, userId)
+            .run();
+          await env.DB.prepare("DELETE FROM users WHERE id = ?")
+            .bind(userId)
+            .run();
+        }
+
+        if (env.NOTIFICATION_HUB) {
+          try {
+            const doId = env.NOTIFICATION_HUB.idFromName(userId);
+            const hub = env.NOTIFICATION_HUB.get(doId);
+            await hub.fetch("http://internal/revoke", { method: "POST" });
+          } catch (e) {
+            console.warn("Failed to notify hub of account deletion", e);
+          }
+        }
+
+        return jsonResponse({
+          success: true,
+          deleted_user_id: userId,
+          message: "Your social profile and all associated data have been permanently deleted.",
         });
       }
     }
@@ -1135,6 +1291,7 @@ export default {
           await hub.fetch("http://internal/notify", {
             method: "POST",
             body: JSON.stringify({
+              id: crypto.randomUUID(),
               type: "share:received",
               notification,
               timestamp: now,
@@ -1185,7 +1342,7 @@ export default {
     }
 
     if (path.startsWith("social/notifications/")) {
-      const shareId = path.slice("social/notifications/".length);
+      const shareId = decodeURIComponent(path.slice("social/notifications/".length));
       if (request.method === "PATCH") {
         const body: any = await request.json().catch(() => ({}));
         const status = ["read", "installed", "dismissed"].includes(body.status)
@@ -1210,16 +1367,13 @@ export default {
 
     // 6. Real-Time Stream (WebSocket or SSE): GET social/notifications/stream
     if (path === "social/notifications/stream") {
-      if (
-        request.headers.get("Upgrade") === "websocket" &&
-        env.NOTIFICATION_HUB
-      ) {
+      if (env.NOTIFICATION_HUB) {
         const doId = env.NOTIFICATION_HUB.idFromName(currentUser.id);
         const hub = env.NOTIFICATION_HUB.get(doId);
         return hub.fetch(request);
       }
 
-      // Fallback: SSE text/event-stream
+      // Fallback (e.g. unit tests without durable object): SSE text/event-stream
       const { readable, writable } = new TransformStream();
       const writer = writable.getWriter();
       const encoder = new TextEncoder();
@@ -1306,6 +1460,31 @@ export default {
         .bind(targetId, currentUser.id, currentUser.id, now, now)
         .run();
 
+      // Push real-time event to recipient's Durable Object
+      if (env.NOTIFICATION_HUB) {
+        try {
+          const doId = env.NOTIFICATION_HUB.idFromName(targetId);
+          const hub = env.NOTIFICATION_HUB.get(doId);
+          await hub.fetch("http://internal/notify", {
+            method: "POST",
+            body: JSON.stringify({
+              id: crypto.randomUUID(),
+              type: "friend:request",
+              sender: {
+                id: currentUser.id,
+                handle: currentUser.handle,
+                display_name: currentUser.display_name,
+                privacy_mode: currentUser.privacy_mode,
+                is_friend: false,
+              },
+              timestamp: now,
+            }),
+          });
+        } catch (e) {
+          console.warn("Failed to push real-time friend:request event to hub", e);
+        }
+      }
+
       return jsonResponse({ success: true });
     }
 
@@ -1323,6 +1502,31 @@ export default {
         )
           .bind(now, currentUser.id, requesterId, requesterId, currentUser.id)
           .run();
+
+        // Push real-time event to original requester's Durable Object
+        if (env.NOTIFICATION_HUB) {
+          try {
+            const doId = env.NOTIFICATION_HUB.idFromName(requesterId);
+            const hub = env.NOTIFICATION_HUB.get(doId);
+            await hub.fetch("http://internal/notify", {
+              method: "POST",
+              body: JSON.stringify({
+                id: crypto.randomUUID(),
+                type: "friend:accepted",
+                sender: {
+                  id: currentUser.id,
+                  handle: currentUser.handle,
+                  display_name: currentUser.display_name,
+                  privacy_mode: currentUser.privacy_mode,
+                  is_friend: true,
+                },
+                timestamp: now,
+              }),
+            });
+          } catch (e) {
+            console.warn("Failed to push real-time friend:accepted event to hub", e);
+          }
+        }
       } else {
         await env.DB.prepare(
           `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
@@ -1335,7 +1539,7 @@ export default {
     }
 
     if (path.startsWith("social/friends/") && request.method === "DELETE") {
-      const friendId = path.slice("social/friends/".length);
+      const friendId = decodeURIComponent(path.slice("social/friends/".length));
       await env.DB.prepare(
         `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
       )
@@ -1370,7 +1574,7 @@ export default {
     }
 
     if (path.startsWith("social/blocks/") && request.method === "DELETE") {
-      const targetId = path.slice("social/blocks/".length);
+      const targetId = decodeURIComponent(path.slice("social/blocks/".length));
       await env.DB.prepare(
         "DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?",
       )

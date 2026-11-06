@@ -196,13 +196,7 @@ func (a *App) startup(ctx context.Context) {
 			a.socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceSocialSharing))
 		}
 		if privacy.IsEnabled(cfg, privacy.ServiceSocialSharing) && cfg.SocialToken != "" {
-			a.socials = social.NewStreamManager(cfg.SocialToken, func(event social.StreamEvent) {
-				runtime.EventsEmit(ctx, "social-event", event)
-				if cfg.EnableNotifications && event.Type == "share:received" && event.Notification != nil {
-					_ = notify.Send("New Addon Shared!", fmt.Sprintf("@%s shared an addon with you", event.Notification.SenderHandle))
-				}
-			})
-			a.socials.Start()
+			a.startSocialStream(cfg)
 		}
 	}
 	a.queuem.Start(ctx)
@@ -357,18 +351,76 @@ func (a *App) onPrivacyServiceEnabled(id privacy.ServiceID, cfg store.Config) {
 	}
 }
 
+func (a *App) handleSocialStreamEvent(event social.StreamEvent) {
+	if event.Type == "account:deleted" {
+		a.handleSocialAccountRevoked()
+		return
+	}
+
+	runtime.EventsEmit(a.ctx, "social-event", event)
+
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && cfg.EnableNotifications {
+			switch event.Type {
+			case "share:received":
+				if event.Notification != nil {
+					_ = notify.Send("New Addon Shared!", fmt.Sprintf("@%s shared an addon with you", event.Notification.SenderHandle))
+				}
+			case "friend:request":
+				senderHandle := "Someone"
+				if event.Sender != nil && event.Sender.Handle != "" {
+					senderHandle = "@" + event.Sender.Handle
+				}
+				_ = notify.Send("New Friend Request", fmt.Sprintf("%s sent you a friend request", senderHandle))
+			case "friend:accepted":
+				senderHandle := "Someone"
+				if event.Sender != nil && event.Sender.Handle != "" {
+					senderHandle = "@" + event.Sender.Handle
+				}
+				_ = notify.Send("Friend Request Accepted", fmt.Sprintf("%s accepted your friend request", senderHandle))
+			}
+		}
+	}
+}
+
+// handleSocialAccountRevoked handles real-time account deletion or token revocation from the server.
+func (a *App) handleSocialAccountRevoked() {
+	a.mu.Lock()
+	if a.socials != nil {
+		a.socials.Stop()
+		a.socials = nil
+	}
+	if a.socialc != nil {
+		a.socialc.SetToken("")
+	}
+	a.mu.Unlock()
+
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			cfg.SocialUserID = ""
+			cfg.SocialHandle = ""
+			cfg.SocialDisplayName = ""
+			cfg.SocialEmail = ""
+			cfg.SocialToken = ""
+			if cfg.SuppressedPrompts != nil {
+				delete(cfg.SuppressedPrompts, "social_onboarding")
+			}
+			_ = a.storer.SaveConfig(cfg)
+		}
+	}
+
+	runtime.EventsEmit(a.ctx, "social-event", social.StreamEvent{
+		Type: "account:deleted",
+	})
+}
+
 func (a *App) startSocialStream(cfg store.Config) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.socials != nil {
 		a.socials.Stop()
 	}
-	a.socials = social.NewStreamManager(cfg.SocialToken, func(event social.StreamEvent) {
-		runtime.EventsEmit(a.ctx, "social-event", event)
-		if cfg.EnableNotifications && event.Type == "share:received" && event.Notification != nil {
-			_ = notify.Send("New Addon Shared!", fmt.Sprintf("@%s shared an addon with you", event.Notification.SenderHandle))
-		}
-	})
+	a.socials = social.NewStreamManager(cfg.SocialToken, a.handleSocialStreamEvent)
 	a.socials.Start()
 }
 
@@ -1802,6 +1854,7 @@ func (a *App) getSocialClient() *social.Client {
 			}
 		}
 		a.socialc = social.NewClient(token)
+		a.socialc.SetOnUnauthorized(a.handleSocialAccountRevoked)
 		if a.storer != nil {
 			a.socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceSocialSharing))
 		}
@@ -1848,15 +1901,7 @@ func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode stri
 	}
 
 	// Start stream manager
-	a.mu.Lock()
-	if a.socials != nil {
-		a.socials.Stop()
-	}
-	a.socials = social.NewStreamManager(res.Token, func(event social.StreamEvent) {
-		runtime.EventsEmit(a.ctx, "social-event", event)
-	})
-	a.socials.Start()
-	a.mu.Unlock()
+	a.startSocialStream(cfg)
 
 	return &res.User, nil
 }
