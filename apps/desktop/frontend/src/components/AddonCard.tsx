@@ -228,7 +228,7 @@ export function AddonCard({
 
   let cardStyle =
     displayStatus === "upgrading"
-      ? "bg-eso-navy/50 border border-purple-500/50 rounded-xl p-5 transition-all duration-300 group shadow-[0_0_15px_rgba(168,85,247,0.15)] animate-pulse min-w-0 w-full"
+      ? "bg-eso-navy/50 border border-green-500/50 rounded-xl p-5 transition-all duration-300 group shadow-[0_0_15px_rgba(34,197,94,0.15)] animate-pulse min-w-0 w-full"
       : status === "Conflict"
         ? "bg-eso-navy/50 border border-yellow-500/50 rounded-xl p-5 hover:border-yellow-500 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full"
         : "bg-eso-navy/50 border border-eso-charcoal rounded-xl p-5 hover:border-eso-gold/30 transition-all duration-300 group shadow-sm hover:shadow-md min-w-0 w-full";
@@ -516,7 +516,7 @@ export function AddonCard({
           {displayStatus === "upgrading" && (
             <button
               disabled
-              className="flex items-center justify-center gap-2 px-4 py-2 bg-purple-500/20 text-purple-300 font-semibold rounded-lg border border-purple-500/30 cursor-not-allowed w-full"
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-green-500/20 text-green-300 font-semibold rounded-lg border border-green-500/30 cursor-not-allowed w-full"
             >
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Upgrading...</span>
