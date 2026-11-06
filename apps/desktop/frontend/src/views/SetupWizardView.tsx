@@ -92,7 +92,7 @@ export function SetupWizardView() {
       setup_complete: true,
       last_seen_app_version: currentVersion,
       update_check_prompted: true,
-      ...buildPrivacyConfigPatch(privacyValues),
+      ...buildPrivacyConfigPatch(privacyValues, config || { setup_complete: true }),
     });
   };
 

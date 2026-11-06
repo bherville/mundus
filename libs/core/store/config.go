@@ -64,9 +64,10 @@ type Config struct {
 	EnableNotifications        bool                    `json:"enable_notifications" mapstructure:"enable_notifications"`
 	FollowedAuthors            []domain.FollowedAuthor `json:"followed_authors" mapstructure:"followed_authors"`
 	AuthorLinks                []domain.AuthorLink     `json:"author_links" mapstructure:"author_links"`
-	LastSeenAppVersion         string                  `json:"last_seen_app_version" mapstructure:"last_seen_app_version"`
-	SuppressedPrompts          map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
-	SocialEnabled              bool                    `json:"social_enabled" mapstructure:"social_enabled"`
+	LastSeenAppVersion          string                  `json:"last_seen_app_version" mapstructure:"last_seen_app_version"`
+	SuppressedPrompts           map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
+	AcknowledgedPrivacyServices map[string]bool         `json:"acknowledged_privacy_services" mapstructure:"acknowledged_privacy_services"`
+	SocialEnabled               bool                    `json:"social_enabled" mapstructure:"social_enabled"`
 	SocialUserID               string                  `json:"social_user_id,omitempty" mapstructure:"social_user_id"`
 	SocialHandle               string                  `json:"social_handle,omitempty" mapstructure:"social_handle"`
 	SocialDisplayName          string                  `json:"social_display_name,omitempty" mapstructure:"social_display_name"`
@@ -113,10 +114,11 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				APIKeys:           make(map[string]string),
 				Contexts:          make(map[string]Context),
 				Version:           "1.0",
-				Theme:             "system",
-				Locale:            "en",
-				SocialPrivacyMode: privacy.DefaultSocialPrivacyMode,
-				SuppressedPrompts: make(map[string]bool),
+				Theme:                       "system",
+				Locale:                      "en",
+				SocialPrivacyMode:           privacy.DefaultSocialPrivacyMode,
+				SuppressedPrompts:           make(map[string]bool),
+				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
 			}
 			for _, svc := range privacy.AllServices() {
 				switch svc.ID {
@@ -154,6 +156,12 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	}
 	if config.SuppressedPrompts == nil {
 		config.SuppressedPrompts = make(map[string]bool)
+	}
+	if config.AcknowledgedPrivacyServices == nil {
+		config.AcknowledgedPrivacyServices = make(map[string]bool)
+	}
+	if config.SetupComplete && len(config.AcknowledgedPrivacyServices) == 0 {
+		config.AcknowledgedPrivacyServices = privacy.LegacyBaselineMap()
 	}
 	if config.Contexts == nil {
 		config.Contexts = make(map[string]Context)

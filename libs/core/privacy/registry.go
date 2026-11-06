@@ -25,13 +25,14 @@ const (
 
 // ServiceDefinition provides declarative metadata for a privacy-controlled service.
 type ServiceDefinition struct {
-	ID          ServiceID       `json:"id"`
-	ConfigKey   string          `json:"config_key"`
-	Category    ServiceCategory `json:"category"`
-	DefaultBool bool            `json:"default_bool"`
-	Endpoints   []string        `json:"endpoints"`
-	TitleKey    string          `json:"title_key"`
-	DescKey     string          `json:"desc_key"`
+	ID             ServiceID       `json:"id"`
+	ConfigKey      string          `json:"config_key"`
+	Category       ServiceCategory `json:"category"`
+	DefaultBool    bool            `json:"default_bool"`
+	Endpoints      []string        `json:"endpoints"`
+	TitleKey       string          `json:"title_key"`
+	DescKey        string          `json:"desc_key"`
+	LegacyBaseline bool            `json:"legacy_baseline"`
 }
 
 const (
@@ -42,58 +43,63 @@ const (
 // allRegisteredServices defines the canonical list of privacy-governed services.
 var allRegisteredServices = []ServiceDefinition{
 	{
-		ID:          ServiceShareShortener,
-		ConfigKey:   "share_shortener_enabled",
-		Category:    CategorySharing,
-		DefaultBool: true,
-		Endpoints:   []string{"https://apps.bherville.com/mundus/s/*"},
-		TitleKey:    "settings.privacy.shortenerTitle",
-		DescKey:     "settings.privacy.shortenerDesc",
+		ID:             ServiceShareShortener,
+		ConfigKey:      "share_shortener_enabled",
+		Category:       CategorySharing,
+		DefaultBool:    true,
+		Endpoints:      []string{"https://apps.bherville.com/mundus/s/*"},
+		TitleKey:       "settings.privacy.shortenerTitle",
+		DescKey:        "settings.privacy.shortenerDesc",
+		LegacyBaseline: true,
 	},
 	{
-		ID:          ServiceAppUpdates,
-		ConfigKey:   "auto_check_updates",
-		Category:    CategoryNetwork,
-		DefaultBool: true,
+		ID:             ServiceAppUpdates,
+		ConfigKey:      "auto_check_updates",
+		Category:       CategoryNetwork,
+		DefaultBool:    true,
 		Endpoints: []string{
 			"https://gitlab.com/api/v4/projects/83372077/releases",
 			"https://*.backblazeb2.com/*",
 		},
-		TitleKey: "settings.privacy.appUpdatesTitle",
-		DescKey:  "settings.privacy.appUpdatesDesc",
+		TitleKey:       "settings.privacy.appUpdatesTitle",
+		DescKey:        "settings.privacy.appUpdatesDesc",
+		LegacyBaseline: true,
 	},
 	{
-		ID:          ServiceAddonUpdates,
-		ConfigKey:   "auto_check_addon_updates",
-		Category:    CategoryNetwork,
-		DefaultBool: true,
+		ID:             ServiceAddonUpdates,
+		ConfigKey:      "auto_check_addon_updates",
+		Category:       CategoryNetwork,
+		DefaultBool:    true,
 		Endpoints: []string{
 			"https://api.esoui.com/*",
 			"https://apps.bherville.com/mundus/catalog/*",
 		},
-		TitleKey: "settings.privacy.addonUpdatesTitle",
-		DescKey:  "settings.privacy.addonUpdatesDesc",
+		TitleKey:       "settings.privacy.addonUpdatesTitle",
+		DescKey:        "settings.privacy.addonUpdatesDesc",
+		LegacyBaseline: true,
 	},
 	{
-		ID:          ServiceRemoteMedia,
-		ConfigKey:   "load_remote_media",
-		Category:    CategoryMedia,
-		DefaultBool: true,
+		ID:             ServiceRemoteMedia,
+		ConfigKey:      "load_remote_media",
+		Category:       CategoryMedia,
+		DefaultBool:    true,
 		Endpoints: []string{
 			"https://cdn.esoui.com/*",
 			"https://*.mmoui.com/*",
 		},
-		TitleKey: "settings.privacy.remoteMediaTitle",
-		DescKey:  "settings.privacy.remoteMediaDesc",
+		TitleKey:       "settings.privacy.remoteMediaTitle",
+		DescKey:        "settings.privacy.remoteMediaDesc",
+		LegacyBaseline: true,
 	},
 	{
-		ID:          ServiceSocialSharing,
-		ConfigKey:   "social_enabled",
-		Category:    CategorySocial,
-		DefaultBool: true,
-		Endpoints:   []string{"https://apps.bherville.com/mundus/api/*"},
-		TitleKey:    "settings.privacy.socialTitle",
-		DescKey:     "settings.privacy.socialDesc",
+		ID:             ServiceSocialSharing,
+		ConfigKey:      "social_enabled",
+		Category:       CategorySocial,
+		DefaultBool:    true,
+		Endpoints:      []string{"https://apps.bherville.com/mundus/api/*"},
+		TitleKey:       "settings.privacy.socialSharingTitle",
+		DescKey:        "settings.privacy.socialSharingDesc",
+		LegacyBaseline: false,
 	},
 }
 
@@ -102,6 +108,37 @@ func AllServices() []ServiceDefinition {
 	services := make([]ServiceDefinition, len(allRegisteredServices))
 	copy(services, allRegisteredServices)
 	return services
+}
+
+// LegacyBaselineMap returns a map of service IDs that were part of the initial legacy privacy baseline.
+func LegacyBaselineMap() map[string]bool {
+	m := make(map[string]bool)
+	for _, s := range allRegisteredServices {
+		if s.LegacyBaseline {
+			m[string(s.ID)] = true
+		}
+	}
+	return m
+}
+
+// AllAcknowledgedMap returns a map of all registered service IDs marked as acknowledged.
+func AllAcknowledgedMap() map[string]bool {
+	m := make(map[string]bool)
+	for _, s := range allRegisteredServices {
+		m[string(s.ID)] = true
+	}
+	return m
+}
+
+// UnacknowledgedServices returns all registered services that have not been acknowledged.
+func UnacknowledgedServices(acknowledged map[string]bool) []ServiceDefinition {
+	var unack []ServiceDefinition
+	for _, s := range allRegisteredServices {
+		if acknowledged == nil || !acknowledged[string(s.ID)] {
+			unack = append(unack, s)
+		}
+	}
+	return unack
 }
 
 // GetService looks up a service definition by ID.

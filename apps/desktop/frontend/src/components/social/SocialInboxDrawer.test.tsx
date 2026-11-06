@@ -116,4 +116,42 @@ describe("SocialInboxDrawer", () => {
     expect(screen.getByText("Bob Builder")).toBeInTheDocument();
     expect(screen.getByText("@bob")).toBeInTheDocument();
   });
+
+  it("closes when clicking outside the slide-out panel on the backdrop", () => {
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [],
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      blockedUsers: [],
+    });
+
+    render(<SocialInboxDrawer />);
+
+    const backdrop = screen.getByTestId("social-inbox-backdrop");
+    fireEvent.click(backdrop);
+
+    expect(mockSetInboxOpen).toHaveBeenCalledWith(false);
+  });
+
+  it("does not close when clicking inside the slide-out panel", () => {
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [],
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      blockedUsers: [],
+    });
+
+    render(<SocialInboxDrawer />);
+
+    const panelHeader = screen.getByText("Social & Inbox");
+    fireEvent.click(panelHeader);
+
+    expect(mockSetInboxOpen).not.toHaveBeenCalled();
+  });
 });
