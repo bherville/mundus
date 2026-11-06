@@ -1,5 +1,13 @@
 # desktop-backend
 
+## 0.43.0
+
+### Minor Changes
+
+- 6a38867: refactor(privacy): create declarative privacy and external services framework (#73)
+- 4e35191: feat(social): implement in-app addon sharing and social inbox (#70)
+- 8d61fa8: feat(social-admin): add social db admin interface and API, and enforce privacy opt-outs (#72)
+
 ## 0.42.2
 
 ## 0.42.1

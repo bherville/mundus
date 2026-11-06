@@ -1,5 +1,12 @@
 # mundus-core
 
+## 0.43.0
+
+### Minor Changes
+
+- 6a38867: refactor(privacy): create declarative privacy and external services framework (#73)
+- 4e35191: feat(social): implement in-app addon sharing and social inbox (#70)
+
 ## 0.42.2
 
 ## 0.42.1
