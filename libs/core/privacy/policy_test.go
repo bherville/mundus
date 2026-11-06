@@ -2,8 +2,15 @@ package privacy_test
 
 import (
 	"errors"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -159,3 +166,91 @@ func TestPolicy_GuardedTransport(t *testing.T) {
 		t.Fatal("expected server to be reached when service enabled")
 	}
 }
+
+// TestRegistry_FrontendParity enforces that every privacy service registered in the Go backend
+// also has a corresponding entry in the desktop frontend privacy registry (which drives the
+// Settings -> Privacy opt-out toggles, Onboarding Wizard, and PrivacyFeatureModal).
+func TestRegistry_FrontendParity(t *testing.T) {
+	frontendRegistryPath := filepath.Join("..", "..", "..", "apps", "desktop", "frontend", "src", "privacy", "registry.ts")
+	data, err := os.ReadFile(frontendRegistryPath)
+	if err != nil {
+		t.Fatalf("failed to read frontend privacy registry at %s: %v", frontendRegistryPath, err)
+	}
+	content := string(data)
+
+	for _, svc := range privacy.AllServices() {
+		expectedID := fmt.Sprintf(`id: "%s"`, svc.ID)
+		if !strings.Contains(content, expectedID) {
+			t.Errorf("service %q is registered in Go (libs/core/privacy/registry.go) but missing %s in frontend registry (%s); user opt-out toggle will not be rendered!", svc.ID, expectedID, frontendRegistryPath)
+		}
+
+		expectedConfigKey := fmt.Sprintf(`configKey: "%s"`, svc.ConfigKey)
+		if !strings.Contains(content, expectedConfigKey) {
+			t.Errorf("service %q is missing matching %s in frontend registry (%s)", svc.ID, expectedConfigKey, frontendRegistryPath)
+		}
+
+		expectedCategory := fmt.Sprintf(`category: "%s"`, svc.Category)
+		if !strings.Contains(content, expectedCategory) {
+			t.Errorf("service %q is missing matching %s in frontend registry (%s)", svc.ID, expectedCategory, frontendRegistryPath)
+		}
+
+		for _, ep := range svc.Endpoints {
+			if !strings.Contains(content, fmt.Sprintf(`"%s"`, ep)) {
+				t.Errorf("service %q endpoint %q is missing from frontend registry (%s)", svc.ID, ep, frontendRegistryPath)
+			}
+		}
+	}
+}
+
+// TestAST_NoUnguardedHTTPCallsInCore scans all non-test Go files in libs/core to ensure
+// no code calls http.Get, http.Post, http.Head, http.PostForm, or uses http.DefaultClient
+// directly, enforcing that all HTTP clients use configurable/privacy-guarded transports.
+func TestAST_NoUnguardedHTTPCallsInCore(t *testing.T) {
+	coreRoot := filepath.Join("..")
+	forbiddenSelectors := map[string]bool{
+		"Get":           true,
+		"Post":          true,
+		"Head":          true,
+		"PostForm":      true,
+		"DefaultClient": true,
+	}
+
+	err := filepath.Walk(coreRoot, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+
+		fset := token.NewFileSet()
+		node, parseErr := parser.ParseFile(fset, path, nil, 0)
+		if parseErr != nil {
+			t.Fatalf("failed to parse %s: %v", path, parseErr)
+		}
+
+		ast.Inspect(node, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			ident, ok := sel.X.(*ast.Ident)
+			if !ok || ident.Name != "http" {
+				return true
+			}
+			if forbiddenSelectors[sel.Sel.Name] {
+				pos := fset.Position(sel.Pos())
+				t.Errorf("forbidden unguarded http.%s usage at %s:%d — use an *http.Client with privacy.NewGuardedTransport instead",
+					sel.Sel.Name, path, pos.Line)
+			}
+			return true
+		})
+
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed walking libs/core: %v", err)
+	}
+}
+
+

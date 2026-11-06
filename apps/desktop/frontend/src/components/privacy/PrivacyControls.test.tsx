@@ -1,6 +1,7 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { PrivacyControls, PrivacyValues } from "./PrivacyControls";
+import { PRIVACY_SERVICES } from "../../privacy/registry";
 import "../../i18n/config";
 
 describe("PrivacyControls", () => {
@@ -116,5 +117,30 @@ describe("PrivacyControls", () => {
 
     const select = screen.getByRole("combobox");
     expect(select).toBeDisabled();
+  });
+
+  it("automatically renders an opt-out switch and endpoint disclosures for every service in PRIVACY_SERVICES", () => {
+    const handleChange = vi.fn();
+    render(
+      <PrivacyControls
+        variant="settings"
+        values={initialValues}
+        onChange={handleChange}
+      />,
+    );
+
+    const switches = screen.getAllByRole("switch");
+    expect(switches.length).toBe(PRIVACY_SERVICES.length);
+
+    PRIVACY_SERVICES.forEach((service, index) => {
+      // Every governed endpoint must be disclosed in the UI
+      service.endpoints.forEach((ep) => {
+        expect(screen.getByText(ep)).toBeInTheDocument();
+      });
+
+      // Clicking the service's switch must toggle its configKey
+      fireEvent.click(switches[index]);
+      expect(handleChange).toHaveBeenCalledWith(service.configKey, false);
+    });
   });
 });

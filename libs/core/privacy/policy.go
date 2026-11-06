@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
+	"strings"
 )
 
 // ErrServiceOptedOut is returned when a network request or action is blocked
@@ -32,8 +33,23 @@ func IsEnabled(target any, id ServiceID) bool {
 		val = val.Elem()
 	}
 
-	// 2. Inspect struct fields
+	// 2. Inspect struct fields by ConfigKey tag or field name
 	if val.Kind() == reflect.Struct {
+		if svc, found := GetService(id); found && svc.ConfigKey != "" {
+			typ := val.Type()
+			for i := 0; i < val.NumField(); i++ {
+				sf := typ.Field(i)
+				if sf.Type.Kind() != reflect.Bool {
+					continue
+				}
+				jsonTag := strings.Split(sf.Tag.Get("json"), ",")[0]
+				mapTag := strings.Split(sf.Tag.Get("mapstructure"), ",")[0]
+				if jsonTag == svc.ConfigKey || mapTag == svc.ConfigKey {
+					return val.Field(i).Bool()
+				}
+			}
+		}
+
 		var fieldName string
 		switch id {
 		case ServiceShareShortener:
@@ -66,6 +82,37 @@ func IsEnabled(target any, id ServiceID) bool {
 		return svc.DefaultBool
 	}
 	return false
+}
+
+// ApplyStructDefaults populates boolean fields on a configuration struct pointer
+// matching registered privacy service ConfigKeys with their DefaultBool values.
+func ApplyStructDefaults(target any) {
+	val := reflect.ValueOf(target)
+	if val.Kind() != reflect.Pointer || val.IsNil() {
+		return
+	}
+	elem := val.Elem()
+	if elem.Kind() != reflect.Struct {
+		return
+	}
+	typ := elem.Type()
+	for _, svc := range allRegisteredServices {
+		if svc.ConfigKey == "" {
+			continue
+		}
+		for i := 0; i < elem.NumField(); i++ {
+			sf := typ.Field(i)
+			if sf.Type.Kind() != reflect.Bool || !elem.Field(i).CanSet() {
+				continue
+			}
+			jsonTag := strings.Split(sf.Tag.Get("json"), ",")[0]
+			mapTag := strings.Split(sf.Tag.Get("mapstructure"), ",")[0]
+			if jsonTag == svc.ConfigKey || mapTag == svc.ConfigKey {
+				elem.Field(i).SetBool(svc.DefaultBool)
+				break
+			}
+		}
+	}
 }
 
 // RequireEnabled returns ErrServiceOptedOut if the service is not enabled.

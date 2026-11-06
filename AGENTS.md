@@ -1,0 +1,70 @@
+# Mundus Agent & Engineering Steering Guidelines (`AGENTS.md`)
+
+This document defines mandatory architectural and engineering standards for all AI agents and contributors working in the Mundus repository. These rules are automatically loaded into agent context and must be followed whenever planning, implementing, or reviewing changes.
+
+---
+
+## 1. Privacy Framework & Outbound Network Governance
+
+Mundus is built with a strict, defense-in-depth **Privacy Framework**. No feature may perform undocumented or unguarded external network requests.
+
+### Backend Requirements (`libs/core/privacy`, `libs/core/store`, `apps/desktop`)
+1. **Service Registration**:
+   - Every external network capability or third-party integration must be registered with a unique `ServiceID` in [`libs/core/privacy/registry.go`](libs/core/privacy/registry.go) (`allRegisteredServices`), specifying its `ConfigKey`, `Category`, `DefaultBool`, `Endpoints`, and i18n keys.
+2. **Configuration & Policy Wiring**:
+   - Add the corresponding boolean configuration field to `store.Config` in [`libs/core/store/config.go`](libs/core/store/config.go) with `json:"<config_key>"` and `mapstructure:"<config_key>"` tags matching `ServiceDefinition.ConfigKey`.
+   - `privacy.IsEnabled(...)` and `privacy.ApplyStructDefaults(...)` ([`libs/core/privacy/policy.go`](libs/core/privacy/policy.go)) automatically resolve fields by their `ConfigKey` struct tags.
+3. **Transport-Level Enforcement**:
+   - Never use an unguarded `http.DefaultClient`, `http.Get`, `http.Post`, or `http.DefaultTransport` for privacy-governed services (enforced by `TestAST_NoUnguardedHTTPCallsInCore` in [`libs/core/privacy/policy_test.go`](libs/core/privacy/policy_test.go)).
+   - Always wrap the service's HTTP transport with `privacy.NewGuardedTransport(baseTransport, storer, serviceID)` so that if a user opts out, any outbound HTTP request is deterministically blocked at the transport layer (`privacy.ErrServiceOptedOut`).
+4. **Application & RPC Guards**:
+   - In [`apps/desktop/app.go`](apps/desktop/app.go), check `privacy.RequireEnabled(cfg, serviceID)` before executing service operations or starting background streams/pollers.
+   - When a user disables a privacy service in Settings, immediately stop any active background connections (e.g., WebSockets/SSE streams or update pollers).
+
+### Frontend Requirements (`apps/desktop/frontend/src/privacy`)
+1. **Frontend Registry Parity**:
+   - Keep [`apps/desktop/frontend/src/privacy/registry.ts`](apps/desktop/frontend/src/privacy/registry.ts) (`PRIVACY_SERVICES` and `PRIVACY_CATEGORIES`) in sync with the Go backend registry, including endpoint patterns and `subControl` definitions (enforced by `TestRegistry_FrontendParity` in [`libs/core/privacy/policy_test.go`](libs/core/privacy/policy_test.go) and `TestConfig_PrivacyServicesReflectionParity` in [`libs/core/store/store_test.go`](libs/core/store/store_test.go)).
+2. **UI Gating**:
+   - Wrap feature entry points with `<PrivacyGate serviceId="...">` ([`PrivacyGate.tsx`](apps/desktop/frontend/src/privacy/PrivacyGate.tsx)) or check `usePrivacyService(serviceId)` / `isPrivacyServiceEnabled(config, serviceId)` so disabled features gracefully hide or display an opt-in prompt.
+
+---
+
+## 2. User-Facing Privacy Controls for New Features
+
+Whenever a new feature is introduced that involves external communication, user discovery, sharing, or third-party content, you **must** evaluate and implement user-facing privacy controls:
+
+1. **Settings & Onboarding Visibility**:
+   - Expose clear toggle controls and endpoint disclosures in [`PrivacyControls.tsx`](apps/desktop/frontend/src/components/privacy/PrivacyControls.tsx) (used in both the first-run Onboarding Wizard and `Settings -> Privacy`).
+2. **Upgrade Consent for New Services (`LegacyBaseline: false`)**:
+   - Any new privacy-governed service added after the initial baseline must set `LegacyBaseline: false` in `registry.go` and `registry.ts`.
+   - This ensures existing users upgrading Mundus are presented with the [`PrivacyFeatureModal`](apps/desktop/frontend/src/components/privacy/PrivacyFeatureModal.tsx) (`UnacknowledgedServices`) to review and opt in or out of the new capability.
+3. **Granular Safety & Interpersonal Controls**:
+   - If a feature involves user-to-user interaction or discoverability (such as Social Sharing), always provide granular user controls:
+     - **Visibility Modes**: Allow users to control their discoverability (e.g., `public`, `friends_only`, `private`).
+     - **Abuse Mitigation**: Expose block/unblock capabilities at every interaction point (e.g., incoming requests, shared item notifications, and a dedicated Blocked Users management list in Settings and drawers).
+
+---
+
+## 3. CLI & Desktop Feature Parity (`apps/cli`)
+
+Mundus maintains both a Wails Desktop application (`apps/desktop`) and a command-line interface (`apps/cli` / `mundus-cli`).
+
+1. **Shared Core Architecture**:
+   - All domain models, business logic, storage, privacy guards, and API clients **must** reside in `libs/core/...` rather than inside `apps/desktop`.
+2. **Parity Requirement**:
+   - Whenever a new feature, workflow, or management action is added to the Desktop UI (e.g., addon management, backups, contexts/profiles, URL sharing, social sharing, friend management, or user blocking), implement corresponding CLI commands in [`apps/cli/internal/cli/`](apps/cli/internal/cli/) whenever applicable to a CLI workflow.
+3. **CLI Implementation Conventions**:
+   - Wire shared managers and `privacy.NewGuardedTransport`-wrapped clients in [`apps/cli/internal/cli/context.go`](apps/cli/internal/cli/context.go).
+   - Format command output using `Print(data, headers, rows)` and `PrintError(err)` ([`apps/cli/internal/cli/output.go`](apps/cli/internal/cli/output.go)) to support `--output table|json|yaml|csv` and write to `OutWriter` / `ErrWriter`.
+   - Add unit and integration tests in `apps/cli/internal/cli/*_test.go` verifying both normal operation and privacy opt-out enforcement.
+
+---
+
+## 4. Definition of Done Checklist
+
+Before considering any feature or bugfix complete:
+- [ ] **Privacy Check**: Are all new external endpoints registered in `libs/core/privacy/registry.go` and `apps/desktop/frontend/src/privacy/registry.ts`, and guarded by `privacy.NewGuardedTransport`?
+- [ ] **User Control Check**: Can the user configure, opt out of, or restrict the feature in `Settings -> Privacy` (`PrivacyControls.tsx`)?
+- [ ] **CLI Parity Check**: Does `apps/cli` expose equivalent subcommands/flags for the new capability, backed by `libs/core`?
+- [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/social-worker`)?
+- [ ] **Changeset**: Is a `.changeset/<name>.md` file included for affected packages?
