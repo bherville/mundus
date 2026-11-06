@@ -216,6 +216,22 @@ export function SocialInboxDrawer() {
                     </div>
                     <div className="flex items-center gap-1">
                       <button
+                        onClick={async () => {
+                          if (notif.sender_id) {
+                            try {
+                              await blockUser(notif.sender_id);
+                              toast.success(`Blocked @${notif.sender_handle}`);
+                            } catch (err: any) {
+                              toast.error(err.message || "Failed to block user");
+                            }
+                          }
+                        }}
+                        className="p-1.5 text-eso-stone hover:text-amber-400 rounded transition-colors"
+                        title={`Block @${notif.sender_handle}`}
+                      >
+                        <ShieldAlert className="w-4 h-4" />
+                      </button>
+                      <button
                         onClick={() => deleteNotification(notif.id)}
                         className="p-1.5 text-eso-stone hover:text-red-400 rounded transition-colors"
                         title="Delete notification"
@@ -345,6 +361,19 @@ export function SocialInboxDrawer() {
                           >
                             Decline
                           </button>
+                          <button
+                            onClick={async () => {
+                              try {
+                                await blockUser(req.user_id);
+                                toast.success(`Blocked @${req.handle}`);
+                              } catch (err: any) {
+                                toast.error(err.message || "Failed to block user");
+                              }
+                            }}
+                            className="px-2.5 py-1 bg-eso-charcoal hover:bg-red-950/40 text-red-400 text-xs rounded transition-colors"
+                          >
+                            Block
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -395,6 +424,45 @@ export function SocialInboxDrawer() {
                   </div>
                 )}
               </div>
+
+              {/* Blocked Users Section */}
+              {blockedUsers.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-eso-charcoal">
+                  <h4 className="text-xs font-bold text-eso-stone uppercase tracking-wider flex items-center justify-between">
+                    <span>Blocked Users ({blockedUsers.length})</span>
+                  </h4>
+                  <div className="space-y-2">
+                    {blockedUsers.map((b) => (
+                      <div
+                        key={b.id}
+                        className="p-3 bg-eso-charcoal/20 border border-eso-charcoal rounded-xl flex items-center justify-between"
+                      >
+                        <div>
+                          <div className="text-sm font-semibold text-eso-stone line-through">
+                            {b.display_name}
+                          </div>
+                          <div className="text-xs text-eso-charcoal-light">
+                            @{b.handle}
+                          </div>
+                        </div>
+                        <button
+                          onClick={async () => {
+                            try {
+                              await unblockUser(b.id);
+                              toast.success(`Unblocked @${b.handle}`);
+                            } catch (err: any) {
+                              toast.error(err.message || "Failed to unblock user");
+                            }
+                          }}
+                          className="px-2.5 py-1 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-gold text-xs font-semibold rounded transition-colors"
+                        >
+                          Unblock
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -373,8 +373,14 @@ export const useSocialStore = create<SocialState>((set, get) => ({
 
   blockUser: async (targetUserId: string) => {
     try {
+      // Optimistically remove any inbox notifications from the blocked user
+      set((state) => ({
+        notifications: state.notifications.filter(
+          (n) => n.sender_id !== targetUserId,
+        ),
+      }));
       await BlockSocialUser(targetUserId);
-      await get().fetchFriends();
+      await Promise.all([get().fetchFriends(), get().fetchNotifications()]);
     } catch (err: any) {
       throw err;
     }
