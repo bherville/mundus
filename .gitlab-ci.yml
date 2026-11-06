@@ -599,9 +599,13 @@ release:
         git add .
         if ! git diff --cached --quiet; then
           git commit -m "chore(release): version packages"
-          git tag "v$COMMIT_VERSION"
+          if git rev-parse "v$COMMIT_VERSION" >/dev/null 2>&1; then
+            echo "Tag v$COMMIT_VERSION already exists locally. Skipping local tag creation."
+          else
+            git tag "v$COMMIT_VERSION"
+          fi
           git push -o ci.skip --no-verify origin main
-          git push -o ci.skip --no-verify origin "v$COMMIT_VERSION"
+          git push -o ci.skip --no-verify origin "v$COMMIT_VERSION" 2>/dev/null || true
           echo "Version bumped and pushed to main without triggering a new pipeline."
         else
           echo "No changes were made by changeset version."

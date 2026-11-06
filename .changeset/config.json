@@ -3,7 +3,7 @@
   "changelog": "@changesets/cli/changelog",
   "commit": false,
   "fixed": [
-    ["mundus", "desktop-frontend", "desktop-backend", "cli", "core", "tools"]
+    ["mundus", "desktop-frontend", "desktop-backend", "cli", "core", "tools", "social-worker"]
   ],
   "linked": [],
   "access": "restricted",
