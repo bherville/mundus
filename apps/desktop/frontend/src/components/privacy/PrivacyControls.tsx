@@ -496,11 +496,15 @@ function SocialProfileEditor({ config }: { config: any }) {
           </div>
         </form>
 
-        {blockedUsers.length > 0 && (
-          <div className="pt-3 border-t border-eso-charcoal/80 space-y-2">
-            <h5 className="text-xs font-bold text-eso-stone uppercase tracking-wider">
-              Blocked Users ({blockedUsers.length})
-            </h5>
+        <div className="pt-3 border-t border-eso-charcoal/80 space-y-2">
+          <h5 className="text-xs font-bold text-eso-stone uppercase tracking-wider">
+            Blocked Users ({blockedUsers.length})
+          </h5>
+          {blockedUsers.length === 0 ? (
+            <div className="text-xs text-eso-stone/50 italic py-1">
+              No blocked users.
+            </div>
+          ) : (
             <div className="space-y-2">
               {blockedUsers.map((b) => (
                 <div
@@ -532,8 +536,8 @@ function SocialProfileEditor({ config }: { config: any }) {
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

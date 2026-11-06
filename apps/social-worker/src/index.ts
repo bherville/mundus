@@ -1455,10 +1455,16 @@ export default {
           .all();
 
         return jsonResponse({
-          friends: friends.results || [],
+          friends: (friends.results || []).map((r: any) => ({
+            ...r,
+            is_friend: Boolean(r.is_friend),
+          })),
           incoming_requests: incoming.results || [],
           outgoing_requests: outgoing.results || [],
-          blocked_users: blocked.results || [],
+          blocked_users: (blocked.results || []).map((r: any) => ({
+            ...r,
+            is_friend: Boolean(r.is_friend),
+          })),
         });
       }
     }

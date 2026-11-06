@@ -132,3 +132,73 @@ func TestClient_RegisterAndSearch(t *testing.T) {
 		t.Errorf("Expected onUnauthorized callback to be called")
 	}
 }
+
+func TestClient_GetFriendsOverview_NumberAndBoolUnmarshal(t *testing.T) {
+	mux := http.NewServeMux()
+
+	// Simulate response where SQLite returns 1 and 0 as numbers instead of booleans
+	mux.HandleFunc("/api/v1/social/friends", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{
+			"friends": [
+				{
+					"id": "u-1",
+					"handle": "friend1",
+					"display_name": "Friend One",
+					"privacy_mode": "public",
+					"is_friend": 1
+				},
+				{
+					"id": "u-2",
+					"handle": "friend2",
+					"display_name": "Friend Two",
+					"privacy_mode": "friends_only",
+					"is_friend": true
+				}
+			],
+			"incoming_requests": [],
+			"outgoing_requests": [],
+			"blocked_users": [
+				{
+					"id": "u-3",
+					"handle": "blocked1",
+					"display_name": "Blocked One",
+					"privacy_mode": "private",
+					"is_friend": 0
+				},
+				{
+					"id": "u-4",
+					"handle": "blocked2",
+					"display_name": "Blocked Two",
+					"privacy_mode": "private",
+					"is_friend": false
+				}
+			]
+		}`))
+	})
+
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	client := NewClient("test-token")
+	client.SetBaseURL(server.URL)
+
+	overview, err := client.GetFriendsOverview()
+	if err != nil {
+		t.Fatalf("GetFriendsOverview failed: %v", err)
+	}
+
+	if len(overview.Friends) != 2 {
+		t.Fatalf("Expected 2 friends, got %d", len(overview.Friends))
+	}
+	if !overview.Friends[0].IsFriend || !overview.Friends[1].IsFriend {
+		t.Errorf("Expected both friends to have IsFriend=true, got %v and %v", overview.Friends[0].IsFriend, overview.Friends[1].IsFriend)
+	}
+
+	if len(overview.BlockedUsers) != 2 {
+		t.Fatalf("Expected 2 blocked users, got %d", len(overview.BlockedUsers))
+	}
+	if overview.BlockedUsers[0].IsFriend || overview.BlockedUsers[1].IsFriend {
+		t.Errorf("Expected both blocked users to have IsFriend=false, got %v and %v", overview.BlockedUsers[0].IsFriend, overview.BlockedUsers[1].IsFriend)
+	}
+}
