@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.42.2
+
+### Patch Changes
+
+- aa66e9b: fix(desktop): allow clicking addons in author details modal (#68)
+
 ## 0.42.1
 
 ## 0.42.0
