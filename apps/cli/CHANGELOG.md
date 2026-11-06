@@ -1,5 +1,11 @@
 # mundus-cli
 
+## 0.46.0
+
+### Minor Changes
+
+- 4763b69: Add user blocking controls across desktop/worker and provide full social feature parity in CLI.
+
 ## 0.45.1
 
 ## 0.45.0
