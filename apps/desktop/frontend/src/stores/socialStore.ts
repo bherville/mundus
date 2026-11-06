@@ -17,6 +17,7 @@ import {
 } from "../../wailsjs/go/main/App";
 import { EventsOn, EventsOff, LogError } from "../../wailsjs/runtime/runtime";
 import { toast } from "react-hot-toast";
+import { useSettingsStore } from "./settingsStore";
 
 export interface ShareTarget {
   kind: "addon" | "list";
@@ -87,6 +88,11 @@ export const useSocialStore = create<SocialState>((set, get) => ({
   closeShareModal: () => set({ shareModalTarget: null }),
 
   initSocialListener: () => {
+    const config = useSettingsStore.getState().config;
+    if (config?.social_enabled === false || !config?.social_token) {
+      return () => {};
+    }
+
     get().fetchNotifications();
     get().fetchFriends();
 
@@ -99,11 +105,17 @@ export const useSocialStore = create<SocialState>((set, get) => ({
           event.notification.kind === "list" && event.notification.addon_ids
             ? `${event.notification.addon_ids.length} addons`
             : "an addon";
-        toast(`@${event.notification.sender_handle} shared ${countText} with you!`, {
-          icon: "🎁",
-          duration: 5000,
-        });
-      } else if (event.type === "friend:request" || event.type === "friend:accepted") {
+        toast(
+          `@${event.notification.sender_handle} shared ${countText} with you!`,
+          {
+            icon: "🎁",
+            duration: 5000,
+          },
+        );
+      } else if (
+        event.type === "friend:request" ||
+        event.type === "friend:accepted"
+      ) {
         get().fetchFriends();
       }
     };
@@ -115,6 +127,11 @@ export const useSocialStore = create<SocialState>((set, get) => ({
   },
 
   fetchNotifications: async () => {
+    const config = useSettingsStore.getState().config;
+    if (config?.social_enabled === false || !config?.social_token) {
+      set({ notifications: [] });
+      return;
+    }
     try {
       const notifications = await GetSocialNotifications();
       set({ notifications: notifications || [] });
@@ -124,6 +141,16 @@ export const useSocialStore = create<SocialState>((set, get) => ({
   },
 
   fetchFriends: async () => {
+    const config = useSettingsStore.getState().config;
+    if (config?.social_enabled === false || !config?.social_token) {
+      set({
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+        blockedUsers: [],
+      });
+      return;
+    }
     try {
       const overview = await GetSocialFriends();
       if (overview) {

@@ -43,59 +43,328 @@ class MockD1Database {
     return new MockD1PreparedStatement(this, sql);
   }
 
+  async batch(statements: MockD1PreparedStatement[]) {
+    const results = [];
+    for (const stmt of statements) {
+      results.push(await stmt.run());
+    }
+    return results;
+  }
+
   async execute(sql: string, params: any[]) {
     const s = sql.trim();
-    if (s.startsWith("INSERT INTO users")) {
-      const [id, handle, display_name, email, token_hash, privacy_mode, created_at, updated_at] = params;
-      if (this.tables.users.some((u) => u.handle.toLowerCase() === handle.toLowerCase())) {
-        throw new Error("UNIQUE constraint failed: users.handle");
-      }
-      this.tables.users.push({ id, handle, display_name, email, token_hash, privacy_mode, created_at, updated_at });
+
+    // Batch or table deletions
+    if (s === "DELETE FROM shares") {
+      this.tables.shares = [];
       return { success: true };
     }
+    if (s === "DELETE FROM friendships") {
+      this.tables.friendships = [];
+      return { success: true };
+    }
+    if (s === "DELETE FROM blocks") {
+      this.tables.blocks = [];
+      return { success: true };
+    }
+    if (s === "DELETE FROM users") {
+      this.tables.users = [];
+      return { success: true };
+    }
+
+    if (s.startsWith("INSERT INTO users")) {
+      const [
+        id,
+        handle,
+        display_name,
+        email,
+        token_hash,
+        privacy_mode,
+        created_at,
+        updated_at,
+      ] = params;
+      if (
+        this.tables.users.some(
+          (u) => u.handle.toLowerCase() === handle.toLowerCase(),
+        )
+      ) {
+        throw new Error("UNIQUE constraint failed: users.handle");
+      }
+      this.tables.users.push({
+        id,
+        handle,
+        display_name,
+        email,
+        token_hash,
+        privacy_mode,
+        created_at,
+        updated_at,
+      });
+      return { success: true };
+    }
+
     if (s.includes("FROM users WHERE token_hash = ?")) {
       const user = this.tables.users.find((u) => u.token_hash === params[0]);
       return { results: user ? [user] : [] };
     }
-    if (s.includes("FROM users u") && s.includes("ORDER BY")) {
-      const q = params[2];
-      const found = this.tables.users.filter(
-        (u) =>
-          u.id !== params[0] &&
-          u.privacy_mode !== "private" &&
-          (u.handle.toLowerCase().includes(q.toLowerCase()) ||
-            u.display_name.toLowerCase().includes(q.toLowerCase()) ||
-            u.email === q ||
-            u.id === q),
-      );
-      return { results: found };
+
+    if (
+      s.includes("SELECT COUNT(*) as count FROM users") ||
+      s.includes("SELECT COUNT(*) as total FROM users")
+    ) {
+      let filtered = this.tables.users;
+      if (params.length >= 4) {
+        const q = String(params[0]).toLowerCase();
+        filtered = filtered.filter(
+          (u) =>
+            u.handle.toLowerCase().includes(q) ||
+            u.display_name.toLowerCase().includes(q) ||
+            (u.email && u.email.toLowerCase().includes(q)) ||
+            u.id === params[3],
+        );
+      }
+      return { results: [{ count: filtered.length, total: filtered.length }] };
     }
-    if (s.startsWith("INSERT INTO shares")) {
-      const [id, sender_id, recipient_id, kind, addon_id, addon_ids_json, message, now, expires_at] = params;
-      this.tables.shares.push({ id, sender_id, recipient_id, kind, addon_id, addon_ids_json, message, status: "unread", created_at: now, expires_at });
-      return { success: true };
+
+    if (
+      s.includes("SELECT COUNT(*) as count FROM shares") ||
+      s.includes("SELECT COUNT(*) as total FROM shares")
+    ) {
+      let count = this.tables.shares.length;
+      if (s.includes("WHERE status = 'unread'")) {
+        count = this.tables.shares.filter(
+          (sh) => sh.status === "unread",
+        ).length;
+      } else if (s.includes("WHERE expires_at < ?")) {
+        count = this.tables.shares.filter(
+          (sh) => sh.expires_at < params[0],
+        ).length;
+      }
+      return { results: [{ count, total: count }] };
     }
-    if (s.includes("FROM users WHERE id = ?")) {
-      const user = this.tables.users.find((u) => u.id === params[6] || u.id === params[0]);
+
+    if (
+      s.includes("SELECT COUNT(*) as count FROM friendships") ||
+      s.includes("SELECT COUNT(*) as total FROM friendships")
+    ) {
+      let count = this.tables.friendships.length;
+      if (s.includes("WHERE status = 'pending'")) {
+        count = this.tables.friendships.filter(
+          (f) => f.status === "pending",
+        ).length;
+      }
+      return { results: [{ count, total: count }] };
+    }
+
+    if (
+      s.includes("SELECT COUNT(*) as count FROM blocks") ||
+      s.includes("SELECT COUNT(*) as total FROM blocks")
+    ) {
+      return {
+        results: [
+          {
+            count: this.tables.blocks.length,
+            total: this.tables.blocks.length,
+          },
+        ],
+      };
+    }
+
+    // Admin users list
+    if (s.includes("FROM users u") && s.includes("sent_shares_count")) {
+      let filtered = [...this.tables.users];
+      if (params.length >= 4) {
+        const q = String(params[0]).toLowerCase();
+        filtered = filtered.filter(
+          (u) =>
+            u.handle.toLowerCase().includes(q) ||
+            u.display_name.toLowerCase().includes(q) ||
+            (u.email && u.email.toLowerCase().includes(q)) ||
+            u.id === params[3],
+        );
+      }
+      const mapped = filtered.map((u) => ({
+        ...u,
+        sent_shares_count: this.tables.shares.filter(
+          (s) => s.sender_id === u.id,
+        ).length,
+        received_shares_count: this.tables.shares.filter(
+          (s) => s.recipient_id === u.id,
+        ).length,
+        friends_count: this.tables.friendships.filter(
+          (f) =>
+            (f.user_id === u.id || f.friend_id === u.id) &&
+            f.status === "accepted",
+        ).length,
+      }));
+      return { results: mapped };
+    }
+
+    // Single user select
+    if (
+      s === "SELECT * FROM users WHERE id = ?" ||
+      s === "SELECT id, handle FROM users WHERE id = ?"
+    ) {
+      const user = this.tables.users.find((u) => u.id === params[0]);
       return { results: user ? [user] : [] };
     }
-    if (s.includes("FROM shares s")) {
-      const found = this.tables.shares.filter((sh) => sh.recipient_id === params[0]);
+
+    if (
+      s.includes(
+        "SELECT id FROM users WHERE LOWER(handle) = LOWER(?) AND id != ?",
+      )
+    ) {
+      const existing = this.tables.users.find(
+        (u) =>
+          u.handle.toLowerCase() === params[0].toLowerCase() &&
+          u.id !== params[1],
+      );
+      return { results: existing ? [existing] : [] };
+    }
+
+    if (
+      s.includes(
+        "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
+      )
+    ) {
+      const existing = this.tables.users.find(
+        (u) =>
+          u.email &&
+          u.email.toLowerCase() === params[0].toLowerCase() &&
+          u.id !== params[1],
+      );
+      return { results: existing ? [existing] : [] };
+    }
+
+    if (s.startsWith("UPDATE users SET handle =")) {
+      const [handle, display_name, email, privacy_mode, updated_at, id] =
+        params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.handle = handle;
+        user.display_name = display_name;
+        user.email = email;
+        user.privacy_mode = privacy_mode;
+        user.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+
+    if (s.startsWith("UPDATE users SET token_hash =")) {
+      const [token_hash, updated_at, id] = params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.token_hash = token_hash;
+        user.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+
+    if (
+      s.startsWith("DELETE FROM shares WHERE sender_id = ? OR recipient_id = ?")
+    ) {
+      this.tables.shares = this.tables.shares.filter(
+        (sh) => sh.sender_id !== params[0] && sh.recipient_id !== params[1],
+      );
+      return { success: true };
+    }
+
+    if (
+      s.startsWith("DELETE FROM friendships WHERE user_id = ? OR friend_id = ?")
+    ) {
+      this.tables.friendships = this.tables.friendships.filter(
+        (f) => f.user_id !== params[0] && f.friend_id !== params[1],
+      );
+      return { success: true };
+    }
+
+    if (
+      s.startsWith("DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?")
+    ) {
+      this.tables.blocks = this.tables.blocks.filter(
+        (b) => b.blocker_id !== params[0] && b.blocked_id !== params[1],
+      );
+      return { success: true };
+    }
+
+    if (s.startsWith("DELETE FROM users WHERE id = ?")) {
+      this.tables.users = this.tables.users.filter((u) => u.id !== params[0]);
+      return { success: true };
+    }
+
+    if (s.startsWith("INSERT INTO shares")) {
+      const [
+        id,
+        sender_id,
+        recipient_id,
+        kind,
+        addon_id,
+        addon_ids_json,
+        message,
+        now,
+        expires_at,
+      ] = params;
+      this.tables.shares.push({
+        id,
+        sender_id,
+        recipient_id,
+        kind,
+        addon_id,
+        addon_ids_json,
+        message,
+        status: "unread",
+        created_at: now,
+        expires_at,
+      });
+      return { success: true };
+    }
+
+    if (s.includes("FROM users WHERE id = ?")) {
+      const user = this.tables.users.find(
+        (u) => u.id === params[6] || u.id === params[0],
+      );
+      return { results: user ? [user] : [] };
+    }
+
+    if (
+      s.includes("FROM shares s") &&
+      s.includes("ORDER BY s.created_at DESC")
+    ) {
       return {
-        results: found.map((sh) => {
+        results: this.tables.shares.map((sh) => {
           const sender = this.tables.users.find((u) => u.id === sh.sender_id);
+          const recipient = this.tables.users.find(
+            (u) => u.id === sh.recipient_id,
+          );
           return {
             ...sh,
             sender_handle: sender?.handle || "unknown",
             sender_display_name: sender?.display_name || "Unknown",
+            recipient_handle: recipient?.handle || "unknown",
+            recipient_display_name: recipient?.display_name || "Unknown",
           };
         }),
       };
     }
-    if (s.startsWith("DELETE FROM shares WHERE expires_at < ?")) {
-      this.tables.shares = this.tables.shares.filter((sh) => sh.expires_at >= params[0]);
+
+    if (s.startsWith("DELETE FROM shares WHERE id = ?")) {
+      this.tables.shares = this.tables.shares.filter(
+        (sh) => sh.id !== params[0],
+      );
       return { success: true };
     }
+
+    if (s.startsWith("DELETE FROM shares WHERE expires_at < ?")) {
+      const initial = this.tables.shares.length;
+      this.tables.shares = this.tables.shares.filter(
+        (sh) => sh.expires_at >= params[0],
+      );
+      return {
+        success: true,
+        meta: { changes: initial - this.tables.shares.length },
+      };
+    }
+
     return { results: [] };
   }
 }
@@ -109,6 +378,7 @@ describe("Social Worker Endpoints", () => {
     env = {
       DB: mockDb,
       NOTIFICATION_HUB: null,
+      ADMIN_API_TOKEN: "super-secret-admin-token-12345",
     };
   });
 
@@ -132,7 +402,6 @@ describe("Social Worker Endpoints", () => {
   });
 
   it("authenticates profile request with Bearer token", async () => {
-    // 1. Register
     const regReq = new Request("http://localhost/mundus/api/users/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -141,7 +410,6 @@ describe("Social Worker Endpoints", () => {
     const regRes = await worker.fetch(regReq, env, {});
     const { token } = await regRes.json();
 
-    // 2. Fetch profile
     const profileReq = new Request("http://localhost/mundus/api/users/me", {
       method: "GET",
       headers: { Authorization: `Bearer ${token}` },
@@ -169,5 +437,277 @@ describe("Social Worker Endpoints", () => {
     await worker.scheduled({}, env, {});
     expect(mockDb.tables.shares.length).toBe(1);
     expect(mockDb.tables.shares[0].id).toBe("active-share");
+  });
+
+  describe("Admin API", () => {
+    it("rejects admin requests when Authorization header is missing or invalid", async () => {
+      const req = new Request("http://localhost/mundus/api/admin/stats", {
+        method: "GET",
+      });
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(401);
+      const data = await res.json();
+      expect(data.error).toContain("Missing Admin token");
+
+      const badReq = new Request("http://localhost/mundus/api/admin/stats", {
+        method: "GET",
+        headers: { Authorization: "Bearer wrong-token" },
+      });
+      const badRes = await worker.fetch(badReq, env, {});
+      expect(badRes.status).toBe(401);
+    });
+
+    it("verifies Cloudflare Access assertion header when CF_ACCESS_AUD is configured", async () => {
+      env.CF_ACCESS_AUD = "my-policy-aud-123";
+
+      // 1. Missing CF assertion
+      const req1 = new Request("http://localhost/mundus/api/admin/stats", {
+        method: "GET",
+        headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+      });
+      const res1 = await worker.fetch(req1, env, {});
+      expect(res1.status).toBe(403);
+      expect((await res1.json()).error).toContain(
+        "Missing Cloudflare Access assertion",
+      );
+
+      // 2. Valid CF assertion
+      const validPayload = {
+        aud: ["my-policy-aud-123"],
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      };
+      const b64Payload = btoa(JSON.stringify(validPayload));
+      const fakeJwt = `eyJhbGciOiJSUzI1NiJ9.${b64Payload}.signature`;
+
+      const req2 = new Request("http://localhost/mundus/api/admin/stats", {
+        method: "GET",
+        headers: {
+          Authorization: "Bearer super-secret-admin-token-12345",
+          "Cf-Access-Jwt-Assertion": fakeJwt,
+        },
+      });
+      const res2 = await worker.fetch(req2, env, {});
+      expect(res2.status).toBe(200);
+      const data = await res2.json();
+      expect(data.stats).toBeDefined();
+    });
+
+    it("returns admin stats and aggregates", async () => {
+      mockDb.tables.users.push({
+        id: "u1",
+        handle: "user1",
+        display_name: "User 1",
+      });
+      mockDb.tables.shares.push({
+        id: "s1",
+        status: "unread",
+        expires_at: Date.now() + 100000,
+      });
+      mockDb.tables.shares.push({
+        id: "s2",
+        status: "read",
+        expires_at: Date.now() - 5000,
+      });
+
+      const req = new Request("http://localhost/mundus/api/admin/stats", {
+        method: "GET",
+        headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+      });
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.stats.total_users).toBe(1);
+      expect(body.stats.total_shares).toBe(2);
+      expect(body.stats.unread_shares).toBe(1);
+      expect(body.stats.expired_shares).toBe(1);
+    });
+
+    it("lists users and supports query search", async () => {
+      mockDb.tables.users.push(
+        {
+          id: "u1",
+          handle: "alpha",
+          display_name: "Alpha User",
+          email: "alpha@test.com",
+          created_at: 100,
+          privacy_mode: "public",
+        },
+        {
+          id: "u2",
+          handle: "beta",
+          display_name: "Beta User",
+          email: "beta@test.com",
+          created_at: 200,
+          privacy_mode: "friends_only",
+        },
+      );
+
+      const req = new Request(
+        "http://localhost/mundus/api/admin/users?q=alpha",
+        {
+          method: "GET",
+          headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+        },
+      );
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.users.length).toBe(1);
+      expect(body.users[0].handle).toBe("alpha");
+    });
+
+    it("renames user handle and updates privacy mode via PATCH admin/users/:id", async () => {
+      mockDb.tables.users.push({
+        id: "u-target",
+        handle: "oldhandle",
+        display_name: "Original Name",
+        email: "target@test.com",
+        privacy_mode: "public",
+        created_at: 100,
+        updated_at: 100,
+      });
+
+      const req = new Request(
+        "http://localhost/mundus/api/admin/users/u-target",
+        {
+          method: "PATCH",
+          headers: {
+            Authorization: "Bearer super-secret-admin-token-12345",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            handle: "newhandle",
+            display_name: "Updated Name",
+            privacy_mode: "friends_only",
+          }),
+        },
+      );
+
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.user.handle).toBe("newhandle");
+      expect(body.user.display_name).toBe("Updated Name");
+      expect(body.user.privacy_mode).toBe("friends_only");
+
+      // Verify in db
+      expect(mockDb.tables.users[0].handle).toBe("newhandle");
+    });
+
+    it("rotates user bearer token via POST admin/users/:id/rotate-token", async () => {
+      mockDb.tables.users.push({
+        id: "u-target",
+        handle: "targetuser",
+        token_hash: "old-hash",
+        created_at: 100,
+        updated_at: 100,
+      });
+
+      const req = new Request(
+        "http://localhost/mundus/api/admin/users/u-target/rotate-token",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+        },
+      );
+
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.success).toBe(true);
+      expect(body.token).toBeDefined();
+      expect(body.token.length).toBe(64);
+      expect(mockDb.tables.users[0].token_hash).not.toBe("old-hash");
+    });
+
+    it("cascade deletes user and frees handle via DELETE admin/users/:id", async () => {
+      mockDb.tables.users.push({ id: "u1", handle: "to_delete" });
+      mockDb.tables.shares.push({
+        id: "s1",
+        sender_id: "u1",
+        recipient_id: "other",
+      });
+      mockDb.tables.friendships.push({
+        user_id: "u1",
+        friend_id: "other",
+        status: "accepted",
+      });
+      mockDb.tables.blocks.push({ blocker_id: "u1", blocked_id: "other" });
+
+      const req = new Request("http://localhost/mundus/api/admin/users/u1", {
+        method: "DELETE",
+        headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+      });
+
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.success).toBe(true);
+
+      // Verify cascading
+      expect(mockDb.tables.users.length).toBe(0);
+      expect(mockDb.tables.shares.length).toBe(0);
+      expect(mockDb.tables.friendships.length).toBe(0);
+      expect(mockDb.tables.blocks.length).toBe(0);
+    });
+
+    it("runs manual expired shares cleanup", async () => {
+      mockDb.tables.shares.push(
+        { id: "s1", expires_at: 50 },
+        { id: "s2", expires_at: Date.now() + 50000 },
+      );
+
+      const req = new Request(
+        "http://localhost/mundus/api/admin/maintenance/cleanup",
+        {
+          method: "POST",
+          headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+        },
+      );
+
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.success).toBe(true);
+      expect(body.deleted_count).toBe(1);
+      expect(mockDb.tables.shares.length).toBe(1);
+    });
+
+    it("purges all tables when confirmed with PURGE_ALL", async () => {
+      mockDb.tables.users.push({ id: "u1", handle: "purge_me" });
+      mockDb.tables.shares.push({ id: "s1" });
+
+      // Bad confirm keyword
+      const badReq = new Request(
+        "http://localhost/mundus/api/admin/maintenance/purge-all",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer super-secret-admin-token-12345",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ confirm: "WRONG" }),
+        },
+      );
+      const badRes = await worker.fetch(badReq, env, {});
+      expect(badRes.status).toBe(400);
+
+      // Good confirm keyword
+      const req = new Request(
+        "http://localhost/mundus/api/admin/maintenance/purge-all",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer super-secret-admin-token-12345",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ confirm: "PURGE_ALL" }),
+        },
+      );
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      expect(mockDb.tables.users.length).toBe(0);
+      expect(mockDb.tables.shares.length).toBe(0);
+    });
   });
 });

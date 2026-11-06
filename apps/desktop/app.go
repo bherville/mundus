@@ -292,6 +292,24 @@ func (a *App) SaveSettings(cfg store.Config) error {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
 	}
 
+	// React to SocialEnabled changes
+	a.mu.Lock()
+	if !cfg.SocialEnabled || cfg.SocialToken == "" {
+		if a.socials != nil {
+			a.socials.Stop()
+			a.socials = nil
+		}
+	} else if a.socials == nil && cfg.SocialEnabled && cfg.SocialToken != "" {
+		a.socials = social.NewStreamManager(cfg.SocialToken, func(event social.StreamEvent) {
+			runtime.EventsEmit(a.ctx, "social-event", event)
+			if cfg.EnableNotifications && event.Type == "share:received" && event.Notification != nil {
+				_ = notify.Send("New Addon Shared!", fmt.Sprintf("@%s shared an addon with you", event.Notification.SenderHandle))
+			}
+		})
+		a.socials.Start()
+	}
+	a.mu.Unlock()
+
 	return nil
 }
 
@@ -1781,12 +1799,22 @@ func (a *App) UpdateSocialProfile(handle, displayName, email, privacyMode string
 
 // SearchSocialUsers searches for users by @handle, email, or user ID.
 func (a *App) SearchSocialUsers(query string) ([]social.UserSearchResult, error) {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return []social.UserSearchResult{}, nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.SearchUsers(query)
 }
 
 // SendSocialShare dispatches a single addon or an addon list to another user.
 func (a *App) SendSocialShare(recipientID, kind, addonID string, addonIDs []string, message string) (*social.SocialNotification, error) {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return nil, fmt.Errorf("social sharing is disabled in privacy settings")
+		}
+	}
 	c := a.getSocialClient()
 	return c.SendShare(social.ShareRequest{
 		RecipientID: recipientID,
@@ -1799,54 +1827,99 @@ func (a *App) SendSocialShare(recipientID, kind, addonID string, addonIDs []stri
 
 // GetSocialNotifications fetches incoming shared addons and notifications.
 func (a *App) GetSocialNotifications() ([]social.SocialNotification, error) {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return []social.SocialNotification{}, nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.GetNotifications()
 }
 
 // UpdateSocialNotificationStatus updates notification status ("read", "installed", "dismissed").
 func (a *App) UpdateSocialNotificationStatus(id, status string) error {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.UpdateNotificationStatus(id, status)
 }
 
 // DeleteSocialNotification removes a notification from the inbox.
 func (a *App) DeleteSocialNotification(id string) error {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.DeleteNotification(id)
 }
 
 // GetSocialFriends fetches friends, incoming/outgoing requests, and blocked users.
 func (a *App) GetSocialFriends() (*social.FriendsOverview, error) {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return &social.FriendsOverview{}, nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.GetFriendsOverview()
 }
 
 // SendSocialFriendRequest dispatches an invitation to another user.
 func (a *App) SendSocialFriendRequest(targetUserID string) error {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return fmt.Errorf("social sharing is disabled in privacy settings")
+		}
+	}
 	c := a.getSocialClient()
 	return c.SendFriendRequest(targetUserID)
 }
 
 // RespondSocialFriendRequest accepts or declines an incoming friend request.
 func (a *App) RespondSocialFriendRequest(requesterID string, accept bool) error {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.RespondFriendRequest(requesterID, accept)
 }
 
 // RemoveSocialFriend removes a user from the friends list.
 func (a *App) RemoveSocialFriend(friendID string) error {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.RemoveFriend(friendID)
 }
 
 // BlockSocialUser blocks a user.
 func (a *App) BlockSocialUser(targetUserID string) error {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.BlockUser(targetUserID)
 }
 
 // UnblockSocialUser unblocks a user.
 func (a *App) UnblockSocialUser(targetUserID string) error {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil && (!cfg.SocialEnabled || cfg.SocialToken == "") {
+			return nil
+		}
+	}
 	c := a.getSocialClient()
 	return c.UnblockUser(targetUserID)
 }

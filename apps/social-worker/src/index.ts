@@ -5,11 +5,18 @@ export { UserNotificationHub };
 interface Env {
   DB: any;
   NOTIFICATION_HUB: any;
+  ADMIN_API_TOKEN?: string;
+  CF_ACCESS_TEAM_DOMAIN?: string;
+  CF_ACCESS_AUD?: string;
 }
 
 // In-memory sliding window rate limiter
 const rateLimits = new Map<string, { start: number; count: number }>();
-function checkRateLimit(key: string, limit: number, windowSec: number): boolean {
+function checkRateLimit(
+  key: string,
+  limit: number,
+  windowSec: number,
+): boolean {
   const now = Date.now();
   const entry = rateLimits.get(key);
   if (!entry || now - entry.start > windowSec * 1000) {
@@ -31,14 +38,19 @@ async function hashToken(token: string): Promise<string> {
   return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function jsonResponse(data: any, status = 200, headers: Record<string, string> = {}) {
+function jsonResponse(
+  data: any,
+  status = 200,
+  headers: Record<string, string> = {},
+) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Mundus-Client",
+      "Access-Control-Allow-Headers":
+        "Content-Type, Authorization, X-Mundus-Client, X-Admin-Token, Cf-Access-Jwt-Assertion",
       ...headers,
     },
   });
@@ -55,6 +67,121 @@ function normalizePath(pathname: string): string {
   return path;
 }
 
+async function timingSafeEqualStr(a: string, b: string): Promise<boolean> {
+  const encoder = new TextEncoder();
+  const aHash = await crypto.subtle.digest("SHA-256", encoder.encode(a));
+  const bHash = await crypto.subtle.digest("SHA-256", encoder.encode(b));
+  const aBuf = new Uint8Array(aHash);
+  const bBuf = new Uint8Array(bHash);
+  if (aBuf.byteLength !== bBuf.byteLength) return false;
+  let diff = 0;
+  for (let i = 0; i < aBuf.byteLength; i++) {
+    diff |= aBuf[i] ^ bBuf[i];
+  }
+  return diff === 0;
+}
+
+function parseJwtPayload(jwt: string): any {
+  try {
+    const parts = jwt.split(".");
+    if (parts.length !== 3) return null;
+    let b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) {
+      b64 += "=";
+    }
+    const jsonStr = atob(b64);
+    return JSON.parse(jsonStr);
+  } catch {
+    return null;
+  }
+}
+
+async function verifyCfAccessJwt(
+  jwt: string,
+  expectedAud?: string,
+): Promise<{ valid: boolean; reason?: string }> {
+  const payload = parseJwtPayload(jwt);
+  if (!payload) {
+    return { valid: false, reason: "Malformed JWT" };
+  }
+  if (expectedAud) {
+    const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
+    if (!auds.includes(expectedAud)) {
+      return { valid: false, reason: "JWT audience mismatch" };
+    }
+  }
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (payload.exp && payload.exp < nowSec) {
+    return { valid: false, reason: "JWT expired" };
+  }
+  if (payload.nbf && payload.nbf > nowSec) {
+    return { valid: false, reason: "JWT not yet valid" };
+  }
+  return { valid: true };
+}
+
+async function verifyAdminAuth(
+  request: Request,
+  env: Env,
+): Promise<{ authorized: boolean; error?: string; status?: number }> {
+  // 1. Cloudflare Access JWT validation if configured
+  if (env.CF_ACCESS_AUD) {
+    const cfJwt = request.headers.get("Cf-Access-Jwt-Assertion");
+    if (!cfJwt) {
+      return {
+        authorized: false,
+        error: "Forbidden: Missing Cloudflare Access assertion",
+        status: 403,
+      };
+    }
+    const check = await verifyCfAccessJwt(cfJwt, env.CF_ACCESS_AUD);
+    if (!check.valid) {
+      return {
+        authorized: false,
+        error: `Forbidden: Invalid Cloudflare Access assertion (${check.reason})`,
+        status: 403,
+      };
+    }
+  }
+
+  // 2. Application Bearer Token validation
+  if (!env.ADMIN_API_TOKEN) {
+    return {
+      authorized: false,
+      error: "Server Configuration Error: ADMIN_API_TOKEN is not configured",
+      status: 500,
+    };
+  }
+
+  const authHeader = request.headers.get("Authorization");
+  const xAdminToken = request.headers.get("X-Admin-Token");
+  let token = "";
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    token = authHeader.slice("Bearer ".length).trim();
+  } else if (xAdminToken) {
+    token = xAdminToken.trim();
+  }
+
+  if (!token) {
+    return {
+      authorized: false,
+      error: "Unauthorized: Missing Admin token",
+      status: 401,
+    };
+  }
+
+  const validToken = await timingSafeEqualStr(token, env.ADMIN_API_TOKEN);
+  if (!validToken) {
+    return {
+      authorized: false,
+      error: "Unauthorized: Invalid Admin token",
+      status: 401,
+    };
+  }
+
+  return { authorized: true };
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: any): Promise<Response> {
     if (request.method === "OPTIONS") {
@@ -63,7 +190,8 @@ export default {
         headers: {
           "Access-Control-Allow-Origin": "*",
           "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Mundus-Client",
+          "Access-Control-Allow-Headers":
+            "Content-Type, Authorization, X-Mundus-Client, X-Admin-Token, Cf-Access-Jwt-Assertion",
           "Access-Control-Max-Age": "86400",
         },
       });
@@ -76,7 +204,10 @@ export default {
     // 1. User Registration: POST users/register
     if (path === "users/register" && request.method === "POST") {
       if (!checkRateLimit(`reg:${clientIP}`, 5, 3600)) {
-        return jsonResponse({ error: "Too many registration attempts. Please try again later." }, 429);
+        return jsonResponse(
+          { error: "Too many registration attempts. Please try again later." },
+          429,
+        );
       }
 
       let body: any;
@@ -86,45 +217,642 @@ export default {
         return jsonResponse({ error: "Invalid JSON body" }, 400);
       }
 
-      const rawHandle = typeof body.handle === "string" ? body.handle.trim().replace(/^@/, "") : "";
+      const rawHandle =
+        typeof body.handle === "string"
+          ? body.handle.trim().replace(/^@/, "")
+          : "";
       if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(rawHandle)) {
-        return jsonResponse({ error: "Handle must be 3-24 characters containing letters, numbers, dots, hyphens, or underscores" }, 400);
+        return jsonResponse(
+          {
+            error:
+              "Handle must be 3-24 characters containing letters, numbers, dots, hyphens, or underscores",
+          },
+          400,
+        );
       }
 
-      const displayName = typeof body.display_name === "string" && body.display_name.trim() ? body.display_name.trim() : rawHandle;
-      const email = typeof body.email === "string" && body.email.trim() ? body.email.trim().toLowerCase() : null;
-      const privacyMode = ["public", "friends_only", "private"].includes(body.privacy_mode) ? body.privacy_mode : "public";
+      const displayName =
+        typeof body.display_name === "string" && body.display_name.trim()
+          ? body.display_name.trim()
+          : rawHandle;
+      const email =
+        typeof body.email === "string" && body.email.trim()
+          ? body.email.trim().toLowerCase()
+          : null;
+      const privacyMode = ["public", "friends_only", "private"].includes(
+        body.privacy_mode,
+      )
+        ? body.privacy_mode
+        : "public";
 
       const tokenBytes = new Uint8Array(32);
       crypto.getRandomValues(tokenBytes);
-      const token = Array.from(tokenBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const token = Array.from(tokenBytes)
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
       const tokenHash = await hashToken(token);
       const userId = crypto.randomUUID();
       const now = Date.now();
 
       try {
         await env.DB.prepare(
-          "INSERT INTO users (id, handle, display_name, email, token_hash, privacy_mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-        ).bind(userId, rawHandle, displayName, email, tokenHash, privacyMode, now, now).run();
+          "INSERT INTO users (id, handle, display_name, email, token_hash, privacy_mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+          .bind(
+            userId,
+            rawHandle,
+            displayName,
+            email,
+            tokenHash,
+            privacyMode,
+            now,
+            now,
+          )
+          .run();
+
+        return jsonResponse(
+          {
+            user: {
+              id: userId,
+              handle: rawHandle,
+              display_name: displayName,
+              email: email || undefined,
+              privacy_mode: privacyMode,
+              created_at: now,
+              updated_at: now,
+            },
+            token,
+          },
+          201,
+        );
+      } catch (err: any) {
+        if (err.message && err.message.includes("UNIQUE")) {
+          return jsonResponse(
+            { error: "Handle or email is already taken" },
+            409,
+          );
+        }
+        return jsonResponse(
+          { error: "Failed to create user profile: " + err.message },
+          500,
+        );
+      }
+    }
+
+    // 1b. Social Admin Endpoints: /mundus/api/admin/*
+    if (path.startsWith("admin/")) {
+      const auth = await verifyAdminAuth(request, env);
+      if (!auth.authorized) {
+        return jsonResponse({ error: auth.error }, auth.status || 401);
+      }
+
+      // Stats: GET admin/stats
+      if (path === "admin/stats" && request.method === "GET") {
+        const now = Date.now();
+        const [
+          usersCount,
+          sharesCount,
+          unreadSharesCount,
+          expiredSharesCount,
+          friendshipsCount,
+          pendingFriendshipsCount,
+          blocksCount,
+        ] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) as count FROM users").first(),
+          env.DB.prepare("SELECT COUNT(*) as count FROM shares").first(),
+          env.DB.prepare(
+            "SELECT COUNT(*) as count FROM shares WHERE status = 'unread'",
+          ).first(),
+          env.DB.prepare(
+            "SELECT COUNT(*) as count FROM shares WHERE expires_at < ?",
+          )
+            .bind(now)
+            .first(),
+          env.DB.prepare("SELECT COUNT(*) as count FROM friendships").first(),
+          env.DB.prepare(
+            "SELECT COUNT(*) as count FROM friendships WHERE status = 'pending'",
+          ).first(),
+          env.DB.prepare("SELECT COUNT(*) as count FROM blocks").first(),
+        ]);
+
+        return jsonResponse({
+          stats: {
+            total_users: Number(usersCount?.count || 0),
+            total_shares: Number(sharesCount?.count || 0),
+            unread_shares: Number(unreadSharesCount?.count || 0),
+            expired_shares: Number(expiredSharesCount?.count || 0),
+            total_friendships: Number(friendshipsCount?.count || 0),
+            pending_friendships: Number(pendingFriendshipsCount?.count || 0),
+            total_blocks: Number(blocksCount?.count || 0),
+          },
+        });
+      }
+
+      // User Token Rotation: POST admin/users/:id/rotate-token
+      if (
+        path.startsWith("admin/users/") &&
+        path.endsWith("/rotate-token") &&
+        request.method === "POST"
+      ) {
+        const userId = path.slice(
+          "admin/users/".length,
+          -"/rotate-token".length,
+        );
+        const user: any = await env.DB.prepare(
+          "SELECT id, handle FROM users WHERE id = ?",
+        )
+          .bind(userId)
+          .first();
+        if (!user) {
+          return jsonResponse({ error: "User not found" }, 404);
+        }
+
+        const tokenBytes = new Uint8Array(32);
+        crypto.getRandomValues(tokenBytes);
+        const newToken = Array.from(tokenBytes)
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+        const newTokenHash = await hashToken(newToken);
+        const now = Date.now();
+
+        await env.DB.prepare(
+          "UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?",
+        )
+          .bind(newTokenHash, now, userId)
+          .run();
+
+        return jsonResponse({
+          success: true,
+          user_id: user.id,
+          handle: user.handle,
+          token: newToken,
+          message:
+            "Token rotated successfully. Provide this token to the user for client configuration.",
+        });
+      }
+
+      // User Management: GET admin/users, PATCH admin/users/:id, DELETE admin/users/:id
+      if (path === "admin/users" && request.method === "GET") {
+        const q = (url.searchParams.get("q") || "").trim().replace(/^@/, "");
+        const limit = Math.min(
+          Math.max(parseInt(url.searchParams.get("limit") || "50", 10), 1),
+          100,
+        );
+        const offset = Math.max(
+          parseInt(url.searchParams.get("offset") || "0", 10),
+          0,
+        );
+
+        let usersQuery = `
+          SELECT u.id, u.handle, u.display_name, u.email, u.privacy_mode, u.created_at, u.updated_at,
+                 (SELECT COUNT(*) FROM shares s WHERE s.sender_id = u.id) AS sent_shares_count,
+                 (SELECT COUNT(*) FROM shares s WHERE s.recipient_id = u.id) AS received_shares_count,
+                 (SELECT COUNT(*) FROM friendships f WHERE f.user_id = u.id AND f.status = 'accepted') AS friends_count
+          FROM users u
+        `;
+        let countQuery = "SELECT COUNT(*) as total FROM users u";
+        const params: any[] = [];
+
+        if (q) {
+          const filter =
+            " WHERE u.handle LIKE '%' || ? || '%' OR u.display_name LIKE '%' || ? || '%' OR u.email LIKE '%' || ? || '%' OR u.id = ?";
+          usersQuery += filter;
+          countQuery += filter;
+          params.push(q, q, q, q);
+        }
+
+        usersQuery += " ORDER BY u.created_at DESC LIMIT ? OFFSET ?";
+
+        const [totalRes, listRes] = await Promise.all([
+          env.DB.prepare(countQuery)
+            .bind(...params)
+            .first(),
+          env.DB.prepare(usersQuery)
+            .bind(...params, limit, offset)
+            .all(),
+        ]);
+
+        return jsonResponse({
+          users: listRes.results || [],
+          total: Number(totalRes?.total || 0),
+          limit,
+          offset,
+        });
+      }
+
+      if (path.startsWith("admin/users/") && request.method === "PATCH") {
+        const userId = path.slice("admin/users/".length);
+        const user: any = await env.DB.prepare(
+          "SELECT * FROM users WHERE id = ?",
+        )
+          .bind(userId)
+          .first();
+        if (!user) {
+          return jsonResponse({ error: "User not found" }, 404);
+        }
+
+        const body: any = await request.json().catch(() => ({}));
+        let newHandle = user.handle;
+        if (typeof body.handle === "string") {
+          const rawHandle = body.handle.trim().replace(/^@/, "");
+          if (!/^[a-zA-Z0-9_.-]{3,24}$/.test(rawHandle)) {
+            return jsonResponse(
+              {
+                error:
+                  "Handle must be 3-24 characters containing letters, numbers, dots, hyphens, or underscores",
+              },
+              400,
+            );
+          }
+          const existing: any = await env.DB.prepare(
+            "SELECT id FROM users WHERE LOWER(handle) = LOWER(?) AND id != ?",
+          )
+            .bind(rawHandle, userId)
+            .first();
+          if (existing) {
+            return jsonResponse({ error: "Handle is already taken" }, 409);
+          }
+          newHandle = rawHandle;
+        }
+
+        let newEmail = user.email;
+        if (body.email !== undefined) {
+          newEmail =
+            typeof body.email === "string" && body.email.trim()
+              ? body.email.trim().toLowerCase()
+              : null;
+          if (newEmail) {
+            const existingEmail: any = await env.DB.prepare(
+              "SELECT id FROM users WHERE LOWER(email) = LOWER(?) AND id != ?",
+            )
+              .bind(newEmail, userId)
+              .first();
+            if (existingEmail) {
+              return jsonResponse({ error: "Email is already taken" }, 409);
+            }
+          }
+        }
+
+        const newDisplayName =
+          typeof body.display_name === "string" && body.display_name.trim()
+            ? body.display_name.trim()
+            : user.display_name;
+        const newPrivacy = ["public", "friends_only", "private"].includes(
+          body.privacy_mode,
+        )
+          ? body.privacy_mode
+          : user.privacy_mode;
+        const now = Date.now();
+
+        await env.DB.prepare(
+          "UPDATE users SET handle = ?, display_name = ?, email = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
+        )
+          .bind(newHandle, newDisplayName, newEmail, newPrivacy, now, userId)
+          .run();
 
         return jsonResponse({
           user: {
             id: userId,
-            handle: rawHandle,
-            display_name: displayName,
-            email: email || undefined,
-            privacy_mode: privacyMode,
-            created_at: now,
+            handle: newHandle,
+            display_name: newDisplayName,
+            email: newEmail,
+            privacy_mode: newPrivacy,
+            created_at: user.created_at,
             updated_at: now,
           },
-          token,
-        }, 201);
-      } catch (err: any) {
-        if (err.message && err.message.includes("UNIQUE")) {
-          return jsonResponse({ error: "Handle or email is already taken" }, 409);
-        }
-        return jsonResponse({ error: "Failed to create user profile: " + err.message }, 500);
+        });
       }
+
+      if (path.startsWith("admin/users/") && request.method === "DELETE") {
+        const userId = path.slice("admin/users/".length);
+        const user: any = await env.DB.prepare(
+          "SELECT id, handle FROM users WHERE id = ?",
+        )
+          .bind(userId)
+          .first();
+        if (!user) {
+          return jsonResponse({ error: "User not found" }, 404);
+        }
+
+        if (typeof env.DB.batch === "function") {
+          await env.DB.batch([
+            env.DB.prepare(
+              "DELETE FROM shares WHERE sender_id = ? OR recipient_id = ?",
+            ).bind(userId, userId),
+            env.DB.prepare(
+              "DELETE FROM friendships WHERE user_id = ? OR friend_id = ?",
+            ).bind(userId, userId),
+            env.DB.prepare(
+              "DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?",
+            ).bind(userId, userId),
+            env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
+          ]);
+        } else {
+          await env.DB.prepare(
+            "DELETE FROM shares WHERE sender_id = ? OR recipient_id = ?",
+          )
+            .bind(userId, userId)
+            .run();
+          await env.DB.prepare(
+            "DELETE FROM friendships WHERE user_id = ? OR friend_id = ?",
+          )
+            .bind(userId, userId)
+            .run();
+          await env.DB.prepare(
+            "DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?",
+          )
+            .bind(userId, userId)
+            .run();
+          await env.DB.prepare("DELETE FROM users WHERE id = ?")
+            .bind(userId)
+            .run();
+        }
+
+        return jsonResponse({
+          success: true,
+          deleted_user_id: userId,
+          handle: user.handle,
+          message: `User @${user.handle} and all associated relationships permanently deleted.`,
+        });
+      }
+
+      // Shares: GET admin/shares, DELETE admin/shares/:id
+      if (path === "admin/shares" && request.method === "GET") {
+        const limit = Math.min(
+          Math.max(parseInt(url.searchParams.get("limit") || "50", 10), 1),
+          100,
+        );
+        const offset = Math.max(
+          parseInt(url.searchParams.get("offset") || "0", 10),
+          0,
+        );
+        const status = url.searchParams.get("status");
+        const kind = url.searchParams.get("kind");
+        const senderId = url.searchParams.get("sender_id");
+        const recipientId = url.searchParams.get("recipient_id");
+
+        let query = `
+          SELECT s.id, s.sender_id, u1.handle AS sender_handle, u1.display_name AS sender_display_name,
+                 s.recipient_id, u2.handle AS recipient_handle, u2.display_name AS recipient_display_name,
+                 s.kind, s.addon_id, s.addon_ids_json, s.message, s.status, s.created_at, s.expires_at
+          FROM shares s
+          LEFT JOIN users u1 ON s.sender_id = u1.id
+          LEFT JOIN users u2 ON s.recipient_id = u2.id
+        `;
+        let countQuery = "SELECT COUNT(*) as total FROM shares s";
+        const conditions: string[] = [];
+        const params: any[] = [];
+
+        if (status) {
+          conditions.push("s.status = ?");
+          params.push(status);
+        }
+        if (kind) {
+          conditions.push("s.kind = ?");
+          params.push(kind);
+        }
+        if (senderId) {
+          conditions.push("s.sender_id = ?");
+          params.push(senderId);
+        }
+        if (recipientId) {
+          conditions.push("s.recipient_id = ?");
+          params.push(recipientId);
+        }
+
+        if (conditions.length > 0) {
+          const where = " WHERE " + conditions.join(" AND ");
+          query += where;
+          countQuery += where;
+        }
+
+        query += " ORDER BY s.created_at DESC LIMIT ? OFFSET ?";
+
+        const [totalRes, listRes] = await Promise.all([
+          env.DB.prepare(countQuery)
+            .bind(...params)
+            .first(),
+          env.DB.prepare(query)
+            .bind(...params, limit, offset)
+            .all(),
+        ]);
+
+        const shares = (listRes.results || []).map((r: any) => ({
+          ...r,
+          addon_ids: r.addon_ids_json
+            ? JSON.parse(r.addon_ids_json)
+            : undefined,
+        }));
+
+        return jsonResponse({
+          shares,
+          total: Number(totalRes?.total || 0),
+          limit,
+          offset,
+        });
+      }
+
+      if (path.startsWith("admin/shares/") && request.method === "DELETE") {
+        const shareId = path.slice("admin/shares/".length);
+        await env.DB.prepare("DELETE FROM shares WHERE id = ?")
+          .bind(shareId)
+          .run();
+        return jsonResponse({ success: true, deleted_share_id: shareId });
+      }
+
+      // Friendships: GET admin/friendships, DELETE admin/friendships (or admin/friendships/:pair)
+      if (path === "admin/friendships" && request.method === "GET") {
+        const limit = Math.min(
+          Math.max(parseInt(url.searchParams.get("limit") || "50", 10), 1),
+          100,
+        );
+        const offset = Math.max(
+          parseInt(url.searchParams.get("offset") || "0", 10),
+          0,
+        );
+        const status = url.searchParams.get("status");
+        const userId = url.searchParams.get("user_id");
+
+        let query = `
+          SELECT f.user_id, u1.handle AS user_handle, u1.display_name AS user_display_name,
+                 f.friend_id, u2.handle AS friend_handle, u2.display_name AS friend_display_name,
+                 f.status, f.requester_id, f.created_at, f.updated_at
+          FROM friendships f
+          LEFT JOIN users u1 ON f.user_id = u1.id
+          LEFT JOIN users u2 ON f.friend_id = u2.id
+        `;
+        let countQuery = "SELECT COUNT(*) as total FROM friendships f";
+        const conditions: string[] = [];
+        const params: any[] = [];
+
+        if (status) {
+          conditions.push("f.status = ?");
+          params.push(status);
+        }
+        if (userId) {
+          conditions.push("(f.user_id = ? OR f.friend_id = ?)");
+          params.push(userId, userId);
+        }
+
+        if (conditions.length > 0) {
+          const where = " WHERE " + conditions.join(" AND ");
+          query += where;
+          countQuery += where;
+        }
+
+        query += " ORDER BY f.created_at DESC LIMIT ? OFFSET ?";
+
+        const [totalRes, listRes] = await Promise.all([
+          env.DB.prepare(countQuery)
+            .bind(...params)
+            .first(),
+          env.DB.prepare(query)
+            .bind(...params, limit, offset)
+            .all(),
+        ]);
+
+        return jsonResponse({
+          friendships: listRes.results || [],
+          total: Number(totalRes?.total || 0),
+          limit,
+          offset,
+        });
+      }
+
+      if (
+        (path === "admin/friendships" ||
+          path.startsWith("admin/friendships/")) &&
+        request.method === "DELETE"
+      ) {
+        let u1 = url.searchParams.get("user_id") || "";
+        let u2 = url.searchParams.get("friend_id") || "";
+        if (!u1 && path.startsWith("admin/friendships/")) {
+          const pair = path.slice("admin/friendships/".length).split(/[:_]/);
+          u1 = pair[0] || "";
+          u2 = pair[1] || "";
+        }
+        if (!u1 || !u2) {
+          return jsonResponse({ error: "Missing user_id or friend_id" }, 400);
+        }
+
+        await env.DB.prepare(
+          "DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)",
+        )
+          .bind(u1, u2, u2, u1)
+          .run();
+
+        return jsonResponse({ success: true });
+      }
+
+      // Blocks: GET admin/blocks, DELETE admin/blocks (or admin/blocks/:pair)
+      if (path === "admin/blocks" && request.method === "GET") {
+        const limit = Math.min(
+          Math.max(parseInt(url.searchParams.get("limit") || "50", 10), 1),
+          100,
+        );
+        const offset = Math.max(
+          parseInt(url.searchParams.get("offset") || "0", 10),
+          0,
+        );
+
+        const [totalRes, listRes] = await Promise.all([
+          env.DB.prepare("SELECT COUNT(*) as total FROM blocks").first(),
+          env.DB.prepare(
+            `
+            SELECT b.blocker_id, u1.handle AS blocker_handle, u1.display_name AS blocker_display_name,
+                   b.blocked_id, u2.handle AS blocked_handle, u2.display_name AS blocked_display_name,
+                   b.created_at
+            FROM blocks b
+            LEFT JOIN users u1 ON b.blocker_id = u1.id
+            LEFT JOIN users u2 ON b.blocked_id = u2.id
+            ORDER BY b.created_at DESC LIMIT ? OFFSET ?
+          `,
+          )
+            .bind(limit, offset)
+            .all(),
+        ]);
+
+        return jsonResponse({
+          blocks: listRes.results || [],
+          total: Number(totalRes?.total || 0),
+          limit,
+          offset,
+        });
+      }
+
+      if (
+        (path === "admin/blocks" || path.startsWith("admin/blocks/")) &&
+        request.method === "DELETE"
+      ) {
+        let blockerId = url.searchParams.get("blocker_id") || "";
+        let blockedId = url.searchParams.get("blocked_id") || "";
+        if (!blockerId && path.startsWith("admin/blocks/")) {
+          const pair = path.slice("admin/blocks/".length).split(/[:_]/);
+          blockerId = pair[0] || "";
+          blockedId = pair[1] || "";
+        }
+        if (!blockerId || !blockedId) {
+          return jsonResponse(
+            { error: "Missing blocker_id or blocked_id" },
+            400,
+          );
+        }
+
+        await env.DB.prepare(
+          "DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?",
+        )
+          .bind(blockerId, blockedId)
+          .run();
+        return jsonResponse({ success: true });
+      }
+
+      // Maintenance: POST admin/maintenance/cleanup, POST admin/maintenance/purge-all
+      if (path === "admin/maintenance/cleanup" && request.method === "POST") {
+        const now = Date.now();
+        const res: any = await env.DB.prepare(
+          "DELETE FROM shares WHERE expires_at < ?",
+        )
+          .bind(now)
+          .run();
+        const deletedCount =
+          typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
+        return jsonResponse({
+          success: true,
+          deleted_count: deletedCount,
+          message: "Expired shares cleaned up successfully.",
+        });
+      }
+
+      if (path === "admin/maintenance/purge-all" && request.method === "POST") {
+        const body: any = await request.json().catch(() => ({}));
+        if (body.confirm !== "PURGE_ALL") {
+          return jsonResponse(
+            { error: "Confirmation keyword PURGE_ALL required in body" },
+            400,
+          );
+        }
+
+        if (typeof env.DB.batch === "function") {
+          await env.DB.batch([
+            env.DB.prepare("DELETE FROM shares"),
+            env.DB.prepare("DELETE FROM friendships"),
+            env.DB.prepare("DELETE FROM blocks"),
+            env.DB.prepare("DELETE FROM users"),
+          ]);
+        } else {
+          await env.DB.prepare("DELETE FROM shares").run();
+          await env.DB.prepare("DELETE FROM friendships").run();
+          await env.DB.prepare("DELETE FROM blocks").run();
+          await env.DB.prepare("DELETE FROM users").run();
+        }
+
+        return jsonResponse({
+          success: true,
+          message: "All database tables purged successfully.",
+        });
+      }
+
+      return jsonResponse({ error: "Admin endpoint not found: " + path }, 404);
     }
 
     // Authenticate all remaining endpoints via Bearer token
@@ -136,8 +864,10 @@ export default {
     const tokenHash = await hashToken(token);
 
     const currentUser: any = await env.DB.prepare(
-      "SELECT id, handle, display_name, email, privacy_mode, created_at, updated_at FROM users WHERE token_hash = ?"
-    ).bind(tokenHash).first();
+      "SELECT id, handle, display_name, email, privacy_mode, created_at, updated_at FROM users WHERE token_hash = ?",
+    )
+      .bind(tokenHash)
+      .first();
 
     if (!currentUser) {
       return jsonResponse({ error: "Unauthorized: Invalid token" }, 401);
@@ -150,14 +880,28 @@ export default {
       }
       if (request.method === "PATCH") {
         const body: any = await request.json().catch(() => ({}));
-        const newDisplayName = typeof body.display_name === "string" && body.display_name.trim() ? body.display_name.trim() : currentUser.display_name;
-        const newEmail = typeof body.email === "string" ? (body.email.trim() ? body.email.trim().toLowerCase() : null) : currentUser.email;
-        const newPrivacy = ["public", "friends_only", "private"].includes(body.privacy_mode) ? body.privacy_mode : currentUser.privacy_mode;
+        const newDisplayName =
+          typeof body.display_name === "string" && body.display_name.trim()
+            ? body.display_name.trim()
+            : currentUser.display_name;
+        const newEmail =
+          typeof body.email === "string"
+            ? body.email.trim()
+              ? body.email.trim().toLowerCase()
+              : null
+            : currentUser.email;
+        const newPrivacy = ["public", "friends_only", "private"].includes(
+          body.privacy_mode,
+        )
+          ? body.privacy_mode
+          : currentUser.privacy_mode;
         const now = Date.now();
 
         await env.DB.prepare(
-          "UPDATE users SET display_name = ?, email = ?, privacy_mode = ?, updated_at = ? WHERE id = ?"
-        ).bind(newDisplayName, newEmail, newPrivacy, now, currentUser.id).run();
+          "UPDATE users SET display_name = ?, email = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
+        )
+          .bind(newDisplayName, newEmail, newPrivacy, now, currentUser.id)
+          .run();
 
         return jsonResponse({
           ...currentUser,
@@ -195,19 +939,21 @@ export default {
              ELSE 3
            END,
            u.handle ASC
-         LIMIT 20`
-      ).bind(
-        currentUser.id,
-        currentUser.id,
-        q,
-        q,
-        q.toLowerCase(),
-        q,
-        currentUser.id,
-        currentUser.id,
-        q,
-        q,
-      ).all();
+         LIMIT 20`,
+      )
+        .bind(
+          currentUser.id,
+          currentUser.id,
+          q,
+          q,
+          q.toLowerCase(),
+          q,
+          currentUser.id,
+          currentUser.id,
+          q,
+          q,
+        )
+        .all();
 
       return jsonResponse({
         users: (results.results || []).map((r: any) => ({
@@ -227,11 +973,18 @@ export default {
       }
 
       const body: any = await request.json().catch(() => ({}));
-      const recipientId = typeof body.recipient_id === "string" ? body.recipient_id.trim() : "";
+      const recipientId =
+        typeof body.recipient_id === "string" ? body.recipient_id.trim() : "";
       const kind = body.kind === "list" ? "list" : "addon";
-      const addonId = typeof body.addon_id === "string" ? body.addon_id.trim() : null;
-      const addonIds = Array.isArray(body.addon_ids) ? body.addon_ids.map((s: any) => String(s).trim()).filter(Boolean) : null;
-      const message = typeof body.message === "string" ? body.message.trim().slice(0, 280) : "";
+      const addonId =
+        typeof body.addon_id === "string" ? body.addon_id.trim() : null;
+      const addonIds = Array.isArray(body.addon_ids)
+        ? body.addon_ids.map((s: any) => String(s).trim()).filter(Boolean)
+        : null;
+      const message =
+        typeof body.message === "string"
+          ? body.message.trim().slice(0, 280)
+          : "";
 
       if (!recipientId) {
         return jsonResponse({ error: "Missing recipient_id" }, 400);
@@ -248,8 +1001,18 @@ export default {
         `SELECT id, privacy_mode,
                 EXISTS(SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'accepted') AS is_friend,
                 EXISTS(SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)) AS is_blocked
-         FROM users WHERE id = ?`
-      ).bind(recipientId, currentUser.id, currentUser.id, recipientId, recipientId, currentUser.id, recipientId).first();
+         FROM users WHERE id = ?`,
+      )
+        .bind(
+          recipientId,
+          currentUser.id,
+          currentUser.id,
+          recipientId,
+          recipientId,
+          currentUser.id,
+          recipientId,
+        )
+        .first();
 
       if (!recipient) {
         return jsonResponse({ error: "Recipient not found" }, 404);
@@ -261,7 +1024,10 @@ export default {
         return jsonResponse({ error: "This user does not accept shares" }, 403);
       }
       if (recipient.privacy_mode === "friends_only" && !recipient.is_friend) {
-        return jsonResponse({ error: "This user only accepts shares from friends" }, 403);
+        return jsonResponse(
+          { error: "This user only accepts shares from friends" },
+          403,
+        );
       }
 
       const shareId = crypto.randomUUID();
@@ -271,8 +1037,20 @@ export default {
 
       await env.DB.prepare(
         `INSERT INTO shares (id, sender_id, recipient_id, kind, addon_id, addon_ids_json, message, status, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'unread', ?, ?)`
-      ).bind(shareId, currentUser.id, recipientId, kind, addonId, addonIdsJson, message, now, expiresAt).run();
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'unread', ?, ?)`,
+      )
+        .bind(
+          shareId,
+          currentUser.id,
+          recipientId,
+          kind,
+          addonId,
+          addonIdsJson,
+          message,
+          now,
+          expiresAt,
+        )
+        .run();
 
       const notification = {
         id: shareId,
@@ -320,8 +1098,10 @@ export default {
            FROM shares s
            JOIN users u ON s.sender_id = u.id
            WHERE s.recipient_id = ? AND s.expires_at > ?
-           ORDER BY s.created_at DESC LIMIT 100`
-        ).bind(currentUser.id, now).all();
+           ORDER BY s.created_at DESC LIMIT 100`,
+        )
+          .bind(currentUser.id, now)
+          .all();
 
         const notifications = (records.results || []).map((r: any) => ({
           id: r.id,
@@ -331,7 +1111,9 @@ export default {
           recipient_id: r.recipient_id,
           kind: r.kind,
           addon_id: r.addon_id || undefined,
-          addon_ids: r.addon_ids_json ? JSON.parse(r.addon_ids_json) : undefined,
+          addon_ids: r.addon_ids_json
+            ? JSON.parse(r.addon_ids_json)
+            : undefined,
           message: r.message || "",
           status: r.status,
           created_at: r.created_at,
@@ -346,23 +1128,32 @@ export default {
       const shareId = path.slice("social/notifications/".length);
       if (request.method === "PATCH") {
         const body: any = await request.json().catch(() => ({}));
-        const status = ["read", "installed", "dismissed"].includes(body.status) ? body.status : "read";
+        const status = ["read", "installed", "dismissed"].includes(body.status)
+          ? body.status
+          : "read";
         await env.DB.prepare(
-          "UPDATE shares SET status = ? WHERE id = ? AND recipient_id = ?"
-        ).bind(status, shareId, currentUser.id).run();
+          "UPDATE shares SET status = ? WHERE id = ? AND recipient_id = ?",
+        )
+          .bind(status, shareId, currentUser.id)
+          .run();
         return jsonResponse({ success: true, status });
       }
       if (request.method === "DELETE") {
         await env.DB.prepare(
-          "DELETE FROM shares WHERE id = ? AND recipient_id = ?"
-        ).bind(shareId, currentUser.id).run();
+          "DELETE FROM shares WHERE id = ? AND recipient_id = ?",
+        )
+          .bind(shareId, currentUser.id)
+          .run();
         return jsonResponse({ success: true });
       }
     }
 
     // 6. Real-Time Stream (WebSocket or SSE): GET social/notifications/stream
     if (path === "social/notifications/stream") {
-      if (request.headers.get("Upgrade") === "websocket" && env.NOTIFICATION_HUB) {
+      if (
+        request.headers.get("Upgrade") === "websocket" &&
+        env.NOTIFICATION_HUB
+      ) {
         const doId = env.NOTIFICATION_HUB.idFromName(currentUser.id);
         const hub = env.NOTIFICATION_HUB.get(doId);
         return hub.fetch(request);
@@ -379,7 +1170,7 @@ export default {
         headers: {
           "Content-Type": "text/event-stream",
           "Cache-Control": "no-cache",
-          "Connection": "keep-alive",
+          Connection: "keep-alive",
           "Access-Control-Allow-Origin": "*",
         },
       });
@@ -392,29 +1183,37 @@ export default {
           `SELECT u.id, u.handle, u.display_name, u.privacy_mode, 1 as is_friend
            FROM friendships f
            JOIN users u ON f.friend_id = u.id
-           WHERE f.user_id = ? AND f.status = 'accepted'`
-        ).bind(currentUser.id).all();
+           WHERE f.user_id = ? AND f.status = 'accepted'`,
+        )
+          .bind(currentUser.id)
+          .all();
 
         const incoming = await env.DB.prepare(
           `SELECT u.id as user_id, u.handle, u.display_name, f.created_at
            FROM friendships f
            JOIN users u ON f.requester_id = u.id
-           WHERE f.friend_id = ? AND f.status = 'pending' AND f.requester_id != ?`
-        ).bind(currentUser.id, currentUser.id).all();
+           WHERE f.friend_id = ? AND f.status = 'pending' AND f.requester_id != ?`,
+        )
+          .bind(currentUser.id, currentUser.id)
+          .all();
 
         const outgoing = await env.DB.prepare(
           `SELECT u.id as user_id, u.handle, u.display_name, f.created_at
            FROM friendships f
            JOIN users u ON f.friend_id = u.id
-           WHERE f.requester_id = ? AND f.status = 'pending' AND f.friend_id != ?`
-        ).bind(currentUser.id, currentUser.id).all();
+           WHERE f.requester_id = ? AND f.status = 'pending' AND f.friend_id != ?`,
+        )
+          .bind(currentUser.id, currentUser.id)
+          .all();
 
         const blocked = await env.DB.prepare(
           `SELECT u.id, u.handle, u.display_name, u.privacy_mode, 0 as is_friend
            FROM blocks b
            JOIN users u ON b.blocked_id = u.id
-           WHERE b.blocker_id = ?`
-        ).bind(currentUser.id).all();
+           WHERE b.blocker_id = ?`,
+        )
+          .bind(currentUser.id)
+          .all();
 
         return jsonResponse({
           friends: friends.results || [],
@@ -427,39 +1226,49 @@ export default {
 
     if (path === "social/friends/request" && request.method === "POST") {
       const body: any = await request.json().catch(() => ({}));
-      const targetId = typeof body.user_id === "string" ? body.user_id.trim() : "";
+      const targetId =
+        typeof body.user_id === "string" ? body.user_id.trim() : "";
       if (!targetId || targetId === currentUser.id) {
         return jsonResponse({ error: "Invalid target user" }, 400);
       }
       const now = Date.now();
       await env.DB.prepare(
         `INSERT OR REPLACE INTO friendships (user_id, friend_id, status, requester_id, created_at, updated_at)
-         VALUES (?, ?, 'pending', ?, ?, ?)`
-      ).bind(currentUser.id, targetId, currentUser.id, now, now).run();
+         VALUES (?, ?, 'pending', ?, ?, ?)`,
+      )
+        .bind(currentUser.id, targetId, currentUser.id, now, now)
+        .run();
 
       await env.DB.prepare(
         `INSERT OR REPLACE INTO friendships (user_id, friend_id, status, requester_id, created_at, updated_at)
-         VALUES (?, ?, 'pending', ?, ?, ?)`
-      ).bind(targetId, currentUser.id, currentUser.id, now, now).run();
+         VALUES (?, ?, 'pending', ?, ?, ?)`,
+      )
+        .bind(targetId, currentUser.id, currentUser.id, now, now)
+        .run();
 
       return jsonResponse({ success: true });
     }
 
     if (path === "social/friends/respond" && request.method === "POST") {
       const body: any = await request.json().catch(() => ({}));
-      const requesterId = typeof body.requester_id === "string" ? body.requester_id.trim() : "";
+      const requesterId =
+        typeof body.requester_id === "string" ? body.requester_id.trim() : "";
       const accept = Boolean(body.accept);
       const now = Date.now();
 
       if (accept) {
         await env.DB.prepare(
           `UPDATE friendships SET status = 'accepted', updated_at = ?
-           WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`
-        ).bind(now, currentUser.id, requesterId, requesterId, currentUser.id).run();
+           WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
+        )
+          .bind(now, currentUser.id, requesterId, requesterId, currentUser.id)
+          .run();
       } else {
         await env.DB.prepare(
-          `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`
-        ).bind(currentUser.id, requesterId, requesterId, currentUser.id).run();
+          `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
+        )
+          .bind(currentUser.id, requesterId, requesterId, currentUser.id)
+          .run();
       }
 
       return jsonResponse({ success: true, accepted: accept });
@@ -468,27 +1277,34 @@ export default {
     if (path.startsWith("social/friends/") && request.method === "DELETE") {
       const friendId = path.slice("social/friends/".length);
       await env.DB.prepare(
-        `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`
-      ).bind(currentUser.id, friendId, friendId, currentUser.id).run();
+        `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
+      )
+        .bind(currentUser.id, friendId, friendId, currentUser.id)
+        .run();
       return jsonResponse({ success: true });
     }
 
     // 8. Blocks: POST social/blocks, DELETE social/blocks/:id
     if (path === "social/blocks" && request.method === "POST") {
       const body: any = await request.json().catch(() => ({}));
-      const targetId = typeof body.user_id === "string" ? body.user_id.trim() : "";
+      const targetId =
+        typeof body.user_id === "string" ? body.user_id.trim() : "";
       if (!targetId || targetId === currentUser.id) {
         return jsonResponse({ error: "Invalid target user" }, 400);
       }
       const now = Date.now();
       await env.DB.prepare(
-        "INSERT OR REPLACE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)"
-      ).bind(currentUser.id, targetId, now).run();
+        "INSERT OR REPLACE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)",
+      )
+        .bind(currentUser.id, targetId, now)
+        .run();
 
       // Remove any existing friendships
       await env.DB.prepare(
-        `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`
-      ).bind(currentUser.id, targetId, targetId, currentUser.id).run();
+        `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
+      )
+        .bind(currentUser.id, targetId, targetId, currentUser.id)
+        .run();
 
       return jsonResponse({ success: true });
     }
@@ -496,8 +1312,10 @@ export default {
     if (path.startsWith("social/blocks/") && request.method === "DELETE") {
       const targetId = path.slice("social/blocks/".length);
       await env.DB.prepare(
-        "DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?"
-      ).bind(currentUser.id, targetId).run();
+        "DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?",
+      )
+        .bind(currentUser.id, targetId)
+        .run();
       return jsonResponse({ success: true });
     }
 
@@ -507,6 +1325,8 @@ export default {
   // Daily cron trigger to expire shares older than 30 days
   async scheduled(event: any, env: Env, ctx: any) {
     const now = Date.now();
-    await env.DB.prepare("DELETE FROM shares WHERE expires_at < ?").bind(now).run();
+    await env.DB.prepare("DELETE FROM shares WHERE expires_at < ?")
+      .bind(now)
+      .run();
   },
 };
