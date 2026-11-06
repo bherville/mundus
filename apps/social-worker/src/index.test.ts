@@ -54,6 +54,21 @@ class MockD1Database {
 
   async execute(sql: string, params: any[]) {
     const s = sql.trim();
+    if (s.startsWith("SELECT id, privacy_mode,")) {
+      const recipientId = params[0];
+      const user = this.tables.users.find((u) => u.id === recipientId);
+      if (!user) return { results: [] };
+      return {
+        results: [
+          {
+            id: user.id,
+            privacy_mode: user.privacy_mode || "public",
+            is_friend: 0,
+            is_blocked: 0,
+          },
+        ],
+      };
+    }
 
     // Batch or table deletions
     if (s === "DELETE FROM shares") {
@@ -271,12 +286,36 @@ class MockD1Database {
     }
 
     if (
+      s.startsWith("DELETE FROM shares WHERE sender_id = ? AND recipient_id = ?")
+    ) {
+      this.tables.shares = this.tables.shares.filter(
+        (sh) => !(sh.sender_id === params[0] && sh.recipient_id === params[1]),
+      );
+      return { success: true };
+    }
+
+    if (
       s.startsWith("DELETE FROM friendships WHERE user_id = ? OR friend_id = ?")
     ) {
       this.tables.friendships = this.tables.friendships.filter(
         (f) => f.user_id !== params[0] && f.friend_id !== params[1],
       );
       return { success: true };
+    }
+
+    if (s.startsWith("INSERT OR REPLACE INTO blocks")) {
+      const [blocker_id, blocked_id, created_at] = params;
+      this.tables.blocks.push({ blocker_id, blocked_id, created_at });
+      return { success: true };
+    }
+
+    if (s.includes("FROM blocks WHERE (blocker_id = ? AND blocked_id = ?)")) {
+      const found = this.tables.blocks.find(
+        (b) =>
+          (b.blocker_id === params[0] && b.blocked_id === params[1]) ||
+          (b.blocker_id === params[2] && b.blocked_id === params[3]),
+      );
+      return { results: found ? [found] : [] };
     }
 
     if (
@@ -351,10 +390,9 @@ class MockD1Database {
       return { success: true };
     }
 
-    if (s.includes("FROM users WHERE id = ?")) {
-      const user = this.tables.users.find(
-        (u) => u.id === params[6] || u.id === params[0],
-      );
+    if (s.includes("WHERE id = ?") && (s.includes("FROM users") || s.includes("SELECT id, privacy_mode"))) {
+      const targetId = params.length > 0 ? params[params.length - 1] : "";
+      const user = this.tables.users.find((u) => u.id === targetId || u.id === params[0]);
       return { results: user ? [user] : [] };
     }
 
@@ -1153,6 +1191,76 @@ describe("Social Worker Endpoints", () => {
         {},
       );
       expect(meRes.status).toBe(401);
+    });
+
+    it("purges pending shares upon blocking and rejects friend requests when blocked", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // Register Alice and Bob
+      const regAlice = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "cf-connecting-ip": "1.1.1.1" },
+          body: JSON.stringify({ handle: "alice_block", display_name: "Alice", privacy_mode: "public" }),
+        }),
+        testEnv,
+        {},
+      );
+      const { user: userAlice, token: tokenAlice } = await regAlice.json();
+
+      const regBob = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "cf-connecting-ip": "2.2.2.2" },
+          body: JSON.stringify({ handle: "bob_block", display_name: "Bob", privacy_mode: "public" }),
+        }),
+        testEnv,
+        {},
+      );
+      const { user: userBob, token: tokenBob } = await regBob.json();
+
+      // Bob shares an addon with Alice
+      const shareReq = new Request("http://localhost/mundus/api/v1/social/share", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tokenBob}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ recipient_id: userAlice.id, kind: "addon", addon_id: "12345" }),
+      });
+      const shareRes = await worker.fetch(shareReq, testEnv, {});
+      if (shareRes.status !== 201) {
+        console.log("shareRes error:", await shareRes.text());
+      }
+      expect(shareRes.status).toBe(201);
+      expect(testDb.tables.shares.length).toBe(1);
+
+      // Alice blocks Bob: POST /mundus/api/v1/social/blocks
+      const blockRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/social/blocks", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenAlice}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userBob.id }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(blockRes.status).toBe(200);
+
+      // Shares from Bob to Alice should be purged
+      expect(testDb.tables.shares.length).toBe(0);
+
+      // Bob tries to send Alice a friend request -> should be rejected with 403 BLOCKED
+      const friendReqRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/social/friends/request", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tokenBob}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userAlice.id }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(friendReqRes.status).toBe(403);
+      const errBody = await friendReqRes.json();
+      expect(errBody.code).toBe("BLOCKED");
     });
   });
 });

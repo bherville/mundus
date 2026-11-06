@@ -2,13 +2,16 @@ package cli
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/spf13/viper"
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
 	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
+	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -18,6 +21,7 @@ type Context struct {
 	BackupManager  *backup.Manager
 	ProfileManager *profile.Manager
 	Store          store.LocalStorer
+	SocialClient   *social.Client
 }
 
 // InitContext initializes and returns a CLI context with all managers ready.
@@ -39,10 +43,24 @@ func InitContext() (*Context, error) {
 	backupm := backup.NewManager(localStorage)
 	profilem := profile.NewManager(localStorage)
 
+	cfg, _ := localStorage.GetConfig()
+	socialc := social.NewClient(cfg.SocialToken)
+	socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, localStorage, privacy.ServiceSocialSharing))
+	socialc.SetOnUnauthorized(func() {
+		if c, err := localStorage.GetConfig(); err == nil {
+			c.SocialToken = ""
+			c.SocialHandle = ""
+			c.SocialDisplayName = ""
+			c.SocialEmail = ""
+			_ = localStorage.SaveConfig(c)
+		}
+	})
+
 	return &Context{
 		AddonManager:   addonm,
 		BackupManager:  backupm,
 		ProfileManager: profilem,
 		Store:          localStorage,
+		SocialClient:   socialc,
 	}, nil
 }

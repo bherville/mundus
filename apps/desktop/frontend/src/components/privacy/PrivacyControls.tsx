@@ -378,13 +378,17 @@ function renderServiceItem(
 function SocialProfileEditor({ config }: { config: any }) {
   const { t } = useTranslation();
   const { fetchConfig } = useSettingsStore();
-  const { updateProfile } = useSocialStore();
+  const { updateProfile, blockedUsers, unblockUser, fetchFriends } = useSocialStore();
 
   const [displayName, setDisplayName] = useState(
     config.social_display_name || "",
   );
   const [email, setEmail] = useState(config.social_email || "");
   const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    fetchFriends();
+  }, [fetchFriends]);
 
   useEffect(() => {
     setDisplayName(config.social_display_name || "");
@@ -491,6 +495,45 @@ function SocialProfileEditor({ config }: { config: any }) {
             </button>
           </div>
         </form>
+
+        {blockedUsers.length > 0 && (
+          <div className="pt-3 border-t border-eso-charcoal/80 space-y-2">
+            <h5 className="text-xs font-bold text-eso-stone uppercase tracking-wider">
+              Blocked Users ({blockedUsers.length})
+            </h5>
+            <div className="space-y-2">
+              {blockedUsers.map((b) => (
+                <div
+                  key={b.id}
+                  className="p-2.5 bg-eso-charcoal/30 border border-eso-charcoal rounded-lg flex items-center justify-between text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-eso-stone line-through mr-2">
+                      {b.display_name}
+                    </span>
+                    <span className="text-eso-charcoal-light font-mono">
+                      @{b.handle}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await unblockUser(b.id);
+                        toast.success(`Unblocked @${b.handle}`);
+                      } catch (err: any) {
+                        toast.error(err.message || "Failed to unblock user");
+                      }
+                    }}
+                    className="px-2 py-1 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-gold text-xs font-semibold rounded transition-colors"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

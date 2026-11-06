@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"text/tabwriter"
@@ -11,6 +12,12 @@ import (
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
 )
+
+// ErrWriter is where PrintError outputs error messages (default os.Stderr).
+var ErrWriter io.Writer = os.Stderr
+
+// OutWriter is where Print and standard text messages output (default os.Stdout).
+var OutWriter io.Writer = os.Stdout
 
 // OutputFormatter defines how data should be formatted and printed
 type OutputFormatter interface {
@@ -38,7 +45,7 @@ func (f *JSONFormatter) Format(data interface{}, headers []string, rows [][]stri
 	if err != nil {
 		return err
 	}
-	fmt.Println(string(b))
+	fmt.Fprintln(OutWriter, string(b))
 	return nil
 }
 
@@ -49,14 +56,14 @@ func (f *YAMLFormatter) Format(data interface{}, headers []string, rows [][]stri
 	if err != nil {
 		return err
 	}
-	fmt.Println(string(b))
+	fmt.Fprintln(OutWriter, string(b))
 	return nil
 }
 
 type CSVFormatter struct{}
 
 func (f *CSVFormatter) Format(data interface{}, headers []string, rows [][]string) error {
-	w := csv.NewWriter(os.Stdout)
+	w := csv.NewWriter(OutWriter)
 	if err := w.Write(headers); err != nil {
 		return err
 	}
@@ -72,7 +79,7 @@ func (f *CSVFormatter) Format(data interface{}, headers []string, rows [][]strin
 type TableFormatter struct{}
 
 func (f *TableFormatter) Format(data interface{}, headers []string, rows [][]string) error {
-	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	w := tabwriter.NewWriter(OutWriter, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, strings.Join(headers, "\t"))
 	for _, row := range rows {
 		fmt.Fprintln(w, strings.Join(row, "\t"))
@@ -97,10 +104,10 @@ func Print(data interface{}, headers []string, rows [][]string) error {
 func PrintError(err error) {
 	format := viper.GetString("output")
 	if format == "json" {
-		fmt.Printf(`{"error": "%s"}`+"\n", err.Error())
+		fmt.Fprintf(ErrWriter, `{"error": "%s"}`+"\n", err.Error())
 	} else if format == "yaml" || format == "yml" {
-		fmt.Printf("error: %s\n", err.Error())
+		fmt.Fprintf(ErrWriter, "error: %s\n", err.Error())
 	} else {
-		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		fmt.Fprintf(ErrWriter, "Error: %v\n", err)
 	}
 }

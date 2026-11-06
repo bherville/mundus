@@ -1445,6 +1445,17 @@ export default {
       if (!targetId || targetId === currentUser.id) {
         return jsonResponse({ error: "Invalid target user" }, 400);
       }
+
+      // Check if blocked in either direction
+      const blockCheck = await env.DB.prepare(
+        "SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
+      )
+        .bind(currentUser.id, targetId, targetId, currentUser.id)
+        .first();
+      if (blockCheck) {
+        return errorResponse("Unable to send friend request to this user", 403, "BLOCKED");
+      }
+
       const now = Date.now();
       await env.DB.prepare(
         `INSERT OR REPLACE INTO friendships (user_id, friend_id, status, requester_id, created_at, updated_at)
@@ -1568,6 +1579,13 @@ export default {
         `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,
       )
         .bind(currentUser.id, targetId, targetId, currentUser.id)
+        .run();
+
+      // Immediately purge any shares sent from the blocked user to current user
+      await env.DB.prepare(
+        "DELETE FROM shares WHERE sender_id = ? AND recipient_id = ?",
+      )
+        .bind(targetId, currentUser.id)
         .run();
 
       return jsonResponse({ success: true });
