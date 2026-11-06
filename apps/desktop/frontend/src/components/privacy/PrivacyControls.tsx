@@ -6,6 +6,8 @@ import { toast } from "react-hot-toast";
 import {
   PRIVACY_CATEGORIES,
   PRIVACY_SERVICES,
+  PrivacyServiceId,
+  PrivacyServiceDefinition,
   PrivacyValues,
   extractPrivacyValues,
 } from "../../privacy/registry";
@@ -19,6 +21,7 @@ export interface SettingToggleRowProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
   disabled?: boolean;
+  endpoints?: string[];
 }
 
 export function SettingToggleRow({
@@ -28,6 +31,7 @@ export function SettingToggleRow({
   checked,
   onChange,
   disabled,
+  endpoints,
 }: SettingToggleRowProps) {
   return (
     <div className="flex justify-between items-start gap-4 py-3">
@@ -35,11 +39,24 @@ export function SettingToggleRow({
         <div className="p-2 bg-eso-charcoal rounded-lg shrink-0 mt-0.5">
           <Icon className="w-5 h-5 text-eso-gold" />
         </div>
-        <div>
+        <div className="space-y-1.5">
           <h4 className="text-sm font-semibold text-eso-light">{title}</h4>
-          <p className="text-xs text-eso-stone mt-0.5 leading-relaxed">
+          <p className="text-xs text-eso-stone leading-relaxed">
             {description}
           </p>
+          {endpoints && endpoints.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {endpoints.map((ep) => (
+                <span
+                  key={ep}
+                  className="bg-eso-charcoal/60 border border-eso-charcoal text-[11px] font-mono text-eso-stone px-2 py-0.5 rounded"
+                  title={`Governed endpoint: ${ep}`}
+                >
+                  {ep}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -66,13 +83,17 @@ export function SettingToggleRow({
 export interface PrivacyControlsProps {
   variant?: "settings" | "wizard";
   values?: PrivacyValues;
-  onChange?: (key: keyof PrivacyValues, value: boolean) => void;
+  onChange?: (key: keyof PrivacyValues, value: any) => void;
+  serviceIds?: PrivacyServiceId[];
+  hideDisclosures?: boolean;
 }
 
 export function PrivacyControls({
   variant = "settings",
   values: propValues,
   onChange: propOnChange,
+  serviceIds,
+  hideDisclosures = false,
 }: PrivacyControlsProps) {
   const { t } = useTranslation();
   const { config, updateConfig } = useSettingsStore();
@@ -105,143 +126,245 @@ export function PrivacyControls({
     }
   };
 
-  const containerClasses = "space-y-6";
-  const cardClasses =
-    variant === "wizard"
-      ? "p-5 bg-eso-charcoal/50 rounded-xl border border-eso-charcoal space-y-4"
-      : "bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden p-6 space-y-4";
+  const activeServices = serviceIds
+    ? PRIVACY_SERVICES.filter((s) => serviceIds.includes(s.id))
+    : PRIVACY_SERVICES;
 
   return (
-    <div className={containerClasses}>
+    <div className="space-y-6">
       {/* Dynamic Privacy Categories & Services */}
       {PRIVACY_CATEGORIES.map((category) => {
-        const servicesInCategory = PRIVACY_SERVICES.filter(
+        const servicesInCategory = activeServices.filter(
           (s) => s.category === category.id,
         );
         if (servicesInCategory.length === 0) return null;
 
+        const CategoryIcon = category.icon;
+
+        if (variant === "wizard") {
+          return (
+            <div
+              key={category.id}
+              className="p-5 bg-eso-charcoal/50 rounded-xl border border-eso-charcoal space-y-4"
+            >
+              <div className="flex items-center gap-2.5">
+                <CategoryIcon className="w-4 h-4 text-eso-gold shrink-0" />
+                <div>
+                  <h3 className="text-sm font-semibold text-eso-light">
+                    {getLocalized(category.titleKey, category.defaultTitle)}
+                  </h3>
+                  <p className="text-xs text-eso-stone">
+                    {getLocalized(category.descKey, category.defaultDesc)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="divide-y divide-eso-charcoal/40">
+                {servicesInCategory.map((service) =>
+                  renderServiceItem(
+                    service,
+                    currentValues,
+                    handleToggle,
+                    handleSubControlChange,
+                    getLocalized,
+                  ),
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        // Standard unified settings card layout matching General/Appearance/Backups
         return (
-          <div key={category.id} className={cardClasses}>
-            <div>
-              <h3 className="text-base font-semibold text-eso-light mb-1">
-                {getLocalized(category.titleKey, category.defaultTitle)}
-              </h3>
-              <p className="text-xs text-eso-stone">
-                {getLocalized(category.descKey, category.defaultDesc)}
-              </p>
+          <div
+            key={category.id}
+            className="bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden"
+          >
+            <div className="p-6 border-b border-eso-charcoal">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-eso-charcoal rounded-lg shrink-0">
+                  <CategoryIcon className="w-5 h-5 text-eso-gold" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-eso-light">
+                    {getLocalized(category.titleKey, category.defaultTitle)}
+                  </h3>
+                  <p className="text-sm text-eso-stone">
+                    {getLocalized(category.descKey, category.defaultDesc)}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <div className="divide-y divide-eso-charcoal/40">
-              {servicesInCategory.map((service) => {
-                const isChecked =
-                  currentValues[service.configKey] !== undefined
-                    ? Boolean(currentValues[service.configKey])
-                    : service.defaultBool;
-
-                return (
-                  <React.Fragment key={service.id}>
-                    <SettingToggleRow
-                      icon={service.icon}
-                      title={getLocalized(service.titleKey, service.defaultTitle)}
-                      description={getLocalized(
-                        service.descKey,
-                        service.defaultDesc,
-                      )}
-                      checked={isChecked}
-                      onChange={(checked) =>
-                        handleToggle(
-                          service.configKey as keyof PrivacyValues,
-                          checked,
-                        )
-                      }
-                    />
-
-                    {/* Sub-controls dependent on parent service enablement */}
-                    {service.subControl && (
-                      <div
-                        className={`py-3 flex justify-between items-center gap-4 transition-opacity ${
-                          !isChecked ? "opacity-50" : ""
-                        }`}
-                      >
-                        <div>
-                          <h4 className="text-sm font-semibold text-eso-light">
-                            {service.subControl.title}
-                          </h4>
-                          <p className="text-xs text-eso-stone mt-0.5">
-                            {service.subControl.description}
-                          </p>
-                        </div>
-                        <select
-                          disabled={!isChecked}
-                          value={
-                            currentValues[service.subControl.configKey] ||
-                            service.subControl.defaultValue
-                          }
-                          onChange={(e) =>
-                            handleSubControlChange(
-                              service.subControl!.configKey,
-                              e.target.value,
-                            )
-                          }
-                          className="bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-1.5 text-sm text-eso-light focus:outline-none focus:border-eso-gold disabled:cursor-not-allowed"
-                        >
-                          {service.subControl.options.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                  </React.Fragment>
-                );
-              })}
+            <div className="p-6 divide-y divide-eso-charcoal/40">
+              {servicesInCategory.map((service) =>
+                renderServiceItem(
+                  service,
+                  currentValues,
+                  handleToggle,
+                  handleSubControlChange,
+                  getLocalized,
+                ),
+              )}
             </div>
           </div>
         );
       })}
 
       {/* Static Disclosure Cards */}
-      <div className={cardClasses}>
-        <div>
-          <h3 className="text-base font-semibold text-eso-light mb-1">
-            {t("settings.privacy.disclosureTitle")}
-          </h3>
-          <p className="text-xs text-eso-stone">
-            Our privacy commitments and local data storage guarantees.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
-          <div className="bg-eso-navy p-4 rounded-lg border border-eso-charcoal flex gap-3">
-            <div className="p-2 bg-eso-charcoal rounded-lg shrink-0 h-fit">
-              <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            </div>
-            <div>
-              <h4 className="text-sm font-semibold text-eso-light mb-1">
-                {t("settings.privacy.localCompanionTitle")}
-              </h4>
-              <p className="text-xs text-eso-stone leading-relaxed">
-                {t("settings.privacy.localCompanionDesc")}
-              </p>
+      {!hideDisclosures && (
+        <div
+          className={
+            variant === "wizard"
+              ? "p-5 bg-eso-charcoal/50 rounded-xl border border-eso-charcoal space-y-4"
+              : "bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden"
+          }
+        >
+          <div
+            className={
+              variant === "wizard" ? "" : "p-6 border-b border-eso-charcoal"
+            }
+          >
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-eso-charcoal rounded-lg shrink-0">
+                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div>
+                <h3
+                  className={
+                    variant === "wizard"
+                      ? "text-sm font-semibold text-eso-light"
+                      : "text-lg font-semibold text-eso-light"
+                  }
+                >
+                  {getLocalized(
+                    "settings.privacy.disclosureTitle",
+                    "Privacy & Data Disclosure",
+                  )}
+                </h3>
+                <p className="text-xs text-eso-stone">
+                  {getLocalized(
+                    "settings.privacy.disclosureDesc",
+                    "Our privacy commitments and local data storage guarantees.",
+                  )}
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="bg-eso-navy p-4 rounded-lg border border-eso-charcoal flex gap-3">
-            <div className="p-2 bg-eso-charcoal rounded-lg shrink-0 h-fit">
-              <Lock className="w-5 h-5 text-eso-gold" />
+          <div
+            className={
+              variant === "wizard"
+                ? "grid grid-cols-1 md:grid-cols-2 gap-4 pt-1"
+                : "p-6 grid grid-cols-1 md:grid-cols-2 gap-4"
+            }
+          >
+            <div className="bg-eso-navy p-4 rounded-lg border border-eso-charcoal flex gap-3">
+              <div className="p-2 bg-eso-charcoal rounded-lg shrink-0 h-fit">
+                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-eso-light mb-1">
+                  {t("settings.privacy.localCompanionTitle")}
+                </h4>
+                <p className="text-xs text-eso-stone leading-relaxed">
+                  {t("settings.privacy.localCompanionDesc")}
+                </p>
+              </div>
             </div>
-            <div>
-              <h4 className="text-sm font-semibold text-eso-light mb-1">
-                {t("settings.privacy.zeroTelemetryTitle")}
-              </h4>
-              <p className="text-xs text-eso-stone leading-relaxed">
-                {t("settings.privacy.zeroTelemetryDesc")}
-              </p>
+
+            <div className="bg-eso-navy p-4 rounded-lg border border-eso-charcoal flex gap-3">
+              <div className="p-2 bg-eso-charcoal rounded-lg shrink-0 h-fit">
+                <Lock className="w-5 h-5 text-eso-gold" />
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-eso-light mb-1">
+                  {t("settings.privacy.zeroTelemetryTitle")}
+                </h4>
+                <p className="text-xs text-eso-stone leading-relaxed">
+                  {t("settings.privacy.zeroTelemetryDesc")}
+                </p>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
+  );
+}
+
+function renderServiceItem(
+  service: PrivacyServiceDefinition,
+  currentValues: PrivacyValues,
+  handleToggle: (key: keyof PrivacyValues, val: boolean) => Promise<void>,
+  handleSubControlChange: (key: string, val: any) => Promise<void>,
+  getLocalized: (key: string, fallback: string) => string,
+) {
+  const isChecked =
+    currentValues[service.configKey] !== undefined
+      ? Boolean(currentValues[service.configKey])
+      : service.defaultBool;
+
+  return (
+    <React.Fragment key={service.id}>
+      <SettingToggleRow
+        icon={service.icon}
+        title={getLocalized(service.titleKey, service.defaultTitle)}
+        description={getLocalized(service.descKey, service.defaultDesc)}
+        endpoints={service.endpoints}
+        checked={isChecked}
+        onChange={(checked) =>
+          handleToggle(service.configKey as keyof PrivacyValues, checked)
+        }
+      />
+
+      {/* Visually nested sub-controls aligned under the parent toggle */}
+      {service.subControl && (
+        <div
+          className={`ml-11 mt-1 mb-3 pl-4 border-l-2 border-eso-charcoal/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-opacity ${
+            !isChecked ? "opacity-50" : ""
+          }`}
+        >
+          <div>
+            <h5 className="text-xs font-semibold text-eso-light">
+              {service.subControl.titleKey
+                ? getLocalized(
+                    service.subControl.titleKey,
+                    service.subControl.title,
+                  )
+                : service.subControl.title}
+            </h5>
+            <p className="text-xs text-eso-stone mt-0.5">
+              {service.subControl.descKey
+                ? getLocalized(
+                    service.subControl.descKey,
+                    service.subControl.description,
+                  )
+                : service.subControl.description}
+            </p>
+          </div>
+          <select
+            disabled={!isChecked}
+            value={
+              currentValues[service.subControl.configKey] ||
+              service.subControl.defaultValue
+            }
+            onChange={(e) =>
+              handleSubControlChange(
+                service.subControl!.configKey,
+                e.target.value,
+              )
+            }
+            className="bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold disabled:cursor-not-allowed shrink-0"
+          >
+            {service.subControl.options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.labelKey ? getLocalized(opt.labelKey, opt.label) : opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+    </React.Fragment>
   );
 }

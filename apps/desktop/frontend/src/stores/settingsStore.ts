@@ -77,6 +77,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       suppressed_prompts: updates.suppressed_prompts !== undefined
         ? updates.suppressed_prompts
         : { ...(currentConfig.suppressed_prompts || {}) },
+      acknowledged_privacy_services: updates.acknowledged_privacy_services !== undefined
+        ? updates.acknowledged_privacy_services
+        : { ...(currentConfig.acknowledged_privacy_services || {}) },
     });
 
     set({ isLoading: true, error: null });

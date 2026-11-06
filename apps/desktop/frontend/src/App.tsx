@@ -28,7 +28,11 @@ import { useProfileStore } from "./stores/profileStore";
 import { AddonDetailsModal } from "./components/AddonDetailsModal";
 import { AuthorDetailsModal } from "./components/AuthorDetailsModal";
 import { DependencyConfirmModal } from "./components/DependencyConfirmModal";
-import { isPrivacyServiceEnabled } from "./privacy/registry";
+import {
+  isPrivacyServiceEnabled,
+  getUnacknowledgedPrivacyServices,
+  PrivacyServiceDefinition,
+} from "./privacy/registry";
 import { UninstallModal } from "./components/UninstallModal";
 import { ImportWizardModal } from "./components/ImportWizardModal";
 import { PerformanceView } from "./views/PerformanceView";
@@ -36,6 +40,8 @@ import { UpdateBanner, UpdateInfo } from "./components/UpdateBanner";
 import { UpdateConsentModal } from "./components/UpdateConsentModal";
 import { UpdateProgressModal } from "./components/UpdateProgressModal";
 import { WhatsNewModal } from "./components/WhatsNewModal";
+import { PrivacyFeatureModal } from "./components/privacy/PrivacyFeatureModal";
+import { SocialOnboardingModal } from "./components/social/SocialOnboardingModal";
 import { ShareWithUserModal } from "./components/social/ShareWithUserModal";
 import { SocialInboxDrawer } from "./components/social/SocialInboxDrawer";
 import { useSocialStore } from "./stores/socialStore";
@@ -53,6 +59,10 @@ export default function App() {
   const [appUpdateInfo, setAppUpdateInfo] = useState<UpdateInfo | null>(null);
   const [appUpdateDismissed, setAppUpdateDismissed] = useState(false);
   const [showConsentModal, setShowConsentModal] = useState(false);
+  const [unackPrivacyServices, setUnackPrivacyServices] = useState<
+    PrivacyServiceDefinition[]
+  >([]);
+  const [showSocialOnboarding, setShowSocialOnboarding] = useState(false);
   const [isUpdatingApp, setIsUpdatingApp] = useState(false);
   const [updateProgressMessage, setUpdateProgressMessage] = useState("");
   const [showWhatsNewModal, setShowWhatsNewModal] = useState(false);
@@ -203,6 +213,34 @@ export default function App() {
       );
     }
   }, [checkUpdates]);
+
+  // Check for newly added privacy services or onboarding prompts once on startup
+  const hasCheckedOnboarding = useRef(false);
+  useEffect(() => {
+    if (!config || !config.setup_complete || hasCheckedOnboarding.current) {
+      return;
+    }
+
+    // 1. Check for newly introduced privacy framework services
+    const unack = getUnacknowledgedPrivacyServices(config);
+    if (unack.length > 0) {
+      hasCheckedOnboarding.current = true;
+      setUnackPrivacyServices(unack);
+      return;
+    }
+
+    // 2. Check for Social onboarding if enabled and user has no @handle
+    const isSocialEnabled = isPrivacyServiceEnabled(config, "social_sharing");
+    const hasHandle = Boolean(config.social_handle && config.social_token);
+    const isSuppressed = useSettingsStore
+      .getState()
+      .isPromptSuppressed("social_onboarding");
+
+    if (isSocialEnabled && !hasHandle && !isSuppressed) {
+      hasCheckedOnboarding.current = true;
+      setShowSocialOnboarding(true);
+    }
+  }, [config]);
 
   // Run update check once on startup if enabled
   useEffect(() => {
@@ -376,6 +414,32 @@ export default function App() {
           setShowWhatsNewModal(false);
           window.location.hash = "#/about";
         }}
+      />
+      {unackPrivacyServices.length > 0 && (
+        <PrivacyFeatureModal
+          unacknowledgedServices={unackPrivacyServices}
+          onComplete={() => {
+            setUnackPrivacyServices([]);
+            const updatedConfig = useSettingsStore.getState().config;
+            const isSocialEnabled = isPrivacyServiceEnabled(
+              updatedConfig,
+              "social_sharing",
+            );
+            const hasHandle = Boolean(
+              updatedConfig?.social_handle && updatedConfig?.social_token,
+            );
+            const isSuppressed = useSettingsStore
+              .getState()
+              .isPromptSuppressed("social_onboarding");
+            if (isSocialEnabled && !hasHandle && !isSuppressed) {
+              setShowSocialOnboarding(true);
+            }
+          }}
+        />
+      )}
+      <SocialOnboardingModal
+        isOpen={showSocialOnboarding && unackPrivacyServices.length === 0}
+        onClose={() => setShowSocialOnboarding(false)}
       />
       <ShareWithUserModal />
       <SocialInboxDrawer />

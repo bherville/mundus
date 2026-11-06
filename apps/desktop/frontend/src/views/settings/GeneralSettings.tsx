@@ -191,8 +191,11 @@ export function GeneralSettings() {
                   {config.suppressed_prompts["whats_new"] && (
                     <li>{t("prompts.whatsNewSuppressed", "What's New modal is currently suppressed on updates")}</li>
                   )}
+                  {config.suppressed_prompts["social_onboarding"] && (
+                    <li>{t("prompts.socialOnboardingSuppressed", "Social handle onboarding modal is currently suppressed on startup")}</li>
+                  )}
                   {Object.keys(config.suppressed_prompts)
-                    .filter((k) => k !== "whats_new")
+                    .filter((k) => k !== "whats_new" && k !== "social_onboarding")
                     .map((k) => (
                       <li key={k}>Custom confirmation suppressed: {k}</li>
                     ))}

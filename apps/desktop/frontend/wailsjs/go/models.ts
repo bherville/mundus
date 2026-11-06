@@ -824,6 +824,7 @@ export namespace store {
     author_links: domain.AuthorLink[];
     last_seen_app_version: string;
     suppressed_prompts: Record<string, boolean>;
+    acknowledged_privacy_services?: Record<string, boolean>;
     social_enabled?: boolean;
     social_user_id?: string;
     social_handle?: string;
@@ -882,6 +883,7 @@ export namespace store {
       );
       this.last_seen_app_version = source["last_seen_app_version"];
       this.suppressed_prompts = source["suppressed_prompts"];
+      this.acknowledged_privacy_services = source["acknowledged_privacy_services"];
       this.social_enabled = source["social_enabled"];
       this.social_user_id = source["social_user_id"];
       this.social_handle = source["social_handle"];

@@ -53,6 +53,32 @@ func TestRegistry_AllServicesAndDefaults(t *testing.T) {
 	if v.GetString("social_privacy_mode") != "public" {
 		t.Errorf("expected social_privacy_mode public, got %s", v.GetString("social_privacy_mode"))
 	}
+
+	// Verify legacy baseline map and unacknowledged detection
+	baseline := privacy.LegacyBaselineMap()
+	if len(baseline) != 4 {
+		t.Fatalf("expected 4 legacy baseline services, got %d", len(baseline))
+	}
+	if !baseline[string(privacy.ServiceShareShortener)] || !baseline[string(privacy.ServiceAppUpdates)] ||
+		!baseline[string(privacy.ServiceAddonUpdates)] || !baseline[string(privacy.ServiceRemoteMedia)] {
+		t.Errorf("expected legacy baseline to contain shortener, updates, and remote media")
+	}
+	if baseline[string(privacy.ServiceSocialSharing)] {
+		t.Errorf("social_sharing should NOT be in legacy baseline")
+	}
+
+	unack := privacy.UnacknowledgedServices(baseline)
+	if len(unack) != 1 || unack[0].ID != privacy.ServiceSocialSharing {
+		t.Errorf("expected social_sharing to be unacknowledged with baseline map, got %+v", unack)
+	}
+
+	allAck := privacy.AllAcknowledgedMap()
+	if len(allAck) != 5 {
+		t.Errorf("expected 5 acknowledged in AllAcknowledgedMap, got %d", len(allAck))
+	}
+	if len(privacy.UnacknowledgedServices(allAck)) != 0 {
+		t.Errorf("expected 0 unacknowledged when all are acknowledged")
+	}
 }
 
 func TestPolicy_IsEnabledAndRequireEnabled(t *testing.T) {

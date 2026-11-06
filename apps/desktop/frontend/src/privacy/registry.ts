@@ -22,11 +22,13 @@ export interface PrivacyCategoryDefinition {
   descKey: string;
   defaultTitle: string;
   defaultDesc: string;
+  icon: LucideIcon;
 }
 
 export interface PrivacySubControlOption {
   label: string;
   value: string;
+  labelKey?: string;
 }
 
 export interface PrivacySubControl {
@@ -34,6 +36,8 @@ export interface PrivacySubControl {
   configKey: string;
   title: string;
   description: string;
+  titleKey?: string;
+  descKey?: string;
   type: "select";
   options: PrivacySubControlOption[];
   defaultValue: string;
@@ -51,6 +55,7 @@ export interface PrivacyServiceDefinition {
   icon: LucideIcon;
   endpoints: string[];
   subControl?: PrivacySubControl;
+  legacyBaseline?: boolean;
 }
 
 export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
@@ -61,6 +66,7 @@ export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
     defaultTitle: "Sharing & Link Privacy",
     defaultDesc:
       "Configure how Mundus generates shared addon links and communicates with URL shortening services.",
+    icon: Link2,
   },
   {
     id: "network",
@@ -69,6 +75,7 @@ export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
     defaultTitle: "Network & Updates",
     defaultDesc:
       "Control automatic background network requests for application and addon updates.",
+    icon: RefreshCw,
   },
   {
     id: "media",
@@ -77,6 +84,7 @@ export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
     defaultTitle: "Media & Content",
     defaultDesc:
       "Control third-party content and image loading while browsing addons.",
+    icon: ImageIcon,
   },
   {
     id: "social",
@@ -85,6 +93,7 @@ export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
     defaultTitle: "Social Sharing & In-App Discovery",
     defaultDesc:
       "Control your in-app discoverability and who can share addons with you.",
+    icon: Users,
   },
 ];
 
@@ -101,6 +110,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Create short https://apps.bherville.com/mundus/s/* links when sharing addons with others.",
     icon: Link2,
     endpoints: ["https://apps.bherville.com/mundus/s/*"],
+    legacyBaseline: true,
   },
   {
     id: "app_updates",
@@ -117,6 +127,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://gitlab.com/api/v4/projects/83372077/releases",
       "https://*.backblazeb2.com/*",
     ],
+    legacyBaseline: true,
   },
   {
     id: "addon_updates",
@@ -133,6 +144,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://api.esoui.com/*",
       "https://apps.bherville.com/mundus/catalog/*",
     ],
+    legacyBaseline: true,
   },
   {
     id: "remote_media",
@@ -146,6 +158,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Allow loading screenshots and media from third-party image hosts in addon details.",
     icon: ImageIcon,
     endpoints: ["https://cdn.esoui.com/*", "https://*.mmoui.com/*"],
+    legacyBaseline: true,
   },
   {
     id: "social_sharing",
@@ -159,17 +172,32 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Allow discovering users and sharing addons directly within Mundus.",
     icon: Users,
     endpoints: ["https://apps.bherville.com/mundus/api/*"],
+    legacyBaseline: false,
     subControl: {
       id: "social_privacy_mode",
       configKey: "social_privacy_mode",
       title: "Discoverability & Sharing Privacy",
       description:
         "Choose who can find your profile and send addon shares to your inbox.",
+      titleKey: "settings.privacy.socialPrivacyModeTitle",
+      descKey: "settings.privacy.socialPrivacyModeDesc",
       type: "select",
       options: [
-        { label: "Public (Everyone)", value: "public" },
-        { label: "Friends Only", value: "friends_only" },
-        { label: "Private (Hidden)", value: "private" },
+        {
+          label: "Public (Everyone)",
+          value: "public",
+          labelKey: "settings.privacy.socialPrivacyPublic",
+        },
+        {
+          label: "Friends Only",
+          value: "friends_only",
+          labelKey: "settings.privacy.socialPrivacyFriends",
+        },
+        {
+          label: "Private (Hidden)",
+          value: "private",
+          labelKey: "settings.privacy.socialPrivacyPrivate",
+        },
       ],
       defaultValue: "public",
     },
@@ -215,8 +243,47 @@ export function extractPrivacyValues(config: any): PrivacyValues {
   return values;
 }
 
+export function getEffectiveAcknowledgedServices(
+  config: any,
+): Record<string, boolean> {
+  const ack = config?.acknowledged_privacy_services;
+  if (ack && Object.keys(ack).length > 0) {
+    return { ...ack };
+  }
+  if (config?.setup_complete) {
+    const baseline: Record<string, boolean> = {};
+    for (const svc of PRIVACY_SERVICES) {
+      if (svc.legacyBaseline) {
+        baseline[svc.id] = true;
+      }
+    }
+    return baseline;
+  }
+  return {};
+}
+
+export function getUnacknowledgedPrivacyServices(
+  config: any,
+): PrivacyServiceDefinition[] {
+  if (!config || !config.setup_complete) return [];
+  const ack = getEffectiveAcknowledgedServices(config);
+  return PRIVACY_SERVICES.filter((svc) => !ack[svc.id]);
+}
+
+export function buildAcknowledgedServicesMap(
+  config: any,
+  serviceIds: PrivacyServiceId[] = PRIVACY_SERVICES.map((s) => s.id),
+): Record<string, boolean> {
+  const next = getEffectiveAcknowledgedServices(config);
+  for (const id of serviceIds) {
+    next[id] = true;
+  }
+  return next;
+}
+
 export function buildPrivacyConfigPatch(
   values: PrivacyValues,
+  config?: any,
 ): Record<string, any> {
   const patch: Record<string, any> = {};
   for (const svc of PRIVACY_SERVICES) {
@@ -226,6 +293,9 @@ export function buildPrivacyConfigPatch(
     if (svc.subControl && values[svc.subControl.configKey] !== undefined) {
       patch[svc.subControl.configKey] = values[svc.subControl.configKey];
     }
+  }
+  if (config) {
+    patch.acknowledged_privacy_services = buildAcknowledgedServicesMap(config);
   }
   return patch;
 }
