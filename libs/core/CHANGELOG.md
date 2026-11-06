@@ -1,5 +1,11 @@
 # mundus-core
 
+## 0.46.1
+
+### Patch Changes
+
+- e150319: Add repository AI steering guidelines (`AGENTS.md`) and automated privacy opt-out enforcement tests.
+
 ## 0.46.0
 
 ## 0.45.1
