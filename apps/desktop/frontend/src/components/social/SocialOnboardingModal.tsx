@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { X, Users, User, Mail, CheckCircle, Loader2 } from "lucide-react";
+import { X, Users, User, Mail, CheckCircle, Loader2, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
@@ -186,30 +186,33 @@ export function SocialOnboardingModal({
                 "Discoverability & Sharing Privacy",
               )}
             </label>
-            <select
-              value={privacyMode}
-              onChange={(e) => setPrivacyMode(e.target.value)}
-              className="w-full bg-eso-charcoal/50 border border-eso-charcoal rounded-lg px-3 py-2 text-sm text-eso-light focus:outline-none focus:border-eso-gold"
-            >
-              <option value="public">
-                {t(
-                  "settings.privacy.socialPrivacyPublic",
-                  "Public (Everyone)",
-                )}
-              </option>
-              <option value="friends_only">
-                {t(
-                  "settings.privacy.socialPrivacyFriends",
-                  "Friends Only",
-                )}
-              </option>
-              <option value="private">
-                {t(
-                  "settings.privacy.socialPrivacyPrivate",
-                  "Private (Hidden)",
-                )}
-              </option>
-            </select>
+            <div className="relative">
+              <select
+                value={privacyMode}
+                onChange={(e) => setPrivacyMode(e.target.value)}
+                className="w-full appearance-none bg-eso-charcoal border border-eso-charcoal rounded-lg pl-3 pr-8 py-2 text-sm text-eso-light focus:outline-none focus:border-eso-gold cursor-pointer"
+              >
+                <option value="public" className="bg-eso-charcoal text-eso-light">
+                  {t(
+                    "settings.privacy.socialPrivacyPublic",
+                    "Public (Everyone)",
+                  )}
+                </option>
+                <option value="friends_only" className="bg-eso-charcoal text-eso-light">
+                  {t(
+                    "settings.privacy.socialPrivacyFriends",
+                    "Friends Only",
+                  )}
+                </option>
+                <option value="private" className="bg-eso-charcoal text-eso-light">
+                  {t(
+                    "settings.privacy.socialPrivacyPrivate",
+                    "Private (Hidden)",
+                  )}
+                </option>
+              </select>
+              <ChevronDown className="w-4 h-4 text-eso-stone absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
 
           {/* Footer controls & Never show again */}
