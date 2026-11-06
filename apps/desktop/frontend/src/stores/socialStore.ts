@@ -100,13 +100,22 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     get().fetchNotifications();
     get().fetchFriends();
 
-    // Background polling fallback every 60 seconds
+    // Background safety fallback polling (120s) in case socket reconnects during network sleep
     const intervalId = setInterval(() => {
       get().fetchNotifications();
       get().fetchFriends();
-    }, 60000);
+    }, 120000);
+
+    const seenEventIds = new Set<string>();
 
     const handleSocialEvent = (event: any) => {
+      if (event.id && seenEventIds.has(event.id)) {
+        return;
+      }
+      if (event.id) {
+        seenEventIds.add(event.id);
+      }
+
       if (event.type === "share:received" && event.notification) {
         set((state) => {
           const exists = state.notifications.some(

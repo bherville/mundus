@@ -1135,6 +1135,7 @@ export default {
           await hub.fetch("http://internal/notify", {
             method: "POST",
             body: JSON.stringify({
+              id: crypto.randomUUID(),
               type: "share:received",
               notification,
               timestamp: now,
@@ -1311,6 +1312,7 @@ export default {
           await hub.fetch("http://internal/notify", {
             method: "POST",
             body: JSON.stringify({
+              id: crypto.randomUUID(),
               type: "friend:request",
               sender: {
                 id: currentUser.id,
@@ -1353,6 +1355,7 @@ export default {
             await hub.fetch("http://internal/notify", {
               method: "POST",
               body: JSON.stringify({
+                id: crypto.randomUUID(),
                 type: "friend:accepted",
                 sender: {
                   id: currentUser.id,

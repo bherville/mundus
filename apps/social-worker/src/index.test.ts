@@ -841,7 +841,102 @@ describe("Social Worker Endpoints", () => {
 
       // 3. Reader should receive broadcasted event
       const chunk = await reader.read();
-      expect(decoder.decode(chunk.value)).toContain(`data: ${eventPayload}\n\n`);
+      const decoded = decoder.decode(chunk.value);
+      expect(decoded).toContain("notif-123");
+      expect(decoded).toContain("share:received");
+    });
+
+    it("persists unacknowledged events in Durable Outbox, replays on connect, and removes on ACK", async () => {
+      const storageMap = new Map<string, any>();
+      const mockStorage = {
+        map: storageMap,
+        alarm: null as number | null,
+        async get(k: string) { return storageMap.get(k); },
+        async put(k: string, v: any) { storageMap.set(k, v); },
+        async delete(k: string) { storageMap.delete(k); },
+        async list(opts?: any) {
+          const res = new Map<string, any>();
+          const prefix = opts?.prefix || "";
+          for (const [k, v] of storageMap.entries()) {
+            if (k.startsWith(prefix)) res.set(k, v);
+          }
+          return res;
+        },
+        async getAlarm() { return this.alarm; },
+        async setAlarm(t: number) { this.alarm = t; },
+      };
+
+      const mockState = {
+        storage: mockStorage,
+        acceptWebSocket: () => {},
+        getWebSockets: () => [],
+      };
+      const hub = new UserNotificationHub(mockState, {});
+
+      // 1. Post notification while user is offline (no WS or SSE connected)
+      const notifyRes = await hub.fetch(
+        new Request("http://internal/notify", {
+          method: "POST",
+          body: JSON.stringify({
+            id: "msg-offline-1",
+            type: "friend:accepted",
+            sender: { handle: "charlie" },
+          }),
+        }),
+      );
+      expect(notifyRes.status).toBe(200);
+      const resJson = await notifyRes.json();
+      expect(resJson.sent).toBe(0);
+      expect(resJson.queued).toBe(true);
+
+      // Verify event was saved into outbox storage and alarm was scheduled
+      expect(storageMap.size).toBe(1);
+      expect(mockStorage.alarm).toBeGreaterThan(Date.now());
+
+      // 2. Client connects via WebSocket -> Hub replays stored event
+      const sentFrames: string[] = [];
+      const mockClientWs = {
+        send: (msg: string) => sentFrames.push(msg),
+      };
+      // Mock acceptWebSocket capturing server socket
+      let serverWs: any = null;
+      mockState.acceptWebSocket = (server: any) => {
+        serverWs = server;
+        serverWs.send = (msg: string) => sentFrames.push(msg);
+      };
+
+      const wsUpgradeReq = new Request("http://internal/stream", {
+        headers: { Upgrade: "websocket" },
+      });
+      const wsUpgradeRes = await hub.fetch(wsUpgradeReq);
+      expect([101, 200]).toContain(wsUpgradeRes.status);
+
+      // Replay should have sent the offline message to the new socket
+      expect(sentFrames.length).toBe(1);
+      const replayed = JSON.parse(sentFrames[0]);
+      expect(replayed.id).toBe("msg-offline-1");
+      expect(replayed.type).toBe("friend:accepted");
+
+      // 3. Client acknowledges receipt of the event
+      await hub.webSocketMessage(serverWs, JSON.stringify({ type: "ack", id: "msg-offline-1" }));
+
+      // Event should now be deleted from outbox storage
+      expect(storageMap.size).toBe(0);
+
+      // 4. Test TTL alarm cleanup for expired events
+      storageMap.set("evt:000000000001000:expired-1", {
+        id: "expired-1",
+        timestamp: Date.now() - 8 * 24 * 60 * 60 * 1000, // 8 days ago
+      });
+      storageMap.set("evt:999999999999000:valid-1", {
+        id: "valid-1",
+        timestamp: Date.now(),
+      });
+      expect(storageMap.size).toBe(2);
+
+      await hub.alarm();
+      expect(storageMap.has("evt:000000000001000:expired-1")).toBe(false);
+      expect(storageMap.size).toBe(1);
     });
 
     it("dispatches real-time events for friend requests and friend acceptances", async () => {
