@@ -1,3 +1,9 @@
+## 0.42.1
+
+### Patch Changes
+
+- 0c0db93: Fix silent desktop launch crashes caused by concurrent config and manager access.
+
 ## 0.42.0
 
 ## 0.41.0
