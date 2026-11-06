@@ -727,7 +727,7 @@ describe("Social Worker Endpoints", () => {
     });
 
     it("purges all tables when confirmed with PURGE_ALL", async () => {
-      mockDb.tables.users.push({ id: "u1", handle: "purge_me" });
+      mockDb.tables.users.push({ id: "u1", handle: "purge_me", token_hash: "hash1" });
       mockDb.tables.shares.push({ id: "s1" });
 
       // Bad confirm keyword
@@ -1036,6 +1036,123 @@ describe("Social Worker Endpoints", () => {
       expect(pushedEvents[1].type).toBe("friend:accepted");
       expect(pushedEvents[1].sender.id).toBe(userBob.id);
       expect(pushedEvents[1].sender.handle).toBe("bob");
+    });
+
+    it("supports /v1/ URL path versioning, backward compatibility, and rejects unsupported versions", async () => {
+      // 1. Versioned route: POST /mundus/api/v1/users/register
+      const v1Reg = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "v1user",
+            display_name: "V1 User",
+            privacy_mode: "public",
+          }),
+        }),
+        env,
+        {},
+      );
+      expect(v1Reg.status).toBe(201);
+      expect(v1Reg.headers.get("X-Mundus-API-Version")).toBe("1");
+      const { token } = await v1Reg.json();
+
+      // 2. Versioned route: GET /mundus/api/v1/users/me
+      const v1Me = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env,
+        {},
+      );
+      expect(v1Me.status).toBe(200);
+      expect(v1Me.headers.get("X-Mundus-API-Version")).toBe("1");
+
+      // 3. Backward compatible legacy route: GET /mundus/api/users/me
+      const legacyMe = await worker.fetch(
+        new Request("http://localhost/mundus/api/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env,
+        {},
+      );
+      expect(legacyMe.status).toBe(200);
+
+      // 4. Unsupported future version: GET /mundus/api/v99/users/me -> 400
+      const v99Me = await worker.fetch(
+        new Request("http://localhost/mundus/api/v99/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        env,
+        {},
+      );
+      expect(v99Me.status).toBe(400);
+      const v99Body = await v99Me.json();
+      expect(v99Body.code).toBe("UNSUPPORTED_API_VERSION");
+    });
+
+    it("triggers hub revocation on DELETE users/me and DELETE admin/users/:id", async () => {
+      let revokedCount = 0;
+      const testDb = new MockD1Database();
+      const testEnv = {
+        ...env,
+        DB: testDb,
+        NOTIFICATION_HUB: {
+          idFromName: (name: string) => name,
+          get: (id: string) => ({
+            fetch: async (reqOrUrl: any, init?: any) => {
+              const url = typeof reqOrUrl === "string" ? reqOrUrl : reqOrUrl.url;
+              if (url.includes("/revoke")) {
+                revokedCount++;
+                return new Response(JSON.stringify({ success: true }), {
+                  headers: { "Content-Type": "application/json" },
+                });
+              }
+              return new Response("ok");
+            },
+          }),
+        },
+      };
+
+      // Register user
+      const reg = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "1.2.3.4",
+          },
+          body: JSON.stringify({
+            handle: "revoketest",
+            display_name: "Revoke Test",
+            privacy_mode: "public",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      const { user, token } = await reg.json();
+      // User deletes own account: DELETE /mundus/api/v1/users/me
+      const delRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(delRes.status).toBe(200);
+      expect(revokedCount).toBe(1);
+
+      // Subsequent call with token should be unauthorized
+      const meRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(meRes.status).toBe(401);
     });
   });
 });

@@ -14,11 +14,15 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/buildconfig"
 )
 
+// ErrUnauthorized indicates the user token is invalid, expired, or has been revoked.
+var ErrUnauthorized = errors.New("unauthorized: social token invalid or revoked")
+
 // Client is the HTTP client for communicating with the Mundus social backend.
 type Client struct {
-	httpClient *http.Client
-	baseURL    string
-	token      string
+	httpClient     *http.Client
+	baseURL        string
+	token          string
+	onUnauthorized func()
 }
 
 // NewClient creates a new social API client.
@@ -31,6 +35,11 @@ func NewClient(token string) *Client {
 		baseURL: baseURL,
 		token:   token,
 	}
+}
+
+// SetOnUnauthorized registers a callback when an HTTP 401 Unauthorized response is encountered.
+func (c *Client) SetOnUnauthorized(fn func()) {
+	c.onUnauthorized = fn
 }
 
 // SetToken updates the client's bearer token.
@@ -75,12 +84,20 @@ func (c *Client) newRequest(method, endpoint string, body interface{}) (*http.Re
 	}
 
 	relEndpoint := strings.TrimPrefix(endpoint, "/")
-	// If baseURL does not already end with /api and endpoint doesn't start with api/, prefix it
+	// Canonical path uses /api/v1/... (or /v1/... if baseURL already includes /api)
 	var fullURL string
-	if strings.HasSuffix(c.baseURL, "/api") || strings.HasPrefix(relEndpoint, "api/") {
+	if strings.HasSuffix(c.baseURL, "/api") {
+		if strings.HasPrefix(relEndpoint, "v1/") {
+			fullURL = fmt.Sprintf("%s/%s", c.baseURL, relEndpoint)
+		} else {
+			fullURL = fmt.Sprintf("%s/v1/%s", c.baseURL, relEndpoint)
+		}
+	} else if strings.HasPrefix(relEndpoint, "api/") {
 		fullURL = fmt.Sprintf("%s/%s", c.baseURL, relEndpoint)
-	} else {
+	} else if strings.HasPrefix(relEndpoint, "v1/") {
 		fullURL = fmt.Sprintf("%s/api/%s", c.baseURL, relEndpoint)
+	} else {
+		fullURL = fmt.Sprintf("%s/api/v1/%s", c.baseURL, relEndpoint)
 	}
 
 	req, err := http.NewRequest(method, fullURL, bodyReader)
@@ -109,6 +126,13 @@ func (c *Client) doRequest(req *http.Request, out interface{}) error {
 
 	if resp.StatusCode == http.StatusTooManyRequests {
 		return errors.New("rate limit exceeded, please try again in a moment")
+	}
+
+	if resp.StatusCode == http.StatusUnauthorized {
+		if c.onUnauthorized != nil {
+			c.onUnauthorized()
+		}
+		return ErrUnauthorized
 	}
 
 	if resp.StatusCode >= 400 {

@@ -231,6 +231,69 @@ export class UserNotificationHub {
       );
     }
 
+    // 4. Internal account revocation / purge push (POST /revoke)
+    if (request.method === "POST" && url.pathname.endsWith("/revoke")) {
+      const now = Date.now();
+      const event = {
+        id: crypto.randomUUID(),
+        type: "account:deleted",
+        timestamp: now,
+      };
+      const payloadStr = JSON.stringify(event);
+
+      // Purge outbox storage and delete any alarm
+      if (this.state.storage) {
+        try {
+          await this.state.storage.deleteAll();
+          if (this.state.storage.deleteAlarm) {
+            await this.state.storage.deleteAlarm();
+          }
+        } catch (err) {
+          console.warn("Failed to purge hub storage on revoke:", err);
+        }
+      }
+
+      // Broadcast to open WebSockets and close them with 4001
+      const sockets = this.state.getWebSockets
+        ? this.state.getWebSockets()
+        : [];
+      let closedWs = 0;
+      for (const ws of sockets) {
+        try {
+          ws.send(payloadStr);
+          try {
+            ws.close(4001, "Account deleted or token revoked");
+          } catch {}
+          closedWs++;
+        } catch {}
+      }
+
+      // Broadcast to open SSE writers and close them
+      const encoder = new TextEncoder();
+      const sseData = encoder.encode(
+        `id: ${event.id}\ndata: ${payloadStr}\n\n`,
+      );
+      for (const writer of Array.from(this.sseWriters)) {
+        try {
+          writer.write(sseData).catch(() => {});
+          writer.close().catch(() => {});
+        } catch {}
+      }
+      this.sseWriters.clear();
+
+      return new Response(
+        JSON.stringify({
+          success: true,
+          closed_connections: closedWs,
+          timestamp: now,
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }
+
     return new Response("Not found", { status: 404 });
   }
 

@@ -352,6 +352,11 @@ func (a *App) onPrivacyServiceEnabled(id privacy.ServiceID, cfg store.Config) {
 }
 
 func (a *App) handleSocialStreamEvent(event social.StreamEvent) {
+	if event.Type == "account:deleted" {
+		a.handleSocialAccountRevoked()
+		return
+	}
+
 	runtime.EventsEmit(a.ctx, "social-event", event)
 
 	if a.storer != nil {
@@ -376,6 +381,37 @@ func (a *App) handleSocialStreamEvent(event social.StreamEvent) {
 			}
 		}
 	}
+}
+
+// handleSocialAccountRevoked handles real-time account deletion or token revocation from the server.
+func (a *App) handleSocialAccountRevoked() {
+	a.mu.Lock()
+	if a.socials != nil {
+		a.socials.Stop()
+		a.socials = nil
+	}
+	if a.socialc != nil {
+		a.socialc.SetToken("")
+	}
+	a.mu.Unlock()
+
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			cfg.SocialUserID = ""
+			cfg.SocialHandle = ""
+			cfg.SocialDisplayName = ""
+			cfg.SocialEmail = ""
+			cfg.SocialToken = ""
+			if cfg.SuppressedPrompts != nil {
+				delete(cfg.SuppressedPrompts, "social_onboarding")
+			}
+			_ = a.storer.SaveConfig(cfg)
+		}
+	}
+
+	runtime.EventsEmit(a.ctx, "social-event", social.StreamEvent{
+		Type: "account:deleted",
+	})
 }
 
 func (a *App) startSocialStream(cfg store.Config) {
@@ -1818,6 +1854,7 @@ func (a *App) getSocialClient() *social.Client {
 			}
 		}
 		a.socialc = social.NewClient(token)
+		a.socialc.SetOnUnauthorized(a.handleSocialAccountRevoked)
 		if a.storer != nil {
 			a.socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceSocialSharing))
 		}

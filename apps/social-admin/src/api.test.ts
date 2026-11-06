@@ -26,7 +26,7 @@ describe("Admin API Client", () => {
     setApiBaseUrl("http://localhost:8787");
     expect(getApiBaseUrl()).toBe("http://localhost:8787");
     setApiBaseUrl("");
-    expect(getApiBaseUrl()).toBe("https://apps.bherville.com/mundus/admin/api");
+    expect(getApiBaseUrl()).toBe("https://apps.bherville.com/mundus/admin/api/v1");
   });
 
   it("sends Authorization, X-Admin-Token headers, and credentials: 'include' with requests", async () => {

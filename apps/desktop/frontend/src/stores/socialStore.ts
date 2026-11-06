@@ -155,6 +155,20 @@ export const useSocialStore = create<SocialState>((set, get) => ({
           icon: "🎉",
           duration: 5000,
         });
+      } else if (event.type === "account:deleted") {
+        seenEventIds.clear();
+        set({
+          notifications: [],
+          friends: [],
+          incomingRequests: [],
+          outgoingRequests: [],
+          blockedUsers: [],
+        });
+        useSettingsStore.getState().fetchConfig();
+        toast("Your social profile was reset or removed. Please claim a new @handle.", {
+          icon: "ℹ️",
+          duration: 6000,
+        });
       }
     };
 

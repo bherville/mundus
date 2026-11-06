@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -14,6 +15,9 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/buildconfig"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 )
+
+// ErrStreamUnauthorized indicates that the social stream returned 401 Unauthorized or closed due to revocation.
+var ErrStreamUnauthorized = errors.New("social stream unauthorized")
 
 // StreamManager maintains a persistent real-time connection (WebSocket with SSE fallback)
 // to the social notification hub.
@@ -102,10 +106,26 @@ func (sm *StreamManager) runLoop(ctx context.Context, baseURL, token string, onE
 		connectedAt := time.Now()
 		// Primary transport: WebSocket with automatic client ACK
 		err := sm.connectAndStreamWS(ctx, baseURL, token, onEvent)
+		if errors.Is(err, ErrStreamUnauthorized) {
+			logger.Warnf("Social stream received unauthorized (token revoked or account deleted). Stopping reconnect loop.")
+			if onEvent != nil {
+				onEvent(StreamEvent{Type: "account:deleted"})
+			}
+			sm.Stop()
+			return
+		}
 		if err != nil {
 			logger.Debugf("Social WebSocket failed (%v), attempting SSE fallback...", err)
 			// Secondary fallback: Server-Sent Events (SSE)
 			err = sm.connectAndStreamSSE(ctx, baseURL, token, onEvent)
+			if errors.Is(err, ErrStreamUnauthorized) {
+				logger.Warnf("Social stream SSE unauthorized. Stopping reconnect loop.")
+				if onEvent != nil {
+					onEvent(StreamEvent{Type: "account:deleted"})
+				}
+				sm.Stop()
+				return
+			}
 			if err != nil {
 				logger.Debugf("Social stream disconnected: %v. Reconnecting in %v...", err, backoff)
 			}
@@ -128,9 +148,9 @@ func (sm *StreamManager) runLoop(ctx context.Context, baseURL, token string, onE
 }
 
 func (sm *StreamManager) buildStreamURL(baseURL string) string {
-	rel := "api/social/notifications/stream"
+	rel := "api/v1/social/notifications/stream"
 	if strings.HasSuffix(baseURL, "/api") {
-		return fmt.Sprintf("%s/social/notifications/stream", baseURL)
+		return fmt.Sprintf("%s/v1/social/notifications/stream", baseURL)
 	}
 	return fmt.Sprintf("%s/%s", baseURL, rel)
 }
@@ -157,6 +177,9 @@ func (sm *StreamManager) connectAndStreamWS(ctx context.Context, baseURL, token 
 	conn, resp, err := dialer.DialContext(ctx, wsURL, headers)
 	if err != nil {
 		if resp != nil {
+			if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+				return ErrStreamUnauthorized
+			}
 			return fmt.Errorf("websocket dial returned HTTP %d: %w", resp.StatusCode, err)
 		}
 		return err
@@ -192,6 +215,9 @@ func (sm *StreamManager) connectAndStreamWS(ctx context.Context, baseURL, token 
 
 		_, message, readErr := conn.ReadMessage()
 		if readErr != nil {
+			if websocket.IsCloseError(readErr, 4001) {
+				return ErrStreamUnauthorized
+			}
 			return readErr
 		}
 
@@ -239,6 +265,9 @@ func (sm *StreamManager) connectAndStreamSSE(ctx context.Context, baseURL, token
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+		return ErrStreamUnauthorized
+	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("social stream returned HTTP %d", resp.StatusCode)
 	}
