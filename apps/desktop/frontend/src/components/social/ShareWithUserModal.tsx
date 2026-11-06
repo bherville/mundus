@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   X,
   Search,
@@ -38,23 +38,66 @@ export function ShareWithUserModal() {
   const [isSettingUpProfile, setIsSettingUpProfile] = useState(false);
 
   const hasProfile = Boolean(config?.social_handle && config?.social_token);
+  const cleanQuery = query.trim().replace(/^@/, "").toLowerCase();
+
+  // Instantly filter friends with zero network delay as the user types
+  const matchingFriends = useMemo(() => {
+    if (!cleanQuery) return [];
+    return friends.filter(
+      (f) =>
+        f.handle.toLowerCase().includes(cleanQuery) ||
+        f.display_name.toLowerCase().includes(cleanQuery),
+    );
+  }, [cleanQuery, friends]);
 
   useEffect(() => {
-    if (!query.trim()) {
+    const trimmed = query.trim().replace(/^@/, "");
+    if (!trimmed) {
       setSearchResults([]);
+      setIsSearching(false);
       return;
     }
+
+    let isCurrent = true;
+    setIsSearching(true);
+
     const timer = setTimeout(async () => {
-      setIsSearching(true);
       try {
-        const results = await searchUsers(query.trim());
-        setSearchResults(results);
+        const results = await searchUsers(trimmed);
+        if (isCurrent) {
+          setSearchResults(results || []);
+        }
+      } catch {
+        if (isCurrent) {
+          setSearchResults([]);
+        }
       } finally {
-        setIsSearching(false);
+        if (isCurrent) {
+          setIsSearching(false);
+        }
       }
-    }, 250);
-    return () => clearTimeout(timer);
+    }, 150);
+
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
   }, [query, searchUsers]);
+
+  // Combine matching friends and remote user search, deduplicating by ID
+  const combinedResults = useMemo(() => {
+    if (!cleanQuery) return [];
+    const map = new Map<string, social.UserSearchResult>();
+    for (const f of matchingFriends) {
+      map.set(f.id, { ...f, is_friend: true });
+    }
+    for (const r of searchResults) {
+      if (!map.has(r.id)) {
+        map.set(r.id, r);
+      }
+    }
+    return Array.from(map.values());
+  }, [cleanQuery, matchingFriends, searchResults]);
 
   if (!shareModalTarget) return null;
 
@@ -208,14 +251,23 @@ export function ShareWithUserModal() {
                         placeholder="Search by @handle, email, or user ID..."
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && combinedResults.length > 0) {
+                            e.preventDefault();
+                            setSelectedUser(combinedResults[0]);
+                            setQuery("");
+                            setSearchResults([]);
+                          }
+                        }}
                         className="w-full bg-eso-charcoal/50 border border-eso-charcoal rounded-lg pl-9 pr-4 py-2 text-sm text-eso-light focus:outline-none focus:border-eso-gold"
+                        autoFocus
                       />
                       {isSearching && (
                         <Loader2 className="w-4 h-4 absolute right-3 top-3 text-eso-gold animate-spin" />
                       )}
                     </div>
 
-                    {/* Quick Pick Friends */}
+                    {/* Quick Pick Friends when input is empty */}
                     {friends.length > 0 && !query && (
                       <div className="pt-2">
                         <div className="text-[11px] font-semibold text-eso-stone uppercase tracking-wider mb-1.5 flex items-center gap-1">
@@ -235,10 +287,18 @@ export function ShareWithUserModal() {
                       </div>
                     )}
 
-                    {/* Search Results Dropdown */}
-                    {searchResults.length > 0 && (
-                      <div className="max-h-48 overflow-y-auto bg-eso-charcoal/70 border border-eso-charcoal rounded-xl divide-y divide-eso-charcoal">
-                        {searchResults.map((user) => (
+                    {/* Searching Indicator */}
+                    {isSearching && combinedResults.length === 0 && (
+                      <div className="p-3 bg-eso-charcoal/30 border border-eso-charcoal rounded-xl text-center text-xs text-eso-stone flex items-center justify-center gap-2">
+                        <Loader2 className="w-3.5 h-3.5 text-eso-gold animate-spin" />
+                        <span>Searching for users...</span>
+                      </div>
+                    )}
+
+                    {/* Dynamic Search Results Dropdown */}
+                    {combinedResults.length > 0 && (
+                      <div className="max-h-56 overflow-y-auto bg-eso-charcoal/70 border border-eso-charcoal rounded-xl divide-y divide-eso-charcoal">
+                        {combinedResults.map((user) => (
                           <button
                             key={user.id}
                             onClick={() => {
@@ -246,15 +306,20 @@ export function ShareWithUserModal() {
                               setQuery("");
                               setSearchResults([]);
                             }}
-                            className="w-full text-left p-3 hover:bg-eso-navy/50 transition-colors flex items-center justify-between"
+                            className="w-full text-left p-3 hover:bg-eso-navy/50 transition-colors flex items-center justify-between group"
                           >
-                            <div>
-                              <span className="font-semibold text-sm text-eso-light">
-                                {user.display_name}
-                              </span>
-                              <span className="ml-2 text-xs text-eso-stone">
-                                @{user.handle}
-                              </span>
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-7 h-7 rounded-full bg-eso-charcoal flex items-center justify-center text-xs text-eso-gold font-bold">
+                                {user.display_name?.charAt(0)?.toUpperCase() || user.handle.charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <span className="font-semibold text-sm text-eso-light group-hover:text-eso-gold transition-colors">
+                                  {user.display_name}
+                                </span>
+                                <span className="ml-2 text-xs text-eso-stone">
+                                  @{user.handle}
+                                </span>
+                              </div>
                             </div>
                             {user.is_friend && (
                               <span className="text-[10px] bg-eso-gold/10 text-eso-gold px-2 py-0.5 rounded-full font-bold">
@@ -263,6 +328,13 @@ export function ShareWithUserModal() {
                             )}
                           </button>
                         ))}
+                      </div>
+                    )}
+
+                    {/* No Results Found */}
+                    {!isSearching && query.trim() && combinedResults.length === 0 && (
+                      <div className="p-3 bg-eso-charcoal/30 border border-eso-charcoal rounded-xl text-center text-xs text-eso-stone">
+                        No users found matching "@{query.trim().replace(/^@/, "")}"
                       </div>
                     )}
                   </>

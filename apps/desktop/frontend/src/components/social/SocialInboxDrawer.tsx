@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   X,
   Inbox,
@@ -42,6 +42,34 @@ export function SocialInboxDrawer() {
   const [friendQuery, setFriendQuery] = useState("");
   const [friendSearchResults, setFriendSearchResults] = useState<any[]>([]);
   const [isSearchingFriends, setIsSearchingFriends] = useState(false);
+
+  useEffect(() => {
+    const trimmed = friendQuery.trim().replace(/^@/, "");
+    if (!trimmed) {
+      setFriendSearchResults([]);
+      setIsSearchingFriends(false);
+      return;
+    }
+    let isCurrent = true;
+    setIsSearchingFriends(true);
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchUsers(trimmed);
+        if (isCurrent) {
+          setFriendSearchResults(results || []);
+        }
+      } catch {
+        if (isCurrent) setFriendSearchResults([]);
+      } finally {
+        if (isCurrent) setIsSearchingFriends(false);
+      }
+    }, 200);
+
+    return () => {
+      isCurrent = false;
+      clearTimeout(timer);
+    };
+  }, [friendQuery, searchUsers]);
 
   if (!isInboxOpen) return null;
 

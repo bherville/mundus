@@ -186,10 +186,28 @@ export default {
          FROM users u
          WHERE u.id != ?
            AND u.privacy_mode != 'private'
-           AND (u.handle LIKE ? || '%' OR u.email = ? OR u.id = ?)
+           AND (u.handle LIKE '%' || ? || '%' OR u.display_name LIKE '%' || ? || '%' OR u.email = ? OR u.id = ?)
            AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?))
+         ORDER BY
+           CASE
+             WHEN LOWER(u.handle) = LOWER(?) THEN 1
+             WHEN LOWER(u.handle) LIKE LOWER(?) || '%' THEN 2
+             ELSE 3
+           END,
+           u.handle ASC
          LIMIT 20`
-      ).bind(currentUser.id, currentUser.id, q, q.toLowerCase(), q, currentUser.id, currentUser.id).all();
+      ).bind(
+        currentUser.id,
+        currentUser.id,
+        q,
+        q,
+        q.toLowerCase(),
+        q,
+        currentUser.id,
+        currentUser.id,
+        q,
+        q,
+      ).all();
 
       return jsonResponse({
         users: (results.results || []).map((r: any) => ({

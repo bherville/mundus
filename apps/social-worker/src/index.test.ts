@@ -57,10 +57,16 @@ class MockD1Database {
       const user = this.tables.users.find((u) => u.token_hash === params[0]);
       return { results: user ? [user] : [] };
     }
-    if (s.includes("FROM users u") && s.includes("users/search")) {
+    if (s.includes("FROM users u") && s.includes("ORDER BY")) {
       const q = params[2];
       const found = this.tables.users.filter(
-        (u) => u.id !== params[0] && u.privacy_mode !== "private" && (u.handle.startsWith(q) || u.email === q || u.id === q)
+        (u) =>
+          u.id !== params[0] &&
+          u.privacy_mode !== "private" &&
+          (u.handle.toLowerCase().includes(q.toLowerCase()) ||
+            u.display_name.toLowerCase().includes(q.toLowerCase()) ||
+            u.email === q ||
+            u.id === q),
       );
       return { results: found };
     }
