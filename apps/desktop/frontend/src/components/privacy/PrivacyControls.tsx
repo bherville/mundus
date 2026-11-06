@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { LucideIcon, ShieldCheck, Lock, User, Mail, Save, Loader2 } from "lucide-react";
+import { LucideIcon, ShieldCheck, Lock, User, Mail, Save, Loader2, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
@@ -349,26 +349,33 @@ function renderServiceItem(
                 : service.subControl.description}
             </p>
           </div>
-          <select
-            disabled={!isChecked}
-            value={
-              currentValues[service.subControl.configKey] ||
-              service.subControl.defaultValue
-            }
-            onChange={(e) =>
-              handleSubControlChange(
-                service.subControl!.configKey,
-                e.target.value,
-              )
-            }
-            className="bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold disabled:cursor-not-allowed shrink-0"
-          >
-            {service.subControl.options.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.labelKey ? getLocalized(opt.labelKey, opt.label) : opt.label}
-              </option>
-            ))}
-          </select>
+          <div className="relative shrink-0">
+            <select
+              disabled={!isChecked}
+              value={
+                currentValues[service.subControl.configKey] ||
+                service.subControl.defaultValue
+              }
+              onChange={(e) =>
+                handleSubControlChange(
+                  service.subControl!.configKey,
+                  e.target.value,
+                )
+              }
+              className="appearance-none bg-eso-charcoal border border-eso-charcoal-light rounded-lg pl-3 pr-8 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold disabled:cursor-not-allowed cursor-pointer"
+            >
+              {service.subControl.options.map((opt) => (
+                <option
+                  key={opt.value}
+                  value={opt.value}
+                  className="bg-eso-charcoal text-eso-light"
+                >
+                  {opt.labelKey ? getLocalized(opt.labelKey, opt.label) : opt.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-4 h-4 text-eso-stone absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
         </div>
       )}
     </React.Fragment>
