@@ -20,9 +20,13 @@ import {
   Heart,
   Share2,
   Image as ImageIcon,
+  Send,
+  Copy,
 } from "lucide-react";
+import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useAddonStore } from "../stores/addonStore";
+import { useSocialStore } from "../stores/socialStore";
 import { domain } from "../../wailsjs/go/models";
 import { LogError } from "../../wailsjs/runtime/runtime";
 import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
@@ -367,13 +371,46 @@ export function AddonDetailsModal() {
                 </button>
               )}
               {addon.id && (
-                <button
-                  onClick={handleShare}
-                  className="text-eso-stone hover:text-eso-gold transition-colors shrink-0 mt-1"
-                  title="Share Addon"
-                >
-                  <Share2 className="w-5 h-5" />
-                </button>
+                <Menu as="div" className="relative inline-block text-left">
+                  <MenuButton
+                    className="text-eso-stone hover:text-eso-gold transition-colors shrink-0 mt-1 p-0.5 rounded-lg"
+                    title="Share Addon"
+                  >
+                    <Share2 className="w-5 h-5" />
+                  </MenuButton>
+
+                  <MenuItems
+                    transition
+                    className="absolute right-0 mt-2 w-48 origin-top-right rounded-xl bg-eso-navy border border-eso-charcoal shadow-xl ring-1 ring-black ring-opacity-5 focus:outline-none z-50 p-1 transition duration-100 ease-out data-[closed]:scale-95 data-[closed]:opacity-0 divide-y divide-eso-charcoal/40"
+                  >
+                    <div className="py-0.5">
+                      <MenuItem>
+                        <button
+                          onClick={handleShare}
+                          className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
+                        >
+                          <Copy className="w-4 h-4 text-eso-gold" />
+                          Copy Share Link
+                        </button>
+                      </MenuItem>
+                      <MenuItem>
+                        <button
+                          onClick={() =>
+                            useSocialStore.getState().openShareModal({
+                              kind: "addon",
+                              addonId: addon.id,
+                              addonName: addon.name,
+                            })
+                          }
+                          className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white text-left"
+                        >
+                          <Send className="w-4 h-4 text-eso-gold" />
+                          Share with User...
+                        </button>
+                      </MenuItem>
+                    </div>
+                  </MenuItems>
+                </Menu>
               )}
               {status !== "available" && (
                 <button

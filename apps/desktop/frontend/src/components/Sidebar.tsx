@@ -8,9 +8,11 @@ import {
   Activity,
   ChevronDown,
   Info,
+  Inbox,
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
+import { useSocialStore } from "../stores/socialStore";
 import { QueueModal } from "./QueueModal";
 import { TaskStatusBadge } from "./TaskComponents";
 import { useTranslation } from "react-i18next";
@@ -30,6 +32,8 @@ export function Sidebar({
     null,
   );
   const { t } = useTranslation();
+  const { notifications, setInboxOpen } = useSocialStore();
+  const unreadSocialCount = notifications.filter((n) => n.status === "unread").length;
 
   const navItems = [
     {
@@ -94,7 +98,22 @@ export function Sidebar({
           <QueueWidget onTaskClick={(task) => setSelectedTaskId(task.id)} />
         </div>
 
-        <div className="p-4 mb-4 border-t border-eso-charcoal">
+        <div className="p-4 mb-4 border-t border-eso-charcoal space-y-1">
+          <button
+            onClick={() => setInboxOpen(true)}
+            className="w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
+          >
+            <div className="flex items-center gap-3">
+              <Inbox className="w-5 h-5 text-eso-gold" />
+              <span className="font-medium">Social Inbox</span>
+            </div>
+            {unreadSocialCount > 0 && (
+              <span className="bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full">
+                {unreadSocialCount}
+              </span>
+            )}
+          </button>
+
           <button
             onClick={() => onChangeView("settings")}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors

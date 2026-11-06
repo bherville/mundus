@@ -8,6 +8,7 @@ import { store } from "../models";
 import { esoui } from "../models";
 import { profile } from "../models";
 import { share } from "../models";
+import { social } from "../models";
 
 export function AnalyzeLoadImpact(): Promise<
   Record<string, domain.LoadMetrics>
@@ -183,3 +184,55 @@ export function SetWindowTheme(arg1: string): Promise<void>;
 export function UnfollowAuthor(arg1: string, arg2: string): Promise<void>;
 
 export function UpdateAllAddons(arg1: Array<string>): Promise<void>;
+
+export function RegisterSocialProfile(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+  arg4: string,
+): Promise<social.UserProfile>;
+
+export function UpdateSocialProfile(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+  arg4: string,
+): Promise<social.UserProfile>;
+
+export function SearchSocialUsers(
+  arg1: string,
+): Promise<Array<social.UserSearchResult>>;
+
+export function SendSocialShare(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+  arg4: Array<string>,
+  arg5: string,
+): Promise<social.SocialNotification>;
+
+export function GetSocialNotifications(): Promise<
+  Array<social.SocialNotification>
+>;
+
+export function UpdateSocialNotificationStatus(
+  arg1: string,
+  arg2: string,
+): Promise<void>;
+
+export function DeleteSocialNotification(arg1: string): Promise<void>;
+
+export function GetSocialFriends(): Promise<social.FriendsOverview>;
+
+export function SendSocialFriendRequest(arg1: string): Promise<void>;
+
+export function RespondSocialFriendRequest(
+  arg1: string,
+  arg2: boolean,
+): Promise<void>;
+
+export function RemoveSocialFriend(arg1: string): Promise<void>;
+
+export function BlockSocialUser(arg1: string): Promise<void>;
+
+export function UnblockSocialUser(arg1: string): Promise<void>;

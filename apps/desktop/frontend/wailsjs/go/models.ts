@@ -824,6 +824,13 @@ export namespace store {
     author_links: domain.AuthorLink[];
     last_seen_app_version: string;
     suppressed_prompts: Record<string, boolean>;
+    social_enabled?: boolean;
+    social_user_id?: string;
+    social_handle?: string;
+    social_display_name?: string;
+    social_email?: string;
+    social_token?: string;
+    social_privacy_mode?: string;
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -875,6 +882,13 @@ export namespace store {
       );
       this.last_seen_app_version = source["last_seen_app_version"];
       this.suppressed_prompts = source["suppressed_prompts"];
+      this.social_enabled = source["social_enabled"];
+      this.social_user_id = source["social_user_id"];
+      this.social_handle = source["social_handle"];
+      this.social_display_name = source["social_display_name"];
+      this.social_email = source["social_email"];
+      this.social_token = source["social_token"];
+      this.social_privacy_mode = source["social_privacy_mode"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -896,3 +910,125 @@ export namespace store {
     }
   }
 }
+
+export namespace social {
+  export class UserProfile {
+    id: string;
+    handle: string;
+    display_name: string;
+    email?: string;
+    privacy_mode: string;
+    created_at: number;
+    updated_at: number;
+
+    static createFrom(source: any = {}) {
+      return new UserProfile(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.handle = source["handle"];
+      this.display_name = source["display_name"];
+      this.email = source["email"];
+      this.privacy_mode = source["privacy_mode"];
+      this.created_at = source["created_at"];
+      this.updated_at = source["updated_at"];
+    }
+  }
+
+  export class UserSearchResult {
+    id: string;
+    handle: string;
+    display_name: string;
+    privacy_mode: string;
+    is_friend: boolean;
+
+    static createFrom(source: any = {}) {
+      return new UserSearchResult(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.handle = source["handle"];
+      this.display_name = source["display_name"];
+      this.privacy_mode = source["privacy_mode"];
+      this.is_friend = source["is_friend"];
+    }
+  }
+
+  export class SocialNotification {
+    id: string;
+    sender_id: string;
+    sender_handle: string;
+    sender_display_name: string;
+    recipient_id: string;
+    kind: string;
+    addon_id?: string;
+    addon_ids?: string[];
+    message?: string;
+    status: string;
+    created_at: number;
+    expires_at: number;
+
+    static createFrom(source: any = {}) {
+      return new SocialNotification(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.sender_id = source["sender_id"];
+      this.sender_handle = source["sender_handle"];
+      this.sender_display_name = source["sender_display_name"];
+      this.recipient_id = source["recipient_id"];
+      this.kind = source["kind"];
+      this.addon_id = source["addon_id"];
+      this.addon_ids = source["addon_ids"];
+      this.message = source["message"];
+      this.status = source["status"];
+      this.created_at = source["created_at"];
+      this.expires_at = source["expires_at"];
+    }
+  }
+
+  export class FriendRequest {
+    user_id: string;
+    handle: string;
+    display_name: string;
+    created_at: number;
+
+    static createFrom(source: any = {}) {
+      return new FriendRequest(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.user_id = source["user_id"];
+      this.handle = source["handle"];
+      this.display_name = source["display_name"];
+      this.created_at = source["created_at"];
+    }
+  }
+
+  export class FriendsOverview {
+    friends: UserSearchResult[];
+    incoming_requests: FriendRequest[];
+    outgoing_requests: FriendRequest[];
+    blocked_users: UserSearchResult[];
+
+    static createFrom(source: any = {}) {
+      return new FriendsOverview(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.friends = source["friends"] || [];
+      this.incoming_requests = source["incoming_requests"] || [];
+      this.outgoing_requests = source["outgoing_requests"] || [];
+      this.blocked_users = source["blocked_users"] || [];
+    }
+  }
+}
+

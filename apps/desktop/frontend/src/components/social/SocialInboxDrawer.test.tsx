@@ -1,0 +1,119 @@
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { SocialInboxDrawer } from "./SocialInboxDrawer";
+import { useSocialStore } from "../../stores/socialStore";
+import { useAddonStore } from "../../stores/addonStore";
+
+vi.mock("react-hot-toast", () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
+}));
+
+describe("SocialInboxDrawer", () => {
+  const mockSetInboxOpen = vi.fn();
+  const mockMarkStatus = vi.fn();
+  const mockDeleteNotification = vi.fn();
+  const mockRespondFriend = vi.fn();
+  const mockRemoveFriend = vi.fn();
+  const mockBlockUser = vi.fn();
+  const mockUnblockUser = vi.fn();
+  const mockSendFriendRequest = vi.fn();
+  const mockSearchUsers = vi.fn();
+  const mockOpenShareLink = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useAddonStore.setState({
+      openShareLink: mockOpenShareLink,
+    });
+  });
+
+  it("renders nothing when isInboxOpen is false", () => {
+    useSocialStore.setState({
+      isInboxOpen: false,
+      notifications: [],
+    });
+
+    const { container } = render(<SocialInboxDrawer />);
+    expect(container.firstChild).toBeNull();
+  });
+
+  it("renders notifications and unread badge in inbox tab", async () => {
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [
+        {
+          id: "notif-1",
+          sender_id: "user-1",
+          sender_handle: "alice",
+          sender_display_name: "Alice",
+          recipient_id: "me",
+          kind: "addon",
+          addon_id: "123",
+          addon_ids: [],
+          message: "Try this addon!",
+          status: "unread",
+          created_at: Date.now(),
+          expires_at: Date.now() + 86400000,
+        },
+      ],
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      blockedUsers: [],
+      markNotificationStatus: mockMarkStatus,
+      deleteNotification: mockDeleteNotification,
+    });
+
+    render(<SocialInboxDrawer />);
+
+    expect(screen.getByText("Social & Inbox")).toBeInTheDocument();
+    expect(screen.getByText("1 new")).toBeInTheDocument();
+    expect(screen.getByText("@alice")).toBeInTheDocument();
+    expect(screen.getByText('"Try this addon!"')).toBeInTheDocument();
+    expect(screen.getByText("Inspect & Install")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Inspect & Install"));
+    expect(mockMarkStatus).toHaveBeenCalledWith("notif-1", "read");
+    await waitFor(() => {
+      expect(mockOpenShareLink).toHaveBeenCalledWith("mundus://install/123");
+    });
+  });
+
+  it("switches to friends tab and displays friend list", () => {
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [],
+      friends: [
+        {
+          id: "f-1",
+          handle: "bob",
+          display_name: "Bob Builder",
+          privacy_mode: "public",
+          is_friend: true,
+        },
+      ],
+      incomingRequests: [],
+      outgoingRequests: [],
+      blockedUsers: [],
+      respondFriendRequest: mockRespondFriend,
+      removeFriend: mockRemoveFriend,
+      blockUser: mockBlockUser,
+      unblockUser: mockUnblockUser,
+      sendFriendRequest: mockSendFriendRequest,
+      searchUsers: mockSearchUsers,
+    });
+
+    render(<SocialInboxDrawer />);
+
+    const friendsTabButton = screen.getByRole("button", { name: /Friends/i });
+    fireEvent.click(friendsTabButton);
+
+    expect(screen.getByText("Bob Builder")).toBeInTheDocument();
+    expect(screen.getByText("@bob")).toBeInTheDocument();
+  });
+});

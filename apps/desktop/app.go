@@ -33,6 +33,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
 	"gitlab.com/bherville/mundus/libs/core/provider/mundus"
 	"gitlab.com/bherville/mundus/libs/core/queue"
+	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -45,6 +46,8 @@ type App struct {
 	profilem   *profile.Manager
 	storer     store.LocalStorer
 	queuem     *queue.Manager
+	socialc    *social.Client
+	socials    *social.StreamManager
 	initialURI string
 }
 
@@ -184,12 +187,27 @@ func (a *App) startup(ctx context.Context) {
 	}
 	if cfg, err := a.storer.GetConfig(); err == nil {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
+
+		// Initialize Social client & real-time notification stream if configured
+		a.socialc = social.NewClient(cfg.SocialToken)
+		if cfg.SocialEnabled && cfg.SocialToken != "" {
+			a.socials = social.NewStreamManager(cfg.SocialToken, func(event social.StreamEvent) {
+				runtime.EventsEmit(ctx, "social-event", event)
+				if cfg.EnableNotifications && event.Type == "share:received" && event.Notification != nil {
+					_ = notify.Send("New Addon Shared!", fmt.Sprintf("@%s shared an addon with you", event.Notification.SenderHandle))
+				}
+			})
+			a.socials.Start()
+		}
 	}
 	a.queuem.Start(ctx)
 }
 
 // beforeClose is called right before the window closes.
 func (a *App) beforeClose(ctx context.Context) bool {
+	if a.socials != nil {
+		a.socials.Stop()
+	}
 	if a.storer != nil {
 		if cfg, err := a.storer.GetConfig(); err == nil {
 			width, height := runtime.WindowGetSize(ctx)
@@ -1693,4 +1711,144 @@ func (a *App) LinkAuthors(alias string, authors []domain.FollowedAuthor) error {
 	}
 	return addonm.LinkAuthors(alias, authors)
 }
+
+// === Social Layer Wails Methods ===
+
+func (a *App) getSocialClient() *social.Client {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.socialc == nil {
+		cfg, _ := a.storer.GetConfig()
+		a.socialc = social.NewClient(cfg.SocialToken)
+	}
+	return a.socialc
+}
+
+// RegisterSocialProfile registers a new @handle on the social network.
+func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode string) (*social.UserProfile, error) {
+	c := a.getSocialClient()
+	res, err := c.RegisterProfile(handle, displayName, email, privacyMode)
+	if err != nil {
+		return nil, err
+	}
+
+	// Persist to local config
+	cfg, err := a.storer.GetConfig()
+	if err == nil {
+		cfg.SocialUserID = res.User.ID
+		cfg.SocialHandle = res.User.Handle
+		cfg.SocialDisplayName = res.User.DisplayName
+		cfg.SocialEmail = res.User.Email
+		cfg.SocialToken = res.Token
+		cfg.SocialPrivacyMode = res.User.PrivacyMode
+		cfg.SocialEnabled = true
+		_ = a.storer.SaveConfig(cfg)
+	}
+
+	// Start stream manager
+	a.mu.Lock()
+	if a.socials != nil {
+		a.socials.Stop()
+	}
+	a.socials = social.NewStreamManager(res.Token, func(event social.StreamEvent) {
+		runtime.EventsEmit(a.ctx, "social-event", event)
+	})
+	a.socials.Start()
+	a.mu.Unlock()
+
+	return &res.User, nil
+}
+
+// UpdateSocialProfile updates user profile information on the social network.
+func (a *App) UpdateSocialProfile(handle, displayName, email, privacyMode string) (*social.UserProfile, error) {
+	c := a.getSocialClient()
+	prof, err := c.UpdateMyProfile(handle, displayName, email, privacyMode)
+	if err != nil {
+		return nil, err
+	}
+
+	cfg, err := a.storer.GetConfig()
+	if err == nil {
+		cfg.SocialHandle = prof.Handle
+		cfg.SocialDisplayName = prof.DisplayName
+		cfg.SocialEmail = prof.Email
+		cfg.SocialPrivacyMode = prof.PrivacyMode
+		_ = a.storer.SaveConfig(cfg)
+	}
+
+	return prof, nil
+}
+
+// SearchSocialUsers searches for users by @handle, email, or user ID.
+func (a *App) SearchSocialUsers(query string) ([]social.UserSearchResult, error) {
+	c := a.getSocialClient()
+	return c.SearchUsers(query)
+}
+
+// SendSocialShare dispatches a single addon or an addon list to another user.
+func (a *App) SendSocialShare(recipientID, kind, addonID string, addonIDs []string, message string) (*social.SocialNotification, error) {
+	c := a.getSocialClient()
+	return c.SendShare(social.ShareRequest{
+		RecipientID: recipientID,
+		Kind:        kind,
+		AddonID:     addonID,
+		AddonIDs:    addonIDs,
+		Message:     message,
+	})
+}
+
+// GetSocialNotifications fetches incoming shared addons and notifications.
+func (a *App) GetSocialNotifications() ([]social.SocialNotification, error) {
+	c := a.getSocialClient()
+	return c.GetNotifications()
+}
+
+// UpdateSocialNotificationStatus updates notification status ("read", "installed", "dismissed").
+func (a *App) UpdateSocialNotificationStatus(id, status string) error {
+	c := a.getSocialClient()
+	return c.UpdateNotificationStatus(id, status)
+}
+
+// DeleteSocialNotification removes a notification from the inbox.
+func (a *App) DeleteSocialNotification(id string) error {
+	c := a.getSocialClient()
+	return c.DeleteNotification(id)
+}
+
+// GetSocialFriends fetches friends, incoming/outgoing requests, and blocked users.
+func (a *App) GetSocialFriends() (*social.FriendsOverview, error) {
+	c := a.getSocialClient()
+	return c.GetFriendsOverview()
+}
+
+// SendSocialFriendRequest dispatches an invitation to another user.
+func (a *App) SendSocialFriendRequest(targetUserID string) error {
+	c := a.getSocialClient()
+	return c.SendFriendRequest(targetUserID)
+}
+
+// RespondSocialFriendRequest accepts or declines an incoming friend request.
+func (a *App) RespondSocialFriendRequest(requesterID string, accept bool) error {
+	c := a.getSocialClient()
+	return c.RespondFriendRequest(requesterID, accept)
+}
+
+// RemoveSocialFriend removes a user from the friends list.
+func (a *App) RemoveSocialFriend(friendID string) error {
+	c := a.getSocialClient()
+	return c.RemoveFriend(friendID)
+}
+
+// BlockSocialUser blocks a user.
+func (a *App) BlockSocialUser(targetUserID string) error {
+	c := a.getSocialClient()
+	return c.BlockUser(targetUserID)
+}
+
+// UnblockSocialUser unblocks a user.
+func (a *App) UnblockSocialUser(targetUserID string) error {
+	c := a.getSocialClient()
+	return c.UnblockUser(targetUserID)
+}
+
 
