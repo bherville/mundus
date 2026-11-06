@@ -109,7 +109,7 @@ export function Sidebar({
             >
               <div className="flex items-center gap-3">
                 <Inbox className="w-5 h-5 text-eso-gold" />
-                <span className="font-medium">Social Inbox</span>
+                <span className="font-medium">{t("nav.inbox", "Inbox")}</span>
               </div>
               {unreadSocialCount > 0 && (
                 <span className="bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full">

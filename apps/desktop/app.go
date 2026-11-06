@@ -192,6 +192,7 @@ func (a *App) startup(ctx context.Context) {
 
 		// Initialize Social client & real-time notification stream if configured
 		a.socialc = social.NewClient(cfg.SocialToken)
+		a.socialc.SetOnUnauthorized(a.handleSocialAccountRevoked)
 		if a.storer != nil {
 			a.socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceSocialSharing))
 		}
@@ -1018,6 +1019,21 @@ func (a *App) PreviewSharedAddons(ids []string) ([]domain.Addon, error) {
 		}
 	}
 
+	// Build catalog lookup map to avoid downloading full zip files if metadata is in cache
+	catalogMap := make(map[string]domain.AddonMetadata)
+	if addonm := a.getAddonManager(); addonm != nil {
+		if cat, err := addonm.GetCatalog(domain.ProviderInfo{}); err == nil {
+			for _, m := range cat {
+				if m.ID != "" {
+					catalogMap[m.ID] = m
+					if norm := manager.ParseAddonID(m.ID); norm != "" {
+						catalogMap[norm] = m
+					}
+				}
+			}
+		}
+	}
+
 	results := make([]domain.Addon, len(validIDs))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 5) // max 5 concurrent requests
@@ -1025,6 +1041,13 @@ func (a *App) PreviewSharedAddons(ids []string) ([]domain.Addon, error) {
 	for idx, id := range validIDs {
 		if existing, ok := installedMap[id]; ok {
 			results[idx] = existing
+			continue
+		}
+		if cachedMeta, ok := catalogMap[id]; ok {
+			results[idx] = domain.Addon{
+				Metadata: cachedMeta,
+				Status:   domain.StatusAvailable,
+			}
 			continue
 		}
 
@@ -1846,18 +1869,20 @@ func (a *App) LinkAuthors(alias string, authors []domain.FollowedAuthor) error {
 func (a *App) getSocialClient() *social.Client {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.socialc == nil {
-		var token string
-		if a.storer != nil {
-			if cfg, err := a.storer.GetConfig(); err == nil {
-				token = cfg.SocialToken
-			}
+	var token string
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			token = cfg.SocialToken
 		}
+	}
+	if a.socialc == nil {
 		a.socialc = social.NewClient(token)
 		a.socialc.SetOnUnauthorized(a.handleSocialAccountRevoked)
 		if a.storer != nil {
 			a.socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceSocialSharing))
 		}
+	} else if token != "" {
+		a.socialc.SetToken(token)
 	}
 	return a.socialc
 }
@@ -1962,7 +1987,7 @@ func (a *App) GetSocialNotifications() ([]social.SocialNotification, error) {
 // UpdateSocialNotificationStatus updates notification status ("read", "installed", "dismissed").
 func (a *App) UpdateSocialNotificationStatus(id, status string) error {
 	if _, err := a.requireSocialEnabled(); err != nil {
-		return nil
+		return err
 	}
 	c := a.getSocialClient()
 	return c.UpdateNotificationStatus(id, status)
@@ -1971,7 +1996,7 @@ func (a *App) UpdateSocialNotificationStatus(id, status string) error {
 // DeleteSocialNotification removes a notification from the inbox.
 func (a *App) DeleteSocialNotification(id string) error {
 	if _, err := a.requireSocialEnabled(); err != nil {
-		return nil
+		return err
 	}
 	c := a.getSocialClient()
 	return c.DeleteNotification(id)
@@ -1998,7 +2023,7 @@ func (a *App) SendSocialFriendRequest(targetUserID string) error {
 // RespondSocialFriendRequest accepts or declines an incoming friend request.
 func (a *App) RespondSocialFriendRequest(requesterID string, accept bool) error {
 	if _, err := a.requireSocialEnabled(); err != nil {
-		return nil
+		return err
 	}
 	c := a.getSocialClient()
 	return c.RespondFriendRequest(requesterID, accept)
@@ -2007,7 +2032,7 @@ func (a *App) RespondSocialFriendRequest(requesterID string, accept bool) error 
 // RemoveSocialFriend removes a user from the friends list.
 func (a *App) RemoveSocialFriend(friendID string) error {
 	if _, err := a.requireSocialEnabled(); err != nil {
-		return nil
+		return err
 	}
 	c := a.getSocialClient()
 	return c.RemoveFriend(friendID)
@@ -2016,7 +2041,7 @@ func (a *App) RemoveSocialFriend(friendID string) error {
 // BlockSocialUser blocks a user.
 func (a *App) BlockSocialUser(targetUserID string) error {
 	if _, err := a.requireSocialEnabled(); err != nil {
-		return nil
+		return err
 	}
 	c := a.getSocialClient()
 	return c.BlockUser(targetUserID)
@@ -2025,7 +2050,7 @@ func (a *App) BlockSocialUser(targetUserID string) error {
 // UnblockSocialUser unblocks a user.
 func (a *App) UnblockSocialUser(targetUserID string) error {
 	if _, err := a.requireSocialEnabled(); err != nil {
-		return nil
+		return err
 	}
 	c := a.getSocialClient()
 	return c.UnblockUser(targetUserID)

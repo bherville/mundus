@@ -266,6 +266,8 @@ export const useSocialStore = create<SocialState>((set, get) => ({
         privacyMode,
       );
       set({ isLoading: false });
+      // Ensure local settings store has refreshed config with token before fetching social data
+      await useSettingsStore.getState().fetchConfig();
       get().fetchNotifications();
       get().fetchFriends();
       return profile;
@@ -285,6 +287,7 @@ export const useSocialStore = create<SocialState>((set, get) => ({
         privacyMode,
       );
       set({ isLoading: false });
+      await useSettingsStore.getState().fetchConfig();
       return profile;
     } catch (err: any) {
       set({ isLoading: false });
@@ -354,10 +357,39 @@ export const useSocialStore = create<SocialState>((set, get) => ({
   },
 
   respondFriendRequest: async (requesterId: string, accept: boolean) => {
+    const prevIncoming = get().incomingRequests;
+    const prevFriends = get().friends;
+    const targetRequest = prevIncoming.find((r) => r.user_id === requesterId);
+
+    // Optimistic UI update
+    set((state) => ({
+      incomingRequests: state.incomingRequests.filter(
+        (r) => r.user_id !== requesterId,
+      ),
+      friends:
+        accept && targetRequest
+          ? [
+              ...state.friends,
+              {
+                id: targetRequest.user_id,
+                handle: targetRequest.handle,
+                display_name: targetRequest.display_name,
+                privacy_mode: "public",
+                is_friend: true,
+              },
+            ]
+          : state.friends,
+    }));
+
     try {
       await RespondSocialFriendRequest(requesterId, accept);
       await get().fetchFriends();
     } catch (err: any) {
+      // Rollback on failure
+      set({
+        incomingRequests: prevIncoming,
+        friends: prevFriends,
+      });
       throw err;
     }
   },
