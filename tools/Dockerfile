@@ -93,13 +93,15 @@ ARG TARGETARCH
 # Install the workspace's Go version so CI jobs don't download toolchains at runtime.
 ENV GO_VERSION=1.26.4
 ENV GOPATH=/go
+ENV GOCACHE=/go/cache
 ENV PATH=$PATH:/usr/local/go/bin:$GOPATH/bin
 ENV GOPROXY=https://proxy.golang.org|direct
 RUN if [ "$TARGETARCH" = "arm64" ]; then GO_ARCH="arm64"; else GO_ARCH="amd64"; fi \
     && curl --retry 5 --retry-all-errors --retry-delay 2 -fsSLO https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && tar -C /usr/local -xzf go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
     && rm go${GO_VERSION}.linux-${GO_ARCH}.tar.gz \
-    && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg
+    && mkdir -p $GOPATH/bin $GOPATH/src $GOPATH/pkg /go/cache \
+    && chmod -R 777 /go
 
 # Install global nx and license-checker
 RUN npm install -g nx@20.8.4 license-checker@25.0.1
@@ -140,12 +142,16 @@ RUN cd /tmp/go-seed \
     && rm -rf /tmp/go-seed
 
 # ---------------------------------------------------------------------------
-# Pre-install frontend workspace node_modules and pack as an uncompressed tarball
+# Pre-install frontend workspace node_modules and pre-warm Go build cache
 # ---------------------------------------------------------------------------
 ENV PNPM_STORE_DIR=/pnpm-store
-WORKDIR /tmp/pnpm-seed
+WORKDIR /opt/pnpm-seed
 COPY . ./
 RUN pnpm install --frozen-lockfile \
-    && tar -cf /opt/node_modules.tar node_modules apps/*/node_modules apps/desktop/frontend/node_modules \
-    && rm -rf /tmp/pnpm-seed /pnpm-store /root/.local/share/pnpm /root/.cache
+    && rm -rf /pnpm-store /root/.local/share/pnpm /root/.cache
+RUN mkdir -p /go/cache apps/desktop/frontend/dist \
+    && touch apps/desktop/frontend/dist/index.html \
+    && (go build ./libs/core/... ./apps/cli/... ./apps/desktop/... || true) \
+    && (GOOS=windows GOARCH=amd64 go build ./libs/core/... ./apps/cli/... ./apps/desktop/... || true) \
+    && chmod -R 777 /go/cache /go/pkg
 WORKDIR /

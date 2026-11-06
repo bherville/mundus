@@ -1,4 +1,4 @@
-# Build context is the repo root; only the files needed to seed dependencies.
+# Build context is the repo root; only the files needed to seed dependencies and pre-warm caches.
 *
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
@@ -6,17 +6,25 @@
 !.npmrc
 !.pnpmrc
 !tools/package.json
-!libs/core/package.json
-!apps/web/package.json
-!apps/cli/package.json
-!apps/desktop/frontend/wailsjs/runtime/package.json
-!apps/desktop/frontend/package.json
-!apps/desktop/package.json
+!libs/
+!apps/
 !go.work
 !go.work.sum
-!libs/core/go.mod
-!libs/core/go.sum
-!apps/cli/go.mod
-!apps/cli/go.sum
-!apps/desktop/go.mod
-!apps/desktop/go.sum
+**/node_modules
+**/dist
+**/build/bin
+**/build/windows/*.ico
+apps/cli/cli
+apps/cli/test-cli
+apps/desktop/mundus
+apps/desktop/mundus-cli
+**/*.exe
+**/*.sarif
+**/*.xml
+**/*.log
+**/*.jsonl
+**/*.tar
+**/*.tar.gz
+**/*.zip
+.git
+.changeset
