@@ -181,6 +181,56 @@ export function GeneralSettings() {
           </div>
 
           <div className="space-y-4">
+            <div className="flex justify-between items-center pb-2 border-b border-eso-charcoal/30">
+              <span className="text-sm text-eso-stone">
+                <strong>{t("prompts.showWhatsNewTitle", "Show What's New After Updates")}</strong>
+                <br />
+                {t(
+                  "prompts.showWhatsNewDescription",
+                  "Automatically display the release highlights modal the first time Mundus starts after an update.",
+                )}
+              </span>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!config.suppressed_prompts?.["whats_new"]}
+                onClick={async () => {
+                  const currentlySuppressed = !!config.suppressed_prompts?.["whats_new"];
+                  await updateConfig({
+                    suppressed_prompts: {
+                      ...(config.suppressed_prompts || {}),
+                      whats_new: !currentlySuppressed,
+                    },
+                  });
+                  toast.success(
+                    currentlySuppressed
+                      ? t(
+                          "prompts.whatsNewEnabledToast",
+                          "What's New modal enabled for future updates",
+                        )
+                      : t(
+                          "prompts.whatsNewDisabledToast",
+                          "What's New modal turned off permanently",
+                        ),
+                  );
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                  !config.suppressed_prompts?.["whats_new"]
+                    ? "bg-eso-gold"
+                    : "bg-eso-charcoal"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    !config.suppressed_prompts?.["whats_new"]
+                      ? "translate-x-6"
+                      : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
+
             {config.suppressed_prompts &&
             Object.keys(config.suppressed_prompts).length > 0 ? (
               <div className="bg-eso-charcoal/20 border border-eso-charcoal/50 rounded-lg p-3 text-xs text-eso-stone space-y-1">
