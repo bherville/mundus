@@ -460,18 +460,18 @@ describe("Social Worker Endpoints", () => {
     it("verifies Cloudflare Access assertion header when CF_ACCESS_AUD is configured", async () => {
       env.CF_ACCESS_AUD = "my-policy-aud-123";
 
-      // 1. Missing CF assertion
+      // 1. Missing CF assertion and missing token
       const req1 = new Request("http://localhost/mundus/api/admin/stats", {
         method: "GET",
-        headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+        headers: {},
       });
       const res1 = await worker.fetch(req1, env, {});
       expect(res1.status).toBe(403);
       expect((await res1.json()).error).toContain(
-        "Missing Cloudflare Access assertion",
+        "Missing Cloudflare Access assertion or valid Admin token",
       );
 
-      // 2. Valid CF assertion
+      // 2. Valid CF assertion without any Admin API token (seamless Zero Trust SSO)
       const validPayload = {
         aud: ["my-policy-aud-123"],
         exp: Math.floor(Date.now() / 1000) + 3600,
@@ -482,7 +482,6 @@ describe("Social Worker Endpoints", () => {
       const req2 = new Request("http://localhost/mundus/api/admin/stats", {
         method: "GET",
         headers: {
-          Authorization: "Bearer super-secret-admin-token-12345",
           "Cf-Access-Jwt-Assertion": fakeJwt,
         },
       });
@@ -490,6 +489,28 @@ describe("Social Worker Endpoints", () => {
       expect(res2.status).toBe(200);
       const data = await res2.json();
       expect(data.stats).toBeDefined();
+
+      // 3. Nested /mundus/admin/api path works seamlessly with Zero Trust
+      const req3 = new Request("http://localhost/mundus/admin/api/admin/stats", {
+        method: "GET",
+        headers: {
+          "Cf-Access-Jwt-Assertion": fakeJwt,
+        },
+      });
+      const res3 = await worker.fetch(req3, env, {});
+      expect(res3.status).toBe(200);
+      const data3 = await res3.json();
+      expect(data3.stats).toBeDefined();
+
+      // 4. Token-only fallback (for CLI/curl without Zero Trust assertion)
+      const req4 = new Request("http://localhost/mundus/api/admin/stats", {
+        method: "GET",
+        headers: {
+          Authorization: "Bearer super-secret-admin-token-12345",
+        },
+      });
+      const res4 = await worker.fetch(req4, env, {});
+      expect(res4.status).toBe(200);
     });
 
     it("returns admin stats and aggregates", async () => {

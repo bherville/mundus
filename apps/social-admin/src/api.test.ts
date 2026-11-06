@@ -26,9 +26,10 @@ describe("Admin API Client", () => {
     setApiBaseUrl("http://localhost:8787");
     expect(getApiBaseUrl()).toBe("http://localhost:8787");
     setApiBaseUrl("");
+    expect(getApiBaseUrl()).toBe("https://apps.bherville.com/mundus/admin/api");
   });
 
-  it("sends Authorization and X-Admin-Token headers with requests", async () => {
+  it("sends Authorization, X-Admin-Token headers, and credentials: 'include' with requests", async () => {
     setStoredToken("secret-token");
     setApiBaseUrl("https://apps.bherville.com/mundus/api");
 
@@ -48,6 +49,7 @@ describe("Admin API Client", () => {
 
     const [calledUrl, options] = mockFetch.mock.calls[0];
     expect(calledUrl).toBe("https://apps.bherville.com/mundus/api/admin/stats");
+    expect(options.credentials).toBe("include");
     expect(options.headers["Authorization"]).toBe("Bearer secret-token");
     expect(options.headers["X-Admin-Token"]).toBe("secret-token");
   });

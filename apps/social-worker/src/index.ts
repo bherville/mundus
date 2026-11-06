@@ -58,9 +58,11 @@ function jsonResponse(
 
 function normalizePath(pathname: string): string {
   let path = pathname.replace(/^\/+|\/+$/g, "");
-  // Support both direct /api/... and path-based /mundus/api/...
+  // Support direct /api/..., path-based /mundus/api/..., and console-nested /mundus/admin/api/...
   if (path.startsWith("mundus/api/")) {
     path = path.slice("mundus/api/".length);
+  } else if (path.startsWith("mundus/admin/api/")) {
+    path = path.slice("mundus/admin/api/".length);
   } else if (path.startsWith("api/")) {
     path = path.slice("api/".length);
   }
@@ -124,18 +126,14 @@ async function verifyAdminAuth(
   request: Request,
   env: Env,
 ): Promise<{ authorized: boolean; error?: string; status?: number }> {
-  // 1. Cloudflare Access JWT validation if configured
+  // 1. Cloudflare Access JWT validation (Zero Trust SSO)
   if (env.CF_ACCESS_AUD) {
     const cfJwt = request.headers.get("Cf-Access-Jwt-Assertion");
-    if (!cfJwt) {
-      return {
-        authorized: false,
-        error: "Forbidden: Missing Cloudflare Access assertion",
-        status: 403,
-      };
-    }
-    const check = await verifyCfAccessJwt(cfJwt, env.CF_ACCESS_AUD);
-    if (!check.valid) {
+    if (cfJwt) {
+      const check = await verifyCfAccessJwt(cfJwt, env.CF_ACCESS_AUD);
+      if (check.valid) {
+        return { authorized: true };
+      }
       return {
         authorized: false,
         error: `Forbidden: Invalid Cloudflare Access assertion (${check.reason})`,
@@ -144,42 +142,54 @@ async function verifyAdminAuth(
     }
   }
 
-  // 2. Application Bearer Token validation
-  if (!env.ADMIN_API_TOKEN) {
+  // 2. Application Bearer Token validation (fallback for direct API/CLI or local dev)
+  if (env.ADMIN_API_TOKEN) {
+    const authHeader = request.headers.get("Authorization");
+    const xAdminToken = request.headers.get("X-Admin-Token");
+    let token = "";
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      token = authHeader.slice("Bearer ".length).trim();
+    } else if (xAdminToken) {
+      token = xAdminToken.trim();
+    }
+
+    if (token) {
+      if (await timingSafeEqualStr(token, env.ADMIN_API_TOKEN)) {
+        return { authorized: true };
+      }
+      return {
+        authorized: false,
+        error: "Unauthorized: Invalid Admin token",
+        status: 401,
+      };
+    }
+
+    if (!env.CF_ACCESS_AUD) {
+      return {
+        authorized: false,
+        error: "Unauthorized: Missing Admin token",
+        status: 401,
+      };
+    }
+  }
+
+  // If neither CF Access nor ADMIN_API_TOKEN is configured on server
+  if (!env.CF_ACCESS_AUD && !env.ADMIN_API_TOKEN) {
     return {
       authorized: false,
-      error: "Server Configuration Error: ADMIN_API_TOKEN is not configured",
+      error:
+        "Server Configuration Error: Neither Cloudflare Access (CF_ACCESS_AUD) nor ADMIN_API_TOKEN is configured",
       status: 500,
     };
   }
 
-  const authHeader = request.headers.get("Authorization");
-  const xAdminToken = request.headers.get("X-Admin-Token");
-  let token = "";
-  if (authHeader && authHeader.startsWith("Bearer ")) {
-    token = authHeader.slice("Bearer ".length).trim();
-  } else if (xAdminToken) {
-    token = xAdminToken.trim();
-  }
-
-  if (!token) {
-    return {
-      authorized: false,
-      error: "Unauthorized: Missing Admin token",
-      status: 401,
-    };
-  }
-
-  const validToken = await timingSafeEqualStr(token, env.ADMIN_API_TOKEN);
-  if (!validToken) {
-    return {
-      authorized: false,
-      error: "Unauthorized: Invalid Admin token",
-      status: 401,
-    };
-  }
-
-  return { authorized: true };
+  return {
+    authorized: false,
+    error: env.CF_ACCESS_AUD
+      ? "Forbidden: Missing Cloudflare Access assertion or valid Admin token"
+      : "Unauthorized: Missing Admin token",
+    status: env.CF_ACCESS_AUD ? 403 : 401,
+  };
 }
 
 export default {
@@ -203,6 +213,7 @@ export default {
     if (
       (url.pathname.startsWith("/mundus/admin") ||
         url.pathname.startsWith("/admin")) &&
+      !url.pathname.startsWith("/mundus/admin/api/") &&
       !url.pathname.startsWith("/mundus/api/") &&
       !url.pathname.startsWith("/api/")
     ) {
