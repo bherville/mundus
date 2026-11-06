@@ -199,12 +199,19 @@ test-frontend:
     - (cd apps/desktop/frontend && ./node_modules/.bin/tsc -p tsconfig.json --noEmit)
     - echo "Running frontend tests..."
     - (cd apps/desktop/frontend && ./node_modules/.bin/vitest run)
+    - echo "Running social worker tests..."
+    - pnpm --filter social-worker test
+    - echo "Running social admin tests..."
+    - pnpm --filter social-admin test
+    - echo "Building social admin distribution..."
+    - pnpm exec nx build social-admin
     - echo "Building frontend distribution..."
     - (cd apps/desktop/frontend && ./node_modules/.bin/vite build)
   artifacts:
     when: always
     paths:
       - apps/desktop/frontend/dist/
+      - dist/apps/social-admin/
     expire_in: 1 day
 
 test-security:
@@ -660,7 +667,13 @@ deploy-ui:
   script:
     - echo "Building web marketing/landing UI..."
     - pnpm exec nx build web
-    - echo "Deploying web UI to Cloudflare Pages..."
+    - echo "Building social admin UI..."
+    - pnpm exec nx build social-admin
+    - echo "Merging social admin UI into dist/apps/web/admin and dist/apps/web/mundus/admin..."
+    - mkdir -p dist/apps/web/admin dist/apps/web/mundus/admin
+    - cp -r dist/apps/social-admin/* dist/apps/web/admin/
+    - cp -r dist/apps/social-admin/* dist/apps/web/mundus/admin/
+    - echo "Deploying web UI and admin console to Cloudflare Pages..."
     - npx wrangler pages deploy dist/apps/web --project-name mundus --branch $CI_COMMIT_BRANCH
 
 deploy-social-worker:

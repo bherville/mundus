@@ -53,7 +53,12 @@ export class UserNotificationHub {
   }
 
   // Clean up on WebSocket close
-  webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean) {
+  webSocketClose(
+    ws: WebSocket,
+    code: number,
+    reason: string,
+    wasClean: boolean,
+  ) {
     ws.close(code, "Durable Object closing connection");
   }
 }
