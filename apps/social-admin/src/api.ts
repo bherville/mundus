@@ -98,11 +98,11 @@ export function getApiBaseUrl(): string {
       window.location.hostname === "localhost" ||
       window.location.hostname === "127.0.0.1"
     ) {
-      return "https://apps.bherville.com/mundus/api";
+      return "https://apps.bherville.com/mundus/admin/api";
     }
-    return `${window.location.origin}/mundus/api`;
+    return `${window.location.origin}/mundus/admin/api`;
   }
-  return "https://apps.bherville.com/mundus/api";
+  return "https://apps.bherville.com/mundus/admin/api";
 }
 
 export function setApiBaseUrl(url: string): void {

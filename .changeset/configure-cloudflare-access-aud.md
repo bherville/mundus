@@ -3,4 +3,4 @@
 "social-admin": patch
 ---
 
-Configure Cloudflare Access CF_ACCESS_AUD in wrangler.toml and include credentials on admin API fetch
+Enable seamless Zero Trust authentication via Cloudflare Access JWT assertion and route admin API under /mundus/admin/api
