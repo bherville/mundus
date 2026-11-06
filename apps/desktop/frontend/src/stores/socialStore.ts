@@ -28,6 +28,20 @@ export interface ShareTarget {
   listTitle?: string;
 }
 
+// Keys of toasts already shown this session, so the real-time stream and the
+// polling fallback never announce the same item twice.
+const notifiedKeys = new Set<string>();
+
+function toastOnce(
+  key: string,
+  message: string,
+  options?: Parameters<typeof toast>[1],
+) {
+  if (notifiedKeys.has(key)) return;
+  notifiedKeys.add(key);
+  toast(message, options);
+}
+
 interface SocialState {
   notifications: social.SocialNotification[];
   friends: social.UserSearchResult[];
@@ -37,9 +51,16 @@ interface SocialState {
   isLoading: boolean;
   isInboxOpen: boolean;
   shareModalTarget: ShareTarget | null;
+  hasLoadedNotifications: boolean;
+  hasLoadedFriends: boolean;
+  onboardingRequested: boolean;
 
   // Actions
   setInboxOpen: (open: boolean) => void;
+  requestOnboarding: () => void;
+  clearOnboardingRequest: () => void;
+  dismissProfileResetNotice: () => Promise<void>;
+
   openShareModal: (target: ShareTarget) => void;
   closeShareModal: () => void;
   initSocialListener: () => () => void;
@@ -83,8 +104,18 @@ export const useSocialStore = create<SocialState>((set, get) => ({
   isLoading: false,
   isInboxOpen: false,
   shareModalTarget: null,
+  hasLoadedNotifications: false,
+  hasLoadedFriends: false,
+  onboardingRequested: false,
 
   setInboxOpen: (open: boolean) => set({ isInboxOpen: open }),
+  requestOnboarding: () => set({ onboardingRequested: true, isInboxOpen: false }),
+  clearOnboardingRequest: () => set({ onboardingRequested: false }),
+  dismissProfileResetNotice: async () => {
+    await useSettingsStore
+      .getState()
+      .updateConfig({ social_profile_reset_notice: false });
+  },
   openShareModal: (target: ShareTarget) => set({ shareModalTarget: target }),
   closeShareModal: () => set({ shareModalTarget: null }),
 
@@ -100,11 +131,11 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     get().fetchNotifications();
     get().fetchFriends();
 
-    // Background safety fallback polling (120s) in case socket reconnects during network sleep
+    // Background safety fallback polling (30s) in case the socket is down or reconnecting
     const intervalId = setInterval(() => {
       get().fetchNotifications();
       get().fetchFriends();
-    }, 120000);
+    }, 30000);
 
     const seenEventIds = new Set<string>();
 
@@ -130,7 +161,8 @@ export const useSocialStore = create<SocialState>((set, get) => ({
           event.notification.kind === "list" && event.notification.addon_ids
             ? `${event.notification.addon_ids.length} addons`
             : "an addon";
-        toast(
+        toastOnce(
+          `share:${event.notification.id}`,
           `@${event.notification.sender_handle} shared ${countText} with you!`,
           {
             icon: "🎁",
@@ -138,38 +170,59 @@ export const useSocialStore = create<SocialState>((set, get) => ({
           },
         );
       } else if (event.type === "friend:request") {
-        get().fetchFriends();
         const senderText = event.sender?.handle
           ? `@${event.sender.handle}`
           : "Someone";
-        toast(`${senderText} sent you a friend request!`, {
-          icon: "👋",
-          duration: 5000,
-        });
+        if (event.sender?.id) {
+          toastOnce(
+            `freq:${event.sender.id}`,
+            `${senderText} sent you a friend request!`,
+            { icon: "👋", duration: 5000 },
+          );
+        } else {
+          toast(`${senderText} sent you a friend request!`, {
+            icon: "👋",
+            duration: 5000,
+          });
+        }
+        get().fetchFriends();
       } else if (event.type === "friend:accepted") {
-        get().fetchFriends();
         const senderText = event.sender?.handle
           ? `@${event.sender.handle}`
           : "Someone";
-        toast(`${senderText} accepted your friend request!`, {
-          icon: "🎉",
-          duration: 5000,
-        });
+        if (event.sender?.id) {
+          toastOnce(
+            `facc:${event.sender.id}`,
+            `${senderText} accepted your friend request!`,
+            { icon: "🎉", duration: 5000 },
+          );
+        } else {
+          toast(`${senderText} accepted your friend request!`, {
+            icon: "🎉",
+            duration: 5000,
+          });
+        }
+        get().fetchFriends();
       } else if (event.type === "account:deleted") {
         seenEventIds.clear();
+        notifiedKeys.clear();
         set({
           notifications: [],
           friends: [],
           incomingRequests: [],
           outgoingRequests: [],
           blockedUsers: [],
+          hasLoadedNotifications: false,
+          hasLoadedFriends: false,
         });
         useSettingsStore.getState().setSessionPromptSuppressed("social_onboarding", false);
+        // The desktop backend persists social_profile_reset_notice in config, which
+        // surfaces as a persistent card in the Inbox until the user acts on it.
         useSettingsStore.getState().fetchConfig();
-        toast("Your social profile was reset or removed. Please claim a new @handle.", {
-          icon: "ℹ️",
-          duration: 6000,
-        });
+        toast(
+          "Your social profile was reset or removed. Please claim a new @handle.",
+          { icon: "ℹ️", duration: 6000 },
+        );
       }
     };
 
@@ -186,29 +239,43 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       !isPrivacyServiceEnabled(config, "social_sharing") ||
       !config?.social_token
     ) {
-      set({ notifications: [] });
+      set({ notifications: [], hasLoadedNotifications: false });
       return;
     }
     try {
+      const wasLoaded = get().hasLoadedNotifications;
       const prevIds = new Set(get().notifications.map((n) => n.id));
       const notifications = await GetSocialNotifications();
       const list = notifications || [];
-      // If we had existing notifications, notify user of newly arrived unread items
-      if (prevIds.size > 0) {
-        for (const notif of list) {
-          if (!prevIds.has(notif.id) && notif.status === "unread") {
-            const countText =
-              notif.kind === "list" && notif.addon_ids
-                ? `${notif.addon_ids.length} addons`
-                : "an addon";
-            toast(`@${notif.sender_handle} shared ${countText} with you!`, {
-              icon: "🎁",
-              duration: 5000,
-            });
-          }
+      const unread = list.filter((n) => n.status === "unread");
+
+      if (!wasLoaded) {
+        // First load of the session: summarize anything waiting for the user.
+        if (unread.length > 0) {
+          for (const n of unread) notifiedKeys.add(`share:${n.id}`);
+          toast(
+            `You have ${unread.length} unread shared ${
+              unread.length === 1 ? "item" : "items"
+            } in your Inbox`,
+            { icon: "🎁", duration: 5000 },
+          );
+        }
+      } else {
+        // Announce each newly arrived unread item, even if the list was empty before.
+        for (const notif of unread) {
+          if (prevIds.has(notif.id)) continue;
+          const countText =
+            notif.kind === "list" && notif.addon_ids
+              ? `${notif.addon_ids.length} addons`
+              : "an addon";
+          toastOnce(
+            `share:${notif.id}`,
+            `@${notif.sender_handle} shared ${countText} with you!`,
+            { icon: "🎁", duration: 5000 },
+          );
         }
       }
-      set({ notifications: list });
+      set({ notifications: list, hasLoadedNotifications: true });
     } catch (err: any) {
       LogError(`Failed to fetch social notifications: ${err}`);
     }
@@ -225,31 +292,55 @@ export const useSocialStore = create<SocialState>((set, get) => ({
         incomingRequests: [],
         outgoingRequests: [],
         blockedUsers: [],
+        hasLoadedFriends: false,
       });
       return;
     }
     try {
+      const wasLoaded = get().hasLoadedFriends;
       const prevReqIds = new Set(
         get().incomingRequests.map((r) => r.user_id),
       );
+      const prevFriendIds = new Set(get().friends.map((f) => f.id));
       const overview = await GetSocialFriends();
       if (overview) {
         const incoming = overview.incoming_requests || [];
-        if (prevReqIds.size > 0) {
+        const friends = overview.friends || [];
+
+        if (!wasLoaded) {
+          if (incoming.length > 0) {
+            for (const req of incoming) notifiedKeys.add(`freq:${req.user_id}`);
+            toast(
+              `You have ${incoming.length} pending friend request${
+                incoming.length === 1 ? "" : "s"
+              }`,
+              { icon: "👋", duration: 5000 },
+            );
+          }
+        } else {
           for (const req of incoming) {
-            if (!prevReqIds.has(req.user_id)) {
-              toast(`@${req.handle} sent you a friend request!`, {
-                icon: "👋",
-                duration: 5000,
-              });
-            }
+            if (prevReqIds.has(req.user_id)) continue;
+            toastOnce(
+              `freq:${req.user_id}`,
+              `@${req.handle} sent you a friend request!`,
+              { icon: "👋", duration: 5000 },
+            );
+          }
+          for (const f of friends) {
+            if (prevFriendIds.has(f.id)) continue;
+            toastOnce(
+              `facc:${f.id}`,
+              `@${f.handle} accepted your friend request!`,
+              { icon: "🎉", duration: 5000 },
+            );
           }
         }
         set({
-          friends: overview.friends || [],
+          friends,
           incomingRequests: incoming,
           outgoingRequests: overview.outgoing_requests || [],
           blockedUsers: overview.blocked_users || [],
+          hasLoadedFriends: true,
         });
       }
     } catch (err: any) {

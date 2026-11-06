@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { SocialInboxDrawer } from "./SocialInboxDrawer";
 import { useSocialStore } from "../../stores/socialStore";
+import { useSettingsStore } from "../../stores/settingsStore";
 import { useAddonStore } from "../../stores/addonStore";
 
 vi.mock("../../../wailsjs/go/main/App", () => ({
@@ -239,5 +240,115 @@ describe("SocialInboxDrawer", () => {
 
     fireEvent.click(screen.getByText(/Manage in Friends tab/i));
     expect(screen.getByText("Bad Guy")).toBeInTheDocument();
+  });
+
+  it("shows pending sent friend requests with a cancel action", async () => {
+    mockRemoveFriend.mockResolvedValueOnce(undefined);
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [],
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [
+        {
+          user_id: "out-1",
+          handle: "theghostlygoddess",
+          display_name: "Ghostly",
+          created_at: Date.now(),
+        },
+      ],
+      blockedUsers: [],
+      removeFriend: mockRemoveFriend,
+    });
+
+    render(<SocialInboxDrawer />);
+    fireEvent.click(screen.getByRole("button", { name: /Friends/i }));
+
+    const section = screen.getByTestId("pending-sent-requests");
+    expect(section).toHaveTextContent("Pending Sent Requests (1)");
+    expect(section).toHaveTextContent("@theghostlygoddess");
+    expect(section).toHaveTextContent("Pending");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => {
+      expect(mockRemoveFriend).toHaveBeenCalledWith("out-1");
+    });
+  });
+
+  it("shows numbered badges on the Inbox and Friends tabs and the header", () => {
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [
+        {
+          id: "n1",
+          sender_id: "u1",
+          sender_handle: "alice",
+          kind: "addon",
+          addon_id: "1",
+          status: "unread",
+          created_at: Date.now(),
+          expires_at: Date.now() + 1000,
+        } as any,
+        {
+          id: "n2",
+          sender_id: "u2",
+          sender_handle: "bob",
+          kind: "addon",
+          addon_id: "2",
+          status: "unread",
+          created_at: Date.now(),
+          expires_at: Date.now() + 1000,
+        } as any,
+      ],
+      friends: [],
+      incomingRequests: [
+        { user_id: "r1", handle: "c", display_name: "C", created_at: 1 },
+      ],
+      outgoingRequests: [],
+      blockedUsers: [],
+    });
+
+    render(<SocialInboxDrawer />);
+
+    expect(screen.getByTestId("inbox-tab-badge")).toHaveTextContent("2");
+    expect(screen.getByTestId("friends-tab-badge")).toHaveTextContent("1");
+    expect(screen.getByTestId("inbox-header-badge")).toHaveTextContent("3 new");
+  });
+
+  it("shows a persistent profile-reset notice that can be claimed or dismissed", () => {
+    const mockRequestOnboarding = vi.fn();
+    const mockDismiss = vi.fn().mockResolvedValue(undefined);
+    useSettingsStore.setState({
+      config: { social_profile_reset_notice: true } as any,
+    });
+    useSocialStore.setState({
+      isInboxOpen: true,
+      setInboxOpen: mockSetInboxOpen,
+      notifications: [],
+      friends: [],
+      incomingRequests: [],
+      outgoingRequests: [],
+      blockedUsers: [],
+      requestOnboarding: mockRequestOnboarding,
+      dismissProfileResetNotice: mockDismiss,
+    });
+
+    render(<SocialInboxDrawer />);
+
+    const notice = screen.getByTestId("profile-reset-notice");
+    expect(notice).toHaveTextContent(
+      "Your social profile was reset or removed. Please claim a new @handle.",
+    );
+    expect(screen.getByTestId("inbox-tab-badge")).toHaveTextContent("1");
+
+    fireEvent.click(screen.getByRole("button", { name: "Claim New @Handle" }));
+    expect(mockRequestOnboarding).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(mockDismiss).toHaveBeenCalled();
+
+    useSettingsStore.setState({ config: null });
   });
 });

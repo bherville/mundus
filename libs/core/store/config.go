@@ -74,6 +74,9 @@ type Config struct {
 	SocialEmail                string                  `json:"social_email,omitempty" mapstructure:"social_email"`
 	SocialToken                string                  `json:"social_token,omitempty" mapstructure:"social_token"`
 	SocialPrivacyMode          string                  `json:"social_privacy_mode,omitempty" mapstructure:"social_privacy_mode"` // "public", "friends_only", "private"
+	// SocialProfileResetNotice is set when the server revoked/removed the user's social profile,
+	// and persists until the user claims a new handle or dismisses the notice.
+	SocialProfileResetNotice bool `json:"social_profile_reset_notice,omitempty" mapstructure:"social_profile_reset_notice"`
 }
 
 // IsServiceEnabled checks whether the given privacy service is enabled in this configuration.

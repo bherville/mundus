@@ -90,6 +90,15 @@ export default function App() {
   const { initBackupListener } = useBackupStore();
   const { initProfileListener } = useProfileStore();
   const hasCheckedUpdates = useRef(false);
+  const onboardingRequested = useSocialStore((s) => s.onboardingRequested);
+
+  // Allow other surfaces (e.g. the Inbox system notice) to request the claim-handle modal
+  useEffect(() => {
+    if (onboardingRequested) {
+      setShowSocialOnboarding(true);
+      useSocialStore.getState().clearOnboardingRequest();
+    }
+  }, [onboardingRequested]);
 
   const handleMundusURI = async (uri: string) => {
     if (!uri) return;

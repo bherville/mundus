@@ -12,5 +12,7 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: "./src/setupTests.ts",
+    pool: "threads",
+    maxWorkers: process.env.CI ? 2 : undefined,
   },
 });

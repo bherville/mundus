@@ -832,6 +832,7 @@ export namespace store {
     social_email?: string;
     social_token?: string;
     social_privacy_mode?: string;
+    social_profile_reset_notice?: boolean;
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -891,6 +892,7 @@ export namespace store {
       this.social_email = source["social_email"];
       this.social_token = source["social_token"];
       this.social_privacy_mode = source["social_privacy_mode"];
+      this.social_profile_reset_notice = source["social_profile_reset_notice"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
