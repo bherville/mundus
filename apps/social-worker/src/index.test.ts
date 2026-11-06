@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import worker from "./index";
+import { UserNotificationHub } from "./hub";
 
 class MockD1PreparedStatement {
   sql: string;
@@ -289,6 +290,37 @@ class MockD1Database {
 
     if (s.startsWith("DELETE FROM users WHERE id = ?")) {
       this.tables.users = this.tables.users.filter((u) => u.id !== params[0]);
+      return { success: true };
+    }
+
+    if (s.startsWith("INSERT OR REPLACE INTO friendships")) {
+      const [user_id, friend_id, status, requester_id, created_at, updated_at] =
+        params;
+      this.tables.friendships = this.tables.friendships.filter(
+        (f) => !(f.user_id === user_id && f.friend_id === friend_id),
+      );
+      this.tables.friendships.push({
+        user_id,
+        friend_id,
+        status,
+        requester_id,
+        created_at,
+        updated_at,
+      });
+      return { success: true };
+    }
+
+    if (s.startsWith("UPDATE friendships SET status = 'accepted'")) {
+      const [updated_at, u1, f1, u2, f2] = params;
+      for (const f of this.tables.friendships) {
+        if (
+          (f.user_id === u1 && f.friend_id === f1) ||
+          (f.user_id === u2 && f.friend_id === f2)
+        ) {
+          f.status = "accepted";
+          f.updated_at = updated_at;
+        }
+      }
       return { success: true };
     }
 
@@ -770,6 +802,145 @@ describe("Social Worker Endpoints", () => {
       } finally {
         globalThis.fetch = originalFetch;
       }
+    });
+
+    it("UserNotificationHub streams SSE and broadcasts notifications", async () => {
+      const mockState = {
+        acceptWebSocket: () => {},
+        getWebSockets: () => [],
+      };
+      const hub = new UserNotificationHub(mockState, {});
+
+      // 1. Connect via SSE GET
+      const sseReq = new Request("http://internal/stream", { method: "GET" });
+      const sseRes = await hub.fetch(sseReq);
+      expect(sseRes.status).toBe(200);
+      expect(sseRes.headers.get("Content-Type")).toBe("text/event-stream");
+      expect(sseRes.body).toBeTruthy();
+
+      const reader = sseRes.body!.getReader();
+      const decoder = new TextDecoder();
+
+      // Read initial keepalive ping
+      const initial = await reader.read();
+      expect(decoder.decode(initial.value)).toContain("data: ping\n\n");
+
+      // 2. Broadcast a notification via POST /notify
+      const eventPayload = JSON.stringify({
+        type: "share:received",
+        notification: { id: "notif-123", sender_handle: "alice" },
+      });
+      const notifyReq = new Request("http://internal/notify", {
+        method: "POST",
+        body: eventPayload,
+      });
+      const notifyRes = await hub.fetch(notifyReq);
+      expect(notifyRes.status).toBe(200);
+      const notifyData = await notifyRes.json();
+      expect(notifyData.sent).toBeGreaterThanOrEqual(1);
+
+      // 3. Reader should receive broadcasted event
+      const chunk = await reader.read();
+      expect(decoder.decode(chunk.value)).toContain(`data: ${eventPayload}\n\n`);
+    });
+
+    it("dispatches real-time events for friend requests and friend acceptances", async () => {
+      const pushedEvents: any[] = [];
+      const mockHubInstance = {
+        fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+          const method =
+            typeof input === "object" && "method" in input
+              ? input.method
+              : init?.method || "GET";
+          if (method === "POST") {
+            const bodyStr =
+              typeof input === "object" && "text" in input
+                ? await input.text()
+                : (init?.body as string);
+            pushedEvents.push(JSON.parse(bodyStr));
+            return new Response(JSON.stringify({ sent: 1 }), { status: 200 });
+          }
+          return new Response("Not found", { status: 404 });
+        },
+      };
+
+      const mockNotificationHubBinding = {
+        idFromName: (name: string) => name,
+        get: () => mockHubInstance,
+      };
+
+      env.NOTIFICATION_HUB = mockNotificationHubBinding;
+
+      // Register Alice & Bob through register endpoint
+      const regAlice = await worker.fetch(
+        new Request("http://localhost/mundus/api/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "alice",
+            display_name: "Alice",
+            privacy_mode: "public",
+          }),
+        }),
+        env,
+        {},
+      );
+      const { token: tokenAlice, user: userAlice } = await regAlice.json();
+
+      const regBob = await worker.fetch(
+        new Request("http://localhost/mundus/api/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "bob",
+            display_name: "Bob",
+            privacy_mode: "public",
+          }),
+        }),
+        env,
+        {},
+      );
+      const { token: tokenBob, user: userBob } = await regBob.json();
+
+      // Alice sends friend request to Bob
+      const req1 = new Request(
+        "http://localhost/mundus/api/social/friends/request",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenAlice}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ user_id: userBob.id }),
+        },
+      );
+      const res1 = await worker.fetch(req1, env, {});
+      expect(res1.status).toBe(200);
+
+      expect(pushedEvents.length).toBe(1);
+      expect(pushedEvents[0].type).toBe("friend:request");
+      expect(pushedEvents[0].sender.id).toBe(userAlice.id);
+      expect(pushedEvents[0].sender.handle).toBe("alice");
+
+      // Bob accepts Alice's friend request
+      const req2 = new Request(
+        "http://localhost/mundus/api/social/friends/respond",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenBob}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ requester_id: userAlice.id, accept: true }),
+        },
+      );
+      const res2 = await worker.fetch(req2, env, {});
+      expect(res2.status).toBe(200);
+
+      expect(pushedEvents.length).toBe(2);
+      expect(pushedEvents[1].type).toBe("friend:accepted");
+      expect(pushedEvents[1].sender.id).toBe(userBob.id);
+      expect(pushedEvents[1].sender.handle).toBe("bob");
     });
   });
 });

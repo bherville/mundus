@@ -33,10 +33,10 @@ export function Sidebar({
     null,
   );
   const { t } = useTranslation();
-  const { notifications, setInboxOpen } = useSocialStore();
-  const unreadSocialCount = notifications.filter(
-    (n) => n.status === "unread",
-  ).length;
+  const { notifications, incomingRequests, setInboxOpen } = useSocialStore();
+  const unreadSocialCount =
+    notifications.filter((n) => n.status === "unread").length +
+    incomingRequests.length;
 
   const navItems = [
     {

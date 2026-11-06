@@ -1210,16 +1210,13 @@ export default {
 
     // 6. Real-Time Stream (WebSocket or SSE): GET social/notifications/stream
     if (path === "social/notifications/stream") {
-      if (
-        request.headers.get("Upgrade") === "websocket" &&
-        env.NOTIFICATION_HUB
-      ) {
+      if (env.NOTIFICATION_HUB) {
         const doId = env.NOTIFICATION_HUB.idFromName(currentUser.id);
         const hub = env.NOTIFICATION_HUB.get(doId);
         return hub.fetch(request);
       }
 
-      // Fallback: SSE text/event-stream
+      // Fallback (e.g. unit tests without durable object): SSE text/event-stream
       const { readable, writable } = new TransformStream();
       const writer = writable.getWriter();
       const encoder = new TextEncoder();
@@ -1306,6 +1303,30 @@ export default {
         .bind(targetId, currentUser.id, currentUser.id, now, now)
         .run();
 
+      // Push real-time event to recipient's Durable Object
+      if (env.NOTIFICATION_HUB) {
+        try {
+          const doId = env.NOTIFICATION_HUB.idFromName(targetId);
+          const hub = env.NOTIFICATION_HUB.get(doId);
+          await hub.fetch("http://internal/notify", {
+            method: "POST",
+            body: JSON.stringify({
+              type: "friend:request",
+              sender: {
+                id: currentUser.id,
+                handle: currentUser.handle,
+                display_name: currentUser.display_name,
+                privacy_mode: currentUser.privacy_mode,
+                is_friend: false,
+              },
+              timestamp: now,
+            }),
+          });
+        } catch (e) {
+          console.warn("Failed to push real-time friend:request event to hub", e);
+        }
+      }
+
       return jsonResponse({ success: true });
     }
 
@@ -1323,6 +1344,30 @@ export default {
         )
           .bind(now, currentUser.id, requesterId, requesterId, currentUser.id)
           .run();
+
+        // Push real-time event to original requester's Durable Object
+        if (env.NOTIFICATION_HUB) {
+          try {
+            const doId = env.NOTIFICATION_HUB.idFromName(requesterId);
+            const hub = env.NOTIFICATION_HUB.get(doId);
+            await hub.fetch("http://internal/notify", {
+              method: "POST",
+              body: JSON.stringify({
+                type: "friend:accepted",
+                sender: {
+                  id: currentUser.id,
+                  handle: currentUser.handle,
+                  display_name: currentUser.display_name,
+                  privacy_mode: currentUser.privacy_mode,
+                  is_friend: true,
+                },
+                timestamp: now,
+              }),
+            });
+          } catch (e) {
+            console.warn("Failed to push real-time friend:accepted event to hub", e);
+          }
+        }
       } else {
         await env.DB.prepare(
           `DELETE FROM friendships WHERE (user_id = ? AND friend_id = ?) OR (user_id = ? AND friend_id = ?)`,

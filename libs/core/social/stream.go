@@ -97,9 +97,13 @@ func (sm *StreamManager) runLoop(ctx context.Context, baseURL, token string, onE
 		default:
 		}
 
+		connectedAt := time.Now()
 		err := sm.connectAndStream(ctx, baseURL, token, onEvent)
 		if err != nil {
 			logger.Debugf("Social stream disconnected: %v. Reconnecting in %v...", err, backoff)
+		}
+		if time.Since(connectedAt) > 5*time.Second {
+			backoff = 1 * time.Second
 		}
 
 		select {

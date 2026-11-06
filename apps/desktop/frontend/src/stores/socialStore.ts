@@ -100,11 +100,23 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     get().fetchNotifications();
     get().fetchFriends();
 
+    // Background polling fallback every 60 seconds
+    const intervalId = setInterval(() => {
+      get().fetchNotifications();
+      get().fetchFriends();
+    }, 60000);
+
     const handleSocialEvent = (event: any) => {
       if (event.type === "share:received" && event.notification) {
-        set((state) => ({
-          notifications: [event.notification, ...state.notifications],
-        }));
+        set((state) => {
+          const exists = state.notifications.some(
+            (n) => n.id === event.notification.id,
+          );
+          if (exists) return state;
+          return {
+            notifications: [event.notification, ...state.notifications],
+          };
+        });
         const countText =
           event.notification.kind === "list" && event.notification.addon_ids
             ? `${event.notification.addon_ids.length} addons`
@@ -116,16 +128,30 @@ export const useSocialStore = create<SocialState>((set, get) => ({
             duration: 5000,
           },
         );
-      } else if (
-        event.type === "friend:request" ||
-        event.type === "friend:accepted"
-      ) {
+      } else if (event.type === "friend:request") {
         get().fetchFriends();
+        const senderText = event.sender?.handle
+          ? `@${event.sender.handle}`
+          : "Someone";
+        toast(`${senderText} sent you a friend request!`, {
+          icon: "👋",
+          duration: 5000,
+        });
+      } else if (event.type === "friend:accepted") {
+        get().fetchFriends();
+        const senderText = event.sender?.handle
+          ? `@${event.sender.handle}`
+          : "Someone";
+        toast(`${senderText} accepted your friend request!`, {
+          icon: "🎉",
+          duration: 5000,
+        });
       }
     };
 
     EventsOn("social-event", handleSocialEvent);
     return () => {
+      clearInterval(intervalId);
       EventsOff("social-event");
     };
   },
@@ -186,6 +212,8 @@ export const useSocialStore = create<SocialState>((set, get) => ({
         privacyMode,
       );
       set({ isLoading: false });
+      get().fetchNotifications();
+      get().fetchFriends();
       return profile;
     } catch (err: any) {
       set({ isLoading: false });

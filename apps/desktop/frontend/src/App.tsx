@@ -119,7 +119,6 @@ export default function App() {
     initAddonListener();
     initBackupListener();
     initProfileListener();
-    const cleanupSocial = useSocialStore.getState().initSocialListener();
 
     // Check for initial launch URI
     GetInitialURI()
@@ -158,7 +157,6 @@ export default function App() {
     }
 
     return () => {
-      cleanupSocial();
       window.removeEventListener("hashchange", handleHashChange);
       EventsOff("app-update-found");
       EventsOff("app-update-progress");
@@ -189,6 +187,16 @@ export default function App() {
     if (!config || !config.locale) return;
     i18n.changeLanguage(config.locale);
   }, [config?.locale]);
+
+  useEffect(() => {
+    const isSocialEnabled = isPrivacyServiceEnabled(config, "social_sharing");
+    if (!config || !isSocialEnabled || !config.social_token) return;
+
+    const cleanup = useSocialStore.getState().initSocialListener();
+    return () => {
+      cleanup?.();
+    };
+  }, [config?.social_token, config?.privacy_services]);
 
   const runUpdateChecks = useCallback(() => {
     const currentConfig = useSettingsStore.getState().config;
