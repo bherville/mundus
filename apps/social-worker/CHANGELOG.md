@@ -1,5 +1,11 @@
 # social-worker
 
+## 0.47.0
+
+### Minor Changes
+
+- c05e3ae: Scale Cloudflare D1 indexes, optimize queries and in-memory rate limiting, and harden the database migration pipeline.
+
 ## 0.46.1
 
 ## 0.46.0
