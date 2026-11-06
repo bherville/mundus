@@ -772,6 +772,19 @@ deploy-ui:
     - echo "Deploying web UI to Cloudflare Pages..."
     - npx wrangler pages deploy dist/apps/web --project-name mundus --branch $CI_COMMIT_BRANCH
 
+deploy-social-worker:
+  stage: release
+  extends: .setup_linux
+  cache:
+    - *cache_nx
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - echo "Applying D1 migrations and deploying social worker to Cloudflare..."
+    - cd apps/social-worker
+    - npx wrangler d1 migrations apply mundus-social-db --remote
+    - npx wrangler deploy
+
 trigger-portal-deploy:
   stage: release
   rules:
