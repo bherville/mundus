@@ -23,7 +23,7 @@ export function usePrivacyService(
 
   const isEnabled = isPrivacyServiceEnabled(config, serviceId);
   const configValue =
-    definition && config ? config[definition.configKey] : undefined;
+    definition && config ? (config as any)[definition.configKey] : undefined;
 
   const toggle = useCallback(async () => {
     if (!definition) return;
