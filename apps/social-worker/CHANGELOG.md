@@ -1,5 +1,11 @@
 # social-worker
 
+## 0.43.2
+
+### Patch Changes
+
+- fe29915: Enable seamless Zero Trust authentication via Cloudflare Access JWT assertion and route admin API under /mundus/admin/api
+
 ## 0.43.1
 
 ### Patch Changes
