@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.47.4
+
+### Patch Changes
+
+- 02ba596: Fix SocialOnboardingModal reopening immediately on Skip for Now by tracking session suppression
+
 ## 0.47.3
 
 ### Patch Changes
