@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.47.2
+
+### Patch Changes
+
+- deda8fd: Fix discoverability & privacy dropdown contrast and readability by enforcing appearance reset and dark scheme styling.
+
 ## 0.47.1
 
 ### Patch Changes
