@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.48.1
+
+### Patch Changes
+
+- fd93ba9: Update active toggle color to green and not active toggle color to red.
+
 ## 0.48.0
 
 ### Minor Changes
