@@ -11,8 +11,11 @@ import (
 	"sync"
 	"unicode"
 
-	"gitlab.com/bherville/mundus/libs/core/logger"
+	"github.com/adrg/strutil"
+	"github.com/adrg/strutil/metrics"
+	"github.com/fatih/camelcase"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -35,50 +38,68 @@ func normalizeTokens(s string) []string {
 	return tokens
 }
 
-// getFuzzyMatchRatio calculates a similarity ratio between two strings.
+// getFuzzyMatchRatio calculates a similarity ratio between two strings using
+// word-set overlap and Sørensen-Dice character n-gram similarity.
 func getFuzzyMatchRatio(searchTitle, resultTitle string) float64 {
-	searchTokens := normalizeTokens(searchTitle)
-	resultTokens := normalizeTokens(resultTitle)
+	s1 := strings.TrimSpace(searchTitle)
+	s2 := strings.TrimSpace(resultTitle)
+	if s1 == "" || s2 == "" {
+		return 0
+	}
+	if strings.EqualFold(s1, s2) {
+		return 1.0
+	}
+
+	searchTokens := normalizeTokens(s1)
+	resultTokens := normalizeTokens(s2)
 
 	if len(searchTokens) == 0 || len(resultTokens) == 0 {
 		return 0
 	}
 
+	// 1. Token-level overlap (order-invariant)
 	matches := 0
+	hasFuzzyTokenMatch := false
 	for _, sToken := range searchTokens {
 		for _, rToken := range resultTokens {
 			if sToken == rToken {
 				matches++
 				break
 			}
+			if strutil.Similarity(sToken, rToken, metrics.NewSorensenDice()) >= 0.75 {
+				hasFuzzyTokenMatch = true
+			}
 		}
 	}
 
-	precision := float64(matches) / float64(len(searchTokens))
-	recall := float64(matches) / float64(len(resultTokens))
-
-	if precision+recall == 0 {
-		return 0
+	tokenHarmonic := 0.0
+	if matches > 0 {
+		precision := float64(matches) / float64(len(searchTokens))
+		recall := float64(matches) / float64(len(resultTokens))
+		if precision+recall > 0 {
+			tokenHarmonic = (2 * precision * recall) / (precision + recall)
+		}
 	}
 
-	return (2 * precision * recall) / (precision + recall)
+	// If neither exact tokens nor any individual token pair resembles each other,
+	// do not let spurious whole-string character n-grams produce a false positive.
+	if matches == 0 && !hasFuzzyTokenMatch && (len(searchTokens) > 1 || len(resultTokens) > 1) {
+		return 0.0
+	}
+
+	// 2. Character n-gram Sørensen-Dice similarity (tolerant of typos, suffixes, plurals)
+	dice := strutil.Similarity(strings.ToLower(s1), strings.ToLower(s2), metrics.NewSorensenDice())
+
+	if tokenHarmonic > dice {
+		return tokenHarmonic
+	}
+	return dice
 }
 
-// splitCamelCase splits a camel case string into tokens.
+// splitCamelCase splits a camel case string into space-separated tokens using fatih/camelcase.
 func splitCamelCase(s string) string {
-	var words []string
-	var currentWord strings.Builder
-
-	for i, r := range s {
-		if i > 0 && unicode.IsUpper(r) && !unicode.IsUpper(rune(s[i-1])) {
-			words = append(words, currentWord.String())
-			currentWord.Reset()
-		}
-		currentWord.WriteRune(r)
-	}
-	words = append(words, currentWord.String())
-
-	return strings.Join(words, " ")
+	parts := camelcase.Split(s)
+	return strings.Join(parts, " ")
 }
 
 // cleanAndGenerateQueries generates search queries from an addon title and version.

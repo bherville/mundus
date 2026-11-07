@@ -16,6 +16,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/provider"
+	"gitlab.com/bherville/mundus/libs/core/search"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -214,6 +215,29 @@ func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	}
 
 	return addons, nil
+}
+
+// SearchInstalled filters installed addons using structured tag queries and fuzzy matching.
+func (m *AddonManager) SearchInstalled(query string) ([]domain.Addon, error) {
+	installed, err := m.ListInstalled()
+	if err != nil {
+		return nil, err
+	}
+
+	trimmed := strings.TrimSpace(query)
+	if trimmed == "" {
+		return installed, nil
+	}
+
+	searchCtx := search.SearchContext{}
+	if graph, err := m.GetDependencyGraph(); err == nil {
+		searchCtx.DependencyGraph = &graph
+	}
+	if cfg, err := m.storer.GetConfig(); err == nil {
+		searchCtx.FollowedAuthors = cfg.FollowedAuthors
+	}
+
+	return search.FilterAndRankInstalled(installed, query, searchCtx), nil
 }
 
 // GetDependents returns a list of installed addons that depend on the specified library name.

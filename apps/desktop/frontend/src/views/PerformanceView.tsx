@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import Fuse from "fuse.js";
 import { useAddonStore } from "../stores/addonStore";
 import {
   Activity,
@@ -203,22 +204,34 @@ export function PerformanceView() {
   };
 
   // Filtered Error Logs
-  const filteredErrors = errorLogs.filter((entry) => {
-    const search = errorSearch.toLowerCase();
-    return (
-      entry.message.toLowerCase().includes(search) ||
-      (entry.suspected_addon && entry.suspected_addon.toLowerCase().includes(search))
-    );
-  });
+  const filteredErrors = useMemo(() => {
+    const search = errorSearch.trim();
+    if (!search) return errorLogs;
+    const fuse = new Fuse(errorLogs, {
+      keys: [
+        { name: "message", weight: 0.7 },
+        { name: "suspected_addon", weight: 0.3 },
+      ],
+      threshold: 0.4,
+      ignoreLocation: true,
+    });
+    return fuse.search(search).map((r) => r.item);
+  }, [errorLogs, errorSearch]);
 
   // Filtered Hook Collisions
-  const filteredHooks = hookCollisions.filter((entry) => {
-    const search = hookSearch.toLowerCase();
-    return (
-      entry.target.toLowerCase().includes(search) ||
-      entry.callers.some((c) => c.addon.toLowerCase().includes(search))
-    );
-  });
+  const filteredHooks = useMemo(() => {
+    const search = hookSearch.trim();
+    if (!search) return hookCollisions;
+    const fuse = new Fuse(hookCollisions, {
+      keys: [
+        { name: "target", weight: 0.6 },
+        { name: "callers.addon", weight: 0.4 },
+      ],
+      threshold: 0.4,
+      ignoreLocation: true,
+    });
+    return fuse.search(search).map((r) => r.item);
+  }, [hookCollisions, hookSearch]);
 
   return (
     <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">

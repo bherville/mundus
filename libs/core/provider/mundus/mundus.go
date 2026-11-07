@@ -8,6 +8,7 @@ import (
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
+	"gitlab.com/bherville/mundus/libs/core/search"
 )
 
 // MundusProvider implements the AddonProvider interface for remote Mundus addons hosted on B2.
@@ -129,19 +130,13 @@ func (p *MundusProvider) manifestToAddonMetadata(m *RegistryAddonManifest, vm *R
 
 // Search returns addons matching the query string from the registry.
 func (p *MundusProvider) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
-	idx, err := p.client.FetchIndex()
+	catalog, err := p.GetCatalog(provider)
 	if err != nil {
 		return nil, err
 	}
-
-	query = strings.ToLower(query)
-	var results []domain.AddonMetadata
-	for _, a := range idx.Addons {
-		if query == "" || strings.Contains(strings.ToLower(a.Name), query) || strings.Contains(strings.ToLower(a.ID), query) || strings.Contains(strings.ToLower(a.Description), query) {
-			results = append(results, p.indexToAddonMetadata(a))
-		}
-	}
-	return results, nil
+	return search.FilterAndRankCatalog(catalog, query, search.SearchContext{
+		SelectedProviderID: string(provider.ID),
+	}), nil
 }
 
 // GetAddon returns metadata for a single addon by ID.

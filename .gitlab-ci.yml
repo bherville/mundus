@@ -56,13 +56,13 @@ variables:
   before_script:
     - !reference [.base_linux, before_script]
     - |
-      if [ -d /opt/pnpm-seed/node_modules ]; then
+      if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$CI_PROJECT_DIR/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
         echo "Linking pre-baked workspace node_modules from /opt/pnpm-seed..."
         ln -sfn /opt/pnpm-seed/node_modules "$CI_PROJECT_DIR/node_modules"
         mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web"
         ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules"
         [ -d /opt/pnpm-seed/apps/web/node_modules ] && ln -sfn /opt/pnpm-seed/apps/web/node_modules "$CI_PROJECT_DIR/apps/web/node_modules" || true
-      elif [ -f /opt/node_modules.tar ]; then
+      elif [ -f /opt/node_modules.tar ] && [ -f /tmp/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$CI_PROJECT_DIR/pnpm-lock.yaml" /tmp/pnpm-seed/pnpm-lock.yaml 2>/dev/null; then
         echo "Extracting pre-baked workspace node_modules to /tmp/pnpm-seed..."
         mkdir -p /tmp/pnpm-seed
         tar -xf /opt/node_modules.tar -C /tmp/pnpm-seed
@@ -72,7 +72,7 @@ variables:
         ln -sfn /tmp/pnpm-seed/apps/desktop/frontend/node_modules "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules"
         [ -d /tmp/pnpm-seed/apps/web/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/web/node_modules "$CI_PROJECT_DIR/apps/web/node_modules" || true
       else
-        echo "Pre-baked node_modules not found, falling back to pnpm install..."
+        echo "Pre-baked node_modules mismatch or not found, falling back to pnpm install..."
         pnpm config set store-dir /tmp/pnpm-store
         pnpm config set package-import-method copy
         pnpm install --prefer-offline
@@ -126,6 +126,8 @@ build-builder:
         - pnpm-lock.yaml
         - pnpm-workspace.yaml
         - package.json
+        - apps/*/package.json
+        - apps/desktop/frontend/package.json
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       changes:
         - tools/Dockerfile
@@ -133,6 +135,8 @@ build-builder:
         - pnpm-lock.yaml
         - pnpm-workspace.yaml
         - package.json
+        - apps/*/package.json
+        - apps/desktop/frontend/package.json
       when: manual
       allow_failure: true
   before_script:

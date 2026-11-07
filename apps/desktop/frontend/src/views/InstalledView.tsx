@@ -37,6 +37,7 @@ import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
 } from "../utils/dependencies";
+import { filterInstalledAddons } from "../utils/searchQuery";
 
 export function InstalledView() {
   const {
@@ -110,56 +111,8 @@ export function InstalledView() {
     let result = [...installed];
 
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      const dependsMatch = q.match(/^(?:depends|dep):(.*)$/);
-      const hasDepsMatch = q.match(/^(?:has:deps|has:dependencies)$/);
-      const isLibMatch = q.match(/^(?:is:lib|is:library|is:dependency)$/);
-      const authorMatch = q.match(/^(?:author|auth):(.*)$/);
-
-      result = result.filter((a) => {
-        if (hasDepsMatch) {
-          return (
-            Array.isArray(a.metadata?.dependencies) &&
-            a.metadata.dependencies.length > 0
-          );
-        } else if (isLibMatch) {
-          const folderName = a.installed_path
-            ? a.installed_path.split(/[\\/]/).pop() || ""
-            : "";
-          const node = dependencyGraph?.nodes?.[folderName];
-          return node && node.dependent_dirs && node.dependent_dirs.length > 0;
-        } else if (dependsMatch) {
-          const targetDep = dependsMatch[1].trim();
-          if (
-            !Array.isArray(a.metadata?.dependencies) ||
-            a.metadata.dependencies.length === 0
-          )
-            return false;
-          if (targetDep === "*" || targetDep === "any" || targetDep === "")
-            return true;
-          return a.metadata.dependencies.some(
-            (dep: string) =>
-              typeof dep === "string" && dep.toLowerCase().includes(targetDep),
-          );
-        } else if (authorMatch) {
-          const targetAuthor = authorMatch[1].trim();
-          return String(a?.metadata?.author || "")
-            .toLowerCase()
-            .includes(targetAuthor);
-        } else {
-          const folderName = a.installed_path
-            ? a.installed_path.split(/[\\/]/).pop() || ""
-            : "";
-          return (
-            String(a?.metadata?.name || "")
-              .toLowerCase()
-              .includes(q) ||
-            String(a?.metadata?.author || "")
-              .toLowerCase()
-              .includes(q) ||
-            String(folderName).toLowerCase().includes(q)
-          );
-        }
+      result = filterInstalledAddons(result, searchQuery, {
+        dependencyGraph,
       });
     }
 
