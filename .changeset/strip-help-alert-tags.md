@@ -2,4 +2,4 @@
 "desktop-frontend": patch
 ---
 
-fix(help): strip alert type tags ([!WARNING], [!NOTE], etc.) from callout content
+fix(help): use remark-github-blockquote-alert for standard GitHub alert callouts without custom parsing

@@ -228,12 +228,12 @@ describe("Help UI Components", () => {
 `;
     render(<HelpMarkdown content={markdown} />);
 
-    // Titles should be rendered
-    expect(screen.getByText("Note")).toBeInTheDocument();
-    expect(screen.getByText("Tip")).toBeInTheDocument();
-    expect(screen.getByText("Important")).toBeInTheDocument();
-    expect(screen.getByText("Warning")).toBeInTheDocument();
-    expect(screen.getByText("Caution")).toBeInTheDocument();
+    // Alert titles should be rendered
+    expect(screen.getByText("NOTE")).toBeInTheDocument();
+    expect(screen.getByText("TIP")).toBeInTheDocument();
+    expect(screen.getByText("IMPORTANT")).toBeInTheDocument();
+    expect(screen.getByText("WARNING")).toBeInTheDocument();
+    expect(screen.getByText("CAUTION")).toBeInTheDocument();
 
     // The raw marker tags should be completely removed from the DOM
     expect(screen.queryByText(/\[!NOTE\]/i)).not.toBeInTheDocument();
