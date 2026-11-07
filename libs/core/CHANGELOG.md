@@ -1,5 +1,11 @@
 # mundus-core
 
+## 0.49.0
+
+### Minor Changes
+
+- 3ed0f7b: Implement social account recovery via Resend transactional emails & 6-digit OTP, portable recovery keys (`mundus-key-v1:...`), automatic SavedVariables backup identity embedding, and 365-day handle dormancy reclamation.
+
 ## 0.48.1
 
 ## 0.48.0
