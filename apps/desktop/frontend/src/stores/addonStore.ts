@@ -1295,15 +1295,26 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         }
 
         const exists = state.installed.find(
-          (a) => a.installed_path === updatedAddon.installed_path,
+          (a) =>
+            (a.installed_path &&
+              updatedAddon.installed_path &&
+              a.installed_path === updatedAddon.installed_path) ||
+            (!a.installed_path &&
+              !updatedAddon.installed_path &&
+              a.metadata?.id === updatedAddon.metadata?.id),
         );
         if (exists) {
           return {
-            installed: state.installed.map((a) =>
-              a.installed_path === updatedAddon.installed_path
-                ? updatedAddon
-                : a,
-            ),
+            installed: state.installed.map((a) => {
+              const isMatch =
+                (a.installed_path &&
+                  updatedAddon.installed_path &&
+                  a.installed_path === updatedAddon.installed_path) ||
+                (!a.installed_path &&
+                  !updatedAddon.installed_path &&
+                  a.metadata?.id === updatedAddon.metadata?.id);
+              return isMatch ? updatedAddon : a;
+            }),
           };
         } else {
           return { installed: [...state.installed, updatedAddon] };

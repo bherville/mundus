@@ -98,7 +98,7 @@ func (m *AddonManager) Install(id string) (*domain.AddonMetadata, error) {
 
 	logger.Infof("Successfully installed addon %s", id)
 
-	if addons, err := m.storer.ListInstalled(); err == nil {
+	if addons, err := m.ListInstalled(); err == nil {
 		for _, a := range addons {
 			if a.Metadata.ID == id {
 				m.emit("addon-state-changed", a)
