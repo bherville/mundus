@@ -1,4 +1,5 @@
 import Fuse from "fuse.js";
+import searchQueryParser, { SearchParserResult } from "search-query-parser";
 import { domain } from "../../wailsjs/go/models";
 
 export interface TagFilter {
@@ -21,7 +22,7 @@ export interface SearchContext {
   installedKeys?: Set<string>;
 }
 
-const KNOWN_TAGS = new Set([
+const KNOWN_TAGS = [
   "author",
   "auth",
   "depends",
@@ -32,7 +33,9 @@ const KNOWN_TAGS = new Set([
   "category",
   "cat",
   "provider",
-]);
+];
+
+const KNOWN_TAGS_SET = new Set(KNOWN_TAGS);
 
 function canonicalTagKey(k: string): string {
   switch (k) {
@@ -86,7 +89,7 @@ export function splitTokens(input: string): string[] {
 }
 
 /**
- * Parse a search query string into structured tags and free text.
+ * Parse a search query string into structured tags and free text using search-query-parser.
  */
 export function parseQuery(query: string): ParsedQuery {
   const raw = query.trim();
@@ -94,38 +97,53 @@ export function parseQuery(query: string): ParsedQuery {
     return { raw: "", text: "", tokens: [], tags: [] };
   }
 
-  const tokens = splitTokens(raw);
+  const parsed = searchQueryParser.parse(raw, {
+    keywords: KNOWN_TAGS,
+    tokenize: true,
+    alwaysArray: true,
+  });
+
   const tags: TagFilter[] = [];
   const textTokens: string[] = [];
 
-  for (const token of tokens) {
-    let negated = false;
-    let trimmed = token;
-
-    if (trimmed.startsWith("-") && trimmed.length > 1) {
-      negated = true;
-      trimmed = trimmed.substring(1);
+  if (typeof parsed === "string") {
+    textTokens.push(...parsed.trim().split(/\s+/).filter(Boolean));
+  } else if (parsed && typeof parsed === "object") {
+    const res = parsed as SearchParserResult;
+    if (Array.isArray(res.text)) {
+      textTokens.push(
+        ...res.text.map((t) => String(t).trim()).filter(Boolean)
+      );
+    } else if (typeof res.text === "string" && res.text.trim()) {
+      textTokens.push(...res.text.trim().split(/\s+/).filter(Boolean));
     }
 
-    const colonIdx = trimmed.indexOf(":");
-    if (colonIdx > 0) {
-      const key = trimmed.substring(0, colonIdx).toLowerCase();
-      let val = trimmed.substring(colonIdx + 1);
-      val = val.replace(/^["']|["']$/g, "");
+    if (Array.isArray(res.offsets)) {
+      for (const item of res.offsets) {
+        if (item.keyword && KNOWN_TAGS_SET.has(item.keyword)) {
+          const isNegated = Boolean(
+            res.exclude &&
+              res.exclude[item.keyword] &&
+              (Array.isArray(res.exclude[item.keyword])
+                ? (res.exclude[item.keyword] as string[]).includes(item.value || "")
+                : res.exclude[item.keyword] === item.value)
+          );
 
-      if (KNOWN_TAGS.has(key)) {
-        tags.push({
-          key: canonicalTagKey(key),
-          value: val,
-          negated,
-        });
-        continue;
+          const rawVal = item.value || "";
+          const subValues = rawVal
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean);
+
+          for (const val of subValues) {
+            tags.push({
+              key: canonicalTagKey(item.keyword),
+              value: val,
+              negated: isNegated,
+            });
+          }
+        }
       }
-    }
-
-    const cleanText = token.replace(/^["']|["']$/g, "");
-    if (cleanText) {
-      textTokens.push(cleanText);
     }
   }
 

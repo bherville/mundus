@@ -3,8 +3,8 @@ package search
 import (
 	"sort"
 	"strings"
-	"unicode"
 
+	"github.com/google/shlex"
 	"github.com/lithammer/fuzzysearch/fuzzy"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
@@ -116,39 +116,23 @@ func canonicalTagKey(k string) string {
 	}
 }
 
-// splitTokens breaks a string into whitespace-separated tokens while preserving quoted substrings.
+// splitTokens breaks a string into whitespace-separated tokens while preserving quoted substrings
+// using google/shlex, with graceful fallback for unclosed quotes during live typing.
 func splitTokens(s string) []string {
-	var tokens []string
-	var current strings.Builder
-	inQuote := false
-	var quoteChar rune
+	tokens, err := shlex.Split(s)
+	if err == nil {
+		return tokens
+	}
 
-	for _, r := range s {
-		switch {
-		case inQuote:
-			if r == quoteChar {
-				inQuote = false
-			}
-			current.WriteRune(r)
-		case r == '"' || r == '\'':
-			inQuote = true
-			quoteChar = r
-			current.WriteRune(r)
-		case unicode.IsSpace(r):
-			if current.Len() > 0 {
-				tokens = append(tokens, current.String())
-				current.Reset()
-			}
-		default:
-			current.WriteRune(r)
+	// If shlex failed (e.g. unclosed quote while user is mid-typing), try appending the closing quote
+	for _, q := range []string{`"`, `'`} {
+		if t, err := shlex.Split(s + q); err == nil {
+			return t
 		}
 	}
 
-	if current.Len() > 0 {
-		tokens = append(tokens, current.String())
-	}
-
-	return tokens
+	// Simple whitespace fallback if quotes are severely malformed
+	return strings.Fields(s)
 }
 
 // MatchesCatalogMetadata checks whether an AddonMetadata matches all tags in the parsed query.

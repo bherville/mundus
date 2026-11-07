@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { Combobox, Popover } from "@headlessui/react";
 import { Search, X, Info } from "lucide-react";
+import Fuse from "fuse.js";
 import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
 import { splitTokens } from "../utils/searchQuery";
@@ -88,38 +89,42 @@ export function AutocompleteSearch({
       },
     ];
 
-    if (showSyntaxes) {
-      syntaxes.forEach((s) => {
-        if (
-          s.value.toLowerCase().includes(q) ||
-          s.description?.toLowerCase().includes(q)
-        ) {
-          result.push({
-            ...s,
-            value: prefixStr + s.value,
-          });
-        }
+    if (showSyntaxes && q) {
+      const syntaxFuse = new Fuse(syntaxes, {
+        keys: ["value", "label", "description"],
+        threshold: 0.35,
+      });
+      const matches = syntaxFuse.search(q);
+      matches.forEach((m) => {
+        result.push({
+          ...m.item,
+          value: prefixStr + m.item.value,
+        });
       });
     }
 
     // 2. Addons
-    const uniqueAddons = new Map<string, Suggestion>();
+    const addonCandidates: Suggestion[] = [];
+    const seenAddons = new Set<string>();
     installed.forEach((a) => {
       const name = a.metadata?.name || "";
       const folderName = a.installed_path
         ? a.installed_path.split(/[\\/]/).pop() || ""
         : "";
 
-      if (name && name.toLowerCase().includes(q)) {
-        uniqueAddons.set(name.toLowerCase(), {
+      if (name && !seenAddons.has(name.toLowerCase())) {
+        seenAddons.add(name.toLowerCase());
+        addonCandidates.push({
           id: `addon-${name}`,
           type: "addon",
           value: name,
           label: name,
           description: "Addon Name",
         });
-      } else if (folderName && folderName.toLowerCase().includes(q)) {
-        uniqueAddons.set(folderName.toLowerCase(), {
+      }
+      if (folderName && !seenAddons.has(folderName.toLowerCase())) {
+        seenAddons.add(folderName.toLowerCase());
+        addonCandidates.push({
           id: `folder-${folderName}`,
           type: "addon",
           value: folderName,
@@ -129,7 +134,15 @@ export function AutocompleteSearch({
       }
     });
 
-    result.push(...Array.from(uniqueAddons.values()));
+    if (q && addonCandidates.length > 0) {
+      const addonFuse = new Fuse(addonCandidates, {
+        keys: ["label"],
+        threshold: 0.35,
+      });
+      addonFuse.search(q).forEach((m) => {
+        result.push(m.item);
+      });
+    }
 
     // 3. Libraries (Dependencies)
     const uniqueLibs = new Set<string>();
@@ -139,22 +152,25 @@ export function AutocompleteSearch({
       }
     });
 
-    const libsArray = Array.from(uniqueLibs);
-    // If the query starts with depends:, we should filter the libraries based on the rest of the query
+    const libsArray = Array.from(uniqueLibs).map((lib) => ({ name: lib }));
     const depQueryMatch = q.match(/^(?:depends|dep):(.*)$/);
     const libFilterStr = depQueryMatch ? depQueryMatch[1].trim() : q;
 
-    libsArray.forEach((lib) => {
-      if (lib.toLowerCase().includes(libFilterStr)) {
+    if (libFilterStr && libsArray.length > 0) {
+      const libFuse = new Fuse(libsArray, {
+        keys: ["name"],
+        threshold: 0.35,
+      });
+      libFuse.search(libFilterStr).forEach((m) => {
         result.push({
-          id: `lib-${lib}`,
+          id: `lib-${m.item.name}`,
           type: "library",
-          value: prefixStr + (showSyntaxes ? `depends:${lib}` : lib),
-          label: showSyntaxes ? `depends:${lib}` : lib,
+          value: prefixStr + (showSyntaxes ? `depends:${m.item.name}` : m.item.name),
+          label: showSyntaxes ? `depends:${m.item.name}` : m.item.name,
           description: "Library / Dependency",
         });
-      }
-    });
+      });
+    }
 
     // 4. Authors
     const authorQueryMatch = q.match(/^(?:author|auth):(.*)$/);
@@ -182,31 +198,25 @@ export function AutocompleteSearch({
       });
     }
 
-    if (authorQueryMatch) {
-      uniqueAuthors.forEach((info) => {
-        if (info.name.toLowerCase().includes(authorFilterStr)) {
-          const authVal = info.name.includes(" ") ? `author:"${info.name}"` : `author:${info.name}`;
-          result.push({
-            id: `author-${info.name}`,
-            type: "syntax",
-            value: prefixStr + authVal,
-            label: `author:${info.name}`,
-            description: `${info.count} addon${info.count > 1 ? "s" : ""}`,
-          });
-        }
+    const authorTargetStr = authorQueryMatch ? authorFilterStr : q;
+    const authorCandidates = Array.from(uniqueAuthors.values());
+
+    if (authorTargetStr && authorCandidates.length > 0) {
+      const authorFuse = new Fuse(authorCandidates, {
+        keys: ["name"],
+        threshold: 0.35,
       });
-    } else if (q) {
-      uniqueAuthors.forEach((info) => {
-        if (info.name.toLowerCase().includes(q)) {
-          const authVal = info.name.includes(" ") ? `author:"${info.name}"` : `author:${info.name}`;
-          result.push({
-            id: `author-gen-${info.name}`,
-            type: "syntax",
-            value: prefixStr + authVal,
-            label: `author:${info.name}`,
-            description: `Author (${info.count} addon${info.count > 1 ? "s" : ""})`,
-          });
-        }
+      authorFuse.search(authorTargetStr).forEach((m) => {
+        const authVal = m.item.name.includes(" ") ? `author:"${m.item.name}"` : `author:${m.item.name}`;
+        result.push({
+          id: `author-${m.item.name}`,
+          type: "syntax",
+          value: prefixStr + authVal,
+          label: `author:${m.item.name}`,
+          description: authorQueryMatch
+            ? `${m.item.count} addon${m.item.count > 1 ? "s" : ""}`
+            : `Author (${m.item.count} addon${m.item.count > 1 ? "s" : ""})`,
+        });
       });
     }
 

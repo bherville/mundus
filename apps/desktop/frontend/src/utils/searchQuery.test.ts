@@ -34,6 +34,16 @@ describe("searchQuery parser", () => {
     expect(q.text).toBe("map addon");
     expect(q.tokens).toEqual(["map", "addon"]);
   });
+
+  it("handles comma-separated multi-value tags", () => {
+    const q = parseQuery("author:sirinsidiator,deadblane category:Combat,UI");
+    expect(q.tags).toEqual([
+      { key: "author", value: "sirinsidiator", negated: false },
+      { key: "author", value: "deadblane", negated: false },
+      { key: "category", value: "Combat", negated: false },
+      { key: "category", value: "UI", negated: false },
+    ]);
+  });
 });
 
 describe("filterInstalledAddons", () => {

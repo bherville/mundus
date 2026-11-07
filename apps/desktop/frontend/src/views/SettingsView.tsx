@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import Fuse from "fuse.js";
 import {
   Search,
   Settings,
@@ -90,13 +91,16 @@ export function SettingsView({ subView }: SettingsViewProps) {
   ];
 
   const filteredItems = useMemo(() => {
-    if (!searchQuery) return navItems;
-    const query = searchQuery.toLowerCase();
-    return navItems.filter(
-      (item) =>
-        item.label.toLowerCase().includes(query) ||
-        item.keywords.some((k) => k.includes(query)),
-    );
+    const q = searchQuery.trim();
+    if (!q) return navItems;
+    const fuse = new Fuse(navItems, {
+      keys: [
+        { name: "label", weight: 0.6 },
+        { name: "keywords", weight: 0.4 },
+      ],
+      threshold: 0.4,
+    });
+    return fuse.search(q).map((res) => res.item);
   }, [searchQuery, navItems]);
 
   const activeTabId = subView || "general";
