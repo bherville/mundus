@@ -45,6 +45,7 @@ import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
 } from "../utils/dependencies";
+import { formatTimestamp } from "../utils/date";
 import ReactMarkdown from "react-markdown";
 import { toast } from "react-hot-toast";
 
@@ -462,7 +463,7 @@ export function AddonDetailsModal() {
                 <>
                   <span>•</span>
                   <span className="font-mono text-xs">
-                    {new Date(addon.last_updated).toLocaleDateString()}
+                    {formatTimestamp(addon.last_updated)}
                   </span>
                 </>
               )}
