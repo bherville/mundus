@@ -1,0 +1,238 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+)
+
+var (
+	profileScope          string
+	profileTargetScope    string
+	profileSyncCharacters bool
+	linkCharacterKey      string
+	linkProfileID         string
+	unlinkCharacterKey    string
+)
+
+var profilesCmd = &cobra.Command{
+	Use:     "profiles",
+	Aliases: []string{"profile"},
+	Short:   "Manage addon profiles and character links",
+}
+
+var profilesListCmd = &cobra.Command{
+	Use:   "list",
+	Short: "List all saved addon profiles",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		profs, err := ctx.ProfileManager.ListProfiles()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if len(profs) == 0 {
+			fmt.Println("No profiles found.")
+			return
+		}
+
+		headers := []string{"ID", "NAME", "SOURCE SCOPE", "CREATED", "LINKED CHARACTERS"}
+		var rows [][]string
+		for _, p := range profs {
+			linked := "-"
+			if len(p.LinkedCharacters) > 0 {
+				linked = strings.Join(p.LinkedCharacters, ", ")
+			}
+			rows = append(rows, []string{
+				p.ID,
+				p.Name,
+				p.SourceScope,
+				p.CreatedAt.Format(time.RFC3339),
+				linked,
+			})
+		}
+
+		err = Print(profs, headers, rows)
+		if err != nil {
+			PrintError(err)
+		}
+	},
+}
+
+var profilesSaveCmd = &cobra.Command{
+	Use:   "save [name]",
+	Short: "Save current addon settings as a profile",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		name := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		fmt.Printf("Saving profile '%s' (scope: %s)...\n", name, profileScope)
+		err = ctx.ProfileManager.SaveProfileWithScope(name, profileScope)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Println("Profile saved successfully.")
+	},
+}
+
+var profilesApplyCmd = &cobra.Command{
+	Use:   "apply [id]",
+	Short: "Apply a saved profile to AddOnSettings.txt",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		fmt.Printf("Applying profile '%s' to scope '%s'...\n", id, profileTargetScope)
+		err = ctx.ProfileManager.ApplyProfileWithScope(id, profileTargetScope, profileSyncCharacters)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Println("Profile applied successfully. Make sure to restart ESO or reload UI.")
+	},
+}
+
+var profilesDeleteCmd = &cobra.Command{
+	Use:   "delete [id]",
+	Short: "Delete a saved profile",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.ProfileManager.DeleteProfile(id)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Println("Profile deleted successfully.")
+	},
+}
+
+var profilesLinkCmd = &cobra.Command{
+	Use:   "link",
+	Short: "Link a character to a profile",
+	Run: func(cmd *cobra.Command, args []string) {
+		if linkCharacterKey == "" || linkProfileID == "" {
+			PrintError(fmt.Errorf("both --character and --profile flags are required"))
+			return
+		}
+
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.ProfileManager.LinkCharacterToProfile(linkCharacterKey, linkProfileID)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Printf("Linked character '%s' to profile '%s'.\n", linkCharacterKey, linkProfileID)
+	},
+}
+
+var profilesUnlinkCmd = &cobra.Command{
+	Use:   "unlink",
+	Short: "Unlink a character from its profile",
+	Run: func(cmd *cobra.Command, args []string) {
+		if unlinkCharacterKey == "" {
+			PrintError(fmt.Errorf("--character flag is required"))
+			return
+		}
+
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.ProfileManager.UnlinkCharacter(unlinkCharacterKey)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Printf("Unlinked character '%s'.\n", unlinkCharacterKey)
+	},
+}
+
+var profilesLinksCmd = &cobra.Command{
+	Use:   "links",
+	Short: "List all character-to-profile links",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		links, err := ctx.ProfileManager.GetProfileLinks()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if len(links) == 0 {
+			fmt.Println("No character profile links found.")
+			return
+		}
+
+		headers := []string{"CHARACTER", "PROFILE ID"}
+		var rows [][]string
+		for charKey, pID := range links {
+			rows = append(rows, []string{charKey, pID})
+		}
+
+		err = Print(links, headers, rows)
+		if err != nil {
+			PrintError(err)
+		}
+	},
+}
+
+func init() {
+	rootCmd.AddCommand(profilesCmd)
+	profilesCmd.AddCommand(profilesListCmd)
+
+	profilesSaveCmd.Flags().StringVarP(&profileScope, "scope", "s", "all", "Scope to capture (all, default, or char/account key)")
+	profilesCmd.AddCommand(profilesSaveCmd)
+
+	profilesApplyCmd.Flags().StringVarP(&profileTargetScope, "target", "t", "all", "Target scope to apply to")
+	profilesApplyCmd.Flags().BoolVar(&profileSyncCharacters, "sync-characters", true, "Sync to individual character sections if applying globally/account")
+	profilesCmd.AddCommand(profilesApplyCmd)
+
+	profilesCmd.AddCommand(profilesDeleteCmd)
+
+	profilesLinkCmd.Flags().StringVar(&linkCharacterKey, "character", "", "Character key (e.g. 'char:NA Megaserver-Karaline')")
+	profilesLinkCmd.Flags().StringVarP(&linkProfileID, "profile", "p", "", "Profile ID")
+	profilesCmd.AddCommand(profilesLinkCmd)
+
+	profilesUnlinkCmd.Flags().StringVar(&unlinkCharacterKey, "character", "", "Character key (e.g. 'char:NA Megaserver-Karaline')")
+	profilesCmd.AddCommand(profilesUnlinkCmd)
+
+	profilesCmd.AddCommand(profilesLinksCmd)
+}

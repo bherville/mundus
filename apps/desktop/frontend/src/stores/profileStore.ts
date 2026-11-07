@@ -3,18 +3,36 @@ import { profile } from "../../wailsjs/go/models";
 import {
   ListProfiles,
   QueueSaveProfile,
+  QueueSaveProfileWithScope,
   QueueApplyProfile,
+  QueueApplyProfileWithScope,
   QueueDeleteProfile,
+  GetProfileLinks,
+  LinkCharacterToProfile,
+  UnlinkCharacter,
+  SetProfileLinkedCharacters,
 } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
 interface ProfileState {
   profiles: profile.Profile[];
+  profileLinks: Record<string, string>;
   loading: boolean;
   error: string | null;
   fetchProfiles: () => Promise<void>;
-  saveProfile: (name: string) => Promise<void>;
-  applyProfile: (id: string) => Promise<void>;
+  fetchProfileLinks: () => Promise<void>;
+  linkCharacter: (charKey: string, profileId: string) => Promise<void>;
+  unlinkCharacter: (charKey: string) => Promise<void>;
+  setProfileLinkedCharacters: (
+    profileId: string,
+    charKeys: string[],
+  ) => Promise<void>;
+  saveProfile: (name: string, scope?: string) => Promise<void>;
+  applyProfile: (
+    id: string,
+    targetScope?: string,
+    syncCharacters?: boolean,
+  ) => Promise<void>;
   deleteProfile: (id: string) => Promise<void>;
   initProfileListener: () => void;
 }
@@ -24,6 +42,7 @@ interface ProfileState {
 // retrieve, apply, and delete profiles on the host filesystem.
 export const useProfileStore = create<ProfileState>((set, get) => ({
   profiles: [],
+  profileLinks: {},
   loading: false,
   error: null,
 
@@ -32,19 +51,72 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   fetchProfiles: async () => {
     set({ loading: true, error: null });
     try {
-      const p = await ListProfiles();
-      set({ profiles: p || [], loading: false });
+      const [p, links] = await Promise.all([
+        ListProfiles(),
+        GetProfileLinks().catch(() => ({})),
+      ]);
+      set({
+        profiles: p || [],
+        profileLinks: links || {},
+        loading: false,
+      });
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
     }
   },
 
+  fetchProfileLinks: async () => {
+    try {
+      const links = await GetProfileLinks();
+      set({ profileLinks: links || {} });
+    } catch (err: any) {
+      console.error("Failed to fetch profile links:", err);
+    }
+  },
+
+  linkCharacter: async (charKey: string, profileId: string) => {
+    set({ loading: true });
+    try {
+      await LinkCharacterToProfile(charKey, profileId);
+      await get().fetchProfiles();
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  unlinkCharacter: async (charKey: string) => {
+    set({ loading: true });
+    try {
+      await UnlinkCharacter(charKey);
+      await get().fetchProfiles();
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  setProfileLinkedCharacters: async (profileId: string, charKeys: string[]) => {
+    set({ loading: true });
+    try {
+      await SetProfileLinkedCharacters(profileId, charKeys);
+      await get().fetchProfiles();
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
   // saveProfile instructs the Go backend to capture the current state of addon settings
   // into a profile file, then re-fetches the updated list of profiles.
-  saveProfile: async (name: string) => {
+  saveProfile: async (name: string, scope?: string) => {
     set({ loading: true, error: null });
     try {
-      await QueueSaveProfile(name);
+      if (scope) {
+        await QueueSaveProfileWithScope(name, scope);
+      } else {
+        await QueueSaveProfile(name);
+      }
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
       throw err;
@@ -53,10 +125,18 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
 
   // applyProfile restores the addon enabled/disabled states defined in the selected profile
   // back into the active ESO configuration.
-  applyProfile: async (id: string) => {
+  applyProfile: async (
+    id: string,
+    targetScope?: string,
+    syncCharacters: boolean = true,
+  ) => {
     set({ loading: true, error: null });
     try {
-      await QueueApplyProfile(id);
+      if (targetScope !== undefined) {
+        await QueueApplyProfileWithScope(id, targetScope, syncCharacters);
+      } else {
+        await QueueApplyProfile(id);
+      }
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
       throw err;

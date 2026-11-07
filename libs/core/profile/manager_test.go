@@ -1,8 +1,10 @@
 package profile
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -20,6 +22,7 @@ func (m *mockStorer) GetConfig() (store.Config, error) {
 }
 
 func (m *mockStorer) SaveConfig(config store.Config) error {
+	m.config = config
 	return nil
 }
 
@@ -114,7 +117,7 @@ func TestManager_DeleteProfile(t *testing.T) {
 	if len(profiles) != 0 {
 		t.Fatalf("Expected profile to be deleted")
 	}
-	
+
 	if _, err := os.Stat(filepath.Join(tempDir, ".mundus", "profiles", "1.txt")); !os.IsNotExist(err) {
 		t.Fatalf("Expected file to be deleted")
 	}
@@ -191,17 +194,22 @@ func TestParser_AddOnSettings(t *testing.T) {
 		t.Errorf("Expected empty map for non-existent file, got %v", m)
 	}
 
-	// 2. Test SetAddonEnabledInSettings on non-existent file (should fail because os.Open fails)
+	// 2. Test SetAddonEnabledInSettings on non-existent file (should now succeed and auto-create)
 	err = SetAddonEnabledInSettings(settingsPath, "AddonA", true)
-	if err == nil {
-		t.Error("Expected error when file does not exist")
+	if err != nil {
+		t.Fatalf("Expected auto-creation when file does not exist, got: %v", err)
 	}
 
-	// Create file
-	os.WriteFile(settingsPath, []byte("SET AddonEnabled.2.1 \"AddonA\" \"0\"\n"), 0644)
+	mCreated, err := ParseAddOnSettings(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mCreated["AddonA"] != true {
+		t.Errorf("Expected AddonA to be enabled (true), got %v", mCreated["AddonA"])
+	}
 
 	// 3. Test SetAddonEnabledInSettings (modify existing)
-	err = SetAddonEnabledInSettings(settingsPath, "AddonA", true)
+	err = SetAddonEnabledInSettings(settingsPath, "AddonA", false)
 	if err != nil {
 		t.Fatalf("SetAddonEnabledInSettings failed: %v", err)
 	}
@@ -210,12 +218,12 @@ func TestParser_AddOnSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m2["AddonA"] != true {
-		t.Errorf("Expected AddonA to be enabled (true), got %v", m2["AddonA"])
+	if m2["AddonA"] != false {
+		t.Errorf("Expected AddonA to be disabled (false), got %v", m2["AddonA"])
 	}
 
-	// 4. Test SetAddonEnabledInSettings (add new)
-	err = SetAddonEnabledInSettings(settingsPath, "AddonB", false)
+	// 4. Test SetAddonEnabledInSettings (add new in native ESO format)
+	err = SetAddonEnabledInSettings(settingsPath, "AddonB", true)
 	if err != nil {
 		t.Fatalf("SetAddonEnabledInSettings failed: %v", err)
 	}
@@ -224,8 +232,29 @@ func TestParser_AddOnSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m3["AddonB"] != false {
-		t.Errorf("Expected AddonB to be disabled (false), got %v", m3["AddonB"])
+	if m3["AddonB"] != true {
+		t.Errorf("Expected AddonB to be enabled (true), got %v", m3["AddonB"])
+	}
+
+	// 5. Test Scoped parsing & modification (Character & Account)
+	// Add character section
+	err = SetAddonEnabledInSettingsScoped(settingsPath, "AddonC", false, ScopeOptions{
+		Scope: "char:NA Megaserver-Valmorian",
+	})
+	if err != nil {
+		t.Fatalf("Scoped set failed: %v", err)
+	}
+
+	charMap, err := ParseAddOnSettingsScoped(settingsPath, "char:NA Megaserver-Valmorian", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if charMap["AddonC"] != false {
+		t.Errorf("Expected AddonC to be false for character, got %v", charMap["AddonC"])
+	}
+	// Inherits AddonB as true from Default
+	if charMap["AddonB"] != true {
+		t.Errorf("Expected AddonB to be true from Default, got %v", charMap["AddonB"])
 	}
 }
 
@@ -244,5 +273,342 @@ func TestCopyFile_Errors(t *testing.T) {
 	err = copyFile(srcDir, filepath.Join(tempDir, "dest"))
 	if err == nil {
 		t.Error("Expected error copying directory")
+	}
+}
+
+func TestMergeScopes(t *testing.T) {
+	discovered := domain.AddonScopes{
+		Accounts: []domain.AccountScope{
+			{
+				Key:  "account:@MainAccount",
+				Name: "@MainAccount",
+				Characters: []domain.CharacterScope{
+					{
+						Key:         "char:NA Megaserver-CharA",
+						Server:      "NA Megaserver",
+						Name:        "CharA",
+						AccountName: "@MainAccount",
+					},
+				},
+			},
+		},
+		Characters: []domain.CharacterScope{
+			{
+				Key:         "char:NA Megaserver-CharA",
+				Server:      "NA Megaserver",
+				Name:        "CharA",
+				AccountName: "@MainAccount",
+			},
+		},
+	}
+
+	customAccounts := []domain.AccountScope{
+		{
+			Name: "@MainAccount",
+			Characters: []domain.CharacterScope{
+				{
+					Server: "EU Megaserver",
+					Name:   "CharB",
+				},
+			},
+		},
+		{
+			Name: "@AltAccount",
+			Characters: []domain.CharacterScope{
+				{
+					Server: "NA Megaserver",
+					Name:   "AltChar1",
+				},
+			},
+		},
+	}
+
+	hiddenScopes := []string{"char:NA Megaserver-CharA"}
+
+	merged := MergeScopes(discovered, customAccounts, hiddenScopes)
+
+	// We expect 2 accounts (@MainAccount, @AltAccount)
+	if len(merged.Accounts) != 2 {
+		t.Fatalf("Expected 2 accounts, got %d", len(merged.Accounts))
+	}
+
+	// Find @MainAccount
+	var mainAcc *domain.AccountScope
+	for i := range merged.Accounts {
+		if merged.Accounts[i].Name == "@MainAccount" {
+			mainAcc = &merged.Accounts[i]
+			break
+		}
+	}
+	if mainAcc == nil {
+		t.Fatal("@MainAccount not found")
+	}
+
+	// Should have CharA (hidden) and CharB (custom, not hidden)
+	if len(mainAcc.Characters) != 2 {
+		t.Fatalf("Expected 2 characters in @MainAccount, got %d", len(mainAcc.Characters))
+	}
+
+	for _, c := range mainAcc.Characters {
+		if c.Name == "CharA" {
+			if !c.IsHidden {
+				t.Errorf("Expected CharA to be marked hidden")
+			}
+			if c.IsCustom {
+				t.Errorf("Expected CharA to be discovered, not custom")
+			}
+		}
+		if c.Name == "CharB" {
+			if c.IsHidden {
+				t.Errorf("Expected CharB not to be marked hidden")
+			}
+			if !c.IsCustom {
+				t.Errorf("Expected CharB to be custom")
+			}
+		}
+	}
+}
+
+func TestDiscoverScopes_FiltersMarketAddonAccounts(t *testing.T) {
+	tempDir := t.TempDir()
+	addonDir := filepath.Join(tempDir, "AddOns")
+	savedVarsDir := filepath.Join(tempDir, "SavedVariables")
+	os.MkdirAll(addonDir, 0755)
+	os.MkdirAll(savedVarsDir, 0755)
+
+	// Create AddOnSettings.txt with a character
+	settingsContent := `#Version 1
+#Default
+AddonA 1
+#NA Megaserver-MyMainChar
+AddonA 1
+`
+	os.WriteFile(filepath.Join(tempDir, "AddOnSettings.txt"), []byte(settingsContent), 0644)
+
+	// Create ZO_Ingame.lua with @MyActualAccount and MyMainChar, plus deep nested timestamp for @nab999
+	zoContent := `ZO_Ingame_SavedVariables =
+{
+    ["Default"] = 
+    {
+        ["@MyActualAccount"] = 
+        {
+            ["MyMainChar"] = 
+            {
+                ["Setting"] = 1,
+            },
+            ["RecentSocial"] = 
+            {
+                ["@nab999"] = 1723250630,
+            },
+        },
+    },
+}
+`
+	os.WriteFile(filepath.Join(savedVarsDir, "ZO_Ingame.lua"), []byte(zoContent), 0644)
+
+	// Create TamrielTradeCentre.lua with other players (@nab999, @joessan, @zedocinho)
+	ttcContent := `TamrielTradeCentre_SavedVariables =
+{
+    ["@nab999"] = { ["Price"] = 100 },
+    ["@joessan"] = { ["Price"] = 200 },
+    ["@zedocinho"] = { ["Price"] = 300 },
+}
+`
+	os.WriteFile(filepath.Join(savedVarsDir, "TamrielTradeCentre.lua"), []byte(ttcContent), 0644)
+
+	// Create random trade cache file with another account that has NO character
+	randomTradeContent := `RandomTrade_SavedVariables =
+{
+    ["@OtherRandomTrader"] = { ["data"] = 1 },
+}
+`
+	os.WriteFile(filepath.Join(savedVarsDir, "RandomTrade.lua"), []byte(randomTradeContent), 0644)
+
+	scopes, err := DiscoverScopes(addonDir, savedVarsDir)
+	if err != nil {
+		t.Fatalf("DiscoverScopes failed: %v", err)
+	}
+
+	// Should only discover @MyActualAccount, not @nab999, @joessan, @zedocinho, or @OtherRandomTrader
+	if len(scopes.Accounts) != 1 {
+		t.Fatalf("Expected exactly 1 account, got %d: %v", len(scopes.Accounts), scopes.Accounts)
+	}
+
+	if scopes.Accounts[0].Name != "@MyActualAccount" {
+		t.Errorf("Expected @MyActualAccount, got %s", scopes.Accounts[0].Name)
+	}
+}
+
+func TestManager_ProfileLinking(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: filepath.Join(tempDir, "AddOns"),
+		},
+	}
+	m := NewManager(storer)
+
+	// Create a dummy profile
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-healer",
+			Name:        "Healer Loadout",
+			SourceScope: "all",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-healer.txt"), []byte("SetAddonVersion LibCustomMenu 1\nSetAddonVersion BanditsUserInterface 1\n"), 0644)
+
+	// Initially no links
+	links, err := m.GetProfileLinks()
+	if err != nil {
+		t.Fatalf("GetProfileLinks failed: %v", err)
+	}
+	if len(links) != 0 {
+		t.Fatalf("expected 0 links, got %d", len(links))
+	}
+
+	// Link a character
+	err = m.LinkCharacterToProfile("char:NA-HealBot", "prof-healer")
+	if err != nil {
+		t.Fatalf("LinkCharacterToProfile failed: %v", err)
+	}
+
+	// Verify links
+	links, err = m.GetProfileLinks()
+	if err != nil {
+		t.Fatalf("GetProfileLinks failed: %v", err)
+	}
+	if links["char:NA-HealBot"] != "prof-healer" {
+		t.Errorf("expected link to prof-healer, got %s", links["char:NA-HealBot"])
+	}
+
+	// Verify ListProfiles returns LinkedCharacters
+	profs, err := m.ListProfiles()
+	if err != nil {
+		t.Fatalf("ListProfiles failed: %v", err)
+	}
+	if len(profs) != 1 || len(profs[0].LinkedCharacters) != 1 || profs[0].LinkedCharacters[0] != "char:NA-HealBot" {
+		t.Errorf("expected prof-healer to have char:NA-HealBot linked, got %+v", profs)
+	}
+
+	// Set multiple linked characters
+	err = m.SetProfileLinkedCharacters("prof-healer", []string{"char:NA-HealBot", "char:EU-HolyPriest"})
+	if err != nil {
+		t.Fatalf("SetProfileLinkedCharacters failed: %v", err)
+	}
+	profs, err = m.ListProfiles()
+	if err != nil {
+		t.Fatalf("ListProfiles failed: %v", err)
+	}
+	if len(profs[0].LinkedCharacters) != 2 {
+		t.Errorf("expected 2 linked characters, got %d", len(profs[0].LinkedCharacters))
+	}
+
+	// Unlink one
+	err = m.UnlinkCharacter("char:NA-HealBot")
+	if err != nil {
+		t.Fatalf("UnlinkCharacter failed: %v", err)
+	}
+	links, _ = m.GetProfileLinks()
+	if _, ok := links["char:NA-HealBot"]; ok {
+		t.Errorf("char:NA-HealBot should be unlinked")
+	}
+	if links["char:EU-HolyPriest"] != "prof-healer" {
+		t.Errorf("char:EU-HolyPriest should still be linked")
+	}
+
+	// Delete profile cascades unlinking
+	err = m.DeleteProfile("prof-healer")
+	if err != nil {
+		t.Fatalf("DeleteProfile failed: %v", err)
+	}
+	links, _ = m.GetProfileLinks()
+	if len(links) != 0 {
+		t.Errorf("expected all links cleared on profile deletion, got %+v", links)
+	}
+}
+
+func TestManager_CopyScopeSettings(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	addonDir := filepath.Join(tempDir, "Elder Scrolls Online", "live", "AddOns")
+	os.MkdirAll(addonDir, 0755)
+	settingsPath := filepath.Join(filepath.Dir(addonDir), "AddOnSettings.txt")
+
+	initialSettings := `SetAddonVersion BanditsUserInterface 1
+SetAddonVersion MapPins 0
+#NA Megaserver-TankChar
+SetAddonVersion BanditsUserInterface 0
+SetAddonVersion MapPins 1
+`
+	os.WriteFile(settingsPath, []byte(initialSettings), 0644)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: addonDir,
+		},
+	}
+	m := NewManager(storer)
+
+	// Create a profile
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-tank",
+			Name:        "Tank Profile",
+			SourceScope: "char:NA Megaserver-TankChar",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-tank.txt"), []byte("SetAddonVersion BanditsUserInterface 0\nSetAddonVersion MapPins 1\n"), 0644)
+
+	// Copy from profile to another character
+	err := m.CopyScopeSettings("profile:prof-tank", "char:NA Megaserver-NewChar", false)
+	if err != nil {
+		t.Fatalf("CopyScopeSettings failed: %v", err)
+	}
+
+	content, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(content), "#NA Megaserver-NewChar") {
+		t.Fatalf("expected #NA Megaserver-NewChar in settings file:\n%s", string(content))
+	}
+
+	// Copy from global to tank character
+	err = m.CopyScopeSettings("global", "char:NA Megaserver-TankChar", false)
+	if err != nil {
+		t.Fatalf("CopyScopeSettings from global failed: %v", err)
+	}
+
+	content, _ = os.ReadFile(settingsPath)
+	// TankChar should now match global: BanditsUserInterface 1, MapPins 0
+	lines := strings.Split(string(content), "\n")
+	inTank := false
+	for _, l := range lines {
+		if strings.TrimSpace(l) == "#NA Megaserver-TankChar" {
+			inTank = true
+			continue
+		}
+		if inTank && strings.HasPrefix(l, "#") {
+			break
+		}
+		if inTank && strings.HasPrefix(l, "SetAddonVersion BanditsUserInterface") {
+			if !strings.HasSuffix(strings.TrimSpace(l), "1") {
+				t.Errorf("expected TankChar to have BanditsUserInterface enabled (1) after copy from global, got %s", l)
+			}
+		}
 	}
 }

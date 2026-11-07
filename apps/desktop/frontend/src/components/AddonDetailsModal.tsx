@@ -233,12 +233,22 @@ export function AddonDetailsModal() {
   if (!activeAddonDetails) return null;
 
   const isInstalledAddon = "installed_path" in activeAddonDetails;
-  const addon = isInstalledAddon
+  const rawAddon = isInstalledAddon
     ? (activeAddonDetails as domain.Addon).metadata
     : (activeAddonDetails as domain.AddonMetadata);
+
+  const installedAddon = installed.find(
+    (a) =>
+      (rawAddon.id && a.metadata.id === rawAddon.id) ||
+      (a.installed_path &&
+        a.installed_path.split(/[\\/]/).pop() ===
+          (rawAddon.name || rawAddon.id)),
+  );
+
   const localInfo = isInstalledAddon
     ? (activeAddonDetails as domain.Addon)
-    : null;
+    : installedAddon || null;
+  const addon = rawAddon;
   const addonUrl = addon.url || "";
   const changelogUrl = addon.changelog_url || "";
   const providerName = addon.provider_name || fetchedProviderName || "";
@@ -299,19 +309,6 @@ export function AddonDetailsModal() {
   // Calculate status and update info
   let status = localInfo ? localInfo.status : "available";
   let updateMetadata: domain.AddonMetadata | undefined;
-
-  const installedAddon = installed.find(
-    (a) =>
-      a.metadata.id === addon.id ||
-      (a.installed_path &&
-        a.installed_path.split(/[\\/]/).pop() === folderName),
-  );
-
-  if (installedAddon) {
-    status = installedAddon.status;
-  } else if (!localInfo) {
-    status = "available";
-  }
 
   if (addon.id) {
     const availableUpdate = updates.find((u) => u.id === addon.id);

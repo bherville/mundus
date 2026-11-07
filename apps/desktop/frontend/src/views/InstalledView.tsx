@@ -2,6 +2,7 @@ import React, { useEffect } from "react";
 import { LogInfo, LogError } from "../../wailsjs/runtime/runtime";
 import { useAddonStore } from "../stores/addonStore";
 import { PrivacyGate } from "../privacy/PrivacyGate";
+import { ScopeSelector } from "../components/ScopeSelector";
 import { AddonCard } from "../components/AddonCard";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
@@ -384,6 +385,7 @@ export function InstalledView() {
             </div>
           </div>
           <div className="flex flex-row items-center gap-2 shrink-0">
+            <ScopeSelector />
             <button
               onClick={() => checkUpdates(true)}
               disabled={isScanningUpdates}

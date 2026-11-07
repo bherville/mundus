@@ -588,25 +588,35 @@ func (a *App) ListProfiles() ([]profile.Profile, error) {
 
 // QueueSaveProfile adds a save profile task to the background queue.
 func (a *App) QueueSaveProfile(name string) {
+	a.QueueSaveProfileWithScope(name, "")
+}
+
+// QueueSaveProfileWithScope adds a save profile task with scope to the background queue.
+func (a *App) QueueSaveProfileWithScope(name string, scope string) {
 	if a.queuem == nil || a.profilem == nil {
 		return
 	}
-	logger.Infof("Queueing save profile with name: %s", name)
+	logger.Infof("Queueing save profile with name: %s (scope: %s)", name, scope)
 	a.queuem.Add(queue.TypeSaveProfile, "Saving Profile: "+name, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Saving profile...")
-		return a.profilem.SaveProfile(name)
+		return a.profilem.SaveProfileWithScope(name, scope)
 	})
 }
 
 // QueueApplyProfile adds an apply profile task to the background queue.
 func (a *App) QueueApplyProfile(id string) {
+	a.QueueApplyProfileWithScope(id, "", false)
+}
+
+// QueueApplyProfileWithScope adds an apply profile task with target scope to the background queue.
+func (a *App) QueueApplyProfileWithScope(id string, targetScope string, syncCharacters bool) {
 	if a.queuem == nil || a.profilem == nil {
 		return
 	}
-	logger.Infof("Queueing apply profile with ID: %s", id)
+	logger.Infof("Queueing apply profile with ID: %s (targetScope: %s, syncCharacters: %v)", id, targetScope, syncCharacters)
 	a.queuem.Add(queue.TypeApplyProfile, "Applying Profile", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Applying profile...")
-		return a.profilem.ApplyProfile(id)
+		return a.profilem.ApplyProfileWithScope(id, targetScope, syncCharacters)
 	})
 }
 
@@ -620,6 +630,47 @@ func (a *App) QueueDeleteProfile(id string) {
 		progress("Deleting profile...")
 		return a.profilem.DeleteProfile(id)
 	})
+}
+
+// GetProfileLinks returns character-to-profile link mappings.
+func (a *App) GetProfileLinks() (map[string]string, error) {
+	if a.profilem == nil {
+		return make(map[string]string), nil
+	}
+	return a.profilem.GetProfileLinks()
+}
+
+// LinkCharacterToProfile links a character to a profile and syncs its loadout.
+func (a *App) LinkCharacterToProfile(charKey string, profileID string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.LinkCharacterToProfile(charKey, profileID)
+}
+
+// UnlinkCharacter unlinks a character from any profile.
+func (a *App) UnlinkCharacter(charKey string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.UnlinkCharacter(charKey)
+}
+
+// SetProfileLinkedCharacters sets all characters linked to a profile.
+func (a *App) SetProfileLinkedCharacters(profileID string, charKeys []string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.SetProfileLinkedCharacters(profileID, charKeys)
+}
+
+// CopyScopeSettings duplicates addon enabled/disabled states between any two scopes.
+func (a *App) CopyScopeSettings(sourceScope string, targetScope string, syncCharacters bool) error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.CopyScopeSettings(sourceScope, targetScope, syncCharacters)
 }
 
 // GetProviders returns list of available sub-providers.
@@ -681,13 +732,45 @@ func (a *App) GetChangeLog(id string) (string, error) {
 	return addonm.GetChangeLog(id)
 }
 
-// ListInstalledAddons returns all locally installed addons.
+// ListInstalledAddons returns all locally installed addons for the global scope.
 func (a *App) ListInstalledAddons() ([]manager.Addon, error) {
+	return a.ListInstalledAddonsForScope("")
+}
+
+// ListInstalledAddonsForScope returns all locally installed addons with state for the given scope.
+func (a *App) ListInstalledAddonsForScope(scope string) ([]manager.Addon, error) {
 	addonm := a.getAddonManager()
 	if addonm == nil {
 		return nil, fmt.Errorf("addon manager not initialized")
 	}
-	return addonm.ListInstalled()
+	return addonm.ListInstalledForScope(scope)
+}
+
+// GetAddonScopes returns all discovered accounts and characters.
+func (a *App) GetAddonScopes() (domain.AddonScopes, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return domain.AddonScopes{}, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetAddonScopes()
+}
+
+// GetAccountScopesConfig returns user-configured custom accounts and hidden scopes.
+func (a *App) GetAccountScopesConfig() ([]domain.AccountScope, []string, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetAccountScopesConfig()
+}
+
+// SaveAccountScopes persists user-defined custom accounts and hidden scopes in configuration.
+func (a *App) SaveAccountScopes(customAccounts []domain.AccountScope, hiddenScopes []string) error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.SaveAccountScopes(customAccounts, hiddenScopes)
 }
 
 // GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
@@ -1371,11 +1454,16 @@ func (a *App) QueueRemove(ids []string, removeSavedVars bool) {
 
 // SetAddonEnabled enables or disables an addon.
 func (a *App) SetAddonEnabled(folderName string, enabled bool) error {
+	return a.SetAddonEnabledForScope(folderName, enabled, "", true)
+}
+
+// SetAddonEnabledForScope enables or disables an addon within a specific scope.
+func (a *App) SetAddonEnabledForScope(folderName string, enabled bool, scope string, syncCharacters bool) error {
 	addonm := a.getAddonManager()
 	if addonm == nil {
 		return fmt.Errorf("addon manager not initialized")
 	}
-	return addonm.SetAddonEnabled(folderName, enabled)
+	return addonm.SetAddonEnabledForScope(folderName, enabled, scope, syncCharacters)
 }
 
 // GetDependencyGraph returns the dependency tree and orphaned libraries.
