@@ -1,0 +1,601 @@
+---
+id: cli-reference
+title: "CLI Reference"
+category: cli-reference
+summary: "Complete command line reference, subcommands, and flags for mundus-cli."
+tags: [cli, terminal, automation, headless, flags]
+relatedViews: [installed, queue, settings]
+cliCommand: mundus-cli --help
+order: 90
+---
+
+# CLI Reference (`mundus-cli`)
+
+Mundus provides a fully featured, high-performance command line interface (`mundus-cli`) providing complete parity with the desktop application. It can be run interactively or in headless / CI environments.
+
+> [!NOTE]
+> All CLI commands support standard tabular output by default, as well as machine-readable `--output json` and `--output yaml` formats.
+
+## Global Flags
+
+The following flags apply to all `mundus-cli` commands:
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--output` | `-o` | `table` | Output format (`table`, `json`, `yaml`) |
+| `--context` | `-c` | "" | Override the active ESO context/environment |
+| `--verbose` | `-v` | `false` | Enable verbose debug logging |
+| `--log` | | `false` | Enable file/stdout logging |
+| `--log-path` | | "" | Custom log file path |
+| `--log-format` | | `text` | Format of logs (`text` or `json`) |
+| `--log-level` | | `info` | Log level (`debug`, `info`, `warn`, `error`) |
+
+## `mundus-cli autolink`
+
+Auto-link unmanaged addons
+
+```bash
+mundus-cli autolink [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--concurrency` | `-C` | `3` | Number of concurrent addon queries |
+
+## `mundus-cli backup`
+
+Manage SavedVariables backups
+
+```bash
+mundus-cli backup
+```
+
+## `mundus-cli backup create`
+
+Create a new backup of SavedVariables
+
+```bash
+mundus-cli backup create [name]
+```
+
+## `mundus-cli backup list`
+
+List all available backups
+
+```bash
+mundus-cli backup list
+```
+
+## `mundus-cli backup restore`
+
+Restore a backup from a zip file
+
+```bash
+mundus-cli backup restore [filename]
+```
+
+## `mundus-cli context`
+
+Manage addon contexts
+
+```bash
+mundus-cli context
+```
+
+## `mundus-cli context add`
+
+Add a new context
+
+```bash
+mundus-cli context add [name] [addon_path] [saved_vars_path]
+```
+
+## `mundus-cli context auto-detect`
+
+Automatically detect and configure contexts by scanning system drives
+
+Automatically detects ESO Live and PTS addon folders. Pass drive letters (e.g., C: D:) on Windows to specify which drives to scan. If no drives are passed, it checks default available drives.
+
+```bash
+mundus-cli context auto-detect [drives...]
+```
+
+## `mundus-cli context list`
+
+List all contexts
+
+```bash
+mundus-cli context list
+```
+
+## `mundus-cli context remove`
+
+Remove a context
+
+```bash
+mundus-cli context remove [name]
+```
+
+## `mundus-cli context use`
+
+Set the default active context
+
+```bash
+mundus-cli context use [name]
+```
+
+## `mundus-cli copy-scope`
+
+Copy addon enabled/disabled settings from one scope/profile to another
+
+```bash
+mundus-cli copy-scope [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--from` | - | "" | Source scope (global, account:<name>, char:<key>, or profile:<id>) |
+| `--sync-characters` | - | `true` | Sync to individual characters if target is global/account |
+| `--to` | - | "" | Target scope (global, account:<name>, char:<key>, or profile:<id>) |
+
+## `mundus-cli dependents`
+
+List addons that depend on a specific library
+
+**Aliases:** `dependent`, `deps-by`, `used-by`
+
+```bash
+mundus-cli dependents [library-name]
+```
+
+## `mundus-cli disable`
+
+Disable an addon globally or for a specific scope/profile
+
+```bash
+mundus-cli disable [addon_dir] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--scope` | `-s` | "" | Scope (empty/global, account:<name>, char:<key>, or profile:<id>) |
+| `--sync-characters` | - | `true` | Sync to individual characters when disabling globally |
+
+## `mundus-cli enable`
+
+Enable an addon globally or for a specific scope/profile
+
+```bash
+mundus-cli enable [addon_dir] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--scope` | `-s` | "" | Scope (empty/global, account:<name>, char:<key>, or profile:<id>) |
+| `--sync-characters` | - | `true` | Sync to individual characters when enabling globally |
+
+## `mundus-cli import-link`
+
+Import addon(s) from a share link or mundus:// URI
+
+```bash
+mundus-cli import-link <url_or_uri> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--yes` | `-y` | `false` | Automatically confirm installation without prompting |
+
+## `mundus-cli install`
+
+Install an addon by ID or URL
+
+```bash
+mundus-cli install [id_or_url]
+```
+
+## `mundus-cli list`
+
+List all installed addons (optional query or --filter flag)
+
+```bash
+mundus-cli list [query] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--filter` | `-f` | "" | Filter installed addons by query or tags (e.g. 'is:lib', 'author:foo') |
+
+## `mundus-cli profiles`
+
+Manage addon profiles and character links
+
+**Aliases:** `profile`
+
+```bash
+mundus-cli profiles
+```
+
+## `mundus-cli profiles apply`
+
+Apply a saved profile to AddOnSettings.txt
+
+```bash
+mundus-cli profiles apply [id] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--sync-characters` | - | `true` | Sync to individual character sections if applying globally/account |
+| `--target` | `-t` | `all` | Target scope to apply to |
+
+## `mundus-cli profiles delete`
+
+Delete a saved profile
+
+```bash
+mundus-cli profiles delete [id]
+```
+
+## `mundus-cli profiles link`
+
+Link a character to a profile
+
+```bash
+mundus-cli profiles link [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--character` | - | "" | Character key (e.g. 'char:NA Megaserver-Karaline') |
+| `--profile` | `-p` | "" | Profile ID |
+
+## `mundus-cli profiles links`
+
+List all character-to-profile links
+
+```bash
+mundus-cli profiles links
+```
+
+## `mundus-cli profiles list`
+
+List all saved addon profiles
+
+```bash
+mundus-cli profiles list
+```
+
+## `mundus-cli profiles save`
+
+Save current addon settings as a profile
+
+```bash
+mundus-cli profiles save [name] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--scope` | `-s` | `all` | Scope to capture (all, default, or char/account key) |
+
+## `mundus-cli profiles unlink`
+
+Unlink a character from its profile
+
+```bash
+mundus-cli profiles unlink [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--character` | - | "" | Character key (e.g. 'char:NA Megaserver-Karaline') |
+
+## `mundus-cli protocol`
+
+Manage OS custom URL protocol registration for mundus://
+
+Manage OS registration for the custom URL protocol scheme mundus:// which is used to install addons directly from the web UI.
+
+```bash
+mundus-cli protocol
+```
+
+## `mundus-cli protocol register`
+
+Register the custom URL protocol handler in the OS
+
+```bash
+mundus-cli protocol register [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--exec-path` | - | "" | Override the executable path to register (defaults to current executable) |
+
+## `mundus-cli protocol unregister`
+
+Unregister the custom URL protocol handler from the OS
+
+```bash
+mundus-cli protocol unregister
+```
+
+## `mundus-cli search`
+
+Search for an addon
+
+```bash
+mundus-cli search [query]
+```
+
+## `mundus-cli share`
+
+Generate share link for an addon or all installed addons
+
+```bash
+mundus-cli share [id_or_url] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--all` | `-a` | `false` | Share all installed addons |
+| `--raw` | `-r` | `false` | Output raw mundus:// URI instead of web link |
+
+## `mundus-cli social`
+
+Manage social profile, friendships, blocks, and shared addons
+
+Manage your Mundus social profile, discover users, send and receive addon shares, and manage your friends list and blocked users.
+
+```bash
+mundus-cli social
+```
+
+## `mundus-cli social block`
+
+Block a user
+
+```bash
+mundus-cli social block [user_id]
+```
+
+## `mundus-cli social blocks`
+
+List all blocked users
+
+```bash
+mundus-cli social blocks
+```
+
+## `mundus-cli social friends`
+
+List friends and friend requests
+
+```bash
+mundus-cli social friends
+```
+
+## `mundus-cli social friends accept`
+
+Accept an incoming friend request
+
+```bash
+mundus-cli social friends accept [requester_id]
+```
+
+## `mundus-cli social friends decline`
+
+Decline an incoming friend request
+
+```bash
+mundus-cli social friends decline [requester_id]
+```
+
+## `mundus-cli social friends remove`
+
+Remove a user from your friends list
+
+```bash
+mundus-cli social friends remove [friend_id]
+```
+
+## `mundus-cli social friends request`
+
+Send a friend request to a user
+
+```bash
+mundus-cli social friends request [user_id_or_handle]
+```
+
+## `mundus-cli social inbox`
+
+View shared addons and notifications
+
+```bash
+mundus-cli social inbox
+```
+
+## `mundus-cli social inbox delete`
+
+Delete a notification from your inbox
+
+```bash
+mundus-cli social inbox delete [notification_id]
+```
+
+## `mundus-cli social key`
+
+Export or import your portable social recovery key
+
+```bash
+mundus-cli social key
+```
+
+## `mundus-cli social key export`
+
+Export your portable recovery key
+
+```bash
+mundus-cli social key export
+```
+
+## `mundus-cli social key import`
+
+Import a portable recovery key or token
+
+```bash
+mundus-cli social key import <recovery-key>
+```
+
+## `mundus-cli social profile`
+
+View your current social profile
+
+```bash
+mundus-cli social profile
+```
+
+## `mundus-cli social recover`
+
+Request or verify an account recovery code
+
+```bash
+mundus-cli social recover
+```
+
+## `mundus-cli social recover request`
+
+Request a 6-digit email recovery code
+
+```bash
+mundus-cli social recover request <handle-or-email>
+```
+
+## `mundus-cli social recover verify`
+
+Verify a 6-digit code and recover your account
+
+```bash
+mundus-cli social recover verify <handle-or-email> <code>
+```
+
+## `mundus-cli social register`
+
+Register a new social @handle
+
+```bash
+mundus-cli social register [handle] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--display-name` | - | "" | Display name |
+| `--email` | - | "" | Optional discovery email |
+| `--name` | - | "" | Display name (alias) |
+| `--privacy` | - | `public` | Privacy mode (public, friends_only, private) |
+
+## `mundus-cli social search`
+
+Search users by handle, email, or user ID
+
+```bash
+mundus-cli social search [query]
+```
+
+## `mundus-cli social share`
+
+Share one or more addons with another user
+
+```bash
+mundus-cli social share [user_id_or_handle] [addon_id...] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--message` | `-m` | "" | Optional message attached to share |
+
+## `mundus-cli social unblock`
+
+Unblock a user
+
+```bash
+mundus-cli social unblock [user_id]
+```
+
+## `mundus-cli social verify-email`
+
+Request or confirm an email verification code
+
+```bash
+mundus-cli social verify-email
+```
+
+## `mundus-cli social verify-email confirm`
+
+Confirm email verification with 6-digit code
+
+```bash
+mundus-cli social verify-email confirm <code>
+```
+
+## `mundus-cli social verify-email request`
+
+Request a 6-digit email verification code
+
+```bash
+mundus-cli social verify-email request
+```
+
+## `mundus-cli social verify-email resend`
+
+Resend verification email to the user's registered discovery email address
+
+```bash
+mundus-cli social verify-email resend
+```
+
+## `mundus-cli update`
+
+Check for updates and install them
+
+```bash
+mundus-cli update [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--concurrency` | `-C` | `3` | Number of concurrent addon installations |
+| `--dry-run` | `-d` | `false` | List addons needing an update without installing them |
+| `--force` | `-f` | `false` | Force metadata recache |
+| `--progress-bar` | `-p` | `true` | Show progress bar during updates |
+

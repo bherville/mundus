@@ -3,6 +3,7 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { Palette, Globe } from "lucide-react";
 import { themes } from "../../themes/engine";
 import { useTranslation } from "react-i18next";
+import { HelpButton } from "../../components/help/HelpButton";
 
 export function AppearanceSettings() {
   const { config, updateConfig } = useSettingsStore();
@@ -13,8 +14,9 @@ export function AppearanceSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-display text-eso-light mb-1">
-          {t("settings.appearance.title")}
+        <h2 className="text-2xl font-display text-eso-light mb-1 flex items-center gap-2">
+          <span>{t("settings.appearance.title")}</span>
+          <HelpButton topicId="settings-and-configuration#appearance" />
         </h2>
         <p className="text-eso-stone text-sm">
           {t("settings.appearance.subtitle")}

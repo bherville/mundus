@@ -20,6 +20,7 @@ import {
 import { useAddonStore } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "./help/HelpButton";
 
 interface CopyScopeModalProps {
   isOpen: boolean;
@@ -171,9 +172,12 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
                 <Copy className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-lg font-bold text-eso-light font-display">
-                  Copy Addon Configuration
-                </DialogTitle>
+                <div className="flex items-center gap-2">
+                  <DialogTitle className="text-lg font-bold text-eso-light font-display">
+                    Copy Addon Configuration
+                  </DialogTitle>
+                  <HelpButton topicId="scopes-and-profiles#copy-from" />
+                </div>
                 <p className="text-xs text-eso-stone mt-0.5">
                   Duplicate enabled/disabled addon settings between scopes
                 </p>

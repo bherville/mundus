@@ -20,6 +20,9 @@ import { QueueView } from "./views/QueueView";
 import { BackupsView } from "./views/BackupsView";
 import { ProfilesView } from "./views/ProfilesView";
 import { AboutView } from "./views/AboutView";
+import { HelpView } from "./views/HelpView";
+import { HelpDrawer } from "./components/help/HelpDrawer";
+import { useHelpStore } from "./stores/helpStore";
 import { useSettingsStore } from "./stores/settingsStore";
 import { useAddonStore } from "./stores/addonStore";
 import { useQueueStore } from "./stores/queueStore";
@@ -91,6 +94,22 @@ export default function App() {
   const { initProfileListener } = useProfileStore();
   const hasCheckedUpdates = useRef(false);
   const onboardingRequested = useSocialStore((s) => s.onboardingRequested);
+  const openHelpForView = useHelpStore((s) => s.openHelpForView);
+
+  // Global F1 or Ctrl+/ shortcut to open help drawer for current view
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === "F1" ||
+        ((e.ctrlKey || e.metaKey) && e.key === "/")
+      ) {
+        e.preventDefault();
+        openHelpForView(currentView, subView);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [currentView, subView, openHelpForView]);
 
   // Allow other surfaces (e.g. the Inbox system notice) to request the claim-handle modal
   useEffect(() => {
@@ -391,6 +410,8 @@ export default function App() {
         return <ProfilesView />;
       case "about":
         return <AboutView />;
+      case "help":
+        return <HelpView subView={subView} />;
       case "settings":
         return <SettingsView subView={subView} />;
       default:
@@ -502,6 +523,7 @@ export default function App() {
       />
       <ShareWithUserModal />
       <SocialInboxDrawer />
+      <HelpDrawer />
       <Toaster
         position="bottom-right"
         toastOptions={{

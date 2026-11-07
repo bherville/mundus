@@ -4,6 +4,7 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { FolderOpen, Plus, Trash2, ShieldAlert, Search } from "lucide-react";
 import { store } from "../../../wailsjs/go/models";
 import { AutoDetectModal } from "../../components/AutoDetectModal";
+import { HelpButton } from "../../components/help/HelpButton";
 
 export function DirectorySettings() {
   const {
@@ -101,8 +102,9 @@ export function DirectorySettings() {
     <div className="space-y-6">
       <div className="flex justify-between items-end">
         <div>
-          <h2 className="text-2xl font-display text-eso-light mb-1">
-            Game Directories & Contexts
+          <h2 className="text-2xl font-display text-eso-light mb-1 flex items-center gap-2">
+            <span>Game Directories & Contexts</span>
+            <HelpButton topicId="settings-and-configuration#directories-and-contexts" />
           </h2>
           <p className="text-eso-stone text-sm">
             Configure multiple ESO installations or accounts.

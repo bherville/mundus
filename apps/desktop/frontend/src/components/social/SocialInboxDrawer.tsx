@@ -22,6 +22,7 @@ import { useAddonStore } from "../../stores/addonStore";
 import { PreviewSharedAddons } from "../../../wailsjs/go/main/App";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "../help/HelpButton";
 
 export function SocialInboxDrawer() {
   const {
@@ -284,7 +285,8 @@ export function SocialInboxDrawer() {
           <div className="flex items-center gap-3">
             <h2 className="text-xl font-bold text-eso-light flex items-center gap-2">
               <Inbox className="w-5 h-5 text-eso-gold" />
-              Inbox
+              <span>Inbox</span>
+              <HelpButton topicId="social-sharing#inbox-and-friends" />
             </h2>
             {totalNewCount > 0 && (
               <span

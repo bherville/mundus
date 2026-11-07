@@ -22,6 +22,7 @@ import {
 import { useAddonStore } from "../stores/addonStore";
 import { domain } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "./help/HelpButton";
 
 interface AccountManagerModalProps {
   isOpen: boolean;
@@ -257,9 +258,12 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
                 <Users className="w-6 h-6" />
               </div>
               <div>
-                <DialogTitle className="text-xl font-bold text-eso-light font-display">
-                  Manage ESO Accounts & Characters
-                </DialogTitle>
+                <div className="flex items-center gap-2">
+                  <DialogTitle className="text-xl font-bold text-eso-light font-display">
+                    Manage ESO Accounts & Characters
+                  </DialogTitle>
+                  <HelpButton topicId="scopes-and-profiles#account-management" />
+                </div>
                 <p className="text-xs text-eso-stone mt-0.5">
                   Configure accounts and character scopes for addon loadouts and profiles
                 </p>

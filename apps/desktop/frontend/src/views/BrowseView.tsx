@@ -15,6 +15,7 @@ import { AddonCard } from "../components/AddonCard";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import { domain } from "../../wailsjs/go/models";
 import { filterCatalogAddons } from "../utils/searchQuery";
+import { HelpButton } from "../components/help/HelpButton";
 
 export function BrowseView() {
   const [localError, setLocalError] = useState<string | null>(null);
@@ -243,7 +244,8 @@ export function BrowseView() {
       <div>
         <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
           <Compass className="w-8 h-8 text-eso-gold" />
-          Browse Addons
+          <span>Browse Addons</span>
+          <HelpButton topicId="managing-addons#browsing-catalogs" />
         </h1>
         <p className="text-eso-stone">
           Explore categories or search the global ESOUI catalog to discover and

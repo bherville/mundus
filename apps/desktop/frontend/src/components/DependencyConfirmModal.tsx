@@ -13,6 +13,7 @@ import { SearchAddons } from "../../wailsjs/go/main/App";
 import { AutocompleteSearch } from "./AutocompleteSearch";
 import { AddonUrlInput } from "./AddonUrlInput";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "./help/HelpButton";
 
 interface MissingDependencyRowProps {
   dep: { metadata: domain.AddonMetadata; status: "installed" | "available" };
@@ -254,6 +255,7 @@ export function DependencyConfirmModal() {
                   ? "Resolve Missing Dependencies"
                   : "Dependencies Required"}
               </DialogTitle>
+              <HelpButton topicId="managing-addons#dependencies" />
             </div>
             <button
               onClick={closeDependencyModal}

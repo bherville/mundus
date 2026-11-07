@@ -9,6 +9,7 @@ import {
   ChevronDown,
   Info,
   Inbox,
+  BookOpen,
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
@@ -127,8 +128,21 @@ export function Sidebar({
           </PrivacyGate>
 
           <button
-            onClick={() => onChangeView("settings")}
+            onClick={() => onChangeView("help")}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
+            ${
+              currentView === "help"
+                ? "bg-eso-charcoal text-eso-gold"
+                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
+            }`}
+          >
+            <BookOpen className="w-5 h-5" />
+            <span className="font-medium">{t("nav.help")}</span>
+          </button>
+
+          <button
+            onClick={() => onChangeView("settings")}
+            className={`w-full flex items-center gap-3 px-4 py-3 mt-2 rounded-lg transition-colors
             ${
               currentView === "settings"
                 ? "bg-eso-charcoal text-eso-gold"

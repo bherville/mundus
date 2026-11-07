@@ -1,0 +1,91 @@
+---
+id: managing-addons
+title: "Managing Addons"
+category: addons
+summary: "Browsing catalogs, dependencies, updates, conflicts, and linking."
+tags: [addons, browse, install, updates, dependencies, conflicts, esoui, catalog]
+relatedViews: [installed, browse]
+cliCommand: mundus-cli install <id-or-url>
+order: 20
+---
+
+# Managing Addons
+
+Mundus makes it easy to find, install, update, and manage The Elder Scrolls Online addons from ESOUI and the Mundus Catalog.
+
+## Installed Addons
+
+The **My Addons** view (`mundus://view/installed`) displays all addons currently present in your active game directory:
+
+- **Sorting**: Sort by `Needs Attention` (addons with pending updates, missing dependencies, or unmanaged conflicts), `Addon Name`, `Category`, or `Status`.
+- **Search & Filters**: Type free text or structured tags (`cat:Combat`, `has:update`, `is:disabled`) into the search bar.
+- **Toggle Enabled/Disabled**: Click the switch on any addon card to enable or disable it for the currently selected scope.
+
+> [!NOTE]
+> Addon enable/disable toggles modify your active `AddOnSettings.txt` file directly. Always close ESO before modifying loadouts to avoid the game overwriting your settings on logout.
+
+## Browsing Catalogs
+
+Open the **Browse** view (`mundus://view/browse`) to explore online addons:
+
+- **Featured & Categories**: Filter addons by popular categories such as Combat, Bags & Inventory, Maps & Compass, and User Interface.
+- **Search**: Search by title, author, or keywords.
+- **Install from URL or ID**: Paste an ESOUI URL (e.g. `https://www.esoui.com/downloads/info1234-Name.html`) or ID directly into the search bar to install.
+
+CLI equivalent:
+```bash
+mundus-cli install 1234
+```
+
+## Dependency Resolution {#dependencies}
+
+Many ESO addons depend on shared community libraries (such as `LibAddonMenu-2.0` or `LibCustomMenu`).
+
+- **Automatic Prompts**: When installing an addon with declared dependencies, Mundus displays the **Dependency Confirmation Modal** allowing you to review and install missing libraries in a single click.
+- **Missing Dependency Banner**: If an installed addon is missing a required library, Mundus flags it with a bright warning badge in **My Addons** with a direct "Install Missing" action.
+
+## Unmanaged Addons & Conflicts {#unmanaged-and-conflicts}
+
+When you manually drop files into your `AddOns` folder or migrate from another manager, addons may appear as **Unmanaged**:
+
+- **Linking Wizard**: Click **Resolve Unmanaged** in the top action menu to launch the smart linking wizard. Mundus analyzes folder names, addon titles, and ESOUI metadata to match local folders with catalog items.
+- **Folder Conflicts**: If two addons claim the same folder name, Mundus isolates the collision and lets you select the canonical source.
+
+## Updating and Pinning
+
+Mundus can automatically scan for addon updates on launch or on demand:
+
+- **Check Updates**: Click **Check Updates** in the top bar of **My Addons**.
+- **Update All**: Click **Update All** to download and install all available updates sequentially through the background task queue.
+- **Pinning / Ignoring Updates**: If a new version introduces an issue, open the **Addon Details Modal** and choose "Ignore Updates" to pin the current version.
+
+CLI equivalent:
+```bash
+# Check for updates without installing
+mundus-cli update --dry-run
+
+# Update all outdated addons
+mundus-cli update
+```
+
+## Following Authors
+
+In the **Addon Details Modal** or **Author Details Modal**, click **Follow Author** to track your favorite addon developers.
+
+- Use the search filter `following:true` in both My Addons and Browse to quickly highlight addons by creators you follow.
+
+## Export and Import
+
+Share your addon setup across machines or with guildmates:
+
+- **Export**: Click the menu in **My Addons** and select **Export Addons** to save a JSON manifest of your installed addons.
+- **Import Wizard**: Select **Import Addons** and upload a manifest. The **Import Wizard** previews all items and lets you select which addons and libraries to install.
+- **One-Click Share Links**: You can also share and open `mundus://addon/<id>` and `mundus://list/<ids>` URLs directly.
+
+## Uninstalling Addons {#uninstalling}
+
+To uninstall an addon:
+
+1. Click the trash can icon on the addon card.
+2. Choose whether to remove only the main addon folder or also remove its private sub-folders.
+3. To clean up leftover libraries that are no longer used by any installed addon, visit **Settings -> Advanced** (`mundus://view/settings/advanced`) and click **Clean Up Orphans**.

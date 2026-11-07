@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
 import { X, Terminal } from "lucide-react";
 import { TaskStatusBadge, TaskCancelButton, TaskLogs } from "./TaskComponents";
+import { HelpButton } from "./help/HelpButton";
 
 interface QueueModalProps {
   taskId: string | null;
@@ -21,7 +22,8 @@ export function QueueModal({ taskId, onClose }: QueueModalProps) {
           <div>
             <h2 className="text-xl font-display text-eso-light mb-1 flex items-center gap-2">
               <Terminal className="w-5 h-5 text-eso-gold" />
-              Task Details
+              <span>Task Details</span>
+              <HelpButton topicId="troubleshooting-and-performance#task-queue" />
             </h2>
             <div className="flex items-center gap-3 text-sm">
               <span className="text-eso-light font-medium">{task.name}</span>

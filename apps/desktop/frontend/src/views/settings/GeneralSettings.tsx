@@ -6,6 +6,7 @@ import { toast } from "react-hot-toast";
 import { ImportMinionConfig } from "../../../wailsjs/go/main/App";
 import { Environment } from "../../../wailsjs/runtime/runtime";
 import { useTranslation } from "react-i18next";
+import { HelpButton } from "../../components/help/HelpButton";
 
 export function GeneralSettings() {
   const { config, updateConfig, resetAllSuppressedPrompts } = useSettingsStore();
@@ -27,7 +28,10 @@ export function GeneralSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-display text-eso-light mb-1">General</h2>
+        <h2 className="text-2xl font-display text-eso-light mb-1 flex items-center gap-2">
+          <span>General</span>
+          <HelpButton topicId="settings-and-configuration#automation-and-prompts" />
+        </h2>
         <p className="text-eso-stone text-sm">
           Automation and minion migration tools.
         </p>

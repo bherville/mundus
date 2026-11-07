@@ -38,10 +38,10 @@ func init() {
 	rootCmd.AddCommand(installCmd)
 	updateCmd.Flags().BoolVarP(&updateDryRun, "dry-run", "d", false, "List addons needing an update without installing them")
 	updateCmd.Flags().BoolVarP(&updateProgressBar, "progress-bar", "p", true, "Show progress bar during updates")
-	updateCmd.Flags().IntVarP(&updateConcurrency, "concurrency", "c", 3, "Number of concurrent addon installations")
+	updateCmd.Flags().IntVarP(&updateConcurrency, "concurrency", "C", 3, "Number of concurrent addon installations")
 	updateCmd.Flags().BoolVarP(&updateForce, "force", "f", false, "Force metadata recache")
 	rootCmd.AddCommand(updateCmd)
-	autolinkCmd.Flags().IntVarP(&autolinkConcurrency, "concurrency", "c", 3, "Number of concurrent addon queries")
+	autolinkCmd.Flags().IntVarP(&autolinkConcurrency, "concurrency", "C", 3, "Number of concurrent addon queries")
 	rootCmd.AddCommand(autolinkCmd)
 
 	shareCmd.Flags().BoolVarP(&shareAll, "all", "a", false, "Share all installed addons")

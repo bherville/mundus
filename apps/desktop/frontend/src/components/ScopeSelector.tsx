@@ -16,6 +16,7 @@ import {
 import { AccountManagerModal } from "./AccountManagerModal";
 import { CopyScopeModal } from "./CopyScopeModal";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "./help/HelpButton";
 
 interface ScopeSelectorProps {
   className?: string;
@@ -111,6 +112,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
+      <HelpButton topicId="scopes-and-profiles#scopes" title="Scopes & Profiles Guide" />
       <div className="relative" ref={dropdownRef}>
         <button
           onClick={() => setIsOpen(!isOpen)}

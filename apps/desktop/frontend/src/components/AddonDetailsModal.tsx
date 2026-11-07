@@ -36,6 +36,7 @@ import { ProviderBadge, ToggleSwitch } from "./UIComponents";
 import { PrivacyGate } from "../privacy/PrivacyGate";
 import { usePrivacyService } from "../privacy/usePrivacyService";
 import { AddonScreenshotGallery } from "./AddonScreenshotGallery";
+import { HelpButton } from "./help/HelpButton";
 import {
   parseChangelogVersions,
   ChangelogEntry,
@@ -358,6 +359,7 @@ export function AddonDetailsModal() {
               <h2 className="text-2xl font-display text-eso-light truncate">
                 {addon.name}
               </h2>
+              <HelpButton topicId="managing-addons#updating-and-pinning" />
               {addonUrl && (
                 <button
                   onClick={() => openBrowserURL(addonUrl)}

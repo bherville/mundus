@@ -10,6 +10,7 @@ import {
 } from "../../privacy/registry";
 import { PrivacyControls } from "./PrivacyControls";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "../help/HelpButton";
 
 interface PrivacyFeatureModalProps {
   unacknowledgedServices: PrivacyServiceDefinition[];
@@ -81,6 +82,7 @@ export function PrivacyFeatureModal({
                   "New Connected Features & Privacy Review",
                 )}
               </h2>
+              <HelpButton topicId="privacy-and-security#upgrade-consent" />
               <span className="bg-eso-gold/20 text-eso-gold text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
                 <Sparkles className="w-3 h-3" />
                 NEW

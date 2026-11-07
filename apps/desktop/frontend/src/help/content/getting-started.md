@@ -1,0 +1,75 @@
+---
+id: getting-started
+title: "Getting Started"
+category: getting-started
+summary: "Installation, environment setup, auto-detection, and Minion migration."
+tags: [setup, wizard, live, pts, directories, minion, contexts]
+relatedViews: [setup, installed, settings]
+cliCommand: mundus-cli context list
+order: 10
+---
+
+# Getting Started with Mundus
+
+Mundus is a fast, privacy-focused, cross-platform addon manager for The Elder Scrolls Online (ESO). It combines instant search, safe background queueing, dependency resolution, role-based profiles, and optional peer-to-peer social sharing.
+
+## Overview
+
+Mundus works by reading and managing your ESO `AddOns` and `SavedVariables` folders. Unlike legacy managers, Mundus does not require invasive tracking or ad networks, operates completely offline when requested, and provides full CLI parity via `mundus-cli`.
+
+Key features include:
+- **Instant Search & Tag Filtering**: Fast multi-tag query syntax (`author:`, `category:`, `depends:`, `has:update`).
+- **Scopes & Role Loadouts**: Manage addon states globally, per-account, or per-character, and link characters to role profiles.
+- **Dependency Resolution**: Automatic detection of required libraries and clean uninstallation of orphaned libraries.
+- **Cloud & Local Backups**: Automated snapshots of your `SavedVariables` settings with optional Google Drive or AWS S3 synchronization.
+- **Privacy First**: Strict transport-level opt-outs and user consent for all external network requests.
+
+## First Run Setup
+
+When you launch Mundus for the first time, the **Setup Wizard** guides you through two simple steps:
+
+1. **Game Environment Configuration**: Specify your ESO `AddOns` folder path (e.g., Live, PTS, or custom directories).
+2. **Privacy & Network Preferences**: Review and configure external network features (auto-updates, URL shortening, remote media, social sharing).
+
+> [!TIP]
+> You can re-run directory detection or adjust settings at any time in **Settings -> Game Directories** or by pressing <kbd>Ctrl</kbd>+<kbd>,</kbd>.
+
+## Auto-Detecting Game Environments {#auto-detect}
+
+If you aren't sure where your ESO addons folder is located, Mundus includes an automatic drive scanner:
+
+1. Open **Settings -> Game Directories** (`mundus://view/settings/directories`).
+2. Click **Auto-Detect**.
+3. Select which system drives to scan (e.g., `C:`, `D:`) and click **Scan Selected Drives**.
+4. Mundus checks standard Elder Scrolls Online document paths (including OneDrive-redirected folders) for both **Live** and **PTS** environments.
+
+CLI equivalent:
+```bash
+mundus-cli context auto-detect
+```
+
+## Minion Migration
+
+If you are migrating from the Minion addon manager:
+
+1. Open **Settings -> General** (`mundus://view/settings/general`).
+2. Under **Minion Migration**, click **Import from Minion**.
+3. Locate your `minion.xml` configuration file (typically in `~/.minion/` or `%USERPROFILE%\.minion\`).
+4. Mundus will parse your existing installed addons and queue metadata matching tasks automatically without re-downloading files.
+
+## Managing Multiple Contexts
+
+Mundus supports multiple game installations simultaneously (e.g., Live, PTS, EU, or custom test folders):
+
+- **Sidebar Context Switcher**: Click the dropdown in the lower-left sidebar to instantly switch between configured contexts.
+- **Command Line**:
+  ```bash
+  # List all configured contexts
+  mundus-cli context list
+
+  # Switch active default context
+  mundus-cli context use PTS
+
+  # Run a single command against a specific context
+  mundus-cli -c PTS addons list
+  ```

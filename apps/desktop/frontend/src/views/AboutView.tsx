@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { ExternalLink, RefreshCw, Download, Sparkles } from "lucide-react";
+import { ExternalLink, RefreshCw, Download, Sparkles, BookOpen } from "lucide-react";
 import { SiGitlab } from "@icons-pack/react-simple-icons";
 import {
   BrowserOpenURL,
@@ -162,6 +162,15 @@ export function AboutView() {
             >
               <Sparkles className="w-5 h-5 text-eso-gold group-hover:scale-110 transition-transform" />
               <span>{t("whatsNew.title", "What's New in Mundus")}</span>
+            </button>
+            <button
+              onClick={() => {
+                window.location.hash = "#/help";
+              }}
+              className="flex items-center gap-2 px-6 py-3 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-eso-gold/10 group cursor-pointer"
+            >
+              <BookOpen className="w-5 h-5 text-eso-gold" />
+              <span>User Guides</span>
             </button>
             <button
               onClick={openRepo}
