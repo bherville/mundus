@@ -299,14 +299,25 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                 )}
             </div>
 
-            <div className="p-2 border-t border-eso-charcoal-light/50 bg-eso-charcoal/20">
+            <div className="p-2 border-t border-eso-charcoal-light/50 bg-eso-charcoal/20 space-y-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  setIsCopyModalOpen(true);
+                }}
+                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-eso-gold hover:text-eso-gold-dim hover:bg-eso-gold/10 rounded-lg transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy Addon Settings...
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
                   setIsAccountModalOpen(true);
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-eso-gold hover:text-eso-gold-dim hover:bg-eso-gold/10 rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/40 rounded-lg transition-colors"
               >
                 <UserCog className="w-3.5 h-3.5" />
                 Manage Accounts & Characters...
@@ -353,16 +364,6 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
           </button>
         </div>
       )}
-
-      {/* Copy Settings Trigger Button */}
-      <button
-        onClick={() => setIsCopyModalOpen(true)}
-        className="flex items-center gap-1.5 px-3 py-2 bg-eso-charcoal/80 hover:bg-eso-charcoal border border-eso-charcoal-light hover:border-eso-gold/40 text-eso-light rounded-lg transition-colors text-sm shadow-sm"
-        title="Copy Addon Settings between characters, accounts, or profiles"
-      >
-        <Copy className="w-3.5 h-3.5 text-eso-gold" />
-        <span className="hidden sm:inline font-medium">Copy...</span>
-      </button>
 
       <AccountManagerModal
         isOpen={isAccountModalOpen}

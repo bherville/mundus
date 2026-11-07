@@ -177,4 +177,19 @@ describe("ScopeSelector", () => {
       screen.getByText("Manage ESO Accounts & Characters"),
     ).toBeInTheDocument();
   });
+
+  it("opens CopyScopeModal when clicking Copy Addon Settings button in dropdown", () => {
+    render(<ScopeSelector />);
+    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+
+    const copyBtn = screen.getByRole("button", {
+      name: /copy addon settings/i,
+    });
+    expect(copyBtn).toBeInTheDocument();
+
+    fireEvent.click(copyBtn);
+
+    // CopyScopeModal should now be open
+    expect(screen.getByText("Copy Addon Configuration")).toBeInTheDocument();
+  });
 });
