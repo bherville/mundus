@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.50.0
+
+### Minor Changes
+
+- b22c036: Automatic email verification dispatch on registration, interactive web verification click endpoint, and email verification resend capability with rate limiting and cooldowns across Desktop and CLI.
+
 ## 0.49.0
 
 ### Minor Changes
