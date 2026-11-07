@@ -1,5 +1,11 @@
 # mundus-cli
 
+## 0.51.0
+
+### Minor Changes
+
+- c1ed458: Unify and refactor tagging and search framework across core, CLI, and desktop with structured query parsing (`search-query-parser`, `google/shlex`), fuzzy ranking (`lithammer/fuzzysearch`, `Fuse.js`), and string similarity metrics (`adrg/strutil`, `fatih/camelcase`).
+
 ## 0.50.1
 
 ## 0.50.0
