@@ -23,6 +23,7 @@ import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
 } from "../utils/dependencies";
+import { formatTimestamp } from "../utils/date";
 import { ToggleSwitch, ProviderBadge } from "./UIComponents";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 
@@ -385,7 +386,7 @@ export function AddonCard({
               <>
                 <span>•</span>
                 <span className="font-mono text-xs">
-                  {new Date(addon.last_updated).toLocaleDateString()}
+                  {formatTimestamp(addon.last_updated)}
                 </span>
               </>
             )}
