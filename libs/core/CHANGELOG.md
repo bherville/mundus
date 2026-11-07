@@ -1,5 +1,11 @@
 # mundus-core
 
+## 0.51.1
+
+### Patch Changes
+
+- dc3e7da: Fix addon disabling logic to correctly format ESO AddOnSettings.txt and resolve folder names. Add per-account and per-character addon scopes, copy-from scope system, role-based profiles (templates), and persistent character-to-profile linking across Desktop UI and CLI.
+
 ## 0.51.0
 
 ### Minor Changes
