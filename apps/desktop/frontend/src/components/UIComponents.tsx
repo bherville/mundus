@@ -50,23 +50,25 @@ export function EmptyState({
 
 interface ToggleSwitchProps {
   isEnabled: boolean;
-  isToggling: boolean;
+  isToggling?: boolean;
   onToggle: (e: React.MouseEvent) => void;
   title?: string;
+  className?: string;
 }
 
 export function ToggleSwitch({
   isEnabled,
-  isToggling,
+  isToggling = false,
   onToggle,
   title,
+  className = "",
 }: ToggleSwitchProps) {
   return (
     <button
       onClick={onToggle}
       disabled={isToggling}
       title={title || (isEnabled ? "Disable" : "Enable")}
-      className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isToggling ? "opacity-50 cursor-not-allowed" : ""} ${isEnabled ? "bg-eso-gold" : "bg-eso-charcoal"}`}
+      className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${isToggling ? "opacity-50 cursor-not-allowed" : ""} ${isEnabled ? "bg-green-500" : "bg-red-500"} ${className}`}
     >
       {isToggling ? (
         <span className="flex items-center justify-center w-full h-full">
