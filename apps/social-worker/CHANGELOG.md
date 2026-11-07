@@ -1,5 +1,11 @@
 # social-worker
 
+## 0.53.0
+
+### Patch Changes
+
+- ca7cce1: Prevent character and account scope addon toggles from polluting or disabling the global scope.
+
 ## 0.52.0
 
 ## 0.51.1

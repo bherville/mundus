@@ -1,5 +1,15 @@
 # desktop-frontend
 
+## 0.53.0
+
+### Minor Changes
+
+- e104802: Add rich, dynamic Help & User Guide framework with automated doc generation, retroactive app coverage, and steering enforcement (#89)
+
+### Patch Changes
+
+- ca7cce1: Prevent character and account scope addon toggles from polluting or disabling the global scope.
+
 ## 0.52.0
 
 ## 0.51.1
