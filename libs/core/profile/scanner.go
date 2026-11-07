@@ -226,3 +226,113 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 
 	return scopes, nil
 }
+
+// MergeScopes combines discovered scopes with user-defined custom accounts and applies hidden flags.
+func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountScope, hiddenScopes []string) domain.AddonScopes {
+	hiddenMap := make(map[string]bool)
+	for _, h := range hiddenScopes {
+		hiddenMap[h] = true
+	}
+
+	result := domain.AddonScopes{
+		Accounts:   make([]domain.AccountScope, 0),
+		Characters: make([]domain.CharacterScope, 0),
+	}
+
+	accountMap := make(map[string]*domain.AccountScope)
+	for _, acc := range discovered.Accounts {
+		accCopy := acc
+		accCopy.IsCustom = false
+		accCopy.IsHidden = hiddenMap[accCopy.Key] || hiddenMap[accCopy.Name]
+
+		markedChars := make([]domain.CharacterScope, 0, len(accCopy.Characters))
+		for _, c := range accCopy.Characters {
+			cCopy := c
+			cCopy.IsCustom = false
+			cCopy.IsHidden = hiddenMap[cCopy.Key] || hiddenMap[cCopy.Name] || accCopy.IsHidden
+			markedChars = append(markedChars, cCopy)
+		}
+		accCopy.Characters = markedChars
+		accountMap[accCopy.Name] = &accCopy
+	}
+
+	for _, cAcc := range customAccounts {
+		name := strings.TrimSpace(cAcc.Name)
+		if name == "" {
+			continue
+		}
+		if !strings.HasPrefix(name, "@") {
+			name = "@" + name
+		}
+		key := "account:" + name
+
+		if existing, ok := accountMap[name]; ok {
+			existingCharKeys := make(map[string]bool)
+			for _, ec := range existing.Characters {
+				existingCharKeys[ec.Key] = true
+			}
+			for _, char := range cAcc.Characters {
+				charKey := char.Key
+				if charKey == "" {
+					charKey = "char:" + char.Server + "-" + char.Name
+				}
+				if !existingCharKeys[charKey] {
+					charCopy := char
+					charCopy.Key = charKey
+					charCopy.AccountName = name
+					charCopy.IsCustom = true
+					charCopy.IsHidden = hiddenMap[charCopy.Key] || hiddenMap[charCopy.Name] || existing.IsHidden
+					existing.Characters = append(existing.Characters, charCopy)
+					existingCharKeys[charKey] = true
+				}
+			}
+		} else {
+			accScope := domain.AccountScope{
+				Key:        key,
+				Name:       name,
+				IsCustom:   true,
+				IsHidden:   hiddenMap[key] || hiddenMap[name],
+				Characters: make([]domain.CharacterScope, 0),
+			}
+			for _, char := range cAcc.Characters {
+				charKey := char.Key
+				if charKey == "" {
+					charKey = "char:" + char.Server + "-" + char.Name
+				}
+				charCopy := char
+				charCopy.Key = charKey
+				charCopy.AccountName = name
+				charCopy.IsCustom = true
+				charCopy.IsHidden = hiddenMap[charCopy.Key] || hiddenMap[charCopy.Name] || accScope.IsHidden
+				accScope.Characters = append(accScope.Characters, charCopy)
+			}
+			accountMap[name] = &accScope
+		}
+	}
+
+	allChars := make([]domain.CharacterScope, 0)
+	charKeySeen := make(map[string]bool)
+
+	for _, acc := range accountMap {
+		result.Accounts = append(result.Accounts, *acc)
+		for _, c := range acc.Characters {
+			if !charKeySeen[c.Key] {
+				allChars = append(allChars, c)
+				charKeySeen[c.Key] = true
+			}
+		}
+	}
+
+	for _, c := range discovered.Characters {
+		if !charKeySeen[c.Key] {
+			cCopy := c
+			cCopy.IsCustom = false
+			cCopy.IsHidden = hiddenMap[cCopy.Key] || hiddenMap[cCopy.Name]
+			allChars = append(allChars, cCopy)
+			charKeySeen[c.Key] = true
+		}
+	}
+
+	result.Characters = allChars
+	return result
+}

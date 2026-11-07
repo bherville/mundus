@@ -220,6 +220,8 @@ export namespace domain {
     server: string;
     name: string;
     account_name: string;
+    is_custom?: boolean;
+    is_hidden?: boolean;
 
     static createFrom(source: any = {}) {
       return new CharacterScope(source);
@@ -231,6 +233,8 @@ export namespace domain {
       this.server = source["server"];
       this.name = source["name"];
       this.account_name = source["account_name"];
+      this.is_custom = source["is_custom"];
+      this.is_hidden = source["is_hidden"];
     }
   }
 
@@ -238,6 +242,8 @@ export namespace domain {
     key: string;
     name: string;
     characters: CharacterScope[];
+    is_custom?: boolean;
+    is_hidden?: boolean;
 
     static createFrom(source: any = {}) {
       return new AccountScope(source);
@@ -248,6 +254,8 @@ export namespace domain {
       this.key = source["key"];
       this.name = source["name"];
       this.characters = this.convertValues(source["characters"], CharacterScope);
+      this.is_custom = source["is_custom"];
+      this.is_hidden = source["is_hidden"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {

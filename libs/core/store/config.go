@@ -78,6 +78,8 @@ type Config struct {
 	// SocialProfileResetNotice is set when the server revoked/removed the user's social profile,
 	// and persists until the user claims a new handle or dismisses the notice.
 	SocialProfileResetNotice bool `json:"social_profile_reset_notice,omitempty" mapstructure:"social_profile_reset_notice"`
+	CustomAccounts           []domain.AccountScope `json:"custom_accounts,omitempty" mapstructure:"custom_accounts"`
+	HiddenScopes             []string              `json:"hidden_scopes,omitempty" mapstructure:"hidden_scopes"`
 }
 
 // IsServiceEnabled checks whether the given privacy service is enabled in this configuration.

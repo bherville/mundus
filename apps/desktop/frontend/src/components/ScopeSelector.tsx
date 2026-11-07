@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAddonStore } from "../stores/addonStore";
-import { Globe, User, Users, ChevronDown, Check } from "lucide-react";
+import { Globe, User, Users, ChevronDown, Check, UserCog } from "lucide-react";
+import { AccountManagerModal } from "./AccountManagerModal";
 
 interface ScopeSelectorProps {
   className?: string;
@@ -17,6 +18,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
     setSyncCharacters,
   } = useAddonStore();
   const [isOpen, setIsOpen] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -65,6 +67,9 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
     activeScope === "global" ||
     activeScope.startsWith("account:");
 
+  const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
+  const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
+
   return (
     <div className={`relative ${className}`} ref={dropdownRef}>
       <button
@@ -109,12 +114,12 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
           </div>
 
           <div className="max-h-60 overflow-y-auto p-2 space-y-3">
-            {scopes?.accounts && scopes.accounts.length > 0 && (
+            {visibleAccounts.length > 0 && (
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1">
                   Accounts
                 </div>
-                {scopes.accounts.map((acc) => (
+                {visibleAccounts.map((acc) => (
                   <button
                     key={acc.key}
                     onClick={() => {
@@ -139,12 +144,12 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
               </div>
             )}
 
-            {scopes?.characters && scopes.characters.length > 0 && (
+            {visibleCharacters.length > 0 && (
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1">
                   Characters
                 </div>
-                {scopes.characters.map((char) => (
+                {visibleCharacters.map((char) => (
                   <button
                     key={char.key}
                     onClick={() => {
@@ -175,13 +180,25 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
               </div>
             )}
 
-            {(!scopes ||
-              ((!scopes.accounts || scopes.accounts.length === 0) &&
-                (!scopes.characters || scopes.characters.length === 0))) && (
+            {visibleAccounts.length === 0 && visibleCharacters.length === 0 && (
               <div className="px-2 py-3 text-xs text-eso-stone text-center">
-                Log into ESO to discover accounts & characters.
+                Log into ESO or add custom accounts.
               </div>
             )}
+          </div>
+
+          <div className="p-2 border-t border-eso-charcoal-light/50 bg-eso-charcoal/20">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                setIsAccountModalOpen(true);
+              }}
+              className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-eso-gold hover:text-eso-gold-dim hover:bg-eso-gold/10 rounded-lg transition-colors"
+            >
+              <UserCog className="w-3.5 h-3.5" />
+              Manage Accounts & Characters...
+            </button>
           </div>
 
           {isGlobalOrAccount && (
@@ -206,6 +223,11 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
           )}
         </div>
       )}
+
+      <AccountManagerModal
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
+      />
     </div>
   );
 };

@@ -33,6 +33,7 @@ import {
   SetAddonEnabledForScope,
   ListInstalledAddonsForScope,
   GetAddonScopes,
+  SaveAccountScopes,
   GetCategories,
   BrowseAddons,
   GetProviders,
@@ -140,6 +141,10 @@ interface AddonState {
   fetchScopes: () => Promise<void>;
   setActiveScope: (scope: string) => Promise<void>;
   setSyncCharacters: (sync: boolean) => void;
+  saveAccountScopes: (
+    customAccounts: domain.AccountScope[],
+    hiddenScopes: string[],
+  ) => Promise<void>;
   openDependencyModal: (
     urlOrId: string,
     searchAddon?: domain.AddonMetadata,
@@ -507,6 +512,20 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   setSyncCharacters: (sync: boolean) => {
     localStorage.setItem("mundus_sync_characters", String(sync));
     set({ syncCharacters: sync });
+  },
+
+  saveAccountScopes: async (
+    customAccounts: domain.AccountScope[],
+    hiddenScopes: string[],
+  ) => {
+    try {
+      await SaveAccountScopes(customAccounts, hiddenScopes);
+      await get().fetchScopes();
+      await get().fetchInstalled();
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      throw err;
+    }
   },
 
   fetchCategories: async () => {

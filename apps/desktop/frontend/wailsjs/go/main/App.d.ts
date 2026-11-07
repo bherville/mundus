@@ -112,6 +112,13 @@ export function ListInstalledAddonsForScope(
 
 export function GetAddonScopes(): Promise<domain.AddonScopes>;
 
+export function GetAccountScopesConfig(): Promise<any>;
+
+export function SaveAccountScopes(
+  arg1: Array<domain.AccountScope>,
+  arg2: Array<string>,
+): Promise<void>;
+
 export function ListProfiles(): Promise<Array<profile.Profile>>;
 
 export function OpenBackupFolder(): Promise<void>;

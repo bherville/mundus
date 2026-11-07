@@ -154,6 +154,14 @@ export function GetAddonScopes() {
   return window["go"]["main"]["App"]["GetAddonScopes"]();
 }
 
+export function GetAccountScopesConfig() {
+  return window["go"]["main"]["App"]["GetAccountScopesConfig"]();
+}
+
+export function SaveAccountScopes(arg1, arg2) {
+  return window["go"]["main"]["App"]["SaveAccountScopes"](arg1, arg2);
+}
+
 export function ListProfiles() {
   return window["go"]["main"]["App"]["ListProfiles"]();
 }

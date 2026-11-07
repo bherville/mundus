@@ -111,7 +111,70 @@ describe("ScopeSelector", () => {
     fireEvent.click(screen.getByTitle("Select Addon Scope"));
 
     expect(
-      screen.getByText("Log into ESO to discover accounts & characters."),
+      screen.getByText("Log into ESO or add custom accounts."),
+    ).toBeInTheDocument();
+  });
+
+  it("filters out hidden accounts and hidden characters from dropdown", () => {
+    const mockScopes = domain.AddonScopes.createFrom({
+      default_enabled: true,
+      accounts: [
+        {
+          key: "account:@VisibleAcc",
+          name: "@VisibleAcc",
+          is_hidden: false,
+          characters: [],
+        },
+        {
+          key: "account:@HiddenAcc",
+          name: "@HiddenAcc",
+          is_hidden: true,
+          characters: [],
+        },
+      ],
+      characters: [
+        {
+          key: "char:NA-VisibleChar",
+          server: "NA",
+          name: "VisibleChar",
+          account_name: "@VisibleAcc",
+          is_hidden: false,
+        },
+        {
+          key: "char:NA-HiddenChar",
+          server: "NA",
+          name: "HiddenChar",
+          account_name: "@VisibleAcc",
+          is_hidden: true,
+        },
+      ],
+    });
+
+    useAddonStore.setState({ scopes: mockScopes });
+
+    render(<ScopeSelector />);
+    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+
+    expect(screen.getByText("@VisibleAcc")).toBeInTheDocument();
+    expect(screen.queryByText("@HiddenAcc")).not.toBeInTheDocument();
+    expect(screen.getByText("VisibleChar")).toBeInTheDocument();
+    expect(screen.queryByText("HiddenChar")).not.toBeInTheDocument();
+  });
+
+  it("opens AccountManagerModal when clicking Manage Accounts & Characters button", () => {
+    render(<ScopeSelector />);
+    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+
+    const manageBtn = screen.getByRole("button", {
+      name: /manage accounts & characters/i,
+    });
+    expect(manageBtn).toBeInTheDocument();
+
+    fireEvent.click(manageBtn);
+
+    // Modal should now be open
+    expect(
+      screen.getByText("Manage ESO Accounts & Characters"),
     ).toBeInTheDocument();
   });
 });

@@ -168,7 +168,7 @@ func (m *AddonManager) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonM
 	return m.provider.GetCatalog(provider)
 }
 
-// GetAddonScopes returns all discovered accounts and character scopes.
+// GetAddonScopes returns all discovered accounts and character scopes merged with custom accounts and visibility flags.
 func (m *AddonManager) GetAddonScopes() (domain.AddonScopes, error) {
 	if m.storer == nil {
 		return domain.AddonScopes{}, nil
@@ -177,7 +177,37 @@ func (m *AddonManager) GetAddonScopes() (domain.AddonScopes, error) {
 	if err != nil {
 		return domain.AddonScopes{}, err
 	}
-	return profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+	discovered, err := profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+	if err != nil {
+		return domain.AddonScopes{}, err
+	}
+	return profile.MergeScopes(discovered, cfg.CustomAccounts, cfg.HiddenScopes), nil
+}
+
+// GetAccountScopesConfig returns the configured custom accounts and hidden scopes.
+func (m *AddonManager) GetAccountScopesConfig() ([]domain.AccountScope, []string, error) {
+	if m.storer == nil {
+		return nil, nil, nil
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, nil, err
+	}
+	return cfg.CustomAccounts, cfg.HiddenScopes, nil
+}
+
+// SaveAccountScopes persists user-defined custom accounts and hidden scopes in config.
+func (m *AddonManager) SaveAccountScopes(customAccounts []domain.AccountScope, hiddenScopes []string) error {
+	if m.storer == nil {
+		return fmt.Errorf("storer not initialized")
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	cfg.CustomAccounts = customAccounts
+	cfg.HiddenScopes = hiddenScopes
+	return m.storer.SaveConfig(cfg)
 }
 
 // ListInstalled returns all locally installed addons for the global scope.

@@ -714,6 +714,24 @@ func (a *App) GetAddonScopes() (domain.AddonScopes, error) {
 	return addonm.GetAddonScopes()
 }
 
+// GetAccountScopesConfig returns user-configured custom accounts and hidden scopes.
+func (a *App) GetAccountScopesConfig() ([]domain.AccountScope, []string, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetAccountScopesConfig()
+}
+
+// SaveAccountScopes persists user-defined custom accounts and hidden scopes in configuration.
+func (a *App) SaveAccountScopes(customAccounts []domain.AccountScope, hiddenScopes []string) error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.SaveAccountScopes(customAccounts, hiddenScopes)
+}
+
 // GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
 func (a *App) GetAddonDetails(urlOrID string) (*domain.AddonMetadata, error) {
 	addonm := a.getAddonManager()

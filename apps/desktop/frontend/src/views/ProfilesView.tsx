@@ -9,9 +9,11 @@ import {
   AlertTriangle,
   Loader2,
   Tag,
+  UserCog,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { AccountManagerModal } from "../components/AccountManagerModal";
 import { toast } from "react-hot-toast";
 import { ErrorBox, EmptyState, LoadingView } from "../components/UIComponents";
 
@@ -35,6 +37,10 @@ export const ProfilesView: React.FC = () => {
   const [profileToApply, setProfileToApply] = useState<string | null>(null);
   const [applyTargetScope, setApplyTargetScope] = useState<string>("all");
   const [applySyncCharacters, setApplySyncCharacters] = useState<boolean>(true);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+
+  const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
+  const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
 
   useEffect(() => {
     fetchProfiles();
@@ -151,9 +157,20 @@ export const ProfilesView: React.FC = () => {
           </div>
 
           <div className="w-64">
-            <label className="block text-sm font-medium text-eso-stone mb-2">
-              Capture From Scope
-            </label>
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium text-eso-stone">
+                Capture From Scope
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsAccountModalOpen(true)}
+                className="text-xs text-eso-gold hover:text-eso-gold-dim flex items-center gap-1 transition-colors"
+                title="Manage ESO Accounts & Characters"
+              >
+                <UserCog className="w-3.5 h-3.5" />
+                Manage
+              </button>
+            </div>
             <select
               value={saveScope}
               onChange={(e) => setSaveScope(e.target.value)}
@@ -161,18 +178,18 @@ export const ProfilesView: React.FC = () => {
             >
               <option value="all">All (Full Settings File)</option>
               <option value="default">Global Default (#Default)</option>
-              {scopes && scopes.accounts && scopes.accounts.length > 0 && (
+              {visibleAccounts.length > 0 && (
                 <optgroup label="Accounts">
-                  {scopes.accounts.map((acc) => (
+                  {visibleAccounts.map((acc) => (
                     <option key={acc.key} value={acc.key}>
                       Account: {acc.name}
                     </option>
                   ))}
                 </optgroup>
               )}
-              {scopes && scopes.characters && scopes.characters.length > 0 && (
+              {visibleCharacters.length > 0 && (
                 <optgroup label="Characters">
-                  {scopes.characters.map((char) => (
+                  {visibleCharacters.map((char) => (
                     <option key={char.key} value={char.key}>
                       {char.name} {char.server ? `(${char.server})` : ""}
                     </option>
@@ -304,26 +321,24 @@ export const ProfilesView: React.FC = () => {
               >
                 <option value="all">Entire Settings File (Full Restore)</option>
                 <option value="default">Global Default (#Default)</option>
-                {scopes && scopes.accounts && scopes.accounts.length > 0 && (
+                {visibleAccounts.length > 0 && (
                   <optgroup label="Accounts">
-                    {scopes.accounts.map((acc) => (
+                    {visibleAccounts.map((acc) => (
                       <option key={acc.key} value={acc.key}>
                         Account: {acc.name}
                       </option>
                     ))}
                   </optgroup>
                 )}
-                {scopes &&
-                  scopes.characters &&
-                  scopes.characters.length > 0 && (
-                    <optgroup label="Characters">
-                      {scopes.characters.map((char) => (
-                        <option key={char.key} value={char.key}>
-                          {char.name} {char.server ? `(${char.server})` : ""}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
+                {visibleCharacters.length > 0 && (
+                  <optgroup label="Characters">
+                    {visibleCharacters.map((char) => (
+                      <option key={char.key} value={char.key}>
+                        {char.name} {char.server ? `(${char.server})` : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </div>
 
@@ -342,6 +357,11 @@ export const ProfilesView: React.FC = () => {
         }
         confirmText="Apply Profile"
         isDestructive={false}
+      />
+
+      <AccountManagerModal
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
       />
     </div>
   );

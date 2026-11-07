@@ -272,3 +272,96 @@ func TestCopyFile_Errors(t *testing.T) {
 		t.Error("Expected error copying directory")
 	}
 }
+
+func TestMergeScopes(t *testing.T) {
+	discovered := domain.AddonScopes{
+		Accounts: []domain.AccountScope{
+			{
+				Key:  "account:@MainAccount",
+				Name: "@MainAccount",
+				Characters: []domain.CharacterScope{
+					{
+						Key:         "char:NA Megaserver-CharA",
+						Server:      "NA Megaserver",
+						Name:        "CharA",
+						AccountName: "@MainAccount",
+					},
+				},
+			},
+		},
+		Characters: []domain.CharacterScope{
+			{
+				Key:         "char:NA Megaserver-CharA",
+				Server:      "NA Megaserver",
+				Name:        "CharA",
+				AccountName: "@MainAccount",
+			},
+		},
+	}
+
+	customAccounts := []domain.AccountScope{
+		{
+			Name: "@MainAccount",
+			Characters: []domain.CharacterScope{
+				{
+					Server: "EU Megaserver",
+					Name:   "CharB",
+				},
+			},
+		},
+		{
+			Name: "@AltAccount",
+			Characters: []domain.CharacterScope{
+				{
+					Server: "NA Megaserver",
+					Name:   "AltChar1",
+				},
+			},
+		},
+	}
+
+	hiddenScopes := []string{"char:NA Megaserver-CharA"}
+
+	merged := MergeScopes(discovered, customAccounts, hiddenScopes)
+
+	// We expect 2 accounts (@MainAccount, @AltAccount)
+	if len(merged.Accounts) != 2 {
+		t.Fatalf("Expected 2 accounts, got %d", len(merged.Accounts))
+	}
+
+	// Find @MainAccount
+	var mainAcc *domain.AccountScope
+	for i := range merged.Accounts {
+		if merged.Accounts[i].Name == "@MainAccount" {
+			mainAcc = &merged.Accounts[i]
+			break
+		}
+	}
+	if mainAcc == nil {
+		t.Fatal("@MainAccount not found")
+	}
+
+	// Should have CharA (hidden) and CharB (custom, not hidden)
+	if len(mainAcc.Characters) != 2 {
+		t.Fatalf("Expected 2 characters in @MainAccount, got %d", len(mainAcc.Characters))
+	}
+
+	for _, c := range mainAcc.Characters {
+		if c.Name == "CharA" {
+			if !c.IsHidden {
+				t.Errorf("Expected CharA to be marked hidden")
+			}
+			if c.IsCustom {
+				t.Errorf("Expected CharA to be discovered, not custom")
+			}
+		}
+		if c.Name == "CharB" {
+			if c.IsHidden {
+				t.Errorf("Expected CharB not to be marked hidden")
+			}
+			if !c.IsCustom {
+				t.Errorf("Expected CharB to be custom")
+			}
+		}
+	}
+}
