@@ -56,7 +56,6 @@ describe("ScopeSelector", () => {
     expect(screen.getByText("@AccountOne")).toBeInTheDocument();
     expect(screen.getByText("Dragonknight")).toBeInTheDocument();
     expect(screen.getByText(/NA Megaserver/)).toBeInTheDocument();
-    expect(screen.getByText("Sync to existing characters")).toBeInTheDocument();
   });
 
   it("calls setActiveScope when an account is selected", () => {
@@ -82,19 +81,6 @@ describe("ScopeSelector", () => {
 
     expect(useAddonStore.getState().setActiveScope).toHaveBeenCalledWith(
       "account:@AccountOne",
-    );
-  });
-
-  it("calls setSyncCharacters when toggle checkbox is clicked", () => {
-    render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Addon Scope"));
-
-    const syncCheckbox = screen.getByRole("checkbox");
-    expect(syncCheckbox).toBeChecked();
-
-    fireEvent.click(syncCheckbox);
-    expect(useAddonStore.getState().setSyncCharacters).toHaveBeenCalledWith(
-      false,
     );
   });
 
@@ -161,12 +147,12 @@ describe("ScopeSelector", () => {
     expect(screen.queryByText("HiddenChar")).not.toBeInTheDocument();
   });
 
-  it("opens AccountManagerModal when clicking Manage Accounts & Characters button", () => {
+  it("opens AccountManagerModal when clicking Manage Scopes button", () => {
     render(<ScopeSelector />);
     fireEvent.click(screen.getByTitle("Select Addon Scope"));
 
     const manageBtn = screen.getByRole("button", {
-      name: /manage accounts & characters/i,
+      name: /manage scopes/i,
     });
     expect(manageBtn).toBeInTheDocument();
 
@@ -178,12 +164,12 @@ describe("ScopeSelector", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens CopyScopeModal when clicking Copy Addon Settings button in dropdown", () => {
+  it("opens CopyScopeModal when clicking Copy Settings button in dropdown", () => {
     render(<ScopeSelector />);
     fireEvent.click(screen.getByTitle("Select Addon Scope"));
 
     const copyBtn = screen.getByRole("button", {
-      name: /copy addon settings/i,
+      name: /copy settings/i,
     });
     expect(copyBtn).toBeInTheDocument();
 

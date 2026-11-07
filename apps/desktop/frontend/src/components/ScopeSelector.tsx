@@ -24,13 +24,7 @@ interface ScopeSelectorProps {
 export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
   className = "",
 }) => {
-  const {
-    scopes,
-    activeScope,
-    setActiveScope,
-    syncCharacters,
-    setSyncCharacters,
-  } = useAddonStore();
+  const { scopes, activeScope, setActiveScope } = useAddonStore();
   const { profiles, profileLinks, fetchProfiles, unlinkCharacter } =
     useProfileStore();
 
@@ -92,11 +86,6 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
     return <User className="w-4 h-4 text-emerald-400" />;
   };
 
-  const isGlobalOrAccount =
-    !activeScope ||
-    activeScope === "global" ||
-    activeScope.startsWith("account:");
-
   const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
   const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
 
@@ -138,7 +127,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
         </button>
 
         {isOpen && (
-          <div className="absolute left-0 mt-2 w-72 bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl z-50 overflow-hidden backdrop-blur-md">
+          <div className="absolute left-0 mt-2 w-80 bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl z-50 overflow-hidden backdrop-blur-md">
             <div className="p-2 border-b border-eso-charcoal-light/50">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1">
                 Addon Scope
@@ -299,17 +288,18 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                 )}
             </div>
 
-            <div className="p-2 border-t border-eso-charcoal-light/50 bg-eso-charcoal/20 space-y-1">
+            <div className="p-2 border-t border-eso-charcoal-light/50 bg-eso-charcoal/20 flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
                   setIsCopyModalOpen(true);
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-eso-gold hover:text-eso-gold-dim hover:bg-eso-gold/10 rounded-lg transition-colors"
+                className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-gold hover:text-eso-gold-dim hover:bg-eso-gold/10 rounded-lg transition-colors border border-eso-gold/20"
+                title="Copy addon settings between scopes"
               >
-                <Copy className="w-3.5 h-3.5" />
-                Copy Addon Settings...
+                <Copy className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Copy Settings...</span>
               </button>
               <button
                 type="button"
@@ -317,33 +307,13 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                   setIsOpen(false);
                   setIsAccountModalOpen(true);
                 }}
-                className="w-full flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/40 rounded-lg transition-colors"
+                className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/40 rounded-lg transition-colors border border-eso-charcoal-light/40"
+                title="Manage ESO Accounts & Characters"
               >
-                <UserCog className="w-3.5 h-3.5" />
-                Manage Accounts & Characters...
+                <UserCog className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Manage Scopes...</span>
               </button>
             </div>
-
-            {isGlobalOrAccount && (
-              <div className="p-2.5 bg-eso-charcoal/40 border-t border-eso-charcoal-light/50">
-                <label className="flex items-center justify-between gap-2 cursor-pointer group">
-                  <span className="flex flex-col">
-                    <span className="text-xs font-medium text-eso-light group-hover:text-eso-gold transition-colors">
-                      Sync to existing characters
-                    </span>
-                    <span className="text-[10px] text-eso-stone leading-tight">
-                      Apply toggles to individual character sections
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={syncCharacters}
-                    onChange={(e) => setSyncCharacters(e.target.checked)}
-                    className="w-4 h-4 rounded border-eso-charcoal bg-eso-navy text-eso-gold focus:ring-eso-gold accent-eso-gold cursor-pointer"
-                  />
-                </label>
-              </div>
-            )}
           </div>
         )}
       </div>
