@@ -1,0 +1,97 @@
+import { describe, it, expect } from "vitest";
+import {
+  parseQuery,
+  filterInstalledAddons,
+  filterCatalogAddons,
+} from "./searchQuery";
+import { domain } from "../../wailsjs/go/models";
+
+describe("searchQuery parser", () => {
+  it("parses single tags and aliases", () => {
+    const q1 = parseQuery("author:sirinsidiator");
+    expect(q1.tags).toEqual([
+      { key: "author", value: "sirinsidiator", negated: false },
+    ]);
+    expect(q1.text).toBe("");
+
+    const q2 = parseQuery("auth:someone dep:LibMedia cat:Combat");
+    expect(q2.tags).toEqual([
+      { key: "author", value: "someone", negated: false },
+      { key: "depends", value: "LibMedia", negated: false },
+      { key: "category", value: "Combat", negated: false },
+    ]);
+  });
+
+  it("handles quotes, negation, and mixed free text", () => {
+    const q = parseQuery(
+      'author:"Sir Insidiator" -is:lib depends:LibAddonMenu map addon'
+    );
+    expect(q.tags).toEqual([
+      { key: "author", value: "Sir Insidiator", negated: false },
+      { key: "is", value: "lib", negated: true },
+      { key: "depends", value: "LibAddonMenu", negated: false },
+    ]);
+    expect(q.text).toBe("map addon");
+    expect(q.tokens).toEqual(["map", "addon"]);
+  });
+});
+
+describe("filterInstalledAddons", () => {
+  const installed: domain.Addon[] = [
+    {
+      metadata: {
+        id: "1",
+        name: "BeamMeUp",
+        author: "deadblane",
+        category: "Fast Travel",
+        dependencies: ["LibAddonMenu-2.0"],
+      } as unknown as domain.AddonMetadata,
+      status: "installed",
+      installed_path: "/AddOns/BeamMeUp",
+      is_enabled: true,
+    } as unknown as domain.Addon,
+    {
+      metadata: {
+        id: "2",
+        name: "LibAddonMenu-2.0",
+        author: "sirinsidiator",
+        category: "Libraries",
+        dependencies: [],
+      } as unknown as domain.AddonMetadata,
+      status: "installed",
+      installed_path: "/AddOns/LibAddonMenu-2.0",
+      is_enabled: true,
+    } as unknown as domain.Addon,
+    {
+      metadata: {
+        id: "3",
+        name: "Bandits User Interface",
+        author: "Bandit",
+        category: "Combat",
+        dependencies: ["LibCustomMenu"],
+      } as unknown as domain.AddonMetadata,
+      status: "installed",
+      installed_path: "/AddOns/BanditsUserInterface",
+      is_enabled: true,
+    } as unknown as domain.Addon,
+  ];
+
+  it("filters by tag combinations", () => {
+    const res1 = filterInstalledAddons(installed, "depends:LibAddonMenu");
+    expect(res1.map((a) => a.metadata.name)).toEqual(["BeamMeUp"]);
+
+    const res2 = filterInstalledAddons(installed, "is:lib");
+    expect(res2.map((a) => a.metadata.name)).toEqual(["LibAddonMenu-2.0"]);
+
+    const res3 = filterInstalledAddons(installed, "-is:lib");
+    expect(res3.map((a) => a.metadata.name)).toEqual([
+      "BeamMeUp",
+      "Bandits User Interface",
+    ]);
+  });
+
+  it("combines tags and fuzzy text search", () => {
+    const res = filterInstalledAddons(installed, "category:Combat bandits");
+    expect(res.map((a) => a.metadata.name)).toEqual(["Bandits User Interface"]);
+  });
+});

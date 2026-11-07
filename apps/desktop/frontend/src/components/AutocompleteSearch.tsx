@@ -3,6 +3,7 @@ import { Combobox, Popover } from "@headlessui/react";
 import { Search, X, Info } from "lucide-react";
 import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
+import { splitTokens } from "../utils/searchQuery";
 
 interface AutocompleteSearchProps {
   searchQuery: string;
@@ -33,7 +34,12 @@ export function AutocompleteSearch({
   const suggestions = useMemo(() => {
     if (!searchQuery || searchQuery.trim().length < 1) return [];
 
-    const q = searchQuery.toLowerCase();
+    const tokens = splitTokens(searchQuery);
+    const activeToken = tokens.length > 0 ? tokens[tokens.length - 1] : searchQuery;
+    const prefixTokens = tokens.slice(0, -1);
+    const prefixStr = prefixTokens.length > 0 ? prefixTokens.join(" ") + " " : "";
+
+    const q = activeToken.toLowerCase();
     const result: Suggestion[] = [];
 
     // 1. Advanced Syntax Helpers
@@ -88,7 +94,10 @@ export function AutocompleteSearch({
           s.value.toLowerCase().includes(q) ||
           s.description?.toLowerCase().includes(q)
         ) {
-          result.push(s);
+          result.push({
+            ...s,
+            value: prefixStr + s.value,
+          });
         }
       });
     }
@@ -140,7 +149,7 @@ export function AutocompleteSearch({
         result.push({
           id: `lib-${lib}`,
           type: "library",
-          value: showSyntaxes ? `depends:${lib}` : lib,
+          value: prefixStr + (showSyntaxes ? `depends:${lib}` : lib),
           label: showSyntaxes ? `depends:${lib}` : lib,
           description: "Library / Dependency",
         });
@@ -176,10 +185,11 @@ export function AutocompleteSearch({
     if (authorQueryMatch) {
       uniqueAuthors.forEach((info) => {
         if (info.name.toLowerCase().includes(authorFilterStr)) {
+          const authVal = info.name.includes(" ") ? `author:"${info.name}"` : `author:${info.name}`;
           result.push({
             id: `author-${info.name}`,
             type: "syntax",
-            value: `author:${info.name}`,
+            value: prefixStr + authVal,
             label: `author:${info.name}`,
             description: `${info.count} addon${info.count > 1 ? "s" : ""}`,
           });
@@ -188,10 +198,11 @@ export function AutocompleteSearch({
     } else if (q) {
       uniqueAuthors.forEach((info) => {
         if (info.name.toLowerCase().includes(q)) {
+          const authVal = info.name.includes(" ") ? `author:"${info.name}"` : `author:${info.name}`;
           result.push({
             id: `author-gen-${info.name}`,
             type: "syntax",
-            value: `author:${info.name}`,
+            value: prefixStr + authVal,
             label: `author:${info.name}`,
             description: `Author (${info.count} addon${info.count > 1 ? "s" : ""})`,
           });

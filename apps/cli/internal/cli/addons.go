@@ -21,6 +21,7 @@ var (
 	updateProgressBar bool
 	updateConcurrency int
 	updateForce       bool
+	listFilter        string
 )
 
 // forceWriter completely masks the underlying os.File from progressbar/v3
@@ -30,6 +31,7 @@ type forceWriter struct {
 }
 
 func init() {
+	listCmd.Flags().StringVarP(&listFilter, "filter", "f", "", "Filter installed addons by query or tags (e.g. 'is:lib', 'author:foo')")
 	rootCmd.AddCommand(listCmd)
 	rootCmd.AddCommand(searchCmd)
 	rootCmd.AddCommand(dependentsCmd)
@@ -218,8 +220,8 @@ var autolinkCmd = &cobra.Command{
 }
 
 var listCmd = &cobra.Command{
-	Use:   "list",
-	Short: "List all installed addons",
+	Use:   "list [query]",
+	Short: "List all installed addons (optional query or --filter flag)",
 	Run: func(cmd *cobra.Command, args []string) {
 		ctx, err := InitContext()
 		if err != nil {
@@ -227,14 +229,33 @@ var listCmd = &cobra.Command{
 			return
 		}
 
-		addons, err := ctx.AddonManager.ListInstalled()
+		filterQuery := listFilter
+		if len(args) > 0 {
+			argQuery := strings.Join(args, " ")
+			if filterQuery != "" {
+				filterQuery = filterQuery + " " + argQuery
+			} else {
+				filterQuery = argQuery
+			}
+		}
+
+		var addons []domain.Addon
+		if strings.TrimSpace(filterQuery) != "" {
+			addons, err = ctx.AddonManager.SearchInstalled(filterQuery)
+		} else {
+			addons, err = ctx.AddonManager.ListInstalled()
+		}
 		if err != nil {
 			PrintError(err)
 			return
 		}
 
 		if len(addons) == 0 {
-			fmt.Println("No addons installed.")
+			if strings.TrimSpace(filterQuery) != "" {
+				fmt.Println("No installed addons matched your filter.")
+			} else {
+				fmt.Println("No addons installed.")
+			}
 			return
 		}
 
@@ -262,7 +283,7 @@ var searchCmd = &cobra.Command{
 	Short: "Search for an addon",
 	Args:  cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		query := args[0]
+		query := strings.Join(args, " ")
 		ctx, err := InitContext()
 		if err != nil {
 			PrintError(err)

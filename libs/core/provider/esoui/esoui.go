@@ -5,6 +5,7 @@ import (
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
+	"gitlab.com/bherville/mundus/libs/core/search"
 )
 
 // ESOUIProvider implements the AddonProvider interface for ESOUI.com
@@ -52,20 +53,13 @@ func (p *ESOUIProvider) mapCategory(meta *domain.AddonMetadata, catMap map[strin
 
 // Search returns addons matching the query string from ESOUI.
 func (p *ESOUIProvider) Search(query string, provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
-	apiAddons, err := p.client.Search(query)
+	catalog, err := p.GetCatalog(provider)
 	if err != nil {
 		return nil, err
 	}
-	
-	catMap, _ := p.client.GetCategoryMap()
-	
-	var results []domain.AddonMetadata
-	for _, a := range apiAddons {
-		meta := a.ToAddonMetadata()
-		p.mapCategory(&meta, catMap)
-		results = append(results, meta)
-	}
-	return results, nil
+	return search.FilterAndRankCatalog(catalog, query, search.SearchContext{
+		SelectedProviderID: string(provider.ID),
+	}), nil
 }
 
 // GetAddon retrieves full metadata for a specific addon by querying the details API.

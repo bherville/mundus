@@ -8,6 +8,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/provider"
+	"gitlab.com/bherville/mundus/libs/core/search"
 )
 
 // CatalogCache wraps an AddonProvider and caches its catalog to avoid redundant remote requests.
@@ -78,30 +79,22 @@ func (c *CatalogCache) Search(query string, provider domain.ProviderInfo) ([]dom
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	tokens := strings.Fields(strings.ToLower(query))
-	if len(tokens) == 0 {
+	trimmed := strings.TrimSpace(query)
+	if trimmed == "" {
 		return []domain.AddonMetadata{}, nil
 	}
 
-	var results []domain.AddonMetadata
+	var candidates []domain.AddonMetadata
 	for _, addon := range c.catalog {
-		nameLower := strings.ToLower(addon.Name)
-		authorLower := strings.ToLower(addon.Author)
-		
-		match := true
-		for _, token := range tokens {
-			if !strings.Contains(nameLower, token) && !strings.Contains(authorLower, token) {
-				match = false
-				break
-			}
+		if provider.ID != "" && addon.ProviderName != string(provider.ID) {
+			continue
 		}
-		if match {
-			if provider.ID != "" && addon.ProviderName != string(provider.ID) {
-				continue
-			}
-			results = append(results, addon)
-		}
+		candidates = append(candidates, addon)
 	}
+
+	results := search.FilterAndRankCatalog(candidates, query, search.SearchContext{
+		SelectedProviderID: string(provider.ID),
+	})
 	return results, nil
 }
 

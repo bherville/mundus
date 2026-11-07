@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"net/http"
+	"os"
+	"time"
 
 	"github.com/spf13/viper"
 
@@ -10,7 +12,10 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/provider/catalog"
+	"gitlab.com/bherville/mundus/libs/core/provider/composite"
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
+	"gitlab.com/bherville/mundus/libs/core/provider/mundus"
 	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -38,7 +43,16 @@ func InitContext() (*Context, error) {
 		}
 	}
 
-	provider := esoui.NewESOUIProvider()
+	var ttl time.Duration = 1 * time.Hour
+	if cfg, err := localStorage.GetConfig(); err == nil && cfg.CatalogCacheTTL > 0 {
+		ttl = time.Duration(cfg.CatalogCacheTTL) * time.Second
+	}
+
+	keyID := os.Getenv("B2_ADDON_READ_KEY_ID")
+	appKey := os.Getenv("B2_ADDON_READ_APP_KEY")
+	mundusProvider := mundus.NewMundusProvider(keyID, appKey)
+	compProvider := composite.New(esoui.NewESOUIProvider(), mundusProvider)
+	provider := catalog.New(compProvider, ttl)
 	addonm := manager.New(provider, localStorage)
 	backupm := backup.NewManager(localStorage)
 	profilem := profile.NewManager(localStorage)

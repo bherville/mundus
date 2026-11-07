@@ -14,6 +14,7 @@ import { AddonUrlInput } from "../components/AddonUrlInput";
 import { AddonCard } from "../components/AddonCard";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import { domain } from "../../wailsjs/go/models";
+import { filterCatalogAddons } from "../utils/searchQuery";
 
 export function BrowseView() {
   const [localError, setLocalError] = useState<string | null>(null);
@@ -156,37 +157,17 @@ export function BrowseView() {
       baseList = browsedAddons;
     }
 
-    const q = searchQuery.trim().toLowerCase();
-    const authorMatch = q.match(/^(?:author|auth):(.*)$/);
-    const followingMatch = q.match(/^following:(true|false)$/i);
-    const showOnlyFollowing = filterFollowing || (followingMatch && followingMatch[1].toLowerCase() === "true");
-
-    if (authorMatch) {
-      const targetAuthor = authorMatch[1].trim();
-      list = baseList.filter((addon) =>
-        (addon.author || "").toLowerCase().includes(targetAuthor)
-      );
+    const base = baseList;
+    if (searchQuery.trim()) {
+      list = filterCatalogAddons(base, searchQuery, {
+        isFollowingAuthor,
+        selectedProvider,
+      });
     } else {
-      const cleanQ = q.replace(/^following:(?:true|false)/i, "").trim();
-      if (cleanQ) {
-        const tokens = cleanQ.split(/\s+/).filter(Boolean);
-        list = baseList.filter((addon) => {
-          const name = (addon.name || "").toLowerCase();
-          const author = (addon.author || "").toLowerCase();
-          const desc = (addon.description || "").toLowerCase();
-          return tokens.every(
-            (token) =>
-              name.includes(token) ||
-              author.includes(token) ||
-              desc.includes(token)
-          );
-        });
-      } else {
-        list = baseList;
-      }
+      list = base;
     }
 
-    if (showOnlyFollowing) {
+    if (filterFollowing) {
       list = list.filter((addon) =>
         addon.author && isFollowingAuthor(addon.provider_name || selectedProvider, addon.author)
       );

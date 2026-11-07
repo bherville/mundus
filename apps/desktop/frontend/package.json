@@ -17,6 +17,7 @@
     "@icons-pack/react-simple-icons": "^13.13.0",
     "@tailwindcss/typography": "^0.5.20",
     "date-fns": "^4.4.0",
+    "fuse.js": "^7.5.0",
     "i18next": "^26.3.4",
     "lucide-react": "^1.21.0",
     "react": "^19.0.0",
