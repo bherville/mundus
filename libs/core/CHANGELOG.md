@@ -1,5 +1,11 @@
 # mundus-core
 
+## 0.50.1
+
+### Patch Changes
+
+- dbcb6cd: Fix multi-row addon update highlighting and row duplication when updating addons in My Addons
+
 ## 0.50.0
 
 ## 0.49.0
