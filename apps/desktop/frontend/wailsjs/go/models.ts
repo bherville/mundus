@@ -830,6 +830,7 @@ export namespace store {
     social_handle?: string;
     social_display_name?: string;
     social_email?: string;
+    social_email_verified?: boolean;
     social_token?: string;
     social_privacy_mode?: string;
     social_profile_reset_notice?: boolean;
@@ -891,6 +892,7 @@ export namespace store {
       this.social_handle = source["social_handle"];
       this.social_display_name = source["social_display_name"];
       this.social_email = source["social_email"];
+      this.social_email_verified = source["social_email_verified"];
       this.social_token = source["social_token"];
       this.social_privacy_mode = source["social_privacy_mode"];
       this.social_profile_reset_notice = source["social_profile_reset_notice"];
