@@ -1,7 +1,7 @@
 package domain
 
 import (
-	"regexp"
+	"gitlab.com/bherville/mundus/libs/core/esoparse"
 )
 
 // AddonStatus represents the installation state of an addon.
@@ -125,16 +125,10 @@ type DependencyGraph struct {
 	Orphans []Addon                   `json:"orphans"` // List of identified orphaned libraries
 }
 
-var esoColorRegex = regexp.MustCompile(`(?i)\|c[0-9a-f]{6}|\|r`)
-
 // CleanString removes ESO color codes from text, keeping only the raw readable characters.
 func CleanString(s string) string {
-	return esoColorRegex.ReplaceAllString(s, "")
+	return esoparse.CleanString(s)
 }
-
-// libAPIVersionSuffixRegex matches the trailing ESO library API-version suffix,
-// e.g. "-1.0", "-2.0", "-100" in names like "LibMediaProvider-1.0".
-var libAPIVersionSuffixRegex = regexp.MustCompile(`-[0-9]+(\.[0-9]+)*$`)
 
 // NormalizeDependencyName returns the canonical form of an addon/dependency name
 // for matching purposes.
@@ -151,7 +145,7 @@ var libAPIVersionSuffixRegex = regexp.MustCompile(`-[0-9]+(\.[0-9]+)*$`)
 // whose folders legitimately include the suffix (e.g. "LibAddonMenu-2.0") still
 // match, because callers should compare both the raw and normalized forms.
 func NormalizeDependencyName(name string) string {
-	return libAPIVersionSuffixRegex.ReplaceAllString(name, "")
+	return esoparse.NormalizeDependencyName(name)
 }
 
 // ErrorLogEntry represents an in-game Lua error captured by MundusReporter.
