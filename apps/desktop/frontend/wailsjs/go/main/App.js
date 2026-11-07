@@ -146,6 +146,14 @@ export function ListInstalledAddons() {
   return window["go"]["main"]["App"]["ListInstalledAddons"]();
 }
 
+export function ListInstalledAddonsForScope(arg1) {
+  return window["go"]["main"]["App"]["ListInstalledAddonsForScope"](arg1);
+}
+
+export function GetAddonScopes() {
+  return window["go"]["main"]["App"]["GetAddonScopes"]();
+}
+
 export function ListProfiles() {
   return window["go"]["main"]["App"]["ListProfiles"]();
 }
@@ -180,6 +188,10 @@ export function QueueAppUpdateCheck() {
 
 export function QueueApplyProfile(arg1) {
   return window["go"]["main"]["App"]["QueueApplyProfile"](arg1);
+}
+
+export function QueueApplyProfileWithScope(arg1, arg2, arg3) {
+  return window["go"]["main"]["App"]["QueueApplyProfileWithScope"](arg1, arg2, arg3);
 }
 
 export function QueueAutoLink() {
@@ -230,6 +242,10 @@ export function QueueSaveProfile(arg1) {
   return window["go"]["main"]["App"]["QueueSaveProfile"](arg1);
 }
 
+export function QueueSaveProfileWithScope(arg1, arg2) {
+  return window["go"]["main"]["App"]["QueueSaveProfileWithScope"](arg1, arg2);
+}
+
 export function QueueUpdateCheck(arg1) {
   return window["go"]["main"]["App"]["QueueUpdateCheck"](arg1);
 }
@@ -276,6 +292,10 @@ export function SetActiveContext(arg1) {
 
 export function SetAddonEnabled(arg1, arg2) {
   return window["go"]["main"]["App"]["SetAddonEnabled"](arg1, arg2);
+}
+
+export function SetAddonEnabledForScope(arg1, arg2, arg3, arg4) {
+  return window["go"]["main"]["App"]["SetAddonEnabledForScope"](arg1, arg2, arg3, arg4);
 }
 
 export function SetWindowTheme(arg1) {

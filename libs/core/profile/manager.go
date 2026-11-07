@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,9 +15,10 @@ import (
 )
 
 type Profile struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"created_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	CreatedAt   time.Time `json:"created_at"`
+	SourceScope string    `json:"source_scope,omitempty"` // "all", "global", "account:...", "char:..."
 }
 
 type Manager struct {
@@ -83,14 +85,14 @@ func (m *Manager) ListProfiles() ([]Profile, error) {
 }
 
 func (m *Manager) SaveProfile(name string) error {
-	logger.Infof("Saving new profile: %s", name)
+	return m.SaveProfileWithScope(name, "")
+}
+
+func (m *Manager) SaveProfileWithScope(name string, scope string) error {
+	logger.Infof("Saving new profile: %s (scope: %s)", name, scope)
 	targetFile, err := m.getTargetFile()
 	if err != nil {
 		return err
-	}
-
-	if _, err := os.Stat(targetFile); os.IsNotExist(err) {
-		return fmt.Errorf("AddOnSettings.txt not found. Have you logged into the game yet?")
 	}
 
 	id := uuid.New().String()
@@ -98,13 +100,57 @@ func (m *Manager) SaveProfile(name string) error {
 	if err != nil {
 		return err
 	}
-	
-	// Copy AddOnSettings.txt to profilesDir/id.txt
 	destPath := filepath.Join(profilesDir, id+".txt")
-	if err := copyFile(targetFile, destPath); err != nil {
-		return fmt.Errorf("failed to copy settings file: %w", err)
+
+	// If scope is empty or "all", copy whole AddOnSettings.txt if it exists
+	if scope == "" || scope == "all" {
+		if _, statErr := os.Stat(targetFile); os.IsNotExist(statErr) {
+			// Generate standard initial file from scratch
+			initialContent := "#Version 101038\n#AddOnsEnabled 1\n#Default\n"
+			if writeErr := os.WriteFile(destPath, []byte(initialContent), 0644); writeErr != nil {
+				return writeErr
+			}
+		} else {
+			if err := copyFile(targetFile, destPath); err != nil {
+				return fmt.Errorf("failed to copy settings file: %w", err)
+			}
+		}
+	} else {
+		// Scoped capture: parse effective map for that scope and save as a clean loadout
+		cfg, _ := m.storer.GetConfig()
+		scopes, _ := DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+		var accountChars []string
+		if strings.HasPrefix(scope, "account:") {
+			accName := strings.TrimPrefix(scope, "account:")
+			for _, acc := range scopes.Accounts {
+				if strings.EqualFold(acc.Name, accName) {
+					for _, c := range acc.Characters {
+						accountChars = append(accountChars, c.Key)
+					}
+				}
+			}
+		}
+
+		enabledMap, parseErr := ParseAddOnSettingsScoped(targetFile, scope, accountChars)
+		if parseErr != nil {
+			return parseErr
+		}
+
+		var sb strings.Builder
+		sb.WriteString("#Version 101038\n#AddOnsEnabled 1\n#Default\n")
+		for addon, en := range enabledMap {
+			val := "0"
+			if en {
+				val = "1"
+			}
+			sb.WriteString(fmt.Sprintf("%s %s\n", addon, val))
+		}
+		if writeErr := os.WriteFile(destPath, []byte(sb.String()), 0644); writeErr != nil {
+			return writeErr
+		}
 	}
-	logger.Debugf("Copied settings file to %s", destPath)
+
+	logger.Debugf("Saved profile file to %s", destPath)
 
 	profiles, err := m.ListProfiles()
 	if err != nil {
@@ -112,16 +158,21 @@ func (m *Manager) SaveProfile(name string) error {
 	}
 
 	profiles = append(profiles, Profile{
-		ID:        id,
-		Name:      name,
-		CreatedAt: time.Now(),
+		ID:          id,
+		Name:        name,
+		CreatedAt:   time.Now(),
+		SourceScope: scope,
 	})
 
 	return m.saveManifest(profiles)
 }
 
 func (m *Manager) ApplyProfile(id string) error {
-	logger.Infof("Applying profile ID: %s", id)
+	return m.ApplyProfileWithScope(id, "", false)
+}
+
+func (m *Manager) ApplyProfileWithScope(id string, targetScope string, syncCharacters bool) error {
+	logger.Infof("Applying profile ID: %s (targetScope: %s, syncCharacters: %v)", id, targetScope, syncCharacters)
 	profilesDir, err := m.getProfilesDir()
 	if err != nil {
 		return err
@@ -137,12 +188,43 @@ func (m *Manager) ApplyProfile(id string) error {
 		return err
 	}
 
-	if err := copyFile(sourcePath, targetFile); err != nil {
-		return fmt.Errorf("failed to apply profile: %w", err)
+	// If targetScope is empty or "all", apply whole file
+	if targetScope == "" || targetScope == "all" {
+		if err := copyFile(sourcePath, targetFile); err != nil {
+			return fmt.Errorf("failed to apply profile: %w", err)
+		}
+		return nil
+	}
+
+	// Otherwise, load loadout states from source file and apply to target scope
+	sourceMap, err := ParseAddOnSettings(sourcePath)
+	if err != nil {
+		return fmt.Errorf("failed to parse profile loadout: %w", err)
+	}
+
+	cfg, _ := m.storer.GetConfig()
+	scopes, _ := DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+	var accountChars []string
+	if strings.HasPrefix(targetScope, "account:") {
+		accName := strings.TrimPrefix(targetScope, "account:")
+		for _, acc := range scopes.Accounts {
+			if strings.EqualFold(acc.Name, accName) {
+				for _, c := range acc.Characters {
+					accountChars = append(accountChars, c.Key)
+				}
+			}
+		}
+	}
+
+	for addon, enabled := range sourceMap {
+		_ = SetAddonEnabledInSettingsScoped(targetFile, addon, enabled, ScopeOptions{
+			Scope:          targetScope,
+			SyncCharacters: syncCharacters,
+			AccountChars:   accountChars,
+		})
 	}
 
 	logger.Debugf("Successfully applied profile %s to %s", id, targetFile)
-
 	return nil
 }
 

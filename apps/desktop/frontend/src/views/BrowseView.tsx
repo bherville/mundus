@@ -177,7 +177,15 @@ export function BrowseView() {
       list = list.filter((addon) => addon.category === selectedCategory);
     }
     return list;
-  }, [catalog, browsedAddons, searchQuery, selectedCategory, filterFollowing, isFollowingAuthor, selectedProvider]);
+  }, [
+    catalog,
+    browsedAddons,
+    searchQuery,
+    selectedCategory,
+    filterFollowing,
+    isFollowingAuthor,
+    selectedProvider,
+  ]);
 
   // Sort displayed addons
   const sortedAddons = useMemo(() => {
@@ -294,7 +302,9 @@ export function BrowseView() {
                   : "bg-eso-charcoal hover:bg-eso-charcoal-light text-red-400 hover:text-red-300 border border-transparent"
               }`}
             >
-              <Heart className={`w-3.5 h-3.5 ${filterFollowing ? "fill-white" : ""}`} />
+              <Heart
+                className={`w-3.5 h-3.5 ${filterFollowing ? "fill-white" : ""}`}
+              />
               <span>Following</span>
             </button>
             <button
@@ -390,15 +400,25 @@ export function BrowseView() {
           <div className="space-y-4">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {visibleAddons.map((addon) => {
-                const isInstalled = installed.some(
+                const installedMatch = installed.find(
                   (a) => a.metadata.id === addon.id,
                 );
+                const isInstalled = !!installedMatch;
                 const isResolving = resolvingAddonId === addon.id;
+                const folderName = installedMatch?.installed_path
+                  ? installedMatch.installed_path.split(/[\\/]/).pop() || ""
+                  : "";
                 return (
                   <AddonCard
                     key={addon.id}
                     addon={addon}
                     status={isInstalled ? "installed" : "available"}
+                    folderName={folderName || addon.name || addon.id}
+                    isEnabled={
+                      installedMatch
+                        ? (installedMatch.is_enabled ?? true)
+                        : true
+                    }
                     isInstalling={isInstalling[addon.id] || isResolving}
                     onInstall={
                       isInstalled

@@ -30,6 +30,9 @@ import {
   QueueUpdateMetadata,
   ExportWizardTasks,
   SetAddonEnabled,
+  SetAddonEnabledForScope,
+  ListInstalledAddonsForScope,
+  GetAddonScopes,
   GetCategories,
   BrowseAddons,
   GetProviders,
@@ -131,6 +134,12 @@ interface AddonState {
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   setAddonEnabled: (folderName: string, enabled: boolean) => Promise<void>;
   updateAllMetadata: () => Promise<void>;
+  scopes: domain.AddonScopes | null;
+  activeScope: string;
+  syncCharacters: boolean;
+  fetchScopes: () => Promise<void>;
+  setActiveScope: (scope: string) => Promise<void>;
+  setSyncCharacters: (sync: boolean) => void;
   openDependencyModal: (
     urlOrId: string,
     searchAddon?: domain.AddonMetadata,
@@ -317,6 +326,9 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     urlOrId: "",
     hasParentAddon: false,
   },
+  scopes: null,
+  activeScope: "",
+  syncCharacters: localStorage.getItem("mundus_sync_characters") !== "false",
 
   setSearchQuery: (query: string) => set({ searchQuery: query }),
 
@@ -468,12 +480,33 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   fetchInstalled: async () => {
     set({ isLoading: true, error: null });
     try {
-      const installed = await ListInstalledAddons();
+      const scope = get().activeScope;
+      const installed = await ListInstalledAddonsForScope(scope);
       set({ installed: installed || [], isLoading: false });
       get().fetchFollowedAuthors();
+      get().fetchScopes();
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
     }
+  },
+
+  fetchScopes: async () => {
+    try {
+      const scopes = await GetAddonScopes();
+      set({ scopes });
+    } catch (err: any) {
+      console.warn("Failed to fetch addon scopes:", err);
+    }
+  },
+
+  setActiveScope: async (scope: string) => {
+    set({ activeScope: scope });
+    await get().fetchInstalled();
+  },
+
+  setSyncCharacters: (sync: boolean) => {
+    localStorage.setItem("mundus_sync_characters", String(sync));
+    set({ syncCharacters: sync });
   },
 
   fetchCategories: async () => {
@@ -815,10 +848,46 @@ export const useAddonStore = create<AddonState>((set, get) => ({
 
   setAddonEnabled: async (folderName: string, enabled: boolean) => {
     set({ error: null });
+    // Optimistically update installed state and active details
+    set((state) => ({
+      installed: state.installed.map((a) => {
+        const base = a.installed_path
+          ? a.installed_path.split(/[\\/]/).pop() || ""
+          : "";
+        if (
+          base === folderName ||
+          a.metadata?.id === folderName ||
+          a.metadata?.name === folderName
+        ) {
+          return { ...a, is_enabled: enabled };
+        }
+        return a;
+      }),
+      activeAddonDetails:
+        state.activeAddonDetails &&
+        ((state.activeAddonDetails as any).installed_path
+          ?.split(/[\\/]/)
+          .pop() === folderName ||
+          state.activeAddonDetails.name === folderName ||
+          state.activeAddonDetails.id === folderName)
+          ? ({ ...state.activeAddonDetails, is_enabled: enabled } as any)
+          : state.activeAddonDetails,
+    }));
+
     try {
-      await SetAddonEnabled(folderName, enabled);
+      const { activeScope, syncCharacters } = get();
+      await SetAddonEnabledForScope(
+        folderName,
+        enabled,
+        activeScope,
+        syncCharacters,
+      );
+      await get().fetchInstalled();
     } catch (err: any) {
       set({ error: err.message || String(err) });
+      // Re-fetch to rollback optimistic update on error
+      await get().fetchInstalled();
+      throw err;
     }
   },
 

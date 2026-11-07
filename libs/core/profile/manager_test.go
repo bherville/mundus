@@ -114,7 +114,7 @@ func TestManager_DeleteProfile(t *testing.T) {
 	if len(profiles) != 0 {
 		t.Fatalf("Expected profile to be deleted")
 	}
-	
+
 	if _, err := os.Stat(filepath.Join(tempDir, ".mundus", "profiles", "1.txt")); !os.IsNotExist(err) {
 		t.Fatalf("Expected file to be deleted")
 	}
@@ -191,17 +191,22 @@ func TestParser_AddOnSettings(t *testing.T) {
 		t.Errorf("Expected empty map for non-existent file, got %v", m)
 	}
 
-	// 2. Test SetAddonEnabledInSettings on non-existent file (should fail because os.Open fails)
+	// 2. Test SetAddonEnabledInSettings on non-existent file (should now succeed and auto-create)
 	err = SetAddonEnabledInSettings(settingsPath, "AddonA", true)
-	if err == nil {
-		t.Error("Expected error when file does not exist")
+	if err != nil {
+		t.Fatalf("Expected auto-creation when file does not exist, got: %v", err)
 	}
 
-	// Create file
-	os.WriteFile(settingsPath, []byte("SET AddonEnabled.2.1 \"AddonA\" \"0\"\n"), 0644)
+	mCreated, err := ParseAddOnSettings(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mCreated["AddonA"] != true {
+		t.Errorf("Expected AddonA to be enabled (true), got %v", mCreated["AddonA"])
+	}
 
 	// 3. Test SetAddonEnabledInSettings (modify existing)
-	err = SetAddonEnabledInSettings(settingsPath, "AddonA", true)
+	err = SetAddonEnabledInSettings(settingsPath, "AddonA", false)
 	if err != nil {
 		t.Fatalf("SetAddonEnabledInSettings failed: %v", err)
 	}
@@ -210,12 +215,12 @@ func TestParser_AddOnSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m2["AddonA"] != true {
-		t.Errorf("Expected AddonA to be enabled (true), got %v", m2["AddonA"])
+	if m2["AddonA"] != false {
+		t.Errorf("Expected AddonA to be disabled (false), got %v", m2["AddonA"])
 	}
 
-	// 4. Test SetAddonEnabledInSettings (add new)
-	err = SetAddonEnabledInSettings(settingsPath, "AddonB", false)
+	// 4. Test SetAddonEnabledInSettings (add new in native ESO format)
+	err = SetAddonEnabledInSettings(settingsPath, "AddonB", true)
 	if err != nil {
 		t.Fatalf("SetAddonEnabledInSettings failed: %v", err)
 	}
@@ -224,8 +229,29 @@ func TestParser_AddOnSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m3["AddonB"] != false {
-		t.Errorf("Expected AddonB to be disabled (false), got %v", m3["AddonB"])
+	if m3["AddonB"] != true {
+		t.Errorf("Expected AddonB to be enabled (true), got %v", m3["AddonB"])
+	}
+
+	// 5. Test Scoped parsing & modification (Character & Account)
+	// Add character section
+	err = SetAddonEnabledInSettingsScoped(settingsPath, "AddonC", false, ScopeOptions{
+		Scope: "char:NA Megaserver-Valmorian",
+	})
+	if err != nil {
+		t.Fatalf("Scoped set failed: %v", err)
+	}
+
+	charMap, err := ParseAddOnSettingsScoped(settingsPath, "char:NA Megaserver-Valmorian", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if charMap["AddonC"] != false {
+		t.Errorf("Expected AddonC to be false for character, got %v", charMap["AddonC"])
+	}
+	// Inherits AddonB as true from Default
+	if charMap["AddonB"] != true {
+		t.Errorf("Expected AddonB to be true from Default, got %v", charMap["AddonB"])
 	}
 }
 

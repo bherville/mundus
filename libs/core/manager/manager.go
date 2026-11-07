@@ -168,8 +168,25 @@ func (m *AddonManager) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonM
 	return m.provider.GetCatalog(provider)
 }
 
-// ListInstalled returns all locally installed addons.
+// GetAddonScopes returns all discovered accounts and character scopes.
+func (m *AddonManager) GetAddonScopes() (domain.AddonScopes, error) {
+	if m.storer == nil {
+		return domain.AddonScopes{}, nil
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return domain.AddonScopes{}, err
+	}
+	return profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+}
+
+// ListInstalled returns all locally installed addons for the global scope.
 func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
+	return m.ListInstalledForScope("")
+}
+
+// ListInstalledForScope returns locally installed addons with enabled state resolved for the given scope.
+func (m *AddonManager) ListInstalledForScope(scope string) ([]domain.Addon, error) {
 	addons, err := m.storer.ListInstalled()
 	if err != nil {
 		return nil, err
@@ -178,7 +195,21 @@ func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	cfg, err := m.storer.GetConfig()
 	if err == nil && cfg.AddonPath != "" {
 		settingsPath := filepath.Join(filepath.Dir(cfg.AddonPath), "AddOnSettings.txt")
-		enabledMap, parseErr := profile.ParseAddOnSettings(settingsPath)
+
+		var accountChars []string
+		if strings.HasPrefix(scope, "account:") {
+			scopes, _ := profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+			accName := strings.TrimPrefix(scope, "account:")
+			for _, acc := range scopes.Accounts {
+				if strings.EqualFold(acc.Name, accName) {
+					for _, c := range acc.Characters {
+						accountChars = append(accountChars, c.Key)
+					}
+				}
+			}
+		}
+
+		enabledMap, parseErr := profile.ParseAddOnSettingsScoped(settingsPath, scope, accountChars)
 		if parseErr == nil {
 			for i, addon := range addons {
 				folderName := filepath.Base(addon.InstalledPath)
@@ -261,8 +292,13 @@ func (m *AddonManager) GetDependents(libraryName string) ([]domain.Addon, error)
 	return dependents, nil
 }
 
-// SetAddonEnabled updates the enabled state of an addon in AddOnSettings.txt.
+// SetAddonEnabled updates the enabled state of an addon in AddOnSettings.txt globally.
 func (m *AddonManager) SetAddonEnabled(folderName string, enabled bool) error {
+	return m.SetAddonEnabledForScope(folderName, enabled, "", true)
+}
+
+// SetAddonEnabledForScope updates the enabled state of an addon in AddOnSettings.txt for the given scope.
+func (m *AddonManager) SetAddonEnabledForScope(folderName string, enabled bool, scope string, syncCharacters bool) error {
 	cfg, err := m.storer.GetConfig()
 	if err != nil {
 		return fmt.Errorf("failed to get config: %w", err)
@@ -271,10 +307,45 @@ func (m *AddonManager) SetAddonEnabled(folderName string, enabled bool) error {
 		return fmt.Errorf("addon path not configured")
 	}
 
+	// Resolve folderName if an ID or display name was passed
+	installedList, _ := m.storer.ListInstalled()
+	targetFolder := folderName
+	var targetAddon *domain.Addon
+	for i, a := range installedList {
+		base := filepath.Base(a.InstalledPath)
+		if strings.EqualFold(base, folderName) || a.Metadata.ID == folderName || strings.EqualFold(a.Metadata.Name, folderName) {
+			targetFolder = base
+			targetAddon = &installedList[i]
+			break
+		}
+	}
+
+	var accountChars []string
+	if strings.HasPrefix(scope, "account:") {
+		scopes, _ := profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+		accName := strings.TrimPrefix(scope, "account:")
+		for _, acc := range scopes.Accounts {
+			if strings.EqualFold(acc.Name, accName) {
+				for _, c := range acc.Characters {
+					accountChars = append(accountChars, c.Key)
+				}
+			}
+		}
+	}
+
 	settingsPath := filepath.Join(filepath.Dir(cfg.AddonPath), "AddOnSettings.txt")
-	err = profile.SetAddonEnabledInSettings(settingsPath, folderName, enabled)
+	err = profile.SetAddonEnabledInSettingsScoped(settingsPath, targetFolder, enabled, profile.ScopeOptions{
+		Scope:          scope,
+		SyncCharacters: syncCharacters,
+		AccountChars:   accountChars,
+	})
 	if err != nil {
 		return fmt.Errorf("failed to modify AddOnSettings.txt: %w", err)
+	}
+
+	if targetAddon != nil {
+		targetAddon.IsEnabled = enabled
+		m.emit("addon-state-changed", *targetAddon)
 	}
 
 	// Emit event to trigger UI refresh (the app will reload the installed addons list)
@@ -564,12 +635,10 @@ func (m *AddonManager) UpdateAllMetadata(ctx context.Context, progress func(stri
 	return updatedCount, nil
 }
 
-
 // CheckUpdateForAddon checks a single addon for an update using the provider.
 func (m *AddonManager) CheckUpdateForAddon(local domain.Addon) (*domain.AddonMetadata, error) {
 	return m.provider.CheckUpdate(local)
 }
-
 
 // GetChangeLog fetches the changelog text for a specific addon by ID.
 func (m *AddonManager) GetChangeLog(id string) (string, error) {
@@ -1080,5 +1149,3 @@ func (m *AddonManager) LinkAuthors(alias string, authors []domain.FollowedAuthor
 
 	return m.storer.SaveConfig(cfg)
 }
-
-

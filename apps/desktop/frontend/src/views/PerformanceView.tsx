@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Fuse from "fuse.js";
 import { useAddonStore } from "../stores/addonStore";
+import { ScopeSelector } from "../components/ScopeSelector";
 import {
   Activity,
   Download,
@@ -12,7 +13,7 @@ import {
   Search,
   Copy,
   ExternalLink,
-  ShieldAlert
+  ShieldAlert,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ToggleSwitch } from "../components/UIComponents";
@@ -57,10 +58,15 @@ export function PerformanceView() {
   } = useAddonStore();
 
   // Tabs state: load (Load Impact), errors (Error Logs), hooks (Hook Conflicts)
-  const [activeTab, setActiveTab] = useState<"load" | "errors" | "hooks">("load");
+  const [activeTab, setActiveTab] = useState<"load" | "errors" | "hooks">(
+    "load",
+  );
 
   // Load Impact state
-  const [metricsMap, setMetricsMap] = useState<Record<string, LoadMetrics> | null>(null);
+  const [metricsMap, setMetricsMap] = useState<Record<
+    string,
+    LoadMetrics
+  > | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<Record<string, boolean>>({});
@@ -69,7 +75,9 @@ export function PerformanceView() {
   const [errorLogs, setErrorLogs] = useState<ErrorLogEntry[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState(false);
   const [logsError, setLogsError] = useState<string | null>(null);
-  const [selectedError, setSelectedError] = useState<ErrorLogEntry | null>(null);
+  const [selectedError, setSelectedError] = useState<ErrorLogEntry | null>(
+    null,
+  );
   const [errorSearch, setErrorSearch] = useState("");
 
   // Hook Conflicts state
@@ -79,15 +87,22 @@ export function PerformanceView() {
   const [hookSearch, setHookSearch] = useState("");
 
   // Check addon installations
-  const isProfilerInstalled = installed.some((a) => a.metadata.id === "mundus:mundus-profiler");
+  const isProfilerInstalled = installed.some(
+    (a) => a.metadata.id === "mundus:mundus-profiler",
+  );
   const profilerUpdate = updates.find((u) => u.id === "mundus:mundus-profiler");
   const isInstallingProfiler = isInstalling["mundus:mundus-profiler"] || false;
 
-  const isReporterInstalled = installed.some((a) => a.metadata.id === "mundus:mundus-reporter");
+  const isReporterInstalled = installed.some(
+    (a) => a.metadata.id === "mundus:mundus-reporter",
+  );
   const isInstallingReporter = isInstalling["mundus:mundus-reporter"] || false;
 
-  const isInspectorInstalled = installed.some((a) => a.metadata.id === "mundus:mundus-inspector");
-  const isInstallingInspector = isInstalling["mundus:mundus-inspector"] || false;
+  const isInspectorInstalled = installed.some(
+    (a) => a.metadata.id === "mundus:mundus-inspector",
+  );
+  const isInstallingInspector =
+    isInstalling["mundus:mundus-inspector"] || false;
 
   useEffect(() => {
     if (activeTab === "load" && !metricsMap && !isAnalyzing) {
@@ -146,13 +161,19 @@ export function PerformanceView() {
     }
   };
 
-  const handleToggle = async (folderName: string, name: string, isEnabled: boolean) => {
+  const handleToggle = async (
+    folderName: string,
+    name: string,
+    isEnabled: boolean,
+  ) => {
     if (toggling[folderName]) return;
     setToggling((prev) => ({ ...prev, [folderName]: true }));
     const newStatus = !isEnabled;
     try {
       await setAddonEnabled(folderName, newStatus);
-      toast.success(`${newStatus ? "Enabled" : "Disabled"} ${name}. Type /reloadui in-game to apply.`);
+      toast.success(
+        `${newStatus ? "Enabled" : "Disabled"} ${name}. Type /reloadui in-game to apply.`,
+      );
     } catch (err: any) {
       toast.error(`Failed to toggle addon: ${err.message || err}`);
     } finally {
@@ -174,7 +195,9 @@ export function PerformanceView() {
   if (metricsMap) {
     installed.forEach((addon) => {
       if (addon.is_enabled) {
-        const folderName = addon.installed_path ? addon.installed_path.split(/[\\/]/).pop() || "" : "";
+        const folderName = addon.installed_path
+          ? addon.installed_path.split(/[\\/]/).pop() || ""
+          : "";
         const metrics = metricsMap[folderName];
         if (metrics) {
           totalScore += metrics.impact_score;
@@ -186,8 +209,12 @@ export function PerformanceView() {
   // Sort addons by impact score
   const sortedAddons = [...installed].sort((a, b) => {
     if (!metricsMap) return 0;
-    const aFolder = a.installed_path ? a.installed_path.split(/[\\/]/).pop() || "" : "";
-    const bFolder = b.installed_path ? b.installed_path.split(/[\\/]/).pop() || "" : "";
+    const aFolder = a.installed_path
+      ? a.installed_path.split(/[\\/]/).pop() || ""
+      : "";
+    const bFolder = b.installed_path
+      ? b.installed_path.split(/[\\/]/).pop() || ""
+      : "";
     const scoreA = metricsMap[aFolder]?.impact_score || 0;
     const scoreB = metricsMap[bFolder]?.impact_score || 0;
     return scoreB - scoreA;
@@ -195,11 +222,16 @@ export function PerformanceView() {
 
   const getImpactColor = (level: string) => {
     switch (level) {
-      case "Very High": return "bg-red-500/20 text-red-400 border-red-500/30";
-      case "High": return "bg-orange-500/20 text-orange-400 border-orange-500/30";
-      case "Medium": return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
-      case "Low": return "bg-green-500/20 text-green-400 border-green-500/30";
-      default: return "bg-gray-500/20 text-gray-400 border-gray-500/30";
+      case "Very High":
+        return "bg-red-500/20 text-red-400 border-red-500/30";
+      case "High":
+        return "bg-orange-500/20 text-orange-400 border-orange-500/30";
+      case "Medium":
+        return "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
+      case "Low":
+        return "bg-green-500/20 text-green-400 border-green-500/30";
+      default:
+        return "bg-gray-500/20 text-gray-400 border-gray-500/30";
     }
   };
 
@@ -242,38 +274,48 @@ export function PerformanceView() {
             Performance & Diagnostics
           </h1>
           <p className="text-eso-stone truncate">
-            Inspect load impact, catch Lua exceptions, and resolve addon conflicts.
+            Inspect load impact, catch Lua exceptions, and resolve addon
+            conflicts.
           </p>
         </div>
 
-        <div className="flex bg-eso-navy/50 p-1 rounded-lg border border-eso-charcoal">
-          <button
-            onClick={() => setActiveTab("load")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
-              activeTab === "load" ? "bg-eso-charcoal text-eso-gold" : "text-eso-stone hover:text-eso-light"
-            }`}
-          >
-            <Activity className="w-4 h-4" />
-            Load Impact
-          </button>
-          <button
-            onClick={() => setActiveTab("errors")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
-              activeTab === "errors" ? "bg-eso-charcoal text-eso-gold" : "text-eso-stone hover:text-eso-light"
-            }`}
-          >
-            <Bug className="w-4 h-4" />
-            Error Logs
-          </button>
-          <button
-            onClick={() => setActiveTab("hooks")}
-            className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
-              activeTab === "hooks" ? "bg-eso-charcoal text-eso-gold" : "text-eso-stone hover:text-eso-light"
-            }`}
-          >
-            <GitFork className="w-4 h-4" />
-            Hook Conflicts
-          </button>
+        <div className="flex items-center gap-3">
+          <ScopeSelector />
+          <div className="flex bg-eso-navy/50 p-1 rounded-lg border border-eso-charcoal">
+            <button
+              onClick={() => setActiveTab("load")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
+                activeTab === "load"
+                  ? "bg-eso-charcoal text-eso-gold"
+                  : "text-eso-stone hover:text-eso-light"
+              }`}
+            >
+              <Activity className="w-4 h-4" />
+              Load Impact
+            </button>
+            <button
+              onClick={() => setActiveTab("errors")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
+                activeTab === "errors"
+                  ? "bg-eso-charcoal text-eso-gold"
+                  : "text-eso-stone hover:text-eso-light"
+              }`}
+            >
+              <Bug className="w-4 h-4" />
+              Error Logs
+            </button>
+            <button
+              onClick={() => setActiveTab("hooks")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
+                activeTab === "hooks"
+                  ? "bg-eso-charcoal text-eso-gold"
+                  : "text-eso-stone hover:text-eso-light"
+              }`}
+            >
+              <GitFork className="w-4 h-4" />
+              Hook Conflicts
+            </button>
+          </div>
         </div>
       </div>
 
@@ -290,15 +332,24 @@ export function PerformanceView() {
                       Mundus Profiler Not Installed
                     </h3>
                     <p className="text-eso-stone mt-1">
-                      Install the in-game Mundus Profiler to collect exact initialization times and more accurate impact scores. (You will still see heuristic data below).
+                      Install the in-game Mundus Profiler to collect exact
+                      initialization times and more accurate impact scores. (You
+                      will still see heuristic data below).
                     </p>
                     <button
-                      onClick={() => handleInstallAddon("mundus:mundus-profiler", "Mundus Profiler")}
+                      onClick={() =>
+                        handleInstallAddon(
+                          "mundus:mundus-profiler",
+                          "Mundus Profiler",
+                        )
+                      }
                       disabled={isInstallingProfiler}
                       className="mt-4 flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded hover:bg-yellow-500 transition-colors disabled:opacity-50"
                     >
                       <Download className="w-4 h-4" />
-                      {isInstallingProfiler ? "Installing..." : "Install Profiler"}
+                      {isInstallingProfiler
+                        ? "Installing..."
+                        : "Install Profiler"}
                     </button>
                   </div>
                 </div>
@@ -314,14 +365,22 @@ export function PerformanceView() {
                       Profiler Update Available
                     </h3>
                     <p className="text-eso-stone mt-1">
-                      A new version of the Mundus Profiler is available. Update to get the latest accuracy improvements.
+                      A new version of the Mundus Profiler is available. Update
+                      to get the latest accuracy improvements.
                     </p>
                     <button
-                      onClick={() => handleInstallAddon("mundus:mundus-profiler", "Mundus Profiler")}
+                      onClick={() =>
+                        handleInstallAddon(
+                          "mundus:mundus-profiler",
+                          "Mundus Profiler",
+                        )
+                      }
                       disabled={isInstallingProfiler}
                       className="mt-4 flex items-center gap-2 px-4 py-2 bg-blue-500 text-white font-bold rounded hover:bg-blue-600 transition-colors disabled:opacity-50"
                     >
-                      <RefreshCw className={`w-4 h-4 ${isInstallingProfiler ? "animate-spin" : ""}`} />
+                      <RefreshCw
+                        className={`w-4 h-4 ${isInstallingProfiler ? "animate-spin" : ""}`}
+                      />
                       {isInstallingProfiler ? "Updating..." : "Update Profiler"}
                     </button>
                   </div>
@@ -332,7 +391,9 @@ export function PerformanceView() {
             {isAnalyzing ? (
               <div className="flex flex-col items-center justify-center py-20">
                 <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-eso-gold mb-4"></div>
-                <p className="text-eso-stone">Analyzing SavedVariables and Lua files...</p>
+                <p className="text-eso-stone">
+                  Analyzing SavedVariables and Lua files...
+                </p>
               </div>
             ) : error ? (
               <div className="bg-red-900/20 text-red-400 p-6 rounded-lg border border-red-900/50">
@@ -349,10 +410,18 @@ export function PerformanceView() {
               <div className="space-y-6">
                 <div className="bg-eso-charcoal rounded-lg p-6 border border-eso-charcoal-light flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
                   <div className="flex-1 max-w-3xl">
-                    <h3 className="text-lg font-bold text-eso-light mb-1">Total Impact Score</h3>
-                    <p className="text-sm text-eso-stone mb-3">Based on currently enabled addons</p>
+                    <h3 className="text-lg font-bold text-eso-light mb-1">
+                      Total Impact Score
+                    </h3>
+                    <p className="text-sm text-eso-stone mb-3">
+                      Based on currently enabled addons
+                    </p>
                     <p className="text-xs text-eso-stone/80 leading-relaxed">
-                      The <strong>Impact Score</strong> is a heuristic value calculated from each addon's folder size, number of Lua files, and SavedVariables size. A higher score indicates the addon is more likely to increase your loading screen times.
+                      The <strong>Impact Score</strong> is a heuristic value
+                      calculated from each addon's folder size, number of Lua
+                      files, and SavedVariables size. A higher score indicates
+                      the addon is more likely to increase your loading screen
+                      times.
                     </p>
                   </div>
                   <div className="text-4xl font-display text-eso-gold font-bold">
@@ -364,17 +433,31 @@ export function PerformanceView() {
                   <table className="min-w-full divide-y divide-eso-charcoal-light">
                     <thead className="bg-eso-navy/50">
                       <tr>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Addon</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Enabled</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Impact Score</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">SavedVars</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Lua Files</th>
-                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Measured Load</th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                          Addon
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                          Enabled
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                          Impact Score
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                          SavedVars
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                          Lua Files
+                        </th>
+                        <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                          Measured Load
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-eso-charcoal-light">
                       {sortedAddons.map((addon) => {
-                        const folderName = addon.installed_path ? addon.installed_path.split(/[\\/]/).pop() || "" : "";
+                        const folderName = addon.installed_path
+                          ? addon.installed_path.split(/[\\/]/).pop() || ""
+                          : "";
                         const metrics = metricsMap[folderName];
                         if (!metrics) return null;
 
@@ -393,13 +476,23 @@ export function PerformanceView() {
                                 isToggling={toggling[folderName] || false}
                                 onToggle={(e) => {
                                   e.stopPropagation();
-                                  handleToggle(folderName, addon.metadata.name || folderName, addon.is_enabled);
+                                  handleToggle(
+                                    folderName,
+                                    addon.metadata.name || folderName,
+                                    addon.is_enabled,
+                                  );
                                 }}
-                                title={addon.is_enabled ? "Disable Addon" : "Enable Addon"}
+                                title={
+                                  addon.is_enabled
+                                    ? "Disable Addon"
+                                    : "Enable Addon"
+                                }
                               />
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm">
-                              <span className={`px-2 py-1 rounded border text-xs font-bold ${getImpactColor(metrics.impact_level)}`}>
+                              <span
+                                className={`px-2 py-1 rounded border text-xs font-bold ${getImpactColor(metrics.impact_level)}`}
+                              >
                                 {metrics.impact_level} ({metrics.impact_score})
                               </span>
                             </td>
@@ -410,7 +503,9 @@ export function PerformanceView() {
                               {metrics.lua_file_count}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-eso-stone">
-                              {metrics.measured_load_ms !== undefined ? `${metrics.measured_load_ms} ms` : "N/A"}
+                              {metrics.measured_load_ms !== undefined
+                                ? `${metrics.measured_load_ms} ms`
+                                : "N/A"}
                             </td>
                           </tr>
                         );
@@ -431,17 +526,28 @@ export function PerformanceView() {
                 <div className="flex items-start gap-4">
                   <AlertTriangle className="w-6 h-6 text-eso-gold mt-1" />
                   <div className="flex-1">
-                    <h3 className="text-lg font-bold text-eso-light">Mundus Reporter Not Installed</h3>
+                    <h3 className="text-lg font-bold text-eso-light">
+                      Mundus Reporter Not Installed
+                    </h3>
                     <p className="text-eso-stone mt-1">
-                      Install the in-game Mundus Reporter addon to silently capture and catalog Lua script exceptions and runtime crashes during your game sessions.
+                      Install the in-game Mundus Reporter addon to silently
+                      capture and catalog Lua script exceptions and runtime
+                      crashes during your game sessions.
                     </p>
                     <button
-                      onClick={() => handleInstallAddon("mundus:mundus-reporter", "Mundus Reporter")}
+                      onClick={() =>
+                        handleInstallAddon(
+                          "mundus:mundus-reporter",
+                          "Mundus Reporter",
+                        )
+                      }
                       disabled={isInstallingReporter}
                       className="mt-4 flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded hover:bg-yellow-500 transition-colors disabled:opacity-50"
                     >
                       <Download className="w-4 h-4" />
-                      {isInstallingReporter ? "Installing..." : "Install Reporter"}
+                      {isInstallingReporter
+                        ? "Installing..."
+                        : "Install Reporter"}
                     </button>
                   </div>
                 </div>
@@ -465,7 +571,9 @@ export function PerformanceView() {
                     disabled={isLoadingLogs}
                     className="flex items-center gap-2 px-4 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-sm font-bold rounded-lg hover:bg-eso-navy/70 transition-colors"
                   >
-                    <RefreshCw className={`w-4 h-4 ${isLoadingLogs ? "animate-spin" : ""}`} />
+                    <RefreshCw
+                      className={`w-4 h-4 ${isLoadingLogs ? "animate-spin" : ""}`}
+                    />
                     Refresh Logs
                   </button>
                 </div>
@@ -473,13 +581,20 @@ export function PerformanceView() {
                 {isLoadingLogs ? (
                   <div className="flex-1 flex flex-col items-center justify-center">
                     <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-eso-gold mb-3"></div>
-                    <p className="text-eso-stone text-sm">Reading reporter log...</p>
+                    <p className="text-eso-stone text-sm">
+                      Reading reporter log...
+                    </p>
                   </div>
                 ) : logsError ? (
                   <div className="flex-1 p-6 text-center">
-                    <p className="text-red-400 font-bold mb-2">Failed to load error logs</p>
+                    <p className="text-red-400 font-bold mb-2">
+                      Failed to load error logs
+                    </p>
                     <p className="text-eso-stone text-sm mb-4">{logsError}</p>
-                    <button onClick={fetchErrorLogs} className="px-4 py-2 bg-eso-charcoal text-eso-light rounded border border-eso-charcoal-light hover:bg-eso-charcoal-light">
+                    <button
+                      onClick={fetchErrorLogs}
+                      className="px-4 py-2 bg-eso-charcoal text-eso-light rounded border border-eso-charcoal-light hover:bg-eso-charcoal-light"
+                    >
                       Retry
                     </button>
                   </div>
@@ -487,7 +602,9 @@ export function PerformanceView() {
                   <div className="flex-1 flex flex-col items-center justify-center text-eso-stone">
                     <Bug className="w-12 h-12 mb-3 opacity-30" />
                     <p className="font-bold">No errors recorded</p>
-                    <p className="text-sm text-eso-stone/80 mt-1">Excellent! Your interface is currently bug-free.</p>
+                    <p className="text-sm text-eso-stone/80 mt-1">
+                      Excellent! Your interface is currently bug-free.
+                    </p>
                   </div>
                 ) : (
                   <div className="flex-1 flex overflow-hidden min-h-0">
@@ -515,7 +632,10 @@ export function PerformanceView() {
                             {entry.message.split("\n")[0]}
                           </p>
                           <span className="text-[10px] text-eso-stone mt-2 block">
-                            Last occurred: {new Date(entry.timestamp * 1000).toLocaleTimeString()}
+                            Last occurred:{" "}
+                            {new Date(
+                              entry.timestamp * 1000,
+                            ).toLocaleTimeString()}
                           </span>
                         </div>
                       ))}
@@ -527,16 +647,25 @@ export function PerformanceView() {
                         <div className="p-6 flex flex-col h-full overflow-hidden">
                           <div className="flex justify-between items-start gap-4 mb-4">
                             <div>
-                              <h4 className="text-sm font-bold text-eso-light">Error Details</h4>
+                              <h4 className="text-sm font-bold text-eso-light">
+                                Error Details
+                              </h4>
                               <p className="text-xs text-eso-stone mt-1">
-                                Suspected addon: <strong className="text-eso-gold-dim">{selectedError.suspected_addon || "Unknown"}</strong>
+                                Suspected addon:{" "}
+                                <strong className="text-eso-gold-dim">
+                                  {selectedError.suspected_addon || "Unknown"}
+                                </strong>
                               </p>
                             </div>
                             <div className="flex gap-2">
                               <button
                                 onClick={() => {
-                                  navigator.clipboard.writeText(selectedError.message);
-                                  toast.success("Error traceback copied to clipboard!");
+                                  navigator.clipboard.writeText(
+                                    selectedError.message,
+                                  );
+                                  toast.success(
+                                    "Error traceback copied to clipboard!",
+                                  );
                                 }}
                                 className="flex items-center gap-1.5 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-xs font-bold rounded border border-eso-charcoal-light transition-colors"
                               >
@@ -553,7 +682,8 @@ export function PerformanceView() {
                           {selectedError.suspected_addon && (
                             <div className="mt-4 p-3 bg-eso-charcoal/40 border border-eso-charcoal-light rounded-lg flex items-center justify-between gap-4">
                               <div className="text-xs text-eso-stone">
-                                Troubleshoot this addon or report this traceback to the author on ESOUI or GitHub.
+                                Troubleshoot this addon or report this traceback
+                                to the author on ESOUI or GitHub.
                               </div>
                               <a
                                 href={`https://www.google.com/search?q=${encodeURIComponent(selectedError.suspected_addon + " ESO addon error")}`}
@@ -569,7 +699,8 @@ export function PerformanceView() {
                         </div>
                       ) : (
                         <div className="flex-1 flex items-center justify-center text-eso-stone text-sm">
-                          Select an error from the list to view the full traceback.
+                          Select an error from the list to view the full
+                          traceback.
                         </div>
                       )}
                     </div>
@@ -588,17 +719,28 @@ export function PerformanceView() {
                 <div className="flex items-start gap-4">
                   <AlertTriangle className="w-6 h-6 text-eso-gold mt-1" />
                   <div className="flex-1">
-                    <h3 className="text-lg font-bold text-eso-light">Mundus Inspector Not Installed</h3>
+                    <h3 className="text-lg font-bold text-eso-light">
+                      Mundus Inspector Not Installed
+                    </h3>
                     <p className="text-eso-stone mt-1">
-                      Install the in-game Mundus Inspector addon to audit function overrides and detect hook races. (This helps isolate why addon features fail to display or clash).
+                      Install the in-game Mundus Inspector addon to audit
+                      function overrides and detect hook races. (This helps
+                      isolate why addon features fail to display or clash).
                     </p>
                     <button
-                      onClick={() => handleInstallAddon("mundus:mundus-inspector", "Mundus Inspector")}
+                      onClick={() =>
+                        handleInstallAddon(
+                          "mundus:mundus-inspector",
+                          "Mundus Inspector",
+                        )
+                      }
                       disabled={isInstallingInspector}
                       className="mt-4 flex items-center gap-2 px-4 py-2 bg-eso-gold text-eso-navy font-bold rounded hover:bg-yellow-500 transition-colors disabled:opacity-50"
                     >
                       <Download className="w-4 h-4" />
-                      {isInstallingInspector ? "Installing..." : "Install Inspector"}
+                      {isInstallingInspector
+                        ? "Installing..."
+                        : "Install Inspector"}
                     </button>
                   </div>
                 </div>
@@ -622,7 +764,9 @@ export function PerformanceView() {
                     disabled={isLoadingHooks}
                     className="flex items-center gap-2 px-4 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-sm font-bold rounded-lg hover:bg-eso-navy/70 transition-colors whitespace-nowrap"
                   >
-                    <RefreshCw className={`w-4 h-4 ${isLoadingHooks ? "animate-spin" : ""}`} />
+                    <RefreshCw
+                      className={`w-4 h-4 ${isLoadingHooks ? "animate-spin" : ""}`}
+                    />
                     Refresh Hook List
                   </button>
                 </div>
@@ -630,13 +774,20 @@ export function PerformanceView() {
                 {isLoadingHooks ? (
                   <div className="flex flex-col items-center justify-center py-20">
                     <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-eso-gold mb-3"></div>
-                    <p className="text-eso-stone">Analyzing hook registrations...</p>
+                    <p className="text-eso-stone">
+                      Analyzing hook registrations...
+                    </p>
                   </div>
                 ) : hooksError ? (
                   <div className="bg-red-900/20 text-red-400 p-6 rounded-lg border border-red-900/50">
-                    <p className="font-bold text-lg mb-1">Failed to read hooks</p>
+                    <p className="font-bold text-lg mb-1">
+                      Failed to read hooks
+                    </p>
                     <p className="mb-4 text-sm">{hooksError}</p>
-                    <button onClick={fetchHookCollisions} className="bg-red-500/20 border border-red-500/30 px-4 py-2 rounded hover:bg-red-500/30">
+                    <button
+                      onClick={fetchHookCollisions}
+                      className="bg-red-500/20 border border-red-500/30 px-4 py-2 rounded hover:bg-red-500/30"
+                    >
                       Retry
                     </button>
                   </div>
@@ -645,7 +796,8 @@ export function PerformanceView() {
                     <GitFork className="w-12 h-12 mb-3 mx-auto opacity-30" />
                     <p className="font-bold">No Hook registrations detected</p>
                     <p className="text-sm text-eso-stone/80 mt-1">
-                      Play the game with Mundus Inspector active to log hook occurrences.
+                      Play the game with Mundus Inspector active to log hook
+                      occurrences.
                     </p>
                   </div>
                 ) : (
@@ -653,17 +805,28 @@ export function PerformanceView() {
                     <table className="min-w-full divide-y divide-eso-charcoal-light">
                       <thead className="bg-eso-navy/50">
                         <tr>
-                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Target Function</th>
-                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Hook Type</th>
-                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Callers / Addons involved</th>
-                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">Status</th>
+                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                            Target Function
+                          </th>
+                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                            Hook Type
+                          </th>
+                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                            Callers / Addons involved
+                          </th>
+                          <th className="px-6 py-4 text-left text-xs font-bold text-eso-stone uppercase tracking-wider">
+                            Status
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-eso-charcoal-light">
                         {filteredHooks.map((hook, idx) => {
                           const isConflict = hook.callers.length > 1;
                           return (
-                            <tr key={idx} className="hover:bg-eso-navy/10 transition-colors">
+                            <tr
+                              key={idx}
+                              className="hover:bg-eso-navy/10 transition-colors"
+                            >
                               <td className="px-6 py-4 whitespace-nowrap text-sm font-mono font-bold text-eso-light">
                                 {hook.target}
                               </td>
@@ -680,7 +843,10 @@ export function PerformanceView() {
                                       className="px-2 py-0.5 rounded text-xs bg-eso-charcoal-light border border-eso-charcoal text-eso-light font-mono"
                                       title={c.line}
                                     >
-                                      {c.addon} <span className="opacity-60 text-[10px]">(x{c.count})</span>
+                                      {c.addon}{" "}
+                                      <span className="opacity-60 text-[10px]">
+                                        (x{c.count})
+                                      </span>
                                     </div>
                                   ))}
                                 </div>

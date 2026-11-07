@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useProfileStore } from "../stores/profileStore";
+import { useAddonStore } from "../stores/addonStore";
 import {
   Layers,
-  Plus,
   Save,
   Play,
   Trash2,
   AlertTriangle,
   Loader2,
+  Tag,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -24,15 +25,32 @@ export const ProfilesView: React.FC = () => {
     applyProfile,
     deleteProfile,
   } = useProfileStore();
+  const { scopes, fetchScopes } = useAddonStore();
+
   const [newProfileName, setNewProfileName] = useState("");
+  const [saveScope, setSaveScope] = useState<string>("all");
   const [isSaving, setIsSaving] = useState(false);
 
   const [profileToDelete, setProfileToDelete] = useState<string | null>(null);
   const [profileToApply, setProfileToApply] = useState<string | null>(null);
+  const [applyTargetScope, setApplyTargetScope] = useState<string>("all");
+  const [applySyncCharacters, setApplySyncCharacters] = useState<boolean>(true);
 
   useEffect(() => {
     fetchProfiles();
-  }, [fetchProfiles]);
+    fetchScopes();
+  }, [fetchProfiles, fetchScopes]);
+
+  const handleOpenApply = (id: string) => {
+    const prof = profiles.find((p) => p.id === id);
+    if (prof && prof.source_scope && prof.source_scope !== "all") {
+      setApplyTargetScope(prof.source_scope);
+    } else {
+      setApplyTargetScope("all");
+    }
+    setApplySyncCharacters(true);
+    setProfileToApply(id);
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,7 +58,7 @@ export const ProfilesView: React.FC = () => {
 
     setIsSaving(true);
     try {
-      await saveProfile(newProfileName.trim());
+      await saveProfile(newProfileName.trim(), saveScope);
       setNewProfileName("");
       toast.success("Profile saved successfully!");
     } catch (err: any) {
@@ -53,7 +71,7 @@ export const ProfilesView: React.FC = () => {
   const handleApply = async () => {
     if (!profileToApply) return;
     try {
-      await applyProfile(profileToApply);
+      await applyProfile(profileToApply, applyTargetScope, applySyncCharacters);
       toast.success(
         "Profile applied! Make sure to reload UI or restart the game.",
       );
@@ -84,6 +102,13 @@ export const ProfilesView: React.FC = () => {
     );
   }
 
+  const renderScopeLabel = (scopeStr?: string) => {
+    if (!scopeStr || scopeStr === "all") return "All Addons (Full File)";
+    if (scopeStr === "default") return "Global (#Default)";
+    if (scopeStr.startsWith("@")) return `Account (${scopeStr})`;
+    return `Character (${scopeStr})`;
+  };
+
   return (
     <div className="flex-1 flex flex-col h-screen overflow-hidden">
       <div className="p-8 border-b border-eso-charcoal bg-eso-navy/95 backdrop-blur-sm z-10 flex flex-col gap-4">
@@ -94,7 +119,7 @@ export const ProfilesView: React.FC = () => {
           </h1>
           <p className="text-eso-stone">
             Save your currently active addons as a loadout and easily switch
-            between them.
+            between them per account, per character, or globally.
           </p>
         </div>
 
@@ -102,31 +127,65 @@ export const ProfilesView: React.FC = () => {
           <AlertTriangle className="w-5 h-5 text-yellow-500 flex-shrink-0 mt-0.5" />
           <p className="text-sm text-eso-light">
             <strong>Important:</strong> ESO writes to its settings file when you
-            log out or `/reloadui`. Make sure to save your profile{" "}
+            log out or <code>/reloadui</code>. Make sure to save your profile{" "}
             <em>after</em> doing so, and <strong>close the game</strong> before
             applying a new profile.
           </p>
         </div>
 
-        <form onSubmit={handleSave} className="flex gap-4 items-end mt-2">
-          <div className="flex-1">
+        <form
+          onSubmit={handleSave}
+          className="flex flex-wrap gap-4 items-end mt-2"
+        >
+          <div className="flex-1 min-w-[240px]">
             <label className="block text-sm font-medium text-eso-stone mb-2">
-              Save Current Addons as New Profile
+              Profile Name
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                value={newProfileName}
-                onChange={(e) => setNewProfileName(e.target.value)}
-                placeholder="e.g. PvP Loadout, Trial Setup..."
-                className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg pl-4 pr-10 py-3 text-eso-light focus:outline-none focus:ring-2 focus:ring-eso-gold focus:border-transparent transition-all placeholder:text-eso-stone/50"
-              />
-            </div>
+            <input
+              type="text"
+              value={newProfileName}
+              onChange={(e) => setNewProfileName(e.target.value)}
+              placeholder="e.g. PvP Loadout, Trial Setup..."
+              className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-4 py-3 text-eso-light focus:outline-none focus:ring-2 focus:ring-eso-gold focus:border-transparent transition-all placeholder:text-eso-stone/50 text-sm"
+            />
           </div>
+
+          <div className="w-64">
+            <label className="block text-sm font-medium text-eso-stone mb-2">
+              Capture From Scope
+            </label>
+            <select
+              value={saveScope}
+              onChange={(e) => setSaveScope(e.target.value)}
+              className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-4 py-3 text-eso-light focus:outline-none focus:ring-2 focus:ring-eso-gold focus:border-transparent transition-all text-sm cursor-pointer"
+            >
+              <option value="all">All (Full Settings File)</option>
+              <option value="default">Global Default (#Default)</option>
+              {scopes && scopes.accounts && scopes.accounts.length > 0 && (
+                <optgroup label="Accounts">
+                  {scopes.accounts.map((acc) => (
+                    <option key={acc.id} value={acc.id}>
+                      Account: {acc.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {scopes && scopes.characters && scopes.characters.length > 0 && (
+                <optgroup label="Characters">
+                  {scopes.characters.map((char) => (
+                    <option key={char.id} value={char.id}>
+                      {char.name} {char.server ? `(${char.server})` : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
+
           <button
             type="submit"
             disabled={!newProfileName.trim() || isSaving}
-            className="h-[50px] px-6 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-[46px] px-6 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-sm"
           >
             {isSaving ? (
               <Loader2 className="w-5 h-5 animate-spin" />
@@ -156,12 +215,30 @@ export const ProfilesView: React.FC = () => {
             {profiles.map((p) => (
               <div
                 key={p.id}
-                className="bg-eso-charcoal/50 border border-eso-charcoal rounded-xl overflow-hidden hover:border-eso-gold/30 transition-colors"
+                className="bg-eso-charcoal/50 border border-eso-charcoal rounded-xl overflow-hidden hover:border-eso-gold/30 transition-colors flex flex-col justify-between"
               >
                 <div className="p-5 border-b border-eso-charcoal/50 bg-eso-navy/30">
-                  <h3 className="font-semibold text-eso-light text-lg mb-1 truncate">
-                    {p.name}
-                  </h3>
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <h3
+                      className="font-semibold text-eso-light text-lg truncate flex-1"
+                      title={p.name}
+                    >
+                      {p.name}
+                    </h3>
+                    {p.source_scope && (
+                      <span
+                        title={renderScopeLabel(p.source_scope)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-gold border border-eso-charcoal-light flex-shrink-0"
+                      >
+                        <Tag className="w-3 h-3" />
+                        {p.source_scope === "all"
+                          ? "Full"
+                          : p.source_scope === "default"
+                            ? "Global"
+                            : p.source_scope}
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-eso-stone">
                     Created{" "}
                     {format(
@@ -173,7 +250,7 @@ export const ProfilesView: React.FC = () => {
 
                 <div className="p-4 bg-eso-charcoal/20 flex gap-3">
                   <button
-                    onClick={() => setProfileToApply(p.id)}
+                    onClick={() => handleOpenApply(p.id)}
                     className="flex-1 flex items-center justify-center gap-2 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
                   >
                     <Play className="w-4 h-4" />
@@ -208,7 +285,61 @@ export const ProfilesView: React.FC = () => {
         onCancel={() => setProfileToApply(null)}
         onConfirm={handleApply}
         title="Apply Profile"
-        message="This will overwrite your current AddOnSettings.txt file. Make sure ESO is completely closed before proceeding!"
+        message={
+          <div className="space-y-4">
+            <p className="text-eso-light text-sm">
+              Applying this loadout will update your{" "}
+              <code>AddOnSettings.txt</code>. Make sure ESO is completely closed
+              before applying!
+            </p>
+
+            <div className="flex flex-col gap-1.5 pt-2 border-t border-eso-charcoal">
+              <label className="text-xs font-semibold text-eso-stone uppercase tracking-wider">
+                Apply Target Scope
+              </label>
+              <select
+                value={applyTargetScope}
+                onChange={(e) => setApplyTargetScope(e.target.value)}
+                className="w-full bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none focus:ring-1 focus:ring-eso-gold"
+              >
+                <option value="all">Entire Settings File (Full Restore)</option>
+                <option value="default">Global Default (#Default)</option>
+                {scopes && scopes.accounts && scopes.accounts.length > 0 && (
+                  <optgroup label="Accounts">
+                    {scopes.accounts.map((acc) => (
+                      <option key={acc.id} value={acc.id}>
+                        Account: {acc.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {scopes &&
+                  scopes.characters &&
+                  scopes.characters.length > 0 && (
+                    <optgroup label="Characters">
+                      {scopes.characters.map((char) => (
+                        <option key={char.id} value={char.id}>
+                          {char.name} {char.server ? `(${char.server})` : ""}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+              </select>
+            </div>
+
+            {applyTargetScope !== "all" && !applyTargetScope.includes("-") && (
+              <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-eso-stone hover:text-eso-light transition-colors pt-1">
+                <input
+                  type="checkbox"
+                  checked={applySyncCharacters}
+                  onChange={(e) => setApplySyncCharacters(e.target.checked)}
+                  className="w-4 h-4 rounded bg-eso-charcoal border-eso-charcoal-light text-eso-gold focus:ring-eso-gold focus:ring-offset-0 cursor-pointer accent-eso-gold"
+                />
+                <span>Sync to all existing character sections in settings</span>
+              </label>
+            )}
+          </div>
+        }
         confirmText="Apply Profile"
         isDestructive={false}
       />

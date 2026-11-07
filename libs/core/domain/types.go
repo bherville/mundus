@@ -18,8 +18,8 @@ const (
 // AddonDependency represents structured dependency information.
 type AddonDependency struct {
 	Name               string `json:"name"`
-	Provider           string `json:"provider,omitempty"`            // e.g. "esoui", "mundus"
-	ID                 string `json:"id,omitempty"`                  // e.g. "7", "mundus:core-lib"
+	Provider           string `json:"provider,omitempty"` // e.g. "esoui", "mundus"
+	ID                 string `json:"id,omitempty"`       // e.g. "7", "mundus:core-lib"
 	URL                string `json:"url,omitempty"`
 	VersionRequirement string `json:"version_requirement,omitempty"` // e.g. ">=1.0.0", "^2.0.0", "~>1.2.0"
 	Optional           bool   `json:"optional,omitempty"`
@@ -177,3 +177,23 @@ type HookCollision struct {
 	Callers []HookCaller `json:"callers"`
 }
 
+// CharacterScope represents an individual character discovered in AddOnSettings or SavedVariables.
+type CharacterScope struct {
+	Key         string `json:"key"`          // Unique key used in UI, e.g. "char:NA Megaserver-Valmorian"
+	Server      string `json:"server"`       // e.g. "NA Megaserver", "EU Megaserver", "PTS"
+	Name        string `json:"name"`         // Character name
+	AccountName string `json:"account_name"` // e.g. "@AccountName"
+}
+
+// AccountScope represents an ESO account with associated characters.
+type AccountScope struct {
+	Key        string           `json:"key"`        // Unique key, e.g. "account:@AccountName"
+	Name       string           `json:"name"`       // "@AccountName"
+	Characters []CharacterScope `json:"characters"` // Characters belonging to this account
+}
+
+// AddonScopes contains all discovered accounts and characters.
+type AddonScopes struct {
+	Accounts   []AccountScope   `json:"accounts"`
+	Characters []CharacterScope `json:"characters"`
+}

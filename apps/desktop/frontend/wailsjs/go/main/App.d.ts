@@ -106,6 +106,12 @@ export function LinkUnmanagedWithConflict(
 
 export function ListInstalledAddons(): Promise<Array<domain.Addon>>;
 
+export function ListInstalledAddonsForScope(
+  arg1: string,
+): Promise<Array<domain.Addon>>;
+
+export function GetAddonScopes(): Promise<domain.AddonScopes>;
+
 export function ListProfiles(): Promise<Array<profile.Profile>>;
 
 export function OpenBackupFolder(): Promise<void>;
@@ -125,6 +131,12 @@ export function QueueAnalyzeUnmanaged(): Promise<void>;
 export function QueueAppUpdateCheck(): Promise<void>;
 
 export function QueueApplyProfile(arg1: string): Promise<void>;
+
+export function QueueApplyProfileWithScope(
+  arg1: string,
+  arg2: string,
+  arg3: boolean,
+): Promise<void>;
 
 export function QueueAutoLink(): Promise<void>;
 
@@ -149,6 +161,11 @@ export function QueueResolveDependencies(arg1: Array<string>): Promise<void>;
 export function QueueRestoreBackup(arg1: string): Promise<void>;
 
 export function QueueSaveProfile(arg1: string): Promise<void>;
+
+export function QueueSaveProfileWithScope(
+  arg1: string,
+  arg2: string,
+): Promise<void>;
 
 export function QueueUpdateCheck(arg1: boolean): Promise<void>;
 
@@ -178,6 +195,13 @@ export function SelectSavedVariablesDir(): Promise<string>;
 export function SetActiveContext(arg1: string): Promise<void>;
 
 export function SetAddonEnabled(arg1: string, arg2: boolean): Promise<void>;
+
+export function SetAddonEnabledForScope(
+  arg1: string,
+  arg2: boolean,
+  arg3: string,
+  arg4: boolean,
+): Promise<void>;
 
 export function SetWindowTheme(arg1: string): Promise<void>;
 

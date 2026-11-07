@@ -215,6 +215,93 @@ export namespace domain {
     }
   }
 
+  export class CharacterScope {
+    key: string;
+    server: string;
+    name: string;
+    account_name: string;
+
+    static createFrom(source: any = {}) {
+      return new CharacterScope(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.key = source["key"];
+      this.server = source["server"];
+      this.name = source["name"];
+      this.account_name = source["account_name"];
+    }
+  }
+
+  export class AccountScope {
+    key: string;
+    name: string;
+    characters: CharacterScope[];
+
+    static createFrom(source: any = {}) {
+      return new AccountScope(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.key = source["key"];
+      this.name = source["name"];
+      this.characters = this.convertValues(source["characters"], CharacterScope);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
+  export class AddonScopes {
+    accounts: AccountScope[];
+    characters: CharacterScope[];
+
+    static createFrom(source: any = {}) {
+      return new AddonScopes(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.accounts = this.convertValues(source["accounts"], AccountScope);
+      this.characters = this.convertValues(source["characters"], CharacterScope);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
   export class FollowedAuthor {
     provider: string;
     name: string;
@@ -698,6 +785,7 @@ export namespace profile {
     name: string;
     // Go type: time
     created_at: any;
+    source_scope?: string;
 
     static createFrom(source: any = {}) {
       return new Profile(source);
@@ -708,6 +796,7 @@ export namespace profile {
       this.id = source["id"];
       this.name = source["name"];
       this.created_at = this.convertValues(source["created_at"], null);
+      this.source_scope = source["source_scope"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
