@@ -373,6 +373,49 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 	return addons, nil
 }
 
+// selectPrimaryAddonDir chooses the main addon directory from a list of directories in an archive.
+// It matches directory name or manifest title against the metadata Name, preferring non-library folders.
+func selectPrimaryAddonDir(basePath string, dirs []string, metadata domain.AddonMetadata) string {
+	if len(dirs) == 1 {
+		return dirs[0]
+	}
+
+	cleanMetaName := strings.ToLower(domain.CleanString(metadata.Name))
+	cleanMetaName = strings.ReplaceAll(cleanMetaName, " ", "")
+
+	// 1. Direct match with folder name
+	for _, dir := range dirs {
+		cleanDir := strings.ToLower(dir)
+		if cleanDir == cleanMetaName || strings.ReplaceAll(cleanDir, " ", "") == cleanMetaName {
+			return dir
+		}
+	}
+
+	// 2. Match via manifest title
+	for _, dir := range dirs {
+		dirPath := filepath.Join(basePath, dir)
+		mPath := FindManifestPath(dirPath, dir)
+		if mPath != "" {
+			if manifest, err := ParseManifest(mPath); err == nil && manifest.Title != "" {
+				cleanTitle := strings.ToLower(domain.CleanString(manifest.Title))
+				cleanTitle = strings.ReplaceAll(cleanTitle, " ", "")
+				if cleanTitle == cleanMetaName {
+					return dir
+				}
+			}
+		}
+	}
+
+	// 3. Fallback: prefer folder not starting with "Lib"
+	for _, dir := range dirs {
+		if !strings.HasPrefix(strings.ToLower(dir), "lib") {
+			return dir
+		}
+	}
+
+	return dirs[0]
+}
+
 // Install extracts the addon archive and registers it.
 // The archive contents usually have the top-level folder inside the ZIP.
 // ESOUI ZIPs extract into a folder. We don't want to create an extra nested folder.
@@ -397,16 +440,32 @@ func (s *LocalStore) Install(metadata domain.AddonMetadata, archiveBytes []byte)
 	// Update the InstallDate to now
 	metadata.InstallDate = time.Now().UnixMilli()
 
-	// Write mundus.json to all extracted top-level directories
+	primaryDir := selectPrimaryAddonDir(baseAddonPath, dirs, metadata)
+
+	// Write mundus.json to the primary directory
 	metaDataBytes, err := json.MarshalIndent(metadata, "", "  ")
 	if err != nil {
 		return err
 	}
 
+	primaryMetaPath := filepath.Join(baseAddonPath, primaryDir, "mundus.json")
+	if err := os.WriteFile(primaryMetaPath, metaDataBytes, 0644); err != nil {
+		return err
+	}
+
+	// For secondary directories, clean up any existing mundus.json that belonged to this ID
+	// so secondary directories do not duplicate the parent addon's ID/name.
 	for _, dir := range dirs {
-		addonDir := filepath.Join(baseAddonPath, dir)
-		metaPath := filepath.Join(addonDir, "mundus.json")
-		os.WriteFile(metaPath, metaDataBytes, 0644)
+		if dir == primaryDir {
+			continue
+		}
+		secondaryMetaPath := filepath.Join(baseAddonPath, dir, "mundus.json")
+		if data, err := os.ReadFile(secondaryMetaPath); err == nil {
+			var oldMeta domain.AddonMetadata
+			if json.Unmarshal(data, &oldMeta) == nil && (oldMeta.ID == metadata.ID || oldMeta.ID == "") {
+				_ = os.Remove(secondaryMetaPath)
+			}
+		}
 	}
 
 	return nil
@@ -419,15 +478,23 @@ func (s *LocalStore) Remove(id string) error {
 		return err
 	}
 
+	removed := false
 	for _, addon := range installed {
 		// Match by ESOUI ID
 		if addon.Metadata.ID != "" && addon.Metadata.ID == id {
-			return os.RemoveAll(addon.InstalledPath)
+			if err := os.RemoveAll(addon.InstalledPath); err == nil {
+				removed = true
+			}
+		} else if filepath.Base(addon.InstalledPath) == id {
+			// Fallback: match by folder name
+			if err := os.RemoveAll(addon.InstalledPath); err == nil {
+				removed = true
+			}
 		}
-		// Fallback: match by folder name
-		if filepath.Base(addon.InstalledPath) == id {
-			return os.RemoveAll(addon.InstalledPath)
-		}
+	}
+
+	if removed {
+		return nil
 	}
 
 	return fmt.Errorf("addon not found with id or folder name: %s", id)

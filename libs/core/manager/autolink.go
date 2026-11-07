@@ -152,7 +152,7 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 		return err
 	}
 
-	if addons, err := m.storer.ListInstalled(); err == nil {
+	if addons, err := m.ListInstalled(); err == nil {
 		for _, a := range addons {
 			if a.InstalledPath != "" && strings.HasSuffix(a.InstalledPath, string(os.PathSeparator)+folderName) {
 				m.emit("addon-state-changed", a)
@@ -194,7 +194,7 @@ func (m *AddonManager) LinkUnmanagedWithConflict(folderName string, title string
 		return err
 	}
 
-	if addons, err := m.storer.ListInstalled(); err == nil {
+	if addons, err := m.ListInstalled(); err == nil {
 		for _, a := range addons {
 			if a.InstalledPath != "" && strings.HasSuffix(a.InstalledPath, string(os.PathSeparator)+folderName) {
 				m.emit("addon-state-changed", a)

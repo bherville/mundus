@@ -722,5 +722,79 @@ func TestConfig_PrivacyServicesReflectionParity(t *testing.T) {
 	}
 }
 
+func TestLocalStore_MultiDirectoryInstallAndRemove(t *testing.T) {
+	tmpDir, err := os.MkdirTemp("", "mundus_test_multidir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
 
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	if err := os.MkdirAll(addonDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &LocalStore{addonPath: addonDir}
+
+	zipBytes := createMockZip(map[string]string{
+		"SuperAddon/SuperAddon.txt": "## Title: Super Addon\n## Version: 1.0.0\n",
+		"SuperAddon_Module1/Module1.txt": "## Title: Super Addon Module 1\n## Version: 1.0.0\n",
+		"SuperAddon_Lib/LibSuper.txt": "## Title: LibSuper\n## Version: 1.0.0\n",
+	})
+
+	meta := domain.AddonMetadata{
+		ID:      "4321",
+		Name:    "Super Addon",
+		Version: "1.0.0",
+		Author:  "Tester",
+	}
+
+	if err := s.Install(meta, zipBytes); err != nil {
+		t.Fatalf("Install failed: %v", err)
+	}
+
+	// Only SuperAddon (the primary dir) should have mundus.json with ID 4321
+	primaryMetaPath := filepath.Join(addonDir, "SuperAddon", "mundus.json")
+	if _, err := os.Stat(primaryMetaPath); os.IsNotExist(err) {
+		t.Errorf("Expected primary directory to have mundus.json, but did not exist")
+	}
+
+	moduleMetaPath := filepath.Join(addonDir, "SuperAddon_Module1", "mundus.json")
+	if _, err := os.Stat(moduleMetaPath); !os.IsNotExist(err) {
+		t.Errorf("Expected secondary directory SuperAddon_Module1 not to have mundus.json")
+	}
+
+	libMetaPath := filepath.Join(addonDir, "SuperAddon_Lib", "mundus.json")
+	if _, err := os.Stat(libMetaPath); !os.IsNotExist(err) {
+		t.Errorf("Expected secondary directory SuperAddon_Lib not to have mundus.json")
+	}
+
+	installed, err := s.ListInstalled()
+	if err != nil {
+		t.Fatalf("ListInstalled failed: %v", err)
+	}
+
+	// Verify only 1 addon has ID "4321"
+	var matchedCount int
+	for _, a := range installed {
+		if a.Metadata.ID == "4321" {
+			matchedCount++
+			if a.Metadata.Name != "Super Addon" {
+				t.Errorf("Expected primary addon name 'Super Addon', got %q", a.Metadata.Name)
+			}
+		}
+	}
+	if matchedCount != 1 {
+		t.Errorf("Expected exactly 1 addon with ID '4321', found %d", matchedCount)
+	}
+
+	// Test Remove removes matching addon
+	if err := s.Remove("4321"); err != nil {
+		t.Fatalf("Remove failed: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(addonDir, "SuperAddon")); !os.IsNotExist(err) {
+		t.Errorf("Expected SuperAddon directory to be deleted on Remove")
+	}
+}
 
