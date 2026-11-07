@@ -2071,6 +2071,27 @@ func (a *App) ConfirmSocialEmailVerification(code string) error {
 	return nil
 }
 
+// RefreshSocialProfile fetches the latest profile from the social network and syncs local configuration.
+func (a *App) RefreshSocialProfile() (*social.UserProfile, error) {
+	if _, err := a.requireSocialEnabled(); err != nil {
+		return nil, err
+	}
+	c := a.getSocialClient()
+	prof, err := c.GetMyProfile()
+	if err != nil {
+		return nil, err
+	}
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		cfg.SocialHandle = prof.Handle
+		cfg.SocialDisplayName = prof.DisplayName
+		cfg.SocialEmail = prof.Email
+		cfg.SocialEmailVerified = prof.EmailVerified
+		cfg.SocialPrivacyMode = prof.PrivacyMode
+		_ = a.storer.SaveConfig(cfg)
+	}
+	return prof, nil
+}
+
 // SearchSocialUsers searches for users by @handle, email, or user ID.
 func (a *App) SearchSocialUsers(query string) ([]social.UserSearchResult, error) {
 	if _, err := a.requireSocialEnabled(); err != nil {

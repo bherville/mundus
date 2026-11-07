@@ -192,6 +192,7 @@ describe("PrivacyControls", () => {
       .mockResolvedValue("mundus-key-v1:testtoken12345");
     const requestEmailVerificationMock = vi.fn().mockResolvedValue(undefined);
     const confirmEmailVerificationMock = vi.fn().mockResolvedValue(undefined);
+    const refreshProfileMock = vi.fn().mockResolvedValue(null);
 
     useSocialStore.setState({
       blockedUsers: [],
@@ -199,6 +200,7 @@ describe("PrivacyControls", () => {
       exportRecoveryKey: exportRecoveryKeyMock,
       requestEmailVerification: requestEmailVerificationMock,
       confirmEmailVerification: confirmEmailVerificationMock,
+      refreshProfile: refreshProfileMock,
     });
 
     render(<PrivacyControls variant="settings" />);
@@ -206,14 +208,16 @@ describe("PrivacyControls", () => {
     expect(screen.getByDisplayValue("@dragonborn")).toBeInTheDocument();
     expect(screen.getByDisplayValue("The Dragonborn")).toBeInTheDocument();
 
-    // Verify email button is present
-    const verifyEmailBtn = screen.getByText("Verify Email");
-    expect(verifyEmailBtn).toBeInTheDocument();
+    // Unverified badge and Resend Verification Email button are present
+    expect(screen.getByText("Unverified")).toBeInTheDocument();
+    const resendEmailBtn = screen.getByText("Resend Verification Email");
+    expect(resendEmailBtn).toBeInTheDocument();
 
-    fireEvent.click(verifyEmailBtn);
+    fireEvent.click(resendEmailBtn);
     await waitFor(() => {
       expect(requestEmailVerificationMock).toHaveBeenCalled();
       expect(screen.getByPlaceholderText("123456")).toBeInTheDocument();
+      expect(screen.getByText(/Resend in \d+s/)).toBeInTheDocument();
     });
 
     fireEvent.change(screen.getByPlaceholderText("123456"), {

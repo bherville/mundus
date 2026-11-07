@@ -375,7 +375,7 @@ func TestSocialCLI_Commands(t *testing.T) {
 		t.Errorf("unexpected recover verify output: %s", buf.String())
 	}
 
-	// 19. Test verify email request and confirm
+	// 19. Test verify email request, resend, and confirm
 	buf.Reset()
 	rootCmd.SetArgs([]string{"social", "verify-email", "request"})
 	if err := rootCmd.Execute(); err != nil {
@@ -383,6 +383,15 @@ func TestSocialCLI_Commands(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "Verification code sent") {
 		t.Errorf("unexpected verify-email request output: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "verify-email", "resend"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("social verify-email resend failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Verification code resent") {
+		t.Errorf("unexpected verify-email resend output: %s", buf.String())
 	}
 
 	buf.Reset()

@@ -216,6 +216,8 @@ export function RequestSocialEmailVerification(): Promise<void>;
 
 export function ConfirmSocialEmailVerification(arg1: string): Promise<void>;
 
+export function RefreshSocialProfile(): Promise<social.UserProfile>;
+
 export function SearchSocialUsers(
   arg1: string,
 ): Promise<Array<social.UserSearchResult>>;

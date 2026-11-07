@@ -9,6 +9,7 @@ import {
   ExportSocialRecoveryKey,
   RequestSocialEmailVerification,
   ConfirmSocialEmailVerification,
+  RefreshSocialProfile,
   SearchSocialUsers,
   SendSocialShare,
   GetSocialNotifications,
@@ -87,6 +88,7 @@ interface SocialState {
   exportRecoveryKey: () => Promise<string>;
   requestEmailVerification: () => Promise<void>;
   confirmEmailVerification: (code: string) => Promise<void>;
+  refreshProfile: () => Promise<social.UserProfile | null>;
   updateProfile: (
     handle: string,
     displayName: string,
@@ -450,6 +452,17 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     } catch (err: any) {
       set({ isLoading: false });
       throw err;
+    }
+  },
+
+  refreshProfile: async () => {
+    try {
+      const profile = await RefreshSocialProfile();
+      await useSettingsStore.getState().fetchConfig();
+      return profile;
+    } catch (err: any) {
+      console.warn("Failed to refresh social profile:", err);
+      return null;
     }
   },
 
