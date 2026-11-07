@@ -237,6 +237,36 @@ export function HelpMarkdown({
                 },
               }[alertType];
 
+              // Cleanly strip the leading [!TAG] marker so it doesn't render as redundant text
+              let stripped = false;
+              const stripAlertTag = (node: React.ReactNode): React.ReactNode => {
+                if (stripped || !node) return node;
+                if (typeof node === "string") {
+                  const replaced = node.replace(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*/i, "");
+                  if (replaced !== node) {
+                    stripped = true;
+                    return replaced;
+                  }
+                  return node;
+                }
+                if (React.isValidElement(node)) {
+                  const sub = React.Children.map(
+                    (node.props as any).children,
+                    stripAlertTag,
+                  );
+                  return React.cloneElement(node, {
+                    ...(node.props as any),
+                    children: sub,
+                  });
+                }
+                if (Array.isArray(node)) {
+                  return node.map(stripAlertTag);
+                }
+                return node;
+              };
+
+              const cleanedChildren = React.Children.map(children, stripAlertTag);
+
               return (
                 <div className={`p-4 my-4 rounded-xl border ${styles.border} text-xs sm:text-sm space-y-1`}>
                   <div className="flex items-center gap-2 font-bold tracking-wide uppercase text-[11px]">
@@ -244,7 +274,7 @@ export function HelpMarkdown({
                     <span>{styles.title}</span>
                   </div>
                   <div className="text-eso-light/90 pl-6 leading-relaxed">
-                    {children}
+                    {cleanedChildren}
                   </div>
                 </div>
               );
