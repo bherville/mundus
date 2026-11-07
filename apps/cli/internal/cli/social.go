@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -503,6 +504,208 @@ var socialUnblockCmd = &cobra.Command{
 	},
 }
 
+// --- Recovery Commands ---
+
+var socialRecoverCmd = &cobra.Command{
+	Use:   "recover",
+	Short: "Request or verify an account recovery code",
+}
+
+var socialRecoverRequestCmd = &cobra.Command{
+	Use:   "request <handle-or-email>",
+	Short: "Request a 6-digit email recovery code",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		identifier := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if err := ctx.SocialClient.RequestAccountRecovery(identifier); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintf(OutWriter, "Recovery code requested for %s. Please check your email.\n", identifier)
+	},
+}
+
+var socialRecoverVerifyCmd = &cobra.Command{
+	Use:   "verify <handle-or-email> <code>",
+	Short: "Verify a 6-digit code and recover your account",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		identifier := args[0]
+		code := args[1]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		res, err := ctx.SocialClient.VerifyAccountRecovery(identifier, code)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		cfg.SocialUserID = res.User.ID
+		cfg.SocialHandle = res.User.Handle
+		cfg.SocialDisplayName = res.User.DisplayName
+		cfg.SocialEmail = res.User.Email
+		cfg.SocialEmailVerified = res.User.EmailVerified
+		cfg.SocialToken = res.Token
+		cfg.SocialPrivacyMode = res.User.PrivacyMode
+		cfg.SocialEnabled = true
+		cfg.SocialProfileResetNotice = false
+		if err := ctx.Store.SaveConfig(cfg); err != nil {
+			PrintError(fmt.Errorf("failed to save config: %w", err))
+			return
+		}
+
+		fmt.Fprintf(OutWriter, "Successfully recovered account @%s!\n", res.User.Handle)
+	},
+}
+
+// --- Key Commands ---
+
+var socialKeyCmd = &cobra.Command{
+	Use:   "key",
+	Short: "Export or import your portable social recovery key",
+}
+
+var socialKeyExportCmd = &cobra.Command{
+	Use:   "export",
+	Short: "Export your portable recovery key",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if cfg.SocialToken == "" || cfg.SocialHandle == "" {
+			PrintError(errors.New("no social account configured"))
+			return
+		}
+
+		key := social.FormatRecoveryKey(cfg.SocialHandle, cfg.SocialToken)
+		fmt.Fprintln(OutWriter, key)
+	},
+}
+
+var socialKeyImportCmd = &cobra.Command{
+	Use:   "import <recovery-key>",
+	Short: "Import a portable recovery key or token",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		keyInput := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		_, token, err := social.ParseRecoveryKey(keyInput)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		// Verify with server using GetMyProfile
+		ctx.SocialClient.SetToken(token)
+		prof, err := ctx.SocialClient.GetMyProfile()
+		if err != nil {
+			PrintError(fmt.Errorf("failed to verify recovery key with server: %w", err))
+			return
+		}
+
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		cfg.SocialUserID = prof.ID
+		cfg.SocialHandle = prof.Handle
+		cfg.SocialDisplayName = prof.DisplayName
+		cfg.SocialEmail = prof.Email
+		cfg.SocialEmailVerified = prof.EmailVerified
+		cfg.SocialToken = token
+		cfg.SocialPrivacyMode = prof.PrivacyMode
+		cfg.SocialEnabled = true
+		cfg.SocialProfileResetNotice = false
+		if err := ctx.Store.SaveConfig(cfg); err != nil {
+			PrintError(fmt.Errorf("failed to save config: %w", err))
+			return
+		}
+
+		fmt.Fprintf(OutWriter, "Successfully imported social account @%s!\n", prof.Handle)
+	},
+}
+
+// --- Email Verification Commands ---
+
+var socialVerifyEmailCmd = &cobra.Command{
+	Use:   "verify-email",
+	Short: "Request or confirm an email verification code",
+}
+
+var socialVerifyEmailRequestCmd = &cobra.Command{
+	Use:   "request",
+	Short: "Request a 6-digit email verification code",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if err := ctx.SocialClient.RequestEmailVerification(); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintln(OutWriter, "Verification code sent to your email address.")
+	},
+}
+
+var socialVerifyEmailConfirmCmd = &cobra.Command{
+	Use:   "confirm <code>",
+	Short: "Confirm email verification with 6-digit code",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		code := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if err := ctx.SocialClient.ConfirmEmailVerification(code); err != nil {
+			PrintError(err)
+			return
+		}
+
+		cfg, err := ctx.Store.GetConfig()
+		if err == nil {
+			cfg.SocialEmailVerified = true
+			_ = ctx.Store.SaveConfig(cfg)
+		}
+
+		fmt.Fprintln(OutWriter, "Email address successfully verified!")
+	},
+}
+
 func init() {
 	socialRegisterCmd.Flags().StringVar(&regDisplayName, "display-name", "", "Display name")
 	socialRegisterCmd.Flags().StringVar(&regDisplayName, "name", "", "Display name (alias)")
@@ -528,6 +731,18 @@ func init() {
 	socialCmd.AddCommand(socialBlocksCmd)
 	socialCmd.AddCommand(socialBlockCmd)
 	socialCmd.AddCommand(socialUnblockCmd)
+
+	socialRecoverCmd.AddCommand(socialRecoverRequestCmd)
+	socialRecoverCmd.AddCommand(socialRecoverVerifyCmd)
+	socialCmd.AddCommand(socialRecoverCmd)
+
+	socialKeyCmd.AddCommand(socialKeyExportCmd)
+	socialKeyCmd.AddCommand(socialKeyImportCmd)
+	socialCmd.AddCommand(socialKeyCmd)
+
+	socialVerifyEmailCmd.AddCommand(socialVerifyEmailRequestCmd)
+	socialVerifyEmailCmd.AddCommand(socialVerifyEmailConfirmCmd)
+	socialCmd.AddCommand(socialVerifyEmailCmd)
 
 	rootCmd.AddCommand(socialCmd)
 }

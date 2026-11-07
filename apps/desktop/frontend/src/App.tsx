@@ -103,9 +103,24 @@ export default function App() {
   const handleMundusURI = async (uri: string) => {
     if (!uri) return;
     try {
+      if (uri.startsWith("mundus://social-recover")) {
+        const parsedUrl = new URL(
+          uri.replace("mundus://", "http://localhost/"),
+        );
+        const identifier = parsedUrl.searchParams.get("identifier");
+        const code = parsedUrl.searchParams.get("code");
+        if (identifier && code) {
+          const profile = await useSocialStore
+            .getState()
+            .verifyRecovery(identifier, code);
+          toast.success(`Account recovered! Welcome back, @${profile.handle}.`);
+          return;
+        }
+      }
       await openShareLink(uri);
     } catch (err: any) {
       LogError(`Failed to handle Mundus URI: ${err}`);
+      toast.error(err.message || "Failed to process link");
     }
   };
 
@@ -254,7 +269,12 @@ export default function App() {
       settingsState.isPromptSuppressed("social_onboarding") ||
       settingsState.isSessionPromptSuppressed("social_onboarding");
 
-    if (isSocialEnabled && !hasHandle && !isSuppressed && !showSocialOnboarding) {
+    if (
+      isSocialEnabled &&
+      !hasHandle &&
+      !isSuppressed &&
+      !showSocialOnboarding
+    ) {
       setShowSocialOnboarding(true);
     }
   }, [config]);
@@ -265,10 +285,7 @@ export default function App() {
       return;
     }
 
-    const shouldCheckAddons = isPrivacyServiceEnabled(
-      config,
-      "addon_updates",
-    );
+    const shouldCheckAddons = isPrivacyServiceEnabled(config, "addon_updates");
     const shouldCheckApp = isPrivacyServiceEnabled(config, "app_updates");
 
     if (shouldCheckAddons || shouldCheckApp) {

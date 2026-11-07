@@ -26,6 +26,14 @@ bindings = [
 
 [vars]
 CF_ACCESS_AUD = "57568be2b856d988c45db453c33734ac4e3517f6757cc0fb371ca6873d2bacd7"
+EMAIL_FROM = "Mundus Social <noreply@bherville.com>"
+DORMANCY_WARN_DAYS = "335"
+DORMANCY_EXPIRE_DAYS = "365"
+# Transactional Email delivery: configured via Cloudflare Worker secret:
+# wrangler secret put RESEND_API_KEY
+# Optional fallback webhook:
+# wrangler secret put EMAIL_WEBHOOK_URL
+# wrangler secret put EMAIL_WEBHOOK_SECRET
 
 [[migrations]]
 tag = "v1"

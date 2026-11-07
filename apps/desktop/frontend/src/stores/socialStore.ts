@@ -3,6 +3,12 @@ import { social } from "../../wailsjs/go/models";
 import {
   RegisterSocialProfile,
   UpdateSocialProfile,
+  RequestSocialAccountRecovery,
+  VerifySocialAccountRecovery,
+  ImportSocialRecoveryKey,
+  ExportSocialRecoveryKey,
+  RequestSocialEmailVerification,
+  ConfirmSocialEmailVerification,
   SearchSocialUsers,
   SendSocialShare,
   GetSocialNotifications,
@@ -72,6 +78,15 @@ interface SocialState {
     email: string,
     privacyMode: string,
   ) => Promise<social.UserProfile>;
+  requestRecovery: (identifier: string) => Promise<void>;
+  verifyRecovery: (
+    identifier: string,
+    code: string,
+  ) => Promise<social.UserProfile>;
+  importRecoveryKey: (recoveryKey: string) => Promise<social.UserProfile>;
+  exportRecoveryKey: () => Promise<string>;
+  requestEmailVerification: () => Promise<void>;
+  confirmEmailVerification: (code: string) => Promise<void>;
   updateProfile: (
     handle: string,
     displayName: string,
@@ -109,7 +124,8 @@ export const useSocialStore = create<SocialState>((set, get) => ({
   onboardingRequested: false,
 
   setInboxOpen: (open: boolean) => set({ isInboxOpen: open }),
-  requestOnboarding: () => set({ onboardingRequested: true, isInboxOpen: false }),
+  requestOnboarding: () =>
+    set({ onboardingRequested: true, isInboxOpen: false }),
   clearOnboardingRequest: () => set({ onboardingRequested: false }),
   dismissProfileResetNotice: async () => {
     await useSettingsStore
@@ -215,7 +231,9 @@ export const useSocialStore = create<SocialState>((set, get) => ({
           hasLoadedNotifications: false,
           hasLoadedFriends: false,
         });
-        useSettingsStore.getState().setSessionPromptSuppressed("social_onboarding", false);
+        useSettingsStore
+          .getState()
+          .setSessionPromptSuppressed("social_onboarding", false);
         // The desktop backend persists social_profile_reset_notice in config, which
         // surfaces as a persistent card in the Inbox until the user acts on it.
         useSettingsStore.getState().fetchConfig();
@@ -298,9 +316,7 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     }
     try {
       const wasLoaded = get().hasLoadedFriends;
-      const prevReqIds = new Set(
-        get().incomingRequests.map((r) => r.user_id),
-      );
+      const prevReqIds = new Set(get().incomingRequests.map((r) => r.user_id));
       const prevFriendIds = new Set(get().friends.map((f) => f.id));
       const overview = await GetSocialFriends();
       if (overview) {
@@ -363,6 +379,74 @@ export const useSocialStore = create<SocialState>((set, get) => ({
       get().fetchNotifications();
       get().fetchFriends();
       return profile;
+    } catch (err: any) {
+      set({ isLoading: false });
+      throw err;
+    }
+  },
+
+  requestRecovery: async (identifier: string) => {
+    set({ isLoading: true });
+    try {
+      await RequestSocialAccountRecovery(identifier);
+      set({ isLoading: false });
+    } catch (err: any) {
+      set({ isLoading: false });
+      throw err;
+    }
+  },
+
+  verifyRecovery: async (identifier: string, code: string) => {
+    set({ isLoading: true });
+    try {
+      const profile = await VerifySocialAccountRecovery(identifier, code);
+      set({ isLoading: false });
+      await useSettingsStore.getState().fetchConfig();
+      get().fetchNotifications();
+      get().fetchFriends();
+      return profile;
+    } catch (err: any) {
+      set({ isLoading: false });
+      throw err;
+    }
+  },
+
+  importRecoveryKey: async (recoveryKey: string) => {
+    set({ isLoading: true });
+    try {
+      const profile = await ImportSocialRecoveryKey(recoveryKey);
+      set({ isLoading: false });
+      await useSettingsStore.getState().fetchConfig();
+      get().fetchNotifications();
+      get().fetchFriends();
+      return profile;
+    } catch (err: any) {
+      set({ isLoading: false });
+      throw err;
+    }
+  },
+
+  exportRecoveryKey: async () => {
+    return await ExportSocialRecoveryKey();
+  },
+
+  requestEmailVerification: async () => {
+    set({ isLoading: true });
+    try {
+      await RequestSocialEmailVerification();
+      set({ isLoading: false });
+    } catch (err: any) {
+      set({ isLoading: false });
+      throw err;
+    }
+  },
+
+  confirmEmailVerification: async (code: string) => {
+    set({ isLoading: true });
+    try {
+      await ConfirmSocialEmailVerification(code);
+      set({ isLoading: false });
+      await useSettingsStore.getState().fetchConfig();
     } catch (err: any) {
       set({ isLoading: false });
       throw err;

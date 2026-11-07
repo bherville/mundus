@@ -1,4 +1,10 @@
 import { UserNotificationHub } from "./hub";
+import {
+  sendTransactionalEmail,
+  buildRecoveryEmail,
+  buildEmailVerificationEmail,
+  buildDormancyWarningEmail,
+} from "./email";
 
 export { UserNotificationHub };
 
@@ -8,6 +14,12 @@ interface Env {
   ADMIN_API_TOKEN?: string;
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string;
+  EMAIL_WEBHOOK_URL?: string;
+  EMAIL_WEBHOOK_SECRET?: string;
+  DORMANCY_WARN_DAYS?: string;
+  DORMANCY_EXPIRE_DAYS?: string;
 }
 
 // In-memory sliding window rate limiter with bounded capacity and TTL sweep
@@ -305,7 +317,11 @@ export default {
 
     const { path, version } = normalizePath(url.pathname);
     if (version !== 1) {
-      return errorResponse(`Unsupported API version: v${version}`, 400, "UNSUPPORTED_API_VERSION");
+      return errorResponse(
+        `Unsupported API version: v${version}`,
+        400,
+        "UNSUPPORTED_API_VERSION",
+      );
     }
     const clientIP = request.headers.get("cf-connecting-ip") || "unknown";
 
@@ -364,7 +380,7 @@ export default {
 
       try {
         await env.DB.prepare(
-          "INSERT INTO users (id, handle, display_name, email, token_hash, privacy_mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO users (id, handle, display_name, email, token_hash, privacy_mode, last_active_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
           .bind(
             userId,
@@ -373,6 +389,7 @@ export default {
             email,
             tokenHash,
             privacyMode,
+            now,
             now,
             now,
           )
@@ -385,6 +402,7 @@ export default {
               handle: rawHandle,
               display_name: displayName,
               email: email || undefined,
+              email_verified: false,
               privacy_mode: privacyMode,
               created_at: now,
               updated_at: now,
@@ -405,6 +423,246 @@ export default {
           500,
         );
       }
+    }
+
+    // 1c. Account Recovery Request: POST users/recover/request
+    if (path === "users/recover/request" && request.method === "POST") {
+      if (!checkRateLimit(`rec_ip:${clientIP}`, 5, 900)) {
+        return jsonResponse(
+          {
+            error:
+              "Too many recovery attempts from this IP. Please try again later.",
+          },
+          429,
+        );
+      }
+
+      let body: any;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body" }, 400);
+      }
+
+      const identifier =
+        typeof body.identifier === "string" ? body.identifier.trim() : "";
+      if (!identifier) {
+        return jsonResponse(
+          { error: "Handle or email identifier is required" },
+          400,
+        );
+      }
+
+      const cleanHandle = identifier.replace(/^@/, "");
+      const user: any = await env.DB.prepare(
+        "SELECT id, handle, display_name, email FROM users WHERE handle = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1",
+      )
+        .bind(cleanHandle, identifier.toLowerCase())
+        .first();
+
+      if (!user) {
+        return jsonResponse(
+          { error: "No Mundus account found matching this handle or email" },
+          404,
+        );
+      }
+
+      if (!user.email) {
+        return errorResponse(
+          "This handle does not have a recovery email configured. Please use your exported Recovery Key or restore from a Mundus backup.",
+          400,
+          "NO_EMAIL_ON_ACCOUNT",
+        );
+      }
+
+      if (!checkRateLimit(`rec_user:${user.id}`, 3, 900)) {
+        return jsonResponse(
+          {
+            error:
+              "Too many recovery requests for this account. Please wait before trying again.",
+          },
+          429,
+        );
+      }
+
+      // Generate 6-digit numeric OTP
+      const codeNum = 100000 + Math.floor(Math.random() * 900000);
+      const code = String(codeNum);
+      const codeHash = await hashToken(code);
+      const now = Date.now();
+      const expiresAt = now + 15 * 60 * 1000; // 15 minutes
+
+      // Invalidate existing recovery codes for this user
+      await env.DB.prepare(
+        "DELETE FROM recovery_codes WHERE user_id = ? AND purpose = ?",
+      )
+        .bind(user.id, "recover")
+        .run();
+
+      const codeId = crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO recovery_codes (id, user_id, purpose, code_hash, attempts, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      )
+        .bind(codeId, user.id, "recover", codeHash, 0, now, expiresAt)
+        .run();
+
+      const emailData = buildRecoveryEmail(user.handle, code);
+      const emailResult = await sendTransactionalEmail(env, {
+        to: user.email,
+        ...emailData,
+      });
+
+      if (!emailResult.success) {
+        console.error("Failed to send recovery email:", emailResult.error);
+      }
+
+      return jsonResponse({
+        success: true,
+        message: "A 6-digit recovery code has been sent to your email address.",
+      });
+    }
+
+    // 1d. Account Recovery Verification: POST users/recover/verify
+    if (path === "users/recover/verify" && request.method === "POST") {
+      if (!checkRateLimit(`rec_ver_ip:${clientIP}`, 10, 900)) {
+        return jsonResponse(
+          { error: "Too many verification attempts. Please try again later." },
+          429,
+        );
+      }
+
+      let body: any;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body" }, 400);
+      }
+
+      const identifier =
+        typeof body.identifier === "string" ? body.identifier.trim() : "";
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+
+      if (!identifier || !code) {
+        return jsonResponse(
+          { error: "Identifier and 6-digit recovery code are required" },
+          400,
+        );
+      }
+
+      const cleanHandle = identifier.replace(/^@/, "");
+      const user: any = await env.DB.prepare(
+        "SELECT id, handle, display_name, email, privacy_mode FROM users WHERE handle = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1",
+      )
+        .bind(cleanHandle, identifier.toLowerCase())
+        .first();
+
+      if (!user) {
+        return jsonResponse(
+          { error: "Invalid identifier or recovery code" },
+          400,
+        );
+      }
+
+      const activeCode: any = await env.DB.prepare(
+        "SELECT id, code_hash, attempts, expires_at FROM recovery_codes WHERE user_id = ? AND purpose = ? ORDER BY created_at DESC LIMIT 1",
+      )
+        .bind(user.id, "recover")
+        .first();
+
+      const now = Date.now();
+      if (!activeCode || activeCode.expires_at < now) {
+        return jsonResponse(
+          {
+            error:
+              "Recovery code has expired or was not requested. Please request a new code.",
+          },
+          400,
+        );
+      }
+
+      if (activeCode.attempts >= 5) {
+        await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+          .bind(activeCode.id)
+          .run();
+        return jsonResponse(
+          {
+            error:
+              "Too many failed recovery attempts. Please request a new code.",
+          },
+          400,
+        );
+      }
+
+      const incomingCodeHash = await hashToken(code);
+      if (incomingCodeHash !== activeCode.code_hash) {
+        const nextAttempts = activeCode.attempts + 1;
+        if (nextAttempts >= 5) {
+          await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+            .bind(activeCode.id)
+            .run();
+          return jsonResponse(
+            {
+              error:
+                "Too many failed recovery attempts. Please request a new code.",
+            },
+            400,
+          );
+        }
+        await env.DB.prepare(
+          "UPDATE recovery_codes SET attempts = ? WHERE id = ?",
+        )
+          .bind(nextAttempts, activeCode.id)
+          .run();
+        return jsonResponse(
+          {
+            error:
+              "Invalid recovery code. Please check your email and try again.",
+          },
+          400,
+        );
+      }
+
+      // Success: delete code row
+      await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+        .bind(activeCode.id)
+        .run();
+
+      // Generate new bearer token and rotate token_hash
+      const tokenBytes = new Uint8Array(32);
+      crypto.getRandomValues(tokenBytes);
+      const token = Array.from(tokenBytes)
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const tokenHash = await hashToken(token);
+
+      await env.DB.prepare(
+        "UPDATE users SET token_hash = ?, email_verified = 1, last_active_at = ?, dormancy_warned_at = NULL, updated_at = ? WHERE id = ?",
+      )
+        .bind(tokenHash, now, now, user.id)
+        .run();
+
+      // Revoke any existing NotificationHub sessions
+      if (env.NOTIFICATION_HUB) {
+        try {
+          const doId = env.NOTIFICATION_HUB.idFromName(user.id);
+          const hub = env.NOTIFICATION_HUB.get(doId);
+          await hub.fetch("http://internal/revoke", { method: "POST" });
+        } catch {}
+      }
+
+      const updatedUser: any = await env.DB.prepare(
+        "SELECT id, handle, display_name, email, email_verified, privacy_mode, created_at, updated_at FROM users WHERE id = ?",
+      )
+        .bind(user.id)
+        .first();
+
+      return jsonResponse({
+        user: {
+          ...updatedUser,
+          email_verified: Boolean(updatedUser.email_verified),
+        },
+        token,
+      });
     }
 
     // 1b. Social Admin Endpoints: /mundus/api/admin/*
@@ -963,8 +1221,12 @@ export default {
         }
 
         // Fetch all user IDs to revoke their hubs
-        const allUsers: any = await env.DB.prepare("SELECT id FROM users").all();
-        const userIds: string[] = (allUsers.results || []).map((u: any) => u.id);
+        const allUsers: any = await env.DB.prepare(
+          "SELECT id FROM users",
+        ).all();
+        const userIds: string[] = (allUsers.results || []).map(
+          (u: any) => u.id,
+        );
 
         if (typeof env.DB.batch === "function") {
           await env.DB.batch([
@@ -1009,7 +1271,7 @@ export default {
     const tokenHash = await hashToken(token);
 
     const currentUser: any = await env.DB.prepare(
-      "SELECT id, handle, display_name, email, privacy_mode, created_at, updated_at FROM users WHERE token_hash = ?",
+      "SELECT id, handle, display_name, email, email_verified, privacy_mode, last_active_at, created_at, updated_at FROM users WHERE token_hash = ?",
     )
       .bind(tokenHash)
       .first();
@@ -1017,6 +1279,27 @@ export default {
     if (!currentUser) {
       return jsonResponse({ error: "Unauthorized: Invalid token" }, 401);
     }
+
+    // Throttled activity tracking (once every 24 hours per active user)
+    const now = Date.now();
+    if (
+      !currentUser.last_active_at ||
+      now - currentUser.last_active_at > 86_400_000
+    ) {
+      const touchPromise = env.DB.prepare(
+        "UPDATE users SET last_active_at = ?, dormancy_warned_at = NULL WHERE id = ?",
+      )
+        .bind(now, currentUser.id)
+        .run()
+        .catch((err: any) =>
+          console.error("Failed to update last_active_at:", err),
+        );
+      if (ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(touchPromise);
+      }
+    }
+
+    currentUser.email_verified = Boolean(currentUser.email_verified);
 
     // 2. Profile: GET users/me, PATCH users/me, DELETE users/me
     if (path === "users/me") {
@@ -1041,17 +1324,25 @@ export default {
             .bind(rawHandle, currentUser.id)
             .first();
           if (existing) {
-            return errorResponse("Handle is already taken", 409, "HANDLE_TAKEN");
+            return errorResponse(
+              "Handle is already taken",
+              409,
+              "HANDLE_TAKEN",
+            );
           }
           newHandle = rawHandle;
         }
 
         let newEmail = currentUser.email;
+        let newEmailVerified = currentUser.email_verified ? 1 : 0;
         if (body.email !== undefined) {
           newEmail =
             typeof body.email === "string" && body.email.trim()
               ? body.email.trim().toLowerCase()
               : null;
+          if (newEmail !== currentUser.email) {
+            newEmailVerified = 0;
+          }
           if (newEmail) {
             const existingEmail: any = await env.DB.prepare(
               "SELECT id FROM users WHERE email = ? AND id != ?",
@@ -1059,7 +1350,11 @@ export default {
               .bind(newEmail, currentUser.id)
               .first();
             if (existingEmail) {
-              return errorResponse("Email is already taken", 409, "EMAIL_TAKEN");
+              return errorResponse(
+                "Email is already taken",
+                409,
+                "EMAIL_TAKEN",
+              );
             }
           }
         }
@@ -1073,19 +1368,35 @@ export default {
         )
           ? body.privacy_mode
           : currentUser.privacy_mode;
-        const now = Date.now();
+        const patchNow = Date.now();
 
         try {
           await env.DB.prepare(
-            "UPDATE users SET handle = ?, display_name = ?, email = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
+            "UPDATE users SET handle = ?, display_name = ?, email = ?, email_verified = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
           )
-            .bind(newHandle, newDisplayName, newEmail, newPrivacy, now, currentUser.id)
+            .bind(
+              newHandle,
+              newDisplayName,
+              newEmail,
+              newEmailVerified,
+              newPrivacy,
+              patchNow,
+              currentUser.id,
+            )
             .run();
         } catch (err: any) {
           if (err.message && err.message.includes("UNIQUE")) {
-            return errorResponse("Handle or email is already taken", 409, "CONFLICT");
+            return errorResponse(
+              "Handle or email is already taken",
+              409,
+              "CONFLICT",
+            );
           }
-          return errorResponse("Failed to update profile: " + err.message, 500, "INTERNAL_ERROR");
+          return errorResponse(
+            "Failed to update profile: " + err.message,
+            500,
+            "INTERNAL_ERROR",
+          );
         }
 
         return jsonResponse({
@@ -1093,8 +1404,9 @@ export default {
           handle: newHandle,
           display_name: newDisplayName,
           email: newEmail,
+          email_verified: Boolean(newEmailVerified),
           privacy_mode: newPrivacy,
-          updated_at: now,
+          updated_at: patchNow,
         });
       }
       if (request.method === "DELETE") {
@@ -1110,6 +1422,9 @@ export default {
             env.DB.prepare(
               "DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?",
             ).bind(userId, userId),
+            env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?").bind(
+              userId,
+            ),
             env.DB.prepare("DELETE FROM users WHERE id = ?").bind(userId),
           ]);
         } else {
@@ -1127,6 +1442,9 @@ export default {
             "DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?",
           )
             .bind(userId, userId)
+            .run();
+          await env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?")
+            .bind(userId)
             .run();
           await env.DB.prepare("DELETE FROM users WHERE id = ?")
             .bind(userId)
@@ -1146,9 +1464,161 @@ export default {
         return jsonResponse({
           success: true,
           deleted_user_id: userId,
-          message: "Your social profile and all associated data have been permanently deleted.",
+          message:
+            "Your social profile and all associated data have been permanently deleted.",
         });
       }
+    }
+
+    // 2b. Request Email Verification: POST users/verify-email/request
+    if (path === "users/verify-email/request" && request.method === "POST") {
+      if (!currentUser.email) {
+        return jsonResponse(
+          {
+            error:
+              "No email address configured on your profile. Please set an email address first.",
+          },
+          400,
+        );
+      }
+
+      if (!checkRateLimit(`ver_req:${currentUser.id}`, 3, 900)) {
+        return jsonResponse(
+          {
+            error: "Too many verification requests. Please wait a few minutes.",
+          },
+          429,
+        );
+      }
+
+      const codeNum = 100000 + Math.floor(Math.random() * 900000);
+      const code = String(codeNum);
+      const codeHash = await hashToken(code);
+      const reqNow = Date.now();
+      const expiresAt = reqNow + 15 * 60 * 1000;
+
+      await env.DB.prepare(
+        "DELETE FROM recovery_codes WHERE user_id = ? AND purpose = ?",
+      )
+        .bind(currentUser.id, "verify_email")
+        .run();
+
+      const codeId = crypto.randomUUID();
+      await env.DB.prepare(
+        "INSERT INTO recovery_codes (id, user_id, purpose, code_hash, attempts, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      )
+        .bind(
+          codeId,
+          currentUser.id,
+          "verify_email",
+          codeHash,
+          0,
+          reqNow,
+          expiresAt,
+        )
+        .run();
+
+      const emailData = buildEmailVerificationEmail(currentUser.handle, code);
+      const emailResult = await sendTransactionalEmail(env, {
+        to: currentUser.email,
+        ...emailData,
+      });
+
+      if (!emailResult.success) {
+        console.error("Failed to send verification email:", emailResult.error);
+      }
+
+      return jsonResponse({
+        success: true,
+        message: "A verification code has been sent to your email address.",
+      });
+    }
+
+    // 2c. Confirm Email Verification: POST users/verify-email/confirm
+    if (path === "users/verify-email/confirm" && request.method === "POST") {
+      let body: any;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ error: "Invalid JSON body" }, 400);
+      }
+
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      if (!code) {
+        return jsonResponse({ error: "Verification code is required" }, 400);
+      }
+
+      const activeCode: any = await env.DB.prepare(
+        "SELECT id, code_hash, attempts, expires_at FROM recovery_codes WHERE user_id = ? AND purpose = ? ORDER BY created_at DESC LIMIT 1",
+      )
+        .bind(currentUser.id, "verify_email")
+        .first();
+
+      const confirmNow = Date.now();
+      if (!activeCode || activeCode.expires_at < confirmNow) {
+        return jsonResponse(
+          {
+            error:
+              "Verification code has expired or was not requested. Please request a new code.",
+          },
+          400,
+        );
+      }
+
+      if (activeCode.attempts >= 5) {
+        await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+          .bind(activeCode.id)
+          .run();
+        return jsonResponse(
+          {
+            error:
+              "Too many failed attempts. Please request a new verification code.",
+          },
+          400,
+        );
+      }
+
+      const incomingCodeHash = await hashToken(code);
+      if (incomingCodeHash !== activeCode.code_hash) {
+        const nextAttempts = activeCode.attempts + 1;
+        if (nextAttempts >= 5) {
+          await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+            .bind(activeCode.id)
+            .run();
+          return jsonResponse(
+            {
+              error:
+                "Too many failed attempts. Please request a new verification code.",
+            },
+            400,
+          );
+        }
+        await env.DB.prepare(
+          "UPDATE recovery_codes SET attempts = ? WHERE id = ?",
+        )
+          .bind(nextAttempts, activeCode.id)
+          .run();
+        return jsonResponse(
+          { error: "Invalid verification code. Please try again." },
+          400,
+        );
+      }
+
+      await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+        .bind(activeCode.id)
+        .run();
+      await env.DB.prepare(
+        "UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?",
+      )
+        .bind(confirmNow, currentUser.id)
+        .run();
+
+      currentUser.email_verified = true;
+      currentUser.updated_at = confirmNow;
+      return jsonResponse({
+        success: true,
+        user: currentUser,
+      });
     }
 
     // 3. User Discovery Search: GET users/search?q={query}
@@ -1367,7 +1837,9 @@ export default {
     }
 
     if (path.startsWith("social/notifications/")) {
-      const shareId = decodeURIComponent(path.slice("social/notifications/".length));
+      const shareId = decodeURIComponent(
+        path.slice("social/notifications/".length),
+      );
       if (request.method === "PATCH") {
         const body: any = await request.json().catch(() => ({}));
         const status = ["read", "installed", "dismissed"].includes(body.status)
@@ -1484,7 +1956,11 @@ export default {
         .bind(currentUser.id, targetId, targetId, currentUser.id)
         .first();
       if (blockCheck) {
-        return errorResponse("Unable to send friend request to this user", 403, "BLOCKED");
+        return errorResponse(
+          "Unable to send friend request to this user",
+          403,
+          "BLOCKED",
+        );
       }
 
       const now = Date.now();
@@ -1523,7 +1999,10 @@ export default {
             }),
           });
         } catch (e) {
-          console.warn("Failed to push real-time friend:request event to hub", e);
+          console.warn(
+            "Failed to push real-time friend:request event to hub",
+            e,
+          );
         }
       }
 
@@ -1576,7 +2055,10 @@ export default {
               }),
             });
           } catch (e) {
-            console.warn("Failed to push real-time friend:accepted event to hub", e);
+            console.warn(
+              "Failed to push real-time friend:accepted event to hub",
+              e,
+            );
           }
         }
       } else {
@@ -1645,11 +2127,86 @@ export default {
     return jsonResponse({ error: "Endpoint not found: " + path }, 404);
   },
 
-  // Daily cron trigger to expire shares older than 30 days
+  // Daily cron trigger for share cleanup, dormancy warnings & account expiration
   async scheduled(event: any, env: Env, ctx: any) {
     const now = Date.now();
+
+    // 1. Purge expired shares
     await env.DB.prepare("DELETE FROM shares WHERE expires_at < ?")
       .bind(now)
       .run();
+
+    // 2. Purge expired recovery & verification codes
+    await env.DB.prepare("DELETE FROM recovery_codes WHERE expires_at < ?")
+      .bind(now)
+      .run();
+
+    // 3. Send dormancy warnings to users inactive >= DORMANCY_WARN_DAYS (default 335 days)
+    const warnDays = parseInt(env.DORMANCY_WARN_DAYS || "335", 10);
+    const expireDays = parseInt(env.DORMANCY_EXPIRE_DAYS || "365", 10);
+    const warnThreshold = now - warnDays * 86_400_000;
+    const daysRemaining = Math.max(1, expireDays - warnDays);
+
+    const warnUsersRes: any = await env.DB.prepare(
+      "SELECT id, handle, email FROM users WHERE last_active_at > 0 AND last_active_at < ? AND dormancy_warned_at IS NULL AND email IS NOT NULL",
+    )
+      .bind(warnThreshold)
+      .all();
+
+    const warnUsers = warnUsersRes?.results || [];
+    for (const u of warnUsers) {
+      const emailData = buildDormancyWarningEmail(u.handle, daysRemaining);
+      await sendTransactionalEmail(env, {
+        to: u.email,
+        ...emailData,
+      });
+      await env.DB.prepare(
+        "UPDATE users SET dormancy_warned_at = ? WHERE id = ?",
+      )
+        .bind(now, u.id)
+        .run();
+    }
+
+    // 4. Reclaim handles of users inactive >= DORMANCY_EXPIRE_DAYS (default 365 days)
+    // If user has email, requires that dormancy_warned_at was recorded at least 30 days ago
+    const expireThreshold = now - expireDays * 86_400_000;
+    const thirtyDaysAgo = now - 30 * 86_400_000;
+
+    const expiredUsersRes: any = await env.DB.prepare(
+      "SELECT id, handle FROM users WHERE last_active_at > 0 AND last_active_at < ? AND (email IS NULL OR (dormancy_warned_at IS NOT NULL AND dormancy_warned_at < ?))",
+    )
+      .bind(expireThreshold, thirtyDaysAgo)
+      .all();
+
+    const expiredUsers = expiredUsersRes?.results || [];
+    for (const u of expiredUsers) {
+      await env.DB.prepare(
+        "DELETE FROM shares WHERE sender_id = ? OR recipient_id = ?",
+      )
+        .bind(u.id, u.id)
+        .run();
+      await env.DB.prepare(
+        "DELETE FROM friendships WHERE user_id = ? OR friend_id = ?",
+      )
+        .bind(u.id, u.id)
+        .run();
+      await env.DB.prepare(
+        "DELETE FROM blocks WHERE blocker_id = ? OR blocked_id = ?",
+      )
+        .bind(u.id, u.id)
+        .run();
+      await env.DB.prepare("DELETE FROM recovery_codes WHERE user_id = ?")
+        .bind(u.id)
+        .run();
+      await env.DB.prepare("DELETE FROM users WHERE id = ?").bind(u.id).run();
+
+      if (env.NOTIFICATION_HUB) {
+        try {
+          const doId = env.NOTIFICATION_HUB.idFromName(u.id);
+          const hub = env.NOTIFICATION_HUB.get(doId);
+          await hub.fetch("http://internal/revoke", { method: "POST" });
+        } catch {}
+      }
+    }
   },
 };

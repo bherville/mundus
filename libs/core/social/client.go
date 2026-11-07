@@ -359,3 +359,49 @@ func (c *Client) UnblockUser(targetUserID string) error {
 
 	return c.doRequest(req, nil)
 }
+
+// RequestAccountRecovery initiates account recovery by sending a 6-digit OTP code to the email address on file.
+func (c *Client) RequestAccountRecovery(identifier string) error {
+	reqBody := map[string]string{"identifier": identifier}
+	req, err := c.newRequest(http.MethodPost, "users/recover/request", reqBody)
+	if err != nil {
+		return err
+	}
+	return c.doRequest(req, nil)
+}
+
+// VerifyAccountRecovery verifies the 6-digit OTP code and returns the recovered user profile along with a rotated bearer token.
+func (c *Client) VerifyAccountRecovery(identifier, code string) (*RegisterProfileResponse, error) {
+	reqBody := map[string]string{
+		"identifier": identifier,
+		"code":       code,
+	}
+	req, err := c.newRequest(http.MethodPost, "users/recover/verify", reqBody)
+	if err != nil {
+		return nil, err
+	}
+	var res RegisterProfileResponse
+	if err := c.doRequest(req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// RequestEmailVerification initiates email verification for the authenticated user by sending a 6-digit OTP code.
+func (c *Client) RequestEmailVerification() error {
+	req, err := c.newRequest(http.MethodPost, "users/verify-email/request", nil)
+	if err != nil {
+		return err
+	}
+	return c.doRequest(req, nil)
+}
+
+// ConfirmEmailVerification confirms email verification with the provided 6-digit code.
+func (c *Client) ConfirmEmailVerification(code string) error {
+	reqBody := map[string]string{"code": code}
+	req, err := c.newRequest(http.MethodPost, "users/verify-email/confirm", reqBody)
+	if err != nil {
+		return err
+	}
+	return c.doRequest(req, nil)
+}

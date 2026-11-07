@@ -171,7 +171,11 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     defaultDesc:
       "Allow discovering users and sharing addons directly within Mundus.",
     icon: Users,
-    endpoints: ["https://apps.bherville.com/mundus/api/*"],
+    endpoints: [
+      "https://apps.bherville.com/mundus/api/*",
+      "https://apps.bherville.com/mundus/api/v1/users/recover/*",
+      "https://apps.bherville.com/mundus/api/v1/users/verify-email/*",
+    ],
     legacyBaseline: false,
     subControl: {
       id: "social_privacy_mode",

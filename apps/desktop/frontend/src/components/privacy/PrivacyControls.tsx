@@ -1,5 +1,19 @@
 import React, { useState, useEffect } from "react";
-import { LucideIcon, ShieldCheck, Lock, User, Mail, Save, Loader2, ChevronDown } from "lucide-react";
+import {
+  LucideIcon,
+  ShieldCheck,
+  Lock,
+  User,
+  Mail,
+  Save,
+  Loader2,
+  ChevronDown,
+  Key,
+  Check,
+  Copy,
+  Send,
+  CheckCircle,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
@@ -209,9 +223,47 @@ export function PrivacyControls({
               )}
 
               {/* In Settings variant, provide Social Profile editor under Social category if profile exists */}
-              {category.id === "social" && config?.social_handle && (
-                <SocialProfileEditor config={config} />
-              )}
+              {category.id === "social" &&
+                (config?.social_handle ? (
+                  <SocialProfileEditor config={config} />
+                ) : (
+                  variant === "settings" && (
+                    <div className="pt-4 mt-2">
+                      <div className="p-4 bg-eso-charcoal/20 border border-eso-charcoal/60 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <h4 className="text-sm font-semibold text-eso-light flex items-center gap-2">
+                            <User className="w-4 h-4 text-eso-gold" />
+                            Social Profile &amp; Account Recovery
+                          </h4>
+                          <p className="text-xs text-eso-stone mt-0.5">
+                            Claim a unique @handle to share add-on setups, or
+                            recover an existing identity.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              useSocialStore.getState().requestOnboarding()
+                            }
+                            className="px-3 py-1.5 bg-eso-gold text-eso-navy text-xs font-bold rounded-lg hover:bg-yellow-500 transition-colors shadow cursor-pointer"
+                          >
+                            Claim @Handle
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              useSocialStore.getState().requestOnboarding()
+                            }
+                            className="px-3 py-1.5 bg-eso-charcoal border border-eso-charcoal-light hover:border-eso-gold text-eso-light text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                          >
+                            Recover Account
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )
+                ))}
             </div>
           </div>
         );
@@ -370,7 +422,9 @@ function renderServiceItem(
                   value={opt.value}
                   className="bg-eso-charcoal text-eso-light"
                 >
-                  {opt.labelKey ? getLocalized(opt.labelKey, opt.label) : opt.label}
+                  {opt.labelKey
+                    ? getLocalized(opt.labelKey, opt.label)
+                    : opt.label}
                 </option>
               ))}
             </select>
@@ -385,13 +439,32 @@ function renderServiceItem(
 function SocialProfileEditor({ config }: { config: any }) {
   const { t } = useTranslation();
   const { fetchConfig } = useSettingsStore();
-  const { updateProfile, blockedUsers, unblockUser, fetchFriends } = useSocialStore();
+  const {
+    updateProfile,
+    blockedUsers,
+    unblockUser,
+    fetchFriends,
+    requestEmailVerification,
+    confirmEmailVerification,
+    exportRecoveryKey,
+  } = useSocialStore();
 
   const [displayName, setDisplayName] = useState(
     config.social_display_name || "",
   );
   const [email, setEmail] = useState(config.social_email || "");
   const [isSaving, setIsSaving] = useState(false);
+
+  // Email verification state
+  const [showEmailOtp, setShowEmailOtp] = useState(false);
+  const [verificationOtp, setVerificationOtp] = useState("");
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+
+  // Recovery key export state
+  const [exportedKey, setExportedKey] = useState<string | null>(null);
+  const [isExportingKey, setIsExportingKey] = useState(false);
+  const [copiedKey, setCopiedKey] = useState(false);
 
   useEffect(() => {
     fetchFriends();
@@ -424,6 +497,56 @@ function SocialProfileEditor({ config }: { config: any }) {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleRequestVerification = async () => {
+    setIsSendingOtp(true);
+    try {
+      await requestEmailVerification();
+      setShowEmailOtp(true);
+      toast.success("Verification code sent to your email!");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to send verification code");
+    } finally {
+      setIsSendingOtp(false);
+    }
+  };
+
+  const handleConfirmVerification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!verificationOtp.trim()) return;
+    setIsVerifyingOtp(true);
+    try {
+      await confirmEmailVerification(verificationOtp.trim());
+      setShowEmailOtp(false);
+      setVerificationOtp("");
+      await fetchConfig();
+      toast.success("Email successfully verified!");
+    } catch (err: any) {
+      toast.error(err.message || "Invalid or expired verification code");
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  const handleExportKey = async () => {
+    setIsExportingKey(true);
+    try {
+      const key = await exportRecoveryKey();
+      setExportedKey(key);
+    } catch (err: any) {
+      toast.error(err.message || "Failed to export recovery key");
+    } finally {
+      setIsExportingKey(false);
+    }
+  };
+
+  const handleCopyKey = () => {
+    if (!exportedKey) return;
+    navigator.clipboard.writeText(exportedKey);
+    setCopiedKey(true);
+    toast.success("Recovery key copied to clipboard!");
+    setTimeout(() => setCopiedKey(false), 2500);
   };
 
   return (
@@ -471,9 +594,32 @@ function SocialProfileEditor({ config }: { config: any }) {
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-eso-stone mb-1 uppercase tracking-wider">
-                {t("settings.privacy.socialEmailLabel", "Discovery Email")}
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-[11px] font-semibold text-eso-stone uppercase tracking-wider">
+                  {t("settings.privacy.socialEmailLabel", "Discovery Email")}
+                </label>
+                {config.social_email &&
+                  (config.social_email_verified ? (
+                    <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+                      <CheckCircle className="w-3 h-3" />
+                      Verified
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isSendingOtp}
+                      onClick={handleRequestVerification}
+                      className="text-[11px] text-eso-gold hover:underline font-medium flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      {isSendingOtp ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Send className="w-3 h-3" />
+                      )}
+                      Verify Email
+                    </button>
+                  ))}
+              </div>
               <div className="relative">
                 <Mail className="absolute left-2.5 top-2 w-3.5 h-3.5 text-eso-stone" />
                 <input
@@ -486,6 +632,50 @@ function SocialProfileEditor({ config }: { config: any }) {
               </div>
             </div>
           </div>
+
+          {showEmailOtp && (
+            <div className="p-3 bg-eso-charcoal/40 border border-eso-charcoal-light rounded-lg space-y-2">
+              <div className="text-xs text-eso-stone">
+                Enter the 6-digit code sent to{" "}
+                <strong className="text-eso-light">
+                  {config.social_email}
+                </strong>
+                :
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  maxLength={6}
+                  placeholder="123456"
+                  value={verificationOtp}
+                  onChange={(e) =>
+                    setVerificationOtp(e.target.value.replace(/\D/g, ""))
+                  }
+                  className="w-32 bg-eso-charcoal border border-eso-charcoal-light rounded px-2.5 py-1 text-xs font-mono text-center tracking-widest text-eso-light focus:outline-none focus:border-eso-gold"
+                />
+                <button
+                  type="button"
+                  disabled={verificationOtp.length !== 6 || isVerifyingOtp}
+                  onClick={handleConfirmVerification}
+                  className="px-3 py-1 bg-eso-gold text-eso-navy text-xs font-bold rounded hover:bg-yellow-500 transition-colors disabled:opacity-50 flex items-center gap-1 cursor-pointer"
+                >
+                  {isVerifyingOtp ? (
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                  ) : (
+                    <Check className="w-3 h-3" />
+                  )}
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowEmailOtp(false)}
+                  className="px-2 py-1 text-xs text-eso-stone hover:text-eso-light"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end pt-1">
             <button
@@ -502,6 +692,75 @@ function SocialProfileEditor({ config }: { config: any }) {
             </button>
           </div>
         </form>
+
+        <div className="pt-3 border-t border-eso-charcoal/80 space-y-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <h5 className="text-xs font-bold text-eso-stone uppercase tracking-wider flex items-center gap-1.5">
+                <Key className="w-3.5 h-3.5 text-eso-gold" />
+                Portable Recovery Key
+              </h5>
+              <p className="text-[11px] text-eso-stone/80 mt-0.5">
+                Export a master key to restore your account on any machine
+                without email.
+              </p>
+            </div>
+            {!exportedKey ? (
+              <button
+                type="button"
+                disabled={isExportingKey}
+                onClick={handleExportKey}
+                className="px-2.5 py-1 bg-eso-charcoal hover:bg-eso-charcoal-light border border-eso-charcoal-light text-eso-gold text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isExportingKey ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Key className="w-3.5 h-3.5" />
+                )}
+                Export Key
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setExportedKey(null)}
+                className="text-xs text-eso-stone hover:text-eso-light"
+              >
+                Hide
+              </button>
+            )}
+          </div>
+
+          {exportedKey && (
+            <div className="p-3 bg-eso-charcoal/50 border border-eso-gold/30 rounded-lg space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <code className="text-xs font-mono text-eso-gold break-all select-all flex-1 bg-eso-charcoal/80 px-2 py-1.5 rounded border border-eso-charcoal">
+                  {exportedKey}
+                </code>
+                <button
+                  type="button"
+                  onClick={handleCopyKey}
+                  className="px-2.5 py-1.5 bg-eso-gold text-eso-navy text-xs font-bold rounded hover:bg-yellow-500 transition-colors flex items-center gap-1 shrink-0 cursor-pointer"
+                >
+                  {copiedKey ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
+              <p className="text-[11px] text-amber-300/80">
+                Keep this key secret! Anyone with this key can recover your
+                @handle and account.
+              </p>
+            </div>
+          )}
+        </div>
 
         <div className="pt-3 border-t border-eso-charcoal/80 space-y-2">
           <h5 className="text-xs font-bold text-eso-stone uppercase tracking-wider">

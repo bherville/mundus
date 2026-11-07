@@ -884,7 +884,8 @@ export namespace store {
       );
       this.last_seen_app_version = source["last_seen_app_version"];
       this.suppressed_prompts = source["suppressed_prompts"];
-      this.acknowledged_privacy_services = source["acknowledged_privacy_services"];
+      this.acknowledged_privacy_services =
+        source["acknowledged_privacy_services"];
       this.social_enabled = source["social_enabled"];
       this.social_user_id = source["social_user_id"];
       this.social_handle = source["social_handle"];
@@ -921,6 +922,7 @@ export namespace social {
     handle: string;
     display_name: string;
     email?: string;
+    email_verified: boolean;
     privacy_mode: string;
     created_at: number;
     updated_at: number;
@@ -935,6 +937,7 @@ export namespace social {
       this.handle = source["handle"];
       this.display_name = source["display_name"];
       this.email = source["email"];
+      this.email_verified = !!source["email_verified"];
       this.privacy_mode = source["privacy_mode"];
       this.created_at = source["created_at"];
       this.updated_at = source["updated_at"];
@@ -1035,4 +1038,3 @@ export namespace social {
     }
   }
 }
-

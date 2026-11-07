@@ -29,51 +29,52 @@ type Context struct {
 }
 
 type Config struct {
-	AddonPath                   string             `json:"addon_path" mapstructure:"addon_path"` // Deprecated: use Contexts
-	SavedVariablesPath          string             `json:"saved_variables_path" mapstructure:"saved_variables_path"` // Deprecated: use Contexts
-	Contexts                    map[string]Context `json:"contexts" mapstructure:"contexts"`
-	DefaultContext              string             `json:"default_context" mapstructure:"default_context"`
-	BackupPath                  string             `json:"backup_path" mapstructure:"backup_path"`
-	CloudProvider               string             `json:"cloud_provider" mapstructure:"cloud_provider"` // "local", "gdrive", "s3"
-	CloudBackupPrefix           string             `json:"cloud_backup_prefix" mapstructure:"cloud_backup_prefix"`
-	S3Config                    S3Config           `json:"s3_config" mapstructure:"s3_config"`
-	GDriveToken                 string             `json:"gdrive_token" mapstructure:"gdrive_token"`
-	ActiveBackend               string             `json:"active_backend" mapstructure:"active_backend"`
-	APIKeys                     map[string]string  `json:"api_keys" mapstructure:"api_keys"`
-	Version                     string             `json:"version" mapstructure:"version"`
-	SetupComplete               bool               `json:"setup_complete" mapstructure:"setup_complete"` // True if setup wizard is done
-	IgnoredAppVersion           string             `json:"ignored_app_version" mapstructure:"ignored_app_version"`
-	UpdateCheckPrompted         bool               `json:"update_check_prompted" mapstructure:"update_check_prompted"`
-	AutoCheckUpdates            bool               `json:"auto_check_updates" mapstructure:"auto_check_updates"`
-	AutoCheckAddonUpdates       bool               `json:"auto_check_addon_updates" mapstructure:"auto_check_addon_updates"`
-	ShareShortenerEnabled       bool               `json:"share_shortener_enabled" mapstructure:"share_shortener_enabled"`
-	LoadRemoteMedia             bool               `json:"load_remote_media" mapstructure:"load_remote_media"`
-	LastUpdateCheck             string             `json:"last_update_check" mapstructure:"last_update_check"`
-	Theme                       string             `json:"theme" mapstructure:"theme"`
-	Locale                      string             `json:"locale" mapstructure:"locale"`
-	QueueConcurrentDownloads    int                `json:"queue_concurrent_downloads" mapstructure:"queue_concurrent_downloads"`
-	QueueConcurrentUpdateChecks int                `json:"queue_concurrent_update_checks" mapstructure:"queue_concurrent_update_checks"`
-	QueueConcurrentAutoLinks    int                `json:"queue_concurrent_auto_links" mapstructure:"queue_concurrent_auto_links"`
-	QueueUpdateCheckDelayMs     int                `json:"queue_update_check_delay_ms" mapstructure:"queue_update_check_delay_ms"`
-	WindowWidth                 int                `json:"window_width,omitempty" mapstructure:"window_width"`
-	WindowHeight                int                `json:"window_height,omitempty" mapstructure:"window_height"`
-	WindowPosX                  int                `json:"window_pos_x,omitempty" mapstructure:"window_pos_x"`
-	WindowPosY                  int                `json:"window_pos_y,omitempty" mapstructure:"window_pos_y"`
-	WindowMaximized             bool               `json:"window_maximized,omitempty" mapstructure:"window_maximized"`
-	CatalogCacheTTL             int                `json:"catalog_cache_ttl" mapstructure:"catalog_cache_ttl"`
-	EnableNotifications        bool                    `json:"enable_notifications" mapstructure:"enable_notifications"`
-	FollowedAuthors            []domain.FollowedAuthor `json:"followed_authors" mapstructure:"followed_authors"`
-	AuthorLinks                []domain.AuthorLink     `json:"author_links" mapstructure:"author_links"`
+	AddonPath                   string                  `json:"addon_path" mapstructure:"addon_path"`                     // Deprecated: use Contexts
+	SavedVariablesPath          string                  `json:"saved_variables_path" mapstructure:"saved_variables_path"` // Deprecated: use Contexts
+	Contexts                    map[string]Context      `json:"contexts" mapstructure:"contexts"`
+	DefaultContext              string                  `json:"default_context" mapstructure:"default_context"`
+	BackupPath                  string                  `json:"backup_path" mapstructure:"backup_path"`
+	CloudProvider               string                  `json:"cloud_provider" mapstructure:"cloud_provider"` // "local", "gdrive", "s3"
+	CloudBackupPrefix           string                  `json:"cloud_backup_prefix" mapstructure:"cloud_backup_prefix"`
+	S3Config                    S3Config                `json:"s3_config" mapstructure:"s3_config"`
+	GDriveToken                 string                  `json:"gdrive_token" mapstructure:"gdrive_token"`
+	ActiveBackend               string                  `json:"active_backend" mapstructure:"active_backend"`
+	APIKeys                     map[string]string       `json:"api_keys" mapstructure:"api_keys"`
+	Version                     string                  `json:"version" mapstructure:"version"`
+	SetupComplete               bool                    `json:"setup_complete" mapstructure:"setup_complete"` // True if setup wizard is done
+	IgnoredAppVersion           string                  `json:"ignored_app_version" mapstructure:"ignored_app_version"`
+	UpdateCheckPrompted         bool                    `json:"update_check_prompted" mapstructure:"update_check_prompted"`
+	AutoCheckUpdates            bool                    `json:"auto_check_updates" mapstructure:"auto_check_updates"`
+	AutoCheckAddonUpdates       bool                    `json:"auto_check_addon_updates" mapstructure:"auto_check_addon_updates"`
+	ShareShortenerEnabled       bool                    `json:"share_shortener_enabled" mapstructure:"share_shortener_enabled"`
+	LoadRemoteMedia             bool                    `json:"load_remote_media" mapstructure:"load_remote_media"`
+	LastUpdateCheck             string                  `json:"last_update_check" mapstructure:"last_update_check"`
+	Theme                       string                  `json:"theme" mapstructure:"theme"`
+	Locale                      string                  `json:"locale" mapstructure:"locale"`
+	QueueConcurrentDownloads    int                     `json:"queue_concurrent_downloads" mapstructure:"queue_concurrent_downloads"`
+	QueueConcurrentUpdateChecks int                     `json:"queue_concurrent_update_checks" mapstructure:"queue_concurrent_update_checks"`
+	QueueConcurrentAutoLinks    int                     `json:"queue_concurrent_auto_links" mapstructure:"queue_concurrent_auto_links"`
+	QueueUpdateCheckDelayMs     int                     `json:"queue_update_check_delay_ms" mapstructure:"queue_update_check_delay_ms"`
+	WindowWidth                 int                     `json:"window_width,omitempty" mapstructure:"window_width"`
+	WindowHeight                int                     `json:"window_height,omitempty" mapstructure:"window_height"`
+	WindowPosX                  int                     `json:"window_pos_x,omitempty" mapstructure:"window_pos_x"`
+	WindowPosY                  int                     `json:"window_pos_y,omitempty" mapstructure:"window_pos_y"`
+	WindowMaximized             bool                    `json:"window_maximized,omitempty" mapstructure:"window_maximized"`
+	CatalogCacheTTL             int                     `json:"catalog_cache_ttl" mapstructure:"catalog_cache_ttl"`
+	EnableNotifications         bool                    `json:"enable_notifications" mapstructure:"enable_notifications"`
+	FollowedAuthors             []domain.FollowedAuthor `json:"followed_authors" mapstructure:"followed_authors"`
+	AuthorLinks                 []domain.AuthorLink     `json:"author_links" mapstructure:"author_links"`
 	LastSeenAppVersion          string                  `json:"last_seen_app_version" mapstructure:"last_seen_app_version"`
 	SuppressedPrompts           map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
 	AcknowledgedPrivacyServices map[string]bool         `json:"acknowledged_privacy_services" mapstructure:"acknowledged_privacy_services"`
 	SocialEnabled               bool                    `json:"social_enabled" mapstructure:"social_enabled"`
-	SocialUserID               string                  `json:"social_user_id,omitempty" mapstructure:"social_user_id"`
-	SocialHandle               string                  `json:"social_handle,omitempty" mapstructure:"social_handle"`
-	SocialDisplayName          string                  `json:"social_display_name,omitempty" mapstructure:"social_display_name"`
-	SocialEmail                string                  `json:"social_email,omitempty" mapstructure:"social_email"`
-	SocialToken                string                  `json:"social_token,omitempty" mapstructure:"social_token"`
-	SocialPrivacyMode          string                  `json:"social_privacy_mode,omitempty" mapstructure:"social_privacy_mode"` // "public", "friends_only", "private"
+	SocialUserID                string                  `json:"social_user_id,omitempty" mapstructure:"social_user_id"`
+	SocialHandle                string                  `json:"social_handle,omitempty" mapstructure:"social_handle"`
+	SocialDisplayName           string                  `json:"social_display_name,omitempty" mapstructure:"social_display_name"`
+	SocialEmail                 string                  `json:"social_email,omitempty" mapstructure:"social_email"`
+	SocialEmailVerified         bool                    `json:"social_email_verified" mapstructure:"social_email_verified"`
+	SocialToken                 string                  `json:"social_token,omitempty" mapstructure:"social_token"`
+	SocialPrivacyMode           string                  `json:"social_privacy_mode,omitempty" mapstructure:"social_privacy_mode"` // "public", "friends_only", "private"
 	// SocialProfileResetNotice is set when the server revoked/removed the user's social profile,
 	// and persists until the user claims a new handle or dismisses the notice.
 	SocialProfileResetNotice bool `json:"social_profile_reset_notice,omitempty" mapstructure:"social_profile_reset_notice"`
@@ -119,7 +120,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	privacy.ApplyDefaults(nil)
 
 	var config Config
-	
+
 	// Viper reads from the config file and applies env/flag overrides
 	if err := viper.Unmarshal(&config); err != nil {
 		return Config{}, err
