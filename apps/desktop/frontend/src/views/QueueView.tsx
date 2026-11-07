@@ -7,6 +7,7 @@ import {
   TaskCancelButton,
   TaskLogs,
 } from "../components/TaskComponents";
+import { HelpButton } from "../components/help/HelpButton";
 
 export function QueueView() {
   const { tasks, cancelTask } = useQueueStore();
@@ -31,7 +32,8 @@ export function QueueView() {
         <div>
           <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
             <Activity className="w-8 h-8 text-eso-gold" />
-            Task Queue
+            <span>Task Queue</span>
+            <HelpButton topicId="troubleshooting-and-performance#task-queue" />
           </h1>
           <p className="text-eso-stone">
             View the complete history of all background operations.

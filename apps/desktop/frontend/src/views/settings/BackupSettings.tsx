@@ -1,6 +1,7 @@
 import React from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { FolderOpen, Cloud, CheckCircle } from "lucide-react";
+import { HelpButton } from "../../components/help/HelpButton";
 
 export function BackupSettings() {
   const {
@@ -15,8 +16,9 @@ export function BackupSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-display text-eso-light mb-1">
-          Backups & Cloud
+        <h2 className="text-2xl font-display text-eso-light mb-1 flex items-center gap-2">
+          <span>Backups & Cloud</span>
+          <HelpButton topicId="backups-and-cloud#google-drive" />
         </h2>
         <p className="text-eso-stone text-sm">
           Manage SavedVariables backups and cloud synchronization.

@@ -60,11 +60,27 @@ Mundus maintains both a Wails Desktop application (`apps/desktop`) and a command
 
 ---
 
-## 4. Definition of Done Checklist
+## 4. Help & User Documentation (`apps/desktop/frontend/src/help`)
+
+Mundus includes an in-app Help Center and contextual help drawer (`<HelpDrawer />` & `<HelpButton topicId="..." />`) backed by Markdown guides in [`apps/desktop/frontend/src/help/content/`](apps/desktop/frontend/src/help/content/). User documentation is a first-class engineering requirement:
+
+1. **Mandatory Feature Documentation**:
+   - Every new user-facing feature, workflow, setting, or CLI command **must** include new or updated help documentation in `apps/desktop/frontend/src/help/content/*.md` with complete frontmatter (`id`, `title`, `category`, `summary`, `tags`, `relatedViews`, `order`).
+   - Any modification to an existing feature's behavior, UI workflow, or configuration must update the corresponding help guide(s) in the same merge request.
+2. **Contextual Help Triggers (`<HelpButton />`)**:
+   - Complex UI surfaces, modals, and settings sections must include a `<HelpButton topicId="<article-id>#<section-anchor>" />` trigger linking directly to the relevant guide section.
+   - All `topicId` references are validated in CI (`helpValidation.test.tsx`); broken article IDs or missing section anchors fail the test suite.
+3. **Automated Reference Synchronization (`pnpm sync:help`)**:
+   - Whenever you add or modify CLI commands/flags (`apps/cli/internal/cli/`), Privacy Services (`libs/core/privacy/registry.go`), or Search filter tags (`libs/core/search/search.go`), run `pnpm sync:help` (`go run ./apps/cli/cmd/docgen`) to regenerate `cli-reference.md`, `privacy-and-security.md`, and `search-syntax.md`.
+
+---
+
+## 5. Definition of Done Checklist
 
 Before considering any feature or bugfix complete:
 - [ ] **Privacy Check**: Are all new external endpoints registered in `libs/core/privacy/registry.go` and `apps/desktop/frontend/src/privacy/registry.ts`, and guarded by `privacy.NewGuardedTransport`?
 - [ ] **User Control Check**: Can the user configure, opt out of, or restrict the feature in `Settings -> Privacy` (`PrivacyControls.tsx`)?
 - [ ] **CLI Parity Check**: Does `apps/cli` expose equivalent subcommands/flags for the new capability, backed by `libs/core`?
+- [ ] **Help & Documentation Check**: Are user guides in `apps/desktop/frontend/src/help/content/` updated for new/modified features, contextual `<HelpButton topicId="..." />` triggers added where appropriate, and `pnpm sync:help` re-run if CLI, Privacy, or Search definitions changed?
 - [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/social-worker`)?
 - [ ] **Changeset**: Is a `.changeset/<name>.md` file included for affected packages?

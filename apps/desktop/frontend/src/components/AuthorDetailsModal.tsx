@@ -4,6 +4,7 @@ import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
 import { AddonCard } from "./AddonCard";
 import { ProviderBadge } from "./UIComponents";
+import { HelpButton } from "./help/HelpButton";
 
 interface AuthorDetailsModalProps {
   isOpen: boolean;
@@ -120,7 +121,8 @@ export function AuthorDetailsModal({
             </div>
             <div>
               <h2 className="text-2xl font-display text-eso-light flex items-center gap-2">
-                {authorName}
+                <span>{authorName}</span>
+                <HelpButton topicId="managing-addons#following-authors" />
               </h2>
               <div className="flex flex-wrap items-center gap-2 mt-1">
                 <span className="text-xs text-eso-stone">

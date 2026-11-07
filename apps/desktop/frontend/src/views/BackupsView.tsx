@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { ConfirmModal } from "../components/ConfirmModal";
+import { HelpButton } from "../components/help/HelpButton";
 
 function formatBytes(bytes: number, decimals = 2) {
   if (!+bytes) return "0 Bytes";
@@ -56,8 +57,9 @@ export function BackupsView() {
     <div className="space-y-6 h-full flex flex-col w-full max-w-[1600px] mx-auto">
       <div className="flex justify-between items-end">
         <div>
-          <h1 className="text-3xl font-display text-eso-light mb-2">
-            Data Management
+          <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-2">
+            <span>Data Management</span>
+            <HelpButton topicId="backups-and-cloud#creating-and-restoring" />
           </h1>
           <p className="text-eso-stone">
             Backup and restore your ESO SavedVariables (Addon settings & data).

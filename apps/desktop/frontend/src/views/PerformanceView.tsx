@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ToggleSwitch } from "../components/UIComponents";
+import { HelpButton } from "../components/help/HelpButton";
 
 interface LoadMetrics {
   folder_size_bytes: number;
@@ -270,8 +271,9 @@ export function PerformanceView() {
       {/* Title & Tabs */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0 border-b border-eso-charcoal pb-4">
         <div className="flex-1 min-w-0 w-full">
-          <h1 className="text-3xl font-display text-eso-light mb-1 truncate">
-            Performance & Diagnostics
+          <h1 className="text-3xl font-display text-eso-light mb-1 truncate flex items-center gap-2">
+            <span>Performance & Diagnostics</span>
+            <HelpButton topicId="troubleshooting-and-performance#load-impact" />
           </h1>
           <p className="text-eso-stone truncate">
             Inspect load impact, catch Lua exceptions, and resolve addon

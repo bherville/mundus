@@ -10,6 +10,7 @@ import { useAddonStore } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
 import { profile } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "./help/HelpButton";
 
 interface LinkCharactersModalProps {
   isOpen: boolean;
@@ -94,9 +95,12 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
                 <Link className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-lg font-bold text-eso-light font-display">
-                  Link Characters to "{targetProfile.name}"
-                </DialogTitle>
+                <div className="flex items-center gap-2">
+                  <DialogTitle className="text-lg font-bold text-eso-light font-display">
+                    Link Characters to "{targetProfile.name}"
+                  </DialogTitle>
+                  <HelpButton topicId="scopes-and-profiles#character-linking" />
+                </div>
                 <p className="text-xs text-eso-stone mt-0.5">
                   Linked characters will automatically synchronize with this profile
                 </p>

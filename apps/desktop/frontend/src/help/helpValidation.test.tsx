@@ -1,0 +1,210 @@
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import React from "react";
+import fs from "fs";
+import path from "path";
+import {
+  getAllHelpArticles,
+  getHelpArticleById,
+  HELP_CATEGORIES,
+  resolveHelpTopic,
+  getDefaultTopicForView,
+  parseFrontmatterAndHeadings,
+} from "./registry";
+import { searchHelpArticles, parseHelpQuery } from "./search";
+import { HelpButton } from "../components/help/HelpButton";
+import { HelpDrawer } from "../components/help/HelpDrawer";
+import { HelpView } from "../views/HelpView";
+import { useHelpStore } from "../stores/helpStore";
+
+describe("Help Content Registry", () => {
+  it("loads all help articles with valid schemas and unique IDs", () => {
+    const articles = getAllHelpArticles();
+    expect(articles.length).toBeGreaterThanOrEqual(10);
+
+    const ids = new Set<string>();
+    const validCategories = new Set(HELP_CATEGORIES.map((c) => c.id));
+
+    for (const art of articles) {
+      expect(art.id).toBeTruthy();
+      expect(ids.has(art.id)).toBe(false);
+      ids.add(art.id);
+
+      expect(art.title).toBeTruthy();
+      expect(validCategories.has(art.category)).toBe(true);
+      expect(Array.isArray(art.tags)).toBe(true);
+      expect(art.tags.length).toBeGreaterThan(0);
+      expect(typeof art.summary).toBe("string");
+      expect(art.content.length).toBeGreaterThan(100);
+      expect(art.headings.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("extracts headings and assigns deterministic slug IDs", () => {
+    const sample = `---
+id: test-sample
+title: "Test Sample"
+category: getting-started
+summary: "Sample guide"
+tags: [test]
+order: 1
+---
+
+## First Section
+
+Some content here.
+
+### Nested Sub-Heading
+
+Nested content.
+`;
+    const parsed = parseFrontmatterAndHeadings(sample);
+    expect(parsed.frontmatter.id).toBe("test-sample");
+    expect(parsed.headings).toEqual([
+      { id: "first-section", text: "First Section", level: 2 },
+      { id: "nested-sub-heading", text: "Nested Sub-Heading", level: 3 },
+    ]);
+  });
+
+  it("resolves help topics with and without section anchors", () => {
+    const resolvedOverview = resolveHelpTopic("getting-started#overview");
+    expect(resolvedOverview).not.toBeNull();
+    expect(resolvedOverview?.article.id).toBe("getting-started");
+    expect(resolvedOverview?.anchor).toBe("overview");
+
+    const resolvedBare = resolveHelpTopic("scopes-and-profiles");
+    expect(resolvedBare).not.toBeNull();
+    expect(resolvedBare?.article.id).toBe("scopes-and-profiles");
+    expect(resolvedBare?.anchor).toBeNull();
+
+    const missing = resolveHelpTopic("nonexistent-topic#something");
+    expect(missing).toBeNull();
+  });
+
+  it("maps views and settings tabs to appropriate default topics", () => {
+    expect(getDefaultTopicForView("installed")).toBe("managing-addons#installed-addons");
+    expect(getDefaultTopicForView("browse")).toBe("managing-addons#browsing-catalogs");
+    expect(getDefaultTopicForView("backups")).toBe("backups-and-cloud#creating-and-restoring");
+    expect(getDefaultTopicForView("profiles")).toBe("scopes-and-profiles#role-profiles");
+    expect(getDefaultTopicForView("queue")).toBe("troubleshooting-and-performance#task-queue");
+    expect(getDefaultTopicForView("performance")).toBe("troubleshooting-and-performance#load-impact");
+    expect(getDefaultTopicForView("settings", "privacy")).toBe("privacy-and-security#service-registry");
+    expect(getDefaultTopicForView("settings", "appearance")).toBe("settings-and-configuration#appearance");
+  });
+});
+
+describe("Help Search Engine", () => {
+  it("parses queries and filters by tag and category", () => {
+    const parsed = parseHelpQuery("category:scopes-profiles tag:copy-from loadout");
+    expect(parsed.tags).toEqual([
+      { key: "category", value: "scopes-profiles", negated: false },
+      { key: "tag", value: "copy-from", negated: false },
+    ]);
+    expect(parsed.text).toBe("loadout");
+  });
+
+  it("returns fuzzy matched results with headings and snippets", () => {
+    const results = searchHelpArticles("copy-from");
+    expect(results.length).toBeGreaterThan(0);
+    const top = results[0];
+    expect(top.article.id).toBe("scopes-and-profiles");
+  });
+
+  it("supports category filtering via tag syntax", () => {
+    const results = searchHelpArticles("cat:backups-cloud");
+    expect(results.length).toBeGreaterThan(0);
+    for (const r of results) {
+      expect(r.article.category).toBe("backups-cloud");
+    }
+  });
+});
+
+describe("Static Verification: Broken topicId Detection Across Frontend Source", () => {
+  it("verifies all <HelpButton topicId='...' /> and openHelpTopic('...') references resolve to valid articles and anchors", () => {
+    const articles = getAllHelpArticles();
+    const articleMap = new Map<string, Set<string>>();
+
+    for (const a of articles) {
+      const anchors = new Set<string>();
+      for (const h of a.headings) {
+        anchors.add(h.id);
+      }
+      articleMap.set(a.id, anchors);
+    }
+
+    // Recursively scan src directory for .tsx and .ts files
+    const srcDir = path.resolve(__dirname, "..");
+    const topicIdRegex = /topicId=["']([^"']+)["']/g;
+    const openTopicRegex = /openHelpTopic\(["']([^"']+)["']\)/g;
+
+    const referencedTopics: { file: string; topicId: string }[] = [];
+
+    function scanDir(dir: string) {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const entry of entries) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          scanDir(fullPath);
+        } else if (/\.(tsx|ts)$/.test(entry.name) && !entry.name.includes("test")) {
+          const content = fs.readFileSync(fullPath, "utf-8");
+          let m: RegExpExecArray | null;
+          while ((m = topicIdRegex.exec(content)) !== null) {
+            referencedTopics.push({ file: path.relative(srcDir, fullPath), topicId: m[1] });
+          }
+          while ((m = openTopicRegex.exec(content)) !== null) {
+            referencedTopics.push({ file: path.relative(srcDir, fullPath), topicId: m[1] });
+          }
+        }
+      }
+    }
+
+    scanDir(srcDir);
+    expect(referencedTopics.length).toBeGreaterThan(15);
+
+    const brokenReferences: string[] = [];
+    for (const { file, topicId } of referencedTopics) {
+      const [artId, anchor] = topicId.split("#");
+      const anchors = articleMap.get(artId);
+      if (!anchors) {
+        brokenReferences.push(`${file} -> missing article "${artId}" in topic "${topicId}"`);
+        continue;
+      }
+      if (anchor && !anchors.has(anchor)) {
+        brokenReferences.push(`${file} -> missing anchor "#${anchor}" in article "${artId}"`);
+      }
+    }
+
+    expect(brokenReferences).toEqual([]);
+  });
+});
+
+describe("Help UI Components", () => {
+  it("renders HelpButton and triggers openHelpTopic on click", () => {
+    const openSpy = vi.fn();
+    useHelpStore.setState({ openHelpTopic: openSpy });
+
+    render(<HelpButton topicId="scopes-and-profiles#copy-from" />);
+    const btn = screen.getByRole("button");
+    fireEvent.click(btn);
+
+    expect(openSpy).toHaveBeenCalledWith("scopes-and-profiles#copy-from");
+  });
+
+  it("renders HelpDrawer and navigates topics", () => {
+    useHelpStore.setState({
+      isDrawerOpen: true,
+      activeArticleId: "getting-started",
+      activeAnchor: "overview",
+      activeTopicId: "getting-started#overview",
+    });
+
+    render(<HelpDrawer />);
+    expect(screen.getByRole("complementary", { name: /help & user guide drawer/i })).toBeInTheDocument();
+  });
+
+  it("renders HelpView and displays sidebar categories and content", () => {
+    render(<HelpView />);
+    expect(screen.getByText("Help & User Guides")).toBeInTheDocument();
+    expect(screen.getByText("Documentation Topics")).toBeInTheDocument();
+  });
+});

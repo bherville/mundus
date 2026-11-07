@@ -88,6 +88,70 @@ func ParseQuery(query string) ParsedQuery {
 	}
 }
 
+// TagDoc represents self-documenting metadata for a search filter tag.
+type TagDoc struct {
+	Key         string   `json:"key"`
+	Aliases     []string `json:"aliases"`
+	Values      string   `json:"values"`
+	Description string   `json:"description"`
+	Example     string   `json:"example"`
+}
+
+// AllTagDocs returns the canonical documentation definitions for search filter tags.
+func AllTagDocs() []TagDoc {
+	return []TagDoc{
+		{
+			Key:         "author",
+			Aliases:     []string{"auth"},
+			Values:      "<name>",
+			Description: "Filter addons created by a specific author or maintainer (partial match).",
+			Example:     "author:sirinsidiator",
+		},
+		{
+			Key:         "category",
+			Aliases:     []string{"cat"},
+			Values:      "<name>",
+			Description: "Filter addons by category name (e.g., Combat, Bags, Map).",
+			Example:     `category:"Action Bars"`,
+		},
+		{
+			Key:         "depends",
+			Aliases:     []string{"dep"},
+			Values:      "<library-or-addon>",
+			Description: "Filter addons that depend on a specific library or addon.",
+			Example:     "depends:LibAddonMenu-2.0",
+		},
+		{
+			Key:         "has",
+			Aliases:     nil,
+			Values:      "update | missing | conflict",
+			Description: "Filter addons having updates available, missing dependencies, or folder conflicts.",
+			Example:     "has:update",
+		},
+		{
+			Key:         "is",
+			Aliases:     nil,
+			Values:      "enabled | disabled | lib | unmanaged | updated",
+			Description: "Filter addons by active status, type (library vs addon), or state.",
+			Example:     "is:enabled",
+		},
+		{
+			Key:         "following",
+			Aliases:     nil,
+			Values:      "true | false",
+			Description: "Filter addons by whether you are following the author.",
+			Example:     "following:true",
+		},
+		{
+			Key:         "provider",
+			Aliases:     nil,
+			Values:      "esoui | mundus",
+			Description: "Filter addons by provider catalog origin.",
+			Example:     "provider:esoui",
+		},
+	}
+}
+
 func isKnownTag(k string) bool {
 	switch k {
 	case "author", "auth",

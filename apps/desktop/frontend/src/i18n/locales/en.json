@@ -6,8 +6,26 @@
     "backups": "Backups",
     "profiles": "Profiles",
     "taskQueue": "Task Queue",
+    "help": "Help & Guides",
     "settings": "Settings",
     "about": "About"
+  },
+  "help": {
+    "title": "Help & User Guides",
+    "subtitle": "Search documentation, explore feature guides, and master Mundus workflows.",
+    "searchPlaceholder": "Search guides (e.g. tag:profiles, backups)...",
+    "openFullHelp": "Open Help Center",
+    "categories": {
+      "gettingStarted": "Getting Started",
+      "addons": "Managing Addons",
+      "scopesProfiles": "Scopes & Role Profiles",
+      "backupsCloud": "Backups & Cloud Sync",
+      "socialSharing": "Social Sharing & Safety",
+      "privacySecurity": "Privacy & Security",
+      "settingsConfig": "Settings & Configuration",
+      "troubleshooting": "Troubleshooting & Performance",
+      "cliReference": "CLI Reference"
+    }
   },
   "settings": {
     "title": "Settings",

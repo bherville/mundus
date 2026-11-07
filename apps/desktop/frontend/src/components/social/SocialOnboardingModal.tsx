@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "../help/HelpButton";
 
 interface SocialOnboardingModalProps {
   isOpen: boolean;
@@ -199,9 +200,12 @@ export function SocialOnboardingModal({
               <Users className="w-6 h-6 text-eso-gold" />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-eso-light">
-                {t("socialOnboarding.title", "Welcome to Mundus Social")}
-              </h3>
+              <div className="flex items-center gap-2">
+                <h3 className="text-xl font-bold text-eso-light">
+                  {t("socialOnboarding.title", "Welcome to Mundus Social")}
+                </h3>
+                <HelpButton topicId="social-sharing#claiming-handle" />
+              </div>
               <p className="text-xs text-eso-stone mt-0.5">
                 {t(
                   "socialOnboarding.subtitle",

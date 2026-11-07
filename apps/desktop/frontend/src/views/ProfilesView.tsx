@@ -16,6 +16,7 @@ import {
 import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { AccountManagerModal } from "../components/AccountManagerModal";
+import { HelpButton } from "../components/help/HelpButton";
 import { LinkCharactersModal } from "../components/LinkCharactersModal";
 import { toast } from "react-hot-toast";
 import { ErrorBox, EmptyState, LoadingView } from "../components/UIComponents";
@@ -126,7 +127,8 @@ export const ProfilesView: React.FC = () => {
         <div>
           <h1 className="text-3xl font-bold text-eso-light mb-2 flex items-center gap-3">
             <Layers className="w-8 h-8 text-eso-gold" />
-            Addon Profiles
+            <span>Addon Profiles</span>
+            <HelpButton topicId="scopes-and-profiles#role-profiles" />
           </h1>
           <p className="text-eso-stone">
             Save your currently active addons as a loadout and easily switch

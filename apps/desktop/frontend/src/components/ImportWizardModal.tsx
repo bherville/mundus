@@ -14,6 +14,7 @@ import { domain } from "../../wailsjs/go/models";
 import { AddonCard } from "./AddonCard";
 import { useAddonStore } from "../stores/addonStore";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "./help/HelpButton";
 
 type SortOption =
   | "not-installed-first"
@@ -183,9 +184,12 @@ export function ImportWizardModal({
               <FileInput className="w-5 h-5 text-eso-gold" />
             </div>
             <div>
-              <h2 className="text-lg font-display font-semibold text-eso-light">
-                {title}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-display font-semibold text-eso-light">
+                  {title}
+                </h2>
+                <HelpButton topicId="managing-addons#export-and-import" />
+              </div>
               <p className="text-xs text-eso-stone mt-0.5">
                 {subtitle}
               </p>

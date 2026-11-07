@@ -20,6 +20,7 @@ import {
   extractPrivacyValues,
   buildPrivacyConfigPatch,
 } from "../privacy/registry";
+import { HelpButton } from "../components/help/HelpButton";
 
 export function SetupWizardView() {
   const { config, updateConfig, selectDirectory, addContext, switchContext } =
@@ -106,7 +107,16 @@ export function SetupWizardView() {
         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-eso-gold-dim to-eso-gold" />
 
         <div className="p-10">
-          <div className="text-center mb-6">
+          <div className="text-center mb-6 relative">
+            <div className="absolute right-0 top-0">
+              <HelpButton
+                topicId={
+                  currentStep === 1
+                    ? "getting-started#first-run-setup"
+                    : "privacy-and-security#architecture"
+                }
+              />
+            </div>
             <h1 className="text-4xl font-display text-eso-gold tracking-wider uppercase mb-2">
               Mundus
             </h1>

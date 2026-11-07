@@ -4,6 +4,7 @@ import { useAddonStore } from "../../stores/addonStore";
 import { AlertTriangle } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { HelpButton } from "../../components/help/HelpButton";
 
 export function AdvancedSettings() {
   const { config } = useSettingsStore();
@@ -26,7 +27,10 @@ export function AdvancedSettings() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-display text-eso-light mb-1">Advanced</h2>
+        <h2 className="text-2xl font-display text-eso-light mb-1 flex items-center gap-2">
+          <span>Advanced</span>
+          <HelpButton topicId="settings-and-configuration#queue-and-rate-limits" />
+        </h2>
         <p className="text-eso-stone text-sm">
           Troubleshooting and destructive actions.
         </p>

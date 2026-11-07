@@ -14,6 +14,8 @@
     "package:linux": "nx run-many -t package -c linux-amd64",
     "test": "nx run-many -t test --all",
     "lint": "nx run-many -t lint --all",
+    "sync:help": "go run ./apps/cli/cmd/docgen",
+    "check:help": "go run ./apps/cli/cmd/docgen --check",
     "graph": "nx graph",
     "format": "prettier --write .",
     "prepare": "husky",

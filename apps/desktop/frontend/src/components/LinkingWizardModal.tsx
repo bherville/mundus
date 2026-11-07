@@ -16,6 +16,7 @@ import {
 import { toast } from "react-hot-toast";
 import { esoui } from "../../wailsjs/go/models";
 import { AddonUrlInput } from "./AddonUrlInput";
+import { HelpButton } from "./help/HelpButton";
 
 export const LinkingWizardModal: React.FC = () => {
   const {
@@ -255,9 +256,12 @@ export const LinkingWizardModal: React.FC = () => {
           <div>
             <h2 className="text-2xl font-display text-eso-light flex items-center gap-2">
               <Link2 className="w-6 h-6 text-eso-gold" />
-              {currentTask?.isMissingDependency
-                ? "Resolve Missing Dependencies"
-                : "Resolve Unmanaged Addons"}
+              <span>
+                {currentTask?.isMissingDependency
+                  ? "Resolve Missing Dependencies"
+                  : "Resolve Unmanaged Addons"}
+              </span>
+              <HelpButton topicId="managing-addons#unmanaged-and-conflicts" />
             </h2>
             <p className="text-eso-stone text-sm mt-1">
               Step {currentStep} of {totalSteps}

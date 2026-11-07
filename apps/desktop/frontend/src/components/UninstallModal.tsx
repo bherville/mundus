@@ -17,6 +17,7 @@ import {
 } from "@headlessui/react";
 import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
+import { HelpButton } from "./help/HelpButton";
 
 export function UninstallModal() {
   const {
@@ -180,9 +181,12 @@ export function UninstallModal() {
                 <Trash2 className="w-5 h-5 text-red-500" />
               </div>
               <div>
-                <DialogTitle className="text-xl font-display text-eso-light">
-                  Uninstall Addon
-                </DialogTitle>
+                <div className="flex items-center gap-2">
+                  <DialogTitle className="text-xl font-display text-eso-light">
+                    Uninstall Addon
+                  </DialogTitle>
+                  <HelpButton topicId="managing-addons#uninstalling" />
+                </div>
                 <p className="text-xs text-eso-stone mt-0.5">
                   Confirm uninstallation and manage dependent libraries
                 </p>

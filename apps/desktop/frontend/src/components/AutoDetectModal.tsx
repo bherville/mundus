@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { X, Search, Loader2 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "./help/HelpButton";
 
 interface AutoDetectModalProps {
   isOpen: boolean;
@@ -76,7 +77,8 @@ export const AutoDetectModal: React.FC<AutoDetectModalProps> = ({
         <div className="flex items-center justify-between p-6 border-b border-eso-charcoal">
           <h2 className="text-2xl font-display text-eso-light flex items-center gap-2">
             <Search className="w-6 h-6 text-eso-gold" />
-            Auto-Detect Installations
+            <span>Auto-Detect Installations</span>
+            <HelpButton topicId="getting-started#auto-detect" />
           </h2>
           <button
             onClick={onClose}

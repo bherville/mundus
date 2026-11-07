@@ -8,6 +8,7 @@ import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
 import { LinkingWizardModal } from "../components/LinkingWizardModal";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
+import { HelpButton } from "../components/help/HelpButton";
 import {
   PackageOpen,
   Download,
@@ -376,8 +377,9 @@ export function InstalledView() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
           <div className="flex-1 min-w-0 w-full flex items-center gap-4">
             <div className="min-w-0 w-full">
-              <h1 className="text-3xl font-display text-eso-light mb-2 truncate">
-                My Addons
+              <h1 className="text-3xl font-display text-eso-light mb-2 truncate flex items-center gap-2">
+                <span>My Addons</span>
+                <HelpButton topicId="managing-addons#installed-addons" />
               </h1>
               <p className="text-eso-stone truncate">
                 Manage your currently installed ESO addons.
@@ -577,13 +579,16 @@ export function InstalledView() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
-          <AutocompleteSearch
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-            installed={installed}
-            showSyntaxes={true}
-          />
+        <div className="flex flex-col sm:flex-row items-center gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
+          <div className="flex-1 w-full flex items-center gap-2">
+            <AutocompleteSearch
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              installed={installed}
+              showSyntaxes={true}
+            />
+            <HelpButton topicId="search-syntax#tag-filters" title="Search Syntax Guide" />
+          </div>
 
           <div className="flex flex-wrap gap-2">
             <div className="relative min-w-[140px] flex-1">

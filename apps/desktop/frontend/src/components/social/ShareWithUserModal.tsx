@@ -18,6 +18,7 @@ import {
   GetInstalledShareLinks,
 } from "../../../wailsjs/go/main/App";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "../help/HelpButton";
 
 export function ShareWithUserModal() {
   const {
@@ -152,7 +153,8 @@ export function ShareWithUserModal() {
           <div>
             <h3 className="text-xl font-bold text-eso-light flex items-center gap-2">
               <Send className="w-5 h-5 text-eso-gold" />
-              Share with User
+              <span>Share with User</span>
+              <HelpButton topicId="social-sharing#share-links" />
             </h3>
             <p className="text-xs text-eso-stone mt-1">
               {shareModalTarget.kind === "list"

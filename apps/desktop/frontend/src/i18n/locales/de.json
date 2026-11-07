@@ -6,8 +6,26 @@
     "backups": "Backups",
     "profiles": "Profile",
     "taskQueue": "Aufgabenwarteschlange",
+    "help": "Hilfe & Anleitungen",
     "settings": "Einstellungen",
     "about": "Über"
+  },
+  "help": {
+    "title": "Hilfe & Benutzerhandbuch",
+    "subtitle": "Dokumentation durchsuchen, Funktionsanleitungen erkunden und Mundus meistern.",
+    "searchPlaceholder": "Anleitungen durchsuchen...",
+    "openFullHelp": "Hilfecenter öffnen",
+    "categories": {
+      "gettingStarted": "Erste Schritte",
+      "addons": "Addons verwalten",
+      "scopesProfiles": "Bereiche & Profile",
+      "backupsCloud": "Backups & Cloud",
+      "socialSharing": "Teilen & Sicherheit",
+      "privacySecurity": "Datenschutz & Sicherheit",
+      "settingsConfig": "Einstellungen & Konfiguration",
+      "troubleshooting": "Fehlerbehebung & Leistung",
+      "cliReference": "CLI-Referenz"
+    }
   },
   "settings": {
     "title": "Einstellungen",
