@@ -103,6 +103,11 @@ export default function App() {
   const handleMundusURI = async (uri: string) => {
     if (!uri) return;
     try {
+      if (uri.startsWith("mundus://email-verified")) {
+        await useSocialStore.getState().refreshProfile();
+        toast.success("Email successfully verified!");
+        return;
+      }
       if (uri.startsWith("mundus://social-recover")) {
         const parsedUrl = new URL(
           uri.replace("mundus://", "http://localhost/"),
@@ -175,6 +180,22 @@ export default function App() {
     };
     window.addEventListener("hashchange", handleHashChange);
 
+    const handleFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        fetchConfig();
+        const cfg = useSettingsStore.getState().config;
+        if (
+          cfg?.social_token &&
+          cfg?.social_email &&
+          !cfg?.social_email_verified
+        ) {
+          useSocialStore.getState().refreshProfile();
+        }
+      }
+    };
+    window.addEventListener("focus", handleFocusOrVisible);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
+
     // Initialize hash if empty
     if (!window.location.hash) {
       window.location.hash = "#/installed";
@@ -182,6 +203,8 @@ export default function App() {
 
     return () => {
       window.removeEventListener("hashchange", handleHashChange);
+      window.removeEventListener("focus", handleFocusOrVisible);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
       EventsOff("app-update-found");
       EventsOff("app-update-progress");
       EventsOff("mundus-uri");

@@ -104,6 +104,108 @@ function errorResponse(
   return jsonResponse(body, status, headers);
 }
 
+function htmlResponse(
+  html: string,
+  status = 200,
+  headers: Record<string, string> = {},
+) {
+  return new Response(html, {
+    status,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "X-Mundus-API-Version": "1",
+      ...headers,
+    },
+  });
+}
+
+function renderVerificationPage(
+  title: string,
+  message: string,
+  isSuccess: boolean,
+  showDeepLink = true,
+): string {
+  const icon = isSuccess
+    ? `<div style="width: 56px; height: 56px; margin: 0 auto 20px; border-radius: 50%; background-color: rgba(34, 197, 94, 0.15); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(34, 197, 94, 0.4);">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+       </div>`
+    : `<div style="width: 56px; height: 56px; margin: 0 auto 20px; border-radius: 50%; background-color: rgba(239, 68, 68, 0.15); display: flex; align-items: center; justify-content: center; border: 1px solid rgba(239, 68, 68, 0.4);">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+       </div>`;
+
+  const deepLinkBtn = showDeepLink
+    ? `<div style="margin-top: 28px;">
+        <a href="mundus://email-verified" style="display: inline-block; background-color: #f59e0b; color: #0f172a; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);">
+          Open Mundus Desktop
+        </a>
+       </div>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title} - Mundus Social</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 40px 16px;
+      background-color: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 80vh;
+      box-sizing: border-box;
+    }
+    .card {
+      max-width: 480px;
+      width: 100%;
+      background-color: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0 0 12px 0;
+      color: #f8fafc;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #94a3b8;
+      margin: 0;
+    }
+    .logo {
+      color: #f59e0b;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">Mundus Social</div>
+    ${icon}
+    <h1>${title}</h1>
+    <p>${message}</p>
+    ${deepLinkBtn}
+  </div>
+</body>
+</html>`;
+}
+
 function normalizePath(pathname: string): { path: string; version: number } {
   let path = pathname.replace(/^\/+|\/+$/g, "");
   // Support direct /api/..., path-based /mundus/api/..., and console-nested /mundus/admin/api/...
@@ -395,6 +497,59 @@ export default {
           )
           .run();
 
+        // Auto-dispatch email verification if email provided
+        if (email) {
+          try {
+            const codeNum = 100000 + Math.floor(Math.random() * 900000);
+            const code = String(codeNum);
+            const codeHash = await hashToken(code);
+            const expiresAt = now + 15 * 60 * 1000;
+            const codeId = crypto.randomUUID();
+
+            await env.DB.prepare(
+              "INSERT INTO recovery_codes (id, user_id, purpose, code_hash, attempts, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+              .bind(codeId, userId, "verify_email", codeHash, 0, now, expiresAt)
+              .run();
+
+            const sendVerification = async () => {
+              try {
+                const emailData = buildEmailVerificationEmail(
+                  rawHandle,
+                  code,
+                  userId,
+                );
+                const emailResult = await sendTransactionalEmail(env, {
+                  to: email,
+                  ...emailData,
+                });
+                if (!emailResult.success) {
+                  console.error(
+                    "Failed to send verification email on registration:",
+                    emailResult.error,
+                  );
+                }
+              } catch (err: any) {
+                console.error(
+                  "Error dispatching verification email on registration:",
+                  err,
+                );
+              }
+            };
+
+            if (ctx && typeof ctx.waitUntil === "function") {
+              ctx.waitUntil(sendVerification());
+            } else {
+              await sendVerification();
+            }
+          } catch (err: any) {
+            console.error(
+              "Failed to initialize verification code on registration:",
+              err,
+            );
+          }
+        }
+
         return jsonResponse(
           {
             user: {
@@ -663,6 +818,156 @@ export default {
         },
         token,
       });
+    }
+
+    // 1d. Web Verification Endpoint: GET users/verify-email/click
+    if (path === "users/verify-email/click" && request.method === "GET") {
+      const userId =
+        url.searchParams.get("id")?.trim() ||
+        url.searchParams.get("user_id")?.trim() ||
+        "";
+      const code = url.searchParams.get("code")?.trim() || "";
+
+      if (!userId) {
+        return htmlResponse(
+          renderVerificationPage(
+            "Invalid Verification Link",
+            "This verification link is missing required user information. Please check your link or request a new verification email.",
+            false,
+            false,
+          ),
+          400,
+        );
+      }
+
+      const user: any = await env.DB.prepare(
+        "SELECT id, handle, email, email_verified FROM users WHERE id = ?",
+      )
+        .bind(userId)
+        .first();
+
+      if (!user) {
+        return htmlResponse(
+          renderVerificationPage(
+            "Account Not Found",
+            "We could not find a Mundus Social account matching this verification link.",
+            false,
+            false,
+          ),
+          404,
+        );
+      }
+
+      if (user.email_verified) {
+        return htmlResponse(
+          renderVerificationPage(
+            "Email Already Verified!",
+            `Your email address is already verified for @${user.handle}. You're all set to use Mundus Social!`,
+            true,
+            true,
+          ),
+          200,
+        );
+      }
+
+      if (!code) {
+        return htmlResponse(
+          renderVerificationPage(
+            "Verification Code Missing",
+            "This verification link does not contain a verification code. Please request a new verification email.",
+            false,
+            false,
+          ),
+          400,
+        );
+      }
+
+      const activeCode: any = await env.DB.prepare(
+        "SELECT id, code_hash, attempts, expires_at FROM recovery_codes WHERE user_id = ? AND purpose = ? ORDER BY created_at DESC LIMIT 1",
+      )
+        .bind(user.id, "verify_email")
+        .first();
+
+      const now = Date.now();
+      if (!activeCode || activeCode.expires_at < now) {
+        return htmlResponse(
+          renderVerificationPage(
+            "Verification Link Expired",
+            "This verification link has expired or was already used. Please request a new verification email from Mundus Desktop or CLI.",
+            false,
+            false,
+          ),
+          400,
+        );
+      }
+
+      if (activeCode.attempts >= 5) {
+        await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+          .bind(activeCode.id)
+          .run();
+        return htmlResponse(
+          renderVerificationPage(
+            "Too Many Attempts",
+            "Too many failed verification attempts have been made. Please request a new verification email.",
+            false,
+            false,
+          ),
+          400,
+        );
+      }
+
+      const incomingCodeHash = await hashToken(code);
+      if (incomingCodeHash !== activeCode.code_hash) {
+        const nextAttempts = activeCode.attempts + 1;
+        if (nextAttempts >= 5) {
+          await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+            .bind(activeCode.id)
+            .run();
+          return htmlResponse(
+            renderVerificationPage(
+              "Too Many Attempts",
+              "Too many failed verification attempts have been made. Please request a new verification email.",
+              false,
+              false,
+            ),
+            400,
+          );
+        }
+        await env.DB.prepare(
+          "UPDATE recovery_codes SET attempts = ? WHERE id = ?",
+        )
+          .bind(nextAttempts, activeCode.id)
+          .run();
+        return htmlResponse(
+          renderVerificationPage(
+            "Invalid Verification Code",
+            "The verification code in this link is incorrect. Please check your email or request a new verification link.",
+            false,
+            false,
+          ),
+          400,
+        );
+      }
+
+      // Mark email as verified and delete code
+      await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
+        .bind(activeCode.id)
+        .run();
+      await env.DB.prepare(
+        "UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?",
+      )
+        .bind(now, user.id)
+        .run();
+
+      return htmlResponse(
+        renderVerificationPage(
+          "Email Verified!",
+          `Your email address has been successfully verified for @${user.handle}. You can now return to Mundus Desktop.`,
+          true,
+          true,
+        ),
+        200,
+      );
     }
 
     // 1b. Social Admin Endpoints: /mundus/api/admin/*
@@ -1482,7 +1787,27 @@ export default {
         );
       }
 
-      if (!checkRateLimit(`ver_req:${currentUser.id}`, 3, 900)) {
+      if (!checkRateLimit(`ver_ip:${clientIP}`, 5, 3600)) {
+        return jsonResponse(
+          {
+            error:
+              "Too many verification requests from this IP. Please wait before trying again.",
+          },
+          429,
+        );
+      }
+
+      if (!checkRateLimit(`ver_user:${currentUser.id}`, 1, 60)) {
+        return jsonResponse(
+          {
+            error:
+              "Please wait 60 seconds before requesting another verification email.",
+          },
+          429,
+        );
+      }
+
+      if (!checkRateLimit(`ver_req:${currentUser.id}`, 5, 3600)) {
         return jsonResponse(
           {
             error: "Too many verification requests. Please wait a few minutes.",
@@ -1518,7 +1843,11 @@ export default {
         )
         .run();
 
-      const emailData = buildEmailVerificationEmail(currentUser.handle, code);
+      const emailData = buildEmailVerificationEmail(
+        currentUser.handle,
+        code,
+        currentUser.id,
+      );
       const emailResult = await sendTransactionalEmail(env, {
         to: currentUser.email,
         ...emailData,

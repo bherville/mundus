@@ -332,6 +332,10 @@ export function ConfirmSocialEmailVerification(arg1) {
   return window["go"]["main"]["App"]["ConfirmSocialEmailVerification"](arg1);
 }
 
+export function RefreshSocialProfile() {
+  return window["go"]["main"]["App"]["RefreshSocialProfile"]();
+}
+
 export function SearchSocialUsers(arg1) {
   return window["go"]["main"]["App"]["SearchSocialUsers"](arg1);
 }

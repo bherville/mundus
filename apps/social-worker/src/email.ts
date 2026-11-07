@@ -166,42 +166,59 @@ If you did not request this recovery, you can safely ignore this email.`;
 export function buildEmailVerificationEmail(
   handle: string,
   code: string,
+  userId?: string,
 ): { subject: string; html: string; text: string } {
+  const clickUrl = userId
+    ? `https://apps.bherville.com/mundus/api/v1/users/verify-email/click?id=${encodeURIComponent(userId)}&code=${encodeURIComponent(code)}`
+    : `https://apps.bherville.com/mundus/api/v1/users/verify-email/click?code=${encodeURIComponent(code)}`;
+
   const subject = `Mundus Social - Verify Your Email Address (${code})`;
   const text = `Hello @${handle},
 
-Please verify your email address for Mundus Social.
+Please verify your email address for your Mundus Social account.
 
-Your 6-digit verification code is:
+Click the link below to verify your email address:
+${clickUrl}
+
+Or enter your 6-digit verification code in Mundus Desktop or CLI:
 ${code}
 
-This code expires in 15 minutes.
+This verification link and code expire in 15 minutes.
 
-If you did not request this, you can safely ignore this email.`;
+If you did not initiate this request or create a Mundus Social account, you can safely ignore this email.`;
 
   const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${subject}</title>
 </head>
 <body style="margin: 0; padding: 32px 16px; background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #f8fafc;">
   <div style="max-width: 520px; margin: 0 auto; background-color: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
     <div style="text-align: center; margin-bottom: 24px;">
-      <h1 style="color: #f59e0b; font-size: 24px; margin: 0; font-weight: 700;">Mundus Social</h1>
+      <h1 style="color: #f59e0b; font-size: 24px; margin: 0; font-weight: 700; letter-spacing: -0.5px;">Mundus Social</h1>
       <p style="color: #94a3b8; font-size: 14px; margin-top: 4px;">Email Verification</p>
     </div>
     <p style="font-size: 15px; line-height: 1.5; color: #cbd5e1; margin-bottom: 20px;">
       Hello <strong style="color: #f8fafc;">@${handle}</strong>,
     </p>
     <p style="font-size: 14px; line-height: 1.5; color: #94a3b8; margin-bottom: 24px;">
-      Please confirm this email address to enable fast account recovery and security notices for your Mundus Social account.
+      Please confirm this email address to enable fast account recovery, notifications, and security notices for your Mundus Social account.
     </p>
-    <div style="text-align: center; margin: 28px 0; background-color: #0f172a; border: 1px solid #f59e0b; border-radius: 12px; padding: 18px 24px;">
-      <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #f59e0b;">${code}</span>
+    <div style="text-align: center; margin: 28px 0;">
+      <a href="${clickUrl}" style="display: inline-block; background-color: #f59e0b; color: #0f172a; font-weight: 700; font-size: 15px; padding: 14px 28px; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);">
+        Verify Email Address
+      </a>
+    </div>
+    <div style="text-align: center; margin: 24px 0 16px 0;">
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 8px;">Or enter this 6-digit verification code in Mundus:</p>
+      <div style="display: inline-block; background-color: #0f172a; border: 1px solid #f59e0b; border-radius: 12px; padding: 14px 24px;">
+        <span style="font-family: monospace; font-size: 28px; font-weight: bold; letter-spacing: 6px; color: #f59e0b;">${code}</span>
+      </div>
     </div>
     <p style="font-size: 13px; color: #64748b; line-height: 1.4; margin-top: 24px; border-top: 1px solid #334155; padding-top: 16px;">
-      This code expires in <strong>15 minutes</strong>. If you did not initiate this request, no action is needed.
+      This verification link and code expire in <strong>15 minutes</strong>. If you did not initiate this request, no action is needed and you can safely ignore this email.
     </p>
   </div>
 </body>

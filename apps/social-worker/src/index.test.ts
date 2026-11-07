@@ -1712,12 +1712,14 @@ describe("Social Worker Endpoints", () => {
       const reqData: any = await reqRes.json();
       expect(reqData.success).toBe(true);
 
-      // 3. Verify recovery_codes table has 1 record
-      expect(testDb.tables.recovery_codes.length).toBe(1);
-      const codeRow = testDb.tables.recovery_codes[0];
-      expect(codeRow.purpose).toBe("recover");
-      expect(codeRow.attempts).toBe(0);
-      expect(codeRow.expires_at).toBeGreaterThan(Date.now());
+      // 3. Verify recovery_codes table has recover record
+      const codeRow = testDb.tables.recovery_codes.find(
+        (rc) => rc.purpose === "recover",
+      );
+      expect(codeRow).toBeDefined();
+      expect(codeRow!.purpose).toBe("recover");
+      expect(codeRow!.attempts).toBe(0);
+      expect(codeRow!.expires_at).toBeGreaterThan(Date.now());
     });
 
     it("rejects recovery request with NO_EMAIL_ON_ACCOUNT when user has no email configured", async () => {
@@ -1826,7 +1828,10 @@ describe("Social Worker Endpoints", () => {
       expect(verData.user.email_verified).toBe(true);
 
       // Recovery code should be deleted
-      expect(testDb.tables.recovery_codes.length).toBe(0);
+      const recoverRow = testDb.tables.recovery_codes.find(
+        (rc) => rc.purpose === "recover",
+      );
+      expect(recoverRow).toBeUndefined();
 
       // Old token should be revoked (401)
       const oldAuthRes = await worker.fetch(
@@ -1975,6 +1980,227 @@ describe("Social Worker Endpoints", () => {
       expect(confirmRes.status).toBe(200);
       const confirmData: any = await confirmRes.json();
       expect(confirmData.user.email_verified).toBe(true);
+    });
+
+    it("auto-dispatches email verification code on registration and verifies via web click link", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // 1. Register user with email
+      const regRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.50",
+          },
+          body: JSON.stringify({
+            handle: "click_hero",
+            display_name: "Click Hero",
+            email: "click_hero@tamriel.org",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(regRes.status).toBe(201);
+      const regData: any = await regRes.json();
+      expect(regData.user.email_verified).toBe(false);
+
+      // Auto-dispatched code in recovery_codes
+      const codeRow = testDb.tables.recovery_codes.find(
+        (rc) => rc.user_id === regData.user.id && rc.purpose === "verify_email",
+      );
+      expect(codeRow).toBeDefined();
+
+      // Seed a known hash to test the click link
+      const encoder = new TextEncoder();
+      const hashBuf = await crypto.subtle.digest(
+        "SHA-256",
+        encoder.encode("888999"),
+      );
+      codeRow!.code_hash = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      // 2. Click verification link: GET /mundus/api/v1/users/verify-email/click?id=...&code=888999
+      const clickRes = await worker.fetch(
+        new Request(
+          `http://localhost/mundus/api/v1/users/verify-email/click?id=${regData.user.id}&code=888999`,
+          { method: "GET" },
+        ),
+        testEnv,
+        {},
+      );
+      expect(clickRes.status).toBe(200);
+      expect(clickRes.headers.get("Content-Type")).toContain("text/html");
+      const htmlText = await clickRes.text();
+      expect(htmlText).toContain("Email Verified!");
+      expect(htmlText).toContain("mundus://email-verified");
+
+      // Verify DB updated
+      const userInDb = testDb.tables.users.find(
+        (u) => u.id === regData.user.id,
+      );
+      expect(userInDb?.email_verified).toBe(1);
+
+      // Code deleted after successful verification
+      const deletedCode = testDb.tables.recovery_codes.find(
+        (rc) => rc.user_id === regData.user.id && rc.purpose === "verify_email",
+      );
+      expect(deletedCode).toBeUndefined();
+
+      // 3. Second click when already verified returns 200 with "Already Verified" page
+      const secondClickRes = await worker.fetch(
+        new Request(
+          `http://localhost/mundus/api/v1/users/verify-email/click?id=${regData.user.id}&code=888999`,
+          { method: "GET" },
+        ),
+        testEnv,
+        {},
+      );
+      expect(secondClickRes.status).toBe(200);
+      const secondHtml = await secondClickRes.text();
+      expect(secondHtml).toContain("Email Already Verified!");
+      expect(secondHtml).toContain("mundus://email-verified");
+    });
+
+    it("web verification link handles invalid, expired, and missing parameters gracefully", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // Missing user ID
+      const resNoId = await worker.fetch(
+        new Request(
+          "http://localhost/mundus/api/v1/users/verify-email/click?code=123456",
+          {
+            method: "GET",
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(resNoId.status).toBe(400);
+      const htmlNoId = await resNoId.text();
+      expect(htmlNoId).toContain("Invalid Verification Link");
+
+      // User not found
+      const resNotFound = await worker.fetch(
+        new Request(
+          "http://localhost/mundus/api/v1/users/verify-email/click?id=nonexistent&code=123456",
+          {
+            method: "GET",
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(resNotFound.status).toBe(404);
+      const htmlNotFound = await resNotFound.text();
+      expect(htmlNotFound).toContain("Account Not Found");
+
+      // Register user with email
+      const regRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "invalid_clicker",
+            email: "invalid@mundus.org",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      const { user } = (await regRes.json()) as any;
+
+      // Missing code
+      const resNoCode = await worker.fetch(
+        new Request(
+          `http://localhost/mundus/api/v1/users/verify-email/click?id=${user.id}`,
+          {
+            method: "GET",
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(resNoCode.status).toBe(400);
+      const htmlNoCode = await resNoCode.text();
+      expect(htmlNoCode).toContain("Verification Code Missing");
+
+      // Invalid code
+      const resBadCode = await worker.fetch(
+        new Request(
+          `http://localhost/mundus/api/v1/users/verify-email/click?id=${user.id}&code=000000`,
+          {
+            method: "GET",
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(resBadCode.status).toBe(400);
+      const htmlBadCode = await resBadCode.text();
+      expect(htmlBadCode).toContain("Invalid Verification Code");
+    });
+
+    it("enforces cooldown and rate limits on email verification resends", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      const regRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "10.0.0.99",
+          },
+          body: JSON.stringify({
+            handle: "ratelimit_hero",
+            email: "ratelimit@mundus.org",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      const { token } = (await regRes.json()) as any;
+
+      // First explicit resend request -> 200 OK
+      const res1 = await worker.fetch(
+        new Request(
+          "http://localhost/mundus/api/v1/users/verify-email/request",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "cf-connecting-ip": "10.0.0.99",
+            },
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(res1.status).toBe(200);
+
+      // Immediate second resend request -> 429 Too Many Requests (cooldown active)
+      const res2 = await worker.fetch(
+        new Request(
+          "http://localhost/mundus/api/v1/users/verify-email/request",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "cf-connecting-ip": "10.0.0.99",
+            },
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(res2.status).toBe(429);
+      const res2Data: any = await res2.json();
+      expect(res2Data.error).toContain("Please wait 60 seconds");
     });
 
     it("scheduled cron handler sends 30-day dormancy warnings and reclaims 365-day inactive handles", async () => {

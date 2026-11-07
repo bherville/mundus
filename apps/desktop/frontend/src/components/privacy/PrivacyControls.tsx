@@ -447,6 +447,7 @@ function SocialProfileEditor({ config }: { config: any }) {
     requestEmailVerification,
     confirmEmailVerification,
     exportRecoveryKey,
+    refreshProfile,
   } = useSocialStore();
 
   const [displayName, setDisplayName] = useState(
@@ -460,6 +461,7 @@ function SocialProfileEditor({ config }: { config: any }) {
   const [verificationOtp, setVerificationOtp] = useState("");
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   // Recovery key export state
   const [exportedKey, setExportedKey] = useState<string | null>(null);
@@ -467,8 +469,34 @@ function SocialProfileEditor({ config }: { config: any }) {
   const [copiedKey, setCopiedKey] = useState(false);
 
   useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  useEffect(() => {
     fetchFriends();
-  }, [fetchFriends]);
+    if (config.social_email && !config.social_email_verified) {
+      refreshProfile().catch(() => {});
+    }
+  }, [
+    fetchFriends,
+    config.social_email,
+    config.social_email_verified,
+    refreshProfile,
+  ]);
+
+  useEffect(() => {
+    const handleFocus = () => {
+      if (config.social_email && !config.social_email_verified) {
+        refreshProfile().catch(() => {});
+      }
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [config.social_email, config.social_email_verified, refreshProfile]);
 
   useEffect(() => {
     setDisplayName(config.social_display_name || "");
@@ -500,10 +528,12 @@ function SocialProfileEditor({ config }: { config: any }) {
   };
 
   const handleRequestVerification = async () => {
+    if (resendCooldown > 0) return;
     setIsSendingOtp(true);
     try {
       await requestEmailVerification();
       setShowEmailOtp(true);
+      setResendCooldown(60);
       toast.success("Verification code sent to your email!");
     } catch (err: any) {
       toast.error(err.message || "Failed to send verification code");
@@ -605,19 +635,35 @@ function SocialProfileEditor({ config }: { config: any }) {
                       Verified
                     </span>
                   ) : (
-                    <button
-                      type="button"
-                      disabled={isSendingOtp}
-                      onClick={handleRequestVerification}
-                      className="text-[11px] text-eso-gold hover:underline font-medium flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                    >
-                      {isSendingOtp ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Send className="w-3 h-3" />
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1 text-[11px] text-amber-400 font-medium">
+                        Unverified
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isSendingOtp || resendCooldown > 0}
+                        onClick={handleRequestVerification}
+                        className="text-[11px] text-eso-gold hover:underline font-medium flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                      >
+                        {isSendingOtp ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Send className="w-3 h-3" />
+                        )}
+                        {resendCooldown > 0
+                          ? `Resend in ${resendCooldown}s`
+                          : "Resend Verification Email"}
+                      </button>
+                      {!showEmailOtp && (
+                        <button
+                          type="button"
+                          onClick={() => setShowEmailOtp(true)}
+                          className="text-[11px] text-eso-stone hover:text-eso-light hover:underline font-medium cursor-pointer"
+                        >
+                          Enter Code
+                        </button>
                       )}
-                      Verify Email
-                    </button>
+                    </div>
                   ))}
               </div>
               <div className="relative">

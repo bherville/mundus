@@ -680,6 +680,23 @@ var socialVerifyEmailRequestCmd = &cobra.Command{
 	},
 }
 
+var socialVerifyEmailResendCmd = &cobra.Command{
+	Use:   "resend",
+	Short: "Resend verification email to the user's registered discovery email address",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if err := ctx.SocialClient.RequestEmailVerification(); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintln(OutWriter, "Verification code resent to your email address.")
+	},
+}
+
 var socialVerifyEmailConfirmCmd = &cobra.Command{
 	Use:   "confirm <code>",
 	Short: "Confirm email verification with 6-digit code",
@@ -741,6 +758,7 @@ func init() {
 	socialCmd.AddCommand(socialKeyCmd)
 
 	socialVerifyEmailCmd.AddCommand(socialVerifyEmailRequestCmd)
+	socialVerifyEmailCmd.AddCommand(socialVerifyEmailResendCmd)
 	socialVerifyEmailCmd.AddCommand(socialVerifyEmailConfirmCmd)
 	socialCmd.AddCommand(socialVerifyEmailCmd)
 
