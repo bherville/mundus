@@ -365,3 +365,66 @@ func TestMergeScopes(t *testing.T) {
 		}
 	}
 }
+
+func TestDiscoverScopes_FiltersMarketAddonAccounts(t *testing.T) {
+	tempDir := t.TempDir()
+	addonDir := filepath.Join(tempDir, "AddOns")
+	savedVarsDir := filepath.Join(tempDir, "SavedVariables")
+	os.MkdirAll(addonDir, 0755)
+	os.MkdirAll(savedVarsDir, 0755)
+
+	// Create AddOnSettings.txt with a character
+	settingsContent := `#Version 1
+#Default
+AddonA 1
+#NA Megaserver-MyMainChar
+AddonA 1
+`
+	os.WriteFile(filepath.Join(tempDir, "AddOnSettings.txt"), []byte(settingsContent), 0644)
+
+	// Create ZO_Ingame.lua with @MyActualAccount and MyMainChar
+	zoContent := `ZO_Ingame_SavedVariables =
+{
+    ["Default"] = 
+    {
+        ["@MyActualAccount"] = 
+        {
+            ["$LastCharacterName"] = "MyMainChar",
+        },
+    },
+}
+`
+	os.WriteFile(filepath.Join(savedVarsDir, "ZO_Ingame.lua"), []byte(zoContent), 0644)
+
+	// Create TamrielTradeCentre.lua with other players (@nab999, @joessan, @zedocinho)
+	ttcContent := `TamrielTradeCentre_SavedVariables =
+{
+    ["@nab999"] = { ["Price"] = 100 },
+    ["@joessan"] = { ["Price"] = 200 },
+    ["@zedocinho"] = { ["Price"] = 300 },
+}
+`
+	os.WriteFile(filepath.Join(savedVarsDir, "TamrielTradeCentre.lua"), []byte(ttcContent), 0644)
+
+	// Create random trade cache file with another account that has NO character
+	randomTradeContent := `RandomTrade_SavedVariables =
+{
+    ["@OtherRandomTrader"] = { ["data"] = 1 },
+}
+`
+	os.WriteFile(filepath.Join(savedVarsDir, "RandomTrade.lua"), []byte(randomTradeContent), 0644)
+
+	scopes, err := DiscoverScopes(addonDir, savedVarsDir)
+	if err != nil {
+		t.Fatalf("DiscoverScopes failed: %v", err)
+	}
+
+	// Should only discover @MyActualAccount, not @nab999, @joessan, @zedocinho, or @OtherRandomTrader
+	if len(scopes.Accounts) != 1 {
+		t.Fatalf("Expected exactly 1 account, got %d: %v", len(scopes.Accounts), scopes.Accounts)
+	}
+
+	if scopes.Accounts[0].Name != "@MyActualAccount" {
+		t.Errorf("Expected @MyActualAccount, got %s", scopes.Accounts[0].Name)
+	}
+}

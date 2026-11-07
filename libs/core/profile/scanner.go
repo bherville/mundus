@@ -22,6 +22,23 @@ func CleanCharacterName(name string) string {
 	return stripTrailingGrammar.ReplaceAllString(name, "")
 }
 
+// isIgnoredSavedVarFile identifies trade, guild, and harvesting database files that
+// contain third-party player accounts (@buyer, @seller) rather than the local user's account.
+func isIgnoredSavedVarFile(fileName string) bool {
+	lower := strings.ToLower(fileName)
+	if strings.Contains(lower, "tamrieltradecentre") ||
+		strings.Contains(lower, "mastermerchant") ||
+		strings.Contains(lower, "libhistoire") ||
+		strings.Contains(lower, "libguildstore") ||
+		strings.Contains(lower, "arkadius") ||
+		strings.Contains(lower, "harvestmap") ||
+		strings.HasPrefix(lower, "mm") ||
+		strings.HasPrefix(lower, "att") {
+		return true
+	}
+	return false
+}
+
 // DiscoverScopes inspects AddOnSettings.txt and SavedVariables to discover
 // all player accounts and character profiles.
 func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes, error) {
@@ -81,12 +98,16 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 
 	// 2. Discover @AccountName and CharacterName mappings from SavedVariables
 	accountToChars := make(map[string]map[string]domain.CharacterScope) // account -> charKey/name -> CharacterScope
+	zoIngameAccounts := make(map[string]bool)
 
 	if svEntries, err := os.ReadDir(savedVarsPath); err == nil {
 		// Prioritize ZO_Ingame.lua, then other .lua files
 		var filesToScan []string
 		for _, entry := range svEntries {
 			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".lua") {
+				if isIgnoredSavedVarFile(entry.Name()) {
+					continue
+				}
 				if entry.Name() == "ZO_Ingame.lua" {
 					filesToScan = append([]string{filepath.Join(savedVarsPath, entry.Name())}, filesToScan...)
 				} else {
@@ -112,6 +133,7 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 				continue
 			}
 
+			isZOIngame := filepath.Base(fp) == "ZO_Ingame.lua"
 			scanner := bufio.NewScanner(file)
 			currentAccount := ""
 
@@ -121,6 +143,9 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 				// Check for account block
 				if m := accountBlockRegex.FindStringSubmatch(line); len(m) > 1 {
 					currentAccount = m[1]
+					if isZOIngame {
+						zoIngameAccounts[currentAccount] = true
+					}
 					if _, exists := accountToChars[currentAccount]; !exists {
 						accountToChars[currentAccount] = make(map[string]domain.CharacterScope)
 					}
@@ -220,7 +245,9 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 	}
 
 	for _, accScope := range accountMap {
-		scopes.Accounts = append(scopes.Accounts, *accScope)
+		if zoIngameAccounts[accScope.Name] || len(accScope.Characters) > 0 {
+			scopes.Accounts = append(scopes.Accounts, *accScope)
+		}
 	}
 	scopes.Characters = finalCharacters
 
