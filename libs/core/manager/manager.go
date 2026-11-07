@@ -210,6 +210,67 @@ func (m *AddonManager) SaveAccountScopes(customAccounts []domain.AccountScope, h
 	return m.storer.SaveConfig(cfg)
 }
 
+// GetProfileLinks returns character-to-profile link mappings.
+func (m *AddonManager) GetProfileLinks() (map[string]string, error) {
+	if m.storer == nil {
+		return make(map[string]string), nil
+	}
+	pm := profile.NewManager(m.storer)
+	return pm.GetProfileLinks()
+}
+
+// LinkCharacterToProfile links a character to a profile and immediately syncs the loadout.
+func (m *AddonManager) LinkCharacterToProfile(charKey string, profileID string) error {
+	if m.storer == nil {
+		return fmt.Errorf("storer not initialized")
+	}
+	pm := profile.NewManager(m.storer)
+	err := pm.LinkCharacterToProfile(charKey, profileID)
+	if err == nil {
+		m.emit("addon-state-changed", nil)
+	}
+	return err
+}
+
+// UnlinkCharacter removes a character's link to any profile.
+func (m *AddonManager) UnlinkCharacter(charKey string) error {
+	if m.storer == nil {
+		return fmt.Errorf("storer not initialized")
+	}
+	pm := profile.NewManager(m.storer)
+	err := pm.UnlinkCharacter(charKey)
+	if err == nil {
+		m.emit("addon-state-changed", nil)
+	}
+	return err
+}
+
+// SetProfileLinkedCharacters sets all characters linked to a profile.
+func (m *AddonManager) SetProfileLinkedCharacters(profileID string, charKeys []string) error {
+	if m.storer == nil {
+		return fmt.Errorf("storer not initialized")
+	}
+	pm := profile.NewManager(m.storer)
+	err := pm.SetProfileLinkedCharacters(profileID, charKeys)
+	if err == nil {
+		m.emit("addon-state-changed", nil)
+	}
+	return err
+}
+
+// CopyScopeSettings duplicates addon enabled/disabled states from sourceScope to targetScope.
+func (m *AddonManager) CopyScopeSettings(sourceScope string, targetScope string, syncCharacters bool) error {
+	if m.storer == nil {
+		return fmt.Errorf("storer not initialized")
+	}
+	pm := profile.NewManager(m.storer)
+	err := pm.CopyScopeSettings(sourceScope, targetScope, syncCharacters)
+	if err == nil {
+		m.emit("addon-state-changed", nil)
+	}
+	return err
+}
+
 // ListInstalled returns all locally installed addons for the global scope.
 func (m *AddonManager) ListInstalled() ([]domain.Addon, error) {
 	return m.ListInstalledForScope("")
@@ -223,7 +284,25 @@ func (m *AddonManager) ListInstalledForScope(scope string) ([]domain.Addon, erro
 	}
 
 	cfg, err := m.storer.GetConfig()
-	if err == nil && cfg.AddonPath != "" {
+	if strings.HasPrefix(scope, "profile:") {
+		pm := profile.NewManager(m.storer)
+		pID := strings.TrimPrefix(scope, "profile:")
+		enabledMap, pErr := pm.GetProfileAddonMap(pID)
+		if pErr == nil {
+			for i, addon := range addons {
+				folderName := filepath.Base(addon.InstalledPath)
+				if enabled, ok := enabledMap[folderName]; ok {
+					addons[i].IsEnabled = enabled
+				} else {
+					addons[i].IsEnabled = true
+				}
+			}
+		} else {
+			for i := range addons {
+				addons[i].IsEnabled = true
+			}
+		}
+	} else if err == nil && cfg.AddonPath != "" {
 		settingsPath := filepath.Join(filepath.Dir(cfg.AddonPath), "AddOnSettings.txt")
 
 		var accountChars []string
@@ -350,6 +429,21 @@ func (m *AddonManager) SetAddonEnabledForScope(folderName string, enabled bool, 
 		}
 	}
 
+	// If modifying a profile scope directly
+	if strings.HasPrefix(scope, "profile:") {
+		pID := strings.TrimPrefix(scope, "profile:")
+		pm := profile.NewManager(m.storer)
+		if pErr := pm.SetProfileAddonEnabled(pID, targetFolder, enabled); pErr != nil {
+			return pErr
+		}
+		if targetAddon != nil {
+			targetAddon.IsEnabled = enabled
+			m.emit("addon-state-changed", *targetAddon)
+		}
+		m.emit("queue-task-finished", nil)
+		return nil
+	}
+
 	var accountChars []string
 	if strings.HasPrefix(scope, "account:") {
 		scopes, _ := profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
@@ -371,6 +465,14 @@ func (m *AddonManager) SetAddonEnabledForScope(folderName string, enabled bool, 
 	})
 	if err != nil {
 		return fmt.Errorf("failed to modify AddOnSettings.txt: %w", err)
+	}
+
+	// If this character is linked to a profile, update the profile and all co-linked characters
+	if cfg.ProfileLinks != nil {
+		if linkedPID, ok := cfg.ProfileLinks[scope]; ok && linkedPID != "" {
+			pm := profile.NewManager(m.storer)
+			_ = pm.SetProfileAddonEnabled(linkedPID, targetFolder, enabled)
+		}
 	}
 
 	if targetAddon != nil {

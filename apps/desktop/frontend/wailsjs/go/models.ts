@@ -794,6 +794,7 @@ export namespace profile {
     // Go type: time
     created_at: any;
     source_scope?: string;
+    linked_characters?: string[];
 
     static createFrom(source: any = {}) {
       return new Profile(source);
@@ -805,6 +806,7 @@ export namespace profile {
       this.name = source["name"];
       this.created_at = this.convertValues(source["created_at"], null);
       this.source_scope = source["source_scope"];
+      this.linked_characters = source["linked_characters"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {

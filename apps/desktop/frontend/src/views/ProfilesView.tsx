@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useProfileStore } from "../stores/profileStore";
 import { useAddonStore } from "../stores/addonStore";
+import { profile } from "../../wailsjs/go/models";
 import {
   Layers,
   Save,
@@ -10,10 +11,12 @@ import {
   Loader2,
   Tag,
   UserCog,
+  Link2,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { AccountManagerModal } from "../components/AccountManagerModal";
+import { LinkCharactersModal } from "../components/LinkCharactersModal";
 import { toast } from "react-hot-toast";
 import { ErrorBox, EmptyState, LoadingView } from "../components/UIComponents";
 
@@ -38,6 +41,8 @@ export const ProfilesView: React.FC = () => {
   const [applyTargetScope, setApplyTargetScope] = useState<string>("all");
   const [applySyncCharacters, setApplySyncCharacters] = useState<boolean>(true);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [managingLinksProfile, setManagingLinksProfile] =
+    useState<profile.Profile | null>(null);
 
   const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
   const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
@@ -263,23 +268,48 @@ export const ProfilesView: React.FC = () => {
                       "MMM d, yyyy h:mm a",
                     )}
                   </p>
+
+                  <div className="flex flex-wrap items-center gap-2 mt-3">
+                    {p.linked_characters && p.linked_characters.length > 0 ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        <Link2 className="w-3.5 h-3.5" />
+                        {p.linked_characters.length} Linked Character
+                        {p.linked_characters.length > 1 ? "s" : ""}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal-light">
+                        No characters linked
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="p-4 bg-eso-charcoal/20 flex gap-3">
+                <div className="p-4 bg-eso-charcoal/20 flex flex-col gap-2.5">
                   <button
-                    onClick={() => handleOpenApply(p.id)}
-                    className="flex-1 flex items-center justify-center gap-2 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
+                    type="button"
+                    onClick={() => setManagingLinksProfile(p)}
+                    className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 bg-eso-charcoal/70 hover:bg-eso-charcoal border border-eso-charcoal-light hover:border-purple-500/50 text-eso-light rounded-lg transition-colors text-xs font-medium"
                   >
-                    <Play className="w-4 h-4" />
-                    Apply Loadout
+                    <Link2 className="w-3.5 h-3.5 text-purple-400" />
+                    Manage Linked Characters
                   </button>
-                  <button
-                    onClick={() => setProfileToDelete(p.id)}
-                    className="p-2 text-eso-stone hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
-                    title="Delete Profile"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleOpenApply(p.id)}
+                      className="flex-1 flex items-center justify-center gap-2 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
+                    >
+                      <Play className="w-4 h-4" />
+                      Apply Loadout
+                    </button>
+                    <button
+                      onClick={() => setProfileToDelete(p.id)}
+                      className="p-2 text-eso-stone hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                      title="Delete Profile"
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -357,6 +387,12 @@ export const ProfilesView: React.FC = () => {
         }
         confirmText="Apply Profile"
         isDestructive={false}
+      />
+
+      <LinkCharactersModal
+        isOpen={!!managingLinksProfile}
+        onClose={() => setManagingLinksProfile(null)}
+        targetProfile={managingLinksProfile}
       />
 
       <AccountManagerModal

@@ -1,8 +1,10 @@
 package profile
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -20,6 +22,7 @@ func (m *mockStorer) GetConfig() (store.Config, error) {
 }
 
 func (m *mockStorer) SaveConfig(config store.Config) error {
+	m.config = config
 	return nil
 }
 
@@ -433,5 +436,179 @@ AddonA 1
 
 	if scopes.Accounts[0].Name != "@MyActualAccount" {
 		t.Errorf("Expected @MyActualAccount, got %s", scopes.Accounts[0].Name)
+	}
+}
+
+func TestManager_ProfileLinking(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: filepath.Join(tempDir, "AddOns"),
+		},
+	}
+	m := NewManager(storer)
+
+	// Create a dummy profile
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-healer",
+			Name:        "Healer Loadout",
+			SourceScope: "all",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-healer.txt"), []byte("SetAddonVersion LibCustomMenu 1\nSetAddonVersion BanditsUserInterface 1\n"), 0644)
+
+	// Initially no links
+	links, err := m.GetProfileLinks()
+	if err != nil {
+		t.Fatalf("GetProfileLinks failed: %v", err)
+	}
+	if len(links) != 0 {
+		t.Fatalf("expected 0 links, got %d", len(links))
+	}
+
+	// Link a character
+	err = m.LinkCharacterToProfile("char:NA-HealBot", "prof-healer")
+	if err != nil {
+		t.Fatalf("LinkCharacterToProfile failed: %v", err)
+	}
+
+	// Verify links
+	links, err = m.GetProfileLinks()
+	if err != nil {
+		t.Fatalf("GetProfileLinks failed: %v", err)
+	}
+	if links["char:NA-HealBot"] != "prof-healer" {
+		t.Errorf("expected link to prof-healer, got %s", links["char:NA-HealBot"])
+	}
+
+	// Verify ListProfiles returns LinkedCharacters
+	profs, err := m.ListProfiles()
+	if err != nil {
+		t.Fatalf("ListProfiles failed: %v", err)
+	}
+	if len(profs) != 1 || len(profs[0].LinkedCharacters) != 1 || profs[0].LinkedCharacters[0] != "char:NA-HealBot" {
+		t.Errorf("expected prof-healer to have char:NA-HealBot linked, got %+v", profs)
+	}
+
+	// Set multiple linked characters
+	err = m.SetProfileLinkedCharacters("prof-healer", []string{"char:NA-HealBot", "char:EU-HolyPriest"})
+	if err != nil {
+		t.Fatalf("SetProfileLinkedCharacters failed: %v", err)
+	}
+	profs, err = m.ListProfiles()
+	if err != nil {
+		t.Fatalf("ListProfiles failed: %v", err)
+	}
+	if len(profs[0].LinkedCharacters) != 2 {
+		t.Errorf("expected 2 linked characters, got %d", len(profs[0].LinkedCharacters))
+	}
+
+	// Unlink one
+	err = m.UnlinkCharacter("char:NA-HealBot")
+	if err != nil {
+		t.Fatalf("UnlinkCharacter failed: %v", err)
+	}
+	links, _ = m.GetProfileLinks()
+	if _, ok := links["char:NA-HealBot"]; ok {
+		t.Errorf("char:NA-HealBot should be unlinked")
+	}
+	if links["char:EU-HolyPriest"] != "prof-healer" {
+		t.Errorf("char:EU-HolyPriest should still be linked")
+	}
+
+	// Delete profile cascades unlinking
+	err = m.DeleteProfile("prof-healer")
+	if err != nil {
+		t.Fatalf("DeleteProfile failed: %v", err)
+	}
+	links, _ = m.GetProfileLinks()
+	if len(links) != 0 {
+		t.Errorf("expected all links cleared on profile deletion, got %+v", links)
+	}
+}
+
+func TestManager_CopyScopeSettings(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	addonDir := filepath.Join(tempDir, "Elder Scrolls Online", "live", "AddOns")
+	os.MkdirAll(addonDir, 0755)
+	settingsPath := filepath.Join(filepath.Dir(addonDir), "AddOnSettings.txt")
+
+	initialSettings := `SetAddonVersion BanditsUserInterface 1
+SetAddonVersion MapPins 0
+#NA Megaserver-TankChar
+SetAddonVersion BanditsUserInterface 0
+SetAddonVersion MapPins 1
+`
+	os.WriteFile(settingsPath, []byte(initialSettings), 0644)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: addonDir,
+		},
+	}
+	m := NewManager(storer)
+
+	// Create a profile
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-tank",
+			Name:        "Tank Profile",
+			SourceScope: "char:NA Megaserver-TankChar",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-tank.txt"), []byte("SetAddonVersion BanditsUserInterface 0\nSetAddonVersion MapPins 1\n"), 0644)
+
+	// Copy from profile to another character
+	err := m.CopyScopeSettings("profile:prof-tank", "char:NA Megaserver-NewChar", false)
+	if err != nil {
+		t.Fatalf("CopyScopeSettings failed: %v", err)
+	}
+
+	content, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(content), "#NA Megaserver-NewChar") {
+		t.Fatalf("expected #NA Megaserver-NewChar in settings file:\n%s", string(content))
+	}
+
+	// Copy from global to tank character
+	err = m.CopyScopeSettings("global", "char:NA Megaserver-TankChar", false)
+	if err != nil {
+		t.Fatalf("CopyScopeSettings from global failed: %v", err)
+	}
+
+	content, _ = os.ReadFile(settingsPath)
+	// TankChar should now match global: BanditsUserInterface 1, MapPins 0
+	lines := strings.Split(string(content), "\n")
+	inTank := false
+	for _, l := range lines {
+		if strings.TrimSpace(l) == "#NA Megaserver-TankChar" {
+			inTank = true
+			continue
+		}
+		if inTank && strings.HasPrefix(l, "#") {
+			break
+		}
+		if inTank && strings.HasPrefix(l, "SetAddonVersion BanditsUserInterface") {
+			if !strings.HasSuffix(strings.TrimSpace(l), "1") {
+				t.Errorf("expected TankChar to have BanditsUserInterface enabled (1) after copy from global, got %s", l)
+			}
+		}
 	}
 }

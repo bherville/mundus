@@ -114,6 +114,26 @@ export function GetAddonScopes(): Promise<domain.AddonScopes>;
 
 export function GetAccountScopesConfig(): Promise<any>;
 
+export function GetProfileLinks(): Promise<Record<string, string>>;
+
+export function LinkCharacterToProfile(
+  arg1: string,
+  arg2: string,
+): Promise<void>;
+
+export function UnlinkCharacter(arg1: string): Promise<void>;
+
+export function SetProfileLinkedCharacters(
+  arg1: string,
+  arg2: Array<string>,
+): Promise<void>;
+
+export function CopyScopeSettings(
+  arg1: string,
+  arg2: string,
+  arg3: boolean,
+): Promise<void>;
+
 export function SaveAccountScopes(
   arg1: Array<domain.AccountScope>,
   arg2: Array<string>,

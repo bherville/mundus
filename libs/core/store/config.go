@@ -80,6 +80,7 @@ type Config struct {
 	SocialProfileResetNotice bool `json:"social_profile_reset_notice,omitempty" mapstructure:"social_profile_reset_notice"`
 	CustomAccounts           []domain.AccountScope `json:"custom_accounts,omitempty" mapstructure:"custom_accounts"`
 	HiddenScopes             []string              `json:"hidden_scopes,omitempty" mapstructure:"hidden_scopes"`
+	ProfileLinks             map[string]string     `json:"profile_links,omitempty" mapstructure:"profile_links"`
 }
 
 // IsServiceEnabled checks whether the given privacy service is enabled in this configuration.

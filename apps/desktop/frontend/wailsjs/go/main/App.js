@@ -158,6 +158,26 @@ export function GetAccountScopesConfig() {
   return window["go"]["main"]["App"]["GetAccountScopesConfig"]();
 }
 
+export function GetProfileLinks() {
+  return window["go"]["main"]["App"]["GetProfileLinks"]();
+}
+
+export function LinkCharacterToProfile(arg1, arg2) {
+  return window["go"]["main"]["App"]["LinkCharacterToProfile"](arg1, arg2);
+}
+
+export function UnlinkCharacter(arg1) {
+  return window["go"]["main"]["App"]["UnlinkCharacter"](arg1);
+}
+
+export function SetProfileLinkedCharacters(arg1, arg2) {
+  return window["go"]["main"]["App"]["SetProfileLinkedCharacters"](arg1, arg2);
+}
+
+export function CopyScopeSettings(arg1, arg2, arg3) {
+  return window["go"]["main"]["App"]["CopyScopeSettings"](arg1, arg2, arg3);
+}
+
 export function SaveAccountScopes(arg1, arg2) {
   return window["go"]["main"]["App"]["SaveAccountScopes"](arg1, arg2);
 }

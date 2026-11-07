@@ -7,6 +7,10 @@ import {
   QueueApplyProfile,
   QueueApplyProfileWithScope,
   QueueDeleteProfile,
+  GetProfileLinks,
+  LinkCharacterToProfile,
+  UnlinkCharacter,
+  SetProfileLinkedCharacters,
 } from "../../wailsjs/go/main/App";
 import { profile } from "../../wailsjs/go/models";
 
@@ -17,12 +21,17 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   QueueApplyProfile: vi.fn(),
   QueueApplyProfileWithScope: vi.fn(),
   QueueDeleteProfile: vi.fn(),
+  GetProfileLinks: vi.fn().mockResolvedValue({}),
+  LinkCharacterToProfile: vi.fn().mockResolvedValue(undefined),
+  UnlinkCharacter: vi.fn().mockResolvedValue(undefined),
+  SetProfileLinkedCharacters: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe("profileStore", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    useProfileStore.setState({ profiles: [], loading: false, error: null });
+    vi.mocked(GetProfileLinks).mockResolvedValue({});
+    useProfileStore.setState({ profiles: [], profileLinks: {}, loading: false, error: null });
   });
 
   it("fetchProfiles updates state on success", async () => {
@@ -106,5 +115,27 @@ describe("profileStore", () => {
     await store.deleteProfile("1");
 
     expect(QueueDeleteProfile).toHaveBeenCalledWith("1");
+  });
+
+  it("linkCharacter calls LinkCharacterToProfile and refreshes profiles", async () => {
+    vi.mocked(LinkCharacterToProfile).mockResolvedValueOnce(undefined);
+    vi.mocked(ListProfiles).mockResolvedValueOnce([]);
+    vi.mocked(GetProfileLinks).mockResolvedValueOnce({ "char:1": "prof-1" });
+
+    const store = useProfileStore.getState();
+    await store.linkCharacter("char:1", "prof-1");
+
+    expect(LinkCharacterToProfile).toHaveBeenCalledWith("char:1", "prof-1");
+  });
+
+  it("unlinkCharacter calls UnlinkCharacter and refreshes profiles", async () => {
+    vi.mocked(UnlinkCharacter).mockResolvedValueOnce(undefined);
+    vi.mocked(ListProfiles).mockResolvedValueOnce([]);
+    vi.mocked(GetProfileLinks).mockResolvedValueOnce({});
+
+    const store = useProfileStore.getState();
+    await store.unlinkCharacter("char:1");
+
+    expect(UnlinkCharacter).toHaveBeenCalledWith("char:1");
   });
 });

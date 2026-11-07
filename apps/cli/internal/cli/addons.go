@@ -50,6 +50,103 @@ func init() {
 
 	importLinkCmd.Flags().BoolVarP(&importLinkYes, "yes", "y", false, "Automatically confirm installation without prompting")
 	rootCmd.AddCommand(importLinkCmd)
+
+	enableCmd.Flags().StringVarP(&addonScope, "scope", "s", "", "Scope (empty/global, account:<name>, char:<key>, or profile:<id>)")
+	enableCmd.Flags().BoolVar(&addonSyncCharacters, "sync-characters", true, "Sync to individual characters when enabling globally")
+	rootCmd.AddCommand(enableCmd)
+
+	disableCmd.Flags().StringVarP(&addonScope, "scope", "s", "", "Scope (empty/global, account:<name>, char:<key>, or profile:<id>)")
+	disableCmd.Flags().BoolVar(&addonSyncCharacters, "sync-characters", true, "Sync to individual characters when disabling globally")
+	rootCmd.AddCommand(disableCmd)
+
+	copyScopeCmd.Flags().StringVar(&copyFromScope, "from", "", "Source scope (global, account:<name>, char:<key>, or profile:<id>)")
+	copyScopeCmd.Flags().StringVar(&copyToScope, "to", "", "Target scope (global, account:<name>, char:<key>, or profile:<id>)")
+	copyScopeCmd.Flags().BoolVar(&copySyncCharacters, "sync-characters", true, "Sync to individual characters if target is global/account")
+	_ = copyScopeCmd.MarkFlagRequired("from")
+	_ = copyScopeCmd.MarkFlagRequired("to")
+	rootCmd.AddCommand(copyScopeCmd)
+}
+
+var (
+	addonScope          string
+	addonSyncCharacters bool
+	copyFromScope       string
+	copyToScope         string
+	copySyncCharacters  bool
+)
+
+var enableCmd = &cobra.Command{
+	Use:   "enable [addon_dir]",
+	Short: "Enable an addon globally or for a specific scope/profile",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		addonDir := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.AddonManager.SetAddonEnabledForScope(addonDir, true, addonScope, addonSyncCharacters)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		scopeDesc := addonScope
+		if scopeDesc == "" {
+			scopeDesc = "global"
+		}
+		fmt.Printf("Enabled '%s' for scope '%s'.\n", addonDir, scopeDesc)
+	},
+}
+
+var disableCmd = &cobra.Command{
+	Use:   "disable [addon_dir]",
+	Short: "Disable an addon globally or for a specific scope/profile",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		addonDir := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.AddonManager.SetAddonEnabledForScope(addonDir, false, addonScope, addonSyncCharacters)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		scopeDesc := addonScope
+		if scopeDesc == "" {
+			scopeDesc = "global"
+		}
+		fmt.Printf("Disabled '%s' for scope '%s'.\n", addonDir, scopeDesc)
+	},
+}
+
+var copyScopeCmd = &cobra.Command{
+	Use:   "copy-scope",
+	Short: "Copy addon enabled/disabled settings from one scope/profile to another",
+	Run: func(cmd *cobra.Command, args []string) {
+		if copyFromScope == "" || copyToScope == "" {
+			PrintError(fmt.Errorf("both --from and --to flags are required"))
+			return
+		}
+
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.AddonManager.CopyScopeSettings(copyFromScope, copyToScope, copySyncCharacters)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Printf("Successfully copied addon settings from '%s' to '%s'.\n", copyFromScope, copyToScope)
+	},
 }
 
 var (

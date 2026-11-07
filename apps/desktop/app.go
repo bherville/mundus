@@ -632,6 +632,47 @@ func (a *App) QueueDeleteProfile(id string) {
 	})
 }
 
+// GetProfileLinks returns character-to-profile link mappings.
+func (a *App) GetProfileLinks() (map[string]string, error) {
+	if a.profilem == nil {
+		return make(map[string]string), nil
+	}
+	return a.profilem.GetProfileLinks()
+}
+
+// LinkCharacterToProfile links a character to a profile and syncs its loadout.
+func (a *App) LinkCharacterToProfile(charKey string, profileID string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.LinkCharacterToProfile(charKey, profileID)
+}
+
+// UnlinkCharacter unlinks a character from any profile.
+func (a *App) UnlinkCharacter(charKey string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.UnlinkCharacter(charKey)
+}
+
+// SetProfileLinkedCharacters sets all characters linked to a profile.
+func (a *App) SetProfileLinkedCharacters(profileID string, charKeys []string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.SetProfileLinkedCharacters(profileID, charKeys)
+}
+
+// CopyScopeSettings duplicates addon enabled/disabled states between any two scopes.
+func (a *App) CopyScopeSettings(sourceScope string, targetScope string, syncCharacters bool) error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.CopyScopeSettings(sourceScope, targetScope, syncCharacters)
+}
+
 // GetProviders returns list of available sub-providers.
 func (a *App) GetProviders() []domain.ProviderInfo {
 	addonm := a.getAddonManager()

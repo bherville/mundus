@@ -34,6 +34,7 @@ import {
   ListInstalledAddonsForScope,
   GetAddonScopes,
   SaveAccountScopes,
+  CopyScopeSettings,
   GetCategories,
   BrowseAddons,
   GetProviders,
@@ -144,6 +145,11 @@ interface AddonState {
   saveAccountScopes: (
     customAccounts: domain.AccountScope[],
     hiddenScopes: string[],
+  ) => Promise<void>;
+  copyScopeSettings: (
+    sourceScope: string,
+    targetScope: string,
+    syncCharacters?: boolean,
   ) => Promise<void>;
   openDependencyModal: (
     urlOrId: string,
@@ -521,6 +527,20 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     try {
       await SaveAccountScopes(customAccounts, hiddenScopes);
       await get().fetchScopes();
+      await get().fetchInstalled();
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      throw err;
+    }
+  },
+
+  copyScopeSettings: async (
+    sourceScope: string,
+    targetScope: string,
+    syncCharacters: boolean = true,
+  ) => {
+    try {
+      await CopyScopeSettings(sourceScope, targetScope, syncCharacters);
       await get().fetchInstalled();
     } catch (err: any) {
       set({ error: err.message || String(err) });
