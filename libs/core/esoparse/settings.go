@@ -270,25 +270,6 @@ func (sf *SettingsFile) ScopedEnabledMap(scope string, accountChars []string) ma
 		enabledMap[k] = v
 	}
 
-	if len(defaultMap) == 0 && len(charSectionMaps) > 0 {
-		allAddons := make(map[string]bool)
-		for _, m := range charSectionMaps {
-			for k := range m {
-				allAddons[k] = true
-			}
-		}
-		for addon := range allAddons {
-			anyEnabled := false
-			for _, m := range charSectionMaps {
-				if m[addon] {
-					anyEnabled = true
-					break
-				}
-			}
-			enabledMap[addon] = anyEnabled
-		}
-	}
-
 	for k, v := range sf.LegacyEntries {
 		if _, exists := enabledMap[k]; !exists {
 			enabledMap[k] = v
@@ -383,12 +364,24 @@ func (sf *SettingsFile) SetEnabled(addonDir string, enabled bool, scope string, 
 		}
 		updateSection(charSec)
 	} else if strings.HasPrefix(scope, "account:") {
-		updateSection(defaultSec)
-		if syncCharacters && len(targetAccountChars) > 0 {
+		if len(targetAccountChars) > 0 {
+			foundChars := make(map[string]bool)
 			for _, sec := range sf.Sections {
 				secClean := strings.ToLower(strings.TrimPrefix(sec.Header, "#"))
 				if targetAccountChars[secClean] {
 					updateSection(sec)
+					foundChars[secClean] = true
+				}
+			}
+			for charKey := range targetAccountChars {
+				if !foundChars[charKey] {
+					newCharSec := &SettingsSection{
+						Header:  "#" + charKey,
+						Entries: make([]SettingsEntry, len(defaultSec.Entries)),
+					}
+					copy(newCharSec.Entries, defaultSec.Entries)
+					updateSection(newCharSec)
+					sf.Sections = append(sf.Sections, newCharSec)
 				}
 			}
 		}
