@@ -156,3 +156,33 @@ AddonNew 1
 		t.Errorf("expected OldAddon to be false after SetEnabled")
 	}
 }
+
+func TestSettingsFile_CharacterDisableDoesNotAffectGlobal(t *testing.T) {
+	raw := `#Version 101038
+#AddOnsEnabled 1
+#NA Megaserver-Char1
+AddonA 1
+AddonB 1
+#NA Megaserver-Char2
+AddonB 1
+`
+	sf, err := ParseAddOnSettings(strings.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Disable AddonA for Char1
+	sf.SetEnabled("AddonA", false, "char:NA Megaserver-Char1", false, nil)
+
+	// Char1 has AddonA=false
+	char1Map := sf.ScopedEnabledMap("char:NA Megaserver-Char1", nil)
+	if char1Map["AddonA"] != false {
+		t.Errorf("expected Char1 to have AddonA=false, got %v", char1Map["AddonA"])
+	}
+
+	// Global scope should NOT have AddonA marked as false
+	globalMap := sf.ScopedEnabledMap("", nil)
+	if enabled, ok := globalMap["AddonA"]; ok && !enabled {
+		t.Errorf("Global scope has AddonA=false after disabling only for character!")
+	}
+}
