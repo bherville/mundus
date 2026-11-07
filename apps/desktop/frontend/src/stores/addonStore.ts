@@ -849,8 +849,8 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   setAddonEnabled: async (folderName: string, enabled: boolean) => {
     set({ error: null });
     // Optimistically update installed state and active details
-    set((state) => ({
-      installed: state.installed.map((a) => {
+    set((state) => {
+      const updatedInstalled = state.installed.map((a) => {
         const base = a.installed_path
           ? a.installed_path.split(/[\\/]/).pop() || ""
           : "";
@@ -859,20 +859,33 @@ export const useAddonStore = create<AddonState>((set, get) => ({
           a.metadata?.id === folderName ||
           a.metadata?.name === folderName
         ) {
-          return { ...a, is_enabled: enabled };
+          return domain.Addon.createFrom({ ...a, is_enabled: enabled });
         }
         return a;
-      }),
-      activeAddonDetails:
-        state.activeAddonDetails &&
-        ((state.activeAddonDetails as any).installed_path
-          ?.split(/[\\/]/)
-          .pop() === folderName ||
-          state.activeAddonDetails.name === folderName ||
-          state.activeAddonDetails.id === folderName)
-          ? ({ ...state.activeAddonDetails, is_enabled: enabled } as any)
-          : state.activeAddonDetails,
-    }));
+      });
+
+      let updatedDetails = state.activeAddonDetails;
+      if (updatedDetails) {
+        const d = updatedDetails as any;
+        const dBase = d.installed_path
+          ? d.installed_path.split(/[\\/]/).pop() || ""
+          : "";
+        const dId = d.id || d.metadata?.id;
+        const dName = d.name || d.metadata?.name;
+        if (
+          dBase === folderName ||
+          dId === folderName ||
+          dName === folderName
+        ) {
+          updatedDetails = { ...d, is_enabled: enabled } as any;
+        }
+      }
+
+      return {
+        installed: updatedInstalled,
+        activeAddonDetails: updatedDetails,
+      };
+    });
 
     try {
       const { activeScope, syncCharacters } = get();

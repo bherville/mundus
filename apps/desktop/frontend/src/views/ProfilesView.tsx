@@ -164,7 +164,7 @@ export const ProfilesView: React.FC = () => {
               {scopes && scopes.accounts && scopes.accounts.length > 0 && (
                 <optgroup label="Accounts">
                   {scopes.accounts.map((acc) => (
-                    <option key={acc.id} value={acc.id}>
+                    <option key={acc.key} value={acc.key}>
                       Account: {acc.name}
                     </option>
                   ))}
@@ -173,7 +173,7 @@ export const ProfilesView: React.FC = () => {
               {scopes && scopes.characters && scopes.characters.length > 0 && (
                 <optgroup label="Characters">
                   {scopes.characters.map((char) => (
-                    <option key={char.id} value={char.id}>
+                    <option key={char.key} value={char.key}>
                       {char.name} {char.server ? `(${char.server})` : ""}
                     </option>
                   ))}
@@ -307,7 +307,7 @@ export const ProfilesView: React.FC = () => {
                 {scopes && scopes.accounts && scopes.accounts.length > 0 && (
                   <optgroup label="Accounts">
                     {scopes.accounts.map((acc) => (
-                      <option key={acc.id} value={acc.id}>
+                      <option key={acc.key} value={acc.key}>
                         Account: {acc.name}
                       </option>
                     ))}
@@ -318,7 +318,7 @@ export const ProfilesView: React.FC = () => {
                   scopes.characters.length > 0 && (
                     <optgroup label="Characters">
                       {scopes.characters.map((char) => (
-                        <option key={char.id} value={char.id}>
+                        <option key={char.key} value={char.key}>
                           {char.name} {char.server ? `(${char.server})` : ""}
                         </option>
                       ))}
