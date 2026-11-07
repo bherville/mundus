@@ -39,6 +39,69 @@ func isIgnoredSavedVarFile(fileName string) bool {
 	return false
 }
 
+// parseZOIngame extracts local player accounts and character names from ESO's native
+// ZO_Ingame.lua file, looking specifically at the 8-space account level under ["Default"].
+func parseZOIngame(filePath string) map[string]map[string]domain.CharacterScope {
+	result := make(map[string]map[string]domain.CharacterScope)
+	file, err := os.Open(filePath)
+	if err != nil {
+		return result
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	currentAccount := ""
+
+	// Top-level account table: 8 spaces (or 2 tabs), e.g. '        ["@AccountName"] ='
+	topLevelAccountRegex := regexp.MustCompile(`^(?: {8}|\t{2})\["(@[^"]+)"\]\s*=\s*\{?`)
+	// Character table under account: 12 spaces (or 3 tabs), e.g. '            ["Character Name"] ='
+	charTableRegex := regexp.MustCompile(`^(?: {12}|\t{3})\["([^"$][^"]*)"\]\s*=\s*\{?`)
+
+	for scanner.Scan() {
+		rawLine := scanner.Text()
+
+		if m := topLevelAccountRegex.FindStringSubmatch(rawLine); len(m) > 1 {
+			currentAccount = m[1]
+			if _, exists := result[currentAccount]; !exists {
+				result[currentAccount] = make(map[string]domain.CharacterScope)
+			}
+			continue
+		}
+
+		if currentAccount != "" {
+			// Account block ends when returning to 8 spaces with '},'
+			if (strings.HasPrefix(rawLine, "        },") || strings.HasPrefix(rawLine, "\t\t},")) && strings.TrimSpace(rawLine) == "}," {
+				currentAccount = ""
+				continue
+			}
+
+			if m := charTableRegex.FindStringSubmatch(rawLine); len(m) > 1 {
+				name := CleanCharacterName(m[1])
+				if name != "" && !strings.HasPrefix(name, "$") {
+					result[currentAccount][name] = domain.CharacterScope{
+						Name:        name,
+						AccountName: currentAccount,
+					}
+				}
+				continue
+			}
+
+			// Also check for $LastCharacterName
+			trimmed := strings.TrimSpace(rawLine)
+			if m := lastCharRegex.FindStringSubmatch(trimmed); len(m) > 1 {
+				name := CleanCharacterName(m[1])
+				if name != "" && !strings.HasPrefix(name, "$") {
+					result[currentAccount][name] = domain.CharacterScope{
+						Name:        name,
+						AccountName: currentAccount,
+					}
+				}
+			}
+		}
+	}
+	return result
+}
+
 // DiscoverScopes inspects AddOnSettings.txt and SavedVariables to discover
 // all player accounts and character profiles.
 func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes, error) {
@@ -100,72 +163,80 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 	accountToChars := make(map[string]map[string]domain.CharacterScope) // account -> charKey/name -> CharacterScope
 	zoIngameAccounts := make(map[string]bool)
 
-	if svEntries, err := os.ReadDir(savedVarsPath); err == nil {
-		// Prioritize ZO_Ingame.lua, then other .lua files
-		var filesToScan []string
-		for _, entry := range svEntries {
-			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".lua") {
-				if isIgnoredSavedVarFile(entry.Name()) {
-					continue
-				}
-				if entry.Name() == "ZO_Ingame.lua" {
-					filesToScan = append([]string{filepath.Join(savedVarsPath, entry.Name())}, filesToScan...)
-				} else {
+	// First, check ZO_Ingame.lua directly as the authoritative source
+	zoPath := filepath.Join(savedVarsPath, "ZO_Ingame.lua")
+	if _, err := os.Stat(zoPath); err == nil {
+		zoAccounts := parseZOIngame(zoPath)
+		if len(zoAccounts) > 0 {
+			for acc, chars := range zoAccounts {
+				accountToChars[acc] = chars
+				zoIngameAccounts[acc] = true
+			}
+		}
+	}
+
+	// Fallback to other .lua files only if ZO_Ingame.lua was not found or yielded no accounts
+	if len(accountToChars) == 0 {
+		if svEntries, err := os.ReadDir(savedVarsPath); err == nil {
+			var filesToScan []string
+			for _, entry := range svEntries {
+				if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".lua") {
+					if isIgnoredSavedVarFile(entry.Name()) {
+						continue
+					}
 					filesToScan = append(filesToScan, filepath.Join(savedVarsPath, entry.Name()))
 				}
 			}
-		}
 
-		// Scan up to 10 files to keep discovery fast
-		scannedCount := 0
-		for _, fp := range filesToScan {
-			if scannedCount >= 10 {
-				break
-			}
-			info, statErr := os.Stat(fp)
-			if statErr != nil || info.Size() > 2*1024*1024 { // skip files larger than 2MB
-				continue
-			}
-			scannedCount++
+			// Scan up to 10 files to keep discovery fast
+			scannedCount := 0
+			for _, fp := range filesToScan {
+				if scannedCount >= 10 {
+					break
+				}
+				info, statErr := os.Stat(fp)
+				if statErr != nil || info.Size() > 2*1024*1024 { // skip files larger than 2MB
+					continue
+				}
+				scannedCount++
 
-			file, err := os.Open(fp)
-			if err != nil {
-				continue
-			}
-
-			isZOIngame := filepath.Base(fp) == "ZO_Ingame.lua"
-			scanner := bufio.NewScanner(file)
-			currentAccount := ""
-
-			for scanner.Scan() {
-				line := strings.TrimSpace(scanner.Text())
-
-				// Check for account block
-				if m := accountBlockRegex.FindStringSubmatch(line); len(m) > 1 {
-					currentAccount = m[1]
-					if isZOIngame {
-						zoIngameAccounts[currentAccount] = true
-					}
-					if _, exists := accountToChars[currentAccount]; !exists {
-						accountToChars[currentAccount] = make(map[string]domain.CharacterScope)
-					}
+				file, err := os.Open(fp)
+				if err != nil {
 					continue
 				}
 
-				if currentAccount != "" {
-					// Check for $LastCharacterName
-					if m := lastCharRegex.FindStringSubmatch(line); len(m) > 1 {
-						name := CleanCharacterName(m[1])
-						if name != "" && !strings.HasPrefix(name, "$") {
-							accountToChars[currentAccount][name] = domain.CharacterScope{
-								Name:        name,
-								AccountName: currentAccount,
+				scanner := bufio.NewScanner(file)
+				currentAccount := ""
+
+				for scanner.Scan() {
+					line := strings.TrimSpace(scanner.Text())
+
+					// Check for account table opening: e.g. ["@AccountName"] = {
+					if m := accountBlockRegex.FindStringSubmatch(line); len(m) > 1 {
+						if strings.HasSuffix(line, "{") {
+							currentAccount = m[1]
+							if _, exists := accountToChars[currentAccount]; !exists {
+								accountToChars[currentAccount] = make(map[string]domain.CharacterScope)
+							}
+						}
+						continue
+					}
+
+					if currentAccount != "" {
+						// Check for $LastCharacterName
+						if m := lastCharRegex.FindStringSubmatch(line); len(m) > 1 {
+							name := CleanCharacterName(m[1])
+							if name != "" && !strings.HasPrefix(name, "$") {
+								accountToChars[currentAccount][name] = domain.CharacterScope{
+									Name:        name,
+									AccountName: currentAccount,
+								}
 							}
 						}
 					}
 				}
+				file.Close()
 			}
-			file.Close()
 		}
 	}
 

@@ -382,14 +382,21 @@ AddonA 1
 `
 	os.WriteFile(filepath.Join(tempDir, "AddOnSettings.txt"), []byte(settingsContent), 0644)
 
-	// Create ZO_Ingame.lua with @MyActualAccount and MyMainChar
+	// Create ZO_Ingame.lua with @MyActualAccount and MyMainChar, plus deep nested timestamp for @nab999
 	zoContent := `ZO_Ingame_SavedVariables =
 {
     ["Default"] = 
     {
         ["@MyActualAccount"] = 
         {
-            ["$LastCharacterName"] = "MyMainChar",
+            ["MyMainChar"] = 
+            {
+                ["Setting"] = 1,
+            },
+            ["RecentSocial"] = 
+            {
+                ["@nab999"] = 1723250630,
+            },
         },
     },
 }
