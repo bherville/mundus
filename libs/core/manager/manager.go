@@ -7,12 +7,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strconv"
 	"strings"
 	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/esoparse"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/provider"
@@ -796,16 +795,8 @@ func (m *AddonManager) AnalyzeLoadImpact() (map[string]domain.LoadMetrics, error
 
 	profilerData := make(map[string]int64)
 	if svPath != "" {
-		profFilePath := filepath.Join(svPath, "!MundusProfiler.lua")
-		if data, err := os.ReadFile(profFilePath); err == nil {
-			re := regexp.MustCompile(`\["([^"]+)"\]\s*=\s*(\d+)`)
-			matches := re.FindAllStringSubmatch(string(data), -1)
-			for _, match := range matches {
-				if len(match) == 3 {
-					ms, _ := strconv.ParseInt(match[2], 10, 64)
-					profilerData[match[1]] = ms
-				}
-			}
+		if pData, err := esoparse.ParseProfilerSavedVars(svPath); err == nil {
+			profilerData = pData
 		}
 	}
 

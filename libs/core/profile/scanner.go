@@ -1,25 +1,17 @@
 package profile
 
 import (
-	"bufio"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
-)
-
-var (
-	accountBlockRegex    = regexp.MustCompile(`\["(@[^"]+)"\]\s*=`)
-	lastCharRegex        = regexp.MustCompile(`\["\$LastCharacterName"\]\s*=\s*"([^"]+)"`)
-	charKeyRegex         = regexp.MustCompile(`\["([^"]+)"\]\s*=\s*\{`)
-	stripTrailingGrammar = regexp.MustCompile(`\^[A-Za-z0-9]+$`)
+	"gitlab.com/bherville/mundus/libs/core/esoparse"
 )
 
 // CleanCharacterName removes ESO grammar identifiers like "^Mx", "^Fx", etc.
 func CleanCharacterName(name string) string {
-	return stripTrailingGrammar.ReplaceAllString(name, "")
+	return esoparse.CleanCharacterName(name)
 }
 
 // isIgnoredSavedVarFile identifies trade, guild, and harvesting database files that
@@ -40,65 +32,24 @@ func isIgnoredSavedVarFile(fileName string) bool {
 }
 
 // parseZOIngame extracts local player accounts and character names from ESO's native
-// ZO_Ingame.lua file, looking specifically at the 8-space account level under ["Default"].
+// ZO_Ingame.lua file without regex via esoparse.
 func parseZOIngame(filePath string) map[string]map[string]domain.CharacterScope {
 	result := make(map[string]map[string]domain.CharacterScope)
-	file, err := os.Open(filePath)
+	parsed, err := esoparse.ParseZOIngame(filePath)
 	if err != nil {
 		return result
 	}
-	defer file.Close()
 
-	scanner := bufio.NewScanner(file)
-	currentAccount := ""
-
-	// Top-level account table: 8 spaces (or 2 tabs), e.g. '        ["@AccountName"] ='
-	topLevelAccountRegex := regexp.MustCompile(`^(?: {8}|\t{2})\["(@[^"]+)"\]\s*=\s*\{?`)
-	// Character table under account: 12 spaces (or 3 tabs), e.g. '            ["Character Name"] ='
-	charTableRegex := regexp.MustCompile(`^(?: {12}|\t{3})\["([^"$][^"]*)"\]\s*=\s*\{?`)
-
-	for scanner.Scan() {
-		rawLine := scanner.Text()
-
-		if m := topLevelAccountRegex.FindStringSubmatch(rawLine); len(m) > 1 {
-			currentAccount = m[1]
-			if _, exists := result[currentAccount]; !exists {
-				result[currentAccount] = make(map[string]domain.CharacterScope)
-			}
-			continue
-		}
-
-		if currentAccount != "" {
-			// Account block ends when returning to 8 spaces with '},'
-			if (strings.HasPrefix(rawLine, "        },") || strings.HasPrefix(rawLine, "\t\t},")) && strings.TrimSpace(rawLine) == "}," {
-				currentAccount = ""
-				continue
-			}
-
-			if m := charTableRegex.FindStringSubmatch(rawLine); len(m) > 1 {
-				name := CleanCharacterName(m[1])
-				if name != "" && !strings.HasPrefix(name, "$") {
-					result[currentAccount][name] = domain.CharacterScope{
-						Name:        name,
-						AccountName: currentAccount,
-					}
-				}
-				continue
-			}
-
-			// Also check for $LastCharacterName
-			trimmed := strings.TrimSpace(rawLine)
-			if m := lastCharRegex.FindStringSubmatch(trimmed); len(m) > 1 {
-				name := CleanCharacterName(m[1])
-				if name != "" && !strings.HasPrefix(name, "$") {
-					result[currentAccount][name] = domain.CharacterScope{
-						Name:        name,
-						AccountName: currentAccount,
-					}
-				}
+	for acc, chars := range parsed {
+		result[acc] = make(map[string]domain.CharacterScope)
+		for cName, info := range chars {
+			result[acc][cName] = domain.CharacterScope{
+				Name:        info.Name,
+				AccountName: info.AccountName,
 			}
 		}
 	}
+
 	return result
 }
 
@@ -124,39 +75,34 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 	sectionCharacters := make([]domain.CharacterScope, 0)
 	seenCharKeys := make(map[string]bool)
 
-	if file, err := os.Open(settingsPath); err == nil {
-		scanner := bufio.NewScanner(file)
-		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if strings.HasPrefix(line, "#") {
-				header := strings.TrimPrefix(line, "#")
-				lower := strings.ToLower(header)
-				if strings.HasPrefix(lower, "version") ||
-					strings.HasPrefix(lower, "acknowledgedoutofdateaddonsversion") ||
-					strings.HasPrefix(lower, "addonsenabled") ||
-					strings.HasPrefix(lower, "loadoutofdateaddons") ||
-					strings.EqualFold(header, "default") {
-					continue
-				}
+	if sf, err := esoparse.ParseAddOnSettingsFile(settingsPath); err == nil {
+		for _, sec := range sf.Sections {
+			header := strings.TrimPrefix(sec.Header, "#")
+			lower := strings.ToLower(header)
+			if strings.HasPrefix(lower, "version") ||
+				strings.HasPrefix(lower, "acknowledgedoutofdateaddonsversion") ||
+				strings.HasPrefix(lower, "addonsenabled") ||
+				strings.HasPrefix(lower, "loadoutofdateaddons") ||
+				strings.EqualFold(header, "default") {
+				continue
+			}
 
-				// Format: <Server>-<CharacterName>
-				dashIdx := strings.Index(header, "-")
-				if dashIdx > 0 && dashIdx < len(header)-1 {
-					server := strings.TrimSpace(header[:dashIdx])
-					charName := CleanCharacterName(strings.TrimSpace(header[dashIdx+1:]))
-					key := "char:" + header
-					if !seenCharKeys[key] {
-						seenCharKeys[key] = true
-						sectionCharacters = append(sectionCharacters, domain.CharacterScope{
-							Key:    key,
-							Server: server,
-							Name:   charName,
-						})
-					}
+			// Format: <Server>-<CharacterName>
+			dashIdx := strings.Index(header, "-")
+			if dashIdx > 0 && dashIdx < len(header)-1 {
+				server := strings.TrimSpace(header[:dashIdx])
+				charName := CleanCharacterName(strings.TrimSpace(header[dashIdx+1:]))
+				key := "char:" + header
+				if !seenCharKeys[key] {
+					seenCharKeys[key] = true
+					sectionCharacters = append(sectionCharacters, domain.CharacterScope{
+						Key:    key,
+						Server: server,
+						Name:   charName,
+					})
 				}
 			}
 		}
-		file.Close()
 	}
 
 	// 2. Discover @AccountName and CharacterName mappings from SavedVariables
@@ -200,42 +146,22 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 				}
 				scannedCount++
 
-				file, err := os.Open(fp)
+				parsed, err := esoparse.ScanSavedVariablesForAccounts(fp)
 				if err != nil {
 					continue
 				}
 
-				scanner := bufio.NewScanner(file)
-				currentAccount := ""
-
-				for scanner.Scan() {
-					line := strings.TrimSpace(scanner.Text())
-
-					// Check for account table opening: e.g. ["@AccountName"] = {
-					if m := accountBlockRegex.FindStringSubmatch(line); len(m) > 1 {
-						if strings.HasSuffix(line, "{") {
-							currentAccount = m[1]
-							if _, exists := accountToChars[currentAccount]; !exists {
-								accountToChars[currentAccount] = make(map[string]domain.CharacterScope)
-							}
-						}
-						continue
+				for acc, chars := range parsed {
+					if _, exists := accountToChars[acc]; !exists {
+						accountToChars[acc] = make(map[string]domain.CharacterScope)
 					}
-
-					if currentAccount != "" {
-						// Check for $LastCharacterName
-						if m := lastCharRegex.FindStringSubmatch(line); len(m) > 1 {
-							name := CleanCharacterName(m[1])
-							if name != "" && !strings.HasPrefix(name, "$") {
-								accountToChars[currentAccount][name] = domain.CharacterScope{
-									Name:        name,
-									AccountName: currentAccount,
-								}
-							}
+					for cName, cInfo := range chars {
+						accountToChars[acc][cName] = domain.CharacterScope{
+							Name:        cInfo.Name,
+							AccountName: acc,
 						}
 					}
 				}
-				file.Close()
 			}
 		}
 	}
