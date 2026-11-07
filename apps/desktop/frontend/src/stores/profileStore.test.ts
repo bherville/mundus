@@ -3,7 +3,9 @@ import { useProfileStore } from "./profileStore";
 import {
   ListProfiles,
   QueueSaveProfile,
+  QueueSaveProfileWithScope,
   QueueApplyProfile,
+  QueueApplyProfileWithScope,
   QueueDeleteProfile,
 } from "../../wailsjs/go/main/App";
 import { profile } from "../../wailsjs/go/models";
@@ -11,7 +13,9 @@ import { profile } from "../../wailsjs/go/models";
 vi.mock("../../wailsjs/go/main/App", () => ({
   ListProfiles: vi.fn(),
   QueueSaveProfile: vi.fn(),
+  QueueSaveProfileWithScope: vi.fn(),
   QueueApplyProfile: vi.fn(),
+  QueueApplyProfileWithScope: vi.fn(),
   QueueDeleteProfile: vi.fn(),
 }));
 
@@ -52,7 +56,7 @@ describe("profileStore", () => {
     expect(newState.error).toBe("Fetch failed");
   });
 
-  it("saveProfile calls QueueSaveProfile", async () => {
+  it("saveProfile calls QueueSaveProfile when scope is not provided", async () => {
     vi.mocked(QueueSaveProfile).mockResolvedValueOnce(undefined);
 
     const store = useProfileStore.getState();
@@ -61,13 +65,38 @@ describe("profileStore", () => {
     expect(QueueSaveProfile).toHaveBeenCalledWith("New Profile");
   });
 
-  it("applyProfile calls QueueApplyProfile", async () => {
+  it("saveProfile calls QueueSaveProfileWithScope when scope is provided", async () => {
+    vi.mocked(QueueSaveProfileWithScope).mockResolvedValueOnce(undefined);
+
+    const store = useProfileStore.getState();
+    await store.saveProfile("Scoped Profile", "@Account");
+
+    expect(QueueSaveProfileWithScope).toHaveBeenCalledWith(
+      "Scoped Profile",
+      "@Account",
+    );
+  });
+
+  it("applyProfile calls QueueApplyProfile when targetScope is undefined", async () => {
     vi.mocked(QueueApplyProfile).mockResolvedValueOnce(undefined);
 
     const store = useProfileStore.getState();
     await store.applyProfile("1");
 
     expect(QueueApplyProfile).toHaveBeenCalledWith("1");
+  });
+
+  it("applyProfile calls QueueApplyProfileWithScope when targetScope is provided", async () => {
+    vi.mocked(QueueApplyProfileWithScope).mockResolvedValueOnce(undefined);
+
+    const store = useProfileStore.getState();
+    await store.applyProfile("1", "@Account", false);
+
+    expect(QueueApplyProfileWithScope).toHaveBeenCalledWith(
+      "1",
+      "@Account",
+      false,
+    );
   });
 
   it("deleteProfile calls QueueDeleteProfile", async () => {
