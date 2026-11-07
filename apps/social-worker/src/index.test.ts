@@ -38,6 +38,7 @@ class MockD1Database {
     friendships: [],
     blocks: [],
     shares: [],
+    recovery_codes: [],
   };
 
   prepare(sql: string) {
@@ -87,18 +88,110 @@ class MockD1Database {
       this.tables.users = [];
       return { success: true };
     }
+    if (s === "DELETE FROM recovery_codes") {
+      this.tables.recovery_codes = [];
+      return { success: true };
+    }
+    if (
+      s.startsWith(
+        "DELETE FROM recovery_codes WHERE user_id = ? AND purpose = ?",
+      )
+    ) {
+      this.tables.recovery_codes = this.tables.recovery_codes.filter(
+        (rc) => !(rc.user_id === params[0] && rc.purpose === params[1]),
+      );
+      return { success: true };
+    }
+    if (s.startsWith("DELETE FROM recovery_codes WHERE user_id = ?")) {
+      this.tables.recovery_codes = this.tables.recovery_codes.filter(
+        (rc) => rc.user_id !== params[0],
+      );
+      return { success: true };
+    }
+    if (s.startsWith("DELETE FROM recovery_codes WHERE id = ?")) {
+      this.tables.recovery_codes = this.tables.recovery_codes.filter(
+        (rc) => rc.id !== params[0],
+      );
+      return { success: true };
+    }
+    if (s.startsWith("DELETE FROM recovery_codes WHERE expires_at < ?")) {
+      this.tables.recovery_codes = this.tables.recovery_codes.filter(
+        (rc) => rc.expires_at >= params[0],
+      );
+      return { success: true };
+    }
 
-    if (s.startsWith("INSERT INTO users")) {
+    if (s.startsWith("INSERT INTO recovery_codes")) {
       const [
         id,
+        user_id,
+        purpose,
+        code_hash,
+        attempts,
+        created_at,
+        expires_at,
+      ] = params;
+      this.tables.recovery_codes.push({
+        id,
+        user_id,
+        purpose,
+        code_hash,
+        attempts,
+        created_at,
+        expires_at,
+      });
+      return { success: true };
+    }
+
+    if (s.startsWith("UPDATE recovery_codes SET attempts = ? WHERE id = ?")) {
+      const [attempts, id] = params;
+      const row = this.tables.recovery_codes.find((rc) => rc.id === id);
+      if (row) row.attempts = attempts;
+      return { success: true };
+    }
+
+    if (s.includes("FROM recovery_codes WHERE user_id = ? AND purpose = ?")) {
+      const matched = this.tables.recovery_codes
+        .filter((rc) => rc.user_id === params[0] && rc.purpose === params[1])
+        .sort((a, b) => b.created_at - a.created_at);
+      return { results: matched };
+    }
+
+    if (s.startsWith("INSERT INTO users")) {
+      let id,
         handle,
         display_name,
         email,
         token_hash,
         privacy_mode,
+        last_active_at,
         created_at,
-        updated_at,
-      ] = params;
+        updated_at;
+      if (params.length === 9) {
+        [
+          id,
+          handle,
+          display_name,
+          email,
+          token_hash,
+          privacy_mode,
+          last_active_at,
+          created_at,
+          updated_at,
+        ] = params;
+      } else {
+        [
+          id,
+          handle,
+          display_name,
+          email,
+          token_hash,
+          privacy_mode,
+          created_at,
+          updated_at,
+        ] = params;
+        last_active_at = updated_at;
+      }
       if (
         this.tables.users.some(
           (u) => u.handle.toLowerCase() === handle.toLowerCase(),
@@ -111,12 +204,115 @@ class MockD1Database {
         handle,
         display_name,
         email,
+        email_verified: 0,
         token_hash,
         privacy_mode,
+        last_active_at: last_active_at || 0,
+        dormancy_warned_at: null,
         created_at,
         updated_at,
       });
       return { success: true };
+    }
+
+    if (
+      s.includes(
+        "FROM users WHERE handle = ? COLLATE NOCASE OR email = ? COLLATE NOCASE",
+      )
+    ) {
+      const user = this.tables.users.find(
+        (u) =>
+          u.handle.toLowerCase() === params[0].toLowerCase() ||
+          (u.email && u.email.toLowerCase() === params[1].toLowerCase()),
+      );
+      return { results: user ? [user] : [] };
+    }
+
+    if (
+      s.startsWith(
+        "UPDATE users SET last_active_at = ?, dormancy_warned_at = NULL WHERE id = ?",
+      )
+    ) {
+      const [last_active_at, id] = params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.last_active_at = last_active_at;
+        user.dormancy_warned_at = null;
+      }
+      return { success: true };
+    }
+
+    if (
+      s.startsWith(
+        "UPDATE users SET token_hash = ?, email_verified = 1, last_active_at = ?, dormancy_warned_at = NULL, updated_at = ? WHERE id = ?",
+      )
+    ) {
+      const [token_hash, last_active_at, updated_at, id] = params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.token_hash = token_hash;
+        user.email_verified = 1;
+        user.last_active_at = last_active_at;
+        user.dormancy_warned_at = null;
+        user.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+
+    if (
+      s.startsWith(
+        "UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?",
+      )
+    ) {
+      const [updated_at, id] = params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.email_verified = 1;
+        user.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+
+    if (s.startsWith("UPDATE users SET dormancy_warned_at = ? WHERE id = ?")) {
+      const [warned_at, id] = params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.dormancy_warned_at = warned_at;
+      }
+      return { success: true };
+    }
+
+    if (
+      s.includes(
+        "FROM users WHERE last_active_at > 0 AND last_active_at < ? AND dormancy_warned_at IS NULL AND email IS NOT NULL",
+      )
+    ) {
+      const threshold = params[0];
+      const matched = this.tables.users.filter(
+        (u) =>
+          u.last_active_at > 0 &&
+          u.last_active_at < threshold &&
+          !u.dormancy_warned_at &&
+          u.email,
+      );
+      return { results: matched };
+    }
+
+    if (
+      s.includes(
+        "FROM users WHERE last_active_at > 0 AND last_active_at < ? AND (email IS NULL OR (dormancy_warned_at IS NOT NULL AND dormancy_warned_at < ?))",
+      )
+    ) {
+      const expireThreshold = params[0];
+      const warnThreshold = params[1];
+      const matched = this.tables.users.filter(
+        (u) =>
+          u.last_active_at > 0 &&
+          u.last_active_at < expireThreshold &&
+          (!u.email ||
+            (u.dormancy_warned_at && u.dormancy_warned_at < warnThreshold)),
+      );
+      return { results: matched };
     }
 
     if (s.includes("FROM users WHERE token_hash = ?")) {
@@ -218,8 +414,10 @@ class MockD1Database {
 
     // Single user select
     if (
-      s === "SELECT * FROM users WHERE id = ?" ||
-      s === "SELECT id, handle FROM users WHERE id = ?"
+      s.startsWith("SELECT") &&
+      (s === "SELECT * FROM users WHERE id = ?" ||
+        s === "SELECT id, handle FROM users WHERE id = ?" ||
+        s.includes("FROM users WHERE id = ?"))
     ) {
       const user = this.tables.users.find((u) => u.id === params[0]);
       return { results: user ? [user] : [] };
@@ -253,15 +451,21 @@ class MockD1Database {
     }
 
     if (s.startsWith("UPDATE users SET handle =")) {
-      const [handle, display_name, email, privacy_mode, updated_at, id] =
-        params;
-      const user = this.tables.users.find((u) => u.id === id);
+      const user = this.tables.users.find(
+        (u) => u.id === params[params.length - 1],
+      );
       if (user) {
-        user.handle = handle;
-        user.display_name = display_name;
-        user.email = email;
-        user.privacy_mode = privacy_mode;
-        user.updated_at = updated_at;
+        user.handle = params[0];
+        user.display_name = params[1];
+        user.email = params[2];
+        if (params.length === 7) {
+          user.email_verified = params[3];
+          user.privacy_mode = params[4];
+          user.updated_at = params[5];
+        } else {
+          user.privacy_mode = params[3];
+          user.updated_at = params[4];
+        }
       }
       return { success: true };
     }
@@ -286,7 +490,9 @@ class MockD1Database {
     }
 
     if (
-      s.startsWith("DELETE FROM shares WHERE sender_id = ? AND recipient_id = ?")
+      s.startsWith(
+        "DELETE FROM shares WHERE sender_id = ? AND recipient_id = ?",
+      )
     ) {
       this.tables.shares = this.tables.shares.filter(
         (sh) => !(sh.sender_id === params[0] && sh.recipient_id === params[1]),
@@ -390,9 +596,14 @@ class MockD1Database {
       return { success: true };
     }
 
-    if (s.includes("WHERE id = ?") && (s.includes("FROM users") || s.includes("SELECT id, privacy_mode"))) {
+    if (
+      s.includes("WHERE id = ?") &&
+      (s.includes("FROM users") || s.includes("SELECT id, privacy_mode"))
+    ) {
       const targetId = params.length > 0 ? params[params.length - 1] : "";
-      const user = this.tables.users.find((u) => u.id === targetId || u.id === params[0]);
+      const user = this.tables.users.find(
+        (u) => u.id === targetId || u.id === params[0],
+      );
       return { results: user ? [user] : [] };
     }
 
@@ -424,9 +635,7 @@ class MockD1Database {
       return { success: true };
     }
 
-    if (
-      s.startsWith("DELETE FROM shares WHERE expires_at < ?")
-    ) {
+    if (s.startsWith("DELETE FROM shares WHERE expires_at < ?")) {
       const initial = this.tables.shares.length;
       this.tables.shares = this.tables.shares.filter(
         (sh) => sh.expires_at >= params[0],
@@ -598,12 +807,15 @@ describe("Social Worker Endpoints", () => {
       expect(data.stats).toBeDefined();
 
       // 3. Nested /mundus/admin/api path works seamlessly with Zero Trust
-      const req3 = new Request("http://localhost/mundus/admin/api/admin/stats", {
-        method: "GET",
-        headers: {
-          "Cf-Access-Jwt-Assertion": fakeJwt,
+      const req3 = new Request(
+        "http://localhost/mundus/admin/api/admin/stats",
+        {
+          method: "GET",
+          headers: {
+            "Cf-Access-Jwt-Assertion": fakeJwt,
+          },
         },
-      });
+      );
       const res3 = await worker.fetch(req3, env, {});
       expect(res3.status).toBe(200);
       const data3 = await res3.json();
@@ -802,7 +1014,11 @@ describe("Social Worker Endpoints", () => {
     });
 
     it("purges all tables when confirmed with PURGE_ALL", async () => {
-      mockDb.tables.users.push({ id: "u1", handle: "purge_me", token_hash: "hash1" });
+      mockDb.tables.users.push({
+        id: "u1",
+        handle: "purge_me",
+        token_hash: "hash1",
+      });
       mockDb.tables.shares.push({ id: "s1" });
 
       // Bad confirm keyword
@@ -861,10 +1077,13 @@ describe("Social Worker Endpoints", () => {
         globalThis.fetch = (async (input: any) => {
           const urlStr = typeof input === "string" ? input : input.url;
           if (urlStr.includes("mundus-1ah.pages.dev")) {
-            return new Response("<!doctype html><title>Mundus Social Admin</title>", {
-              status: 200,
-              headers: { "Content-Type": "text/html" },
-            });
+            return new Response(
+              "<!doctype html><title>Mundus Social Admin</title>",
+              {
+                status: 200,
+                headers: { "Content-Type": "text/html" },
+              },
+            );
           }
           return originalFetch(input);
         }) as any;
@@ -926,9 +1145,15 @@ describe("Social Worker Endpoints", () => {
       const mockStorage = {
         map: storageMap,
         alarm: null as number | null,
-        async get(k: string) { return storageMap.get(k); },
-        async put(k: string, v: any) { storageMap.set(k, v); },
-        async delete(k: string) { storageMap.delete(k); },
+        async get(k: string) {
+          return storageMap.get(k);
+        },
+        async put(k: string, v: any) {
+          storageMap.set(k, v);
+        },
+        async delete(k: string) {
+          storageMap.delete(k);
+        },
         async list(opts?: any) {
           const res = new Map<string, any>();
           const prefix = opts?.prefix || "";
@@ -937,8 +1162,12 @@ describe("Social Worker Endpoints", () => {
           }
           return res;
         },
-        async getAlarm() { return this.alarm; },
-        async setAlarm(t: number) { this.alarm = t; },
+        async getAlarm() {
+          return this.alarm;
+        },
+        async setAlarm(t: number) {
+          this.alarm = t;
+        },
       };
 
       const mockState = {
@@ -993,7 +1222,10 @@ describe("Social Worker Endpoints", () => {
       expect(replayed.type).toBe("friend:accepted");
 
       // 3. Client acknowledges receipt of the event
-      await hub.webSocketMessage(serverWs, JSON.stringify({ type: "ack", id: "msg-offline-1" }));
+      await hub.webSocketMessage(
+        serverWs,
+        JSON.stringify({ type: "ack", id: "msg-offline-1" }),
+      );
 
       // Event should now be deleted from outbox storage
       expect(storageMap.size).toBe(0);
@@ -1176,7 +1408,8 @@ describe("Social Worker Endpoints", () => {
           idFromName: (name: string) => name,
           get: (id: string) => ({
             fetch: async (reqOrUrl: any, init?: any) => {
-              const url = typeof reqOrUrl === "string" ? reqOrUrl : reqOrUrl.url;
+              const url =
+                typeof reqOrUrl === "string" ? reqOrUrl : reqOrUrl.url;
               if (url.includes("/revoke")) {
                 revokedCount++;
                 return new Response(JSON.stringify({ success: true }), {
@@ -1238,8 +1471,15 @@ describe("Social Worker Endpoints", () => {
       const regAlice = await worker.fetch(
         new Request("http://localhost/mundus/api/v1/users/register", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "cf-connecting-ip": "1.1.1.1" },
-          body: JSON.stringify({ handle: "alice_block", display_name: "Alice", privacy_mode: "public" }),
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "1.1.1.1",
+          },
+          body: JSON.stringify({
+            handle: "alice_block",
+            display_name: "Alice",
+            privacy_mode: "public",
+          }),
         }),
         testEnv,
         {},
@@ -1249,8 +1489,15 @@ describe("Social Worker Endpoints", () => {
       const regBob = await worker.fetch(
         new Request("http://localhost/mundus/api/v1/users/register", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "cf-connecting-ip": "2.2.2.2" },
-          body: JSON.stringify({ handle: "bob_block", display_name: "Bob", privacy_mode: "public" }),
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "2.2.2.2",
+          },
+          body: JSON.stringify({
+            handle: "bob_block",
+            display_name: "Bob",
+            privacy_mode: "public",
+          }),
         }),
         testEnv,
         {},
@@ -1258,11 +1505,21 @@ describe("Social Worker Endpoints", () => {
       const { user: userBob, token: tokenBob } = await regBob.json();
 
       // Bob shares an addon with Alice
-      const shareReq = new Request("http://localhost/mundus/api/v1/social/share", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${tokenBob}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ recipient_id: userAlice.id, kind: "addon", addon_id: "12345" }),
-      });
+      const shareReq = new Request(
+        "http://localhost/mundus/api/v1/social/share",
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenBob}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            recipient_id: userAlice.id,
+            kind: "addon",
+            addon_id: "12345",
+          }),
+        },
+      );
       const shareRes = await worker.fetch(shareReq, testEnv, {});
       if (shareRes.status !== 201) {
         console.log("shareRes error:", await shareRes.text());
@@ -1274,7 +1531,10 @@ describe("Social Worker Endpoints", () => {
       const blockRes = await worker.fetch(
         new Request("http://localhost/mundus/api/v1/social/blocks", {
           method: "POST",
-          headers: { Authorization: `Bearer ${tokenAlice}`, "Content-Type": "application/json" },
+          headers: {
+            Authorization: `Bearer ${tokenAlice}`,
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({ user_id: userBob.id }),
         }),
         testEnv,
@@ -1289,7 +1549,10 @@ describe("Social Worker Endpoints", () => {
       const friendReqRes = await worker.fetch(
         new Request("http://localhost/mundus/api/v1/social/friends/request", {
           method: "POST",
-          headers: { Authorization: `Bearer ${tokenBob}`, "Content-Type": "application/json" },
+          headers: {
+            Authorization: `Bearer ${tokenBob}`,
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({ user_id: userAlice.id }),
         }),
         testEnv,
@@ -1324,7 +1587,10 @@ describe("Social Worker Endpoints", () => {
       const migrationsDir = path.resolve(__dirname, "../migrations");
       expect(fs.existsSync(migrationsDir)).toBe(true);
 
-      const files = fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+      const files = fs
+        .readdirSync(migrationsDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort();
       expect(files.length).toBeGreaterThanOrEqual(2);
 
       // Verify strict sequential numbering (0001_, 0002_, ...)
@@ -1343,18 +1609,21 @@ describe("Social Worker Endpoints", () => {
       expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS friendships");
       expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS blocks");
       expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS shares");
+      expect(fullSql).toContain("CREATE TABLE IF NOT EXISTS recovery_codes");
 
       // Verify critical scaling indexes
       const expectedIndexes = [
-        "idx_users_token_hash",     // O(1) auth lookup
-        "idx_users_handle",         // User handle search
-        "idx_users_email",          // Email search
-        "idx_users_display_name",   // Display name search
-        "idx_friendships_friend",   // Friend lookup
-        "idx_blocks_blocked",       // Reverse block check
-        "idx_shares_sender",        // Sender share purge
-        "idx_shares_recipient",     // Inbox listing
-        "idx_shares_expires",       // Expired cleanup cron
+        "idx_users_token_hash", // O(1) auth lookup
+        "idx_users_handle", // User handle search
+        "idx_users_email", // Email search
+        "idx_users_display_name", // Display name search
+        "idx_users_last_active", // Activity & dormancy sweep
+        "idx_recovery_codes_user", // Recovery & OTP lookup
+        "idx_friendships_friend", // Friend lookup
+        "idx_blocks_blocked", // Reverse block check
+        "idx_shares_sender", // Sender share purge
+        "idx_shares_recipient", // Inbox listing
+        "idx_shares_expires", // Expired cleanup cron
       ];
 
       for (const idx of expectedIndexes) {
@@ -1371,7 +1640,10 @@ describe("Social Worker Endpoints", () => {
         await worker.fetch(
           new Request("http://localhost/mundus/api/v1/users/register", {
             method: "POST",
-            headers: { "Content-Type": "application/json", "cf-connecting-ip": `192.168.${Math.floor(i / 256)}.${i % 256}` },
+            headers: {
+              "Content-Type": "application/json",
+              "cf-connecting-ip": `192.168.${Math.floor(i / 256)}.${i % 256}`,
+            },
             body: JSON.stringify({ handle: "invalid!" }),
           }),
           testEnv,
@@ -1383,13 +1655,418 @@ describe("Social Worker Endpoints", () => {
       const validReq = await worker.fetch(
         new Request("http://localhost/mundus/api/v1/users/register", {
           method: "POST",
-          headers: { "Content-Type": "application/json", "cf-connecting-ip": "10.0.0.1" },
-          body: JSON.stringify({ handle: "valid_user_rate", display_name: "Valid User" }),
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "10.0.0.1",
+          },
+          body: JSON.stringify({
+            handle: "valid_user_rate",
+            display_name: "Valid User",
+          }),
         }),
         testEnv,
         {},
       );
       expect(validReq.status).toBe(201);
+    });
+  });
+
+  describe("Social Account Recovery, Email Verification & Dormancy Lifecycle", () => {
+    it("handles recovery request for valid handle with email, sends code, and validates rate limits", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // 1. Register user with email
+      const regRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.10",
+          },
+          body: JSON.stringify({
+            handle: "tamriel_hero",
+            display_name: "Tamriel Hero",
+            email: "hero@tamriel.org",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(regRes.status).toBe(201);
+
+      // 2. Request recovery using @handle
+      const reqRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/recover/request", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.10",
+          },
+          body: JSON.stringify({ identifier: "@tamriel_hero" }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(reqRes.status).toBe(200);
+      const reqData: any = await reqRes.json();
+      expect(reqData.success).toBe(true);
+
+      // 3. Verify recovery_codes table has 1 record
+      expect(testDb.tables.recovery_codes.length).toBe(1);
+      const codeRow = testDb.tables.recovery_codes[0];
+      expect(codeRow.purpose).toBe("recover");
+      expect(codeRow.attempts).toBe(0);
+      expect(codeRow.expires_at).toBeGreaterThan(Date.now());
+    });
+
+    it("rejects recovery request with NO_EMAIL_ON_ACCOUNT when user has no email configured", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // Register without email
+      await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.11",
+          },
+          body: JSON.stringify({
+            handle: "no_email_user",
+            display_name: "No Email User",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+
+      const res = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/recover/request", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.11",
+          },
+          body: JSON.stringify({ identifier: "no_email_user" }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(res.status).toBe(400);
+      const data: any = await res.json();
+      expect(data.code).toBe("NO_EMAIL_ON_ACCOUNT");
+      expect(data.error).toContain("Recovery Key");
+    });
+
+    it("verifies recovery OTP, rotates bearer token, marks email_verified, and revokes old sessions", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      const regRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.12",
+          },
+          body: JSON.stringify({
+            handle: "recover_me",
+            display_name: "Recover Me",
+            email: "recover@mundus.org",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      const { token: oldToken } = (await regRes.json()) as any;
+
+      // Seed a known recovery code: code "742199"
+      const user = testDb.tables.users.find((u) => u.handle === "recover_me");
+      const encoder = new TextEncoder();
+      const hashBuf = await crypto.subtle.digest(
+        "SHA-256",
+        encoder.encode("742199"),
+      );
+      const codeHash = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      testDb.tables.recovery_codes.push({
+        id: "rec-test-1",
+        user_id: user.id,
+        purpose: "recover",
+        code_hash: codeHash,
+        attempts: 0,
+        created_at: Date.now(),
+        expires_at: Date.now() + 15 * 60 * 1000,
+      });
+
+      // Submit valid verification
+      const verRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/recover/verify", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.12",
+          },
+          body: JSON.stringify({
+            identifier: "recover@mundus.org",
+            code: "742199",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(verRes.status).toBe(200);
+      const verData: any = await verRes.json();
+      expect(verData.token).toBeDefined();
+      expect(verData.token).not.toBe(oldToken);
+      expect(verData.user.handle).toBe("recover_me");
+      expect(verData.user.email_verified).toBe(true);
+
+      // Recovery code should be deleted
+      expect(testDb.tables.recovery_codes.length).toBe(0);
+
+      // Old token should be revoked (401)
+      const oldAuthRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${oldToken}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(oldAuthRes.status).toBe(401);
+
+      // New token should be authorized (200)
+      const newAuthRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${verData.token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(newAuthRes.status).toBe(200);
+    });
+
+    it("rejects invalid recovery codes, increments attempts, and locks out after 5 failures", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // Seed user and code
+      const userId = "test-user-lockout";
+      const now = Date.now();
+      testDb.tables.users.push({
+        id: userId,
+        handle: "lockout_user",
+        display_name: "Lockout User",
+        email: "lockout@mundus.org",
+        token_hash: "dummyhash",
+        privacy_mode: "public",
+        last_active_at: now,
+        created_at: now,
+        updated_at: now,
+      });
+
+      const encoder = new TextEncoder();
+      const hashBuf = await crypto.subtle.digest(
+        "SHA-256",
+        encoder.encode("999999"),
+      );
+      const codeHash = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      testDb.tables.recovery_codes.push({
+        id: "code-lockout",
+        user_id: userId,
+        purpose: "recover",
+        code_hash: codeHash,
+        attempts: 4, // 4 prior failures
+        created_at: now,
+        expires_at: now + 15 * 60 * 1000,
+      });
+
+      // 5th failed attempt should trigger lockout and delete row
+      const failRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/recover/verify", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "192.168.1.13",
+          },
+          body: JSON.stringify({ identifier: "lockout_user", code: "000000" }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(failRes.status).toBe(400);
+      const data: any = await failRes.json();
+      expect(data.error).toContain("Too many failed");
+      expect(testDb.tables.recovery_codes.length).toBe(0);
+    });
+
+    it("handles authenticated email verification flow (request and confirm)", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      const regRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "verify_tester",
+            display_name: "Verify Tester",
+            email: "tester@mundus.org",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      const { token, user } = (await regRes.json()) as any;
+      expect(user.email_verified).toBe(false);
+
+      // Request email verification
+      const reqRes = await worker.fetch(
+        new Request(
+          "http://localhost/mundus/api/v1/users/verify-email/request",
+          {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(reqRes.status).toBe(200);
+
+      // Get generated code from DB
+      const codeRow = testDb.tables.recovery_codes.find(
+        (rc) => rc.purpose === "verify_email",
+      );
+      expect(codeRow).toBeDefined();
+
+      // Seed a known hash to confirm
+      const encoder = new TextEncoder();
+      const hashBuf = await crypto.subtle.digest(
+        "SHA-256",
+        encoder.encode("555123"),
+      );
+      codeRow.code_hash = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      // Confirm verification
+      const confirmRes = await worker.fetch(
+        new Request(
+          "http://localhost/mundus/api/v1/users/verify-email/confirm",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ code: "555123" }),
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(confirmRes.status).toBe(200);
+      const confirmData: any = await confirmRes.json();
+      expect(confirmData.user.email_verified).toBe(true);
+    });
+
+    it("scheduled cron handler sends 30-day dormancy warnings and reclaims 365-day inactive handles", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = {
+        ...env,
+        DB: testDb,
+        DORMANCY_WARN_DAYS: "335",
+        DORMANCY_EXPIRE_DAYS: "365",
+      };
+      const now = Date.now();
+
+      // 1. User needing warning: 340 days inactive, has email, not yet warned
+      const userWarnId = "user-warn";
+      testDb.tables.users.push({
+        id: userWarnId,
+        handle: "inactive_warn",
+        display_name: "Inactive Warn",
+        email: "warn@mundus.org",
+        token_hash: "warnhash",
+        privacy_mode: "public",
+        last_active_at: now - 340 * 86_400_000,
+        dormancy_warned_at: null,
+        created_at: now - 350 * 86_400_000,
+        updated_at: now - 340 * 86_400_000,
+      });
+
+      // 2. User needing expiration: 370 days inactive, warned 35 days ago
+      const userExpireId = "user-expire";
+      testDb.tables.users.push({
+        id: userExpireId,
+        handle: "inactive_expire",
+        display_name: "Inactive Expire",
+        email: "expire@mundus.org",
+        token_hash: "expirehash",
+        privacy_mode: "public",
+        last_active_at: now - 370 * 86_400_000,
+        dormancy_warned_at: now - 35 * 86_400_000,
+        created_at: now - 400 * 86_400_000,
+        updated_at: now - 370 * 86_400_000,
+      });
+
+      // 3. User needing expiration without email: 370 days inactive
+      const userNoEmailExpireId = "user-noemail-expire";
+      testDb.tables.users.push({
+        id: userNoEmailExpireId,
+        handle: "noemail_expire",
+        display_name: "No Email Expire",
+        email: null,
+        token_hash: "noemailhash",
+        privacy_mode: "public",
+        last_active_at: now - 370 * 86_400_000,
+        dormancy_warned_at: null,
+        created_at: now - 400 * 86_400_000,
+        updated_at: now - 370 * 86_400_000,
+      });
+
+      // 4. Active user: 10 days inactive
+      const userActiveId = "user-active";
+      testDb.tables.users.push({
+        id: userActiveId,
+        handle: "active_user",
+        display_name: "Active User",
+        email: "active@mundus.org",
+        token_hash: "activehash",
+        privacy_mode: "public",
+        last_active_at: now - 10 * 86_400_000,
+        dormancy_warned_at: null,
+        created_at: now - 50 * 86_400_000,
+        updated_at: now - 10 * 86_400_000,
+      });
+
+      // Run cron
+      await worker.scheduled({}, testEnv, {});
+
+      // Assert user 1 got warned
+      const userWarn = testDb.tables.users.find((u) => u.id === userWarnId);
+      expect(userWarn).toBeDefined();
+      expect(userWarn?.dormancy_warned_at).toBeGreaterThan(0);
+
+      // Assert user 2 and 3 were purged
+      expect(
+        testDb.tables.users.find((u) => u.id === userExpireId),
+      ).toBeUndefined();
+      expect(
+        testDb.tables.users.find((u) => u.id === userNoEmailExpireId),
+      ).toBeUndefined();
+
+      // Assert active user remains
+      expect(
+        testDb.tables.users.find((u) => u.id === userActiveId),
+      ).toBeDefined();
     });
   });
 });

@@ -199,6 +199,23 @@ export function UpdateSocialProfile(
   arg4: string,
 ): Promise<social.UserProfile>;
 
+export function RequestSocialAccountRecovery(arg1: string): Promise<void>;
+
+export function VerifySocialAccountRecovery(
+  arg1: string,
+  arg2: string,
+): Promise<social.UserProfile>;
+
+export function ImportSocialRecoveryKey(
+  arg1: string,
+): Promise<social.UserProfile>;
+
+export function ExportSocialRecoveryKey(): Promise<string>;
+
+export function RequestSocialEmailVerification(): Promise<void>;
+
+export function ConfirmSocialEmailVerification(arg1: string): Promise<void>;
+
 export function SearchSocialUsers(
   arg1: string,
 ): Promise<Array<social.UserSearchResult>>;

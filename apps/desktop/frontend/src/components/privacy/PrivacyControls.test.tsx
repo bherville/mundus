@@ -1,7 +1,9 @@
-import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PrivacyControls, PrivacyValues } from "./PrivacyControls";
 import { PRIVACY_SERVICES } from "../../privacy/registry";
+import { useSettingsStore } from "../../stores/settingsStore";
+import { useSocialStore } from "../../stores/socialStore";
 import "../../i18n/config";
 
 describe("PrivacyControls", () => {
@@ -141,6 +143,97 @@ describe("PrivacyControls", () => {
       // Clicking the service's switch must toggle its configKey
       fireEvent.click(switches[index]);
       expect(handleChange).toHaveBeenCalledWith(service.configKey, false);
+    });
+  });
+
+  it("renders claim and recover buttons when social profile does not exist", () => {
+    useSettingsStore.setState({
+      config: {
+        setup_complete: true,
+        social_enabled: true,
+        social_handle: "",
+      } as any,
+    });
+    const requestOnboardingMock = vi.fn();
+    useSocialStore.setState({
+      requestOnboarding: requestOnboardingMock,
+    });
+
+    render(<PrivacyControls variant="settings" />);
+
+    expect(
+      screen.getByText("Social Profile & Account Recovery"),
+    ).toBeInTheDocument();
+
+    const claimBtn = screen.getByText("Claim @Handle");
+    const recoverBtn = screen.getByText("Recover Account");
+
+    fireEvent.click(claimBtn);
+    expect(requestOnboardingMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(recoverBtn);
+    expect(requestOnboardingMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders social profile editor with recovery key and email verification controls", async () => {
+    useSettingsStore.setState({
+      config: {
+        setup_complete: true,
+        social_enabled: true,
+        social_handle: "dragonborn",
+        social_display_name: "The Dragonborn",
+        social_email: "dragonborn@tamriel.org",
+        social_email_verified: false,
+      } as any,
+    });
+
+    const exportRecoveryKeyMock = vi
+      .fn()
+      .mockResolvedValue("mundus-key-v1:testtoken12345");
+    const requestEmailVerificationMock = vi.fn().mockResolvedValue(undefined);
+    const confirmEmailVerificationMock = vi.fn().mockResolvedValue(undefined);
+
+    useSocialStore.setState({
+      blockedUsers: [],
+      fetchFriends: vi.fn(),
+      exportRecoveryKey: exportRecoveryKeyMock,
+      requestEmailVerification: requestEmailVerificationMock,
+      confirmEmailVerification: confirmEmailVerificationMock,
+    });
+
+    render(<PrivacyControls variant="settings" />);
+
+    expect(screen.getByDisplayValue("@dragonborn")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("The Dragonborn")).toBeInTheDocument();
+
+    // Verify email button is present
+    const verifyEmailBtn = screen.getByText("Verify Email");
+    expect(verifyEmailBtn).toBeInTheDocument();
+
+    fireEvent.click(verifyEmailBtn);
+    await waitFor(() => {
+      expect(requestEmailVerificationMock).toHaveBeenCalled();
+      expect(screen.getByPlaceholderText("123456")).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByPlaceholderText("123456"), {
+      target: { value: "112233" },
+    });
+    fireEvent.click(screen.getByText("Confirm"));
+
+    await waitFor(() => {
+      expect(confirmEmailVerificationMock).toHaveBeenCalledWith("112233");
+    });
+
+    // Recovery key export
+    const exportKeyBtn = screen.getByText("Export Key");
+    fireEvent.click(exportKeyBtn);
+
+    await waitFor(() => {
+      expect(exportRecoveryKeyMock).toHaveBeenCalled();
+      expect(
+        screen.getByText("mundus-key-v1:testtoken12345"),
+      ).toBeInTheDocument();
     });
   });
 });

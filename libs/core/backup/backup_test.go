@@ -26,6 +26,7 @@ func (m *mockStorerForBackup) GetConfig() (store.Config, error) {
 }
 
 func (m *mockStorerForBackup) SaveConfig(config store.Config) error {
+	m.config = config
 	return nil
 }
 
@@ -592,11 +593,90 @@ func TestBackupManager_GetStorage_Cloud(t *testing.T) {
 	stGD := &mockStorerForBackup{
 		config: store.Config{
 			CloudProvider: "gdrive",
-			GDriveToken: `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+			GDriveToken:   `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
 		},
 	}
 	mgrGD := NewManager(stGD)
 	_, _, _ = mgrGD.GetStorageLocation()
 }
 
+func TestManager_SocialIdentityBackupAndRestore(t *testing.T) {
+	tempDir := t.TempDir()
+	svDir := filepath.Join(tempDir, "SavedVariables")
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatalf("failed to create SavedVariables dir: %v", err)
+	}
+	dummyFile := filepath.Join(svDir, "Addon.lua")
+	if err := os.WriteFile(dummyFile, []byte("dummy data"), 0644); err != nil {
+		t.Fatalf("failed to write dummy addon file: %v", err)
+	}
 
+	backupDir := filepath.Join(tempDir, "backups")
+
+	mockStore := &mockStorerForBackup{
+		config: store.Config{
+			BackupPath: backupDir,
+			Contexts: map[string]store.Context{
+				"Default": {
+					SavedVariablesPath: svDir,
+				},
+			},
+			SocialUserID:      "user-backup-123",
+			SocialHandle:      "tamriel_adventurer",
+			SocialDisplayName: "Tamriel Adventurer",
+			SocialEmail:       "adv@tamriel.org",
+			SocialPrivacyMode: "friends_only",
+			SocialToken:       "backup-token-abcdef123456",
+		},
+		context: "Default",
+	}
+
+	mgr := NewManager(mockStore)
+
+	// 1. Create backup with social identity
+	backupName := "social_test_backup.zip"
+	if err := mgr.CreateBackup(backupName); err != nil {
+		t.Fatalf("CreateBackup failed: %v", err)
+	}
+
+	// 2. Simulate fresh install / lost identity (SocialToken and SocialHandle cleared)
+	mockStore.config.SocialUserID = ""
+	mockStore.config.SocialHandle = ""
+	mockStore.config.SocialDisplayName = ""
+	mockStore.config.SocialEmail = ""
+	mockStore.config.SocialToken = ""
+	mockStore.config.SocialPrivacyMode = ""
+
+	// 3. Restore backup
+	if err := mgr.RestoreBackup(backupName); err != nil {
+		t.Fatalf("RestoreBackup failed: %v", err)
+	}
+
+	// 4. Assert social identity was restored into config
+	cfg, err := mockStore.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+
+	if cfg.SocialHandle != "tamriel_adventurer" {
+		t.Errorf("expected SocialHandle 'tamriel_adventurer', got %q", cfg.SocialHandle)
+	}
+	if cfg.SocialToken != "backup-token-abcdef123456" {
+		t.Errorf("expected SocialToken 'backup-token-abcdef123456', got %q", cfg.SocialToken)
+	}
+	if cfg.SocialUserID != "user-backup-123" {
+		t.Errorf("expected SocialUserID 'user-backup-123', got %q", cfg.SocialUserID)
+	}
+	if cfg.SocialEmail != "adv@tamriel.org" {
+		t.Errorf("expected SocialEmail 'adv@tamriel.org', got %q", cfg.SocialEmail)
+	}
+	if cfg.SocialPrivacyMode != "friends_only" {
+		t.Errorf("expected SocialPrivacyMode 'friends_only', got %q", cfg.SocialPrivacyMode)
+	}
+
+	// Assert that .mundus_identity.json was NOT extracted onto disk in SavedVariables
+	extractedIdentityPath := filepath.Join(svDir, ".mundus_identity.json")
+	if _, err := os.Stat(extractedIdentityPath); !os.IsNotExist(err) {
+		t.Errorf("expected .mundus_identity.json to NOT exist on disk in SavedVariables, but it was found")
+	}
+}

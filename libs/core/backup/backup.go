@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,18 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
+
+const socialIdentityArchiveEntry = ".mundus_identity.json"
+
+// SocialIdentityBackup stores the user's social profile identity inside backup archives.
+type SocialIdentityBackup struct {
+	UserID      string `json:"user_id"`
+	Handle      string `json:"handle"`
+	DisplayName string `json:"display_name"`
+	Email       string `json:"email,omitempty"`
+	PrivacyMode string `json:"privacy_mode"`
+	Token       string `json:"token"`
+}
 
 // Manager coordinates backup operations.
 type Manager struct {
@@ -65,7 +78,7 @@ func (m *Manager) getStorage() (Storage, error) {
 			}
 			backupPath = filepath.Join(homeDir, ".mundus", "backups")
 		}
-		
+
 		backupPath = filepath.Join(backupPath, activeContext)
 		return NewLocalStorage(backupPath)
 	}
@@ -209,6 +222,28 @@ func (m *Manager) CreateBackup(name string) error {
 		return fmt.Errorf("failed to zip SavedVariables: %w", err)
 	}
 
+	// Embed social identity metadata if configured
+	if cfg, err := m.storer.GetConfig(); err == nil && cfg.SocialToken != "" && cfg.SocialHandle != "" {
+		idBackup := SocialIdentityBackup{
+			UserID:      cfg.SocialUserID,
+			Handle:      cfg.SocialHandle,
+			DisplayName: cfg.SocialDisplayName,
+			Email:       cfg.SocialEmail,
+			PrivacyMode: cfg.SocialPrivacyMode,
+			Token:       cfg.SocialToken,
+		}
+		if data, err := json.MarshalIndent(idBackup, "", "  "); err == nil {
+			header := &zip.FileHeader{
+				Name:   socialIdentityArchiveEntry,
+				Method: zip.Deflate,
+			}
+			header.SetModTime(time.Now())
+			if w, err := zipWriter.CreateHeader(header); err == nil {
+				_, _ = w.Write(data)
+			}
+		}
+	}
+
 	if err := zipWriter.Close(); err != nil {
 		return fmt.Errorf("failed to finalize zip: %w", err)
 	}
@@ -256,7 +291,7 @@ func (m *Manager) RestoreBackup(filename string) error {
 	}
 
 	// For LocalStorage, we can just use the underlying path to open zip.
-	// For a purely stream-based approach, we'd need to copy to a temp file first, 
+	// For a purely stream-based approach, we'd need to copy to a temp file first,
 	// because archive/zip requires an io.ReaderAt.
 	zipPath := storage.GetPath(filename)
 	if zipPath == "" {
@@ -296,6 +331,30 @@ func (m *Manager) RestoreBackup(filename string) error {
 	}
 
 	for _, file := range zr.File {
+		if file.Name == socialIdentityArchiveEntry {
+			// Restore social identity into config if current config has no SocialToken
+			if cfg, err := m.storer.GetConfig(); err == nil && cfg.SocialToken == "" {
+				if rc, err := file.Open(); err == nil {
+					var idBackup SocialIdentityBackup
+					if err := json.NewDecoder(rc).Decode(&idBackup); err == nil && idBackup.Token != "" {
+						cfg.SocialUserID = idBackup.UserID
+						cfg.SocialHandle = idBackup.Handle
+						cfg.SocialDisplayName = idBackup.DisplayName
+						cfg.SocialEmail = idBackup.Email
+						cfg.SocialPrivacyMode = idBackup.PrivacyMode
+						cfg.SocialToken = idBackup.Token
+						cfg.SocialEnabled = true
+						cfg.SocialProfileResetNotice = false
+						if err := m.storer.SaveConfig(cfg); err == nil {
+							logger.Infof("Restored social identity for @%s from backup archive", idBackup.Handle)
+						}
+					}
+					_ = rc.Close()
+				}
+			}
+			continue
+		}
+
 		fpath := filepath.Join(svPath, file.Name)
 
 		// ZipSlip protection

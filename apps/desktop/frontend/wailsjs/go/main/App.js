@@ -308,6 +308,30 @@ export function UpdateSocialProfile(arg1, arg2, arg3, arg4) {
   );
 }
 
+export function RequestSocialAccountRecovery(arg1) {
+  return window["go"]["main"]["App"]["RequestSocialAccountRecovery"](arg1);
+}
+
+export function VerifySocialAccountRecovery(arg1, arg2) {
+  return window["go"]["main"]["App"]["VerifySocialAccountRecovery"](arg1, arg2);
+}
+
+export function ImportSocialRecoveryKey(arg1) {
+  return window["go"]["main"]["App"]["ImportSocialRecoveryKey"](arg1);
+}
+
+export function ExportSocialRecoveryKey() {
+  return window["go"]["main"]["App"]["ExportSocialRecoveryKey"]();
+}
+
+export function RequestSocialEmailVerification() {
+  return window["go"]["main"]["App"]["RequestSocialEmailVerification"]();
+}
+
+export function ConfirmSocialEmailVerification(arg1) {
+  return window["go"]["main"]["App"]["ConfirmSocialEmailVerification"](arg1);
+}
+
 export function SearchSocialUsers(arg1) {
   return window["go"]["main"]["App"]["SearchSocialUsers"](arg1);
 }

@@ -39,6 +39,31 @@ func TestSocialCLI_Commands(t *testing.T) {
 				PrivacyMode: "public",
 			})
 
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/users/recover/request"):
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(`{"success":true,"message":"Code sent"}`))
+
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/users/recover/verify"):
+			json.NewEncoder(w).Encode(social.RegisterProfileResponse{
+				User: social.UserProfile{
+					ID:            "user-recovered",
+					Handle:        "recovered_hero",
+					DisplayName:   "Recovered Hero",
+					Email:         "hero@tamriel.org",
+					EmailVerified: true,
+					PrivacyMode:   "public",
+				},
+				Token: "new-recovered-token-123456",
+			})
+
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/users/verify-email/request"):
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(`{"success":true}`))
+
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/users/verify-email/confirm"):
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(`{"success":true}`))
+
 		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/users/search"):
 			json.NewEncoder(w).Encode(map[string]interface{}{
 				"users": []social.UserSearchResult{
@@ -307,6 +332,66 @@ func TestSocialCLI_Commands(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "Successfully unblocked user user-4") {
 		t.Errorf("unexpected unblock output: %s", buf.String())
+	}
+
+	// 15. Test export recovery key
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "key", "export"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("social key export failed: %v", err)
+	}
+	exportedKey := strings.TrimSpace(buf.String())
+	if !strings.HasPrefix(exportedKey, "mundus-key-v1:") {
+		t.Errorf("expected key to start with mundus-key-v1:, got: %s", exportedKey)
+	}
+
+	// 16. Test import recovery key
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "key", "import", exportedKey})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("social key import failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Successfully imported social account @tester") {
+		t.Errorf("unexpected key import output: %s", buf.String())
+	}
+
+	// 17. Test request recovery code
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "recover", "request", "@recovered_hero"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("social recover request failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Recovery code requested") {
+		t.Errorf("unexpected recover request output: %s", buf.String())
+	}
+
+	// 18. Test verify recovery code
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "recover", "verify", "@recovered_hero", "123456"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("social recover verify failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Successfully recovered account @recovered_hero") {
+		t.Errorf("unexpected recover verify output: %s", buf.String())
+	}
+
+	// 19. Test verify email request and confirm
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "verify-email", "request"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("social verify-email request failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Verification code sent") {
+		t.Errorf("unexpected verify-email request output: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "verify-email", "confirm", "654321"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("social verify-email confirm failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Email address successfully verified") {
+		t.Errorf("unexpected verify-email confirm output: %s", buf.String())
 	}
 }
 

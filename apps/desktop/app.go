@@ -20,21 +20,21 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
-	"gitlab.com/bherville/mundus/libs/core/protocol"
-	"gitlab.com/bherville/mundus/libs/core/notify"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
-	"gitlab.com/bherville/mundus/libs/core/share"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/notify"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/protocol"
 	"gitlab.com/bherville/mundus/libs/core/provider/catalog"
 	"gitlab.com/bherville/mundus/libs/core/provider/composite"
 	"gitlab.com/bherville/mundus/libs/core/provider/esoui"
 	"gitlab.com/bherville/mundus/libs/core/provider/mundus"
 	"gitlab.com/bherville/mundus/libs/core/queue"
+	"gitlab.com/bherville/mundus/libs/core/share"
 	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -442,7 +442,7 @@ func (a *App) SetActiveContext(name string) error {
 	if err := a.storer.SetActiveContext(name); err != nil {
 		return err
 	}
-	
+
 	// Re-initialize provider and manager to use new addonPath
 	var ttl time.Duration = 1 * time.Hour
 	if cfg, err := a.storer.GetConfig(); err == nil {
@@ -469,7 +469,6 @@ func (a *App) AutoDetectContexts(drives []string) map[string]string {
 func (a *App) GetAvailableDrives() []string {
 	return store.GetAvailableDrives()
 }
-
 
 // SetWindowTheme updates the native window titlebar theme.
 func (a *App) SetWindowTheme(theme string) {
@@ -759,7 +758,7 @@ func (a *App) ImportMinionConfig() error {
 	a.queuem.Add(queue.TypeMinionImport, "Importing from Minion", func(ctx context.Context, setName func(string), progress func(string)) error {
 		client := esoui.NewClient()
 		list, _ := client.GetFileList()
-		
+
 		addonMap := make(map[string]esoui.APIAddon)
 		for _, a := range list {
 			addonMap[a.UIID] = a
@@ -775,7 +774,7 @@ func (a *App) ImportMinionConfig() error {
 		var mu sync.Mutex
 		var errs []string
 		var processedCount int
-		
+
 		matchChan := make(chan string, len(matches))
 		for _, match := range matches {
 			matchChan <- match[1]
@@ -817,7 +816,7 @@ func (a *App) ImportMinionConfig() error {
 					name = apiAddon.UIName
 				}
 				progress(fmt.Sprintf("[%d/%d] Imported %s", processedCount, len(matches), name))
-				
+
 				if err != nil {
 					errs = append(errs, fmt.Sprintf("ID %s: %v", uid, err))
 				}
@@ -858,8 +857,6 @@ func (a *App) SearchDependency(depName string) (*manager.DependencyResolution, e
 	logger.Infof("Searching for dependency: %s", depName)
 	return addonm.SearchDependency(depName)
 }
-
-
 
 // ExportAddons exports the current list of installed addons to a user-selected file.
 // Returns the path the file was saved to, or empty string if cancelled.
@@ -1338,8 +1335,6 @@ func (a *App) QueueUpdateMetadata() {
 	})
 }
 
-
-
 // QueueRemove adds a task to remove one or more addons by ID.
 func (a *App) QueueRemove(ids []string, removeSavedVars bool) {
 	if a.queuem == nil {
@@ -1428,7 +1423,6 @@ func (a *App) GetHookCollisions() ([]domain.HookCollision, error) {
 	}
 	return addonm.GetHookCollisions()
 }
-
 
 // QueueReinstall adds a reinstall task to the background queue.
 func (a *App) QueueReinstall(id string, removeSavedVars bool) {
@@ -1717,7 +1711,7 @@ func (a *App) QueueAnalyzeUnmanaged() {
 		if err != nil && err.Error() != "cancelled" {
 			return err
 		}
-		
+
 		runtime.EventsEmit(a.ctx, "analyze-unmanaged-complete", tasks)
 		progress(fmt.Sprintf("Found %d unmanaged addons needing resolution", len(tasks)))
 		return nil
@@ -1920,6 +1914,7 @@ func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode stri
 		cfg.SocialHandle = res.User.Handle
 		cfg.SocialDisplayName = res.User.DisplayName
 		cfg.SocialEmail = res.User.Email
+		cfg.SocialEmailVerified = res.User.EmailVerified
 		cfg.SocialToken = res.Token
 		cfg.SocialPrivacyMode = res.User.PrivacyMode
 		cfg.SocialEnabled = true
@@ -1946,11 +1941,134 @@ func (a *App) UpdateSocialProfile(handle, displayName, email, privacyMode string
 		cfg.SocialHandle = prof.Handle
 		cfg.SocialDisplayName = prof.DisplayName
 		cfg.SocialEmail = prof.Email
+		cfg.SocialEmailVerified = prof.EmailVerified
 		cfg.SocialPrivacyMode = prof.PrivacyMode
 		_ = a.storer.SaveConfig(cfg)
 	}
 
 	return prof, nil
+}
+
+// RequestSocialAccountRecovery requests a 6-digit email recovery code.
+func (a *App) RequestSocialAccountRecovery(identifier string) error {
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceSocialSharing); err != nil {
+		return fmt.Errorf("social sharing is disabled in privacy settings: %w", err)
+	}
+	c := a.getSocialClient()
+	return c.RequestAccountRecovery(identifier)
+}
+
+// VerifySocialAccountRecovery verifies the 6-digit email recovery code, saves the recovered profile & rotated token into config, and starts the real-time stream.
+func (a *App) VerifySocialAccountRecovery(identifier, code string) (*social.UserProfile, error) {
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceSocialSharing); err != nil {
+		return nil, fmt.Errorf("social sharing is disabled in privacy settings: %w", err)
+	}
+	c := a.getSocialClient()
+	res, err := c.VerifyAccountRecovery(identifier, code)
+	if err != nil {
+		return nil, err
+	}
+
+	cfg.SocialUserID = res.User.ID
+	cfg.SocialHandle = res.User.Handle
+	cfg.SocialDisplayName = res.User.DisplayName
+	cfg.SocialEmail = res.User.Email
+	cfg.SocialEmailVerified = res.User.EmailVerified
+	cfg.SocialToken = res.Token
+	cfg.SocialPrivacyMode = res.User.PrivacyMode
+	cfg.SocialEnabled = true
+	cfg.SocialProfileResetNotice = false
+	_ = a.storer.SaveConfig(cfg)
+
+	c.SetToken(res.Token)
+	a.startSocialStream(cfg)
+
+	return &res.User, nil
+}
+
+// ImportSocialRecoveryKey restores a user account using a portable recovery key or raw bearer token.
+func (a *App) ImportSocialRecoveryKey(recoveryKey string) (*social.UserProfile, error) {
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceSocialSharing); err != nil {
+		return nil, fmt.Errorf("social sharing is disabled in privacy settings: %w", err)
+	}
+
+	_, token, err := social.ParseRecoveryKey(recoveryKey)
+	if err != nil {
+		return nil, err
+	}
+
+	c := a.getSocialClient()
+	origToken := cfg.SocialToken
+	c.SetToken(token)
+
+	prof, err := c.GetMyProfile()
+	if err != nil {
+		c.SetToken(origToken)
+		return nil, fmt.Errorf("invalid recovery key or revoked account: %w", err)
+	}
+
+	cfg.SocialUserID = prof.ID
+	cfg.SocialHandle = prof.Handle
+	cfg.SocialDisplayName = prof.DisplayName
+	cfg.SocialEmail = prof.Email
+	cfg.SocialEmailVerified = prof.EmailVerified
+	cfg.SocialToken = token
+	cfg.SocialPrivacyMode = prof.PrivacyMode
+	cfg.SocialEnabled = true
+	cfg.SocialProfileResetNotice = false
+	_ = a.storer.SaveConfig(cfg)
+
+	a.startSocialStream(cfg)
+	return prof, nil
+}
+
+// ExportSocialRecoveryKey exports the current user's social identity as a portable recovery key.
+func (a *App) ExportSocialRecoveryKey() (string, error) {
+	cfg, err := a.requireSocialEnabled()
+	if err != nil {
+		return "", err
+	}
+	if cfg.SocialToken == "" || cfg.SocialHandle == "" {
+		return "", fmt.Errorf("no social account configured")
+	}
+	return social.FormatRecoveryKey(cfg.SocialHandle, cfg.SocialToken), nil
+}
+
+// RequestSocialEmailVerification requests an email verification code for the current user.
+func (a *App) RequestSocialEmailVerification() error {
+	if _, err := a.requireSocialEnabled(); err != nil {
+		return err
+	}
+	c := a.getSocialClient()
+	return c.RequestEmailVerification()
+}
+
+// ConfirmSocialEmailVerification confirms email verification with the provided 6-digit code.
+func (a *App) ConfirmSocialEmailVerification(code string) error {
+	if _, err := a.requireSocialEnabled(); err != nil {
+		return err
+	}
+	c := a.getSocialClient()
+	if err := c.ConfirmEmailVerification(code); err != nil {
+		return err
+	}
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		cfg.SocialEmailVerified = true
+		_ = a.storer.SaveConfig(cfg)
+	}
+	return nil
 }
 
 // SearchSocialUsers searches for users by @handle, email, or user ID.
@@ -2081,5 +2199,3 @@ func (a *App) CheckPrivacyService(serviceID string) bool {
 func (a *App) CheckService(serviceID string) bool {
 	return a.CheckPrivacyService(serviceID)
 }
-
-
