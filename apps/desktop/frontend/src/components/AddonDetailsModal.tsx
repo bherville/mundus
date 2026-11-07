@@ -32,7 +32,7 @@ import { LogError } from "../../wailsjs/runtime/runtime";
 import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
 import { StatusBadge } from "./StatusBadge";
 import { DependencyResolver } from "./DependencyResolver";
-import { ProviderBadge } from "./UIComponents";
+import { ProviderBadge, ToggleSwitch } from "./UIComponents";
 import { PrivacyGate } from "../privacy/PrivacyGate";
 import { usePrivacyService } from "../privacy/usePrivacyService";
 import { AddonScreenshotGallery } from "./AddonScreenshotGallery";
@@ -415,15 +415,12 @@ export function AddonDetailsModal() {
                 </Menu>
               )}
               {status !== "available" && (
-                <button
-                  onClick={handleToggle}
+                <ToggleSwitch
+                  isEnabled={isEnabled}
+                  onToggle={handleToggle}
                   title={isEnabled ? "Disable Addon" : "Enable Addon"}
-                  className={`relative flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none mt-1 ${isEnabled ? "bg-eso-gold" : "bg-eso-charcoal"}`}
-                >
-                  <span
-                    className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${isEnabled ? "translate-x-4" : "translate-x-0"}`}
-                  />
-                </button>
+                  className="mt-1"
+                />
               )}
               <StatusBadge status={status} />
             </div>

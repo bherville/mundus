@@ -64,7 +64,7 @@ describe("UIComponents", () => {
   });
 
   describe("ToggleSwitch", () => {
-    it("renders enabled state", () => {
+    it("renders enabled (active) state with green background", () => {
       const handleToggle = () => {};
       render(
         <ToggleSwitch
@@ -75,10 +75,10 @@ describe("UIComponents", () => {
       );
       const btn = screen.getByRole("button");
       expect(btn).toBeInTheDocument();
-      expect(btn.className).toContain("bg-eso-gold");
+      expect(btn.className).toContain("bg-green-500");
     });
 
-    it("renders disabled state", () => {
+    it("renders disabled (not active) state with red background", () => {
       const handleToggle = () => {};
       render(
         <ToggleSwitch
@@ -88,7 +88,22 @@ describe("UIComponents", () => {
         />,
       );
       const btn = screen.getByRole("button");
-      expect(btn.className).toContain("bg-eso-charcoal");
+      expect(btn).toBeInTheDocument();
+      expect(btn.className).toContain("bg-red-500");
+    });
+
+    it("applies optional custom className and default isToggling false", () => {
+      const handleToggle = () => {};
+      render(
+        <ToggleSwitch
+          isEnabled={true}
+          onToggle={handleToggle}
+          className="custom-class"
+        />,
+      );
+      const btn = screen.getByRole("button");
+      expect(btn.className).toContain("custom-class");
+      expect(btn.hasAttribute("disabled")).toBe(false);
     });
 
     it("calls onToggle on click", () => {
