@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.53.1
+
+### Patch Changes
+
+- dba249c: fix(desktop): fix addon dates showing as 1/21/1970 due to epoch seconds handling
+
 ## 0.53.0
 
 ### Minor Changes
