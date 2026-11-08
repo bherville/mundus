@@ -44,16 +44,21 @@ var profilesListCmd = &cobra.Command{
 			return
 		}
 
-		headers := []string{"ID", "NAME", "SOURCE SCOPE", "CREATED", "LINKED CHARACTERS"}
+		headers := []string{"ID", "NAME", "PARENT", "SOURCE SCOPE", "CREATED", "LINKED CHARACTERS"}
 		var rows [][]string
 		for _, p := range profs {
 			linked := "-"
 			if len(p.LinkedCharacters) > 0 {
 				linked = strings.Join(p.LinkedCharacters, ", ")
 			}
+			parent := "-"
+			if p.ParentID != "" {
+				parent = p.ParentID
+			}
 			rows = append(rows, []string{
 				p.ID,
 				p.Name,
+				parent,
 				p.SourceScope,
 				p.CreatedAt.Format(time.RFC3339),
 				linked,
@@ -176,6 +181,50 @@ var profilesRenameCmd = &cobra.Command{
 	},
 }
 
+var profilesCreateSubCmd = &cobra.Command{
+	Use:   "create-sub [parent-id] [name]",
+	Short: "Create a sub-profile inheriting from a parent base profile",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		parentID := args[0]
+		name := args[1]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		subProf, err := ctx.ProfileManager.CreateSubProfile(parentID, name)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Printf("Sub-profile '%s' (ID: %s) created extending parent '%s'.\n", subProf.Name, subProf.ID, parentID)
+	},
+}
+
+var profilesResetOverrideCmd = &cobra.Command{
+	Use:   "reset-override [id] [addon-dir]",
+	Short: "Reset an addon override in a sub-profile, restoring inheritance from parent",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := args[0]
+		addonDir := args[1]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.ProfileManager.ResetProfileAddonOverride(id, addonDir)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Printf("Reset override for addon '%s' in profile '%s'.\n", addonDir, id)
+	},
+}
+
 var profilesLinkCmd = &cobra.Command{
 	Use:   "link",
 	Short: "Link a character to a profile",
@@ -272,6 +321,8 @@ func init() {
 	profilesCmd.AddCommand(profilesDeleteCmd)
 	profilesCmd.AddCommand(profilesDuplicateCmd)
 	profilesCmd.AddCommand(profilesRenameCmd)
+	profilesCmd.AddCommand(profilesCreateSubCmd)
+	profilesCmd.AddCommand(profilesResetOverrideCmd)
 
 	profilesLinkCmd.Flags().StringVar(&linkCharacterKey, "character", "", "Character key (e.g. 'char:NA Megaserver-Karaline')")
 	profilesLinkCmd.Flags().StringVarP(&linkProfileID, "profile", "p", "", "Profile ID")

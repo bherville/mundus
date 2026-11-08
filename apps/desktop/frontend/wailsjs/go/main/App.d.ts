@@ -144,6 +144,20 @@ export function DuplicateProfile(
   arg2: string,
 ): Promise<profile.Profile>;
 
+export function CreateSubProfile(
+  arg1: string,
+  arg2: string,
+): Promise<profile.Profile>;
+
+export function GetProfileAddonDetails(
+  arg1: string,
+): Promise<Array<profile.ProfileAddonDetail>>;
+
+export function ResetProfileAddonOverride(
+  arg1: string,
+  arg2: string,
+): Promise<void>;
+
 export function RenameProfile(
   arg1: string,
   arg2: string,

@@ -30,6 +30,7 @@ import {
   Copy,
   Layers,
   Link2,
+  GitBranch,
 } from "lucide-react";
 import { LoadingView, ErrorBox, EmptyState } from "../components/UIComponents";
 import {
@@ -598,13 +599,24 @@ export function InstalledView() {
           <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-fade-in">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-purple-500/20 border border-purple-500/40 rounded-lg text-purple-300">
-                <Layers className="w-5 h-5" />
+                {activeProfile.parent_id ? (
+                  <GitBranch className="w-5 h-5" />
+                ) : (
+                  <Layers className="w-5 h-5" />
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-bold text-eso-light">
-                    Editing Addon Profile: {activeProfile.name}
+                    {activeProfile.parent_id
+                      ? `Editing Sub-Profile: ${activeProfile.name}`
+                      : `Editing Addon Profile: ${activeProfile.name}`}
                   </span>
+                  {activeProfile.parent_id && (
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-medium">
+                      Extends {profiles.find((p) => p.id === activeProfile.parent_id)?.name || "Base Profile"}
+                    </span>
+                  )}
                   {activeProfile.linked_characters &&
                     activeProfile.linked_characters.length > 0 && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
@@ -614,7 +626,9 @@ export function InstalledView() {
                     )}
                 </div>
                 <p className="text-xs text-purple-300/80 mt-0.5">
-                  Toggling addons here directly updates this profile loadout and all linked characters in ESO.
+                  {activeProfile.parent_id
+                    ? `Inherits baseline addons from ${profiles.find((p) => p.id === activeProfile.parent_id)?.name || "parent profile"}. Addons toggled here act as overrides.`
+                    : "Toggling addons here directly updates this profile loadout and all linked characters in ESO."}
                 </p>
               </div>
             </div>

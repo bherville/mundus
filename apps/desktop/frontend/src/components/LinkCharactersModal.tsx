@@ -27,6 +27,10 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
   const { profiles, profileLinks, setProfileLinkedCharacters } =
     useProfileStore();
 
+  const parentProfile = targetProfile?.parent_id
+    ? profiles.find((p) => p.id === targetProfile.parent_id)
+    : null;
+
   const [selectedChars, setSelectedChars] = useState<Set<string>>(new Set());
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
@@ -173,7 +177,9 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
                   <HelpButton topicId="scopes-and-profiles#character-linking" />
                 </div>
                 <p className="text-xs text-eso-stone mt-0.5">
-                  Linked characters will automatically synchronize with this profile
+                  {parentProfile
+                    ? `Sub-profile of ${parentProfile.name} • Inherits base addons + custom overrides`
+                    : "Linked characters will automatically synchronize with this profile"}
                 </p>
               </div>
             </div>

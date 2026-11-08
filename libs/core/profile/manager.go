@@ -19,7 +19,15 @@ type Profile struct {
 	Name             string    `json:"name"`
 	CreatedAt        time.Time `json:"created_at"`
 	SourceScope      string    `json:"source_scope,omitempty"` // "all", "global", "account:...", "char:..."
+	ParentID         string    `json:"parent_id,omitempty"`    // ID of parent profile if this is a sub-profile
 	LinkedCharacters []string  `json:"linked_characters,omitempty"`
+}
+
+type ProfileAddonDetail struct {
+	AddonDir   string `json:"addon_dir"`
+	Enabled    bool   `json:"enabled"`
+	Inherited  bool   `json:"inherited"`
+	Overridden bool   `json:"overridden"`
 }
 
 type Manager struct {
@@ -214,18 +222,38 @@ func (m *Manager) ApplyProfileWithScope(id string, targetScope string, syncChara
 		return err
 	}
 
-	// If targetScope is empty or "all", apply whole file
-	if targetScope == "" || targetScope == "all" {
-		if err := copyFile(sourcePath, targetFile); err != nil {
-			return fmt.Errorf("failed to apply profile: %w", err)
-		}
-		return nil
+	sourceMap, err := m.GetProfileAddonMap(id)
+	if err != nil {
+		return fmt.Errorf("failed to get profile loadout: %w", err)
 	}
 
-	// Otherwise, load loadout states from source file and apply to target scope
-	sourceMap, err := ParseAddOnSettings(sourcePath)
-	if err != nil {
-		return fmt.Errorf("failed to parse profile loadout: %w", err)
+	// If targetScope is empty or "all", apply whole file
+	if targetScope == "" || targetScope == "all" {
+		profiles, _ := m.ListProfiles()
+		var current *Profile
+		for i := range profiles {
+			if profiles[i].ID == id {
+				current = &profiles[i]
+				break
+			}
+		}
+		if current == nil || current.ParentID == "" {
+			if err := copyFile(sourcePath, targetFile); err != nil {
+				return fmt.Errorf("failed to apply profile: %w", err)
+			}
+			return nil
+		}
+
+		var sb strings.Builder
+		sb.WriteString("#Version 101038\n#AddOnsEnabled 1\n#Default\n")
+		for addon, en := range sourceMap {
+			val := "0"
+			if en {
+				val = "1"
+			}
+			sb.WriteString(fmt.Sprintf("%s %s\n", addon, val))
+		}
+		return os.WriteFile(targetFile, []byte(sb.String()), 0644)
 	}
 
 	cfg, _ := m.storer.GetConfig()
@@ -260,22 +288,44 @@ func (m *Manager) DeleteProfile(id string) error {
 		return err
 	}
 
+	profilesDir, err := m.getProfilesDir()
+	if err != nil {
+		return err
+	}
+
 	var updated []Profile
 	for _, p := range profiles {
-		if p.ID != id {
-			updated = append(updated, p)
+		if p.ID == id {
+			continue
 		}
+		if p.ParentID == id {
+			// Convert child to standalone profile with effective loadout saved
+			effectiveMap, mapErr := m.GetProfileAddonMap(p.ID)
+			if mapErr == nil {
+				childPath := filepath.Join(profilesDir, p.ID+".txt")
+				var sb strings.Builder
+				sb.WriteString("#Version 101038\n#AddOnsEnabled 1\n#Default\n")
+				for addon, en := range effectiveMap {
+					val := "0"
+					if en {
+						val = "1"
+					}
+					sb.WriteString(fmt.Sprintf("%s %s\n", addon, val))
+				}
+				_ = os.WriteFile(childPath, []byte(sb.String()), 0644)
+			}
+			p.ParentID = ""
+			p.SourceScope = "converted_standalone"
+		}
+		updated = append(updated, p)
 	}
 
 	if err := m.saveManifest(updated); err != nil {
 		return err
 	}
 
-	profilesDir, err := m.getProfilesDir()
-	if err != nil {
-		return err
-	}
-	os.Remove(filepath.Join(profilesDir, id+".txt"))
+	sourcePath := filepath.Join(profilesDir, id+".txt")
+	os.Remove(sourcePath)
 
 	// Clean up any links pointing to id
 	cfg, err := m.storer.GetConfig()
@@ -305,6 +355,39 @@ func (m *Manager) GetProfileAddonMap(id string) (map[string]bool, error) {
 	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
 		return nil, fmt.Errorf("profile data not found")
 	}
+
+	profiles, err := m.ListProfiles()
+	if err != nil {
+		return nil, err
+	}
+	var current *Profile
+	for i := range profiles {
+		if profiles[i].ID == id {
+			current = &profiles[i]
+			break
+		}
+	}
+
+	if current != nil && current.ParentID != "" {
+		parentMap, err := m.GetProfileAddonMap(current.ParentID)
+		if err != nil {
+			logger.Warnf("Failed to load parent profile addon map for %s: %v", current.ParentID, err)
+			parentMap = make(map[string]bool)
+		}
+		childOverrides, err := ParseAddOnSettings(sourcePath)
+		if err != nil {
+			return nil, err
+		}
+		result := make(map[string]bool, len(parentMap)+len(childOverrides))
+		for k, v := range parentMap {
+			result[k] = v
+		}
+		for k, v := range childOverrides {
+			result[k] = v
+		}
+		return result, nil
+	}
+
 	return ParseAddOnSettings(sourcePath)
 }
 
@@ -379,6 +462,7 @@ func (m *Manager) DuplicateProfile(sourceID string, newName string) (Profile, er
 		ID:          newID,
 		Name:        trimmed,
 		CreatedAt:   time.Now(),
+		ParentID:    source.ParentID,
 		SourceScope: source.SourceScope,
 	}
 
@@ -390,6 +474,160 @@ func (m *Manager) DuplicateProfile(sourceID string, newName string) (Profile, er
 
 	logger.Infof("Successfully duplicated profile %s to %s (%s)", sourceID, newID, trimmed)
 	return newProfile, nil
+}
+
+// CreateSubProfile creates a new sub-profile extending parentID.
+func (m *Manager) CreateSubProfile(parentID string, name string) (Profile, error) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return Profile{}, fmt.Errorf("profile name cannot be empty")
+	}
+
+	profiles, err := m.ListProfiles()
+	if err != nil {
+		return Profile{}, err
+	}
+
+	var parent *Profile
+	for i := range profiles {
+		if profiles[i].ID == parentID {
+			parent = &profiles[i]
+			break
+		}
+	}
+	if parent == nil {
+		return Profile{}, fmt.Errorf("parent profile not found: %s", parentID)
+	}
+
+	if parent.ParentID != "" {
+		return Profile{}, fmt.Errorf("cannot create a sub-profile of another sub-profile")
+	}
+
+	id := uuid.New().String()
+	profilesDir, err := m.getProfilesDir()
+	if err != nil {
+		return Profile{}, err
+	}
+	destPath := filepath.Join(profilesDir, id+".txt")
+
+	// Sub-profile starts with empty overrides under #Default
+	initialContent := "#Version 101038\n#AddOnsEnabled 1\n#Default\n"
+	if writeErr := os.WriteFile(destPath, []byte(initialContent), 0644); writeErr != nil {
+		return Profile{}, writeErr
+	}
+
+	subProfile := Profile{
+		ID:          id,
+		Name:        trimmed,
+		CreatedAt:   time.Now(),
+		ParentID:    parentID,
+		SourceScope: fmt.Sprintf("parent:%s", parentID),
+	}
+
+	updated := append(profiles, subProfile)
+	if err := m.saveManifest(updated); err != nil {
+		_ = os.Remove(destPath)
+		return Profile{}, err
+	}
+
+	logger.Infof("Created sub-profile %s (%s) extending %s (%s)", id, trimmed, parent.ID, parent.Name)
+	return subProfile, nil
+}
+
+// GetProfileAddonDetails returns detailed addon states (inherited vs overridden) for a profile.
+func (m *Manager) GetProfileAddonDetails(id string) ([]ProfileAddonDetail, error) {
+	profilesDir, err := m.getProfilesDir()
+	if err != nil {
+		return nil, err
+	}
+	sourcePath := filepath.Join(profilesDir, id+".txt")
+	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
+		return nil, fmt.Errorf("profile data not found")
+	}
+
+	profiles, err := m.ListProfiles()
+	if err != nil {
+		return nil, err
+	}
+	var current *Profile
+	for i := range profiles {
+		if profiles[i].ID == id {
+			current = &profiles[i]
+			break
+		}
+	}
+
+	childOverrides, err := ParseAddOnSettings(sourcePath)
+	if err != nil {
+		return nil, err
+	}
+
+	if current != nil && current.ParentID != "" {
+		parentMap, _ := m.GetProfileAddonMap(current.ParentID)
+		if parentMap == nil {
+			parentMap = make(map[string]bool)
+		}
+
+		allKeys := make(map[string]bool)
+		for k := range parentMap {
+			allKeys[k] = true
+		}
+		for k := range childOverrides {
+			allKeys[k] = true
+		}
+
+		details := make([]ProfileAddonDetail, 0, len(allKeys))
+		for k := range allKeys {
+			childVal, isOverridden := childOverrides[k]
+			parentVal, inParent := parentMap[k]
+
+			if isOverridden {
+				details = append(details, ProfileAddonDetail{
+					AddonDir:   k,
+					Enabled:    childVal,
+					Inherited:  inParent,
+					Overridden: true,
+				})
+			} else {
+				details = append(details, ProfileAddonDetail{
+					AddonDir:   k,
+					Enabled:    parentVal,
+					Inherited:  true,
+					Overridden: false,
+				})
+			}
+		}
+		return details, nil
+	}
+
+	details := make([]ProfileAddonDetail, 0, len(childOverrides))
+	for k, v := range childOverrides {
+		details = append(details, ProfileAddonDetail{
+			AddonDir:   k,
+			Enabled:    v,
+			Inherited:  false,
+			Overridden: false,
+		})
+	}
+	return details, nil
+}
+
+// ResetProfileAddonOverride removes an explicit addon override from a sub-profile, restoring inheritance.
+func (m *Manager) ResetProfileAddonOverride(id string, addonDir string) error {
+	profilesDir, err := m.getProfilesDir()
+	if err != nil {
+		return err
+	}
+	sourcePath := filepath.Join(profilesDir, id+".txt")
+	if _, err := os.Stat(sourcePath); os.IsNotExist(err) {
+		return fmt.Errorf("profile data not found")
+	}
+
+	if err := RemoveAddonFromSettings(sourcePath, addonDir); err != nil {
+		return err
+	}
+
+	return m.SyncProfileToLinkedCharacters(id)
 }
 
 // RenameProfile updates the name of an existing profile.
@@ -507,7 +745,7 @@ func (m *Manager) SetProfileLinkedCharacters(profileID string, charKeys []string
 	return nil
 }
 
-// SyncProfileToLinkedCharacters updates all characters linked to profileID in AddOnSettings.txt.
+// SyncProfileToLinkedCharacters updates all characters linked to profileID and its sub-profiles in AddOnSettings.txt.
 func (m *Manager) SyncProfileToLinkedCharacters(profileID string) error {
 	cfg, err := m.storer.GetConfig()
 	if err != nil {
@@ -518,6 +756,21 @@ func (m *Manager) SyncProfileToLinkedCharacters(profileID string) error {
 			_ = m.ApplyProfileWithScope(profileID, charKey, false)
 		}
 	}
+
+	// Cascade sync to any child sub-profiles that extend profileID
+	profiles, err := m.ListProfiles()
+	if err == nil {
+		for _, p := range profiles {
+			if p.ParentID == profileID {
+				for charKey, pID := range cfg.ProfileLinks {
+					if pID == p.ID {
+						_ = m.ApplyProfileWithScope(p.ID, charKey, false)
+					}
+				}
+			}
+		}
+	}
+
 	return nil
 }
 

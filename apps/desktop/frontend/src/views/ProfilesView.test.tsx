@@ -101,4 +101,26 @@ describe("ProfilesView", () => {
     expect(screen.queryByText("PvP Stamina")).not.toBeInTheDocument();
     expect(screen.getByText("Trial Healer")).toBeInTheDocument();
   });
+
+  it("renders sub-profiles with parent badge and shows Create Sub-Profile button on base profiles", () => {
+    const profilesWithSub = [
+      ...mockProfiles,
+      new profile.Profile({
+        id: "p3",
+        name: "Arcanist Healer",
+        parent_id: "p2",
+        source_scope: "parent:p2",
+        created_at: new Date("2026-01-03T00:00:00Z").toISOString(),
+        linked_characters: ["char:NA Megaserver-ArcanistOne"],
+      }),
+    ];
+    useProfileStore.setState({ profiles: profilesWithSub });
+
+    render(<ProfilesView />);
+
+    expect(screen.getByText("Arcanist Healer")).toBeInTheDocument();
+    expect(screen.getByText("Sub-Profile of Trial Healer")).toBeInTheDocument();
+    expect(screen.getByText("Base Profile (1 sub-profile)")).toBeInTheDocument();
+    expect(screen.getAllByTitle("Create Sub-Profile extending this profile")).toHaveLength(2);
+  });
 });

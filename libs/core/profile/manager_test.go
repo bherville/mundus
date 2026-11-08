@@ -737,3 +737,142 @@ SetAddonVersion MapPins 1
 		}
 	}
 }
+
+func TestManager_SubProfilesAndInheritance(t *testing.T) {
+	tempHome := t.TempDir()
+	t.Setenv("HOME", tempHome)
+	t.Setenv("USERPROFILE", tempHome)
+
+	esoDir := filepath.Join(tempHome, "Documents", "Elder Scrolls Online", "live")
+	os.MkdirAll(filepath.Join(esoDir, "AddOns"), 0755)
+	settingsPath := filepath.Join(esoDir, "AddOnSettings.txt")
+	os.WriteFile(settingsPath, []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\n"), 0644)
+
+	mockStorer := &mockStorer{
+		config: store.Config{
+			AddonPath:    filepath.Join(esoDir, "AddOns"),
+			ProfileLinks: make(map[string]string),
+		},
+	}
+	m := NewManager(mockStorer)
+
+	// 1. Create base profile "Healer"
+	err := m.SaveProfileWithScope("Healer", "")
+	if err != nil {
+		t.Fatalf("failed to create base profile: %v", err)
+	}
+	profiles, _ := m.ListProfiles()
+	if len(profiles) != 1 {
+		t.Fatalf("expected 1 profile, got %d", len(profiles))
+	}
+	baseID := profiles[0].ID
+
+	_ = m.SetProfileAddonEnabled(baseID, "PurgeTracker", true)
+	_ = m.SetProfileAddonEnabled(baseID, "HodorReflexes", true)
+	_ = m.SetProfileAddonEnabled(baseID, "CruxTracker", false)
+
+	// 2. Create sub-profile "Arcanist Healer" extending "Healer"
+	sub, err := m.CreateSubProfile(baseID, "Arcanist Healer")
+	if err != nil {
+		t.Fatalf("failed to create sub-profile: %v", err)
+	}
+	if sub.ParentID != baseID {
+		t.Errorf("expected parent ID %s, got %s", baseID, sub.ParentID)
+	}
+
+	// 3. Sub-profile initially inherits all base profile addons
+	subMap, err := m.GetProfileAddonMap(sub.ID)
+	if err != nil {
+		t.Fatalf("GetProfileAddonMap failed: %v", err)
+	}
+	if !subMap["PurgeTracker"] || !subMap["HodorReflexes"] || subMap["CruxTracker"] {
+		t.Errorf("sub-profile did not inherit base addons: %+v", subMap)
+	}
+
+	// 4. Override CruxTracker in sub-profile to true
+	err = m.SetProfileAddonEnabled(sub.ID, "CruxTracker", true)
+	if err != nil {
+		t.Fatalf("SetProfileAddonEnabled on sub-profile failed: %v", err)
+	}
+
+	subMap, _ = m.GetProfileAddonMap(sub.ID)
+	if !subMap["CruxTracker"] {
+		t.Errorf("expected CruxTracker to be enabled in sub-profile")
+	}
+
+	baseMap, _ := m.GetProfileAddonMap(baseID)
+	if baseMap["CruxTracker"] {
+		t.Errorf("base profile CruxTracker should remain false, got true")
+	}
+
+	// 5. Test GetProfileAddonDetails
+	details, err := m.GetProfileAddonDetails(sub.ID)
+	if err != nil {
+		t.Fatalf("GetProfileAddonDetails failed: %v", err)
+	}
+	var cruxDetail, purgeDetail *ProfileAddonDetail
+	for i := range details {
+		if details[i].AddonDir == "CruxTracker" {
+			cruxDetail = &details[i]
+		}
+		if details[i].AddonDir == "PurgeTracker" {
+			purgeDetail = &details[i]
+		}
+	}
+	if cruxDetail == nil || !cruxDetail.Overridden {
+		t.Errorf("expected CruxTracker to be marked Overridden: %+v", cruxDetail)
+	}
+	if purgeDetail == nil || !purgeDetail.Inherited || purgeDetail.Overridden {
+		t.Errorf("expected PurgeTracker to be Inherited and not Overridden: %+v", purgeDetail)
+	}
+
+	// 6. Update base profile and verify automatic cascade to sub-profile
+	_ = m.SetProfileAddonEnabled(baseID, "BuffTracker", true)
+	subMap, _ = m.GetProfileAddonMap(sub.ID)
+	if !subMap["BuffTracker"] {
+		t.Errorf("sub-profile should automatically reflect newly added parent addon")
+	}
+
+	// 7. Reset CruxTracker override in sub-profile
+	err = m.ResetProfileAddonOverride(sub.ID, "CruxTracker")
+	if err != nil {
+		t.Fatalf("ResetProfileAddonOverride failed: %v", err)
+	}
+	subMap, _ = m.GetProfileAddonMap(sub.ID)
+	if subMap["CruxTracker"] {
+		t.Errorf("expected CruxTracker to revert to parent (false) after reset")
+	}
+
+	// 8. Test cascading sync to character linked to sub-profile
+	charKey := "char:NA Megaserver-ArcanistChar"
+	_ = m.LinkCharacterToProfile(charKey, sub.ID)
+
+	// Updating base profile should cascade and update settings for ArcanistChar
+	_ = m.SetProfileAddonEnabled(baseID, "RaidNotifier", true)
+	settingsContent, _ := os.ReadFile(settingsPath)
+	if !strings.Contains(string(settingsContent), "RaidNotifier 1") {
+		t.Errorf("expected cascading sync to update linked character settings in AddOnSettings.txt")
+	}
+
+	// 9. Safe deletion of base profile converts sub-profile to standalone
+	err = m.DeleteProfile(baseID)
+	if err != nil {
+		t.Fatalf("DeleteProfile on base profile failed: %v", err)
+	}
+
+	remaining, _ := m.ListProfiles()
+	if len(remaining) != 1 {
+		t.Fatalf("expected 1 remaining profile, got %d", len(remaining))
+	}
+	if remaining[0].ID != sub.ID {
+		t.Fatalf("expected remaining profile to be %s", sub.ID)
+	}
+	if remaining[0].ParentID != "" {
+		t.Errorf("expected parent ID to be cleared on orphaned child, got %s", remaining[0].ParentID)
+	}
+	// Verify standalone loadout is preserved
+	convertedMap, _ := m.GetProfileAddonMap(sub.ID)
+	if !convertedMap["PurgeTracker"] || !convertedMap["BuffTracker"] || !convertedMap["RaidNotifier"] {
+		t.Errorf("converted standalone profile lost loadout: %+v", convertedMap)
+	}
+}

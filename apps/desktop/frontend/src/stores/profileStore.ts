@@ -13,6 +13,9 @@ import {
   SetProfileLinkedCharacters,
   DuplicateProfile,
   RenameProfile,
+  CreateSubProfile,
+  GetProfileAddonDetails,
+  ResetProfileAddonOverride,
 } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
@@ -38,6 +41,14 @@ interface ProfileState {
   deleteProfile: (id: string) => Promise<void>;
   duplicateProfile: (id: string, newName: string) => Promise<void>;
   renameProfile: (id: string, newName: string) => Promise<void>;
+  createSubProfile: (parentID: string, name: string) => Promise<profile.Profile>;
+  getProfileAddonDetails: (
+    id: string,
+  ) => Promise<profile.ProfileAddonDetail[]>;
+  resetProfileAddonOverride: (
+    id: string,
+    addonDir: string,
+  ) => Promise<void>;
   initProfileListener: () => void;
 }
 
@@ -174,6 +185,39 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       await RenameProfile(id, newName);
+      await get().fetchProfiles();
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  createSubProfile: async (parentID: string, name: string) => {
+    set({ loading: true, error: null });
+    try {
+      const sub = await CreateSubProfile(parentID, name);
+      await get().fetchProfiles();
+      return sub;
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  getProfileAddonDetails: async (id: string) => {
+    try {
+      const details = await GetProfileAddonDetails(id);
+      return details || [];
+    } catch (err: any) {
+      console.error("Failed to get profile addon details:", err);
+      return [];
+    }
+  },
+
+  resetProfileAddonOverride: async (id: string, addonDir: string) => {
+    set({ loading: true, error: null });
+    try {
+      await ResetProfileAddonOverride(id, addonDir);
       await get().fetchProfiles();
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });

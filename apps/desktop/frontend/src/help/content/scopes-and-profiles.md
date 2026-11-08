@@ -84,3 +84,21 @@ CLI equivalent:
 ```bash
 mundus-cli profiles link --profile "Healer" --character "char:NA Megaserver-MyTemplar"
 ```
+
+## Sub-Profiles & Inheritance {#sub-profiles}
+
+Sub-profiles allow you to create class-specific or scenario-specific variations of a base profile without duplicating your entire addon list:
+
+- **Create Sub-Profile**: On any base profile card (e.g. `Healer`), click **Create Sub-Profile** and provide a name (e.g. `Arcanist`).
+- **Inheritance & Overrides**: The sub-profile inherits all enabled and disabled addon states from the parent base profile. Any addon you toggle in the sub-profile acts as an override (for example, enabling a Crux tracking addon for Arcanists).
+- **Cascading Updates**: When you update the base profile (such as enabling a new raid notification addon), all sub-profiles and their linked characters automatically receive the update without manual syncing.
+- **Safe Deletion**: If a parent profile is deleted, its sub-profiles are automatically converted into standalone profiles with their effective merged loadouts preserved.
+
+CLI equivalents:
+```bash
+# Create a sub-profile inheriting from a base profile
+mundus-cli profiles create-sub "<parent-id>" "Arcanist Healer"
+
+# Reset an addon override in a sub-profile, restoring inheritance from parent
+mundus-cli profiles reset-override "<sub-profile-id>" "CruxTracker"
+```

@@ -13,6 +13,7 @@ import {
   Link2,
   Unlink,
   Save,
+  GitBranch,
 } from "lucide-react";
 import { AccountManagerModal } from "./AccountManagerModal";
 import { CopyScopeModal } from "./CopyScopeModal";
@@ -92,6 +93,22 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
 
   const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
   const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
+
+  const organizedProfiles = React.useMemo(() => {
+    const baseList = profiles.filter((p) => !p.parent_id);
+    const result: profile.Profile[] = [];
+    baseList.forEach((base) => {
+      result.push(base);
+      const subs = profiles.filter((sub) => sub.parent_id === base.id);
+      result.push(...subs);
+    });
+    profiles.forEach((p) => {
+      if (p.parent_id && !profiles.some((b) => b.id === p.parent_id)) {
+        result.push(p);
+      }
+    });
+    return result;
+  }, [profiles]);
 
   // Check if current active character is linked to a profile
   const linkedProfileId =
@@ -248,9 +265,10 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                       Saved Loadouts
                     </span>
                   </div>
-                  {profiles.map((p) => {
+                  {organizedProfiles.map((p) => {
                     const profileScopeKey = `profile:${p.id}`;
                     const linkCount = p.linked_characters?.length || 0;
+                    const isSub = Boolean(p.parent_id);
                     return (
                       <button
                         key={p.id}
@@ -262,10 +280,14 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                           activeScope === profileScopeKey
                             ? "bg-purple-500/20 text-purple-300 font-medium"
                             : "text-eso-light hover:bg-eso-charcoal/50"
-                        }`}
+                        } ${isSub ? "pl-5" : ""}`}
                       >
                         <span className="flex items-center gap-2 truncate">
-                          <Layers className="w-4 h-4 text-purple-400 shrink-0" />
+                          {isSub ? (
+                            <GitBranch className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                          ) : (
+                            <Layers className="w-4 h-4 text-purple-400 shrink-0" />
+                          )}
                           <span className="truncate">{p.name}</span>
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
