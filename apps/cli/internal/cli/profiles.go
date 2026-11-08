@@ -132,6 +132,50 @@ var profilesDeleteCmd = &cobra.Command{
 	},
 }
 
+var profilesDuplicateCmd = &cobra.Command{
+	Use:   "duplicate [id] [new-name]",
+	Short: "Duplicate an existing profile",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := args[0]
+		newName := args[1]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		newProf, err := ctx.ProfileManager.DuplicateProfile(id, newName)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Printf("Profile '%s' duplicated as '%s' (ID: %s).\n", id, newProf.Name, newProf.ID)
+	},
+}
+
+var profilesRenameCmd = &cobra.Command{
+	Use:   "rename [id] [new-name]",
+	Short: "Rename an existing profile",
+	Args:  cobra.ExactArgs(2),
+	Run: func(cmd *cobra.Command, args []string) {
+		id := args[0]
+		newName := args[1]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		err = ctx.ProfileManager.RenameProfile(id, newName)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Printf("Profile '%s' renamed to '%s'.\n", id, newName)
+	},
+}
+
 var profilesLinkCmd = &cobra.Command{
 	Use:   "link",
 	Short: "Link a character to a profile",
@@ -218,7 +262,7 @@ func init() {
 	rootCmd.AddCommand(profilesCmd)
 	profilesCmd.AddCommand(profilesListCmd)
 
-	profilesSaveCmd.Flags().StringVarP(&profileScope, "scope", "s", "all", "Scope to capture (all, default, or char/account key)")
+	profilesSaveCmd.Flags().StringVarP(&profileScope, "scope", "s", "all", "Scope or profile to capture (all, default, char/account key, or profile:<id>)")
 	profilesCmd.AddCommand(profilesSaveCmd)
 
 	profilesApplyCmd.Flags().StringVarP(&profileTargetScope, "target", "t", "all", "Target scope to apply to")
@@ -226,6 +270,8 @@ func init() {
 	profilesCmd.AddCommand(profilesApplyCmd)
 
 	profilesCmd.AddCommand(profilesDeleteCmd)
+	profilesCmd.AddCommand(profilesDuplicateCmd)
+	profilesCmd.AddCommand(profilesRenameCmd)
 
 	profilesLinkCmd.Flags().StringVar(&linkCharacterKey, "character", "", "Character key (e.g. 'char:NA Megaserver-Karaline')")
 	profilesLinkCmd.Flags().StringVarP(&linkProfileID, "profile", "p", "", "Profile ID")

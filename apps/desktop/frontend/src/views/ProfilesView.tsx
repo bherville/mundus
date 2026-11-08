@@ -12,12 +12,17 @@ import {
   Tag,
   UserCog,
   Link2,
+  Copy,
+  Edit2,
+  Search,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { AccountManagerModal } from "../components/AccountManagerModal";
 import { HelpButton } from "../components/help/HelpButton";
 import { LinkCharactersModal } from "../components/LinkCharactersModal";
+import { DuplicateProfileModal } from "../components/DuplicateProfileModal";
+import { RenameProfileModal } from "../components/RenameProfileModal";
 import { toast } from "react-hot-toast";
 import { ErrorBox, EmptyState, LoadingView } from "../components/UIComponents";
 
@@ -44,6 +49,18 @@ export const ProfilesView: React.FC = () => {
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [managingLinksProfile, setManagingLinksProfile] =
     useState<profile.Profile | null>(null);
+  const [duplicatingProfile, setDuplicatingProfile] =
+    useState<profile.Profile | null>(null);
+  const [renamingProfile, setRenamingProfile] =
+    useState<profile.Profile | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredProfiles = profiles.filter((p) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    if (p.name.toLowerCase().includes(q)) return true;
+    return (p.linked_characters || []).some((k) => k.toLowerCase().includes(q));
+  });
 
   const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
   const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
@@ -114,10 +131,21 @@ export const ProfilesView: React.FC = () => {
     );
   }
 
-  const renderScopeLabel = (scopeStr?: string) => {
-    if (!scopeStr || scopeStr === "all") return "All Addons (Full File)";
-    if (scopeStr === "default") return "Global (#Default)";
+  const renderSourceLabel = (scopeStr?: string) => {
+    if (!scopeStr || scopeStr === "all") return "All Settings";
+    if (scopeStr === "default") return "Global Default";
+    if (scopeStr.startsWith("profile:")) {
+      const pId = scopeStr.replace("profile:", "");
+      const found = profiles.find((p) => p.id === pId);
+      return found ? `Profile: ${found.name}` : "Profile";
+    }
     if (scopeStr.startsWith("@")) return `Account (${scopeStr})`;
+    if (scopeStr.startsWith("account:")) return `Account: ${scopeStr.replace("account:", "")}`;
+    if (scopeStr.startsWith("char:")) {
+      const raw = scopeStr.replace("char:", "");
+      const dash = raw.indexOf("-");
+      return dash !== -1 ? `Character: ${raw.slice(dash + 1)}` : `Character: ${raw}`;
+    }
     return `Character (${scopeStr})`;
   };
 
@@ -166,7 +194,7 @@ export const ProfilesView: React.FC = () => {
           <div className="w-64">
             <div className="flex items-center justify-between mb-2">
               <label className="block text-sm font-medium text-eso-stone">
-                Capture From Scope
+                Capture From
               </label>
               <button
                 type="button"
@@ -185,6 +213,15 @@ export const ProfilesView: React.FC = () => {
             >
               <option value="all">All (Full Settings File)</option>
               <option value="default">Global Default (#Default)</option>
+              {profiles.length > 0 && (
+                <optgroup label="Existing Profiles">
+                  {profiles.map((p) => (
+                    <option key={p.id} value={`profile:${p.id}`}>
+                      Profile: {p.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
               {visibleAccounts.length > 0 && (
                 <optgroup label="Accounts">
                   {visibleAccounts.map((acc) => (
@@ -235,86 +272,145 @@ export const ProfilesView: React.FC = () => {
             />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {profiles.map((p) => (
-              <div
-                key={p.id}
-                className="bg-eso-charcoal/50 border border-eso-charcoal rounded-xl overflow-hidden hover:border-eso-gold/30 transition-colors flex flex-col justify-between"
-              >
-                <div className="p-5 border-b border-eso-charcoal/50 bg-eso-navy/30">
-                  <div className="flex items-start justify-between gap-2 mb-1">
-                    <h3
-                      className="font-semibold text-eso-light text-lg truncate flex-1"
-                      title={p.name}
-                    >
-                      {p.name}
-                    </h3>
-                    {p.source_scope && (
-                      <span
-                        title={renderScopeLabel(p.source_scope)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-gold border border-eso-charcoal-light flex-shrink-0"
-                      >
-                        <Tag className="w-3 h-3" />
-                        {p.source_scope === "all"
-                          ? "Full"
-                          : p.source_scope === "default"
-                            ? "Global"
-                            : p.source_scope}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-eso-stone">
-                    Created{" "}
-                    {format(
-                      new Date(p.created_at as string),
-                      "MMM d, yyyy h:mm a",
-                    )}
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-2 mt-3">
-                    {p.linked_characters && p.linked_characters.length > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                        <Link2 className="w-3.5 h-3.5" />
-                        {p.linked_characters.length} Linked Character
-                        {p.linked_characters.length > 1 ? "s" : ""}
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal-light">
-                        No characters linked
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="p-4 bg-eso-charcoal/20 flex flex-col gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setManagingLinksProfile(p)}
-                    className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 bg-eso-charcoal/70 hover:bg-eso-charcoal border border-eso-charcoal-light hover:border-purple-500/50 text-eso-light rounded-lg transition-colors text-xs font-medium"
-                  >
-                    <Link2 className="w-3.5 h-3.5 text-purple-400" />
-                    Manage Linked Characters
-                  </button>
-
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleOpenApply(p.id)}
-                      className="flex-1 flex items-center justify-center gap-2 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
-                    >
-                      <Play className="w-4 h-4" />
-                      Apply Loadout
-                    </button>
-                    <button
-                      onClick={() => setProfileToDelete(p.id)}
-                      className="p-2 text-eso-stone hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
-                      title="Delete Profile"
-                    >
-                      <Trash2 className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+              <div className="relative flex-1 max-w-sm">
+                <Search className="w-4 h-4 text-eso-stone absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Filter profiles or linked characters..."
+                  className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg pl-9 pr-4 py-2 text-eso-light focus:outline-none focus:ring-1 focus:ring-eso-gold text-xs placeholder:text-eso-stone/50"
+                />
               </div>
-            ))}
+              <span className="text-xs text-eso-stone">
+                {filteredProfiles.length} of {profiles.length} profile{profiles.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            {filteredProfiles.length === 0 ? (
+              <div className="py-12 text-center text-sm text-eso-stone bg-eso-charcoal/30 border border-eso-charcoal rounded-xl">
+                No profiles match "{searchQuery}"
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {filteredProfiles.map((p) => (
+                  <div
+                    key={p.id}
+                    className="bg-eso-charcoal/50 border border-eso-charcoal rounded-xl overflow-hidden hover:border-eso-gold/30 transition-colors flex flex-col justify-between"
+                  >
+                    <div className="p-5 border-b border-eso-charcoal/50 bg-eso-navy/30">
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                          <h3
+                            className="font-semibold text-eso-light text-lg truncate"
+                            title={p.name}
+                          >
+                            {p.name}
+                          </h3>
+                          <button
+                            type="button"
+                            onClick={() => setRenamingProfile(p)}
+                            className="p-1 text-eso-stone hover:text-eso-gold transition-colors rounded"
+                            title="Rename Profile"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        {p.source_scope && (
+                          <span
+                            title={`Source: ${renderSourceLabel(p.source_scope)}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-gold border border-eso-charcoal-light flex-shrink-0"
+                          >
+                            <Tag className="w-3 h-3" />
+                            <span className="max-w-[120px] truncate">
+                              {renderSourceLabel(p.source_scope)}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-eso-stone">
+                        Created{" "}
+                        {format(
+                          new Date(p.created_at as string),
+                          "MMM d, yyyy h:mm a",
+                        )}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                        {p.linked_characters && p.linked_characters.length > 0 ? (
+                          <>
+                            {p.linked_characters.slice(0, 3).map((ck) => {
+                              const raw = ck.replace(/^char:/, "");
+                              const dash = raw.indexOf("-");
+                              const displayName = dash !== -1 ? raw.slice(dash + 1) : raw;
+                              return (
+                                <span
+                                  key={ck}
+                                  title={ck}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30 truncate max-w-[130px]"
+                                >
+                                  <Link2 className="w-3 h-3 shrink-0" />
+                                  <span className="truncate">{displayName}</span>
+                                </span>
+                              );
+                            })}
+                            {p.linked_characters.length > 3 && (
+                              <span
+                                className="text-[10px] text-purple-300/80 px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20"
+                                title={p.linked_characters.slice(3).join(", ")}
+                              >
+                                +{p.linked_characters.length - 3} more
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal-light">
+                            No characters linked
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="p-4 bg-eso-charcoal/20 flex flex-col gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setManagingLinksProfile(p)}
+                        className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 bg-eso-charcoal/70 hover:bg-eso-charcoal border border-eso-charcoal-light hover:border-purple-500/50 text-eso-light rounded-lg transition-colors text-xs font-medium"
+                      >
+                        <Link2 className="w-3.5 h-3.5 text-purple-400" />
+                        Manage Linked Characters
+                      </button>
+
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleOpenApply(p.id)}
+                          className="flex-1 flex items-center justify-center gap-2 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
+                        >
+                          <Play className="w-4 h-4" />
+                          Apply Loadout
+                        </button>
+                        <button
+                          onClick={() => setDuplicatingProfile(p)}
+                          className="p-2 text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors border border-transparent hover:border-eso-charcoal-light"
+                          title="Duplicate Profile"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setProfileToDelete(p.id)}
+                          className="p-2 text-eso-stone hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
+                          title="Delete Profile"
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -344,7 +440,7 @@ export const ProfilesView: React.FC = () => {
 
             <div className="flex flex-col gap-1.5 pt-2 border-t border-eso-charcoal">
               <label className="text-xs font-semibold text-eso-stone uppercase tracking-wider">
-                Apply Target Scope
+                Target (Character, Account, or Global)
               </label>
               <select
                 value={applyTargetScope}
@@ -395,6 +491,18 @@ export const ProfilesView: React.FC = () => {
         isOpen={!!managingLinksProfile}
         onClose={() => setManagingLinksProfile(null)}
         targetProfile={managingLinksProfile}
+      />
+
+      <DuplicateProfileModal
+        isOpen={!!duplicatingProfile}
+        onClose={() => setDuplicatingProfile(null)}
+        sourceProfile={duplicatingProfile}
+      />
+
+      <RenameProfileModal
+        isOpen={!!renamingProfile}
+        onClose={() => setRenamingProfile(null)}
+        targetProfile={renamingProfile}
       />
 
       <AccountManagerModal

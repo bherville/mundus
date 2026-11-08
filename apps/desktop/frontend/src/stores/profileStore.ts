@@ -11,6 +11,8 @@ import {
   LinkCharacterToProfile,
   UnlinkCharacter,
   SetProfileLinkedCharacters,
+  DuplicateProfile,
+  RenameProfile,
 } from "../../wailsjs/go/main/App";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 
@@ -34,6 +36,8 @@ interface ProfileState {
     syncCharacters?: boolean,
   ) => Promise<void>;
   deleteProfile: (id: string) => Promise<void>;
+  duplicateProfile: (id: string, newName: string) => Promise<void>;
+  renameProfile: (id: string, newName: string) => Promise<void>;
   initProfileListener: () => void;
 }
 
@@ -149,6 +153,28 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       await QueueDeleteProfile(id);
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  duplicateProfile: async (id: string, newName: string) => {
+    set({ loading: true, error: null });
+    try {
+      await DuplicateProfile(id, newName);
+      await get().fetchProfiles();
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  renameProfile: async (id: string, newName: string) => {
+    set({ loading: true, error: null });
+    try {
+      await RenameProfile(id, newName);
+      await get().fetchProfiles();
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
       throw err;

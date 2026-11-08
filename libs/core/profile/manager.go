@@ -118,8 +118,18 @@ func (m *Manager) SaveProfileWithScope(name string, scope string) error {
 	}
 	destPath := filepath.Join(profilesDir, id+".txt")
 
-	// If scope is empty or "all", copy whole AddOnSettings.txt if it exists
-	if scope == "" || scope == "all" {
+	// If scope is an existing profile, copy its loadout directly
+	if strings.HasPrefix(scope, "profile:") {
+		srcID := strings.TrimPrefix(scope, "profile:")
+		srcPath := filepath.Join(profilesDir, srcID+".txt")
+		if _, statErr := os.Stat(srcPath); os.IsNotExist(statErr) {
+			return fmt.Errorf("source profile not found: %s", srcID)
+		}
+		if err := copyFile(srcPath, destPath); err != nil {
+			return fmt.Errorf("failed to copy source profile loadout: %w", err)
+		}
+	} else if scope == "" || scope == "all" {
+		// If scope is empty or "all", copy whole AddOnSettings.txt if it exists
 		if _, statErr := os.Stat(targetFile); os.IsNotExist(statErr) {
 			// Generate standard initial file from scratch
 			initialContent := "#Version 101038\n#AddOnsEnabled 1\n#Default\n"
@@ -327,6 +337,88 @@ func (m *Manager) GetProfileLinks() (map[string]string, error) {
 	return cfg.ProfileLinks, nil
 }
 
+// DuplicateProfile creates a new profile with the exact loadout of sourceID and the given newName.
+func (m *Manager) DuplicateProfile(sourceID string, newName string) (Profile, error) {
+	trimmed := strings.TrimSpace(newName)
+	if trimmed == "" {
+		return Profile{}, fmt.Errorf("profile name cannot be empty")
+	}
+
+	profiles, err := m.ListProfiles()
+	if err != nil {
+		return Profile{}, err
+	}
+
+	var source *Profile
+	for i := range profiles {
+		if profiles[i].ID == sourceID {
+			source = &profiles[i]
+			break
+		}
+	}
+	if source == nil {
+		return Profile{}, fmt.Errorf("source profile not found: %s", sourceID)
+	}
+
+	profilesDir, err := m.getProfilesDir()
+	if err != nil {
+		return Profile{}, err
+	}
+	sourcePath := filepath.Join(profilesDir, sourceID+".txt")
+	if _, statErr := os.Stat(sourcePath); os.IsNotExist(statErr) {
+		return Profile{}, fmt.Errorf("source profile data not found")
+	}
+
+	newID := uuid.New().String()
+	destPath := filepath.Join(profilesDir, newID+".txt")
+	if err := copyFile(sourcePath, destPath); err != nil {
+		return Profile{}, fmt.Errorf("failed to copy profile loadout: %w", err)
+	}
+
+	newProfile := Profile{
+		ID:          newID,
+		Name:        trimmed,
+		CreatedAt:   time.Now(),
+		SourceScope: source.SourceScope,
+	}
+
+	updated := append(profiles, newProfile)
+	if err := m.saveManifest(updated); err != nil {
+		_ = os.Remove(destPath)
+		return Profile{}, err
+	}
+
+	logger.Infof("Successfully duplicated profile %s to %s (%s)", sourceID, newID, trimmed)
+	return newProfile, nil
+}
+
+// RenameProfile updates the name of an existing profile.
+func (m *Manager) RenameProfile(id string, newName string) error {
+	trimmed := strings.TrimSpace(newName)
+	if trimmed == "" {
+		return fmt.Errorf("profile name cannot be empty")
+	}
+
+	profiles, err := m.ListProfiles()
+	if err != nil {
+		return err
+	}
+
+	found := false
+	for i := range profiles {
+		if profiles[i].ID == id {
+			profiles[i].Name = trimmed
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("profile not found: %s", id)
+	}
+
+	return m.saveManifest(profiles)
+}
+
 // LinkCharacterToProfile links a character to a profile and immediately syncs the profile to it.
 func (m *Manager) LinkCharacterToProfile(charKey string, profileID string) error {
 	cfg, err := m.storer.GetConfig()
@@ -336,6 +428,14 @@ func (m *Manager) LinkCharacterToProfile(charKey string, profileID string) error
 	if cfg.ProfileLinks == nil {
 		cfg.ProfileLinks = make(map[string]string)
 	}
+
+	// Remove any existing case-insensitive link for this character
+	for k := range cfg.ProfileLinks {
+		if strings.EqualFold(k, charKey) {
+			delete(cfg.ProfileLinks, k)
+		}
+	}
+
 	cfg.ProfileLinks[charKey] = profileID
 	if err := m.storer.SaveConfig(cfg); err != nil {
 		return err
@@ -350,8 +450,16 @@ func (m *Manager) UnlinkCharacter(charKey string) error {
 		return err
 	}
 	if cfg.ProfileLinks != nil {
-		delete(cfg.ProfileLinks, charKey)
-		return m.storer.SaveConfig(cfg)
+		modified := false
+		for k := range cfg.ProfileLinks {
+			if strings.EqualFold(k, charKey) {
+				delete(cfg.ProfileLinks, k)
+				modified = true
+			}
+		}
+		if modified {
+			return m.storer.SaveConfig(cfg)
+		}
 	}
 	return nil
 }
@@ -373,7 +481,16 @@ func (m *Manager) SetProfileLinkedCharacters(profileID string, charKeys []string
 		}
 	}
 
-	// Add new links
+	// Remove any duplicate links that match charKeys case-insensitively
+	for _, newKey := range charKeys {
+		for k := range cfg.ProfileLinks {
+			if strings.EqualFold(k, newKey) {
+				delete(cfg.ProfileLinks, k)
+			}
+		}
+	}
+
+	// Add new links with canonical casing
 	for _, k := range charKeys {
 		cfg.ProfileLinks[k] = profileID
 	}

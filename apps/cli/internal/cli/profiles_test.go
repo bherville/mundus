@@ -82,6 +82,28 @@ SetAddonVersion MapPins 1
 		t.Fatalf("profiles unlink failed: %v", err)
 	}
 
+	// 6a. Test 'profiles duplicate'
+	ctx, _ := InitContext()
+	profs, _ := ctx.ProfileManager.ListProfiles()
+	if len(profs) == 0 {
+		t.Fatalf("expected at least 1 profile to duplicate")
+	}
+	targetID := profs[0].ID
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "duplicate", targetID, "TankLoadout Copy"})
+	err = rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("profiles duplicate failed: %v", err)
+	}
+
+	// 6b. Test 'profiles rename'
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "rename", targetID, "MainTank Loadout"})
+	err = rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("profiles rename failed: %v", err)
+	}
+
 	// 7. Test 'copy-scope'
 	buf.Reset()
 	rootCmd.SetArgs([]string{"copy-scope", "--from", "global", "--to", "char:NA Megaserver-TankChar"})

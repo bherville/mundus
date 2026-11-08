@@ -139,6 +139,16 @@ export function SaveAccountScopes(
   arg2: Array<string>,
 ): Promise<void>;
 
+export function DuplicateProfile(
+  arg1: string,
+  arg2: string,
+): Promise<profile.Profile>;
+
+export function RenameProfile(
+  arg1: string,
+  arg2: string,
+): Promise<void>;
+
 export function ListProfiles(): Promise<Array<profile.Profile>>;
 
 export function OpenBackupFolder(): Promise<void>;

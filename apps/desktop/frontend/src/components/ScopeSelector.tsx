@@ -12,9 +12,11 @@ import {
   Copy,
   Link2,
   Unlink,
+  Save,
 } from "lucide-react";
 import { AccountManagerModal } from "./AccountManagerModal";
 import { CopyScopeModal } from "./CopyScopeModal";
+import { SaveProfileModal } from "./SaveProfileModal";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "./help/HelpButton";
 
@@ -32,6 +34,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
   const [isOpen, setIsOpen] = useState(false);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
+  const [isSaveProfileModalOpen, setIsSaveProfileModalOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -117,7 +120,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
         <button
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center gap-2 px-3.5 py-2 bg-eso-charcoal/80 hover:bg-eso-charcoal border border-eso-charcoal-light hover:border-eso-gold/40 text-eso-light rounded-lg transition-colors text-sm shadow-sm"
-          title="Select Addon Scope"
+          title="Select Scope or Profile"
         >
           {getScopeIcon()}
           <span className="font-medium max-w-[160px] truncate">
@@ -132,7 +135,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
           <div className="absolute left-0 mt-2 w-80 bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl z-50 overflow-hidden backdrop-blur-md">
             <div className="p-2 border-b border-eso-charcoal-light/50">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1">
-                Addon Scope
+                ESO Game Scopes
               </div>
               <button
                 onClick={() => {
@@ -240,9 +243,9 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
               {profiles.length > 0 && (
                 <div>
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1 flex items-center justify-between">
-                    <span>Role Profiles / Templates</span>
+                    <span>Addon Profiles</span>
                     <span className="text-[9px] text-purple-400 font-normal">
-                      Direct Loadout
+                      Saved Loadouts
                     </span>
                   </div>
                   {profiles.map((p) => {
@@ -290,31 +293,45 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                 )}
             </div>
 
-            <div className="p-2 border-t border-eso-charcoal-light/50 bg-eso-charcoal/20 flex items-center gap-2">
+            <div className="p-2 border-t border-eso-charcoal-light/50 bg-eso-charcoal/20 flex flex-col gap-1.5">
               <button
                 type="button"
                 onClick={() => {
                   setIsOpen(false);
-                  setIsCopyModalOpen(true);
+                  setIsSaveProfileModalOpen(true);
                 }}
-                className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-gold hover:text-eso-gold-dim hover:bg-eso-gold/10 rounded-lg transition-colors border border-eso-gold/20"
-                title="Copy addon settings between scopes"
+                className="w-full flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-eso-navy bg-eso-gold hover:bg-eso-gold-dim rounded-lg transition-colors shadow-sm"
+                title="Save current addon configuration as a profile"
               >
-                <Copy className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Copy Settings...</span>
+                <Save className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Save Current as Profile...</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsOpen(false);
-                  setIsAccountModalOpen(true);
-                }}
-                className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/40 rounded-lg transition-colors border border-eso-charcoal-light/40"
-                title="Manage ESO Accounts & Characters"
-              >
-                <UserCog className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Manage Scopes...</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setIsCopyModalOpen(true);
+                  }}
+                  className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-light hover:text-eso-gold hover:bg-eso-charcoal/60 rounded-lg transition-colors border border-eso-charcoal-light/40"
+                  title="Copy addon settings between scopes"
+                >
+                  <Copy className="w-3.5 h-3.5 shrink-0 text-eso-gold" />
+                  <span className="truncate">Copy Settings...</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsOpen(false);
+                    setIsAccountModalOpen(true);
+                  }}
+                  className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/40 rounded-lg transition-colors border border-eso-charcoal-light/40"
+                  title="Manage ESO Accounts & Characters"
+                >
+                  <UserCog className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">Manage Scopes...</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -346,6 +363,13 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
         isOpen={isCopyModalOpen}
         onClose={() => setIsCopyModalOpen(false)}
         initialTargetScope={activeScope}
+      />
+
+      <SaveProfileModal
+        isOpen={isSaveProfileModalOpen}
+        onClose={() => setIsSaveProfileModalOpen(false)}
+        scope={activeScope}
+        scopeLabel={getScopeLabel()}
       />
     </div>
   );

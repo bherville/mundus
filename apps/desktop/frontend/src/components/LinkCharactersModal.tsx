@@ -30,28 +30,99 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
   const [selectedChars, setSelectedChars] = useState<Set<string>>(new Set());
   const [isSaving, setIsSaving] = useState<boolean>(false);
 
+  // Helper to find existing link for a character key case-insensitively
+  const getLinkedProfileId = (charKey: string): string | undefined => {
+    const direct = profileLinks[charKey];
+    if (direct) return direct;
+    const lower = charKey.toLowerCase();
+    for (const [k, pId] of Object.entries(profileLinks)) {
+      if (k.toLowerCase() === lower) {
+        return pId;
+      }
+    }
+    return undefined;
+  };
+
+  const isCharChecked = (charKey: string): boolean => {
+    if (selectedChars.has(charKey)) return true;
+    const lower = charKey.toLowerCase();
+    for (const k of selectedChars) {
+      if (k.toLowerCase() === lower) return true;
+    }
+    return false;
+  };
+
   useEffect(() => {
     if (isOpen && targetProfile) {
       const initial = new Set<string>();
+
+      // Collect all available character keys from scopes to match canonical casing
+      const allKnownChars: string[] = [];
+      (scopes?.accounts || []).forEach((a) => {
+        (a.characters || []).forEach((c) => allKnownChars.push(c.key));
+      });
+      (scopes?.characters || []).forEach((c) => allKnownChars.push(c.key));
+
+      // Match from profileLinks
       Object.entries(profileLinks).forEach(([charKey, pId]) => {
         if (pId === targetProfile.id) {
-          initial.add(charKey);
+          const canonical =
+            allKnownChars.find(
+              (k) => k.toLowerCase() === charKey.toLowerCase(),
+            ) || charKey;
+          initial.add(canonical);
         }
       });
+
+      // Also check targetProfile.linked_characters if present
+      (targetProfile.linked_characters || []).forEach((charKey) => {
+        const canonical =
+          allKnownChars.find(
+            (k) => k.toLowerCase() === charKey.toLowerCase(),
+          ) || charKey;
+          initial.add(canonical);
+      });
+
       setSelectedChars(initial);
     }
-  }, [isOpen, targetProfile, profileLinks]);
+  }, [isOpen, targetProfile, profileLinks, scopes]);
 
   if (!targetProfile) return null;
 
   const toggleCharacter = (charKey: string) => {
     setSelectedChars((prev) => {
-      const next = new Set(prev);
-      if (next.has(charKey)) {
-        next.delete(charKey);
-      } else {
+      const next = new Set<string>();
+      const lower = charKey.toLowerCase();
+      let found = false;
+      for (const k of prev) {
+        if (k.toLowerCase() === lower) {
+          found = true;
+          // Deselect
+        } else {
+          next.add(k);
+        }
+      }
+      if (!found) {
         next.add(charKey);
       }
+      return next;
+    });
+  };
+
+  const toggleAllInAccount = (chars: any[], shouldSelect: boolean) => {
+    setSelectedChars((prev) => {
+      const next = new Set<string>(prev);
+      chars.forEach((c) => {
+        const lower = c.key.toLowerCase();
+        for (const k of Array.from(next)) {
+          if (k.toLowerCase() === lower) {
+            next.delete(k);
+          }
+        }
+        if (shouldSelect) {
+          next.add(c.key);
+        }
+      });
       return next;
     });
   };
@@ -136,20 +207,34 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
                 const chars = (acc.characters || []).filter((c) => !c.is_hidden);
                 if (chars.length === 0) return null;
 
+                const allAccountCharsChecked =
+                  chars.length > 0 && chars.every((c) => isCharChecked(c.key));
+
                 return (
                   <div
                     key={acc.key}
                     className="border border-eso-charcoal rounded-xl overflow-hidden bg-eso-charcoal/30"
                   >
-                    <div className="px-3.5 py-2 bg-eso-navy/60 border-b border-eso-charcoal/50 flex items-center gap-2 text-xs font-semibold text-eso-light">
-                      <Users className="w-3.5 h-3.5 text-sky-400" />
-                      <span>{acc.name}</span>
+                    <div className="px-3.5 py-2 bg-eso-navy/60 border-b border-eso-charcoal/50 flex items-center justify-between text-xs font-semibold text-eso-light">
+                      <div className="flex items-center gap-2">
+                        <Users className="w-3.5 h-3.5 text-sky-400" />
+                        <span>{acc.name}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          toggleAllInAccount(chars, !allAccountCharsChecked)
+                        }
+                        className="text-[11px] font-normal text-eso-gold hover:text-eso-gold-dim transition-colors px-1.5 py-0.5 rounded hover:bg-eso-gold/10"
+                      >
+                        {allAccountCharsChecked ? "Deselect All" : "Select All"}
+                      </button>
                     </div>
 
                     <div className="p-2 space-y-1">
                       {chars.map((char) => {
-                        const isChecked = selectedChars.has(char.key);
-                        const otherProfileId = profileLinks[char.key];
+                        const isChecked = isCharChecked(char.key);
+                        const otherProfileId = getLinkedProfileId(char.key);
                         const otherProfile =
                           otherProfileId && otherProfileId !== targetProfile.id
                             ? profiles.find((p) => p.id === otherProfileId)

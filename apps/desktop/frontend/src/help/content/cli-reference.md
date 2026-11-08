@@ -251,6 +251,14 @@ Delete a saved profile
 mundus-cli profiles delete [id]
 ```
 
+## `mundus-cli profiles duplicate`
+
+Duplicate an existing profile
+
+```bash
+mundus-cli profiles duplicate [id] [new-name]
+```
+
 ## `mundus-cli profiles link`
 
 Link a character to a profile
@@ -282,6 +290,14 @@ List all saved addon profiles
 mundus-cli profiles list
 ```
 
+## `mundus-cli profiles rename`
+
+Rename an existing profile
+
+```bash
+mundus-cli profiles rename [id] [new-name]
+```
+
 ## `mundus-cli profiles save`
 
 Save current addon settings as a profile
@@ -294,7 +310,7 @@ mundus-cli profiles save [name] [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--scope` | `-s` | `all` | Scope to capture (all, default, or char/account key) |
+| `--scope` | `-s` | `all` | Scope or profile to capture (all, default, char/account key, or profile:<id>) |
 
 ## `mundus-cli profiles unlink`
 

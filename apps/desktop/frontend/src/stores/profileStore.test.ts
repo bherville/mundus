@@ -11,6 +11,8 @@ import {
   LinkCharacterToProfile,
   UnlinkCharacter,
   SetProfileLinkedCharacters,
+  DuplicateProfile,
+  RenameProfile,
 } from "../../wailsjs/go/main/App";
 import { profile } from "../../wailsjs/go/models";
 
@@ -25,6 +27,8 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   LinkCharacterToProfile: vi.fn().mockResolvedValue(undefined),
   UnlinkCharacter: vi.fn().mockResolvedValue(undefined),
   SetProfileLinkedCharacters: vi.fn().mockResolvedValue(undefined),
+  DuplicateProfile: vi.fn().mockResolvedValue({}),
+  RenameProfile: vi.fn().mockResolvedValue(undefined),
 }));
 
 describe("profileStore", () => {
@@ -137,5 +141,29 @@ describe("profileStore", () => {
     await store.unlinkCharacter("char:1");
 
     expect(UnlinkCharacter).toHaveBeenCalledWith("char:1");
+  });
+
+  it("duplicateProfile calls DuplicateProfile and refreshes profiles", async () => {
+    vi.mocked(DuplicateProfile).mockResolvedValueOnce(new profile.Profile());
+    vi.mocked(ListProfiles).mockResolvedValueOnce([]);
+    vi.mocked(GetProfileLinks).mockResolvedValueOnce({});
+
+    const store = useProfileStore.getState();
+    await store.duplicateProfile("prof-1", "Profile 1 Copy");
+
+    expect(DuplicateProfile).toHaveBeenCalledWith("prof-1", "Profile 1 Copy");
+    expect(ListProfiles).toHaveBeenCalled();
+  });
+
+  it("renameProfile calls RenameProfile and refreshes profiles", async () => {
+    vi.mocked(RenameProfile).mockResolvedValueOnce(undefined);
+    vi.mocked(ListProfiles).mockResolvedValueOnce([]);
+    vi.mocked(GetProfileLinks).mockResolvedValueOnce({});
+
+    const store = useProfileStore.getState();
+    await store.renameProfile("prof-1", "Renamed Profile");
+
+    expect(RenameProfile).toHaveBeenCalledWith("prof-1", "Renamed Profile");
+    expect(ListProfiles).toHaveBeenCalled();
   });
 });

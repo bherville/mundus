@@ -656,6 +656,22 @@ func (a *App) UnlinkCharacter(charKey string) error {
 	return a.profilem.UnlinkCharacter(charKey)
 }
 
+// DuplicateProfile duplicates an existing profile loadout with a new name.
+func (a *App) DuplicateProfile(id string, newName string) (profile.Profile, error) {
+	if a.profilem == nil {
+		return profile.Profile{}, fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.DuplicateProfile(id, newName)
+}
+
+// RenameProfile renames an existing profile.
+func (a *App) RenameProfile(id string, newName string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.RenameProfile(id, newName)
+}
+
 // SetProfileLinkedCharacters sets all characters linked to a profile.
 func (a *App) SetProfileLinkedCharacters(profileID string, charKeys []string) error {
 	if a.profilem == nil {

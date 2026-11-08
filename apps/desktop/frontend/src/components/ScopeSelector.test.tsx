@@ -50,7 +50,7 @@ describe("ScopeSelector", () => {
     useAddonStore.setState({ scopes: mockScopes });
 
     render(<ScopeSelector />);
-    const toggleButton = screen.getByTitle("Select Addon Scope");
+    const toggleButton = screen.getByTitle("Select Scope or Profile");
     fireEvent.click(toggleButton);
 
     expect(screen.getByText("@AccountOne")).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe("ScopeSelector", () => {
     useAddonStore.setState({ scopes: mockScopes });
 
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
 
     const accountOption = screen.getByText("@AccountOne");
     fireEvent.click(accountOption);
@@ -94,7 +94,7 @@ describe("ScopeSelector", () => {
     });
 
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
 
     expect(
       screen.getByText("Log into ESO or add custom accounts."),
@@ -139,7 +139,7 @@ describe("ScopeSelector", () => {
     useAddonStore.setState({ scopes: mockScopes });
 
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
 
     expect(screen.getByText("@VisibleAcc")).toBeInTheDocument();
     expect(screen.queryByText("@HiddenAcc")).not.toBeInTheDocument();
@@ -149,7 +149,7 @@ describe("ScopeSelector", () => {
 
   it("opens AccountManagerModal when clicking Manage Scopes button", () => {
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
 
     const manageBtn = screen.getByRole("button", {
       name: /manage scopes/i,
@@ -166,7 +166,7 @@ describe("ScopeSelector", () => {
 
   it("opens CopyScopeModal when clicking Copy Settings button in dropdown", () => {
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Addon Scope"));
+    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
 
     const copyBtn = screen.getByRole("button", {
       name: /copy settings/i,
@@ -177,5 +177,19 @@ describe("ScopeSelector", () => {
 
     // CopyScopeModal should now be open
     expect(screen.getByText("Copy Addon Configuration")).toBeInTheDocument();
+  });
+
+  it("opens SaveProfileModal when clicking Save Current as Profile button in dropdown", () => {
+    render(<ScopeSelector />);
+    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
+
+    const saveBtn = screen.getByRole("button", {
+      name: /save current as profile/i,
+    });
+    expect(saveBtn).toBeInTheDocument();
+
+    fireEvent.click(saveBtn);
+
+    expect(screen.getByText("Save as Addon Profile")).toBeInTheDocument();
   });
 });

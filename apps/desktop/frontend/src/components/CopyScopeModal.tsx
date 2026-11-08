@@ -117,12 +117,12 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
     }
   };
 
-  const renderScopeOptions = () => (
+  const renderScopeOptions = (includeProfiles = true) => (
     <>
       <option value="global">🌐 All Characters (Global Default)</option>
 
-      {profiles.length > 0 && (
-        <optgroup label="Role Profiles (Templates)">
+      {includeProfiles && profiles.length > 0 && (
+        <optgroup label="Addon Profiles (Saved Loadouts)">
           {profiles.map((p) => (
             <option key={p.id} value={`profile:${p.id}`}>
               📑 Profile: {p.name}
@@ -217,14 +217,14 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
             {/* Target */}
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-eso-stone mb-1.5">
-                Apply Settings To (Destination)
+                Apply Settings To (Destination Scope)
               </label>
               <select
                 value={targetScope}
                 onChange={(e) => setTargetScope(e.target.value)}
                 className="w-full bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3.5 py-2.5 text-eso-light text-sm focus:outline-none focus:ring-1 focus:ring-eso-gold cursor-pointer"
               >
-                {renderScopeOptions()}
+                {renderScopeOptions(false)}
               </select>
             </div>
 

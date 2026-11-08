@@ -1,12 +1,14 @@
 import React, { useEffect } from "react";
 import { LogInfo, LogError } from "../../wailsjs/runtime/runtime";
 import { useAddonStore } from "../stores/addonStore";
+import { useProfileStore } from "../stores/profileStore";
 import { PrivacyGate } from "../privacy/PrivacyGate";
 import { ScopeSelector } from "../components/ScopeSelector";
 import { AddonCard } from "../components/AddonCard";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
 import { LinkingWizardModal } from "../components/LinkingWizardModal";
+import { LinkCharactersModal } from "../components/LinkCharactersModal";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import { HelpButton } from "../components/help/HelpButton";
 import {
@@ -26,13 +28,15 @@ import {
   Info,
   ChevronRight,
   Copy,
+  Layers,
+  Link2,
 } from "lucide-react";
 import { LoadingView, ErrorBox, EmptyState } from "../components/UIComponents";
 import {
   QueueAutoLink,
   GetInstalledShareLinks,
 } from "../../wailsjs/go/main/App";
-import { domain } from "../../wailsjs/go/models";
+import { domain, profile } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
 import { useSocialStore } from "../stores/socialStore";
 import {
@@ -70,7 +74,18 @@ export function InstalledView() {
     updateAllMetadata,
     setImportWizardAddons,
     openShareLink,
+    activeScope,
+    setActiveScope,
   } = useAddonStore();
+  const { profiles } = useProfileStore();
+  const [managingProfileLinks, setManagingProfileLinks] =
+    React.useState<profile.Profile | null>(null);
+
+  const activeProfile = React.useMemo(() => {
+    if (!activeScope || !activeScope.startsWith("profile:")) return null;
+    const pId = activeScope.replace("profile:", "");
+    return profiles.find((p) => p.id === pId) || null;
+  }, [activeScope, profiles]);
   const tasks = useQueueStore((s) => s.tasks);
   const [showMenu, setShowMenu] = React.useState(false);
   const [showShareSubmenu, setShowShareSubmenu] = React.useState(false);
@@ -579,6 +594,50 @@ export function InstalledView() {
           </div>
         </div>
 
+        {activeProfile && (
+          <div className="bg-purple-900/30 border border-purple-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md animate-fade-in">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-purple-500/20 border border-purple-500/40 rounded-lg text-purple-300">
+                <Layers className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-eso-light">
+                    Editing Addon Profile: {activeProfile.name}
+                  </span>
+                  {activeProfile.linked_characters &&
+                    activeProfile.linked_characters.length > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        {activeProfile.linked_characters.length} linked character
+                        {activeProfile.linked_characters.length > 1 ? "s" : ""}
+                      </span>
+                    )}
+                </div>
+                <p className="text-xs text-purple-300/80 mt-0.5">
+                  Toggling addons here directly updates this profile loadout and all linked characters in ESO.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <button
+                type="button"
+                onClick={() => setManagingProfileLinks(activeProfile)}
+                className="px-3 py-1.5 text-xs font-medium text-purple-200 hover:text-eso-light bg-purple-900/50 hover:bg-purple-900 border border-purple-500/40 rounded-lg transition-colors flex items-center gap-1.5"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                Manage Links
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveScope("")}
+                className="px-3 py-1.5 text-xs font-medium text-eso-stone hover:text-eso-light bg-eso-charcoal/80 hover:bg-eso-charcoal border border-eso-charcoal-light rounded-lg transition-colors"
+              >
+                Exit Profile View
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row items-center gap-4 bg-eso-navy p-4 rounded-xl shadow-inner border border-eso-charcoal-light">
           <div className="flex-1 w-full flex items-center gap-2">
             <AutocompleteSearch
@@ -808,6 +867,11 @@ export function InstalledView() {
           </div>
         )}
         <LinkingWizardModal />
+        <LinkCharactersModal
+          isOpen={!!managingProfileLinks}
+          onClose={() => setManagingProfileLinks(null)}
+          targetProfile={managingProfileLinks}
+        />
       </div>
     </>
   );

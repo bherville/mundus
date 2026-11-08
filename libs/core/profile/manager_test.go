@@ -535,6 +535,131 @@ func TestManager_ProfileLinking(t *testing.T) {
 	}
 }
 
+func TestManager_DuplicateAndRenameProfile(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: filepath.Join(tempDir, "AddOns"),
+		},
+	}
+	m := NewManager(storer)
+
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-pvp",
+			Name:        "PvP Loadout",
+			SourceScope: "char:NA-Warrior",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-pvp.txt"), []byte("SetAddonVersion LibCustomMenu 1\n"), 0644)
+
+	// Duplicate profile
+	dup, err := m.DuplicateProfile("prof-pvp", "PvP Loadout (Copy)")
+	if err != nil {
+		t.Fatalf("DuplicateProfile failed: %v", err)
+	}
+	if dup.Name != "PvP Loadout (Copy)" {
+		t.Errorf("expected name 'PvP Loadout (Copy)', got %q", dup.Name)
+	}
+	if dup.ID == "prof-pvp" {
+		t.Errorf("expected new UUID for duplicate, got same ID")
+	}
+
+	// Verify duplicate file content
+	dupContent, err := os.ReadFile(filepath.Join(profDir, dup.ID+".txt"))
+	if err != nil {
+		t.Fatalf("failed to read duplicated profile txt: %v", err)
+	}
+	if string(dupContent) != "SetAddonVersion LibCustomMenu 1\n" {
+		t.Errorf("unexpected content in duplicate: %q", string(dupContent))
+	}
+
+	// Rename profile
+	err = m.RenameProfile(dup.ID, "PvP Arcanist")
+	if err != nil {
+		t.Fatalf("RenameProfile failed: %v", err)
+	}
+	profs, _ := m.ListProfiles()
+	var renamed *Profile
+	for i := range profs {
+		if profs[i].ID == dup.ID {
+			renamed = &profs[i]
+		}
+	}
+	if renamed == nil || renamed.Name != "PvP Arcanist" {
+		t.Errorf("expected profile to be renamed to 'PvP Arcanist', got %+v", renamed)
+	}
+
+	// Save profile with profile: source
+	err = m.SaveProfileWithScope("Captured From Prof", "profile:"+dup.ID)
+	if err != nil {
+		t.Fatalf("SaveProfileWithScope with profile source failed: %v", err)
+	}
+	profs, _ = m.ListProfiles()
+	if len(profs) != 3 {
+		t.Errorf("expected 3 profiles, got %d", len(profs))
+	}
+}
+
+func TestManager_ProfileLinkingCaseInsensitive(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: filepath.Join(tempDir, "AddOns"),
+		},
+	}
+	m := NewManager(storer)
+
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-tank",
+			Name:        "Tank Loadout",
+			SourceScope: "all",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-tank.txt"), []byte("SetAddonVersion TauntAddon 1\n"), 0644)
+
+	// Link using uppercase server/name
+	err := m.LinkCharacterToProfile("char:NA Megaserver-SuperTank", "prof-tank")
+	if err != nil {
+		t.Fatalf("LinkCharacterToProfile failed: %v", err)
+	}
+
+	// Re-link / update with mixed or lowercase key to test deduplication
+	err = m.SetProfileLinkedCharacters("prof-tank", []string{"char:na megaserver-supertank"})
+	if err != nil {
+		t.Fatalf("SetProfileLinkedCharacters failed: %v", err)
+	}
+	links, _ := m.GetProfileLinks()
+	if len(links) != 1 {
+		t.Errorf("expected exactly 1 link after case-insensitive update, got %d: %+v", len(links), links)
+	}
+
+	// Unlink with different casing
+	err = m.UnlinkCharacter("CHAR:NA MEGASERVER-SUPERTANK")
+	if err != nil {
+		t.Fatalf("UnlinkCharacter failed: %v", err)
+	}
+	links, _ = m.GetProfileLinks()
+	if len(links) != 0 {
+		t.Errorf("expected 0 links after case-insensitive unlink, got %+v", links)
+	}
+}
+
 func TestManager_CopyScopeSettings(t *testing.T) {
 	tempDir := t.TempDir()
 	os.Setenv("HOME", tempDir)
