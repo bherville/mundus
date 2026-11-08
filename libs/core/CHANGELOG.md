@@ -1,5 +1,11 @@
 # mundus-core
 
+## 0.54.0
+
+### Minor Changes
+
+- Refactor Addon Profiles: fix character linking persistence and case sensitivity, add profile duplication and renaming, introduce sub-profiles with parent-child inheritance and cascading sync, clarify Profile vs Scope terminology, and improve in-situ profile capture and editing indicators.
+
 ## 0.53.3
 
 ### Patch Changes
