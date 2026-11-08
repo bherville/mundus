@@ -96,6 +96,9 @@ export function parseFrontmatterAndHeadings(raw: string): {
     content = fmMatch[2].trim();
   }
 
+  // Strip build-time HTML comments from content to keep search index and snippets clean
+  content = content.replace(/<!--[\s\S]*?-->/g, "").trim();
+
   const parseString = (key: string, def = ""): string => {
     const m = fmBlock.match(new RegExp(`^${key}:\\s*(?:"([^"]*)"|'([^']*)'|([^\\n]*))$`, "m"));
     if (!m) return def;

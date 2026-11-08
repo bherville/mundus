@@ -245,4 +245,34 @@ describe("Help UI Components", () => {
     // Actual content should be present without prefix
     expect(screen.getByText(/Ensure ESO is completely closed before applying loadouts\./i)).toBeInTheDocument();
   });
+
+  it("strips HTML comments and formats kbd keycaps and table breaks cleanly", () => {
+    const markdown = `
+<!-- AUTO-GENERATED-SEARCH:START -->
+Press <kbd>Ctrl</kbd>+<kbd>,</kbd> to open settings.
+<!-- AUTO-GENERATED-SEARCH:END -->
+
+| Keyword | Aliases | Expected Values | Description | Example Query |
+| :--- | :--- | :--- | :--- | :--- |
+| \`has:\` | - | \`update\`, \`missing\`, \`conflict\` | Filter addons by state | \`has:update\` |
+| \`service\` | - | Line 1<br>Line 2 | Multi-line desc | \`service:addon\` |
+`;
+    render(<HelpMarkdown content={markdown} />);
+
+    // HTML comments must never be visible in rendered DOM
+    expect(screen.queryByText(/AUTO-GENERATED-SEARCH/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/<!--/)).not.toBeInTheDocument();
+
+    // Keycaps should render without raw <kbd> tags
+    expect(screen.queryByText(/<kbd>/i)).not.toBeInTheDocument();
+    expect(screen.getByText("Ctrl")).toBeInTheDocument();
+    expect(screen.getByText(",")).toBeInTheDocument();
+
+    // Table cells should not be corrupted or split by unescaped characters
+    expect(screen.getByText("update")).toBeInTheDocument();
+    expect(screen.getByText("missing")).toBeInTheDocument();
+    expect(screen.getByText("conflict")).toBeInTheDocument();
+    expect(screen.getByText("Filter addons by state")).toBeInTheDocument();
+    expect(screen.getByText("has:update")).toBeInTheDocument();
+  });
 });

@@ -30,13 +30,13 @@ The following tag keywords are supported:
 <!-- AUTO-GENERATED-SEARCH:START -->
 | Filter Keyword | Aliases | Expected Values | Description | Example Query |
 | :--- | :--- | :--- | :--- | :--- |
-| `author:` | `auth:` | `<name>` | Filter addons created by a specific author or maintainer (partial match). | `author:sirinsidiator` |
-| `category:` | `cat:` | `<name>` | Filter addons by category name (e.g., Combat, Bags, Map). | `category:"Action Bars"` |
-| `depends:` | `dep:` | `<library-or-addon>` | Filter addons that depend on a specific library or addon. | `depends:LibAddonMenu-2.0` |
-| `has:` | - | `update | missing | conflict` | Filter addons having updates available, missing dependencies, or folder conflicts. | `has:update` |
-| `is:` | - | `enabled | disabled | lib | unmanaged | updated` | Filter addons by active status, type (library vs addon), or state. | `is:enabled` |
-| `following:` | - | `true | false` | Filter addons by whether you are following the author. | `following:true` |
-| `provider:` | - | `esoui | mundus` | Filter addons by provider catalog origin. | `provider:esoui` |
+| `author:` | `auth:` | <name> | Filter addons created by a specific author or maintainer (partial match). | `author:sirinsidiator` |
+| `category:` | `cat:` | <name> | Filter addons by category name (e.g., Combat, Bags, Map). | `category:"Action Bars"` |
+| `depends:` | `dep:` | <library-or-addon> | Filter addons that depend on a specific library or addon. | `depends:LibAddonMenu-2.0` |
+| `has:` | - | `update`, `missing`, `conflict` | Filter addons having updates available, missing dependencies, or folder conflicts. | `has:update` |
+| `is:` | - | `enabled`, `disabled`, `lib`, `unmanaged`, `updated` | Filter addons by active status, type (library vs addon), or state. | `is:enabled` |
+| `following:` | - | `true`, `false` | Filter addons by whether you are following the author. | `following:true` |
+| `provider:` | - | `esoui`, `mundus` | Filter addons by provider catalog origin. | `provider:esoui` |
 <!-- AUTO-GENERATED-SEARCH:END -->
 
 ## Negation and Quotes

@@ -319,11 +319,22 @@ func generateSearchTable() string {
 			aliasesStr = strings.Join(aliasesFormatted, ", ")
 		}
 
+		valuesStr := t.Values
+		if strings.Contains(valuesStr, ",") {
+			parts := strings.Split(valuesStr, ",")
+			for i, p := range parts {
+				parts[i] = fmt.Sprintf("`%s`", strings.TrimSpace(p))
+			}
+			valuesStr = strings.Join(parts, ", ")
+		} else if valuesStr != "-" && !strings.HasPrefix(valuesStr, "<") {
+			valuesStr = fmt.Sprintf("`%s`", valuesStr)
+		}
+
 		b.WriteString(fmt.Sprintf(
-			"| `%s:` | %s | `%s` | %s | `%s` |\n",
+			"| `%s:` | %s | %s | %s | `%s` |\n",
 			t.Key,
 			aliasesStr,
-			t.Values,
+			valuesStr,
 			t.Description,
 			t.Example,
 		))
