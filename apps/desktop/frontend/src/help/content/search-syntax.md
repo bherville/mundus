@@ -33,6 +33,7 @@ The following tag keywords are supported:
 | `author:` | `auth:` | <name> | Filter addons created by a specific author or maintainer (partial match). | `author:sirinsidiator` |
 | `category:` | `cat:` | <name> | Filter addons by category name (e.g., Combat, Bags, Map). | `category:"Action Bars"` |
 | `depends:` | `dep:` | <library-or-addon> | Filter addons that depend on a specific library or addon. | `depends:LibAddonMenu-2.0` |
+| `folder:` | `dir:` | <name> | Filter installed addons by their folder directory name. | `folder:BanditsUserInterface` |
 | `has:` | - | `update`, `missing`, `conflict` | Filter addons having updates available, missing dependencies, or folder conflicts. | `has:update` |
 | `is:` | - | `enabled`, `disabled`, `lib`, `unmanaged`, `updated` | Filter addons by active status, type (library vs addon), or state. | `is:enabled` |
 | `following:` | - | `true`, `false` | Filter addons by whether you are following the author. | `following:true` |

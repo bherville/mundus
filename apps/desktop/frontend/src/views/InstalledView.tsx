@@ -44,7 +44,7 @@ import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
 } from "../utils/dependencies";
-import { filterInstalledAddons } from "../utils/searchQuery";
+import { filterInstalledAddons, parseQuery } from "../utils/searchQuery";
 
 export function InstalledView() {
   const {
@@ -145,6 +145,14 @@ export function InstalledView() {
         const authorList = a.metadata.author.split(",").map((s) => s.trim());
         return authorList.includes(authorFilter);
       });
+    }
+
+    // When free-text search is active in default "needs-attention" sort, preserve Fuse relevance ranking
+    if (
+      sortOption === "needs-attention" &&
+      parseQuery(searchQuery).tokens.length > 0
+    ) {
+      return result;
     }
 
     result.sort((a, b) => {
@@ -614,13 +622,16 @@ export function InstalledView() {
                   </span>
                   {activeProfile.parent_id && (
                     <span className="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-medium">
-                      Extends {profiles.find((p) => p.id === activeProfile.parent_id)?.name || "Base Profile"}
+                      Extends{" "}
+                      {profiles.find((p) => p.id === activeProfile.parent_id)
+                        ?.name || "Base Profile"}
                     </span>
                   )}
                   {activeProfile.linked_characters &&
                     activeProfile.linked_characters.length > 0 && (
                       <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                        {activeProfile.linked_characters.length} linked character
+                        {activeProfile.linked_characters.length} linked
+                        character
                         {activeProfile.linked_characters.length > 1 ? "s" : ""}
                       </span>
                     )}
@@ -660,7 +671,10 @@ export function InstalledView() {
               installed={installed}
               showSyntaxes={true}
             />
-            <HelpButton topicId="search-syntax#tag-filters" title="Search Syntax Guide" />
+            <HelpButton
+              topicId="search-syntax#tag-filters"
+              title="Search Syntax Guide"
+            />
           </div>
 
           <div className="flex flex-wrap gap-2">

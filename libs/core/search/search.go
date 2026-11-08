@@ -122,6 +122,13 @@ func AllTagDocs() []TagDoc {
 			Example:     "depends:LibAddonMenu-2.0",
 		},
 		{
+			Key:         "folder",
+			Aliases:     []string{"dir"},
+			Values:      "<name>",
+			Description: "Filter installed addons by their folder directory name.",
+			Example:     "folder:BanditsUserInterface",
+		},
+		{
 			Key:         "has",
 			Aliases:     nil,
 			Values:      "update, missing, conflict",
@@ -156,6 +163,7 @@ func isKnownTag(k string) bool {
 	switch k {
 	case "author", "auth",
 		"depends", "dep",
+		"folder", "dir",
 		"has",
 		"is",
 		"following",
@@ -175,6 +183,8 @@ func canonicalTagKey(k string) string {
 		return "depends"
 	case "cat":
 		return "category"
+	case "dir":
+		return "folder"
 	default:
 		return k
 	}
@@ -249,6 +259,9 @@ func evaluateCatalogTag(addon domain.AddonMetadata, tag TagFilter, ctx SearchCon
 		}
 		return false
 
+	case "folder":
+		return false
+
 	case "has":
 		if val == "deps" || val == "dependencies" {
 			return len(addon.Dependencies) > 0
@@ -321,6 +334,9 @@ func evaluateInstalledTag(addon domain.Addon, tag TagFilter, ctx SearchContext) 
 		}
 		return false
 
+	case "folder":
+		return strings.Contains(strings.ToLower(folderName), val)
+
 	case "has":
 		if val == "deps" || val == "dependencies" {
 			return len(addon.Metadata.Dependencies) > 0
@@ -371,12 +387,12 @@ func scoreText(targets []string, tokens []string) (int, bool) {
 			// Field weight: earlier targets (like Name) receive higher weighting
 			fieldMultiplier := 1
 			switch fieldIdx {
-			case 0: // Name
+			case 0: // Name (primary display name)
 				fieldMultiplier = 10
-			case 1: // FolderName / ID
-				fieldMultiplier = 6
-			case 2: // Author
+			case 1: // ID / Author
 				fieldMultiplier = 4
+			case 2: // Author / Description
+				fieldMultiplier = 2
 			default: // Description
 				fieldMultiplier = 1
 			}
@@ -478,12 +494,7 @@ func FilterAndRankInstalled(addons []domain.Addon, query string, ctx SearchConte
 		}
 
 		if len(pq.Tokens) > 0 {
-			folderName := addon.InstalledPath
-			if idx := strings.LastIndexAny(folderName, `/\`); idx != -1 {
-				folderName = folderName[idx+1:]
-			}
-
-			targets := []string{addon.Metadata.Name, folderName, addon.Metadata.Author, addon.Metadata.Description}
+			targets := []string{addon.Metadata.Name, addon.Metadata.Author, addon.Metadata.Description}
 			score, matched := scoreText(targets, pq.Tokens)
 			if !matched {
 				continue
