@@ -14,17 +14,18 @@ describe("searchQuery parser", () => {
     ]);
     expect(q1.text).toBe("");
 
-    const q2 = parseQuery("auth:someone dep:LibMedia cat:Combat");
+    const q2 = parseQuery("auth:someone dep:LibMedia cat:Combat dir:MyFolder");
     expect(q2.tags).toEqual([
       { key: "author", value: "someone", negated: false },
       { key: "depends", value: "LibMedia", negated: false },
       { key: "category", value: "Combat", negated: false },
+      { key: "folder", value: "MyFolder", negated: false },
     ]);
   });
 
   it("handles quotes, negation, and mixed free text", () => {
     const q = parseQuery(
-      'author:"Sir Insidiator" -is:lib depends:LibAddonMenu map addon'
+      'author:"Sir Insidiator" -is:lib depends:LibAddonMenu map addon',
     );
     expect(q.tags).toEqual([
       { key: "author", value: "Sir Insidiator", negated: false },
@@ -84,7 +85,42 @@ describe("filterInstalledAddons", () => {
       installed_path: "/AddOns/BanditsUserInterface",
       is_enabled: true,
     } as unknown as domain.Addon,
+    {
+      metadata: {
+        id: "4",
+        name: "Inventory Assistant",
+        author: "somebody",
+        category: "Inventory",
+        dependencies: [],
+      } as unknown as domain.AddonMetadata,
+      status: "installed",
+      installed_path: "/AddOns/BanditsInventoryHelper",
+      is_enabled: true,
+    } as unknown as domain.Addon,
   ];
+
+  it("does not match folder names in free text search", () => {
+    // "bandits" in free text matches "Bandits User Interface", NOT "Inventory Assistant"
+    const res = filterInstalledAddons(installed, "bandits");
+    expect(res.map((a) => a.metadata.name)).toEqual(["Bandits User Interface"]);
+  });
+
+  it("filters by explicit folder and dir tags", () => {
+    const res1 = filterInstalledAddons(
+      installed,
+      "folder:BanditsInventoryHelper",
+    );
+    expect(res1.map((a) => a.metadata.name)).toEqual(["Inventory Assistant"]);
+
+    const res2 = filterInstalledAddons(installed, "dir:BanditsInventoryHelper");
+    expect(res2.map((a) => a.metadata.name)).toEqual(["Inventory Assistant"]);
+
+    const res3 = filterInstalledAddons(installed, "-folder:Bandits");
+    expect(res3.map((a) => a.metadata.name)).toEqual([
+      "BeamMeUp",
+      "LibAddonMenu-2.0",
+    ]);
+  });
 
   it("filters by tag combinations", () => {
     const res1 = filterInstalledAddons(installed, "depends:LibAddonMenu");
@@ -97,6 +133,7 @@ describe("filterInstalledAddons", () => {
     expect(res3.map((a) => a.metadata.name)).toEqual([
       "BeamMeUp",
       "Bandits User Interface",
+      "Inventory Assistant",
     ]);
   });
 

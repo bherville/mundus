@@ -25,6 +25,8 @@ export interface SearchContext {
 const KNOWN_TAGS = [
   "author",
   "auth",
+  "folder",
+  "dir",
   "depends",
   "dep",
   "has",
@@ -45,6 +47,8 @@ function canonicalTagKey(k: string): string {
       return "depends";
     case "cat":
       return "category";
+    case "dir":
+      return "folder";
     default:
       return k;
   }
@@ -111,9 +115,7 @@ export function parseQuery(query: string): ParsedQuery {
   } else if (parsed && typeof parsed === "object") {
     const res = parsed as SearchParserResult;
     if (Array.isArray(res.text)) {
-      textTokens.push(
-        ...res.text.map((t) => String(t).trim()).filter(Boolean)
-      );
+      textTokens.push(...res.text.map((t) => String(t).trim()).filter(Boolean));
     } else if (typeof res.text === "string" && res.text.trim()) {
       textTokens.push(...res.text.trim().split(/\s+/).filter(Boolean));
     }
@@ -123,10 +125,12 @@ export function parseQuery(query: string): ParsedQuery {
         if (item.keyword && KNOWN_TAGS_SET.has(item.keyword)) {
           const isNegated = Boolean(
             res.exclude &&
-              res.exclude[item.keyword] &&
-              (Array.isArray(res.exclude[item.keyword])
-                ? (res.exclude[item.keyword] as string[]).includes(item.value || "")
-                : res.exclude[item.keyword] === item.value)
+            res.exclude[item.keyword] &&
+            (Array.isArray(res.exclude[item.keyword])
+              ? (res.exclude[item.keyword] as string[]).includes(
+                  item.value || "",
+                )
+              : res.exclude[item.keyword] === item.value),
           );
 
           const rawVal = item.value || "";
@@ -161,7 +165,7 @@ export function parseQuery(query: string): ParsedQuery {
 function evaluateInstalledTag(
   addon: domain.Addon,
   tag: TagFilter,
-  ctx: SearchContext = {}
+  ctx: SearchContext = {},
 ): boolean {
   const val = tag.value.toLowerCase();
   const folderName = addon.installed_path
@@ -177,20 +181,20 @@ function evaluateInstalledTag(
     case "category":
       return (
         String(addon.metadata?.category || "").toLowerCase() === val ||
-        String(addon.metadata?.category || "").toLowerCase().includes(val)
+        String(addon.metadata?.category || "")
+          .toLowerCase()
+          .includes(val)
       );
 
     case "provider":
-      return (
-        String(addon.metadata?.provider_name || "").toLowerCase() === val
-      );
+      return String(addon.metadata?.provider_name || "").toLowerCase() === val;
 
     case "following": {
       const author = addon.metadata?.author || "";
       const isFollowing = ctx.isFollowingAuthor
         ? ctx.isFollowingAuthor(
             addon.metadata?.provider_name || ctx.selectedProvider || "",
-            author
+            author,
           )
         : false;
       const expected = val === "true" || val === "1" || val === "yes";
@@ -202,9 +206,12 @@ function evaluateInstalledTag(
       if (!Array.isArray(deps) || deps.length === 0) return false;
       if (val === "*" || val === "any" || val === "") return true;
       return deps.some(
-        (dep) => typeof dep === "string" && dep.toLowerCase().includes(val)
+        (dep) => typeof dep === "string" && dep.toLowerCase().includes(val),
       );
     }
+
+    case "folder":
+      return folderName.toLowerCase().includes(val);
 
     case "has":
       if (val === "deps" || val === "dependencies") {
@@ -224,7 +231,9 @@ function evaluateInstalledTag(
           }
         }
         const cat = String(addon.metadata?.category || "").toLowerCase();
-        return cat.includes("librar") || folderName.toLowerCase().startsWith("lib");
+        return (
+          cat.includes("librar") || folderName.toLowerCase().startsWith("lib")
+        );
       }
       return true;
 
@@ -239,7 +248,7 @@ function evaluateInstalledTag(
 export function filterInstalledAddons(
   addons: domain.Addon[],
   query: string,
-  ctx: SearchContext = {}
+  ctx: SearchContext = {},
 ): domain.Addon[] {
   const pq = parseQuery(query);
 
@@ -258,15 +267,9 @@ export function filterInstalledAddons(
 
   const fuse = new Fuse(filtered, {
     keys: [
-      { name: "metadata.name", weight: 0.5 },
-      {
-        name: "installed_path",
-        getFn: (a) =>
-          a.installed_path ? a.installed_path.split(/[\\/]/).pop() || "" : "",
-        weight: 0.3,
-      },
-      { name: "metadata.author", weight: 0.15 },
-      { name: "metadata.description", weight: 0.05 },
+      { name: "metadata.name", weight: 0.7 },
+      { name: "metadata.author", weight: 0.2 },
+      { name: "metadata.description", weight: 0.1 },
     ],
     threshold: 0.35,
     ignoreLocation: true,
@@ -281,18 +284,22 @@ export function filterInstalledAddons(
 function evaluateCatalogTag(
   addon: domain.AddonMetadata,
   tag: TagFilter,
-  ctx: SearchContext = {}
+  ctx: SearchContext = {},
 ): boolean {
   const val = tag.value.toLowerCase();
 
   switch (tag.key) {
     case "author":
-      return String(addon.author || "").toLowerCase().includes(val);
+      return String(addon.author || "")
+        .toLowerCase()
+        .includes(val);
 
     case "category":
       return (
         String(addon.category || "").toLowerCase() === val ||
-        String(addon.category || "").toLowerCase().includes(val)
+        String(addon.category || "")
+          .toLowerCase()
+          .includes(val)
       );
 
     case "provider":
@@ -303,7 +310,7 @@ function evaluateCatalogTag(
       const isFollowing = ctx.isFollowingAuthor
         ? ctx.isFollowingAuthor(
             addon.provider_name || ctx.selectedProvider || "",
-            author
+            author,
           )
         : false;
       const expected = val === "true" || val === "1" || val === "yes";
@@ -315,20 +322,30 @@ function evaluateCatalogTag(
       if (!Array.isArray(deps) || deps.length === 0) return false;
       if (val === "*" || val === "any" || val === "") return true;
       return deps.some(
-        (dep) => typeof dep === "string" && dep.toLowerCase().includes(val)
+        (dep) => typeof dep === "string" && dep.toLowerCase().includes(val),
       );
     }
 
+    case "folder":
+      return false;
+
     case "has":
       if (val === "deps" || val === "dependencies") {
-        return Array.isArray(addon.dependencies) && addon.dependencies.length > 0;
+        return (
+          Array.isArray(addon.dependencies) && addon.dependencies.length > 0
+        );
       }
       return true;
 
     case "is":
       if (val === "lib" || val === "library" || val === "dependency") {
         const cat = String(addon.category || "").toLowerCase();
-        return cat.includes("librar") || String(addon.name || "").toLowerCase().startsWith("lib");
+        return (
+          cat.includes("librar") ||
+          String(addon.name || "")
+            .toLowerCase()
+            .startsWith("lib")
+        );
       }
       return true;
 
@@ -343,7 +360,7 @@ function evaluateCatalogTag(
 export function filterCatalogAddons(
   addons: domain.AddonMetadata[],
   query: string,
-  ctx: SearchContext = {}
+  ctx: SearchContext = {},
 ): domain.AddonMetadata[] {
   const pq = parseQuery(query);
 

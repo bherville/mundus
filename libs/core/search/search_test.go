@@ -46,7 +46,7 @@ func TestParseQuery(t *testing.T) {
 	})
 
 	t.Run("tag aliases", func(t *testing.T) {
-		pq := ParseQuery("auth:someone dep:LibMedia cat:Combat")
+		pq := ParseQuery("auth:someone dep:LibMedia cat:Combat dir:MyFolder")
 		if pq.Tags[0].Key != "author" || pq.Tags[0].Value != "someone" {
 			t.Errorf("auth alias failed: %+v", pq.Tags[0])
 		}
@@ -55,6 +55,9 @@ func TestParseQuery(t *testing.T) {
 		}
 		if pq.Tags[2].Key != "category" || pq.Tags[2].Value != "Combat" {
 			t.Errorf("cat alias failed: %+v", pq.Tags[2])
+		}
+		if pq.Tags[3].Key != "folder" || pq.Tags[3].Value != "MyFolder" {
+			t.Errorf("dir alias failed: %+v", pq.Tags[3])
 		}
 	})
 }
@@ -132,6 +135,93 @@ func TestFilterAndRankCatalog(t *testing.T) {
 		results := FilterAndRankCatalog(addons, "category:Combat bandits", ctx)
 		if len(results) != 1 || results[0].Name != "Bandits User Interface" {
 			t.Fatalf("expected Bandits User Interface, got %v", results)
+		}
+	})
+}
+
+func TestFilterAndRankInstalled(t *testing.T) {
+	installed := []domain.Addon{
+		{
+			Metadata: domain.AddonMetadata{
+				ID:           "1",
+				Name:         "BeamMeUp",
+				Author:       "deadblane",
+				Category:     "Fast Travel",
+				Dependencies: []string{"LibAddonMenu-2.0"},
+			},
+			Status:        "installed",
+			InstalledPath: "/AddOns/BeamMeUp",
+			IsEnabled:     true,
+		},
+		{
+			Metadata: domain.AddonMetadata{
+				ID:           "2",
+				Name:         "LibAddonMenu-2.0",
+				Author:       "sirinsidiator",
+				Category:     "Libraries",
+				Dependencies: []string{},
+			},
+			Status:        "installed",
+			InstalledPath: "/AddOns/LibAddonMenu-2.0",
+			IsEnabled:     true,
+		},
+		{
+			Metadata: domain.AddonMetadata{
+				ID:           "3",
+				Name:         "Bandits User Interface",
+				Author:       "Bandit",
+				Category:     "Combat",
+				Dependencies: []string{"LibCustomMenu"},
+			},
+			Status:        "installed",
+			InstalledPath: "/AddOns/BanditsUserInterface",
+			IsEnabled:     true,
+		},
+		{
+			Metadata: domain.AddonMetadata{
+				ID:           "4",
+				Name:         "Inventory Assistant",
+				Author:       "otherauthor",
+				Category:     "Inventory",
+				Dependencies: []string{},
+			},
+			Status:        "installed",
+			InstalledPath: "/AddOns/BanditsInventoryHelper",
+			IsEnabled:     true,
+		},
+	}
+
+	ctx := SearchContext{}
+
+	t.Run("free text search does not match folder names", func(t *testing.T) {
+		// Searching for "bandits" should ONLY match "Bandits User Interface" (by Name/Author),
+		// NOT "Inventory Assistant" (even though its folder is BanditsInventoryHelper)
+		results := FilterAndRankInstalled(installed, "bandits", ctx)
+		if len(results) != 1 || results[0].Metadata.Name != "Bandits User Interface" {
+			t.Fatalf("expected only 'Bandits User Interface', got %v", results)
+		}
+	})
+
+	t.Run("explicit folder tag matches folder name", func(t *testing.T) {
+		results := FilterAndRankInstalled(installed, "folder:BanditsInventoryHelper", ctx)
+		if len(results) != 1 || results[0].Metadata.Name != "Inventory Assistant" {
+			t.Fatalf("expected 'Inventory Assistant', got %v", results)
+		}
+	})
+
+	t.Run("explicit dir alias tag matches folder name", func(t *testing.T) {
+		results := FilterAndRankInstalled(installed, "dir:BanditsInventoryHelper", ctx)
+		if len(results) != 1 || results[0].Metadata.Name != "Inventory Assistant" {
+			t.Fatalf("expected 'Inventory Assistant', got %v", results)
+		}
+	})
+
+	t.Run("negated folder tag excludes matching folder", func(t *testing.T) {
+		results := FilterAndRankInstalled(installed, "-folder:Bandits", ctx)
+		for _, a := range results {
+			if a.Metadata.Name == "Bandits User Interface" || a.Metadata.Name == "Inventory Assistant" {
+				t.Fatalf("unexpected addon matched with -folder:Bandits: %s", a.Metadata.Name)
+			}
 		}
 	})
 }
