@@ -1,5 +1,15 @@
 # mundus-core
 
+## 0.53.3
+
+### Patch Changes
+
+- e2e0576: fix(help): fix markdown table pipes, strip html comments, and render keyboard keycaps cleanly
+
+## 0.53.2
+
+## 0.53.1
+
 ## 0.53.0
 
 ### Minor Changes

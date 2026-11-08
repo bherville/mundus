@@ -1,5 +1,23 @@
 # desktop-backend
 
+## 0.53.3
+
+### Patch Changes
+
+- fix(help): fix markdown table pipes, strip html comments, and render keyboard keycaps cleanly
+
+## 0.53.2
+
+### Patch Changes
+
+- fix(help): use remark-github-blockquote-alert for standard GitHub alert callouts without custom parsing
+
+## 0.53.1
+
+### Patch Changes
+
+- fix(desktop): fix addon dates showing as 1/21/1970 due to epoch seconds handling
+
 ## 0.53.0
 
 ### Minor Changes
