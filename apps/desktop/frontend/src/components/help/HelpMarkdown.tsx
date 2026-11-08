@@ -8,6 +8,29 @@ import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { useHelpStore } from "../../stores/helpStore";
 import { slugifyHeading } from "../../help/registry";
 
+/**
+ * Remark plugin to transform HTML <br> tags into standard Markdown break AST nodes
+ * so they render properly in markdown tables and blocks.
+ */
+function remarkHtmlBreaks() {
+  return (tree: any) => {
+    const walk = (node: any) => {
+      if (!node || !node.children) return;
+      for (let i = 0; i < node.children.length; i++) {
+        const child = node.children[i];
+        if (child.type === "html") {
+          const val = String(child.value || "").trim().toLowerCase();
+          if (val === "<br>" || val === "<br/>" || val === "<br />") {
+            node.children[i] = { type: "break" };
+          }
+        }
+        walk(node.children[i]);
+      }
+    };
+    walk(tree);
+  };
+}
+
 interface HelpMarkdownProps {
   content: string;
   className?: string;
@@ -51,12 +74,18 @@ export function HelpMarkdown({
     }
   };
 
+  const sanitizedContent = React.useMemo(() => {
+    return content
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/<kbd>(.*?)<\/kbd>/gi, "`$1`");
+  }, [content]);
+
   return (
     <div
       className={`prose prose-invert prose-eso max-w-none text-eso-stone leading-relaxed ${className}`}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkAlert]}
+        remarkPlugins={[remarkHtmlBreaks, remarkGfm, remarkAlert]}
         components={{
           h1: ({ children, ...props }) => (
             <h1
@@ -203,7 +232,7 @@ export function HelpMarkdown({
           ),
         }}
       >
-        {content}
+        {sanitizedContent}
       </ReactMarkdown>
     </div>
   );

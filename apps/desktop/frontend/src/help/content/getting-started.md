@@ -32,7 +32,7 @@ When you launch Mundus for the first time, the **Setup Wizard** guides you throu
 2. **Privacy & Network Preferences**: Review and configure external network features (auto-updates, URL shortening, remote media, social sharing).
 
 > [!TIP]
-> You can re-run directory detection or adjust settings at any time in **Settings -> Game Directories** or by pressing <kbd>Ctrl</kbd>+<kbd>,</kbd>.
+> You can re-run directory detection or adjust settings at any time in **Settings -> Game Directories** or by pressing `Ctrl`+`,`.
 
 ## Auto-Detecting Game Environments {#auto-detect}
 
