@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.53.2
+
+### Patch Changes
+
+- 20f6e83: fix(help): use remark-github-blockquote-alert for standard GitHub alert callouts without custom parsing
+
 ## 0.53.1
 
 ### Patch Changes
