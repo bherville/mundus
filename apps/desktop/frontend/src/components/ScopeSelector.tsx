@@ -115,12 +115,12 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
 
   return (
     <div className={`flex items-center gap-2 ${className}`}>
-      <HelpButton topicId="scopes-and-profiles#scopes" title="Scopes & Profiles Guide" />
+      <HelpButton topicId="scopes-and-profiles#scopes" title="Addon Profiles & In-Game Settings Guide" />
       <div className="relative" ref={dropdownRef}>
         <button
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center gap-2 px-3.5 py-2 bg-eso-charcoal/80 hover:bg-eso-charcoal border border-eso-charcoal-light hover:border-eso-gold/40 text-eso-light rounded-lg transition-colors text-sm shadow-sm"
-          title="Select Scope or Profile"
+          title="Select Character, Account, or Profile"
         >
           {getScopeIcon()}
           <span className="font-medium max-w-[160px] truncate">
@@ -135,7 +135,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
           <div className="absolute left-0 mt-2 w-80 bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl z-50 overflow-hidden backdrop-blur-md">
             <div className="p-2 border-b border-eso-charcoal-light/50">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1">
-                ESO Game Scopes
+                In-Game Settings
               </div>
               <button
                 onClick={() => {
@@ -314,7 +314,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                     setIsCopyModalOpen(true);
                   }}
                   className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-light hover:text-eso-gold hover:bg-eso-charcoal/60 rounded-lg transition-colors border border-eso-charcoal-light/40"
-                  title="Copy addon settings between scopes"
+                  title="Copy addon settings between characters, accounts, or profiles"
                 >
                   <Copy className="w-3.5 h-3.5 shrink-0 text-eso-gold" />
                   <span className="truncate">Copy Settings...</span>

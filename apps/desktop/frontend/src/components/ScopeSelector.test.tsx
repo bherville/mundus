@@ -50,7 +50,7 @@ describe("ScopeSelector", () => {
     useAddonStore.setState({ scopes: mockScopes });
 
     render(<ScopeSelector />);
-    const toggleButton = screen.getByTitle("Select Scope or Profile");
+    const toggleButton = screen.getByTitle("Select Character, Account, or Profile");
     fireEvent.click(toggleButton);
 
     expect(screen.getByText("@AccountOne")).toBeInTheDocument();
@@ -74,7 +74,7 @@ describe("ScopeSelector", () => {
     useAddonStore.setState({ scopes: mockScopes });
 
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
+    fireEvent.click(screen.getByTitle("Select Character, Account, or Profile"));
 
     const accountOption = screen.getByText("@AccountOne");
     fireEvent.click(accountOption);
@@ -94,7 +94,7 @@ describe("ScopeSelector", () => {
     });
 
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
+    fireEvent.click(screen.getByTitle("Select Character, Account, or Profile"));
 
     expect(
       screen.getByText("Log into ESO or add custom accounts."),
@@ -139,7 +139,7 @@ describe("ScopeSelector", () => {
     useAddonStore.setState({ scopes: mockScopes });
 
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
+    fireEvent.click(screen.getByTitle("Select Character, Account, or Profile"));
 
     expect(screen.getByText("@VisibleAcc")).toBeInTheDocument();
     expect(screen.queryByText("@HiddenAcc")).not.toBeInTheDocument();
@@ -149,7 +149,7 @@ describe("ScopeSelector", () => {
 
   it("opens AccountManagerModal when clicking Manage Accounts button", () => {
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
+    fireEvent.click(screen.getByTitle("Select Character, Account, or Profile"));
 
     const manageBtn = screen.getByRole("button", {
       name: /manage accounts/i,
@@ -166,7 +166,7 @@ describe("ScopeSelector", () => {
 
   it("opens CopyScopeModal when clicking Copy Settings button in dropdown", () => {
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
+    fireEvent.click(screen.getByTitle("Select Character, Account, or Profile"));
 
     const copyBtn = screen.getByRole("button", {
       name: /copy settings/i,
@@ -181,7 +181,7 @@ describe("ScopeSelector", () => {
 
   it("opens SaveProfileModal when clicking Save Current as Profile button in dropdown", () => {
     render(<ScopeSelector />);
-    fireEvent.click(screen.getByTitle("Select Scope or Profile"));
+    fireEvent.click(screen.getByTitle("Select Character, Account, or Profile"));
 
     const saveBtn = screen.getByRole("button", {
       name: /save current as profile/i,

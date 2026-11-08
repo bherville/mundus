@@ -99,7 +99,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
 
   const handleCopy = async () => {
     if (isSameScope) {
-      toast.error("Source and target scopes must be different");
+      toast.error("Source and destination must be different");
       return;
     }
 
@@ -179,7 +179,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
                   <HelpButton topicId="scopes-and-profiles#copy-from" />
                 </div>
                 <p className="text-xs text-eso-stone mt-0.5">
-                  Duplicate enabled/disabled addon settings between scopes
+                  Copy enabled/disabled addon settings between characters, accounts, or profiles
                 </p>
               </div>
             </div>
@@ -217,7 +217,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
             {/* Target */}
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-eso-stone mb-1.5">
-                Apply Settings To (Destination Scope)
+                Apply Settings To (Destination)
               </label>
               <select
                 value={targetScope}
@@ -237,7 +237,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
                   onChange={(e) => setSyncCharacters(e.target.checked)}
                   className="w-4 h-4 rounded bg-eso-charcoal border-eso-charcoal-light text-eso-gold focus:ring-eso-gold focus:ring-offset-0 cursor-pointer accent-eso-gold"
                 />
-                <span>Also sync to all existing characters under this scope</span>
+                <span>Also sync to all existing characters under this account</span>
               </label>
             )}
 
@@ -252,7 +252,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-eso-gold" />
               <div>
                 {isSameScope ? (
-                  <span>Source and target cannot be the same scope.</span>
+                  <span>Source and destination cannot be the same.</span>
                 ) : (
                   <span>
                     All addon switches on{" "}
