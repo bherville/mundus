@@ -82,6 +82,56 @@ SetAddonVersion MapPins 1
 		t.Fatalf("profiles unlink failed: %v", err)
 	}
 
+	// 6a. Test 'profiles duplicate'
+	ctx, _ := InitContext()
+	profs, _ := ctx.ProfileManager.ListProfiles()
+	if len(profs) == 0 {
+		t.Fatalf("expected at least 1 profile to duplicate")
+	}
+	targetID := profs[0].ID
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "duplicate", targetID, "TankLoadout Copy"})
+	err = rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("profiles duplicate failed: %v", err)
+	}
+
+	// 6b. Test 'profiles rename'
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "rename", targetID, "MainTank Loadout"})
+	err = rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("profiles rename failed: %v", err)
+	}
+
+	// 6c. Test 'profiles create-sub'
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "create-sub", targetID, "Arcanist Tank"})
+	err = rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("profiles create-sub failed: %v", err)
+	}
+
+	profs, _ = ctx.ProfileManager.ListProfiles()
+	var subID string
+	for _, p := range profs {
+		if p.Name == "Arcanist Tank" {
+			subID = p.ID
+			break
+		}
+	}
+	if subID == "" {
+		t.Fatalf("failed to find created sub-profile")
+	}
+
+	// 6d. Test 'profiles reset-override'
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "reset-override", subID, "BanditsUserInterface"})
+	err = rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("profiles reset-override failed: %v", err)
+	}
+
 	// 7. Test 'copy-scope'
 	buf.Reset()
 	rootCmd.SetArgs([]string{"copy-scope", "--from", "global", "--to", "char:NA Megaserver-TankChar"})

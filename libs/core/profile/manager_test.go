@@ -535,6 +535,131 @@ func TestManager_ProfileLinking(t *testing.T) {
 	}
 }
 
+func TestManager_DuplicateAndRenameProfile(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: filepath.Join(tempDir, "AddOns"),
+		},
+	}
+	m := NewManager(storer)
+
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-pvp",
+			Name:        "PvP Loadout",
+			SourceScope: "char:NA-Warrior",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-pvp.txt"), []byte("SetAddonVersion LibCustomMenu 1\n"), 0644)
+
+	// Duplicate profile
+	dup, err := m.DuplicateProfile("prof-pvp", "PvP Loadout (Copy)")
+	if err != nil {
+		t.Fatalf("DuplicateProfile failed: %v", err)
+	}
+	if dup.Name != "PvP Loadout (Copy)" {
+		t.Errorf("expected name 'PvP Loadout (Copy)', got %q", dup.Name)
+	}
+	if dup.ID == "prof-pvp" {
+		t.Errorf("expected new UUID for duplicate, got same ID")
+	}
+
+	// Verify duplicate file content
+	dupContent, err := os.ReadFile(filepath.Join(profDir, dup.ID+".txt"))
+	if err != nil {
+		t.Fatalf("failed to read duplicated profile txt: %v", err)
+	}
+	if string(dupContent) != "SetAddonVersion LibCustomMenu 1\n" {
+		t.Errorf("unexpected content in duplicate: %q", string(dupContent))
+	}
+
+	// Rename profile
+	err = m.RenameProfile(dup.ID, "PvP Arcanist")
+	if err != nil {
+		t.Fatalf("RenameProfile failed: %v", err)
+	}
+	profs, _ := m.ListProfiles()
+	var renamed *Profile
+	for i := range profs {
+		if profs[i].ID == dup.ID {
+			renamed = &profs[i]
+		}
+	}
+	if renamed == nil || renamed.Name != "PvP Arcanist" {
+		t.Errorf("expected profile to be renamed to 'PvP Arcanist', got %+v", renamed)
+	}
+
+	// Save profile with profile: source
+	err = m.SaveProfileWithScope("Captured From Prof", "profile:"+dup.ID)
+	if err != nil {
+		t.Fatalf("SaveProfileWithScope with profile source failed: %v", err)
+	}
+	profs, _ = m.ListProfiles()
+	if len(profs) != 3 {
+		t.Errorf("expected 3 profiles, got %d", len(profs))
+	}
+}
+
+func TestManager_ProfileLinkingCaseInsensitive(t *testing.T) {
+	tempDir := t.TempDir()
+	os.Setenv("HOME", tempDir)
+	os.Setenv("USERPROFILE", tempDir)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath: filepath.Join(tempDir, "AddOns"),
+		},
+	}
+	m := NewManager(storer)
+
+	profDir := filepath.Join(tempDir, ".mundus", "profiles")
+	os.MkdirAll(profDir, 0755)
+	manifest := []Profile{
+		{
+			ID:          "prof-tank",
+			Name:        "Tank Loadout",
+			SourceScope: "all",
+		},
+	}
+	manifestData, _ := json.Marshal(manifest)
+	os.WriteFile(filepath.Join(profDir, "profiles.json"), manifestData, 0644)
+	os.WriteFile(filepath.Join(profDir, "prof-tank.txt"), []byte("SetAddonVersion TauntAddon 1\n"), 0644)
+
+	// Link using uppercase server/name
+	err := m.LinkCharacterToProfile("char:NA Megaserver-SuperTank", "prof-tank")
+	if err != nil {
+		t.Fatalf("LinkCharacterToProfile failed: %v", err)
+	}
+
+	// Re-link / update with mixed or lowercase key to test deduplication
+	err = m.SetProfileLinkedCharacters("prof-tank", []string{"char:na megaserver-supertank"})
+	if err != nil {
+		t.Fatalf("SetProfileLinkedCharacters failed: %v", err)
+	}
+	links, _ := m.GetProfileLinks()
+	if len(links) != 1 {
+		t.Errorf("expected exactly 1 link after case-insensitive update, got %d: %+v", len(links), links)
+	}
+
+	// Unlink with different casing
+	err = m.UnlinkCharacter("CHAR:NA MEGASERVER-SUPERTANK")
+	if err != nil {
+		t.Fatalf("UnlinkCharacter failed: %v", err)
+	}
+	links, _ = m.GetProfileLinks()
+	if len(links) != 0 {
+		t.Errorf("expected 0 links after case-insensitive unlink, got %+v", links)
+	}
+}
+
 func TestManager_CopyScopeSettings(t *testing.T) {
 	tempDir := t.TempDir()
 	os.Setenv("HOME", tempDir)
@@ -610,5 +735,144 @@ SetAddonVersion MapPins 1
 				t.Errorf("expected TankChar to have BanditsUserInterface enabled (1) after copy from global, got %s", l)
 			}
 		}
+	}
+}
+
+func TestManager_SubProfilesAndInheritance(t *testing.T) {
+	tempHome := t.TempDir()
+	t.Setenv("HOME", tempHome)
+	t.Setenv("USERPROFILE", tempHome)
+
+	esoDir := filepath.Join(tempHome, "Documents", "Elder Scrolls Online", "live")
+	os.MkdirAll(filepath.Join(esoDir, "AddOns"), 0755)
+	settingsPath := filepath.Join(esoDir, "AddOnSettings.txt")
+	os.WriteFile(settingsPath, []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\n"), 0644)
+
+	mockStorer := &mockStorer{
+		config: store.Config{
+			AddonPath:    filepath.Join(esoDir, "AddOns"),
+			ProfileLinks: make(map[string]string),
+		},
+	}
+	m := NewManager(mockStorer)
+
+	// 1. Create base profile "Healer"
+	err := m.SaveProfileWithScope("Healer", "")
+	if err != nil {
+		t.Fatalf("failed to create base profile: %v", err)
+	}
+	profiles, _ := m.ListProfiles()
+	if len(profiles) != 1 {
+		t.Fatalf("expected 1 profile, got %d", len(profiles))
+	}
+	baseID := profiles[0].ID
+
+	_ = m.SetProfileAddonEnabled(baseID, "PurgeTracker", true)
+	_ = m.SetProfileAddonEnabled(baseID, "HodorReflexes", true)
+	_ = m.SetProfileAddonEnabled(baseID, "CruxTracker", false)
+
+	// 2. Create sub-profile "Arcanist Healer" extending "Healer"
+	sub, err := m.CreateSubProfile(baseID, "Arcanist Healer")
+	if err != nil {
+		t.Fatalf("failed to create sub-profile: %v", err)
+	}
+	if sub.ParentID != baseID {
+		t.Errorf("expected parent ID %s, got %s", baseID, sub.ParentID)
+	}
+
+	// 3. Sub-profile initially inherits all base profile addons
+	subMap, err := m.GetProfileAddonMap(sub.ID)
+	if err != nil {
+		t.Fatalf("GetProfileAddonMap failed: %v", err)
+	}
+	if !subMap["PurgeTracker"] || !subMap["HodorReflexes"] || subMap["CruxTracker"] {
+		t.Errorf("sub-profile did not inherit base addons: %+v", subMap)
+	}
+
+	// 4. Override CruxTracker in sub-profile to true
+	err = m.SetProfileAddonEnabled(sub.ID, "CruxTracker", true)
+	if err != nil {
+		t.Fatalf("SetProfileAddonEnabled on sub-profile failed: %v", err)
+	}
+
+	subMap, _ = m.GetProfileAddonMap(sub.ID)
+	if !subMap["CruxTracker"] {
+		t.Errorf("expected CruxTracker to be enabled in sub-profile")
+	}
+
+	baseMap, _ := m.GetProfileAddonMap(baseID)
+	if baseMap["CruxTracker"] {
+		t.Errorf("base profile CruxTracker should remain false, got true")
+	}
+
+	// 5. Test GetProfileAddonDetails
+	details, err := m.GetProfileAddonDetails(sub.ID)
+	if err != nil {
+		t.Fatalf("GetProfileAddonDetails failed: %v", err)
+	}
+	var cruxDetail, purgeDetail *ProfileAddonDetail
+	for i := range details {
+		if details[i].AddonDir == "CruxTracker" {
+			cruxDetail = &details[i]
+		}
+		if details[i].AddonDir == "PurgeTracker" {
+			purgeDetail = &details[i]
+		}
+	}
+	if cruxDetail == nil || !cruxDetail.Overridden {
+		t.Errorf("expected CruxTracker to be marked Overridden: %+v", cruxDetail)
+	}
+	if purgeDetail == nil || !purgeDetail.Inherited || purgeDetail.Overridden {
+		t.Errorf("expected PurgeTracker to be Inherited and not Overridden: %+v", purgeDetail)
+	}
+
+	// 6. Update base profile and verify automatic cascade to sub-profile
+	_ = m.SetProfileAddonEnabled(baseID, "BuffTracker", true)
+	subMap, _ = m.GetProfileAddonMap(sub.ID)
+	if !subMap["BuffTracker"] {
+		t.Errorf("sub-profile should automatically reflect newly added parent addon")
+	}
+
+	// 7. Reset CruxTracker override in sub-profile
+	err = m.ResetProfileAddonOverride(sub.ID, "CruxTracker")
+	if err != nil {
+		t.Fatalf("ResetProfileAddonOverride failed: %v", err)
+	}
+	subMap, _ = m.GetProfileAddonMap(sub.ID)
+	if subMap["CruxTracker"] {
+		t.Errorf("expected CruxTracker to revert to parent (false) after reset")
+	}
+
+	// 8. Test cascading sync to character linked to sub-profile
+	charKey := "char:NA Megaserver-ArcanistChar"
+	_ = m.LinkCharacterToProfile(charKey, sub.ID)
+
+	// Updating base profile should cascade and update settings for ArcanistChar
+	_ = m.SetProfileAddonEnabled(baseID, "RaidNotifier", true)
+	settingsContent, _ := os.ReadFile(settingsPath)
+	if !strings.Contains(string(settingsContent), "RaidNotifier 1") {
+		t.Errorf("expected cascading sync to update linked character settings in AddOnSettings.txt")
+	}
+
+	// 9. Safe deletion of base profile converts sub-profile to standalone
+	err = m.DeleteProfile(baseID)
+	if err != nil {
+		t.Fatalf("DeleteProfile on base profile failed: %v", err)
+	}
+
+	remaining, _ := m.ListProfiles()
+	if len(remaining) != 1 {
+		t.Fatalf("expected 1 remaining profile, got %d", len(remaining))
+	}
+	if remaining[0].ID != sub.ID {
+		t.Fatalf("expected remaining profile to be %s", sub.ID)
+	}
+	if remaining[0].ParentID != "" {
+		t.Errorf("expected parent ID to be cleared on orphaned child, got %s", remaining[0].ParentID)
+	}
+	// Verify standalone loadout is preserved
+	convertedMap, _ := m.GetProfileAddonMap(sub.ID)
+	if !convertedMap["PurgeTracker"] || !convertedMap["BuffTracker"] || !convertedMap["RaidNotifier"] {
+		t.Errorf("converted standalone profile lost loadout: %+v", convertedMap)
 	}
 }

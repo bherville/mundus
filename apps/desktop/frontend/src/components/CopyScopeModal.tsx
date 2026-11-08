@@ -99,7 +99,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
 
   const handleCopy = async () => {
     if (isSameScope) {
-      toast.error("Source and target scopes must be different");
+      toast.error("Source and destination must be different");
       return;
     }
 
@@ -117,12 +117,12 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
     }
   };
 
-  const renderScopeOptions = () => (
+  const renderScopeOptions = (includeProfiles = true) => (
     <>
       <option value="global">🌐 All Characters (Global Default)</option>
 
-      {profiles.length > 0 && (
-        <optgroup label="Role Profiles (Templates)">
+      {includeProfiles && profiles.length > 0 && (
+        <optgroup label="Addon Profiles (Saved Loadouts)">
           {profiles.map((p) => (
             <option key={p.id} value={`profile:${p.id}`}>
               📑 Profile: {p.name}
@@ -179,7 +179,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
                   <HelpButton topicId="scopes-and-profiles#copy-from" />
                 </div>
                 <p className="text-xs text-eso-stone mt-0.5">
-                  Duplicate enabled/disabled addon settings between scopes
+                  Copy enabled/disabled addon settings between characters, accounts, or profiles
                 </p>
               </div>
             </div>
@@ -224,7 +224,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
                 onChange={(e) => setTargetScope(e.target.value)}
                 className="w-full bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3.5 py-2.5 text-eso-light text-sm focus:outline-none focus:ring-1 focus:ring-eso-gold cursor-pointer"
               >
-                {renderScopeOptions()}
+                {renderScopeOptions(false)}
               </select>
             </div>
 
@@ -237,7 +237,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
                   onChange={(e) => setSyncCharacters(e.target.checked)}
                   className="w-4 h-4 rounded bg-eso-charcoal border-eso-charcoal-light text-eso-gold focus:ring-eso-gold focus:ring-offset-0 cursor-pointer accent-eso-gold"
                 />
-                <span>Also sync to all existing characters under this scope</span>
+                <span>Also sync to all existing characters under this account</span>
               </label>
             )}
 
@@ -252,7 +252,7 @@ export const CopyScopeModal: React.FC<CopyScopeModalProps> = ({
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-eso-gold" />
               <div>
                 {isSameScope ? (
-                  <span>Source and target cannot be the same scope.</span>
+                  <span>Source and destination cannot be the same.</span>
                 ) : (
                   <span>
                     All addon switches on{" "}

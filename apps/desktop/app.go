@@ -656,6 +656,46 @@ func (a *App) UnlinkCharacter(charKey string) error {
 	return a.profilem.UnlinkCharacter(charKey)
 }
 
+// DuplicateProfile duplicates an existing profile loadout with a new name.
+func (a *App) DuplicateProfile(id string, newName string) (profile.Profile, error) {
+	if a.profilem == nil {
+		return profile.Profile{}, fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.DuplicateProfile(id, newName)
+}
+
+// CreateSubProfile creates a sub-profile inheriting from a parent base profile.
+func (a *App) CreateSubProfile(parentID string, name string) (profile.Profile, error) {
+	if a.profilem == nil {
+		return profile.Profile{}, fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.CreateSubProfile(parentID, name)
+}
+
+// GetProfileAddonDetails returns addon details with inheritance and override metadata.
+func (a *App) GetProfileAddonDetails(id string) ([]profile.ProfileAddonDetail, error) {
+	if a.profilem == nil {
+		return nil, fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.GetProfileAddonDetails(id)
+}
+
+// ResetProfileAddonOverride removes an addon override from a sub-profile, restoring inheritance from parent.
+func (a *App) ResetProfileAddonOverride(id string, addonDir string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.ResetProfileAddonOverride(id, addonDir)
+}
+
+// RenameProfile renames an existing profile.
+func (a *App) RenameProfile(id string, newName string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.RenameProfile(id, newName)
+}
+
 // SetProfileLinkedCharacters sets all characters linked to a profile.
 func (a *App) SetProfileLinkedCharacters(profileID string, charKeys []string) error {
 	if a.profilem == nil {

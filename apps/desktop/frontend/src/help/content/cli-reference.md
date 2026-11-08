@@ -243,12 +243,28 @@ mundus-cli profiles apply [id] [flags]
 | `--sync-characters` | - | `true` | Sync to individual character sections if applying globally/account |
 | `--target` | `-t` | `all` | Target scope to apply to |
 
+## `mundus-cli profiles create-sub`
+
+Create a sub-profile inheriting from a parent base profile
+
+```bash
+mundus-cli profiles create-sub [parent-id] [name]
+```
+
 ## `mundus-cli profiles delete`
 
 Delete a saved profile
 
 ```bash
 mundus-cli profiles delete [id]
+```
+
+## `mundus-cli profiles duplicate`
+
+Duplicate an existing profile
+
+```bash
+mundus-cli profiles duplicate [id] [new-name]
 ```
 
 ## `mundus-cli profiles link`
@@ -282,6 +298,22 @@ List all saved addon profiles
 mundus-cli profiles list
 ```
 
+## `mundus-cli profiles rename`
+
+Rename an existing profile
+
+```bash
+mundus-cli profiles rename [id] [new-name]
+```
+
+## `mundus-cli profiles reset-override`
+
+Reset an addon override in a sub-profile, restoring inheritance from parent
+
+```bash
+mundus-cli profiles reset-override [id] [addon-dir]
+```
+
 ## `mundus-cli profiles save`
 
 Save current addon settings as a profile
@@ -294,7 +326,7 @@ mundus-cli profiles save [name] [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--scope` | `-s` | `all` | Scope to capture (all, default, or char/account key) |
+| `--scope` | `-s` | `all` | Scope or profile to capture (all, default, char/account key, or profile:<id>) |
 
 ## `mundus-cli profiles unlink`
 

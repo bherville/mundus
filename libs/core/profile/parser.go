@@ -454,3 +454,58 @@ func SetAddonEnabledInSettingsScoped(path string, addonDir string, enabled bool,
 	output := strings.Join(finalLines, lineEnding) + lineEnding
 	return os.WriteFile(path, []byte(output), 0644)
 }
+
+// RemoveAddonFromSettings removes an addon entry from AddOnSettings.txt in the #Default section.
+func RemoveAddonFromSettings(path string, addonDir string) error {
+	rawBytes, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	lineEnding := "\n"
+	if strings.Contains(string(rawBytes), "\r\n") {
+		lineEnding = "\r\n"
+	}
+
+	var rawLines []string
+	scanner := bufio.NewScanner(strings.NewReader(string(rawBytes)))
+	for scanner.Scan() {
+		rawLines = append(rawLines, scanner.Text())
+	}
+
+	var outLines []string
+	inDefault := false
+	targetLower := strings.ToLower(strings.TrimSpace(addonDir))
+
+	for _, line := range rawLines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") {
+			inDefault = strings.EqualFold(trimmed, "#Default")
+			outLines = append(outLines, line)
+			continue
+		}
+
+		if inDefault {
+			fields := strings.Fields(trimmed)
+			if len(fields) >= 1 && strings.EqualFold(fields[0], targetLower) {
+				// Skip this line to remove the override
+				continue
+			}
+		}
+
+		outLines = append(outLines, line)
+	}
+
+	var sb strings.Builder
+	for i, line := range outLines {
+		sb.WriteString(line)
+		if i < len(outLines)-1 || strings.HasSuffix(string(rawBytes), lineEnding) {
+			sb.WriteString(lineEnding)
+		}
+	}
+
+	return os.WriteFile(path, []byte(sb.String()), 0644)
+}

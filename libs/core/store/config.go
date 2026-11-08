@@ -132,6 +132,9 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if config.APIKeys == nil {
 		config.APIKeys = make(map[string]string)
 	}
+	if config.ProfileLinks == nil {
+		config.ProfileLinks = make(map[string]string)
+	}
 	if config.SuppressedPrompts == nil {
 		config.SuppressedPrompts = make(map[string]bool)
 	}
@@ -141,6 +144,27 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if config.SetupComplete && len(config.AcknowledgedPrivacyServices) == 0 {
 		config.AcknowledgedPrivacyServices = privacy.LegacyBaselineMap()
 	}
+
+	// Restore map fields directly from the config file because Viper forcibly lowercases all map keys during Unmarshal.
+	if rawBytes, readErr := os.ReadFile(s.configPath); readErr == nil {
+		var rawCfg struct {
+			ProfileLinks map[string]string  `json:"profile_links"`
+			Contexts     map[string]Context `json:"contexts"`
+			APIKeys      map[string]string  `json:"api_keys"`
+		}
+		if jsonErr := json.Unmarshal(rawBytes, &rawCfg); jsonErr == nil {
+			if rawCfg.ProfileLinks != nil {
+				config.ProfileLinks = rawCfg.ProfileLinks
+			}
+			if rawCfg.Contexts != nil {
+				config.Contexts = rawCfg.Contexts
+			}
+			if rawCfg.APIKeys != nil {
+				config.APIKeys = rawCfg.APIKeys
+			}
+		}
+	}
+
 	if config.Contexts == nil {
 		config.Contexts = make(map[string]Context)
 	} else {

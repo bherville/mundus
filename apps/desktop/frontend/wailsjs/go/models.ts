@@ -788,12 +788,32 @@ export namespace manager {
 }
 
 export namespace profile {
+  export class ProfileAddonDetail {
+    addon_dir: string;
+    enabled: boolean;
+    inherited: boolean;
+    overridden: boolean;
+
+    static createFrom(source: any = {}) {
+      return new ProfileAddonDetail(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon_dir = source["addon_dir"];
+      this.enabled = source["enabled"];
+      this.inherited = source["inherited"];
+      this.overridden = source["overridden"];
+    }
+  }
+
   export class Profile {
     id: string;
     name: string;
     // Go type: time
     created_at: any;
     source_scope?: string;
+    parent_id?: string;
     linked_characters?: string[];
 
     static createFrom(source: any = {}) {
@@ -806,6 +826,7 @@ export namespace profile {
       this.name = source["name"];
       this.created_at = this.convertValues(source["created_at"], null);
       this.source_scope = source["source_scope"];
+      this.parent_id = source["parent_id"];
       this.linked_characters = source["linked_characters"];
     }
 

@@ -506,6 +506,25 @@ func TestLocalStore_NewLocalStore_And_Detection(t *testing.T) {
 	if !cfgReloaded.SuppressedPrompts["whats_new"] {
 		t.Errorf("Expected SuppressedPrompts['whats_new'] to be true")
 	}
+
+	// Test ProfileLinks case preservation (preventing Viper lowercasing bug)
+	cfgReloaded.ProfileLinks = map[string]string{
+		"char:NA Megaserver-SuperHealer": "prof-123",
+		"account:@MyESOAccount":         "prof-456",
+	}
+	if err := s.SaveConfig(cfgReloaded); err != nil {
+		t.Fatalf("SaveConfig with ProfileLinks failed: %v", err)
+	}
+	cfgWithLinks, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig after saving ProfileLinks failed: %v", err)
+	}
+	if cfgWithLinks.ProfileLinks["char:NA Megaserver-SuperHealer"] != "prof-123" {
+		t.Errorf("Expected exact case 'char:NA Megaserver-SuperHealer' to be preserved, got map: %+v", cfgWithLinks.ProfileLinks)
+	}
+	if cfgWithLinks.ProfileLinks["account:@MyESOAccount"] != "prof-456" {
+		t.Errorf("Expected exact case 'account:@MyESOAccount' to be preserved, got map: %+v", cfgWithLinks.ProfileLinks)
+	}
 }
 
 func TestLocalStore_GetAvailableDrives(t *testing.T) {

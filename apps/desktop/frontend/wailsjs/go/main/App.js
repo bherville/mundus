@@ -182,6 +182,26 @@ export function SaveAccountScopes(arg1, arg2) {
   return window["go"]["main"]["App"]["SaveAccountScopes"](arg1, arg2);
 }
 
+export function DuplicateProfile(arg1, arg2) {
+  return window["go"]["main"]["App"]["DuplicateProfile"](arg1, arg2);
+}
+
+export function CreateSubProfile(arg1, arg2) {
+  return window["go"]["main"]["App"]["CreateSubProfile"](arg1, arg2);
+}
+
+export function GetProfileAddonDetails(arg1) {
+  return window["go"]["main"]["App"]["GetProfileAddonDetails"](arg1);
+}
+
+export function ResetProfileAddonOverride(arg1, arg2) {
+  return window["go"]["main"]["App"]["ResetProfileAddonOverride"](arg1, arg2);
+}
+
+export function RenameProfile(arg1, arg2) {
+  return window["go"]["main"]["App"]["RenameProfile"](arg1, arg2);
+}
+
 export function ListProfiles() {
   return window["go"]["main"]["App"]["ListProfiles"]();
 }
