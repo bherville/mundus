@@ -2,7 +2,6 @@ import React from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkAlert from "remark-github-blockquote-alert";
-import remarkRemoveComments from "remark-remove-comments";
 import "remark-github-blockquote-alert/alert.css";
 import { ExternalLink } from "lucide-react";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
@@ -76,7 +75,9 @@ export function HelpMarkdown({
   };
 
   const sanitizedContent = React.useMemo(() => {
-    return content.replace(/<kbd>(.*?)<\/kbd>/gi, "`$1`");
+    return content
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/<kbd>(.*?)<\/kbd>/gi, "`$1`");
   }, [content]);
 
   return (
@@ -84,7 +85,7 @@ export function HelpMarkdown({
       className={`prose prose-invert prose-eso max-w-none text-eso-stone leading-relaxed ${className}`}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkRemoveComments, remarkHtmlBreaks, remarkGfm, remarkAlert]}
+        remarkPlugins={[remarkHtmlBreaks, remarkGfm, remarkAlert]}
         components={{
           h1: ({ children, ...props }) => (
             <h1
