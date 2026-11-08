@@ -122,10 +122,10 @@ describe("AccountManagerModal", () => {
     expect(screen.getByText("Sorcerer")).toBeInTheDocument();
   });
 
-  it("toggles scope visibility when eye icon button is clicked", () => {
+  it("toggles account visibility when eye icon button is clicked", () => {
     render(<AccountManagerModal isOpen={true} onClose={vi.fn()} />);
 
-    const hideBtn = screen.getByTitle("Hide Account from Scopes");
+    const hideBtn = screen.getByTitle("Hide Account from Dropdowns");
     expect(hideBtn).toBeInTheDocument();
 
     fireEvent.click(hideBtn);

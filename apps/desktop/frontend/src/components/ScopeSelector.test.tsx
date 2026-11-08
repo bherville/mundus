@@ -147,12 +147,12 @@ describe("ScopeSelector", () => {
     expect(screen.queryByText("HiddenChar")).not.toBeInTheDocument();
   });
 
-  it("opens AccountManagerModal when clicking Manage Scopes button", () => {
+  it("opens AccountManagerModal when clicking Manage Accounts button", () => {
     render(<ScopeSelector />);
     fireEvent.click(screen.getByTitle("Select Scope or Profile"));
 
     const manageBtn = screen.getByRole("button", {
-      name: /manage scopes/i,
+      name: /manage accounts/i,
     });
     expect(manageBtn).toBeInTheDocument();
 

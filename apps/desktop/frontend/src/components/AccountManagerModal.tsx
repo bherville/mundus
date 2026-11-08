@@ -265,7 +265,7 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
                   <HelpButton topicId="scopes-and-profiles#account-management" />
                 </div>
                 <p className="text-xs text-eso-stone mt-0.5">
-                  Configure accounts and character scopes for addon loadouts and profiles
+                  Configure accounts and characters for addon loadouts and Addon Profiles
                 </p>
               </div>
             </div>
@@ -338,7 +338,7 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
                 <Users className="w-10 h-10 mx-auto opacity-30 mb-2" />
                 <p className="text-sm">No accounts found</p>
                 <p className="text-xs text-eso-stone/70 mt-1">
-                  Click "Add Account" to create a custom account scope.
+                  Click "Add Account" to create a custom account.
                 </p>
               </div>
             ) : (
@@ -371,7 +371,7 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
                         )}
                         {isAccHidden && (
                           <span className="text-[10px] text-amber-400 font-medium">
-                            (Hidden in Scopes)
+                            (Hidden from Dropdowns)
                           </span>
                         )}
                       </div>
@@ -384,7 +384,7 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
                               ? "text-amber-400 border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20"
                               : "text-eso-stone border-transparent hover:text-eso-light hover:bg-eso-charcoal"
                           }`}
-                          title={isAccHidden ? "Unhide Account" : "Hide Account from Scopes"}
+                          title={isAccHidden ? "Unhide Account" : "Hide Account from Dropdowns"}
                         >
                           {isAccHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                         </button>
@@ -437,7 +437,7 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
                                   className={`p-1 rounded hover:bg-eso-charcoal transition-colors ${
                                     isCharHidden ? "text-amber-400" : "text-eso-stone hover:text-eso-light"
                                   }`}
-                                  title={isCharHidden ? "Unhide Character" : "Hide Character from Scopes"}
+                                  title={isCharHidden ? "Unhide Character" : "Hide Character from Dropdowns"}
                                 >
                                   {isCharHidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                                 </button>
@@ -522,7 +522,7 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
           <div className="p-4 border-t border-eso-charcoal flex items-center justify-between gap-3 bg-eso-charcoal/20">
             <div className="flex items-center gap-1.5 text-xs text-eso-stone">
               <AlertCircle className="w-4 h-4 text-eso-stone/80 shrink-0" />
-              <span>Hiding scopes removes them from dropdowns without altering game files.</span>
+              <span>Hiding accounts or characters removes them from dropdowns without altering game files.</span>
             </div>
 
             <div className="flex items-center gap-2">

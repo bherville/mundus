@@ -329,7 +329,7 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                   title="Manage ESO Accounts & Characters"
                 >
                   <UserCog className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Manage Scopes...</span>
+                  <span className="truncate">Manage Accounts...</span>
                 </button>
               </div>
             </div>
