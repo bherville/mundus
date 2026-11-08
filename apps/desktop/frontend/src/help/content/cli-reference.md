@@ -152,6 +152,76 @@ List addons that depend on a specific library
 mundus-cli dependents [library-name]
 ```
 
+## `mundus-cli diagnostics`
+
+Inspect performance impact, error logs, and hook conflicts
+
+Commands to view addon load metrics, inspect runtime Lua error logs, audit hook collisions, and export AI diagnostic reports.
+
+```bash
+mundus-cli diagnostics
+```
+
+## `mundus-cli diagnostics clear`
+
+Clear recorded diagnostics telemetry history
+
+```bash
+mundus-cli diagnostics clear [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--type` | `-t` | `all` | Telemetry to clear: 'errors', 'hooks', or 'all' |
+
+## `mundus-cli diagnostics errors`
+
+List recorded in-game Lua error logs
+
+```bash
+mundus-cli diagnostics errors [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--order` | - | `desc` | Sort order: 'desc' or 'asc' |
+| `--sort` | - | `date` | Sort criteria: 'date' or 'count' |
+
+## `mundus-cli diagnostics export`
+
+Export a unified AI diagnostic report (Markdown or JSON)
+
+```bash
+mundus-cli diagnostics export [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--file` | `-f` | "" | File path to save the diagnostic report |
+| `--format` | `-F` | `markdown` | Export format: 'markdown' or 'json' |
+
+## `mundus-cli diagnostics hooks`
+
+Audit recorded hook registrations and collisions
+
+```bash
+mundus-cli diagnostics hooks
+```
+
+## `mundus-cli diagnostics load`
+
+Analyze load impact metrics for installed addons
+
+```bash
+mundus-cli diagnostics load
+```
+
 ## `mundus-cli disable`
 
 Disable an addon globally or for a specific scope/profile

@@ -1552,6 +1552,92 @@ func (a *App) GetHookCollisions() ([]domain.HookCollision, error) {
 	return addonm.GetHookCollisions()
 }
 
+// GetDiagnosticsReport generates a diagnostic report in the requested format ("markdown" or "json").
+func (a *App) GetDiagnosticsReport(format string) (string, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return "", fmt.Errorf("addon manager not initialized")
+	}
+
+	bundle, err := addonm.GenerateDiagnosticsBundle()
+	if err != nil {
+		return "", fmt.Errorf("failed to generate diagnostics bundle: %w", err)
+	}
+
+	if strings.ToLower(format) == "json" {
+		jsonData, err := addonm.FormatDiagnosticsJSON(bundle)
+		if err != nil {
+			return "", fmt.Errorf("failed to format json: %w", err)
+		}
+		return string(jsonData), nil
+	}
+
+	return addonm.FormatDiagnosticsMarkdown(bundle), nil
+}
+
+// SaveDiagnosticsReport opens a save file dialog and saves the diagnostic report.
+func (a *App) SaveDiagnosticsReport(format string) (string, error) {
+	content, err := a.GetDiagnosticsReport(format)
+	if err != nil {
+		return "", err
+	}
+
+	ext := "md"
+	filterName := "Markdown File (*.md)"
+	filterPattern := "*.md"
+	if strings.ToLower(format) == "json" {
+		ext = "json"
+		filterName = "JSON File (*.json)"
+		filterPattern = "*.json"
+	}
+
+	filename := fmt.Sprintf("mundus-diagnostics-%s.%s", time.Now().Format("20060102-150405"), ext)
+
+	opts := runtime.SaveDialogOptions{
+		Title:           "Save Diagnostics Report",
+		DefaultFilename: filename,
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: filterName,
+				Pattern:     filterPattern,
+			},
+		},
+	}
+
+	savePath, err := runtime.SaveFileDialog(a.ctx, opts)
+	if err != nil {
+		return "", fmt.Errorf("failed to open save dialog: %w", err)
+	}
+
+	if savePath == "" {
+		return "", nil // User cancelled
+	}
+
+	if err := os.WriteFile(savePath, []byte(content), 0644); err != nil {
+		return "", fmt.Errorf("failed to write diagnostics file: %w", err)
+	}
+
+	return savePath, nil
+}
+
+// ClearErrorLogs clears recorded error logs from !MundusReporter.lua.
+func (a *App) ClearErrorLogs() error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.ClearErrorLogs()
+}
+
+// ClearHookCollisions clears recorded hook collisions from !MundusInspector.lua.
+func (a *App) ClearHookCollisions() error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.ClearHookCollisions()
+}
+
 // QueueReinstall adds a reinstall task to the background queue.
 func (a *App) QueueReinstall(id string, removeSavedVars bool) {
 	if a.queuem == nil {

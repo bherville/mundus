@@ -67,6 +67,14 @@ export function GetChangeLog(arg1: string): Promise<string>;
 
 export function GetDependencyGraph(): Promise<domain.DependencyGraph>;
 
+export function GetDiagnosticsReport(arg1: string): Promise<string>;
+
+export function SaveDiagnosticsReport(arg1: string): Promise<string>;
+
+export function ClearErrorLogs(): Promise<void>;
+
+export function ClearHookCollisions(): Promise<void>;
+
 export function GetErrorLogs(): Promise<Array<domain.ErrorLogEntry>>;
 
 export function GetFollowedAuthors(): Promise<Array<domain.FollowedAuthor>>;

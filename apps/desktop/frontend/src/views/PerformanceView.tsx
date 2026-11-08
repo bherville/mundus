@@ -14,6 +14,11 @@ import {
   Copy,
   ExternalLink,
   ShieldAlert,
+  Trash2,
+  ChevronDown,
+  FileText,
+  FileDown,
+  ArrowUpDown,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ToggleSwitch } from "../components/UIComponents";
@@ -48,6 +53,29 @@ interface HookCollision {
   callers: HookCaller[];
 }
 
+function formatFullDateTime(epochSeconds: number): string {
+  if (!epochSeconds) return "Unknown";
+  return new Date(epochSeconds * 1000).toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+function formatRelativeTime(epochSeconds: number): string {
+  if (!epochSeconds) return "";
+  const diffSec = Math.floor(Date.now() / 1000) - epochSeconds;
+  if (diffSec < 0) return "just now";
+  if (diffSec < 60) return "just now";
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+  const days = Math.floor(diffSec / 86400);
+  return `${days}d ago`;
+}
+
 export function PerformanceView() {
   const {
     installed,
@@ -80,12 +108,21 @@ export function PerformanceView() {
     null,
   );
   const [errorSearch, setErrorSearch] = useState("");
+  const [errorSort, setErrorSort] = useState<
+    "newest" | "oldest" | "most_frequent" | "least_frequent"
+  >("newest");
+  const [isClearingErrors, setIsClearingErrors] = useState(false);
 
   // Hook Conflicts state
   const [hookCollisions, setHookCollisions] = useState<HookCollision[]>([]);
   const [isLoadingHooks, setIsLoadingHooks] = useState(false);
   const [hooksError, setHooksError] = useState<string | null>(null);
   const [hookSearch, setHookSearch] = useState("");
+  const [isClearingHooks, setIsClearingHooks] = useState(false);
+
+  // Diagnostics Export state
+  const [isExporting, setIsExporting] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
 
   // Check addon installations
   const isProfilerInstalled = installed.some(
@@ -148,6 +185,32 @@ export function PerformanceView() {
     }
   };
 
+  const handleClearErrorLogs = async () => {
+    if (errorLogs.length === 0) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to clear all recorded error logs? This will reset the error history in SavedVariables.",
+      )
+    ) {
+      return;
+    }
+    setIsClearingErrors(true);
+    try {
+      // @ts-ignore
+      if (window.go?.main?.App?.ClearErrorLogs) {
+        // @ts-ignore
+        await window.go.main.App.ClearErrorLogs();
+      }
+      setErrorLogs([]);
+      setSelectedError(null);
+      toast.success("Error logs cleared.");
+    } catch (err: any) {
+      toast.error("Failed to clear error logs: " + (err.message || err));
+    } finally {
+      setIsClearingErrors(false);
+    }
+  };
+
   const fetchHookCollisions = async () => {
     setIsLoadingHooks(true);
     setHooksError(null);
@@ -159,6 +222,31 @@ export function PerformanceView() {
       setHooksError(err.toString());
     } finally {
       setIsLoadingHooks(false);
+    }
+  };
+
+  const handleClearHookCollisions = async () => {
+    if (hookCollisions.length === 0) return;
+    if (
+      !window.confirm(
+        "Are you sure you want to clear hook collision history in SavedVariables?",
+      )
+    ) {
+      return;
+    }
+    setIsClearingHooks(true);
+    try {
+      // @ts-ignore
+      if (window.go?.main?.App?.ClearHookCollisions) {
+        // @ts-ignore
+        await window.go.main.App.ClearHookCollisions();
+      }
+      setHookCollisions([]);
+      toast.success("Hook collision history cleared.");
+    } catch (err: any) {
+      toast.error("Failed to clear hook history: " + (err.message || err));
+    } finally {
+      setIsClearingHooks(false);
     }
   };
 
@@ -236,20 +324,37 @@ export function PerformanceView() {
     }
   };
 
-  // Filtered Error Logs
+  // Filtered & Sorted Error Logs
   const filteredErrors = useMemo(() => {
+    let list = errorLogs;
     const search = errorSearch.trim();
-    if (!search) return errorLogs;
-    const fuse = new Fuse(errorLogs, {
-      keys: [
-        { name: "message", weight: 0.7 },
-        { name: "suspected_addon", weight: 0.3 },
-      ],
-      threshold: 0.4,
-      ignoreLocation: true,
+    if (search) {
+      const fuse = new Fuse(errorLogs, {
+        keys: [
+          { name: "message", weight: 0.7 },
+          { name: "suspected_addon", weight: 0.3 },
+        ],
+        threshold: 0.4,
+        ignoreLocation: true,
+      });
+      list = fuse.search(search).map((r) => r.item);
+    }
+
+    return [...list].sort((a, b) => {
+      switch (errorSort) {
+        case "newest":
+          return b.timestamp - a.timestamp;
+        case "oldest":
+          return a.timestamp - b.timestamp;
+        case "most_frequent":
+          return b.count - a.count;
+        case "least_frequent":
+          return a.count - b.count;
+        default:
+          return b.timestamp - a.timestamp;
+      }
     });
-    return fuse.search(search).map((r) => r.item);
-  }, [errorLogs, errorSearch]);
+  }, [errorLogs, errorSearch, errorSort]);
 
   // Filtered Hook Collisions
   const filteredHooks = useMemo(() => {
@@ -265,6 +370,132 @@ export function PerformanceView() {
     });
     return fuse.search(search).map((r) => r.item);
   }, [hookCollisions, hookSearch]);
+
+  const generateClientReport = (format: "markdown" | "json") => {
+    if (format === "json") {
+      return JSON.stringify(
+        {
+          exported_at: new Date().toISOString(),
+          total_score: totalScore,
+          installed_count: installed.length,
+          load_metrics: metricsMap,
+          error_logs: errorLogs,
+          hook_collisions: hookCollisions,
+        },
+        null,
+        2,
+      );
+    }
+    let md = `# Mundus Performance & Diagnostics Report\n\n`;
+    md += `*Exported at: ${new Date().toISOString()}*\n\n`;
+    md += `## System Environment\n\n`;
+    md += `- **Total Addons**: ${installed.length} installed (${installed.filter((a) => a.is_enabled).length} enabled)\n`;
+    md += `- **Total Load Impact Score**: ${totalScore}\n`;
+    md += `- **Mundus Profiler Companion**: ${isProfilerInstalled ? "Installed & Active" : "Not Installed"}\n`;
+    md += `- **Mundus Reporter Companion**: ${isReporterInstalled ? "Installed & Active" : "Not Installed"}\n`;
+    md += `- **Mundus Inspector Companion**: ${isInspectorInstalled ? "Installed & Active" : "Not Installed"}\n\n`;
+
+    md += `## 1. Load Impact Analysis\n\n`;
+    if (metricsMap) {
+      md += `| Addon | Status | Impact Level | Impact Score | SavedVariables (KB) | Lua Files | Measured Load |\n`;
+      md += `|---|---|---|---|---|---|---|\n`;
+      sortedAddons.forEach((a) => {
+        const folder = a.installed_path
+          ? a.installed_path.split(/[\\/]/).pop() || ""
+          : "";
+        const m = metricsMap[folder];
+        if (m) {
+          md += `| ${a.metadata.name || folder} | ${a.is_enabled ? "Enabled" : "Disabled"} | ${m.impact_level} | ${m.impact_score} | ${(m.sv_size_bytes / 1024).toFixed(1)} KB | ${m.lua_file_count} | ${m.measured_load_ms !== undefined ? m.measured_load_ms + " ms" : "N/A"} |\n`;
+        }
+      });
+      md += `\n`;
+    }
+
+    md += `## 2. Lua Runtime Error Logs (${errorLogs.length} recorded)\n\n`;
+    if (errorLogs.length === 0) {
+      md += `No runtime Lua errors recorded. Interface is clean.\n\n`;
+    } else {
+      errorLogs.forEach((errEntry, idx) => {
+        md += `### Error #${idx + 1}: ${errEntry.suspected_addon || "Unknown"} (x${errEntry.count} occurrences)\n\n`;
+        md += `- **Last Occurred**: ${formatFullDateTime(errEntry.timestamp)}\n`;
+        md += `- **Suspected Addon**: \`${errEntry.suspected_addon || "Unknown"}\`\n\n`;
+        md += `\`\`\`lua\n${errEntry.message}\n\`\`\`\n\n`;
+      });
+    }
+
+    md += `## 3. Hook Collisions & Audit (${hookCollisions.length} entries)\n\n`;
+    if (hookCollisions.length === 0) {
+      md += `No hook registrations or collisions recorded.\n\n`;
+    } else {
+      hookCollisions.forEach((h, idx) => {
+        const isConflict = h.callers.length > 1;
+        md += `### Hook #${idx + 1}: \`${h.target}\` (${h.type}) - ${isConflict ? "⚠️ Collision Conflict!" : "Normal"}\n\n`;
+        h.callers.forEach((c) => {
+          md += `- **${c.addon}** (x${c.count}): \`${c.line}\`\n`;
+        });
+        md += `\n`;
+      });
+    }
+    return md;
+  };
+
+  const handleCopyDiagnostics = async (
+    format: "markdown" | "json" = "markdown",
+  ) => {
+    setIsExporting(true);
+    setShowExportMenu(false);
+    try {
+      let content = "";
+      // @ts-ignore
+      if (window.go?.main?.App?.GetDiagnosticsReport) {
+        // @ts-ignore
+        content = await window.go.main.App.GetDiagnosticsReport(format);
+      } else {
+        content = generateClientReport(format);
+      }
+      await navigator.clipboard.writeText(content);
+      toast.success(
+        format === "markdown"
+          ? "AI Diagnostic Report copied to clipboard!"
+          : "Diagnostic JSON copied to clipboard!",
+      );
+    } catch (err: any) {
+      toast.error("Failed to copy report: " + (err.message || err));
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleSaveDiagnostics = async (format: "markdown" | "json") => {
+    setIsExporting(true);
+    setShowExportMenu(false);
+    try {
+      // @ts-ignore
+      if (window.go?.main?.App?.SaveDiagnosticsReport) {
+        // @ts-ignore
+        const path = await window.go.main.App.SaveDiagnosticsReport(format);
+        if (path) {
+          toast.success(`Report saved to ${path}`);
+        }
+      } else {
+        const content = generateClientReport(format);
+        const blob = new Blob([content], {
+          type: format === "json" ? "application/json" : "text/markdown",
+        });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `mundus-diagnostics-${new Date().toISOString().replace(/[:.]/g, "-")}.${format === "json" ? "json" : "md"}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success("Diagnostic report downloaded!");
+      }
+    } catch (err: any) {
+      toast.error("Failed to save report: " + (err.message || err));
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   return (
     <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
@@ -283,6 +514,85 @@ export function PerformanceView() {
 
         <div className="flex items-center gap-3">
           <ScopeSelector />
+
+          {/* Export Diagnostics Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setShowExportMenu((prev) => !prev)}
+              disabled={isExporting}
+              className="flex items-center gap-2 px-3.5 py-2 bg-eso-gold text-eso-navy font-bold text-sm rounded-lg hover:bg-yellow-500 transition-colors shadow-sm disabled:opacity-50"
+              title="Export diagnostics telemetry across all tabs for AI analysis"
+            >
+              <FileText className="w-4 h-4" />
+              <span>{isExporting ? "Exporting..." : "Export Diagnostics"}</span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+            </button>
+
+            {showExportMenu && (
+              <>
+                <div
+                  className="fixed inset-0 z-40"
+                  onClick={() => setShowExportMenu(false)}
+                />
+                <div className="absolute right-0 mt-2 w-72 bg-eso-charcoal border border-eso-charcoal-light rounded-xl shadow-2xl z-50 py-2 divide-y divide-eso-charcoal-light">
+                  <div className="px-3 py-2">
+                    <p className="text-xs font-bold text-eso-light">
+                      Export for AI Diagnostics
+                    </p>
+                    <p className="text-[11px] text-eso-stone mt-0.5">
+                      Bundles Load Impact, Error Logs, and Hook Conflicts for
+                      AI analysis.
+                    </p>
+                  </div>
+                  <div className="py-1">
+                    <button
+                      onClick={() => handleCopyDiagnostics("markdown")}
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-eso-light hover:bg-eso-navy/40 flex items-center gap-2.5 transition-colors"
+                    >
+                      <Copy className="w-4 h-4 text-eso-gold" />
+                      <div>
+                        <div className="font-bold text-eso-light">
+                          Copy for AI (Markdown)
+                        </div>
+                        <div className="text-[10px] text-eso-stone">
+                          Formatted tables and stack traces
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => handleSaveDiagnostics("markdown")}
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-eso-light hover:bg-eso-navy/40 flex items-center gap-2.5 transition-colors"
+                    >
+                      <Download className="w-4 h-4 text-eso-stone" />
+                      <div>
+                        <div className="font-bold text-eso-light">
+                          Save Markdown (.md)
+                        </div>
+                        <div className="text-[10px] text-eso-stone">
+                          Download diagnostic report file
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => handleSaveDiagnostics("json")}
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-eso-light hover:bg-eso-navy/40 flex items-center gap-2.5 transition-colors"
+                    >
+                      <FileDown className="w-4 h-4 text-eso-stone" />
+                      <div>
+                        <div className="font-bold text-eso-light">
+                          Save JSON (.json)
+                        </div>
+                        <div className="text-[10px] text-eso-stone">
+                          Raw structured telemetry payload
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
           <div className="flex bg-eso-navy/50 p-1 rounded-lg border border-eso-charcoal">
             <button
               onClick={() => setActiveTab("load")}
@@ -556,28 +866,98 @@ export function PerformanceView() {
               </div>
             ) : (
               <div className="flex flex-col h-[600px] bg-eso-charcoal rounded-lg border border-eso-charcoal-light overflow-hidden">
-                {/* Search Header */}
-                <div className="p-4 bg-eso-navy/30 border-b border-eso-charcoal-light flex justify-between items-center gap-4">
-                  <div className="relative flex-1 max-w-md">
-                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-eso-stone" />
-                    <input
-                      type="text"
-                      placeholder="Search errors by keyword or suspected addon..."
-                      value={errorSearch}
-                      onChange={(e) => setErrorSearch(e.target.value)}
-                      className="w-full bg-eso-navy text-eso-light border border-eso-charcoal rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-eso-gold"
-                    />
+                {/* Search & Actions Header */}
+                <div className="p-4 bg-eso-navy/30 border-b border-eso-charcoal-light flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
+                  {/* Search and Sort */}
+                  <div className="flex items-center gap-3 flex-1 max-w-xl">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-2.5 h-4 w-4 text-eso-stone" />
+                      <input
+                        type="text"
+                        placeholder="Search errors by keyword or suspected addon..."
+                        value={errorSearch}
+                        onChange={(e) => setErrorSearch(e.target.value)}
+                        className="w-full bg-eso-navy text-eso-light border border-eso-charcoal rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-eso-gold"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 bg-eso-navy border border-eso-charcoal rounded-lg px-2.5 py-1.5 text-xs text-eso-stone whitespace-nowrap">
+                      <ArrowUpDown className="w-3.5 h-3.5 text-eso-stone" />
+                      <select
+                        value={errorSort}
+                        onChange={(e) => setErrorSort(e.target.value as any)}
+                        className="bg-transparent text-eso-light text-xs focus:outline-none cursor-pointer pr-1"
+                        title="Sort Error Logs"
+                      >
+                        <option
+                          value="newest"
+                          className="bg-eso-navy text-eso-light"
+                        >
+                          Newest First
+                        </option>
+                        <option
+                          value="oldest"
+                          className="bg-eso-navy text-eso-light"
+                        >
+                          Oldest First
+                        </option>
+                        <option
+                          value="most_frequent"
+                          className="bg-eso-navy text-eso-light"
+                        >
+                          Most Frequent
+                        </option>
+                        <option
+                          value="least_frequent"
+                          className="bg-eso-navy text-eso-light"
+                        >
+                          Least Frequent
+                        </option>
+                      </select>
+                    </div>
                   </div>
-                  <button
-                    onClick={fetchErrorLogs}
-                    disabled={isLoadingLogs}
-                    className="flex items-center gap-2 px-4 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-sm font-bold rounded-lg hover:bg-eso-navy/70 transition-colors"
-                  >
-                    <RefreshCw
-                      className={`w-4 h-4 ${isLoadingLogs ? "animate-spin" : ""}`}
-                    />
-                    Refresh Logs
-                  </button>
+
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-2 self-end md:self-auto">
+                    <button
+                      onClick={() => {
+                        if (errorLogs.length === 0) return;
+                        const text = errorLogs
+                          .map(
+                            (e, idx) =>
+                              `[#${idx + 1}] ${e.suspected_addon || "Unknown"} (x${e.count}) at ${formatFullDateTime(e.timestamp)}:\n${e.message}`,
+                          )
+                          .join("\n\n---\n\n");
+                        navigator.clipboard.writeText(text);
+                        toast.success("All error logs copied to clipboard!");
+                      }}
+                      disabled={errorLogs.length === 0}
+                      className="flex items-center gap-1.5 px-3 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-xs font-bold rounded-lg hover:bg-eso-navy/70 transition-colors disabled:opacity-40"
+                      title="Copy all error traces to clipboard"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Logs
+                    </button>
+                    <button
+                      onClick={handleClearErrorLogs}
+                      disabled={errorLogs.length === 0 || isClearingErrors}
+                      className="flex items-center gap-1.5 px-3 py-2 bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-40"
+                      title="Clear recorded error logs from SavedVariables"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {isClearingErrors ? "Clearing..." : "Clear Logs"}
+                    </button>
+                    <button
+                      onClick={fetchErrorLogs}
+                      disabled={isLoadingLogs}
+                      className="flex items-center gap-1.5 px-3 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-xs font-bold rounded-lg hover:bg-eso-navy/70 transition-colors"
+                      title="Refresh error logs from disk"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isLoadingLogs ? "animate-spin" : ""}`}
+                      />
+                      Refresh
+                    </button>
+                  </div>
                 </div>
 
                 {isLoadingLogs ? (
@@ -633,11 +1013,13 @@ export function PerformanceView() {
                           <p className="text-xs text-eso-light font-mono line-clamp-2 break-all">
                             {entry.message.split("\n")[0]}
                           </p>
-                          <span className="text-[10px] text-eso-stone mt-2 block">
-                            Last occurred:{" "}
-                            {new Date(
-                              entry.timestamp * 1000,
-                            ).toLocaleTimeString()}
+                          <span className="text-[10px] text-eso-stone mt-2 flex items-center justify-between">
+                            <span>
+                              Last: {formatFullDateTime(entry.timestamp)}
+                            </span>
+                            <span className="text-eso-stone/70">
+                              ({formatRelativeTime(entry.timestamp)})
+                            </span>
                           </span>
                         </div>
                       ))}
@@ -647,17 +1029,41 @@ export function PerformanceView() {
                     <div className="flex-1 flex flex-col bg-eso-navy/10 overflow-hidden">
                       {selectedError ? (
                         <div className="p-6 flex flex-col h-full overflow-hidden">
-                          <div className="flex justify-between items-start gap-4 mb-4">
+                          <div className="flex justify-between items-start gap-4 mb-4 pb-3 border-b border-eso-charcoal">
                             <div>
-                              <h4 className="text-sm font-bold text-eso-light">
-                                Error Details
+                              <h4 className="text-sm font-bold text-eso-light flex items-center gap-2">
+                                <span>Error Details</span>
+                                <span className="text-xs font-mono bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded">
+                                  {selectedError.count}{" "}
+                                  {selectedError.count === 1
+                                    ? "occurrence"
+                                    : "occurrences"}
+                                </span>
                               </h4>
-                              <p className="text-xs text-eso-stone mt-1">
-                                Suspected addon:{" "}
-                                <strong className="text-eso-gold-dim">
-                                  {selectedError.suspected_addon || "Unknown"}
-                                </strong>
-                              </p>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-eso-stone mt-1.5">
+                                <span>
+                                  Suspected addon:{" "}
+                                  <strong className="text-eso-gold-dim">
+                                    {selectedError.suspected_addon || "Unknown"}
+                                  </strong>
+                                </span>
+                                <span>•</span>
+                                <span>
+                                  Last occurred:{" "}
+                                  <strong className="text-eso-light">
+                                    {formatFullDateTime(
+                                      selectedError.timestamp,
+                                    )}
+                                  </strong>{" "}
+                                  <span className="text-eso-stone/80">
+                                    (
+                                    {formatRelativeTime(
+                                      selectedError.timestamp,
+                                    )}
+                                    )
+                                  </span>
+                                </span>
+                              </div>
                             </div>
                             <div className="flex gap-2">
                               <button
@@ -761,16 +1167,50 @@ export function PerformanceView() {
                       className="w-full bg-eso-navy text-eso-light border border-eso-charcoal rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-eso-gold"
                     />
                   </div>
-                  <button
-                    onClick={fetchHookCollisions}
-                    disabled={isLoadingHooks}
-                    className="flex items-center gap-2 px-4 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-sm font-bold rounded-lg hover:bg-eso-navy/70 transition-colors whitespace-nowrap"
-                  >
-                    <RefreshCw
-                      className={`w-4 h-4 ${isLoadingHooks ? "animate-spin" : ""}`}
-                    />
-                    Refresh Hook List
-                  </button>
+                  <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button
+                      onClick={() => {
+                        if (hookCollisions.length === 0) return;
+                        const text = hookCollisions
+                          .map(
+                            (h) =>
+                              `${h.target} (${h.type}) - ${h.callers.length > 1 ? "CONFLICT" : "Normal"}\n${h.callers.map((c) => `  - ${c.addon} (x${c.count}): ${c.line}`).join("\n")}`,
+                          )
+                          .join("\n\n");
+                        navigator.clipboard.writeText(text);
+                        toast.success(
+                          "Hook collision audit copied to clipboard!",
+                        );
+                      }}
+                      disabled={hookCollisions.length === 0}
+                      className="flex items-center gap-1.5 px-3 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-xs font-bold rounded-lg hover:bg-eso-navy/70 transition-colors disabled:opacity-40"
+                      title="Copy hook collisions to clipboard"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Hooks
+                    </button>
+                    <button
+                      onClick={handleClearHookCollisions}
+                      disabled={
+                        hookCollisions.length === 0 || isClearingHooks
+                      }
+                      className="flex items-center gap-1.5 px-3 py-2 bg-red-500/10 border border-red-500/30 text-red-400 text-xs font-bold rounded-lg hover:bg-red-500/20 transition-colors disabled:opacity-40"
+                      title="Clear recorded hook conflicts from SavedVariables"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {isClearingHooks ? "Clearing..." : "Clear Hooks"}
+                    </button>
+                    <button
+                      onClick={fetchHookCollisions}
+                      disabled={isLoadingHooks}
+                      className="flex items-center gap-2 px-4 py-2 bg-eso-navy border border-eso-charcoal text-eso-light text-sm font-bold rounded-lg hover:bg-eso-navy/70 transition-colors whitespace-nowrap"
+                    >
+                      <RefreshCw
+                        className={`w-4 h-4 ${isLoadingHooks ? "animate-spin" : ""}`}
+                      />
+                      Refresh Hook List
+                    </button>
+                  </div>
                 </div>
 
                 {isLoadingHooks ? (

@@ -1,6 +1,8 @@
 package domain
 
 import (
+	"time"
+
 	"gitlab.com/bherville/mundus/libs/core/esoparse"
 )
 
@@ -195,3 +197,25 @@ type AddonScopes struct {
 	Accounts   []AccountScope   `json:"accounts"`
 	Characters []CharacterScope `json:"characters"`
 }
+
+// DiagnosticSystemInfo provides environment context for diagnostics.
+type DiagnosticSystemInfo struct {
+	AddonPath          string `json:"addon_path,omitempty"`
+	SavedVariablesPath string `json:"saved_variables_path,omitempty"`
+	TotalInstalled     int    `json:"total_installed"`
+	TotalEnabled       int    `json:"total_enabled"`
+	ProfilerInstalled  bool   `json:"profiler_installed"`
+	ReporterInstalled  bool   `json:"reporter_installed"`
+	InspectorInstalled bool   `json:"inspector_installed"`
+}
+
+// DiagnosticsBundle contains telemetry from all performance and diagnostic tabs.
+type DiagnosticsBundle struct {
+	ExportedAt     time.Time              `json:"exported_at"`
+	SystemInfo     DiagnosticSystemInfo   `json:"system_info"`
+	TotalScore     int                    `json:"total_impact_score"`
+	LoadMetrics    map[string]LoadMetrics `json:"load_metrics,omitempty"`
+	ErrorLogs      []ErrorLogEntry        `json:"error_logs,omitempty"`
+	HookCollisions []HookCollision        `json:"hook_collisions,omitempty"`
+}
+

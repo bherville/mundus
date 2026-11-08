@@ -82,6 +82,22 @@ export function GetDependencyGraph() {
   return window["go"]["main"]["App"]["GetDependencyGraph"]();
 }
 
+export function GetDiagnosticsReport(arg1) {
+  return window["go"]["main"]["App"]["GetDiagnosticsReport"](arg1);
+}
+
+export function SaveDiagnosticsReport(arg1) {
+  return window["go"]["main"]["App"]["SaveDiagnosticsReport"](arg1);
+}
+
+export function ClearErrorLogs() {
+  return window["go"]["main"]["App"]["ClearErrorLogs"]();
+}
+
+export function ClearHookCollisions() {
+  return window["go"]["main"]["App"]["ClearHookCollisions"]();
+}
+
 export function GetErrorLogs() {
   return window["go"]["main"]["App"]["GetErrorLogs"]();
 }
