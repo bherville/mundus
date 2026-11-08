@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAddonStore } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
+import { profile } from "../../wailsjs/go/models";
 import {
   Globe,
   User,
