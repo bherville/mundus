@@ -1,5 +1,11 @@
 # mundus-cli
 
+## 0.56.0
+
+### Minor Changes
+
+- Remove addon folder names from free-text search to eliminate false positives when searching by display title, and add a dedicated `folder:` (alias `dir:`) search filter tag.
+
 ## 0.55.0
 
 ### Minor Changes
