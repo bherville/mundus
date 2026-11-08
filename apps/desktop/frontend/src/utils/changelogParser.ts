@@ -4,17 +4,31 @@ export interface ChangelogEntry {
   content: string;
 }
 
+export type HighlightBadgeType =
+  | "feature"
+  | "improvement"
+  | "fix"
+  | "doc"
+  | "other";
+
 export interface HighlightItem {
   commit?: string;
   title: string;
   details: string;
+  helpTopicId?: string;
+  badge?: HighlightBadgeType;
 }
 
 export interface AppReleaseHighlight {
   version: string;
+  features: HighlightItem[];
+  improvements: HighlightItem[];
+  fixes: HighlightItem[];
+  docs: HighlightItem[];
+  // Backwards compatibility properties
   major: HighlightItem[];
-  minor: HighlightItem[]; // Features
-  patch: HighlightItem[]; // Improvements & Fixes
+  minor: HighlightItem[];
+  patch: HighlightItem[];
   other: HighlightItem[];
   rawContent: string;
 }
@@ -24,94 +38,41 @@ export interface AppReleaseHighlight {
  */
 export function hasHighlights(highlight: AppReleaseHighlight): boolean {
   return (
-    highlight.major.length > 0 ||
-    highlight.minor.length > 0 ||
-    highlight.patch.length > 0 ||
-    highlight.other.length > 0
+    (highlight.features?.length ?? 0) > 0 ||
+    (highlight.improvements?.length ?? 0) > 0 ||
+    (highlight.fixes?.length ?? 0) > 0 ||
+    (highlight.docs?.length ?? 0) > 0 ||
+    (highlight.major?.length ?? 0) > 0 ||
+    (highlight.minor?.length ?? 0) > 0 ||
+    (highlight.patch?.length ?? 0) > 0 ||
+    (highlight.other?.length ?? 0) > 0
   );
 }
 
 /**
- * Parses markdown changelog sections into structured highlight items for a given release.
+ * Extracts optional `[Help: <topicId>]` tag from a string and returns the cleaned string and topicId.
  */
-export function parseReleaseSections(
-  version: string,
-  content: string,
-): AppReleaseHighlight {
-  const result: AppReleaseHighlight = {
-    version,
-    major: [],
-    minor: [],
-    patch: [],
-    other: [],
-    rawContent: content,
-  };
-
-  if (!content || !content.trim()) {
-    return result;
+export function extractHelpTopic(text: string): {
+  cleanedText: string;
+  topicId?: string;
+} {
+  const helpRegex = /\[Help:\s*([a-zA-Z0-9_\-#]+)\]/i;
+  const match = text.match(helpRegex);
+  if (match) {
+    const topicId = match[1].trim();
+    const cleanedText = text.replace(helpRegex, "").trim();
+    return { cleanedText, topicId };
   }
-
-  // Split into sections by H3 headers (### Major Changes, ### Minor Changes, etc.)
-  const sectionRegex = /^###\s+(.+)$/gm;
-  const sections: { title: string; body: string }[] = [];
-  let match: RegExpExecArray | null;
-  let lastIndex = 0;
-  let currentSectionTitle = "Other";
-
-  const matches: { title: string; index: number }[] = [];
-  while ((match = sectionRegex.exec(content)) !== null) {
-    matches.push({ title: match[1].trim(), index: match.index });
-  }
-
-  if (matches.length === 0) {
-    // No H3 sections, put everything in other or parse as list items directly
-    sections.push({ title: "Other", body: content });
-  } else {
-    // If there is content before the first H3
-    if (matches[0].index > 0) {
-      const pre = content.substring(0, matches[0].index).trim();
-      if (pre) {
-        sections.push({ title: "Other", body: pre });
-      }
-    }
-
-    for (let i = 0; i < matches.length; i++) {
-      const start = matches[i].index;
-      // skip past the header line
-      const headerEnd = content.indexOf("\n", start);
-      const bodyStart = headerEnd !== -1 ? headerEnd + 1 : start;
-      const bodyEnd =
-        i + 1 < matches.length ? matches[i + 1].index : content.length;
-      sections.push({
-        title: matches[i].title,
-        body: content.substring(bodyStart, bodyEnd).trim(),
-      });
-    }
-  }
-
-  // Parse items from each section
-  for (const sec of sections) {
-    const items = parseSectionItems(sec.body);
-    const lowerTitle = sec.title.toLowerCase();
-
-    if (lowerTitle.includes("major")) {
-      result.major.push(...items);
-    } else if (lowerTitle.includes("minor")) {
-      result.minor.push(...items);
-    } else if (lowerTitle.includes("patch")) {
-      result.patch.push(...items);
-    } else {
-      result.other.push(...items);
-    }
-  }
-
-  return result;
+  return { cleanedText: text };
 }
 
 /**
  * Parses individual bullet items from a section body.
  */
-function parseSectionItems(body: string): HighlightItem[] {
+export function parseSectionItems(
+  body: string,
+  defaultBadge: HighlightBadgeType = "other",
+): HighlightItem[] {
   if (!body) return [];
 
   const items: HighlightItem[] = [];
@@ -130,18 +91,45 @@ function parseSectionItems(body: string): HighlightItem[] {
     if (topLevelMatch && !isIndented) {
       if (currentItem) {
         currentItem.details = detailLines.join("\n").trim();
+        // Check for help tag in details if not already in title
+        if (!currentItem.helpTopicId) {
+          const helpCheck = extractHelpTopic(currentItem.details);
+          if (helpCheck.topicId) {
+            currentItem.helpTopicId = helpCheck.topicId;
+            currentItem.details = helpCheck.cleanedText;
+          }
+        }
         items.push(currentItem);
         detailLines = [];
       }
 
       const match = line.match(commitItemRegex);
       const commit = match && match[1] ? match[1] : undefined;
-      const title = match && match[2] ? match[2].trim() : topLevelMatch[1].trim();
+      let rawLineText =
+        match && match[2] ? match[2].trim() : topLevelMatch[1].trim();
+
+      // Check for [Help: <topicId>]
+      const { cleanedText: textWithoutHelp, topicId } =
+        extractHelpTopic(rawLineText);
+
+      // Check for bold topic title: **Title**: Description
+      const boldTopicMatch = textWithoutHelp.match(/^\*\*([^*]+)\*\*:\s*(.*)$/);
+      let title: string;
+      let initialDetail: string | undefined;
+
+      if (boldTopicMatch) {
+        title = boldTopicMatch[1].trim();
+        initialDetail = boldTopicMatch[2].trim();
+      } else {
+        title = textWithoutHelp;
+      }
 
       currentItem = {
         commit,
         title,
-        details: "",
+        details: initialDetail ? initialDetail : "",
+        helpTopicId: topicId,
+        badge: defaultBadge,
       };
     } else if (currentItem) {
       detailLines.push(line);
@@ -149,11 +137,122 @@ function parseSectionItems(body: string): HighlightItem[] {
   }
 
   if (currentItem) {
-    currentItem.details = detailLines.join("\n").trim();
+    const trailingDetails = detailLines.join("\n").trim();
+    if (currentItem.details && trailingDetails) {
+      currentItem.details += "\n" + trailingDetails;
+    } else if (trailingDetails) {
+      currentItem.details = trailingDetails;
+    }
+
+    if (!currentItem.helpTopicId && currentItem.details) {
+      const helpCheck = extractHelpTopic(currentItem.details);
+      if (helpCheck.topicId) {
+        currentItem.helpTopicId = helpCheck.topicId;
+        currentItem.details = helpCheck.cleanedText;
+      }
+    }
     items.push(currentItem);
   }
 
   return items;
+}
+
+/**
+ * Parses markdown changelog sections into structured highlight items for a given release.
+ */
+export function parseReleaseSections(
+  version: string,
+  content: string,
+): AppReleaseHighlight {
+  const result: AppReleaseHighlight = {
+    version,
+    features: [],
+    improvements: [],
+    fixes: [],
+    docs: [],
+    major: [],
+    minor: [],
+    patch: [],
+    other: [],
+    rawContent: content,
+  };
+
+  if (!content || !content.trim()) {
+    return result;
+  }
+
+  // Split into sections by H3 headers (### Features, ### Minor Changes, etc.)
+  const sectionRegex = /^###\s+(.+)$/gm;
+  const sections: { title: string; body: string }[] = [];
+  let match: RegExpExecArray | null;
+
+  const matches: { title: string; index: number }[] = [];
+  while ((match = sectionRegex.exec(content)) !== null) {
+    matches.push({ title: match[1].trim(), index: match.index });
+  }
+
+  if (matches.length === 0) {
+    sections.push({ title: "Other", body: content });
+  } else {
+    if (matches[0].index > 0) {
+      const pre = content.substring(0, matches[0].index).trim();
+      if (pre) {
+        sections.push({ title: "Other", body: pre });
+      }
+    }
+
+    for (let i = 0; i < matches.length; i++) {
+      const start = matches[i].index;
+      const headerEnd = content.indexOf("\n", start);
+      const bodyStart = headerEnd !== -1 ? headerEnd + 1 : start;
+      const bodyEnd =
+        i + 1 < matches.length ? matches[i + 1].index : content.length;
+      sections.push({
+        title: matches[i].title,
+        body: content.substring(bodyStart, bodyEnd).trim(),
+      });
+    }
+  }
+
+  // Parse items from each section
+  for (const sec of sections) {
+    const lowerTitle = sec.title.toLowerCase();
+
+    if (lowerTitle.startsWith("feature")) {
+      const items = parseSectionItems(sec.body, "feature");
+      result.features.push(...items);
+      result.minor.push(...items);
+    } else if (lowerTitle.startsWith("improvement")) {
+      const items = parseSectionItems(sec.body, "improvement");
+      result.improvements.push(...items);
+      result.patch.push(...items);
+    } else if (lowerTitle.includes("fix") || lowerTitle.includes("bug")) {
+      const items = parseSectionItems(sec.body, "fix");
+      result.fixes.push(...items);
+      result.patch.push(...items);
+    } else if (lowerTitle.includes("doc") || lowerTitle.includes("help")) {
+      const items = parseSectionItems(sec.body, "doc");
+      result.docs.push(...items);
+      result.other.push(...items);
+    } else if (lowerTitle.includes("major")) {
+      const items = parseSectionItems(sec.body, "feature");
+      result.major.push(...items);
+      result.features.push(...items);
+    } else if (lowerTitle.includes("minor")) {
+      const items = parseSectionItems(sec.body, "feature");
+      result.minor.push(...items);
+      result.features.push(...items);
+    } else if (lowerTitle.includes("patch")) {
+      const items = parseSectionItems(sec.body, "fix");
+      result.patch.push(...items);
+      result.fixes.push(...items);
+    } else {
+      const items = parseSectionItems(sec.body, "other");
+      result.other.push(...items);
+    }
+  }
+
+  return result;
 }
 
 /**
@@ -190,6 +289,10 @@ export function parseAppReleaseHighlights(
   let sinceIndex = -1;
   if (sinceClean && sinceClean !== targetClean && sinceClean !== "dev") {
     sinceIndex = entries.findIndex((e) => cleanVer(e.version) === sinceClean);
+    // If sinceVersion is older than all parsed entries, include up to the oldest available entry (capped at 5 releases)
+    if (sinceIndex === -1) {
+      sinceIndex = Math.min(entries.length, targetIndex + 5);
+    }
   }
 
   // Determine which entries to include
@@ -318,7 +421,6 @@ export function parseChangelogVersions(
 
       if (match) {
         // We found a new version header!
-        // Push the previous entry if it has content or was a real version
         pushOrMergeEntry(currentVersion, currentHeader, currentContent);
 
         currentVersion = match[1];
@@ -341,7 +443,6 @@ export function parseChangelogVersions(
   pushOrMergeEntry(currentVersion, currentHeader, currentContent);
 
   // If we only found "Overview", it means the parser didn't identify any version headers.
-  // Rename it to defaultVersion or "Full Changelog" for better UX.
   if (entries.length === 1 && entries[0].version === "Overview") {
     entries[0].version = defaultVersion || "Full Changelog";
   }

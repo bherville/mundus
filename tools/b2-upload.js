@@ -7,7 +7,7 @@ const {
   DeleteObjectsCommand,
 } = require("@aws-sdk/client-s3");
 
-async function pruneOldVersions(s3Client, bucketName, prefix = '') {
+async function pruneOldVersions(s3Client, bucketName, prefix = "") {
   console.log(`Pruning non-current versions in B2 bucket ${bucketName}...`);
   let isTruncated = true;
   let keyMarker = undefined;
@@ -81,7 +81,14 @@ async function pruneOldVersions(s3Client, bucketName, prefix = '') {
 async function main() {
   const binDir = path.resolve(__dirname, "../apps/desktop/build/bin");
   const packageJsonPath = path.resolve(__dirname, "../package.json");
-  const changelogPath = path.resolve(__dirname, "../CHANGELOG.md");
+  const desktopChangelogPath = path.resolve(
+    __dirname,
+    "../apps/desktop/CHANGELOG.md",
+  );
+  const rootChangelogPath = path.resolve(__dirname, "../CHANGELOG.md");
+  const changelogPath = fs.existsSync(desktopChangelogPath)
+    ? desktopChangelogPath
+    : rootChangelogPath;
 
   // Read version from package.json
   const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
@@ -200,9 +207,12 @@ async function main() {
       return;
     }
     const fileStream = fs.createReadStream(filePath);
-    
+
     let cacheControl = "public, s-maxage=3600, max-age=3600";
-    if (objectKey.endsWith("latest-version.json") || objectKey.endsWith(".sha256")) {
+    if (
+      objectKey.endsWith("latest-version.json") ||
+      objectKey.endsWith(".sha256")
+    ) {
       cacheControl = "public, s-maxage=3600, max-age=300";
     }
 
@@ -236,10 +246,16 @@ async function main() {
     return "application/octet-stream";
   };
 
-  const b2Prefix = process.env.B2_PREFIX ? process.env.B2_PREFIX.replace(/^\/?(.*?)\/?$/, '$1/') : '';
+  const b2Prefix = process.env.B2_PREFIX
+    ? process.env.B2_PREFIX.replace(/^\/?(.*?)\/?$/, "$1/")
+    : "";
 
   for (const file of allFilesToUpload) {
-    await uploadFile(path.join(binDir, file), b2Prefix + file, getContentType(file));
+    await uploadFile(
+      path.join(binDir, file),
+      b2Prefix + file,
+      getContentType(file),
+    );
   }
 
   // Prune non-current object versions to ensure only one copy of each binary/checksum is kept

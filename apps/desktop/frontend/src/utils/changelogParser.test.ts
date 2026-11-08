@@ -398,7 +398,9 @@ v1.0.0
       expect(parsed.version).toBe("0.39.0");
       expect(parsed.minor).toHaveLength(1);
       expect(parsed.minor[0].commit).toBe("e2112d5");
-      expect(parsed.minor[0].title).toBe("feat(share): integrate URL shortener service (#62)");
+      expect(parsed.minor[0].title).toBe(
+        "feat(share): integrate URL shortener service (#62)",
+      );
       expect(parsed.minor[0].details).toBe("- Added shortener endpoint");
 
       expect(parsed.patch).toHaveLength(1);
@@ -419,7 +421,11 @@ v1.0.0
 
     it("should aggregate multiple versions when user jumped multiple releases", () => {
       // User updated from 0.38.0 to 0.39.1
-      const highlights = parseAppReleaseHighlights(sampleChangelog, "0.39.1", "0.38.0");
+      const highlights = parseAppReleaseHighlights(
+        sampleChangelog,
+        "0.39.1",
+        "0.38.0",
+      );
       expect(highlights).toHaveLength(2); // 0.39.1 and 0.39.0
       expect(highlights[0].version).toBe("0.39.1");
       expect(highlights[1].version).toBe("0.39.0");
@@ -429,6 +435,50 @@ v1.0.0
       const highlights = parseAppReleaseHighlights(sampleChangelog, "dev");
       expect(highlights.length).toBeGreaterThanOrEqual(1);
       expect(hasHighlights(highlights[0])).toBe(true);
+    });
+
+    it("should parse semantic categories: features, improvements, fixes, docs", () => {
+      const markdown = `
+### Features
+- **Social Sharing**: Share addon profiles with friends. [Help: social-sharing#overview]
+
+### Improvements
+- **Addon Search**: Instant results with fuzzy search filtering.
+
+### Fixes
+- **Backup Restoration**: Resolved character encoding error in saved settings.
+
+### Documentation & Help
+- **CLI Reference**: Updated guide for new sharing commands. [Help: cli-reference]
+`;
+      const parsed = parseReleaseSections("0.54.0", markdown);
+
+      expect(parsed.features).toHaveLength(1);
+      expect(parsed.features[0].title).toBe("Social Sharing");
+      expect(parsed.features[0].details).toBe(
+        "Share addon profiles with friends.",
+      );
+      expect(parsed.features[0].helpTopicId).toBe("social-sharing#overview");
+      expect(parsed.features[0].badge).toBe("feature");
+
+      expect(parsed.improvements).toHaveLength(1);
+      expect(parsed.improvements[0].title).toBe("Addon Search");
+      expect(parsed.improvements[0].details).toBe(
+        "Instant results with fuzzy search filtering.",
+      );
+      expect(parsed.improvements[0].badge).toBe("improvement");
+
+      expect(parsed.fixes).toHaveLength(1);
+      expect(parsed.fixes[0].title).toBe("Backup Restoration");
+      expect(parsed.fixes[0].details).toBe(
+        "Resolved character encoding error in saved settings.",
+      );
+      expect(parsed.fixes[0].badge).toBe("fix");
+
+      expect(parsed.docs).toHaveLength(1);
+      expect(parsed.docs[0].title).toBe("CLI Reference");
+      expect(parsed.docs[0].helpTopicId).toBe("cli-reference");
+      expect(parsed.docs[0].badge).toBe("doc");
     });
   });
 });
