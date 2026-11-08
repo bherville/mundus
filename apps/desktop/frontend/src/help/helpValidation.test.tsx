@@ -12,6 +12,7 @@ import {
   parseFrontmatterAndHeadings,
 } from "./registry";
 import { searchHelpArticles, parseHelpQuery } from "./search";
+import { HelpMarkdown } from "../components/help/HelpMarkdown";
 import { HelpButton } from "../components/help/HelpButton";
 import { HelpDrawer } from "../components/help/HelpDrawer";
 import { HelpView } from "../views/HelpView";
@@ -206,5 +207,42 @@ describe("Help UI Components", () => {
     render(<HelpView />);
     expect(screen.getByText("Help & User Guides")).toBeInTheDocument();
     expect(screen.getByText("Documentation Topics")).toBeInTheDocument();
+  });
+
+  it("renders blockquote alerts and cleanly strips leading [!TAG] markers", () => {
+    const markdown = `
+> [!NOTE]
+> This is a note with **formatting**.
+
+> [!TIP]
+> Pro-tip: save often.
+
+> [!IMPORTANT]
+> Keep your recovery key private!
+
+> [!WARNING]
+> Ensure ESO is completely closed before applying loadouts.
+
+> [!CAUTION]
+> High-risk operation.
+`;
+    render(<HelpMarkdown content={markdown} />);
+
+    // Alert titles should be rendered
+    expect(screen.getByText("NOTE")).toBeInTheDocument();
+    expect(screen.getByText("TIP")).toBeInTheDocument();
+    expect(screen.getByText("IMPORTANT")).toBeInTheDocument();
+    expect(screen.getByText("WARNING")).toBeInTheDocument();
+    expect(screen.getByText("CAUTION")).toBeInTheDocument();
+
+    // The raw marker tags should be completely removed from the DOM
+    expect(screen.queryByText(/\[!NOTE\]/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[!TIP\]/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[!IMPORTANT\]/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[!WARNING\]/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[!CAUTION\]/i)).not.toBeInTheDocument();
+
+    // Actual content should be present without prefix
+    expect(screen.getByText(/Ensure ESO is completely closed before applying loadouts\./i)).toBeInTheDocument();
   });
 });

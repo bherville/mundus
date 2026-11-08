@@ -1,14 +1,9 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import {
-  Info,
-  Lightbulb,
-  AlertTriangle,
-  ShieldAlert,
-  Flame,
-  ExternalLink,
-} from "lucide-react";
+import remarkAlert from "remark-github-blockquote-alert";
+import "remark-github-blockquote-alert/alert.css";
+import { ExternalLink } from "lucide-react";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { useHelpStore } from "../../stores/helpStore";
 import { slugifyHeading } from "../../help/registry";
@@ -61,7 +56,7 @@ export function HelpMarkdown({
       className={`prose prose-invert prose-eso max-w-none text-eso-stone leading-relaxed ${className}`}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkAlert]}
         components={{
           h1: ({ children, ...props }) => (
             <h1
@@ -104,8 +99,11 @@ export function HelpMarkdown({
               </h3>
             );
           },
-          p: ({ children, ...props }) => (
-            <p {...props} className="mb-4 text-sm sm:text-base text-eso-stone">
+          p: ({ className: propClassName, children, ...props }) => (
+            <p
+              {...props}
+              className={`${propClassName ? `${propClassName} ` : ""}mb-4 text-sm sm:text-base text-eso-stone`}
+            >
               {children}
             </p>
           ),
@@ -195,67 +193,14 @@ export function HelpMarkdown({
               )}
             </a>
           ),
-          blockquote: ({ children }) => {
-            const textContent = React.Children.toArray(children)
-              .map((c: any) => c?.props?.children || "")
-              .flat()
-              .join(" ");
-
-            let alertType: "note" | "tip" | "important" | "warning" | "caution" | null = null;
-            if (textContent.includes("[!NOTE]")) alertType = "note";
-            else if (textContent.includes("[!TIP]")) alertType = "tip";
-            else if (textContent.includes("[!IMPORTANT]")) alertType = "important";
-            else if (textContent.includes("[!WARNING]")) alertType = "warning";
-            else if (textContent.includes("[!CAUTION]")) alertType = "caution";
-
-            if (alertType) {
-              const styles = {
-                note: {
-                  border: "border-blue-500/40 bg-blue-500/10 text-blue-200",
-                  icon: <Info className="w-4 h-4 text-blue-400 shrink-0" />,
-                  title: "Note",
-                },
-                tip: {
-                  border: "border-green-500/40 bg-green-500/10 text-green-200",
-                  icon: <Lightbulb className="w-4 h-4 text-green-400 shrink-0" />,
-                  title: "Tip",
-                },
-                important: {
-                  border: "border-purple-500/40 bg-purple-500/10 text-purple-200",
-                  icon: <AlertTriangle className="w-4 h-4 text-purple-400 shrink-0" />,
-                  title: "Important",
-                },
-                warning: {
-                  border: "border-amber-500/40 bg-amber-500/10 text-amber-200",
-                  icon: <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />,
-                  title: "Warning",
-                },
-                caution: {
-                  border: "border-red-500/40 bg-red-500/10 text-red-200",
-                  icon: <Flame className="w-4 h-4 text-red-400 shrink-0" />,
-                  title: "Caution",
-                },
-              }[alertType];
-
-              return (
-                <div className={`p-4 my-4 rounded-xl border ${styles.border} text-xs sm:text-sm space-y-1`}>
-                  <div className="flex items-center gap-2 font-bold tracking-wide uppercase text-[11px]">
-                    {styles.icon}
-                    <span>{styles.title}</span>
-                  </div>
-                  <div className="text-eso-light/90 pl-6 leading-relaxed">
-                    {children}
-                  </div>
-                </div>
-              );
-            }
-
-            return (
-              <blockquote className="border-l-4 border-eso-gold/50 pl-4 my-4 italic text-eso-stone/90">
-                {children}
-              </blockquote>
-            );
-          },
+          blockquote: ({ children, ...props }) => (
+            <blockquote
+              {...props}
+              className="border-l-4 border-eso-gold/50 pl-4 my-4 italic text-eso-stone/90"
+            >
+              {children}
+            </blockquote>
+          ),
         }}
       >
         {content}
