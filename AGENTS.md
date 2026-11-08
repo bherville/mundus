@@ -9,6 +9,7 @@ This document defines mandatory architectural and engineering standards for all 
 Mundus is built with a strict, defense-in-depth **Privacy Framework**. No feature may perform undocumented or unguarded external network requests.
 
 ### Backend Requirements (`libs/core/privacy`, `libs/core/store`, `apps/desktop`)
+
 1. **Service Registration**:
    - Every external network capability or third-party integration must be registered with a unique `ServiceID` in [`libs/core/privacy/registry.go`](libs/core/privacy/registry.go) (`allRegisteredServices`), specifying its `ConfigKey`, `Category`, `DefaultBool`, `Endpoints`, and i18n keys.
 2. **Configuration & Policy Wiring**:
@@ -22,6 +23,7 @@ Mundus is built with a strict, defense-in-depth **Privacy Framework**. No featur
    - When a user disables a privacy service in Settings, immediately stop any active background connections (e.g., WebSockets/SSE streams or update pollers).
 
 ### Frontend Requirements (`apps/desktop/frontend/src/privacy`)
+
 1. **Frontend Registry Parity**:
    - Keep [`apps/desktop/frontend/src/privacy/registry.ts`](apps/desktop/frontend/src/privacy/registry.ts) (`PRIVACY_SERVICES` and `PRIVACY_CATEGORIES`) in sync with the Go backend registry, including endpoint patterns and `subControl` definitions (enforced by `TestRegistry_FrontendParity` in [`libs/core/privacy/policy_test.go`](libs/core/privacy/policy_test.go) and `TestConfig_PrivacyServicesReflectionParity` in [`libs/core/store/store_test.go`](libs/core/store/store_test.go)).
 2. **UI Gating**:
@@ -78,9 +80,44 @@ Mundus includes an in-app Help Center and contextual help drawer (`<HelpDrawer /
 ## 5. Definition of Done Checklist
 
 Before considering any feature or bugfix complete:
+
 - [ ] **Privacy Check**: Are all new external endpoints registered in `libs/core/privacy/registry.go` and `apps/desktop/frontend/src/privacy/registry.ts`, and guarded by `privacy.NewGuardedTransport`?
 - [ ] **User Control Check**: Can the user configure, opt out of, or restrict the feature in `Settings -> Privacy` (`PrivacyControls.tsx`)?
 - [ ] **CLI Parity Check**: Does `apps/cli` expose equivalent subcommands/flags for the new capability, backed by `libs/core`?
 - [ ] **Help & Documentation Check**: Are user guides in `apps/desktop/frontend/src/help/content/` updated for new/modified features, contextual `<HelpButton topicId="..." />` triggers added where appropriate, and `pnpm sync:help` re-run if CLI, Privacy, or Search definitions changed?
 - [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/social-worker`)?
-- [ ] **Changeset**: Is a `.changeset/<name>.md` file included for affected packages?
+- [ ] **Changeset & Release Notes Check**: Is a `.changeset/<name>.md` file included with user-facing, categorized descriptions (`### Features`, `### Improvements`, `### Fixes`) following Section 6?
+
+---
+
+## 6. Changeset & Release Notes Authoring Guidelines
+
+Mundus uses Changesets (`.changeset/*.md`) to power automated version bumps, GitLab releases, and the in-app **What's New** dialog. Changelogs are read directly by Elder Scrolls Online players; they must be clear, engaging, and professional.
+
+### 1. User-Centric Perspective
+
+- Write notes from the perspective of what the **user or player** experiences, not how code was changed internally.
+- Avoid internal commit prefixes in bullet points (e.g. do **not** write `feat(core): ...`, `refactor(desktop): ...`, or `bump dep xyz`).
+- Never include raw git commit hashes or developer issue IDs in the bullet text.
+
+### 2. Semantic Categories
+
+Organize changeset content under standard markdown headings:
+
+- `### Features`: New capabilities, new views, new CLI commands, or new privacy controls.
+- `### Improvements`: Enhancements to existing workflows, performance optimizations, or UI polish.
+- `### Fixes`: Bug resolutions, crash fixes, or correction of unexpected behavior.
+- `### Documentation & Help`: Updates to Help Center guides or reference documentation.
+
+### 3. Bullet Point Formatting
+
+- Start each bullet point with a bold feature or component title followed by a colon and the user-facing explanation:
+  `- **<Feature or Topic>**: <Clear explanation of what changed and why it helps the player>.`
+- To link directly to in-app documentation in the What's New dialog, append an optional `[Help: <topicId>]` tag:
+  `- **Backup Automation**: Added scheduled snapshots before addon upgrades. [Help: backups#scheduled-snapshots]`
+
+### 4. Target Packages
+
+- Mundus is a multi-package monorepo (`mundus`, `desktop-frontend`, `desktop-backend`, `core`, `cli`).
+- Always specify all affected packages in the changeset frontmatter so versioning bumps accurately reflect user-facing packages.
+- Run `pnpm sync:changelog` whenever package changelogs need to be synchronized into `apps/desktop/CHANGELOG.md`.

@@ -16,6 +16,8 @@
     "lint": "nx run-many -t lint --all",
     "sync:help": "go run ./apps/cli/cmd/docgen",
     "check:help": "go run ./apps/cli/cmd/docgen --check",
+    "sync:changelog": "node tools/sync-app-changelog.js",
+    "check:changelog": "node tools/sync-app-changelog.js --check",
     "graph": "nx graph",
     "format": "prettier --write .",
     "prepare": "husky",

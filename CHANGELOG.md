@@ -1,50 +1,129 @@
+# mundus
+
 ## 0.53.0
+
+### Minor Changes
+
+- Add rich, dynamic Help & User Guide framework with automated doc generation, retroactive app coverage, and steering enforcement (#89)
 
 ### Patch Changes
 
-- ca7cce1: Prevent character and account scope addon toggles from polluting or disabling the global scope.
+- Prevent character and account scope addon toggles from polluting or disabling the global scope.
 
 ## 0.52.0
 
+### Minor Changes
+
+- Extract ESO file formats into dedicated non-regex esoparse library (#88).
+  Provides structured parsing and AST decoding for AddOn manifests, AddOnSettings.txt, SavedVariables (ZO_Ingame.lua, error logs, hook collisions, profiler data), and ESO text formatting (color codes and grammar tags).
+
 ## 0.51.1
+
+### Patch Changes
+
+- Fix addon disabling logic to correctly format ESO AddOnSettings.txt and resolve folder names. Add per-account and per-character addon scopes, copy-from scope system, role-based profiles (templates), and persistent character-to-profile linking across Desktop UI and CLI.
 
 ## 0.51.0
 
+### Minor Changes
+
+- Unify and refactor tagging and search framework across core, CLI, and desktop with structured query parsing (`search-query-parser`, `google/shlex`), fuzzy ranking (`lithammer/fuzzysearch`, `Fuse.js`), and string similarity metrics (`adrg/strutil`, `fatih/camelcase`).
+
 ## 0.50.1
 
+### Patch Changes
+
+- Fix multi-row addon update highlighting and row duplication when updating addons in My Addons
+
 ## 0.50.0
+
+### Minor Changes
+
+- Automatic email verification dispatch on registration, interactive web verification click endpoint, and email verification resend capability with rate limiting and cooldowns across Desktop and CLI.
 
 ## 0.49.0
 
 ### Minor Changes
 
-- 3ed0f7b: Implement social account recovery via Resend transactional emails & 6-digit OTP, portable recovery keys (`mundus-key-v1:...`), automatic SavedVariables backup identity embedding, and 365-day handle dormancy reclamation.
+- Implement social account recovery via Resend transactional emails & 6-digit OTP, portable recovery keys (`mundus-key-v1:...`), automatic SavedVariables backup identity embedding, and 365-day handle dormancy reclamation.
 
 ## 0.48.1
 
+### Patch Changes
+
+- Update active toggle color to green and not active toggle color to red.
+
 ## 0.48.0
+
+### Patch Changes
+
+- Social Inbox: show pending sent friend requests, add numbered badges on the Inbox button/tabs, fix missed toasts for the first incoming item, and persist the "social profile was reset" warning as an Inbox system notice
 
 ## 0.47.4
 
+### Patch Changes
+
+- Fix SocialOnboardingModal reopening immediately on Skip for Now by tracking session suppression
+
 ## 0.47.3
+
+### Patch Changes
+
+- Fix friends and blocked users list decoding bug and show blocked users empty state in Inbox and Privacy settings
 
 ## 0.47.2
 
+### Patch Changes
+
+- Fix discoverability & privacy dropdown contrast and readability by enforcing appearance reset and dark scheme styling.
+
 ## 0.47.1
+
+### Patch Changes
+
+- fix(social): fix friend request acceptance, improve blocked users discoverability, enrich shared addon details, and rename to Inbox
 
 ## 0.47.0
 
 ## 0.46.1
 
+### Patch Changes
+
+- Add repository AI steering guidelines (`AGENTS.md`) and automated privacy opt-out enforcement tests.
+
 ## 0.46.0
+
+### Minor Changes
+
+- Add user blocking controls across desktop/worker and provide full social feature parity in CLI.
 
 ## 0.45.1
 
+### Patch Changes
+
+- Fix social push notifications, friend request delivery, and real-time inbox state across worker, desktop backend, and frontend.
+
 ## 0.45.0
+
+### Minor Changes
+
+- feat(social): allow users to set and manage social discovery email in onboarding and privacy settings
 
 ## 0.44.1
 
+### Patch Changes
+
+- feat(desktop): add session and permanent dismissal options to What's New dialog and Settings toggle (#66)
+
 ## 0.44.0
+
+### Minor Changes
+
+- feat(privacy,social): enhance social handle onboarding, unify privacy settings UI, and automate new privacy feature prompts (#74)
+
+### Patch Changes
+
+- Updated addon updating/upgrading color from purple to bright green across status badges and card borders.
 
 ## 0.43.2
 
@@ -52,37 +131,139 @@
 
 ## 0.43.0
 
+### Minor Changes
+
+- refactor(privacy): create declarative privacy and external services framework (#73)
+
+- feat(social): implement in-app addon sharing and social inbox (#70)
+
+- feat(social-admin): add social db admin interface and API, and enforce privacy opt-outs (#72)
+
 ## 0.42.2
+
+### Patch Changes
+
+- fix(desktop): allow clicking addons in author details modal (#68)
 
 ## 0.42.1
 
 ### Patch Changes
 
-- 0c0db93: Fix silent desktop launch crashes caused by concurrent config and manager access.
+- Overhaul CI pipeline, runner config, and dependency caching to dramatically reduce build times and prevent OOM/node resource starvation
+
+- Fix silent desktop launch crashes caused by concurrent config and manager access.
 
 ## 0.42.0
 
+### Minor Changes
+
+- feat(deps): prompt and clean up orphaned library dependencies on addon uninstall (#64)
+
 ## 0.41.0
+
+### Minor Changes
+
+- feat(whats-new): add post-upgrade "What's New" modal with changelog parsing and unified prompt suppression (#65)
 
 ## 0.40.0
 
 ### Minor Changes
 
-- fdd50e0: feat(privacy): add privacy settings page and onboarding wizard step with outside service opt-outs (#63)
+- feat(privacy): add privacy settings page and onboarding wizard step with outside service opt-outs (#63)
 
 ## 0.39.2
 
+### Patch Changes
+
+- feat(share): add fast-path local resolution for compact stateless short links (`/s/a_<id>`, `/s/l_<data>`)
+
 ## 0.39.1
+
+### Patch Changes
+
+- fix(share): support browser normalized URIs with trailing slashes and reliable window focus
+
+- Support browser-normalized deep links containing a trailing slash before the query string (`mundus://import/?ids=...`, `mundus://list/?ids=...`).
+
+- Add case-insensitive scheme matching (`mundus://`, `mundus:`) for CLI args and second instance launches.
+
+- Bring Mundus to the foreground and focus the window via `WindowSetAlwaysOnTop` toggle on second instance activation.
 
 ## 0.39.0
 
+### Minor Changes
+
+- feat(share): integrate URL shortener service and shared addon list import modal (#62)
+
+- **URL Shortener Service Integration**:
+
+- `libs/core/share`: `BuildAddonWebLink` and `BuildListWebLink` request compact short links (`https://apps.bherville.com/s/:slug`) via the Cloudflare Worker URL shortener service, with automatic graceful fallback to direct URLs when offline or unreachable.
+
+- `libs/core/buildconfig`: Added shortener endpoints and CDN URL helper methods (`GetShortBaseURL`, `GetShortenEndpoint`).
+
+- `libs/core/share`: Enhanced `share.Parse` to recognize short links (`/s/:slug` and `/mundus/s/x/:slug`) and resolve their target payloads via the resolution API.
+
+- **Shared Addon List Import Modal**:
+
+- Reused `ImportWizardModal` at the root `App.tsx` level so shared addon lists can be previewed, reviewed, and installed regardless of the currently active view or whether any addons are installed yet.
+
+- Added configurable modal `title`, `subtitle`, and `confirmText` props (e.g., "Shared Addon List", "Install Selected").
+
+- Integrated `openShareLink` into the Browse view "Direct Install via URL or ID" input and the Installed view actions menu ("Open Shared Link...").
+
+- Enhanced protocol and argument handling to support `mundus://`, `http://`, and `https://` URIs with quote trimming across CLI invocations and second instance launches.
+
 ## 0.38.1
+
+### Patch Changes
+
+- Register mundus:// URL protocol scheme in Windows installer (NSIS) and clean up on uninstall.
 
 ## 0.38.0
 
+### Minor Changes
+
+- feat(share): add addon sharing and list sharing via web links and mundus:// protocol
+
+- Created core `share` package supporting single addon and addon list links with validation and compression
+
+- Added web share URL generator using `https://apps.bherville.com/mundus/s/...`
+
+- Added Share buttons to addon details modal, card action menu, and installed addons view
+
+- Integrated deep link handler in desktop app to automatically preview shared addon lists via the import wizard
+
+- Added CLI commands: `mundus-cli share [<id>|--all] [--raw]` and `mundus-cli import-link <url|uri>`
+
+- Registered macOS `CFBundleURLTypes` in `Info.plist` and Wails `OnUrlOpen` hook
+
+- Added Linux package post-install MIME/desktop database update scripts
+
 ## 0.37.0
 
+### Minor Changes
+
+- feat(cdn): update releases and addons endpoints to apps.bherville.com
+
+- Set default Cloudflare releases base URL to `https://apps.bherville.com/mundus`
+
+- Set default Cloudflare addons base URL to `https://apps.bherville.com/mundus-addons`
+
+- Added legacy fallback support to updater and addons client for `mundus.bherville.com`
+
+- Updated marketing/landing UI (`apps/web`) links to point to `apps.bherville.com/mundus-addons`
+
+- Updated `tools/cloudflare-purge.js` to purge both primary (`apps.bherville.com/mundus`) and legacy (`mundus.bherville.com/releases`) cache prefixes and files
+
+- Added direct worker Cache API invalidation via `Cache-Control: no-cache` requests
+
+- Configured CI variables in `.gitlab-ci.yml` pointing to `https://apps.bherville.com`
+
 ## 0.36.3
+
+### Patch Changes
+
+- Fix addon update check not running/updating on startup and prevent update checks/installs from blocking the queue and freezing the UI
 
 ## 0.36.2
 
@@ -92,31 +273,131 @@
 
 ## 0.36.1
 
+### Patch Changes
+
+- Allow installing, updating, and uninstalling addons directly from the creator profile popup modal.
+
 ## 0.36.0
+
+### Minor Changes
+
+- Added screenshots for addons in the Addon Details Modal:
+
+- Added `AddonScreenshot` type and metadata structure in backend core.
+
+- Implemented scraping and 24-hour caching of ESOUI landing page screenshots.
+
+- Added `AddonScreenshotGallery` component and integrated it into `AddonDetailsModal` with an interactive, responsive thumbnail gallery and in-app Lightbox viewer.
+
+- Implemented a comprehensive Creator & Author discovery system:
+
+- Added "Follow Creator" capability to persist followed authors locally and in backups.
+
+- Added `author:<name>` and `following:true` advanced search bar syntaxes with live autocomplete suggestions.
+
+- Implemented sorting by author name (A-Z and Z-A) in Browse and Installed views.
+
+- Created a rich **Author Details Modal** to view author stats, provider badges, follow/unfollow actions, and unified/linked author addon profiles.
+
+- Integrated cross-provider author identity linking to unify profiles from multiple addon providers.
 
 ## 0.35.0
 
+### Minor Changes
+
+- Implemented a comprehensive Creator & Author discovery system:
+
+- Added "Follow Creator" capability to persist followed authors locally and in backups.
+
+- Added `author:<name>` and `following:true` advanced search bar syntaxes with live autocomplete suggestions.
+
+- Implemented sorting by author name (A-Z and Z-A) in Browse and Installed views.
+
+- Created a rich **Author Details Modal** to view author stats, provider badges, follow/unfollow actions, and unified/linked author addon profiles.
+
+- Integrated cross-provider author identity linking to unify profiles from multiple addon providers.
+
+### Patch Changes
+
+- Added upgrading status and visual animations for addons during updates:
+
+- Addons undergoing updates stay at the top of the list when sorted by "Needs Attention".
+
+- Added an active "Upgrading" status badge with a spinning loader and animated pulse.
+
+- Added a purple pulsing glowing border animation on the addon cards during the upgrade process.
+
 ## 0.34.0
+
+### Minor Changes
+
+- Implemented a comprehensive Creator & Author discovery system:
+
+- Added "Follow Creator" capability to persist followed authors locally and in backups.
+
+- Added `author:<name>` and `following:true` advanced search bar syntaxes with live autocomplete suggestions.
+
+- Implemented sorting by author name (A-Z and Z-A) in Browse and Installed views.
+
+- Created a rich **Author Details Modal** to view author stats, provider badges, follow/unfollow actions, and unified/linked author addon profiles.
+
+- Integrated cross-provider author identity linking to unify profiles from multiple addon providers.
 
 ## 0.33.7
 
+### Patch Changes
+
+- Eliminated visible console window popups during the Windows automatic update and NSIS installer setup process while preserving required application shutdown behavior:
+
+- Updated the NSIS installer script (`tools/installer/mundus.nsi`) to use the `nsExec::Exec` plugin instead of `ExecWait` when running `taskkill` to terminate running instances of `mundus.exe` and `mundus-cli.exe`. This ensures existing application processes are closed silently without popping up a visible DOS/command prompt window prior to overwriting or removing files during installation, upgrade, or uninstallation.
+
+- Added silent pre-termination of `mundus.exe` and `mundus-cli.exe` to `.onInit` and `un.onInit` installer/uninstaller initialization hooks so processes are cleanly stopped before previous installations are removed or files are replaced.
+
+- Updated `apps/desktop/updater.go` on Windows to set `CREATE_NO_WINDOW` (`SysProcAttr.HideWindow = true`) when spawning `cmd.exe /c start` to launch `MundusSetup.exe`. This prevents `cmd.exe` from flashing a command prompt window while still ensuring `ShellExecute` correctly triggers the UAC elevation prompt for `MundusSetup.exe`.
+
 ## 0.33.6
+
+### Patch Changes
+
+- Added support for custom URL protocol scheme `mundus://` to handle direct addon installations from the web application:
+
+- Implemented a cross-platform `protocol` package in `core` that registers the `mundus://` protocol handler in the OS (Windows Registry for current user under HKCU; XDG desktop handler and MIME association for Linux).
+
+- Enabled `SingleInstanceLock` in the Wails desktop backend to handle subsequent scheme invocations by unminimizing/showing the running instance and forwarding deep links via Wails events.
+
+- Added a `protocol` command group to `mundus-cli` for scriptable manual registration and unregistration.
+
+- Updated the React desktop frontend to handle both startup launch URIs and runtime `mundus-uri` events, resolving dependencies and initiating addon installations automatically.
+
+- Upgraded Wails to v2.13.0 across core and desktop backend to align with the latest CLI version.
 
 ## 0.33.5
 
 ### Patch Changes
 
-- 014ffa7: Create and deploy a new Cloudflare Pages website under `apps/web` hosted at `https://mundus.bherville.com`. This website serves as the landing and download page for the Mundus Elder Scrolls Online addon manager, styling it to match the Mundus Addons registry interface.
+- Create and deploy a new Cloudflare Pages website under `apps/web` hosted at `https://mundus.bherville.com`. This website serves as the landing and download page for the Mundus Elder Scrolls Online addon manager, styling it to match the Mundus Addons registry interface.
 
 ## 0.33.4
 
+### Patch Changes
+
+- Added support for silent background auto-upgrades on Windows by passing the `/S` flag to `MundusSetup.exe` and implementing a `/RUN` flag in the NSIS installer to automatically restart the application after installation.
+
 ## 0.33.3
+
+### Patch Changes
+
+- fix(ci): improve Cloudflare CDN cache purging and set explicit cache-control headers on upload.
+
+- Added a post-purge verification step to `cloudflare-purge.js` with a zone-wide `purge_everything` fallback.
+
+- Added explicit `Cache-Control` metadata (with short max-age/s-maxage TTLs) in `b2-upload.js` to override B2's default 24h caching on the edge.
 
 ## 0.33.2
 
 ### Patch Changes
 
-- 5781f83: fix(ci): target `/releases` path prefix when purging Cloudflare CDN cache
+- fix(ci): target `/releases` path prefix when purging Cloudflare CDN cache
 
   When `cloudflare-cache-purge` ran during the release pipeline, it constructed purge URLs using `MUNDUS_CDN_URL` (`https://mundus.bherville.com`) without appending the `/releases` path prefix. As a result, Cloudflare CDN kept serving older cached release binaries (such as `MundusSetup.exe`), which caused checksum verification failures during app upgrades. This fix ensures purge URLs correctly target the `/releases` subdirectory or utilize `MUNDUS_RELEASES_URL` when provided.
 
@@ -126,180 +407,571 @@
 
 ### Patch Changes
 
-- 5781f83: fix(ci): target `/releases` path prefix when purging Cloudflare CDN cache
+- fix(ci): target `/releases` path prefix when purging Cloudflare CDN cache
 
   When `cloudflare-cache-purge` ran during the release pipeline, it constructed purge URLs using `MUNDUS_CDN_URL` (`https://mundus.bherville.com`) without appending the `/releases` path prefix. As a result, Cloudflare CDN kept serving older cached release binaries (such as `MundusSetup.exe`), which caused checksum verification failures during app upgrades. This fix ensures purge URLs correctly target the `/releases` subdirectory or utilize `MUNDUS_RELEASES_URL` when provided.
 
 ## 0.33.0
 
+### Minor Changes
+
+- # Live Interactive Addon Search in Browse View
+
+  Implement dynamic, real-time filtering and search updates on the Browse page (`BrowseView.tsx`) to provide instant user feedback as search queries are typed:
+
+- **Instant Client-Side Token Filtering**: Merges in-memory `browsedAddons` and existing `catalog` results without duplicates, filtering them dynamically against user search tokens (matching across addon name, author, and description) on every keystroke with zero latency.
+
+- **Debounced Backend Search**: Introduces a 300ms debounced trigger for `fetchCatalog(query)` during typing. This ensures seamless remote catalog updates for external providers while eliminatingUI flickering or unnecessary IPC/network overhead.
+
+- **Automatic State Reset**: Resets visible item count for infinite scrolling dynamically upon query changes, ensuring users immediately see top-ranked matches without needing manual form submission.
+
+- # Separate Disk Cache Directories per Provider
+
+  Reorganize provider-specific disk cache files to follow a modular, separated directory structure under the main application config path:
+
+- **Modular Cache Location**: Move all cache files for the ESOUI provider from the legacy path `<configDir>/mundus/` to a structured directory at `<configDir>/Mundus/providers/esoui/cache/`. This contains `filelist.json`, `categorylist.json`, and the `details/` subdirectory.
+
+- **Provider Cache Utility Helpers**: Add `GetProviderCacheDir(providerName)` and `ClearProviderCacheDir(providerName)` utility functions to the core `provider` package to establish a clean standard for future addon provider implementations.
+
+- **Legacy Cache Deletion**: Automatically delete stale files and clean up the empty legacy `<configDir>/mundus/` directory upon initialization of the ESOUI client to free disk space and avoid redundant files.
+
+### Patch Changes
+
+- Add Go telemetry parsing and frontend views (Error Logs, Hook Conflicts tabs) for the new `mundus-reporter` and `mundus-inspector` companion addons.
+
 ## 0.32.4
+
+### Patch Changes
+
+- Align Mundus registry Go client with the new root-level B2 bucket path structure, removing hardcoded /addons prefixes from manifest and index queries. Add verbose logging of purged URLs to the Cloudflare CDN cache purge script.
+
+- Fix persistent out-of-date addon status after upgrade by bypassing the 24-hour disk cache in `GetDetails()` if the cached details are stale compared to `filelist.json`. Ensure manual clicks of the "Check Updates" button invalidate all on-disk metadata caches (`filelist.json`, `categorylist.json`, and `details/`) to force a clean update check.
+
+- # Release Artifact Lifecycle & Cloudflare Cache Purging Separation
+
+- **B2 Version Pruning**: Integrated automated version pruning in `tools/b2-upload.js` to clean up non-current (historical) object versions from the B2 bucket, preventing storage bloat from repeated binary uploads.
+
+- **Decoupled Cache Purging**: Separated Cloudflare CDN cache purging from the B2 upload process into a standalone CI job `cloudflare-cache-purge` in `.gitlab-ci.yml`, triggered conditionally only when files are successfully uploaded.
 
 ## 0.32.3
 
+### Patch Changes
+
+- # Release Artifact Lifecycle & Cloudflare Cache Purging Separation
+
+- **B2 Version Pruning**: Integrated automated version pruning in `tools/b2-upload.js` to clean up non-current (historical) object versions from the B2 bucket, preventing storage bloat from repeated binary uploads.
+
+- **Decoupled Cache Purging**: Separated Cloudflare CDN cache purging from the B2 upload process into a standalone CI job `cloudflare-cache-purge` in `.gitlab-ci.yml`, triggered conditionally only when files are successfully uploaded.
+
 ## 0.32.2
+
+### Patch Changes
+
+- # Migration to Cloudflare CDN & Automated Cache Purging
+
+  ### 1. Cloudflare CDN Update Infrastructure
+
+- **Build Configuration (`buildconfig`)**: Introduced a compile-time build-configuration utility supporting `"cloudflare"` (default) and `"b2-direct"` update modes. Update modes and URLs are fully configurable via env vars (`MUNDUS_UPDATE_MODE`, `MUNDUS_REGISTRY_URL`, `MUNDUS_RELEASES_URL`) and compiler linker flags (`-ldflags`).
+
+- **Registry Client Skip-Auth**: Updated the Go client library (`libs/core/provider/mundus`) to omit authorization headers and bypass B2 authentication checks when accessing addon registries and update metadata over the Cloudflare CDN.
+
+- **Direct Installer Downloads**: Configured the desktop updater (`apps/desktop/updater.go`) to download updates directly via Cloudflare CDN. Automatically resolves and constructs direct download URLs for Windows installers (`MundusSetup.exe`) and Linux packages (`.deb`, `.rpm`, or executables).
+
+  ### 2. CI/CD & Build Tooling
+
+- **ldflags Propagation**: Updated `build-linux.sh` and `build-windows.sh` to inject the configured `MUNDUS_UPDATE_MODE` into the compiled binaries at build time.
+
+- **Dynamic B2 Artifact Uploads**: Refactored the asset publication script (`tools/b2-upload.js`) to dynamically discover and upload all compiled packages, installer executables, and `.sha256` checksums from the desktop build directory. It automatically maps MIME headers and writes the `latest-version.json` release manifest.
+
+  ### 3. Surgical Cache Purging
+
+- **Post-Upload Purge**: Integrated surgical cache purging in `tools/b2-upload.js` using Node's native `fetch` and Cloudflare's REST API. When `MUNDUS_CDN_URL`, `CLOUDFLARE_ZONE_ID`, and `CLOUDFLARE_API_TOKEN` are set, it automatically evicts edge-cached versions of `latest-version.json`, checksums, and package installers to guarantee immediate update availability.
+
+  ### 4. i18n & User Interface
+
+- **Localization**: Localized the update consent modal (`UpdateConsentModal.tsx`) in both English and German using `react-i18next`, eliminating hardcoded strings and correctly notifying users about update checks over the Mundus CDN.
 
 ## 0.32.1
 
+### Patch Changes
+
+- Upgrade workspace package manager from version 9.0.0 to 11.8.0.
+
 ## 0.32.0
+
+### Minor Changes
+
+- Implement language support into the UI frontend. Added a Display Language selector card in Settings -> Appearance, configured `i18next` and `react-i18next` for reactive UI translation, and added a `locale` field to the core configuration store to persist the user's preferred language.
 
 ## 0.31.2
 
+### Patch Changes
+
+- Optimize the CI pipeline structure and local Go test targets to significantly reduce wall-clock execution times.
+
+- Integrate `gotestsum` directly into `project.json` test targets for `core`, `cli`, and `desktop-backend` to generate JUnit report XMLs in one pass and avoid running test suites twice.
+
+- Decouple compilation builds (`build-linux` and `build-windows`) from security scanning jobs to enable concurrent execution.
+
+- Restructure the stages in `.gitlab-ci.yml` so that SAST and secret scanning run in parallel with the test and lint stages.
+
+- Implement a dynamic base commit fetch mechanism using shallow clones (`GIT_DEPTH: 1` globally) to eliminate full 400MB checkout overheads on every job.
+
+- Separate the Go compiler cache from the Nx cache to prevent unnecessary cache invalidation.
+
+- Enable `interruptible` and pipeline auto-cancellation on new commits.
+
 ## 0.31.1
+
+### Patch Changes
+
+- Fix Google Drive cloud backup pathing issues.
+
+- Resolve issue where empty cloud prefix causes backups to be uploaded directly to the drive root folder (the UI will now auto-fill the default prefix 'MundusBackups' on blur).
+
+- Update backend to support folder nesting for Google Drive by splitting paths on `/` and resolving/creating folders recursively.
+
+- Remove backend hardcoded default folder fallback to keep it agnostic to UI configurations.
 
 ## 0.31.0
 
+### Minor Changes
+
+- Implement a static JSON registry repository on Backblaze B2 to house addons (like mundus-profiler), adding a Node publishing tool, refactoring the Go Mundus provider backend to fetch over HTTP, and supporting cross-provider dependencies.
+
+- Decouple Elder Scrolls Online addons (`mundus-profiler`) and addon publishing tools (`publish-addons.js`, `build-addon-zips.go`, `sync-addon-versions.js`) from the core application monorepo into a dedicated `mundus-addons` monorepo.
+
+  ### Architectural & CI/CD Changes
+
+- **Standalone Addon Workspace**: Moved `apps/mundus-profiler` and associated publishing tooling to the dedicated `mundus-addons` repository, enabling independent SemVer versioning and streamlined release cycles for game plugins without triggering desktop application releases.
+
+- **CI Pipeline Optimization**: Stripped addon packaging jobs (`build-addons`), addon artifact passing, and tag filters (`--projects=tag:type:addon`) from `.gitlab-ci.yml`, significantly simplifying and accelerating the core Go/Wails build pipeline.
+
+- **Remote Registry Consumption**: Confirmed `MundusProvider` dynamically resolves and consumes addon manifests and archives exclusively over HTTP from the remote Backblaze B2 static registry, completely removing reliance on local workspace files or embedded addon bundles.
+
+### Patch Changes
+
+- Add background queue status tracking for addon upgrades, display provider badges, and refine changelog URL parsing.
+
+- Support `Upgrading` and `Queued` badge and action button states in the addon list when download/reinstall tasks are running.
+
+- Add reusable `ProviderBadge` to display the addon provider (e.g. `Mundus`, `ESOUI`) in the card and details views.
+
+- Restrict external changelog links from being displayed for private bucket providers.
+
+- Improve changelog parser to support changesets-formatted markdown and fallback versions cleanly.
+
+- Update UI and provider tests to refer to the `mundus-profiler` ID instead of `profiler`.
+
+- Cache remote addon version manifests in `MundusProvider` to eliminate redundant Backblaze B2 HTTP requests when querying detailed addon information.
+
 ## 0.30.5
+
+### Patch Changes
+
+- Fix parsing of ESOUI changelogs by supporting flexible date formats (including spaces, slashes, dots, and English named months) and expanded version header styles (such as whole numbers with prefixes, new prefix keywords like build/patch/revision, and space-separated release suffixes like alpha/beta/rc).
 
 ## 0.30.4
 
 ### Patch Changes
 
-- c721e93: Fix Google OAuth
-- c721e93: Fully utilize Nx across the monorepo, fix release notes change detection, fix OAuth credentials injection, and resolve CI build/test stability issues
+- Fix Google OAuth
+
+- Fully utilize Nx across the monorepo, fix release notes change detection, fix OAuth credentials injection, and resolve CI build/test stability issues
 
   ## Fixes & Features
-  - **Google Drive OAuth Credentials**: Fixed shell quoting and Go flag parser errors by replacing space-separated `-ldflags` inside `GOFLAGS` with a dedicated `MUNDUS_LDFLAGS` environment variable in `tools/build-linux.sh` and `tools/build-windows.sh`. Updated `apps/cli/project.json` and `apps/desktop/project.json` to explicitly pass `-ldflags "$MUNDUS_LDFLAGS"`, ensuring `gdriveClientID` and `gdriveClientSecret` are cleanly injected at build time without Go compiler flag parsing failures.
-  - **Release Notes Change Detection**: Release notes no longer incorrectly include Mundus Profiler addon changelog entries when untouched. `extract-release-notes.js` now uses `nx show projects --affected` scoped between the previous release tag and HEAD, ensuring only packages with real file changes contribute notes.
+
+- **Google Drive OAuth Credentials**: Fixed shell quoting and Go flag parser errors by replacing space-separated `-ldflags` inside `GOFLAGS` with a dedicated `MUNDUS_LDFLAGS` environment variable in `tools/build-linux.sh` and `tools/build-windows.sh`. Updated `apps/cli/project.json` and `apps/desktop/project.json` to explicitly pass `-ldflags "$MUNDUS_LDFLAGS"`, ensuring `gdriveClientID` and `gdriveClientSecret` are cleanly injected at build time without Go compiler flag parsing failures.
+
+- **Release Notes Change Detection**: Release notes no longer incorrectly include Mundus Profiler addon changelog entries when untouched. `extract-release-notes.js` now uses `nx show projects --affected` scoped between the previous release tag and HEAD, ensuring only packages with real file changes contribute notes.
 
   ## CI & Nx Improvements
-  - **Workspace & Target Defaults**: Corrected `workspaceLayout.libsDir` to `"libs"` in `nx.json` and added caching target defaults for `"package"`. Fixed broken scripts in root `package.json` (such as `build:windows`) to cleanly map to multi-project Nx target invocations.
-  - **Standardized Tagging Taxonomy**: Implemented a 4-axis tagging taxonomy (`scope:*`, `type:*`, `platform:*`, `language:*`) across all workspace projects (`core`, `cli`, `desktop-backend`, `desktop-frontend`, `mundus-profiler`, `tools`). This enables granular target execution and dependency boundary enforcement.
-  - **App Packaging Architecture**: Refactored `tools/build-linux.sh` and `tools/build-windows.sh` into thin orchestrators that invoke new Nx `package` targets on `desktop-backend`. Linux deb/rpm and Windows NSIS installers with SHA256 checksums are now built inside the Nx dependency graph with full caching.
-  - **Addon Packaging Pipeline & Dedicated Stage**: Updated `tools/build-addon-zips.go` with `-addon` flag support and added `build` and `package` targets to `mundus-profiler`. Created a dedicated `addons` stage in `.gitlab-ci.yml` running `build-addons` (`pnpm exec nx run-many -t package --projects=tag:type:addon`) before main app builds. Packaged addon `.zip` archives and validated files are passed directly to `build-linux`, `build-windows`, and `release` as GitLab CI artifacts, streamlining release operations and enabling parallelized compilation of future addons.
-  - **Nx Dependency Graph & Implicit Dependencies**: Added `"core"` to `implicitDependencies` in `apps/cli/project.json`, `apps/desktop/project.json`, and `apps/mundus-profiler/project.json`. Now when `libs/core` is modified, Nx automatically marks dependent applications as affected for testing and building.
-  - **Affected Go Test Reporting**: Updated `after_script` in the CI `test` job to check `nx show projects --affected` and only execute `gotestsum` on affected Go packages. This eliminates redundant repository-wide test runs and prevents fatal Go compiler errors on missing `frontend/dist` when `desktop-backend` is unaffected.
-  - **Merge Request SHA Resolution**: Fixed `NX_BASE` resolution in CI by setting `GIT_DEPTH: "0"` in `.setup_linux` and exporting `NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"` in `before_script`.
-  - **MR Build Optimization**: Replaced hardcoded project greps in `build-frontend`, `build-linux`, and `build-windows` jobs with dynamic tag queries (`--projects=tag:language:ts` and `--projects=tag:language:go`), allowing CI to automatically scale as new projects are added.
-  - **CI Caching Optimization**: Separated static dependency stores (`.pnpm-store` and `.go/pkg/mod`) from dynamic build artifacts in `.gitlab-ci.yml`. Added a dedicated branch-keyed cache (`nx-build-cache-$CI_COMMIT_REF_SLUG`) with fallbacks to `main` for `.nx/cache` and `.go/cache`, enabling instantaneous build/test cache hits across CI runners and pipelines using the remote Oracle Cloud bucket adapter.
-  - **Incremental Linting Job**: Added a `lint` job to the `test` stage in `.gitlab-ci.yml` invoking `pnpm exec nx affected -t lint`, catching code style and compiler warnings (`go vet`, `eslint`, addon manifest rules) on affected projects before heavy downstream jobs execute.
-  - **Binary Scanning**: `binary-scanning` gracefully handles skipped builds on MRs by running lockfile scans only when binaries are not present.
+
+- **Workspace & Target Defaults**: Corrected `workspaceLayout.libsDir` to `"libs"` in `nx.json` and added caching target defaults for `"package"`. Fixed broken scripts in root `package.json` (such as `build:windows`) to cleanly map to multi-project Nx target invocations.
+
+- **Standardized Tagging Taxonomy**: Implemented a 4-axis tagging taxonomy (`scope:*`, `type:*`, `platform:*`, `language:*`) across all workspace projects (`core`, `cli`, `desktop-backend`, `desktop-frontend`, `mundus-profiler`, `tools`). This enables granular target execution and dependency boundary enforcement.
+
+- **App Packaging Architecture**: Refactored `tools/build-linux.sh` and `tools/build-windows.sh` into thin orchestrators that invoke new Nx `package` targets on `desktop-backend`. Linux deb/rpm and Windows NSIS installers with SHA256 checksums are now built inside the Nx dependency graph with full caching.
+
+- **Addon Packaging Pipeline & Dedicated Stage**: Updated `tools/build-addon-zips.go` with `-addon` flag support and added `build` and `package` targets to `mundus-profiler`. Created a dedicated `addons` stage in `.gitlab-ci.yml` running `build-addons` (`pnpm exec nx run-many -t package --projects=tag:type:addon`) before main app builds. Packaged addon `.zip` archives and validated files are passed directly to `build-linux`, `build-windows`, and `release` as GitLab CI artifacts, streamlining release operations and enabling parallelized compilation of future addons.
+
+- **Nx Dependency Graph & Implicit Dependencies**: Added `"core"` to `implicitDependencies` in `apps/cli/project.json`, `apps/desktop/project.json`, and `apps/mundus-profiler/project.json`. Now when `libs/core` is modified, Nx automatically marks dependent applications as affected for testing and building.
+
+- **Affected Go Test Reporting**: Updated `after_script` in the CI `test` job to check `nx show projects --affected` and only execute `gotestsum` on affected Go packages. This eliminates redundant repository-wide test runs and prevents fatal Go compiler errors on missing `frontend/dist` when `desktop-backend` is unaffected.
+
+- **Merge Request SHA Resolution**: Fixed `NX_BASE` resolution in CI by setting `GIT_DEPTH: "0"` in `.setup_linux` and exporting `NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"` in `before_script`.
+
+- **MR Build Optimization**: Replaced hardcoded project greps in `build-frontend`, `build-linux`, and `build-windows` jobs with dynamic tag queries (`--projects=tag:language:ts` and `--projects=tag:language:go`), allowing CI to automatically scale as new projects are added.
+
+- **CI Caching Optimization**: Separated static dependency stores (`.pnpm-store` and `.go/pkg/mod`) from dynamic build artifacts in `.gitlab-ci.yml`. Added a dedicated branch-keyed cache (`nx-build-cache-$CI_COMMIT_REF_SLUG`) with fallbacks to `main` for `.nx/cache` and `.go/cache`, enabling instantaneous build/test cache hits across CI runners and pipelines using the remote Oracle Cloud bucket adapter.
+
+- **Incremental Linting Job**: Added a `lint` job to the `test` stage in `.gitlab-ci.yml` invoking `pnpm exec nx affected -t lint`, catching code style and compiler warnings (`go vet`, `eslint`, addon manifest rules) on affected projects before heavy downstream jobs execute.
+
+- **Binary Scanning**: `binary-scanning` gracefully handles skipped builds on MRs by running lockfile scans only when binaries are not present.
 
   ## Nx Project Registration & Versioning
-  - **Project Registration**: Added `project.json` to `apps/mundus-profiler` and `tools` with lint targets and tags, giving Nx full visibility into all monorepo workspaces. Updated `tools/copy-addons-to-embed.js` and `tools/build-addon-zips.go` to strip `project.json` and `tsconfig.json` (in addition to `package.json`), preventing Nx project graph collisions when addons are copied to `libs/core/provider/mundus/embed_addons/` during CI builds.
-  - **Unified Versioning**: `mundus-profiler` is now included in the `fixed` changeset version group alongside all other packages, keeping its version synchronized with the app.
+
+- **Project Registration**: Added `project.json` to `apps/mundus-profiler` and `tools` with lint targets and tags, giving Nx full visibility into all monorepo workspaces. Updated `tools/copy-addons-to-embed.js` and `tools/build-addon-zips.go` to strip `project.json` and `tsconfig.json` (in addition to `package.json`), preventing Nx project graph collisions when addons are copied to `libs/core/provider/mundus/embed_addons/` during CI builds.
+
+- **Unified Versioning**: `mundus-profiler` is now included in the `fixed` changeset version group alongside all other packages, keeping its version synchronized with the app.
 
 ## 0.30.3
 
 ### Patch Changes
 
-- 810d0dd: Google Auth Fix
+- Google Auth Fix
 
   ## Fixes
-  - The application now correctly gets the Google Drive Client ID and Client Secret from environment variables.
+
+- The application now correctly gets the Google Drive Client ID and Client Secret from environment variables.
 
   ## Claen Up
-  - Removed unneeded local files
+
+- Removed unneeded local files
 
 ## 0.30.2
 
+### Patch Changes
+
+- Add optional integration with the Ubuntu/Gnome notifications system. Adds a configuration toggle 'Enable Desktop Notifications' to general settings, which triggers OS-level toast notifications upon the completion or failure of background tasks.
+
+- Add optional integration with the Windows notifications system. Adds a configuration toggle 'Enable Desktop Notifications' to general settings, which triggers OS-level toast notifications upon the completion or failure of background tasks.
+
 ## 0.30.1
+
+### Patch Changes
+
+- Add 'Recently Installed' sort option for addons, tracking the local installation timestamp. Also ensure that metadata updates preserve this field, populating it from directory modification times (or current timestamp as fallback) if not already set.
+
+- Fix changelog parsing for markdown-formatted headers (e.g. ## v1.0.0) so versions are correctly identified and presented in the dropdown.
 
 ## 0.30.0
 
 ### Minor Changes
 
-- f3a1d4f: ### Minor Changes
+- ### Minor Changes
 
-  - **Backend**: Exposed a list of available addon providers (ESOUI, Mundus) to the UI. Repurposed `active_backend` configuration as the default provider backend (defaulting to ESOUI). Refactored `AddonProvider`, `AddonManager`, and `CatalogCache` signatures to accept a strongly-typed `domain.ProviderInfo` object instead of a raw provider ID string.
-  - **Frontend**: Added a provider selector dropdown to the "Browse Addons" page. The selected provider updates the categories and search/catalog queries dynamically, allowing the user to search either ESOUI or internal Mundus catalogs specifically. Updated frontend state and components (e.g. `addonStore.ts` and `DependencyConfirmModal.tsx`) to pass the new `domain.ProviderInfo` objects.
+- **Backend**: Exposed a list of available addon providers (ESOUI, Mundus) to the UI. Repurposed `active_backend` configuration as the default provider backend (defaulting to ESOUI). Refactored `AddonProvider`, `AddonManager`, and `CatalogCache` signatures to accept a strongly-typed `domain.ProviderInfo` object instead of a raw provider ID string.
+
+- **Frontend**: Added a provider selector dropdown to the "Browse Addons" page. The selected provider updates the categories and search/catalog queries dynamically, allowing the user to search either ESOUI or internal Mundus catalogs specifically. Updated frontend state and components (e.g. `addonStore.ts` and `DependencyConfirmModal.tsx`) to pass the new `domain.ProviderInfo` objects.
 
 ## 0.29.2
 
 ### Patch Changes
 
-- 7b932bd: ### Patch Changes
+- Fix the `"invalid ESOUI URL or ID"` error when downloading or updating internal addons with provider-prefixed IDs (like `mundus:profiler`) by centralizing and generalizing the ID extraction logic.
 
-  - **Backend**: Added a `ProviderName` field to addon metadata to track the origin of the addon (e.g. "esoui", "mundus").
-  - **Frontend**: Updated `AddonDetailsModal` and `AddonCard` to conditionally render external ESOUI links only when the addon is provided by ESOUI. This prevents broken links and confusing UI for internal addons like `mundus:profiler`.
+- ### Patch Changes
+
+- **Backend**: Added a `ProviderName` field to addon metadata to track the origin of the addon (e.g. "esoui", "mundus").
+
+- **Frontend**: Updated `AddonDetailsModal` and `AddonCard` to conditionally render external ESOUI links only when the addon is provided by ESOUI. This prevents broken links and confusing UI for internal addons like `mundus:profiler`.
 
 ## 0.29.1
 
+### Patch Changes
+
+- Deduplicate and clean up release notes generation for GitLab releases. The release notes extraction script (`tools/extract-release-notes.js`) now aggregates changes by category (Major/Minor/Patch) and deduplicates identical entries across workspace packages, preventing duplicate notes from being published when multiple packages are version-bumped together.
+
 ## 0.29.0
+
+### Minor Changes
+
+- Add the ability to enable and disable addons directly from the Impact Analysis screen.
+
+  Key changes:
+
+- Created a reusable `ToggleSwitch` component in `UIComponents` and refactored the inline toggle switch in `AddonCard` to use it.
+
+- Replaced the static "Yes" / "No" text in the "Enabled" column of the Impact Analysis addon table with the interactive `ToggleSwitch`.
+
+- Enabled clicking on an addon row in the Impact Analysis screen to open the `AddonDetailsModal` for that addon, while using `e.stopPropagation()` in the toggle switch's callback to prevent launching the modal when toggling.
+
+- Added unit tests for the new `ToggleSwitch` component in `UIComponents.test.tsx`.
 
 ## 0.28.5
 
+### Patch Changes
+
+- Add lazy description fetching to `AddonCard` to ensure descriptions are displayed.
+  Previously, the catalog filelist (`filelist.json`) omitted descriptions for size optimization, and addons installed prior to backend caching updates stored blank descriptions in `mundus.json`.
+  To fix this, `AddonCard` now detects when the description is empty and triggers `GetAddonDetails` to retrieve and cache the description, formatting it as a clean two-line summary.
+
 ## 0.28.4
-
-## 0.28.3
-
-## 0.28.2
-
-## 0.28.1
-
-## 0.28.0
 
 ### Patch Changes
 
-- 230a079: Release Change Log
+- Add category dropdown search, resolve category names on backend, and redesign Downloads page into a browse-first Browse Addons page:
+
+- Expose `GetCategories()` on provider and manager interface.
+
+- Implement fetching and caching `/categorylist.json` in ESOUI client.
+
+- Map category IDs to titles on the backend, including conflict addon categories.
+
+- Dynamically resolve category IDs to titles when loading installed addons in `ListInstalled()`.
+
+- Expose `GetCategories()` in desktop app backend.
+
+- Expose new `BrowseAddons(category string)` endpoint in desktop app backend to retrieve the full addon catalog by category.
+
+- Redesign the frontend downloads view into `BrowseView.tsx` with:
+
+- Browse-first Empty/Landing state.
+
+- Interactive category pills quick-filters.
+
+- Infinite scroll client-side pagination using `IntersectionObserver`.
+
+- Sort dropdown options (Recently Updated, Name A-Z, Z-A, Author).
+
+- Collapsible direct install URL/ID input container.
+
+- Update Sidebar navigation to reference Browse and change the icon to Compass.
+
+- Cleanly rename the frontend route from `downloads` to `browse`.
+
+- Point EmptyState instructions on InstalledView to the Browse tab.
+
+- - Fix description parsing for addons where the description is missing in `filelist.json` by fetching the full details metadata when opening the AddonDetailsModal.
+
+- Added `enableAutocomplete` prop to `AutocompleteSearch` and disabled it in `BrowseView`.
+
+## 0.28.3
+
+### Patch Changes
+
+- General improvements from Issue 47:
+
+- Token-based substring matching for catalog search to allow multi-word fuzzy searches (e.g. searching "lib map" matches "LibMapPing").
+
+- Enhanced bundled dependency resolution in zip extraction to support Windows path separators and nested wrapper directories.
+
+- Visual loading and dimming state for the AddonCard during enable/disable toggle actions.
+
+- Automatically skip the dependency confirmation modal if all resolved dependencies are already installed.
+
+- Clicking the active sidebar navigation item now smoothly scrolls the main view back to the top.
+
+## 0.28.2
+
+### Patch Changes
+
+- Missing Addon Install UI enhancements
+
+  ## Changes
+
+  ### Desktop Frontend
+
+- Centralized dependency resolution modal state and actions in `addonStore`.
+
+- Replaced the inline dependency resolver widget with the shared global `DependencyConfirmModal` rendered at `App` level.
+
+- Enhanced `DependencyConfirmModal` to support single-dependency and bulk-dependency resolution, as well as search functionality within the modal itself (using the keyword-based `SearchAddons` API for full catalog search).
+
+- Unified the "Resolve Missing Dependencies" flow in `InstalledView` into the shared modal component.
+
+- Fixed the `AutocompleteSearch` library suggestion format to disable the query prefix tagging system when `showSyntaxes` is set to `false`.
+
+- Simplified `DownloadsView` to delegate install dependency flow to the store.
+
+- Conditionally rendered modal actions ("Install Only" / "Install with Dependencies" vs "Confirm & Install") depending on whether the flow is a parent addon installation or standalone library resolution.
+
+- Enabled manual URL or ID submission inside the dependency resolution search block via `AddonUrlInput`.
+
+- Added instant matching/resolution for local installed addons within the dependency search handler, preventing premature warning messages when selecting already installed libraries.
+
+- Fixed `AutocompleteSearch` inside `DependencyConfirmModal` by passing an empty array to the `installed` prop to hide local/misleading suggestions in the manual search block.
+
+- Fixed nested HTML form elements inside `DependencyConfirmModal` by wrapping the autocomplete search in its own form sibling to `AddonUrlInput` (using `div` as the outer container), preventing buggy page reloads/app resets when clicking the "Link" button.
+
+- Highlighted uninstalled dependencies in red with a `(Missing)` label in the `Depends On` list under `AddonCard`.
+
+- Fixed the per-card missing dependency list in `InstalledView` to use the normalization-aware `isDependencySatisfied()` helper.
+
+## 0.28.1
+
+### Patch Changes
+
+- API Contract & Queuing enhancements
+
+  ## Changes
+
+  ### Core Library (Queue)
+
+- Added task types for Remove, Reinstall, ImportAddons, Backup, and Profile operations.
+
+  ### Desktop Backend
+
+- Replaced synchronous methods (InstallAddon, InstallFromURL, RemoveAddon, RemoveAddons, ReinstallAddon, CreateBackup, RestoreBackup, DeleteBackup, SaveProfile, ApplyProfile, DeleteProfile) with queued asynchronous alternatives.
+
+- Removed deprecated AutoLinkUnmanaged method.
+
+- Updated minion import process to use addon manager directly instead of synchronous app method.
+
+  ### Desktop Frontend
+
+- Updated `addonStore`, `backupStore`, and `profileStore` to route mutating operations through the background queue.
+
+- Added queue-task-finished listener to `backupStore` and `profileStore` to automatically refresh list views upon operation completion.
+
+- Preserved card-level loading spinners and page loading states by setting and clearing `isInstalling` and `isOperating` / `loading` states dynamically relative to queue lifecycles.
+
+- Refactored 17 untyped `(window as any).go` and `(window as any).runtime` calls across `addonStore`, `App.tsx`, `AboutView.tsx`, `GeneralSettings.tsx`, and `AddonDetailsModal.tsx` to use typed Wails-generated TS bindings, securing type safety for IPC calls.
+
+- Removed redundant `isLoading: true` blocking page loaders on frontend actions (`updateAll`, `ignoreUpdate`, `setAddonEnabled`) to match the non-blocking background queue behavior.
+
+## 0.28.0
+
+### Minor Changes
+
+- Decouple Native Titlebar Styling
+
+  ## Changes
+
+  ### Window Chrome
+
+- Updated the Go desktop application to apply native dark/light titlebar styling based on base theme configurations rather than custom theme IDs, preventing Go from needing to be aware of custom frontend theme names.
+
+- Implement Custom Theme Engine & Midnight Theme
+
+  ## Changes
+
+  ### Theme Engine
+
+- Created a dynamic `ThemeEngine` in the React frontend to allow injection of theme color variables.
+
+- Added a new "Midnight" dark theme option in the settings.
+
+- Refactored the theme engine registry to store configurations as a flat array, eliminating key-ID duplication.
+
+- Decoupled the backend by resolving theme selections to a base OS theme ('dark' or 'light') before sending window styling updates.
+
+### Patch Changes
+
+- Release Change Log
 
   ## Changes
 
   ### Release Notes
-  - Each of the projects changes to their CHANGELOG.md are now collected and presented in the description of the notes in the SCM.
+
+- Each of the projects changes to their CHANGELOG.md are now collected and presented in the description of the notes in the SCM.
 
 ## 0.26.6
 
+### Patch Changes
+
+- Extend unit test coverage across the Go backend (including ESOUI client, addon manager, store candidate scans, profiles, and backup backends) and the React frontend (including UI components, changelog parsing, and state stores) to push total project coverage past 80%. Add detailed comments to document complex business logic in both backend and frontend stores.
+
 ## 0.26.4
+
+### Patch Changes
+
+- Fix changelog parser to correctly recognize common ESOUI version and date headers: dash-prefixed, dash-wrapped, keyword-prefixed, compound range version formats, and parenthesized build numbers.
+
+- Fixed: Resolved dependency lookup failure when clicking an installed addon like HodorReflexes from the dependency list.
+
+- Improved dependency matching logic in `AddonCard` to look up installed addons by folder name, manifest name, metadata name, or ID case-insensitively.
+
+- Passed the complete `installedAddon` object to the active details state so that it correctly preserves local installation path details.
 
 ## 0.26.2
 
+### Patch Changes
+
+- Added: Support for opening the AddonDetailsModal by clicking on addon cards inside the Downloads catalog search results.
+
+- Destructured `setActiveAddonDetails` in `DownloadsView` from `useAddonStore`.
+
+- Passed the `onClick` handler to the `AddonCard` component inside `DownloadsView`.
+
 ## 0.26.0
+
+### Minor Changes
+
+- Update "Missing Dependencies" section styling to a 25% transparent red background and white text for better visibility.
 
 ## 0.25.0
 
 ### Minor Changes
 
-- afd5a3c: Enhanced dependency handling for Mundus ESO Addon Manager:
-  - Fixed backend dependency detection in `store.go` to distinguish between top-level installed addon folders and nested/bundled subfolders. Satisfied top-level dependencies are now retained in the metadata instead of being completely filtered out, which fixes the broken dependency graph relationships.
-  - Implemented `GetAddonDetails` in the backend (`manager.go` and `app.go`) to download addon zip archives and extract/parse manifest files directly in memory without extracting them to disk.
-  - Created `DependencyConfirmModal` React component using HeadlessUI to display missing and satisfied dependencies before installing.
-  - Integrated the dependency check and confirmation dialog flow into both catalog search result installations and direct URL/ID installations in `DownloadsView.tsx`.
+- Enhanced dependency handling for Mundus ESO Addon Manager:
+
+- Fixed backend dependency detection in `store.go` to distinguish between top-level installed addon folders and nested/bundled subfolders. Satisfied top-level dependencies are now retained in the metadata instead of being completely filtered out, which fixes the broken dependency graph relationships.
+
+- Implemented `GetAddonDetails` in the backend (`manager.go` and `app.go`) to download addon zip archives and extract/parse manifest files directly in memory without extracting them to disk.
+
+- Created `DependencyConfirmModal` React component using HeadlessUI to display missing and satisfied dependencies before installing.
+
+- Integrated the dependency check and confirmation dialog flow into both catalog search result installations and direct URL/ID installations in `DownloadsView.tsx`.
 
 ### Patch Changes
 
-- 2b65eac: Added a system-wide Catalog Cache wrapper around the addon provider backend.
-  - Introduced `GetCatalog()` method to the `AddonProvider` interface.
-  - Implemented `GetCatalog()` on all provider implementations (ESOUI, Mundus, Composite).
-  - Created a generic `CatalogCache` decorator provider that caches the full catalog in memory based on a configurable TTL.
-  - Added a `catalog_cache_ttl` configuration parameter (defaulting to 1 hour/3600 seconds) in `store.Config`.
-  - Wrapped the composite provider with `CatalogCache` in the desktop application initialization in `app.go`.
-- ad65fa2: Added clickable dependency lists in the UI:
-  - Converted "Depends On" and "Required By" addon lists within the `AddonCard` dependency visualization into interactive, clickable buttons.
-  - Clicking a dependency resolves it: if it is already installed, it instantly opens the `AddonDetailsModal`. If it is not installed, it queries the ESOUI catalog to resolve the ID, fetches the details, and shows them inside the `AddonDetailsModal`, using `toast.promise` to provide smooth loading and error states.
+- Added clickable dependency lists in the UI:
+
+- Converted "Depends On" and "Required By" addon lists within the `AddonCard` dependency visualization into interactive, clickable buttons.
+
+- Clicking a dependency resolves it: if it is already installed, it instantly opens the `AddonDetailsModal`. If it is not installed, it queries the ESOUI catalog to resolve the ID, fetches the details, and shows them inside the `AddonDetailsModal`, using `toast.promise` to provide smooth loading and error states.
 
   Fixed external links in Addon Details Modal:
-  - Corrected the construction of `url` and `changelog_url` in the ESOUI provider backend (`models.go`) to prevent malformed URLs (e.g. `.htmll#changelog`).
-  - Added frontend fallback URLs in `AddonDetailsModal` and `AddonCard` for older/unmanaged addon metadata where backend links might not be present.
-  - Updated `ReactMarkdown` link rendering to intercept and open external links using Wails' `openBrowserURL` instead of having them do nothing inside the embedded webview.
 
-- a656700: Added an "Update Metadata" option to the My Addons page hamburger menu:
-  - Integrated a new backend `TypeUpdateMetadata` task into the task queue manager.
-  - Implemented `UpdateAllMetadata(ctx, progress)` in the manager to run via the background queue, enabling cancellation and logging of progress.
-  - Exposed `QueueUpdateMetadata` to trigger the background task from the Wails frontend.
-  - Added frontend store action `updateAllMetadata` to queue the task.
-  - Added an "Update Metadata" menu item in `InstalledView`'s action dropdown that queues the metadata task and displays success/error feedback.
+- Corrected the construction of `url` and `changelog_url` in the ESOUI provider backend (`models.go`) to prevent malformed URLs (e.g. `.htmll#changelog`).
+
+- Added frontend fallback URLs in `AddonDetailsModal` and `AddonCard` for older/unmanaged addon metadata where backend links might not be present.
+
+- Updated `ReactMarkdown` link rendering to intercept and open external links using Wails' `openBrowserURL` instead of having them do nothing inside the embedded webview.
+
+- Added an "Update Metadata" option to the My Addons page hamburger menu:
+
+- Integrated a new backend `TypeUpdateMetadata` task into the task queue manager.
+
+- Implemented `UpdateAllMetadata(ctx, progress)` in the manager to run via the background queue, enabling cancellation and logging of progress.
+
+- Exposed `QueueUpdateMetadata` to trigger the background task from the Wails frontend.
+
+- Added frontend store action `updateAllMetadata` to queue the task.
+
+- Added an "Update Metadata" menu item in `InstalledView`'s action dropdown that queues the metadata task and displays success/error feedback.
+
+- Added a system-wide Catalog Cache wrapper around the addon provider backend.
+
+- Introduced `GetCatalog()` method to the `AddonProvider` interface.
+
+- Implemented `GetCatalog()` on all provider implementations (ESOUI, Mundus, Composite).
+
+- Created a generic `CatalogCache` decorator provider that caches the full catalog in memory based on a configurable TTL.
+
+- Added a `catalog_cache_ttl` configuration parameter (defaulting to 1 hour/3600 seconds) in `store.Config`.
+
+- Wrapped the composite provider with `CatalogCache` in the desktop application initialization in `app.go`.
 
 ## 0.23.28
 
 ### Patch Changes
 
-- 940db69: UI Enhancements
+- UI Enhancements
 
   ## Changes
-  - The ExternalLink to open the providers Addon page is now shown as `View on ESOUI` in the AddonDetails.
-  - The mod [goversioninfo](https://github.com/josephspurrier/goversioninfo/cmd/goversioninfo) has been added to [libs/core/go.mod](./libs/core/go.mod).
-  - The API URLs used by the ESOUI provider are no longer hardcoded in multiple places.
-  - The URLs the UI uses to direct the user to the addon main and change log pages are no longer hardcoded and instead come from the backend.
+
+- The ExternalLink to open the providers Addon page is now shown as `View on ESOUI` in the AddonDetails.
+
+- The mod [goversioninfo](https://github.com/josephspurrier/goversioninfo/cmd/goversioninfo) has been added to [libs/core/go.mod](./libs/core/go.mod).
+
+- The API URLs used by the ESOUI provider are no longer hardcoded in multiple places.
+
+- The URLs the UI uses to direct the user to the addon main and change log pages are no longer hardcoded and instead come from the backend.
 
   ## Removals
-  - Removed the redundent `Last Updated...` field in the AddonDetails since its already in the header section.
-  - Removed the [goversioninfo](https://github.com/josephspurrier/goversioninfo/cmd/goversioninfo) mod from the [lib/core/go.mod](./lib/core/go.mod) file as its not required in core.
+
+- Removed the redundent `Last Updated...` field in the AddonDetails since its already in the header section.
+
+- Removed the [goversioninfo](https://github.com/josephspurrier/goversioninfo/cmd/goversioninfo) mod from the [lib/core/go.mod](./lib/core/go.mod) file as its not required in core.
 
 ## 0.23.27
 
 ### Patch Changes
 
-- d8dfcae: Fix release tag and embedded binary version being out of sync.
+- Fix release tag and embedded binary version being out of sync.
 
   The `release` CI job was running `pnpm changeset version` on top of the
   `package.json` artifact already bumped by `determine-version`, causing a
@@ -318,7 +990,7 @@
 
 ### Patch Changes
 
-- 7cb0e46: Fix binaries shipping one version behind the release tag. The CI build jobs
+- Fix binaries shipping one version behind the release tag. The CI build jobs
   silently fell back to the pre-bump `package.json` version whenever the
   `determine-version` dotenv artifact was missing. Builds now resolve the
   effective release version via `tools/resolve-version.sh`, which applies any
@@ -329,170 +1001,199 @@
 
 ### Patch Changes
 
-- 77ad317: Fix the desktop binary embedding a stale application version. The Nx `build`
+- Fix the desktop binary embedding a stale application version. The Nx `build`
   target for `apps/desktop` overrode its `inputs` with a `.go`-only set, so a
   version bump that only touched `wails.json` did not invalidate the Nx cache.
   The cached binary kept the old embedded `wails.json`, so `GetVersion()` (used
   by both the About view and the app update-detection comparison) and the Windows
   file-details resource reported the previous version.
 
-  - Add `wails.json`, `build/windows/info.json`, and the `APP_VERSION` env var to
-    the desktop `build` Nx `inputs` so a version change busts the cache.
-  - Export `APP_VERSION` in `build-linux.sh`/`build-windows.sh` so local builds
-    also invalidate the cache.
-  - Sync the CLI `versioninfo.json` `FixedFileInfo` (not just `StringFileInfo`)
-    in CI, and correct the stale committed `FixedFileInfo` patch number, so the
-    Windows binary "File version" details match the release version.
+- Add `wails.json`, `build/windows/info.json`, and the `APP_VERSION` env var to
+  the desktop `build` Nx `inputs` so a version change busts the cache.
+
+- Export `APP_VERSION` in `build-linux.sh`/`build-windows.sh` so local builds
+  also invalidate the cache.
+
+- Sync the CLI `versioninfo.json` `FixedFileInfo` (not just `StringFileInfo`)
+  in CI, and correct the stale committed `FixedFileInfo` patch number, so the
+  Windows binary "File version" details match the release version.
 
 ## 0.23.21
 
 ### Patch Changes
 
-- e7f5633: Fix CI pipeline build jobs not inheriting the correct version from `determine-version`, causing binaries to be baked with the previous version number.
+- Fix CI pipeline build jobs not inheriting the correct version from `determine-version`, causing binaries to be baked with the previous version number.
 
 ## 0.23.19
 
 ### Patch Changes
 
-- 3e3d144: Fix CI release pipeline
+- Fix CI release pipeline
 
 ## 0.23.17
 
 ### Patch Changes
 
-- 104c0ef: Final Versioning Fix
+- Final Versioning Fix
 
 ## 0.23.15
 
 ### Patch Changes
 
-- 02f4cad: Binary Versioning Fix
+- Binary Versioning Fix
 
   ## Fixes
-  - Target the Workspace: I have updated all the version queries to explicitly read from apps/desktop/package.json instead of the root.
-  - Nuke the Cache: I added NX_SKIP_NX_CACHE: "true" to your build jobs. This guarantees that when Wails compiles the Go binary and triggers your frontend build, Nx won't sneakily serve up a cached UI bundle that still has the old version hardcoded into it.
+
+- Target the Workspace: I have updated all the version queries to explicitly read from apps/desktop/package.json instead of the root.
+
+- Nuke the Cache: I added NX_SKIP_NX_CACHE: "true" to your build jobs. This guarantees that when Wails compiles the Go binary and triggers your frontend build, Nx won't sneakily serve up a cached UI bundle that still has the old version hardcoded into it.
 
 ## 0.23.13
 
 ### Patch Changes
 
-- 831a530: Fixed Versioning
+- Fixed Versioning
 
   ## Fixes
-  - Version Synchronization: I added a custom Node.js script into the determine-version job that explicitly injects the newly calculated APP_VERSION into wails.json, apps/cli/versioninfo.json, and apps/desktop/frontend/package.json.
-  - Artifact Chaining: I updated the artifacts:paths in determine-version to include these modified configuration files, ensuring that the build jobs receive the new versions before they begin the compilation process.
-  - Dependency Gating: I added needs: - job: determine-version to the build jobs, forcing them to wait for the version bump and config sync to finish before starting their work, preventing race conditions.
-  - Release Loop Prevention: I updated the release job to include the same sync logic, ensuring that when the CI bot commits the version bump back to the repository, those non-JS files are also correctly updated and committed, preventing future desyncs.
+
+- Version Synchronization: I added a custom Node.js script into the determine-version job that explicitly injects the newly calculated APP_VERSION into wails.json, apps/cli/versioninfo.json, and apps/desktop/frontend/package.json.
+
+- Artifact Chaining: I updated the artifacts:paths in determine-version to include these modified configuration files, ensuring that the build jobs receive the new versions before they begin the compilation process.
+
+- Dependency Gating: I added needs: - job: determine-version to the build jobs, forcing them to wait for the version bump and config sync to finish before starting their work, preventing race conditions.
+
+- Release Loop Prevention: I updated the release job to include the same sync logic, ensuring that when the CI bot commits the version bump back to the repository, those non-JS files are also correctly updated and committed, preventing future desyncs.
 
 ## 0.23.11
 
 ### Patch Changes
 
-- 560e808: Fixed Versioning
+- Fixed Versioning
 
   ## Changes
-  - The last updated date is now presented in the header of the AddonDetailsModal slide out panel
-  - The `Tasks` card in the sidebar is now expanded by default
+
+- The last updated date is now presented in the header of the AddonDetailsModal slide out panel
+
+- The `Tasks` card in the sidebar is now expanded by default
 
   ## Fixes
-  - Fixed issue in build pipeline causing the releases to get incorrectly versioned
+
+- Fixed issue in build pipeline causing the releases to get incorrectly versioned
 
 ## 0.23.9
 
 ### Patch Changes
 
-- 675d495: Add security scanning stage to CI pipeline
+- Add security scanning stage to CI pipeline
 
   ## New Features
 
   Introduces a dedicated `security` stage to the GitLab CI pipeline that runs on all merge requests and pushes to `main`. All tools are open-source and free-tier compatible — no GitLab managed templates are used.
 
-  - **sast**: static analysis via `gosec` (Go) and `semgrep` (TypeScript/React)
-  - **dependency-scanning**: vulnerability checks via `govulncheck` (Go) and `pnpm audit` (Node)
-  - **secret-detection**: leaked credential scanning across git history via `gitleaks`
-  - **license-check**: dependency license validation via `go-licenses` (Go) and `license-checker` (Node)
-  - **binary-scanning**: post-build OSV scan against lockfiles and compiled Go binaries via `osv-scanner`
+- **sast**: static analysis via `gosec` (Go) and `semgrep` (TypeScript/React)
 
-- 17c2f2d: Resolved frontend and windows build failures
+- **dependency-scanning**: vulnerability checks via `govulncheck` (Go) and `pnpm audit` (Node)
 
-  ## Fixes
-  - frontend: replaced removed `Gitlab` icon from `lucide-react` with `SiGitlab`
-    from `@icons-pack/react-simple-icons`. Lucide removed all brand icons
-    in v1.0+, which was causing Rollup to fail during the frontend build.
-  - backend: added missing `goversioninfo` dependency to `go.mod` to resolve
-    the Windows resource generation failure during the Docker build.
+- **secret-detection**: leaked credential scanning across git history via `gitleaks`
 
-- 153f6e7: Fixed Binary Scanner
+- **license-check**: dependency license validation via `go-licenses` (Go) and `license-checker` (Node)
+
+- **binary-scanning**: post-build OSV scan against lockfiles and compiled Go binaries via `osv-scanner`
+
+- Resolved frontend and windows build failures
 
   ## Fixes
-  - The `binary-scanning` job now scans the correct package lock and binary files.
+
+- frontend: replaced removed `Gitlab` icon from `lucide-react` with `SiGitlab`
+  from `@icons-pack/react-simple-icons`. Lucide removed all brand icons
+  in v1.0+, which was causing Rollup to fail during the frontend build.
+
+- backend: added missing `goversioninfo` dependency to `go.mod` to resolve
+  the Windows resource generation failure during the Docker build.
+
+- Fixed Binary Scanner
+
+  ## Fixes
+
+- The `binary-scanning` job now scans the correct package lock and binary files.
 
 ## 0.23.7
 
 ### Patch Changes
 
-- 35783ca: Added Last Updated Version
+- Added Last Updated Version
 
   ## New Features
-  - The UI will now show the last date an Addon was updated in the main AddonCards and AddonDetails screens
+
+- The UI will now show the last date an Addon was updated in the main AddonCards and AddonDetails screens
 
 ## 0.23.6
 
 ### Patch Changes
 
-- d685782: Implement decentralized addon catalog search, local disk caching, and dependency UI improvements:
+- Implement decentralized addon catalog search, local disk caching, and dependency UI improvements:
 
   ## Added
-  - **Decentralized Addon Catalog Search**: Implemented direct search against the ESOUI API, bypassing the central `mundus-catalog` service.
-  - **Local Disk Caching**: Added local disk caching in the user's config directory (`os.UserConfigDir()/mundus/filelist.json`) with a 24-hour expiration for the ESOUI catalog data. This mitigates API rate limits and IP ban risks.
-  - **Filtered Dummy Dependencies**: Excluded dummy addon dependencies (e.g. data storage folders such as `AUI_FightData` or `CombatMetricsFightData`) from the dependency parser.
-  - **Dependency UI Separation**: Split the unified dependency toggle in `AddonCard` into distinct "Depends On" and "Required By" sections.
-  - **Advanced Search Integration**: Added autocomplete search to the Downloads view and an "Advanced Search" shortcut to the My Addons page.
+
+- **Decentralized Addon Catalog Search**: Implemented direct search against the ESOUI API, bypassing the central `mundus-catalog` service.
+
+- **Local Disk Caching**: Added local disk caching in the user's config directory (`os.UserConfigDir()/mundus/filelist.json`) with a 24-hour expiration for the ESOUI catalog data. This mitigates API rate limits and IP ban risks.
+
+- **Filtered Dummy Dependencies**: Excluded dummy addon dependencies (e.g. data storage folders such as `AUI_FightData` or `CombatMetricsFightData`) from the dependency parser.
+
+- **Dependency UI Separation**: Split the unified dependency toggle in `AddonCard` into distinct "Depends On" and "Required By" sections.
+
+- **Advanced Search Integration**: Added autocomplete search to the Downloads view and an "Advanced Search" shortcut to the My Addons page.
 
   ## Fixed
-  - **Missing Addon Management** - Fixed issue where addons installed via the `Resolve Missing Dependencies` wizard weren't actually installed
+
+- **Missing Addon Management** - Fixed issue where addons installed via the `Resolve Missing Dependencies` wizard weren't actually installed
 
 ## 0.23.5
 
 ### Patch Changes
 
-- d685782: Implement decentralized addon catalog search, local disk caching, and dependency UI improvements:
+- Implement decentralized addon catalog search, local disk caching, and dependency UI improvements:
 
-  - **Decentralized Addon Catalog Search**: Implemented direct search against the ESOUI API, bypassing the central `mundus-catalog` service.
-  - **Local Disk Caching**: Added local disk caching in the user's config directory (`os.UserConfigDir()/mundus/filelist.json`) with a 24-hour expiration for the ESOUI catalog data. This mitigates API rate limits and IP ban risks.
-  - **Filtered Dummy Dependencies**: Excluded dummy addon dependencies (e.g. data storage folders such as `AUI_FightData` or `CombatMetricsFightData`) from the dependency parser.
-  - **Dependency UI Separation**: Split the unified dependency toggle in `AddonCard` into distinct "Depends On" and "Required By" sections.
-  - **Advanced Search Integration**: Added autocomplete search to the Downloads view and an "Advanced Search" shortcut to the My Addons page.
+- **Decentralized Addon Catalog Search**: Implemented direct search against the ESOUI API, bypassing the central `mundus-catalog` service.
+
+- **Local Disk Caching**: Added local disk caching in the user's config directory (`os.UserConfigDir()/mundus/filelist.json`) with a 24-hour expiration for the ESOUI catalog data. This mitigates API rate limits and IP ban risks.
+
+- **Filtered Dummy Dependencies**: Excluded dummy addon dependencies (e.g. data storage folders such as `AUI_FightData` or `CombatMetricsFightData`) from the dependency parser.
+
+- **Dependency UI Separation**: Split the unified dependency toggle in `AddonCard` into distinct "Depends On" and "Required By" sections.
+
+- **Advanced Search Integration**: Added autocomplete search to the Downloads view and an "Advanced Search" shortcut to the My Addons page.
 
 ## 0.23.4
 
 ### Patch Changes
 
-- b021574: Fixed Tests Command
+- Fixed Tests Command
 
 ## 0.23.3
 
 ### Patch Changes
 
-- 4251c28: Added Automatic Test Plan Publishing
+- Added Automatic Test Plan Publishing
 
 ## 0.23.2
 
 ### Patch Changes
 
-- 943c750: Testing release pipeline
+- Testing release pipeline
 
 ## 0.23.1
 
 ### Patch Changes
 
-- 42f47ce: Fixed Build Flow
+- Fixed Build Flow
 
 ## 0.23.0
 
 ### Minor Changes
 
-- 858c628: ### ✨ Feature: Migrated Release Pipeline to Changesets
+- ### ✨ Feature: Migrated Release Pipeline to Changesets
 
   We have completely overhauled our release notes and versioning pipeline, migrating away from `semantic-release` to **Changesets**.
 
@@ -502,463 +1203,711 @@
   By migrating to Changesets, we have decoupled our git commit history from our release notes. Developers are now prompted to write human-readable, detailed summaries (like this one!) whenever a feature is completed, which are then compiled into the final `CHANGELOG.md`.
 
   **Pipeline Improvements:**
-  - Refactored `.gitlab-ci.yml` to support a two-stage release flow: consuming changesets via an automated Version Bump, and then publishing the release natively with the GitLab CLI.
-  - Rewrote the B2 binary upload script (`tools/b2-upload.js`) to operate independently of semantic-release plugins.
-  - Implemented a Husky `pre-push` hook that explicitly requires developers to document their changes with a changeset before pushing code to the remote repository.
+
+- Refactored `.gitlab-ci.yml` to support a two-stage release flow: consuming changesets via an automated Version Bump, and then publishing the release natively with the GitLab CLI.
+
+- Rewrote the B2 binary upload script (`tools/b2-upload.js`) to operate independently of semantic-release plugins.
+
+- Implemented a Husky `pre-push` hook that explicitly requires developers to document their changes with a changeset before pushing code to the remote repository.
 
   ### 🐛 Bug Fix: Universal Search `is:lib` Helper
-  - Fixed an issue where the `is:lib` (and `is:dependency`) universal search filter was failing to trigger due to trailing whitespaces in the search input query.
-  - Added the `is:lib` syntax to the `AutocompleteSearch` dropdown and the Advanced Search help popover so users are aware of the filter's existence.
+
+- Fixed an issue where the `is:lib` (and `is:dependency`) universal search filter was failing to trigger due to trailing whitespaces in the search input query.
+
+- Added the `is:lib` syntax to the `AutocompleteSearch` dropdown and the Advanced Search help popover so users are aware of the filter's existence.
 
   ### 🐛 Bug Fix: Manual ESOUI URL Extraction
-  - Resolved an issue in the Linking Wizard that caused manual installations to fail with the error: _"Could not find addon ID in the URL."_
-  - The wizard now uses robust regex extraction logic, allowing you to manually link or install addons using standard ESOUI URLs (containing `infoXXXX`), ID-parameterized URLs (`id=XXXX`), or just the raw numerical ID.
+
+- Resolved an issue in the Linking Wizard that caused manual installations to fail with the error: _"Could not find addon ID in the URL."_
+
+- The wizard now uses robust regex extraction logic, allowing you to manually link or install addons using standard ESOUI URLs (containing `infoXXXX`), ID-parameterized URLs (`id=XXXX`), or just the raw numerical ID.
 
 ### Patch Changes
 
-- 2280a18: ### 🐛 Bug Fix: Ampere Build Support
-- b423e50: ### 🐛 Bug Fix: Ampere golang Build Stability issue
+- ### 🐛 Bug Fix: Ampere Build Support
+
+- ### 🐛 Bug Fix: Ampere golang Build Stability issue
 
 ## 0.22.0 (2026-06-22)
 
+### General
+
 - Merge branch '21-parallel-builds' into 'main' ([1781450](https://gitlab.com/bherville/mundus/commit/1781450))
+
 - feat(ci): restore parallel linux and windows builds ([715a32a](https://gitlab.com/bherville/mundus/commit/715a32a))
 
 ## 0.21.0 (2026-06-22)
 
+### General
+
 - Merge branch '28-enhance-logging' into 'main' ([b919d81](https://gitlab.com/bherville/mundus/commit/b919d81)), closes [#28](https://gitlab.com/bherville/mundus/issues/28)
+
 - feat: implement comprehensive logging across core packages ([bedb6b7](https://gitlab.com/bherville/mundus/commit/bedb6b7))
+
 - feat: migrate configuration to Viper, unify storage to AppData, and add auto-migration ([28a1943](https://gitlab.com/bherville/mundus/commit/28a1943))
 
 ## 0.20.0 (2026-06-22)
 
+### General
+
 - Merge branch '22-addon-dependency-tracking' into 'main' ([e1af883](https://gitlab.com/bherville/mundus/commit/e1af883))
+
 - Merge branch 'main' into 22-addon-dependency-tracking ([fc3c2f8](https://gitlab.com/bherville/mundus/commit/fc3c2f8))
+
 - fix: allow empty depends query to show all dependencies ([a7314f1](https://gitlab.com/bherville/mundus/commit/a7314f1))
+
 - fix: handle falsy dependencies in render loop ([36eb94a](https://gitlab.com/bherville/mundus/commit/36eb94a))
+
 - fix: handle falsy dependencies to prevent UI crash ([86ccf60](https://gitlab.com/bherville/mundus/commit/86ccf60))
+
 - fix: make info icon clickable popover ([2849812](https://gitlab.com/bherville/mundus/commit/2849812))
+
 - fix: parse manifest for dependencies on managed addons ([b8eb2c0](https://gitlab.com/bherville/mundus/commit/b8eb2c0))
+
 - fix: remove leftover ErrorBoundary wrapper from InstalledView ([11a2ea8](https://gitlab.com/bherville/mundus/commit/11a2ea8))
+
 - fix: resolve React hooks ordering violation in AdvancedSettings ([1916d57](https://gitlab.com/bherville/mundus/commit/1916d57))
+
 - fix: resolve React hooks ordering violation in InstalledView ([5cb66af](https://gitlab.com/bherville/mundus/commit/5cb66af)), closes [#310](https://gitlab.com/bherville/mundus/issues/310)
+
 - fix: use OnBeforeClose instead of OnShutdown to accurately capture window bounds ([462c079](https://gitlab.com/bherville/mundus/commit/462c079))
+
 - feat: add is:library search filter ([b05a5eb](https://gitlab.com/bherville/mundus/commit/b05a5eb))
+
 - feat: add missing dependency exporter and preserve window state ([98f0a1e](https://gitlab.com/bherville/mundus/commit/98f0a1e))
+
 - feat: bulk auto-install missing dependencies ([1f03410](https://gitlab.com/bherville/mundus/commit/1f03410))
+
 - feat: bypass strict search filter in autolink by fuzzy matching against cached list ([fedb3ad](https://gitlab.com/bherville/mundus/commit/fedb3ad))
+
 - feat: make dependencies section collapsible ([a6fcee1](https://gitlab.com/bherville/mundus/commit/a6fcee1))
+
 - feat: make required by section collapsible ([bebdf5b](https://gitlab.com/bherville/mundus/commit/bebdf5b))
+
 - feat(dependency-tracking): implement addon dependency tracking and universal autocomplete ([47dd625](https://gitlab.com/bherville/mundus/commit/47dd625))
+
 - feat(ui): move Resolve Missing Dependencies to primary header actions ([42f6958](https://gitlab.com/bherville/mundus/commit/42f6958))
+
 - feat(ui): move wizard export to footer dropdown ([dad312e](https://gitlab.com/bherville/mundus/commit/dad312e))
+
 - feat(ui): repurpose unmanaged wizard to support missing dependencies ([4cadd6f](https://gitlab.com/bherville/mundus/commit/4cadd6f))
+
 - chore: add ESLint configuration for React Hooks ([9babff5](https://gitlab.com/bherville/mundus/commit/9babff5))
 
-## <small>0.19.2 (2026-06-22)</small>
-
 - Merge branch '23-fix-profiller-load-times' into 'main' ([ed08b66](https://gitlab.com/bherville/mundus/commit/ed08b66)), closes [#23](https://gitlab.com/bherville/mundus/issues/23)
+
 - fix: add /reloadui warning for Measured Load times ([b52debb](https://gitlab.com/bherville/mundus/commit/b52debb))
 
-## <small>0.19.1 (2026-06-22)</small>
-
 - Merge branch '20-version-fix' into 'main' ([ddb5506](https://gitlab.com/bherville/mundus/commit/ddb5506)), closes [#20](https://gitlab.com/bherville/mundus/issues/20)
+
 - style: remove inline changelog rendering in about screen ([eb42229](https://gitlab.com/bherville/mundus/commit/eb42229))
+
 - chore: remove debug prompts blocking execution termination ([08f0490](https://gitlab.com/bherville/mundus/commit/08f0490))
+
 - chore: rename About Mundus to About in Sidebar ([a1ac248](https://gitlab.com/bherville/mundus/commit/a1ac248))
+
 - chore: update wails frontend bindings for load metrics ([5de864e](https://gitlab.com/bherville/mundus/commit/5de864e))
+
 - fix: build artifacts using correctly bumped version during release ([b2d22c5](https://gitlab.com/bherville/mundus/commit/b2d22c5))
 
 ## 0.19.0 (2026-06-22)
 
+### General
+
 - Merge branch '19-addon-load-time-analysis' into 'main' ([f12aea5](https://gitlab.com/bherville/mundus/commit/f12aea5))
+
 - Merge branch 'main' into 19-addon-load-time-analysis ([a54b462](https://gitlab.com/bherville/mundus/commit/a54b462))
+
 - style: improve PerformanceView responsiveness and explain Impact Score ([d529d70](https://gitlab.com/bherville/mundus/commit/d529d70))
+
 - chore: clean up old PerformanceAnalysisModal.tsx and update version manifests ([870a97d](https://gitlab.com/bherville/mundus/commit/870a97d))
+
 - chore: remove InstallMundusProfiler from wails bindings ([3296e5a](https://gitlab.com/bherville/mundus/commit/3296e5a))
+
 - feat: implement addon load time analysis and companion profiler ([31e6ed3](https://gitlab.com/bherville/mundus/commit/31e6ed3))
+
 - feat: internal mundus addon provider for managed profiler ([d3cbe25](https://gitlab.com/bherville/mundus/commit/d3cbe25))
+
 - feat: move Impact Analysis to dedicated view tab ([de3b064](https://gitlab.com/bherville/mundus/commit/de3b064))
+
 - fix: change profiler version to 0.0.1 ([81f665d](https://gitlab.com/bherville/mundus/commit/81f665d))
+
 - fix: correctly handle 0ms load times and N/A states in UI ([d886cf0](https://gitlab.com/bherville/mundus/commit/d886cf0))
+
 - fix: use composite provider in app startup and throw error in installAddon ([15c62e8](https://gitlab.com/bherville/mundus/commit/15c62e8))
 
-## <small>0.18.1 (2026-06-21)</small>
-
 - Merge branch '17-change-log' into 'main' ([cf6cfab](https://gitlab.com/bherville/mundus/commit/cf6cfab))
+
 - fix: resolve duplicate changelogs, update UI, fix Windows updater elevation, and correct installer b ([3f8f933](https://gitlab.com/bherville/mundus/commit/3f8f933))
 
 ## 0.18.0 (2026-06-21)
 
+### General
+
 - Merge branch '17-change-log' into 'main' ([9e891b6](https://gitlab.com/bherville/mundus/commit/9e891b6)), closes [#17](https://gitlab.com/bherville/mundus/issues/17)
+
 - style: organize action bar buttons into primary and external groups ([2abb575](https://gitlab.com/bherville/mundus/commit/2abb575))
+
 - fix: support changelog version headers with inline descriptions ([918747c](https://gitlab.com/bherville/mundus/commit/918747c))
+
 - fix: toggle alignment and changelog overview version display ([c80c24d](https://gitlab.com/bherville/mundus/commit/c80c24d))
+
 - docs: update changelogParser comment ([cbf805d](https://gitlab.com/bherville/mundus/commit/cbf805d))
+
 - feat: implement addon changelog display, version selector, and bbcode parser ([68ce91a](https://gitlab.com/bherville/mundus/commit/68ce91a))
 
 ## 0.17.0 (2026-06-21)
 
+### General
+
 - Merge branch '17-change-log' into 'main' ([089cceb](https://gitlab.com/bherville/mundus/commit/089cceb))
+
 - ci: optimize resource requests and limit concurrency ([0141bb2](https://gitlab.com/bherville/mundus/commit/0141bb2))
+
 - feat: add changelog modal to view release notes ([ec62f4f](https://gitlab.com/bherville/mundus/commit/ec62f4f))
 
 ## 0.16.0 (2026-06-21)
 
+### General
+
 - Merge branch '16-update-check-transparency' into 'main' ([7e95b50](https://gitlab.com/bherville/mundus/commit/7e95b50)), closes [#16](https://gitlab.com/bherville/mundus/issues/16)
+
 - feat: enhance app update check with detailed progress logging ([8b5323b](https://gitlab.com/bherville/mundus/commit/8b5323b))
 
-## <small>0.15.1 (2026-06-21)</small>
-
 - Merge branch 'fix-addon-toggling-ui' into 'main' ([dd1971c](https://gitlab.com/bherville/mundus/commit/dd1971c))
+
 - fix: resolve addon toggle UI state and add enabled/disabled sort ([ce66c18](https://gitlab.com/bherville/mundus/commit/ce66c18))
 
 ## 0.15.0 (2026-06-21)
 
-- Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-- Merge branch '14-addon-toggling' into 'main' ([ef9f871](https://gitlab.com/bherville/mundus/commit/ef9f871)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
-- fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
-- fix(ci): remove unused public artifact from release job ([bf84ff4](https://gitlab.com/bherville/mundus/commit/bf84ff4))
-- feat: implement addon toggling from UI (#14) ([de6f329](https://gitlab.com/bherville/mundus/commit/de6f329)), closes [#14](https://gitlab.com/bherville/mundus/issues/14)
-- feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-- feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
-- feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
-- chore(release): 0.15.0 [skip ci] ([5663866](https://gitlab.com/bherville/mundus/commit/5663866))
-
-## 0.15.0 (2026-06-21)
+### General
 
 - Merge branch '13-auto-update' into 'main' ([1705de7](https://gitlab.com/bherville/mundus/commit/1705de7)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-- feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
-- feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
-- feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
-- fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
 
-## <small>0.14.1 (2026-06-20)</small>
+- feat: implement app auto-update via gitlab pages ([6b7496f](https://gitlab.com/bherville/mundus/commit/6b7496f)), closes [#13](https://gitlab.com/bherville/mundus/issues/13)
+
+- feat: implement native b2 authorization for private bucket updates ([99c2d2b](https://gitlab.com/bherville/mundus/commit/99c2d2b))
+
+- feat: migrate auto-updater hosting from gitlab pages to backblaze b2 ([1256484](https://gitlab.com/bherville/mundus/commit/1256484))
+
+- fix: host binaries directly on gitlab pages to bypass private repo auth ([c1bddb9](https://gitlab.com/bherville/mundus/commit/c1bddb9))
 
 - Merge branch '15-perf-optimize-gitlab-ci-pipeline-and-kubernetes-runner-performance' into 'main' ([3fd09bc](https://gitlab.com/bherville/mundus/commit/3fd09bc)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
+
 - perf: optimize GitLab CI pipeline and Kubernetes runner performance ([42fed1a](https://gitlab.com/bherville/mundus/commit/42fed1a)), closes [#15](https://gitlab.com/bherville/mundus/issues/15)
 
 ## 0.14.0 (2026-06-20)
 
+### General
+
 - Merge branch '11-addon-details-view-ui' into 'main' ([672a3ec](https://gitlab.com/bherville/mundus/commit/672a3ec)), closes [#11](https://gitlab.com/bherville/mundus/issues/11) [#11](https://gitlab.com/bherville/mundus/issues/11)
+
 - fix: use custom appicon in about page ([c4063b4](https://gitlab.com/bherville/mundus/commit/c4063b4))
+
 - fix: use GitLab icon instead of GitHub on About page ([cc62b30](https://gitlab.com/bherville/mundus/commit/cc62b30))
+
 - chore: update wails bindings for GetVersion ([7aa12e0](https://gitlab.com/bherville/mundus/commit/7aa12e0))
+
 - feat: Add addon details view slide-over drawer UI (resolves #11) ([b803b7e](https://gitlab.com/bherville/mundus/commit/b803b7e)), closes [#11](https://gitlab.com/bherville/mundus/issues/11)
+
 - feat: determine version dynamically from backend via embedded wails.json ([948b97b](https://gitlab.com/bherville/mundus/commit/948b97b))
+
 - style: update Profiles page to use app-wide themes and components ([cbb88cb](https://gitlab.com/bherville/mundus/commit/cbb88cb))
 
 ## 0.13.0 (2026-06-20)
 
+### General
+
 - chore: add stdin pause to debug build to prevent console from closing immediately on exit ([713f32e](https://gitlab.com/bherville/mundus/commit/713f32e))
+
 - chore: temporarily enable debug build and console stdout to diagnose silent crash on user machine ([2ae45ee](https://gitlab.com/bherville/mundus/commit/2ae45ee))
+
 - chore: trigger release pipeline ([f5b0f25](https://gitlab.com/bherville/mundus/commit/f5b0f25))
+
 - chore(ci): set GIT_DEPTH to 0 for full tag history in semantic-release ([cf12fa9](https://gitlab.com/bherville/mundus/commit/cf12fa9))
+
 - Merge branch '10-branding-and-about-screen' into 'main' ([414d07e](https://gitlab.com/bherville/mundus/commit/414d07e)), closes [#10](https://gitlab.com/bherville/mundus/issues/10)
+
 - fix(core): initialize contexts map in default config to prevent nil map panic on first launch ([ae4fb5f](https://gitlab.com/bherville/mundus/commit/ae4fb5f))
+
 - fix(core): populate active context paths into legacy config structure to resolve relative path bugs ([5341abf](https://gitlab.com/bherville/mundus/commit/5341abf))
+
 - fix(desktop): extract numeric ESOUI ID from URL before queuing downloads to prevent 404 errors ([28563a0](https://gitlab.com/bherville/mundus/commit/28563a0))
+
 - fix(desktop): improve Minion import performance and remove debug window ([fbf90c3](https://gitlab.com/bherville/mundus/commit/fbf90c3))
+
 - fix(installer): remove quotes around DisplayIcon registry value to fix generic icon bug in windows i ([2208a44](https://gitlab.com/bherville/mundus/commit/2208a44))
+
 - fix(ui): strip BBCode tags and decode HTML entities in addon descriptions ([55be75e](https://gitlab.com/bherville/mundus/commit/55be75e))
+
 - fix(windows): force icon regeneration and add silent crash logging ([7f3749b](https://gitlab.com/bherville/mundus/commit/7f3749b))
+
 - fix(windows): force kill running mundus.exe in setup and redirect stdout for Windows GUI crash loggi ([f6fd954](https://gitlab.com/bherville/mundus/commit/f6fd954))
+
 - fix(windows): resolve stale icon caching and WebView2 runtime errors ([d5fedc0](https://gitlab.com/bherville/mundus/commit/d5fedc0))
+
 - fix(windows): revert to pure Go WebView2Loader to avoid missing C++ DLL dependencies on non-dev mach ([5c239fa](https://gitlab.com/bherville/mundus/commit/5c239fa))
+
 - fix(windows): switch to -webview2 embed to force silent WebView2 deployment/repair on corrupt target ([350a89e](https://gitlab.com/bherville/mundus/commit/350a89e))
+
 - fix(windows): switch to native_webview2loader to resolve silent crash on Explorer launch ([6b82734](https://gitlab.com/bherville/mundus/commit/6b82734))
+
 - feat: Add branding and about screen for work item 10 ([65467b7](https://gitlab.com/bherville/mundus/commit/65467b7))
+
 - feat(installer): add .onInit function to silently uninstall previous version for clean upgrades ([1b17400](https://gitlab.com/bherville/mundus/commit/1b17400))
+
 - feat(installer): add publisher, icon, and size metadata to registry and add finish page to launch UI ([0ce01c2](https://gitlab.com/bherville/mundus/commit/0ce01c2))
+
 - feat(installer): dynamically hide launch checkbox if desktop UI is not installed ([5471d07](https://gitlab.com/bherville/mundus/commit/5471d07))
+
 - feat(windows): fix exe icons, version info metadata, and Explorer launching issues ([a4abc5b](https://gitlab.com/bherville/mundus/commit/a4abc5b))
+
 - docs: update EULA to adhere to Microsoft Edge WebView2 redistribution terms and disclosures ([e8f0355](https://gitlab.com/bherville/mundus/commit/e8f0355))
 
-## <small>0.10.1 (2026-06-19)</small>
-
 - Fix Windows UI startup and fully implement logging flags ([3e54852](https://gitlab.com/bherville/mundus/commit/3e54852))
+
 - Merge branch 'fix-linux-packages-release' into 'main' ([8b333b9](https://gitlab.com/bherville/mundus/commit/8b333b9))
+
 - Merge branch 'fix-windows-startup' into 'main' ([b929959](https://gitlab.com/bherville/mundus/commit/b929959))
+
 - fix(release): add linux deb and rpm packages to release assets ([5d73f00](https://gitlab.com/bherville/mundus/commit/5d73f00))
 
 ## 0.10.0 (2026-06-19)
 
+### General
+
 - Merge branch '8-implement-linux-installer' into 'main' ([2e1b03a](https://gitlab.com/bherville/mundus/commit/2e1b03a)), closes [#8](https://gitlab.com/bherville/mundus/issues/8)
+
 - feat: implement linux installer build process for deb and rpm ([9ef5a2f](https://gitlab.com/bherville/mundus/commit/9ef5a2f))
 
-## <small>0.9.3 (2026-06-19)</small>
-
 - Merge branch '9-nsis-ui-launch-fix' into 'main' ([4f60a1f](https://gitlab.com/bherville/mundus/commit/4f60a1f))
+
 - fix: set webview2 user data path to appdata to allow UI to launch when installed in Program Files ([59f9a69](https://gitlab.com/bherville/mundus/commit/59f9a69))
 
-## <small>0.9.2 (2026-06-19)</small>
-
 - Merge branch '9-nsis-ui-launch-fix' into 'main' ([e4bd828](https://gitlab.com/bherville/mundus/commit/e4bd828)), closes [#9](https://gitlab.com/bherville/mundus/issues/9)
+
 - Merge branch 'chore/optimize-ci-builds' into 'main' ([c27a8a7](https://gitlab.com/bherville/mundus/commit/c27a8a7))
+
 - fix: use /oname in NSIS script to avoid AV file locking issues during Rename ([4be13e4](https://gitlab.com/bherville/mundus/commit/4be13e4))
+
 - ci: organize release artifacts by categorizing checksums as other ([abab5f0](https://gitlab.com/bherville/mundus/commit/abab5f0))
 
-## <small>0.9.1 (2026-06-19)</small>
-
 - Merge branch '7-ci-move-builds' into 'main' ([2730ec0](https://gitlab.com/bherville/mundus/commit/2730ec0)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
+
 - Merge branch 'chore/optimize-ci-builds' into 'main' ([822ea77](https://gitlab.com/bherville/mundus/commit/822ea77))
+
 - ci: delegate wails frontend build to nx to utilize caching ([695a1e9](https://gitlab.com/bherville/mundus/commit/695a1e9))
+
 - ci: eliminate redundant builds in test pipeline ([d561b1b](https://gitlab.com/bherville/mundus/commit/d561b1b))
+
 - ci: move Linux and Windows package builds to separate build stages ([5d86036](https://gitlab.com/bherville/mundus/commit/5d86036)), closes [#7](https://gitlab.com/bherville/mundus/issues/7)
+
 - ci: specify cache outputs for build targets to properly cache binaries ([d28aa04](https://gitlab.com/bherville/mundus/commit/d28aa04))
+
 - fix: trigger patch release ([a25a740](https://gitlab.com/bherville/mundus/commit/a25a740))
 
 ## 0.9.0 (2026-06-19)
 
+### General
+
 - Merge branch '6-feat-windows-nsis-installer-for-mundus-ui-and-cli' into 'main' ([828e301](https://gitlab.com/bherville/mundus/commit/828e301)), closes [#6](https://gitlab.com/bherville/mundus/issues/6)
+
 - Fix: Intermediate layers of the builder image are now pushed so Kaniko doesnt have to completely reb ([1420f4a](https://gitlab.com/bherville/mundus/commit/1420f4a))
+
 - feat: Windows NSIS Installer for Mundus UI and CLI ([5a2f814](https://gitlab.com/bherville/mundus/commit/5a2f814))
+
 - feat: Windows NSIS Installer for Mundus UI and CLI ([bbc5718](https://gitlab.com/bherville/mundus/commit/bbc5718))
 
 ## 0.8.0 (2026-06-19)
 
+### General
+
 - Merge branch '5-add-cobra-logging-flags' into 'main' ([02d014f](https://gitlab.com/bherville/mundus/commit/02d014f)), closes [#5](https://gitlab.com/bherville/mundus/issues/5)
+
 - feat: add Cobra CLI logging flags to UI binary ([653884d](https://gitlab.com/bherville/mundus/commit/653884d))
 
-## <small>0.7.1 (2026-06-19)</small>
-
 - Merge branch '3-implement-more-unit-tests' into 'main' ([4a31f9a](https://gitlab.com/bherville/mundus/commit/4a31f9a)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
+
 - fix: incorrect webview2 runtime ([d30f429](https://gitlab.com/bherville/mundus/commit/d30f429))
+
 - ci: cache Go modules in GitLab CI to resolve cache warning ([3de467f](https://gitlab.com/bherville/mundus/commit/3de467f))
+
 - test: implement core, cli, and frontend unit testing (#3) ([cce2a80](https://gitlab.com/bherville/mundus/commit/cce2a80)), closes [#3](https://gitlab.com/bherville/mundus/issues/3)
 
 ## 0.7.0 (2026-06-19)
-
-- Merge branch '4-streamline-gitlab-ci-build' into 'main' ([6784333](https://gitlab.com/bherville/mundus/commit/6784333)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
-- fix(desktop): sort by Needs Attention by default in My Addons ([6df764e](https://gitlab.com/bherville/mundus/commit/6df764e))
-- feat: streamline gitlab ci build and release process ([c6d5e7d](https://gitlab.com/bherville/mundus/commit/c6d5e7d)), closes [#4](https://gitlab.com/bherville/mundus/issues/4)
-
-## <small>0.6.3 (2026-06-18)</small>
-
-- fix: trigger release to apply changesets config ([8139208](https://gitlab.com/bherville/mundus/commit/8139208))
-- chore(release): group changeset commits into a dedicated section ([b788cc3](https://gitlab.com/bherville/mundus/commit/b788cc3))
-
-## [0.6.2](https://gitlab.com/bherville/mundus/compare/v0.6.1...v0.6.2) (2026-06-18)
-
-### Bug Fixes
-
-- trigger release to apply new asset configuration ([687487b](https://gitlab.com/bherville/mundus/commit/687487b3151c4c5eeb86f76a94e305e2d386240c))
-
-## [0.6.1](https://gitlab.com/bherville/mundus/compare/v0.6.0...v0.6.1) (2026-06-18)
-
-### Bug Fixes
-
-- remove wails clean flag to preserve linux binaries during windows build ([6afed49](https://gitlab.com/bherville/mundus/commit/6afed499ae55bdffb4ba8f289aec88c565d325d7))
-
-# [0.6.0](https://gitlab.com/bherville/mundus/compare/v0.5.6...v0.6.0) (2026-06-18)
 
 ### Features
 
 - migrate from changesets to semantic-release ([078ad53](https://gitlab.com/bherville/mundus/commit/078ad53d389e34c4b2c5e86cd7a22fbdb9676a6f))
 
-# mundus
+### Fixes
+
+- remove wails clean flag to preserve linux binaries during windows build ([6afed49](https://gitlab.com/bherville/mundus/commit/6afed499ae55bdffb4ba8f289aec88c565d325d7))
 
 ## 0.5.6
 
 ### Patch Changes
 
-- fdc9ec2: Added LICENSE
+- Added LICENSE
 
 ## 0.5.5
 
 ### Patch Changes
 
-- 4094420: Added Missing Release Artifacts
+- Added Missing Release Artifacts
 
 ## 0.5.4
 
 ### Patch Changes
 
-- e849a7a: The Windows binaries are now generated via linux builder
+- The Windows binaries are now generated via linux builder
 
 ## 0.5.3
 
 ### Patch Changes
 
-- 9d503d4: Fixed Tailwind v4 Build Issue
+- Fixed Tailwind v4 Build Issue
 
 ## 0.5.2
 
 ### Patch Changes
 
-- 94936ca: Fixed Incorrect NPM Install Method
+- Fixed Incorrect NPM Install Method
 
 ## 0.5.1
 
 ### Patch Changes
 
-- fde0a49: fix: use robust 100% height instead of vh to ensure webview scaling on window resize
+- fix: use robust 100% height instead of vh to ensure webview scaling on window resize
 
 ## 0.5.0
 
 ### Minor Changes
 
-- 162709c: feat: implement multi-context support (#26)
+- feat: implement multi-context support (#26)
 
   ### Multi-Environment Support & UI Enhancements
-  - **Auto-Detect**: Scans available local drives and explicitly locates Windows User folders (even under Wine/Proton linux translations) to find "Live" and "PTS" ESO environments.
-  - **Context Management**: Added robust switching between Live and PTS environments, both in the UI Sidebar and via the CLI.
-  - **UI Consolidation**: Removed the redundant "Updates" screen, moving update indicators and checks directly into the "My Addons" view.
-  - **Persistent Defaults**: Context switching now permanently saves your preferred default context across application restarts.
-  - **CLI Parity**: Added `mundus-cli context auto-detect` command to mirror frontend capabilities.
+
+- **Auto-Detect**: Scans available local drives and explicitly locates Windows User folders (even under Wine/Proton linux translations) to find "Live" and "PTS" ESO environments.
+
+- **Context Management**: Added robust switching between Live and PTS environments, both in the UI Sidebar and via the CLI.
+
+- **UI Consolidation**: Removed the redundant "Updates" screen, moving update indicators and checks directly into the "My Addons" view.
+
+- **Persistent Defaults**: Context switching now permanently saves your preferred default context across application restarts.
+
+- **CLI Parity**: Added `mundus-cli context auto-detect` command to mirror frontend capabilities.
 
 ### Patch Changes
 
-- c164696: perf: optimize addon update checks and resolve UI freeze
+- perf: optimize addon update checks and resolve UI freeze
 
   ### Update Checking Optimizations
-  - **API Migration**: Migrated ESOUI update checking from HTML scraping to the official JSON API (`api.mmoui.com/v3`).
-  - **Caching**: Implemented in-memory caching for the 2.4MB API file list.
-  - **Speed**: Removed hard-coded sleep delays from the CLI and Desktop update loops, as network delays are no longer necessary.
-  - **Force Update**: Added force-update functionality with a cache clearing interface (`--force` in CLI, `force` arg in UI).
-  - **Stability**: Implemented IPC event throttling (max 10fps) in the queue manager to resolve React UI freezes caused by high-throughput synchronous progress emissions.
+
+- **API Migration**: Migrated ESOUI update checking from HTML scraping to the official JSON API (`api.mmoui.com/v3`).
+
+- **Caching**: Implemented in-memory caching for the 2.4MB API file list.
+
+- **Speed**: Removed hard-coded sleep delays from the CLI and Desktop update loops, as network delays are no longer necessary.
+
+- **Force Update**: Added force-update functionality with a cache clearing interface (`--force` in CLI, `force` arg in UI).
+
+- **Stability**: Implemented IPC event throttling (max 10fps) in the queue manager to resolve React UI freezes caused by high-throughput synchronous progress emissions.
 
 ## 0.4.0
 
 ### Minor Changes
 
-- a9d9baa: Added a Linking Wizard to interactively help users resolve and link unmanaged addons with ESOUI.
+- Added a Linking Wizard to interactively help users resolve and link unmanaged addons with ESOUI.
 
 ## 0.3.0
 
 ### Minor Changes
 
-- 2222ce5: Added a Linking Wizard to interactively help users resolve and link unmanaged addons with ESOUI.
+- Added a Linking Wizard to interactively help users resolve and link unmanaged addons with ESOUI.
 
 ## 0.2.2
 
 ### Patch Changes
 
-- 4604127: Fix addon update detection discrepancy where Mundus reported completely different addons needing updates than Minion due to bugs in version comparison. Also fixed a CI build failure on Windows runners by using cross-platform environment variables.
-- 4604127: fix(desktop): resolve duplicate React keys and unstable sorting for multi-folder addons under Needs Attention
+- Fix addon update detection discrepancy where Mundus reported completely different addons needing updates than Minion due to bugs in version comparison. Also fixed a CI build failure on Windows runners by using cross-platform environment variables.
+
+- fix(desktop): resolve duplicate React keys and unstable sorting for multi-folder addons under Needs Attention
 
 ## 0.2.1
 
 ### Patch Changes
 
-- 2bef0a0: Fix addon update detection discrepancy where Mundus reported completely different addons needing updates than Minion due to bugs in version comparison. Also fixed a CI build failure on Windows runners by using cross-platform environment variables.
+- Fix addon update detection discrepancy where Mundus reported completely different addons needing updates than Minion due to bugs in version comparison. Also fixed a CI build failure on Windows runners by using cross-platform environment variables.
 
 ## 0.2.0
 
 ### Minor Changes
 
-- 3c50e3b: ### Architectural Overhaul: Go Workspace Monorepo & CLI Extraction
+- ### Architectural Overhaul: Go Workspace Monorepo & CLI Extraction
 
   This release introduces a major architectural restructuring of the backend, transitioning the codebase into a robust Go Workspace (`go.work`) monorepo.
 
   **Key Changes:**
 
   1. **Independent CLI Executable (`apps/cli`)**
-     - Extracted the headless CLI functionality from the Wails UI runtime.
-     - The CLI is now an independent peer project powered by Cobra and Viper.
-     - It supports listing, installing, searching, and managing backups entirely from the terminal, with options for JSON/YAML/Table output formats (`--output`).
-     - Added a highly detailed, real-time progress bar interface for `update` commands with dynamic rendering.
-     - The `update` subcommand now processes both update checks and installations concurrently, governed by a configurable `--concurrency` flag (defaulting to 3) to mirror the UI queue's performance while still enforcing strict API rate-limit delays.
-     - Added `--dry-run` flag support to quickly preview pending updates without initiating the download sequence.
-  2. **Core Logic Extraction (`libs/core`)**
-     - Decoupled all shared business logic (`manager`, `store`, `backup`, `profile`, `provider`, `esoui`) from the `apps/desktop/internal` namespace.
-     - Shifted these packages into a standalone, versionable Go module: `libs/core`.
-     - The Wails Desktop UI now imports from `gitlab.com/bherville/mundus/libs/core`, drastically reducing its footprint and isolating GUI concerns from core functionality.
-  3. **CI/CD Pipeline & Nx Enhancements**
-     - Updated GitHub Action workflows (`pr.yml` and `release.yml`) to cleanly cross-compile both the Wails UI and the CLI binaries simultaneously using dynamic matrix strategies.
-     - Wired up Nx `project.json` configurations (`windows-amd64`, `linux-amd64`, `linux-arm64`) across `apps/desktop` and `apps/cli` to support seamless, unified build execution and checksum generation across both applications.
-     - Transitioned CI runner commands from `npx` to `pnpm` to eliminate internal `.npmrc` configuration warnings during builds.
+
+- Extracted the headless CLI functionality from the Wails UI runtime.
+
+- The CLI is now an independent peer project powered by Cobra and Viper.
+
+- It supports listing, installing, searching, and managing backups entirely from the terminal, with options for JSON/YAML/Table output formats (`--output`).
+
+- Added a highly detailed, real-time progress bar interface for `update` commands with dynamic rendering.
+
+- The `update` subcommand now processes both update checks and installations concurrently, governed by a configurable `--concurrency` flag (defaulting to 3) to mirror the UI queue's performance while still enforcing strict API rate-limit delays.
+
+- Added `--dry-run` flag support to quickly preview pending updates without initiating the download sequence. 2. **Core Logic Extraction (`libs/core`)**
+
+- Decoupled all shared business logic (`manager`, `store`, `backup`, `profile`, `provider`, `esoui`) from the `apps/desktop/internal` namespace.
+
+- Shifted these packages into a standalone, versionable Go module: `libs/core`.
+
+- The Wails Desktop UI now imports from `gitlab.com/bherville/mundus/libs/core`, drastically reducing its footprint and isolating GUI concerns from core functionality. 3. **CI/CD Pipeline & Nx Enhancements**
+
+- Updated GitHub Action workflows (`pr.yml` and `release.yml`) to cleanly cross-compile both the Wails UI and the CLI binaries simultaneously using dynamic matrix strategies.
+
+- Wired up Nx `project.json` configurations (`windows-amd64`, `linux-amd64`, `linux-arm64`) across `apps/desktop` and `apps/cli` to support seamless, unified build execution and checksum generation across both applications.
+
+- Transitioned CI runner commands from `npx` to `pnpm` to eliminate internal `.npmrc` configuration warnings during builds.
 
   ### UI & UX Standardizations
   1. **`AddonUrlInput` Standardization**
-     - Introduced a highly reusable, centralized React component (`AddonUrlInput.tsx`) to handle ESOUI URL parsing states.
-     - Completely refactored the UI to deploy this component across all applicable interfaces: `DownloadsView`, `UnmanagedResolver`, and `ResolveConflictModal`.
-     - The `Resolve Match` modal now provides users with a direct fallback mechanism to manually paste an Addon URL or ID if auto-resolution fails or no potential matches are found.
+
+- Introduced a highly reusable, centralized React component (`AddonUrlInput.tsx`) to handle ESOUI URL parsing states.
+
+- Completely refactored the UI to deploy this component across all applicable interfaces: `DownloadsView`, `UnmanagedResolver`, and `ResolveConflictModal`.
+
+- The `Resolve Match` modal now provides users with a direct fallback mechanism to manually paste an Addon URL or ID if auto-resolution fails or no potential matches are found.
 
   ### Bug Fixes
-  - **Needs Attention False Positives:** Resolved a persistent backend versioning issue where addons containing non-SemVer compliant version formats (e.g., 4-part versions like `2.0.1.9` found in `Shissu's LUA Memory`) were falling back to a fragile string-equality check. Replaced the logic with a robust, dynamically-sized numerical string parser and integrated preemptive whitespace trimming, successfully preventing these addons from being indefinitely flagged as "Needs Attention" or conflicting.
+
+- **Needs Attention False Positives:** Resolved a persistent backend versioning issue where addons containing non-SemVer compliant version formats (e.g., 4-part versions like `2.0.1.9` found in `Shissu's LUA Memory`) were falling back to a fragile string-equality check. Replaced the logic with a robust, dynamically-sized numerical string parser and integrated preemptive whitespace trimming, successfully preventing these addons from being indefinitely flagged as "Needs Attention" or conflicting.
+
+## 0.1.15
+
+### Patch Changes
+
+- Fixed Versioning
+
+  ## Changes
+
+- The last updated date is now presented in the header of the AddonDetailsModal slide out panel
+
+- The `Tasks` card in the sidebar is now expanded by default
+
+  ## Fixes
+
+- Fixed issue in build pipeline causing the releases to get incorrectly versioned
+
+## 0.1.14
+
+### Patch Changes
+
+- Resolved frontend and windows build failures
+
+  ## Fixes
+
+- frontend: replaced removed `Gitlab` icon from `lucide-react` with `SiGitlab`
+  from `@icons-pack/react-simple-icons`. Lucide removed all brand icons
+  in v1.0+, which was causing Rollup to fail during the frontend build.
+
+- backend: added missing `goversioninfo` dependency to `go.mod` to resolve
+  the Windows resource generation failure during the Docker build.
+
+## 0.1.12
+
+### Patch Changes
+
+- Added Last Updated Version
+
+  ## New Features
+
+- The UI will now show the last date an Addon was updated in the main AddonCards and AddonDetails screens
+
+## 0.1.11
+
+### Patch Changes
+
+- Optional Syntax Helper
+
+  ## Changes
+
+- The Autocomplete Search bar now has the ability to show/not show the syntax helper.
+
+- The Autocomplete Search instance in the DownloadsView no longer shows the syntax helper as its not useful
+
+## 0.1.10
+
+### Patch Changes
+
+- Implement decentralized addon catalog search, local disk caching, and dependency UI improvements:
+
+  ## Added
+
+- **Decentralized Addon Catalog Search**: Implemented direct search against the ESOUI API, bypassing the central `mundus-catalog` service.
+
+- **Local Disk Caching**: Added local disk caching in the user's config directory (`os.UserConfigDir()/mundus/filelist.json`) with a 24-hour expiration for the ESOUI catalog data. This mitigates API rate limits and IP ban risks.
+
+- **Filtered Dummy Dependencies**: Excluded dummy addon dependencies (e.g. data storage folders such as `AUI_FightData` or `CombatMetricsFightData`) from the dependency parser.
+
+- **Dependency UI Separation**: Split the unified dependency toggle in `AddonCard` into distinct "Depends On" and "Required By" sections.
+
+- **Advanced Search Integration**: Added autocomplete search to the Downloads view and an "Advanced Search" shortcut to the My Addons page.
+
+  ## Fixed
+
+- **Missing Addon Management** - Fixed issue where addons installed via the `Resolve Missing Dependencies` wizard weren't actually installed
+
+## 0.1.9
+
+### Patch Changes
+
+- Implement decentralized addon catalog search, local disk caching, and dependency UI improvements:
+
+- **Decentralized Addon Catalog Search**: Implemented direct search against the ESOUI API, bypassing the central `mundus-catalog` service.
+
+- **Local Disk Caching**: Added local disk caching in the user's config directory (`os.UserConfigDir()/mundus/filelist.json`) with a 24-hour expiration for the ESOUI catalog data. This mitigates API rate limits and IP ban risks.
+
+- **Filtered Dummy Dependencies**: Excluded dummy addon dependencies (e.g. data storage folders such as `AUI_FightData` or `CombatMetricsFightData`) from the dependency parser.
+
+- **Dependency UI Separation**: Split the unified dependency toggle in `AddonCard` into distinct "Depends On" and "Required By" sections.
+
+- **Advanced Search Integration**: Added autocomplete search to the Downloads view and an "Advanced Search" shortcut to the My Addons page.
+
+## 0.1.8
+
+### Patch Changes
+
+- Fixed Tests Command
+
+## 0.1.7
+
+### Patch Changes
+
+- Testing release pipeline
 
 ## 0.1.6
 
 ### Patch Changes
 
-- 567dc88: fix: sort function for addons now strictly sorts Needs Attention items at the top and correctly handles case-insensitivity
-- 7d50792: fix: make addon manifest parsing case-insensitive and properly handle extensions
+- Fixed Build Flow
+
+- fix: sort function for addons now strictly sorts Needs Attention items at the top and correctly handles case-insensitivity
+
+- fix: make addon manifest parsing case-insensitive and properly handle extensions
 
 ## 0.1.5
 
 ### Patch Changes
 
-- a144874: feat: implement queue system settings and concurrency limiters
+- Group Runner Support
+
+- feat: implement queue system settings and concurrency limiters
 
 ## 0.1.4
 
 ### Patch Changes
 
-- 3525736: Implement dependency visualization and orphaned library cleanup tool (issue 25), and fix uninstallation bug.
+- Added Missing Release Artifacts
+
+- Implement dependency visualization and orphaned library cleanup tool (issue 25), and fix uninstallation bug.
 
 ## 0.1.3
 
 ### Patch Changes
 
-- 04e991e: Added search, filter, and sort capabilities to the My Addons screen, including Author filters and an optimized Auto-Linker fuzzy matching algorithm.
+- The Windows binaries are now generated via linux builder
+
+- Added search, filter, and sort capabilities to the My Addons screen, including Author filters and an optimized Auto-Linker fuzzy matching algorithm.
 
 ## 0.1.2
 
 ### Patch Changes
 
-- dc7c5a3: Feature: Added "Automatically Check for Updates" on launch, a background scanning indicator, and an "Update All" button on the My Addons page.
+- Fixed Tailwind v4 Build Issue
+
+- Feature: Added "Automatically Check for Updates" on launch, a background scanning indicator, and an "Update All" button on the My Addons page.
 
 ## 0.1.1
 
 ### Patch Changes
 
-- f32378e: Implement Addon Profiles / Loadouts to quickly swap between addon setups, and added Cloud Sync configuration for custom prefixes and direct backend linking.
-- f32378e: Implement Cloud Sync for backups (Google Drive and S3)
+- Refactored Settings into subpages and added hash-based routing.
+
+- Implement Addon Profiles / Loadouts to quickly swap between addon setups, and added Cloud Sync configuration for custom prefixes and direct backend linking.
+
+- Implement Cloud Sync for backups (Google Drive and S3)
 
 ## 0.0.3
 
 ### Minor Changes
 
-- 6138b5d: feat: implement addon action menu and saved variables path config
-- 8aec262: Implemented a new Theme System allowing users to switch between Light, Dark, and System default UI modes.
+- feat: implement addon action menu and saved variables path config
+
+- Implemented a new Theme System allowing users to switch between Light, Dark, and System default UI modes.
 
 ## 0.0.2
 
 ### Patch Changes
 
-- 12def2d: Refactored React components to enforce reuse, implemented background task cancellation in backend and frontend, and excluded unmanaged addons from update checks.
+- Refactored React components to enforce reuse, implemented background task cancellation in backend and frontend, and excluded unmanaged addons from update checks.
 
   ### Features & Refactoring
-  - **Background Task Cancellation**: Upgraded the queue manager (`internal/queue/queue.go`) to use Go's standard `context.Context` to cleanly abort running operations. Refactored backend task handlers in `app.go` (`autoLinkUnmanaged`, `QueueUpdateCheck`, `QueueDownload`) to check `ctx.Done()` and exit gracefully. Added a "Cancel Task" button to the task UI and updated statuses.
-  - **Unmanaged Addon Update Exclusions**: Excluded unmanaged addons from update checks in `QueueUpdateCheck` to prevent redundant ESOUI API calls. Added a dedicated "Unmanaged Addons" section in the Updates view to display these addons.
-  - **Component Standardization**: Created `UIComponents.tsx` (reusable components for Loading, Error, Empty State, and Page Headers) and `TaskComponents.tsx` (reusable components for Task Status Badges, Logs, and Queue Cancel button) to eliminate UI duplication. Refactored `InstalledView`, `UpdatesView`, `DownloadsView`, `QueueView`, `QueueModal`, and `Sidebar` to consume these shared components.
 
-- cbcec55: Updated GitHub Actions checkout, setup-node, and action-setup workflows to use v6 to resolve Node.js 20 deprecation warnings.
+- **Background Task Cancellation**: Upgraded the queue manager (`internal/queue/queue.go`) to use Go's standard `context.Context` to cleanly abort running operations. Refactored backend task handlers in `app.go` (`autoLinkUnmanaged`, `QueueUpdateCheck`, `QueueDownload`) to check `ctx.Done()` and exit gracefully. Added a "Cancel Task" button to the task UI and updated statuses.
+
+- **Unmanaged Addon Update Exclusions**: Excluded unmanaged addons from update checks in `QueueUpdateCheck` to prevent redundant ESOUI API calls. Added a dedicated "Unmanaged Addons" section in the Updates view to display these addons.
+
+- **Component Standardization**: Created `UIComponents.tsx` (reusable components for Loading, Error, Empty State, and Page Headers) and `TaskComponents.tsx` (reusable components for Task Status Badges, Logs, and Queue Cancel button) to eliminate UI duplication. Refactored `InstalledView`, `UpdatesView`, `DownloadsView`, `QueueView`, `QueueModal`, and `Sidebar` to consume these shared components.
+
+- Updated GitHub Actions checkout, setup-node, and action-setup workflows to use v6 to resolve Node.js 20 deprecation warnings.
 
 ## 0.0.1
 
+### Minor Changes
+
+- feat: implement addon action menu and saved variables path config
+
 ### Patch Changes
 
-- 909113c: Initial release of the Mundus application with automated CI/CD!
+- Initial release of the Mundus application with automated CI/CD!
 
   ### Features
-  - **Application Core**: Built with Wails, Go, and React.
-  - **ESOUI Integration**: Search, download, and install add-ons directly from ESOUI.
-  - **Local Management**: Scan and auto-link unmanaged add-ons from your local ESO directory.
-  - **Minion Import**: Import existing `minion.xml` configuration to seamlessly migrate your add-ons.
-  - **Export/Import**: Backup your add-on list to CSV/JSON format.
-  - **Background Queue**: Asynchronous downloading and installation system for add-ons.
+
+- **Application Core**: Built with Wails, Go, and React.
+
+- **ESOUI Integration**: Search, download, and install add-ons directly from ESOUI.
+
+- **Local Management**: Scan and auto-link unmanaged add-ons from your local ESO directory.
+
+- **Minion Import**: Import existing `minion.xml` configuration to seamlessly migrate your add-ons.
+
+- **Export/Import**: Backup your add-on list to CSV/JSON format.
+
+- **Background Queue**: Asynchronous downloading and installation system for add-ons.
 
   ### UI & UX
-  - Modern, responsive React+Vite frontend with views for Queue Management, Installed Addons, and Settings.
-  - Quick setup wizard for first-time users.
+
+- Modern, responsive React+Vite frontend with views for Queue Management, Installed Addons, and Settings.
+
+- Quick setup wizard for first-time users.
 
   ### Infrastructure
-  - Automated multi-platform builds for Windows (x64/ARM) and Linux (x64/ARM).
-  - Husky pre-push hooks to enforce changesets and ensure clean commits.
 
-- 88187d2: feat(ci): automate version bumping and releases without a PR
-- eeede5f: fix: add implicitDependencies to desktop project to avoid nx race condition
-- cccc130: fix: add version fields to package.json so changesets can bump them
-- 6a59fdc: fix: add root to pnpm workspace
+- Automated multi-platform builds for Windows (x64/ARM) and Linux (x64/ARM).
+
+- Husky pre-push hooks to enforce changesets and ensure clean commits.
+
+- feat(ci): automate version bumping and releases without a PR
+
+- fix: add implicitDependencies to desktop project to avoid nx race condition
+
+- fix: add version fields to package.json so changesets can bump them
+
+- fix: add root to pnpm workspace
