@@ -953,6 +953,8 @@ export namespace store {
     social_email_verified?: boolean;
     social_token?: string;
     social_privacy_mode?: string;
+    social_discoverability?: string;
+    social_sharing_privacy?: string;
     social_profile_reset_notice?: boolean;
 
     static createFrom(source: any = {}) {
@@ -1015,6 +1017,8 @@ export namespace store {
       this.social_email_verified = source["social_email_verified"];
       this.social_token = source["social_token"];
       this.social_privacy_mode = source["social_privacy_mode"];
+      this.social_discoverability = source["social_discoverability"];
+      this.social_sharing_privacy = source["social_sharing_privacy"];
       this.social_profile_reset_notice = source["social_profile_reset_notice"];
     }
 

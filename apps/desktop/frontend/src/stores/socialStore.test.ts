@@ -145,6 +145,8 @@ describe("socialStore", () => {
       "Alice",
       "alice@example.com",
       "public",
+      "public",
+      "public",
     );
     expect(GetSocialNotifications).toHaveBeenCalled();
     expect(GetSocialFriends).toHaveBeenCalled();

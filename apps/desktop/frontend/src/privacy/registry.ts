@@ -55,6 +55,7 @@ export interface PrivacyServiceDefinition {
   icon: LucideIcon;
   endpoints: string[];
   subControl?: PrivacySubControl;
+  subControls?: PrivacySubControl[];
   legacyBaseline?: boolean;
 }
 
@@ -177,14 +178,14 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/api/v1/users/verify-email/*",
     ],
     legacyBaseline: false,
-    subControl: {
-      id: "social_privacy_mode",
-      configKey: "social_privacy_mode",
-      title: "Discoverability & Sharing Privacy",
-      description:
-        "Choose who can find your profile and send addon shares to your inbox.",
-      titleKey: "settings.privacy.socialPrivacyModeTitle",
-      descKey: "settings.privacy.socialPrivacyModeDesc",
+    subControls: [
+      {
+      id: "social_discoverability",
+      configKey: "social_discoverability",
+      title: "Profile Discoverability",
+      description: "Choose who can find your profile.",
+      titleKey: "settings.privacy.socialDiscoverabilityTitle",
+      descKey: "settings.privacy.socialDiscoverabilityDesc",
       type: "select",
       options: [
         {
@@ -204,7 +205,23 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
         },
       ],
       defaultValue: "public",
-    },
+      },
+      {
+        id: "social_sharing_privacy",
+        configKey: "social_sharing_privacy",
+        title: "Incoming Share Permissions",
+        description: "Choose who can send addon shares to your inbox.",
+        titleKey: "settings.privacy.socialSharingPrivacyTitle",
+        descKey: "settings.privacy.socialSharingPrivacyDesc",
+        type: "select",
+        options: [
+          { label: "Public (Everyone)", value: "public", labelKey: "settings.privacy.socialPrivacyPublic" },
+          { label: "Friends Only", value: "friends_only", labelKey: "settings.privacy.socialPrivacyFriends" },
+          { label: "Private (Hidden)", value: "private", labelKey: "settings.privacy.socialPrivacyPrivate" },
+        ],
+        defaultValue: "public",
+      },
+    ],
   },
 ];
 
@@ -215,6 +232,8 @@ export interface PrivacyValues {
   load_remote_media: boolean;
   social_enabled?: boolean;
   social_privacy_mode?: string;
+  social_discoverability?: string;
+  social_sharing_privacy?: string;
   [key: string]: any;
 }
 
@@ -225,7 +244,9 @@ export function extractPrivacyValues(config: any): PrivacyValues {
     auto_check_addon_updates: true,
     load_remote_media: true,
     social_enabled: true,
-    social_privacy_mode: "public",
+    social_privacy_mode: config?.social_privacy_mode || "public",
+    social_discoverability: config?.social_discoverability || config?.social_privacy_mode || "public",
+    social_sharing_privacy: config?.social_sharing_privacy || config?.social_privacy_mode || "public",
   };
 
   for (const svc of PRIVACY_SERVICES) {
@@ -235,12 +256,8 @@ export function extractPrivacyValues(config: any): PrivacyValues {
       values[svc.configKey] = svc.defaultBool;
     }
 
-    if (svc.subControl) {
-      if (config && config[svc.subControl.configKey] !== undefined) {
-        values[svc.subControl.configKey] = config[svc.subControl.configKey];
-      } else {
-        values[svc.subControl.configKey] = svc.subControl.defaultValue;
-      }
+    for (const control of [...(svc.subControl ? [svc.subControl] : []), ...(svc.subControls || [])]) {
+      values[control.configKey] = config?.[control.configKey] ?? (control.configKey === "social_discoverability" || control.configKey === "social_sharing_privacy" ? config?.social_privacy_mode : undefined) ?? control.defaultValue;
     }
   }
 
@@ -294,8 +311,10 @@ export function buildPrivacyConfigPatch(
     if (values[svc.configKey] !== undefined) {
       patch[svc.configKey] = values[svc.configKey];
     }
-    if (svc.subControl && values[svc.subControl.configKey] !== undefined) {
-      patch[svc.subControl.configKey] = values[svc.subControl.configKey];
+    for (const control of [...(svc.subControl ? [svc.subControl] : []), ...(svc.subControls || [])]) {
+      if (values[control.configKey] !== undefined) {
+        patch[control.configKey] = values[control.configKey];
+      }
     }
   }
   if (config) {

@@ -84,6 +84,8 @@ describe("SocialOnboardingModal", () => {
         "dragonborn",
         "",
         "public",
+        "public",
+        "public",
       );
       expect(handleClose).toHaveBeenCalled();
     });

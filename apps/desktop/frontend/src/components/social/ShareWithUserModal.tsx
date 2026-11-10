@@ -117,7 +117,9 @@ export function ShareWithUserModal() {
         handleInput.trim(),
         displayNameInput.trim() || handleInput.trim(),
         emailInput.trim(),
-        "public",
+        config?.social_sharing_privacy || config?.social_privacy_mode || "public",
+        config?.social_discoverability || config?.social_privacy_mode || "public",
+        config?.social_sharing_privacy || config?.social_privacy_mode || "public",
       );
       await fetchConfig();
       toast.success(`Claimed @${handleInput.trim()}! You can now send shares.`);

@@ -273,6 +273,8 @@ export function RegisterSocialProfile(
   arg2: string,
   arg3: string,
   arg4: string,
+  arg5: string,
+  arg6: string,
 ): Promise<social.UserProfile>;
 
 export function UpdateSocialProfile(
@@ -280,6 +282,8 @@ export function UpdateSocialProfile(
   arg2: string,
   arg3: string,
   arg4: string,
+  arg5: string,
+  arg6: string,
 ): Promise<social.UserProfile>;
 
 export function RequestSocialAccountRecovery(arg1: string): Promise<void>;

@@ -74,10 +74,12 @@ type Config struct {
 	SocialEmail                 string                  `json:"social_email,omitempty" mapstructure:"social_email"`
 	SocialEmailVerified         bool                    `json:"social_email_verified" mapstructure:"social_email_verified"`
 	SocialToken                 string                  `json:"social_token,omitempty" mapstructure:"social_token"`
-	SocialPrivacyMode           string                  `json:"social_privacy_mode,omitempty" mapstructure:"social_privacy_mode"` // "public", "friends_only", "private"
+	SocialPrivacyMode           string                  `json:"social_privacy_mode,omitempty" mapstructure:"social_privacy_mode"`       // "public", "friends_only", "private"
+	SocialDiscoverability       string                  `json:"social_discoverability,omitempty" mapstructure:"social_discoverability"` // "public", "friends_only", "private"
+	SocialSharingPrivacy        string                  `json:"social_sharing_privacy,omitempty" mapstructure:"social_sharing_privacy"` // "public", "friends_only", "private"
 	// SocialProfileResetNotice is set when the server revoked/removed the user's social profile,
 	// and persists until the user claims a new handle or dismisses the notice.
-	SocialProfileResetNotice bool `json:"social_profile_reset_notice,omitempty" mapstructure:"social_profile_reset_notice"`
+	SocialProfileResetNotice bool                  `json:"social_profile_reset_notice,omitempty" mapstructure:"social_profile_reset_notice"`
 	CustomAccounts           []domain.AccountScope `json:"custom_accounts,omitempty" mapstructure:"custom_accounts"`
 	HiddenScopes             []string              `json:"hidden_scopes,omitempty" mapstructure:"hidden_scopes"`
 	ProfileLinks             map[string]string     `json:"profile_links,omitempty" mapstructure:"profile_links"`
@@ -86,6 +88,30 @@ type Config struct {
 // IsServiceEnabled checks whether the given privacy service is enabled in this configuration.
 func (c Config) IsServiceEnabled(id privacy.ServiceID) bool {
 	return privacy.IsEnabled(c, id)
+}
+
+// GetSocialDiscoverability returns the configured discoverability mode ("public", "friends_only", "private"),
+// falling back to SocialPrivacyMode or "public" if unconfigured.
+func (c Config) GetSocialDiscoverability() string {
+	if c.SocialDiscoverability != "" {
+		return c.SocialDiscoverability
+	}
+	if c.SocialPrivacyMode != "" {
+		return c.SocialPrivacyMode
+	}
+	return "public"
+}
+
+// GetSocialSharingPrivacy returns the configured sharing privacy mode ("public", "friends_only", "private"),
+// falling back to SocialPrivacyMode or "public" if unconfigured.
+func (c Config) GetSocialSharingPrivacy() string {
+	if c.SocialSharingPrivacy != "" {
+		return c.SocialSharingPrivacy
+	}
+	if c.SocialPrivacyMode != "" {
+		return c.SocialPrivacyMode
+	}
+	return "public"
 }
 
 // GetConfig retrieves the application configuration using Viper.
@@ -108,6 +134,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				Theme:                       "system",
 				Locale:                      "en",
 				SocialPrivacyMode:           privacy.DefaultSocialPrivacyMode,
+				SocialDiscoverability:       privacy.DefaultSocialDiscoverability,
+				SocialSharingPrivacy:        privacy.DefaultSocialSharingPrivacy,
 				SuppressedPrompts:           make(map[string]bool),
 				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
 			}

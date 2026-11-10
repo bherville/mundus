@@ -28,6 +28,15 @@ When upgrading Mundus to a new version, you are never silently opted into newly 
 - Any newly introduced network service triggers the **New Privacy Features Review Modal** (`PrivacyFeatureModal`) on first startup.
 - You can review the exact remote endpoints contacted and choose to enable or disable each capability before any network request is sent.
 
+## Social privacy controls {#social-privacy}
+
+Social privacy has two independent controls in **Settings → Privacy → Social** (also available in the onboarding privacy review):
+
+- **Profile discoverability** controls who can find your profile in user search: public, friends only, or private.
+- **Incoming share permissions** controls who can send addon shares to your inbox: public, friends only, or private.
+
+Changing one control does not change the other. Existing profiles keep their previous privacy mode for both controls when the server migration runs. The CLI supports separate `--discoverability` and `--sharing` options when registering a profile; `--privacy` remains available as a compatibility default.
+
 ## Offline Fallbacks
 
 Mundus can operate in 100% offline environments:

@@ -23,11 +23,13 @@ func TestClient_RegisterAndSearch(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(RegisterProfileResponse{
 			User: UserProfile{
-				ID:          "user-123",
-				Handle:      req["handle"],
-				DisplayName: req["display_name"],
-				PrivacyMode: req["privacy_mode"],
-				CreatedAt:   1234567890,
+				ID:                  "user-123",
+				Handle:              req["handle"],
+				DisplayName:         req["display_name"],
+				PrivacyMode:         req["privacy_mode"],
+				DiscoverabilityMode: req["discoverability_mode"],
+				SharingMode:         req["sharing_mode"],
+				CreatedAt:           1234567890,
 			},
 			Token: "mock-bearer-token-123",
 		})
@@ -83,12 +85,15 @@ func TestClient_RegisterAndSearch(t *testing.T) {
 	client.SetBaseURL(server.URL)
 
 	// 1. Register Profile
-	regRes, err := client.RegisterProfile("alice", "Alice", "alice@example.com", "public")
+	regRes, err := client.RegisterProfile("alice", "Alice", "alice@example.com", "friends_only", "public", "friends_only")
 	if err != nil {
 		t.Fatalf("RegisterProfile failed: %v", err)
 	}
 	if regRes.User.Handle != "alice" || regRes.Token != "mock-bearer-token-123" {
 		t.Errorf("Unexpected register result: %+v", regRes)
+	}
+	if regRes.User.DiscoverabilityMode != "public" || regRes.User.SharingMode != "friends_only" {
+		t.Errorf("Unexpected discoverability/sharing modes: %+v", regRes.User)
 	}
 
 	// 2. Search Users

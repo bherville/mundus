@@ -465,11 +465,21 @@ export default {
         typeof body.email === "string" && body.email.trim()
           ? body.email.trim().toLowerCase()
           : null;
-      const privacyMode = ["public", "friends_only", "private"].includes(
-        body.privacy_mode,
+      const discoverabilityMode = ["public", "friends_only", "private"].includes(
+        body.discoverability_mode,
       )
-        ? body.privacy_mode
-        : "public";
+        ? body.discoverability_mode
+        : ["public", "friends_only", "private"].includes(body.privacy_mode)
+          ? body.privacy_mode
+          : "public";
+      const sharingMode = ["public", "friends_only", "private"].includes(
+        body.sharing_mode,
+      )
+        ? body.sharing_mode
+        : ["public", "friends_only", "private"].includes(body.privacy_mode)
+          ? body.privacy_mode
+          : "public";
+      const privacyMode = sharingMode;
 
       const tokenBytes = new Uint8Array(32);
       crypto.getRandomValues(tokenBytes);
@@ -482,7 +492,7 @@ export default {
 
       try {
         await env.DB.prepare(
-          "INSERT INTO users (id, handle, display_name, email, token_hash, privacy_mode, last_active_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO users (id, handle, display_name, email, token_hash, privacy_mode, discoverability_mode, sharing_mode, last_active_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
           .bind(
             userId,
@@ -491,6 +501,8 @@ export default {
             email,
             tokenHash,
             privacyMode,
+            discoverabilityMode,
+            sharingMode,
             now,
             now,
             now,
@@ -559,6 +571,8 @@ export default {
               email: email || undefined,
               email_verified: false,
               privacy_mode: privacyMode,
+              discoverability_mode: discoverabilityMode,
+              sharing_mode: sharingMode,
               created_at: now,
               updated_at: now,
             },
@@ -706,7 +720,7 @@ export default {
 
       const cleanHandle = identifier.replace(/^@/, "");
       const user: any = await env.DB.prepare(
-        "SELECT id, handle, display_name, email, privacy_mode FROM users WHERE handle = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1",
+        "SELECT id, handle, display_name, email, privacy_mode, discoverability_mode, sharing_mode FROM users WHERE handle = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1",
       )
         .bind(cleanHandle, identifier.toLowerCase())
         .first();
@@ -806,7 +820,7 @@ export default {
       }
 
       const updatedUser: any = await env.DB.prepare(
-        "SELECT id, handle, display_name, email, email_verified, privacy_mode, created_at, updated_at FROM users WHERE id = ?",
+        "SELECT id, handle, display_name, email, email_verified, privacy_mode, discoverability_mode, sharing_mode, created_at, updated_at FROM users WHERE id = ?",
       )
         .bind(user.id)
         .first();
@@ -815,6 +829,12 @@ export default {
         user: {
           ...updatedUser,
           email_verified: Boolean(updatedUser.email_verified),
+          discoverability_mode:
+            updatedUser.discoverability_mode ||
+            updatedUser.privacy_mode ||
+            "public",
+          sharing_mode:
+            updatedUser.sharing_mode || updatedUser.privacy_mode || "public",
         },
         token,
       });
@@ -1085,7 +1105,7 @@ export default {
         );
 
         let usersQuery = `
-          SELECT u.id, u.handle, u.display_name, u.email, u.privacy_mode, u.created_at, u.updated_at,
+          SELECT u.id, u.handle, u.display_name, u.email, u.privacy_mode, u.discoverability_mode, u.sharing_mode, u.created_at, u.updated_at,
                  (SELECT COUNT(*) FROM shares s WHERE s.sender_id = u.id) AS sent_shares_count,
                  (SELECT COUNT(*) FROM shares s WHERE s.recipient_id = u.id) AS received_shares_count,
                  (SELECT COUNT(*) FROM friendships f WHERE f.user_id = u.id AND f.status = 'accepted') AS friends_count
@@ -1178,17 +1198,36 @@ export default {
           typeof body.display_name === "string" && body.display_name.trim()
             ? body.display_name.trim()
             : user.display_name;
-        const newPrivacy = ["public", "friends_only", "private"].includes(
-          body.privacy_mode,
+        const newDiscoverability = ["public", "friends_only", "private"].includes(
+          body.discoverability_mode,
         )
-          ? body.privacy_mode
-          : user.privacy_mode;
+          ? body.discoverability_mode
+          : ["public", "friends_only", "private"].includes(body.privacy_mode)
+            ? body.privacy_mode
+            : user.discoverability_mode || user.privacy_mode || "public";
+        const newSharing = ["public", "friends_only", "private"].includes(
+          body.sharing_mode,
+        )
+          ? body.sharing_mode
+          : ["public", "friends_only", "private"].includes(body.privacy_mode)
+            ? body.privacy_mode
+            : user.sharing_mode || user.privacy_mode || "public";
+        const newPrivacy = newSharing;
         const now = Date.now();
 
         await env.DB.prepare(
-          "UPDATE users SET handle = ?, display_name = ?, email = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
+          "UPDATE users SET handle = ?, display_name = ?, email = ?, privacy_mode = ?, discoverability_mode = ?, sharing_mode = ?, updated_at = ? WHERE id = ?",
         )
-          .bind(newHandle, newDisplayName, newEmail, newPrivacy, now, userId)
+          .bind(
+            newHandle,
+            newDisplayName,
+            newEmail,
+            newPrivacy,
+            newDiscoverability,
+            newSharing,
+            now,
+            userId,
+          )
           .run();
 
         return jsonResponse({
@@ -1198,6 +1237,8 @@ export default {
             display_name: newDisplayName,
             email: newEmail,
             privacy_mode: newPrivacy,
+            discoverability_mode: newDiscoverability,
+            sharing_mode: newSharing,
             created_at: user.created_at,
             updated_at: now,
           },
@@ -1576,7 +1617,7 @@ export default {
     const tokenHash = await hashToken(token);
 
     const currentUser: any = await env.DB.prepare(
-      "SELECT id, handle, display_name, email, email_verified, privacy_mode, last_active_at, created_at, updated_at FROM users WHERE token_hash = ?",
+      "SELECT id, handle, display_name, email, email_verified, privacy_mode, discoverability_mode, sharing_mode, last_active_at, created_at, updated_at FROM users WHERE token_hash = ?",
     )
       .bind(tokenHash)
       .first();
@@ -1605,6 +1646,10 @@ export default {
     }
 
     currentUser.email_verified = Boolean(currentUser.email_verified);
+    currentUser.discoverability_mode =
+      currentUser.discoverability_mode || currentUser.privacy_mode || "public";
+    currentUser.sharing_mode =
+      currentUser.sharing_mode || currentUser.privacy_mode || "public";
 
     // 2. Profile: GET users/me, PATCH users/me, DELETE users/me
     if (path === "users/me") {
@@ -1668,16 +1713,26 @@ export default {
           typeof body.display_name === "string" && body.display_name.trim()
             ? body.display_name.trim()
             : currentUser.display_name;
-        const newPrivacy = ["public", "friends_only", "private"].includes(
-          body.privacy_mode,
+        const newDiscoverability = ["public", "friends_only", "private"].includes(
+          body.discoverability_mode,
         )
-          ? body.privacy_mode
-          : currentUser.privacy_mode;
+          ? body.discoverability_mode
+          : ["public", "friends_only", "private"].includes(body.privacy_mode)
+            ? body.privacy_mode
+            : currentUser.discoverability_mode || currentUser.privacy_mode || "public";
+        const newSharing = ["public", "friends_only", "private"].includes(
+          body.sharing_mode,
+        )
+          ? body.sharing_mode
+          : ["public", "friends_only", "private"].includes(body.privacy_mode)
+            ? body.privacy_mode
+            : currentUser.sharing_mode || currentUser.privacy_mode || "public";
+        const newPrivacy = newSharing;
         const patchNow = Date.now();
 
         try {
           await env.DB.prepare(
-            "UPDATE users SET handle = ?, display_name = ?, email = ?, email_verified = ?, privacy_mode = ?, updated_at = ? WHERE id = ?",
+            "UPDATE users SET handle = ?, display_name = ?, email = ?, email_verified = ?, privacy_mode = ?, discoverability_mode = ?, sharing_mode = ?, updated_at = ? WHERE id = ?",
           )
             .bind(
               newHandle,
@@ -1685,6 +1740,8 @@ export default {
               newEmail,
               newEmailVerified,
               newPrivacy,
+              newDiscoverability,
+              newSharing,
               patchNow,
               currentUser.id,
             )
@@ -1711,6 +1768,8 @@ export default {
           email: newEmail,
           email_verified: Boolean(newEmailVerified),
           privacy_mode: newPrivacy,
+          discoverability_mode: newDiscoverability,
+          sharing_mode: newSharing,
           updated_at: patchNow,
         });
       }
@@ -1962,11 +2021,15 @@ export default {
       }
 
       const results = await env.DB.prepare(
-        `SELECT u.id, u.handle, u.display_name, u.privacy_mode,
+        `SELECT u.id, u.handle, u.display_name, u.privacy_mode, u.discoverability_mode, u.sharing_mode,
                 EXISTS(SELECT 1 FROM friendships f WHERE f.user_id = ? AND f.friend_id = u.id AND f.status = 'accepted') AS is_friend
          FROM users u
          WHERE u.id != ?
-           AND u.privacy_mode != 'private'
+           AND (
+             u.discoverability_mode = 'public'
+             OR (u.discoverability_mode = 'friends_only' AND EXISTS(SELECT 1 FROM friendships f2 WHERE f2.user_id = ? AND f2.friend_id = u.id AND f2.status = 'accepted'))
+             OR (u.discoverability_mode IS NULL AND u.privacy_mode != 'private')
+           )
            AND (u.handle = ? OR u.handle LIKE ? || '%' OR u.display_name LIKE ? || '%' OR u.handle LIKE '%' || ? || '%' OR u.display_name LIKE '%' || ? || '%' OR u.email = ? OR u.id = ?)
            AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?))
          ORDER BY
@@ -1979,6 +2042,7 @@ export default {
          LIMIT 20`,
       )
         .bind(
+          currentUser.id,
           currentUser.id,
           currentUser.id,
           q,
@@ -2001,6 +2065,9 @@ export default {
           handle: r.handle,
           display_name: r.display_name,
           privacy_mode: r.privacy_mode,
+          discoverability_mode:
+            r.discoverability_mode || r.privacy_mode || "public",
+          sharing_mode: r.sharing_mode || r.privacy_mode || "public",
           is_friend: Boolean(r.is_friend),
         })),
       });
@@ -2038,7 +2105,7 @@ export default {
 
       // Check recipient privacy & blocks
       const recipient: any = await env.DB.prepare(
-        `SELECT id, privacy_mode,
+        `SELECT id, privacy_mode, discoverability_mode, sharing_mode,
                 EXISTS(SELECT 1 FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'accepted') AS is_friend,
                 EXISTS(SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)) AS is_blocked
          FROM users WHERE id = ?`,
@@ -2060,10 +2127,12 @@ export default {
       if (recipient.is_blocked) {
         return jsonResponse({ error: "Unable to share with this user" }, 403);
       }
-      if (recipient.privacy_mode === "private") {
+      const recipientSharing =
+        recipient.sharing_mode || recipient.privacy_mode || "public";
+      if (recipientSharing === "private") {
         return jsonResponse({ error: "This user does not accept shares" }, 403);
       }
-      if (recipient.privacy_mode === "friends_only" && !recipient.is_friend) {
+      if (recipientSharing === "friends_only" && !recipient.is_friend) {
         return jsonResponse(
           { error: "This user only accepts shares from friends" },
           403,
@@ -2220,7 +2289,7 @@ export default {
     if (path === "social/friends") {
       if (request.method === "GET") {
         const friends = await env.DB.prepare(
-          `SELECT u.id, u.handle, u.display_name, u.privacy_mode, 1 as is_friend
+          `SELECT u.id, u.handle, u.display_name, u.privacy_mode, u.discoverability_mode, u.sharing_mode, 1 as is_friend
            FROM friendships f
            JOIN users u ON f.friend_id = u.id
            WHERE f.user_id = ? AND f.status = 'accepted'`,
@@ -2247,7 +2316,7 @@ export default {
           .all();
 
         const blocked = await env.DB.prepare(
-          `SELECT u.id, u.handle, u.display_name, u.privacy_mode, 0 as is_friend
+          `SELECT u.id, u.handle, u.display_name, u.privacy_mode, u.discoverability_mode, u.sharing_mode, 0 as is_friend
            FROM blocks b
            JOIN users u ON b.blocked_id = u.id
            WHERE b.blocker_id = ?`,
@@ -2258,12 +2327,18 @@ export default {
         return jsonResponse({
           friends: (friends.results || []).map((r: any) => ({
             ...r,
+            discoverability_mode:
+              r.discoverability_mode || r.privacy_mode || "public",
+            sharing_mode: r.sharing_mode || r.privacy_mode || "public",
             is_friend: Boolean(r.is_friend),
           })),
           incoming_requests: incoming.results || [],
           outgoing_requests: outgoing.results || [],
           blocked_users: (blocked.results || []).map((r: any) => ({
             ...r,
+            discoverability_mode:
+              r.discoverability_mode || r.privacy_mode || "public",
+            sharing_mode: r.sharing_mode || r.privacy_mode || "public",
             is_friend: Boolean(r.is_friend),
           })),
         });
@@ -2322,6 +2397,14 @@ export default {
                 handle: currentUser.handle,
                 display_name: currentUser.display_name,
                 privacy_mode: currentUser.privacy_mode,
+                discoverability_mode:
+                  currentUser.discoverability_mode ||
+                  currentUser.privacy_mode ||
+                  "public",
+                sharing_mode:
+                  currentUser.sharing_mode ||
+                  currentUser.privacy_mode ||
+                  "public",
                 is_friend: false,
               },
               timestamp: now,
@@ -2378,6 +2461,14 @@ export default {
                   handle: currentUser.handle,
                   display_name: currentUser.display_name,
                   privacy_mode: currentUser.privacy_mode,
+                  discoverability_mode:
+                    currentUser.discoverability_mode ||
+                    currentUser.privacy_mode ||
+                    "public",
+                  sharing_mode:
+                    currentUser.sharing_mode ||
+                    currentUser.privacy_mode ||
+                    "public",
                   is_friend: true,
                 },
                 timestamp: now,
