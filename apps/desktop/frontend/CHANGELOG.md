@@ -1,5 +1,11 @@
 # desktop-frontend
 
+## 0.56.1
+
+### Patch Changes
+
+- Separate social profile discoverability from incoming addon sharing permissions and expose both controls in the desktop app and CLI.
+
 ## 0.56.0
 
 ### Minor Changes
