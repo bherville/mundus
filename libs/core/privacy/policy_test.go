@@ -60,6 +60,12 @@ func TestRegistry_AllServicesAndDefaults(t *testing.T) {
 	if v.GetString("social_privacy_mode") != "public" {
 		t.Errorf("expected social_privacy_mode public, got %s", v.GetString("social_privacy_mode"))
 	}
+	if v.GetString("social_discoverability") != "public" {
+		t.Errorf("expected social_discoverability public, got %s", v.GetString("social_discoverability"))
+	}
+	if v.GetString("social_sharing_privacy") != "public" {
+		t.Errorf("expected social_sharing_privacy public, got %s", v.GetString("social_sharing_privacy"))
+	}
 
 	// Verify legacy baseline map and unacknowledged detection
 	baseline := privacy.LegacyBaselineMap()

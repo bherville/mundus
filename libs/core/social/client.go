@@ -153,13 +153,34 @@ func (c *Client) doRequest(req *http.Request, out interface{}) error {
 	return nil
 }
 
-// RegisterProfile registers a new user handle with optional email and privacy mode.
-func (c *Client) RegisterProfile(handle, displayName, email, privacyMode string) (*RegisterProfileResponse, error) {
+// RegisterProfile registers a new user handle with optional email and privacy modes.
+// extraModes optionally accepts discoverabilityMode (extraModes[0]) and sharingMode (extraModes[1]).
+func (c *Client) RegisterProfile(handle, displayName, email, privacyMode string, extraModes ...string) (*RegisterProfileResponse, error) {
+	discMode := privacyMode
+	sharingMode := privacyMode
+	if len(extraModes) > 0 && extraModes[0] != "" {
+		discMode = extraModes[0]
+	}
+	if len(extraModes) > 1 && extraModes[1] != "" {
+		sharingMode = extraModes[1]
+	}
+	if discMode == "" {
+		discMode = "public"
+	}
+	if sharingMode == "" {
+		sharingMode = "public"
+	}
+	if privacyMode == "" {
+		privacyMode = sharingMode
+	}
+
 	reqBody := map[string]string{
-		"handle":       handle,
-		"display_name": displayName,
-		"email":        email,
-		"privacy_mode": privacyMode,
+		"handle":               handle,
+		"display_name":         displayName,
+		"email":                email,
+		"privacy_mode":         privacyMode,
+		"discoverability_mode": discMode,
+		"sharing_mode":         sharingMode,
 	}
 
 	req, err := c.newRequest(http.MethodPost, "users/register", reqBody)
@@ -192,12 +213,33 @@ func (c *Client) GetMyProfile() (*UserProfile, error) {
 }
 
 // UpdateMyProfile updates the authenticated user's handle, display name, email, or privacy mode.
-func (c *Client) UpdateMyProfile(handle, displayName, email, privacyMode string) (*UserProfile, error) {
+// extraModes optionally accepts discoverabilityMode (extraModes[0]) and sharingMode (extraModes[1]).
+func (c *Client) UpdateMyProfile(handle, displayName, email, privacyMode string, extraModes ...string) (*UserProfile, error) {
+	discMode := privacyMode
+	sharingMode := privacyMode
+	if len(extraModes) > 0 && extraModes[0] != "" {
+		discMode = extraModes[0]
+	}
+	if len(extraModes) > 1 && extraModes[1] != "" {
+		sharingMode = extraModes[1]
+	}
+	if discMode == "" {
+		discMode = "public"
+	}
+	if sharingMode == "" {
+		sharingMode = "public"
+	}
+	if privacyMode == "" {
+		privacyMode = sharingMode
+	}
+
 	reqBody := map[string]string{
-		"handle":       handle,
-		"display_name": displayName,
-		"email":        email,
-		"privacy_mode": privacyMode,
+		"handle":               handle,
+		"display_name":         displayName,
+		"email":                email,
+		"privacy_mode":         privacyMode,
+		"discoverability_mode": discMode,
+		"sharing_mode":         sharingMode,
 	}
 
 	req, err := c.newRequest(http.MethodPatch, "users/me", reqBody)

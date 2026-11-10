@@ -55,16 +55,25 @@ class MockD1Database {
 
   async execute(sql: string, params: any[]) {
     const s = sql.trim();
-    if (s.startsWith("SELECT id, privacy_mode,")) {
+    if (s.includes("SELECT id, privacy_mode")) {
       const recipientId = params[0];
       const user = this.tables.users.find((u) => u.id === recipientId);
       if (!user) return { results: [] };
+      const isFriend = this.tables.friendships.some(
+        (f) =>
+          ((f.user_id === params[0] && f.friend_id === params[1]) ||
+            (f.user_id === params[1] && f.friend_id === params[0])) &&
+          f.status === "accepted",
+      );
       return {
         results: [
           {
             id: user.id,
             privacy_mode: user.privacy_mode || "public",
-            is_friend: 0,
+            discoverability_mode:
+              user.discoverability_mode || user.privacy_mode || "public",
+            sharing_mode: user.sharing_mode || user.privacy_mode || "public",
+            is_friend: isFriend ? 1 : 0,
             is_blocked: 0,
           },
         ],
@@ -164,10 +173,26 @@ class MockD1Database {
         email,
         token_hash,
         privacy_mode,
+        discoverability_mode,
+        sharing_mode,
         last_active_at,
         created_at,
         updated_at;
-      if (params.length === 9) {
+      if (params.length === 11) {
+        [
+          id,
+          handle,
+          display_name,
+          email,
+          token_hash,
+          privacy_mode,
+          discoverability_mode,
+          sharing_mode,
+          last_active_at,
+          created_at,
+          updated_at,
+        ] = params;
+      } else if (params.length === 9) {
         [
           id,
           handle,
@@ -179,6 +204,8 @@ class MockD1Database {
           created_at,
           updated_at,
         ] = params;
+        discoverability_mode = privacy_mode;
+        sharing_mode = privacy_mode;
       } else {
         [
           id,
@@ -190,6 +217,8 @@ class MockD1Database {
           created_at,
           updated_at,
         ] = params;
+        discoverability_mode = privacy_mode;
+        sharing_mode = privacy_mode;
         last_active_at = updated_at;
       }
       if (
@@ -207,6 +236,8 @@ class MockD1Database {
         email_verified: 0,
         token_hash,
         privacy_mode,
+        discoverability_mode: discoverability_mode || privacy_mode || "public",
+        sharing_mode: sharing_mode || privacy_mode || "public",
         last_active_at: last_active_at || 0,
         dormancy_warned_at: null,
         created_at,
@@ -458,7 +489,18 @@ class MockD1Database {
         user.handle = params[0];
         user.display_name = params[1];
         user.email = params[2];
-        if (params.length === 7) {
+        if (params.length === 9) {
+          user.email_verified = params[3];
+          user.privacy_mode = params[4];
+          user.discoverability_mode = params[5];
+          user.sharing_mode = params[6];
+          user.updated_at = params[7];
+        } else if (params.length === 8) {
+          user.privacy_mode = params[3];
+          user.discoverability_mode = params[4];
+          user.sharing_mode = params[5];
+          user.updated_at = params[6];
+        } else if (params.length === 7) {
           user.email_verified = params[3];
           user.privacy_mode = params[4];
           user.updated_at = params[5];
@@ -1577,6 +1619,114 @@ describe("Social Worker Endpoints", () => {
       expect(typeof friendsData.blocked_users[0].is_friend).toBe("boolean");
       expect(friendsData.blocked_users[0].is_friend).toBe(false);
     });
+
+    it("allows a user to be publicly discoverable while only allowing friends to share addons", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // 1. Register Alice: public discoverability, friends_only sharing
+      const regAlice = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "10.0.0.1",
+          },
+          body: JSON.stringify({
+            handle: "alice_split",
+            display_name: "Alice Split",
+            discoverability_mode: "public",
+            sharing_mode: "friends_only",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(regAlice.status).toBe(201);
+      const { user: userAlice, token: tokenAlice } = await regAlice.json();
+      expect(userAlice.discoverability_mode).toBe("public");
+      expect(userAlice.sharing_mode).toBe("friends_only");
+
+      // 2. Register Bob
+      const regBob = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "cf-connecting-ip": "10.0.0.2",
+          },
+          body: JSON.stringify({
+            handle: "bob_split",
+            display_name: "Bob Split",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(regBob.status).toBe(201);
+      const { user: userBob, token: tokenBob } = await regBob.json();
+
+      // 3. Bob attempts to share an addon with Alice before becoming friends -> 403
+      const createShareReq = () =>
+        new Request("http://localhost/mundus/api/v1/social/share", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${tokenBob}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            recipient_id: userAlice.id,
+            kind: "addon",
+            addon_id: "999",
+          }),
+        });
+      const shareRes = await worker.fetch(createShareReq(), testEnv, {});
+      expect(shareRes.status).toBe(403);
+      const shareErr = await shareRes.json();
+      expect(shareErr.error).toContain("only accepts shares from friends");
+
+      // 4. Alice and Bob become friends
+      testDb.tables.friendships.push(
+        {
+          user_id: userAlice.id,
+          friend_id: userBob.id,
+          status: "accepted",
+          requester_id: userBob.id,
+          created_at: Date.now(),
+          updated_at: Date.now(),
+        },
+        {
+          user_id: userBob.id,
+          friend_id: userAlice.id,
+          status: "accepted",
+          requester_id: userBob.id,
+          created_at: Date.now(),
+          updated_at: Date.now(),
+        },
+      );
+
+      // 5. Bob shares again -> 201 Created
+      const shareRes2 = await worker.fetch(createShareReq(), testEnv, {});
+      expect(shareRes2.status).toBe(201);
+
+      // 6. Test updating settings via PATCH /mundus/api/v1/users/me
+      const patchReq = new Request("http://localhost/mundus/api/v1/users/me", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${tokenAlice}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          discoverability_mode: "private",
+          sharing_mode: "public",
+        }),
+      });
+      const patchRes = await worker.fetch(patchReq, testEnv, {});
+      expect(patchRes.status).toBe(200);
+      const patchData = await patchRes.json();
+      expect(patchData.discoverability_mode).toBe("private");
+      expect(patchData.sharing_mode).toBe("public");
+    });
   });
 
   describe("D1 Migrations & Scaling Safeguards", () => {
@@ -1624,6 +1774,7 @@ describe("Social Worker Endpoints", () => {
         "idx_shares_sender", // Sender share purge
         "idx_shares_recipient", // Inbox listing
         "idx_shares_expires", // Expired cleanup cron
+        "idx_users_discoverability", // Discoverability search filter
       ];
 
       for (const idx of expectedIndexes) {

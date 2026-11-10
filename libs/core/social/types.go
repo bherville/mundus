@@ -4,23 +4,27 @@ import "encoding/json"
 
 // UserProfile represents the profile information of a registered Mundus user.
 type UserProfile struct {
-	ID            string `json:"id"`
-	Handle        string `json:"handle"`
-	DisplayName   string `json:"display_name"`
-	Email         string `json:"email,omitempty"`
-	EmailVerified bool   `json:"email_verified"`
-	PrivacyMode   string `json:"privacy_mode"` // "public", "friends_only", "private"
-	CreatedAt     int64  `json:"created_at"`
-	UpdatedAt     int64  `json:"updated_at"`
+	ID                  string `json:"id"`
+	Handle              string `json:"handle"`
+	DisplayName         string `json:"display_name"`
+	Email               string `json:"email,omitempty"`
+	EmailVerified       bool   `json:"email_verified"`
+	PrivacyMode         string `json:"privacy_mode"` // "public", "friends_only", "private"
+	DiscoverabilityMode string `json:"discoverability_mode,omitempty"`
+	SharingMode         string `json:"sharing_mode,omitempty"`
+	CreatedAt           int64  `json:"created_at"`
+	UpdatedAt           int64  `json:"updated_at"`
 }
 
 // UserSearchResult represents a user found in discovery search.
 type UserSearchResult struct {
-	ID          string `json:"id"`
-	Handle      string `json:"handle"`
-	DisplayName string `json:"display_name"`
-	PrivacyMode string `json:"privacy_mode"`
-	IsFriend    bool   `json:"is_friend"`
+	ID                  string `json:"id"`
+	Handle              string `json:"handle"`
+	DisplayName         string `json:"display_name"`
+	PrivacyMode         string `json:"privacy_mode"`
+	DiscoverabilityMode string `json:"discoverability_mode,omitempty"`
+	SharingMode         string `json:"sharing_mode,omitempty"`
+	IsFriend            bool   `json:"is_friend"`
 }
 
 // UnmarshalJSON handles both boolean and SQLite integer representations (1 / 0) for is_friend.
