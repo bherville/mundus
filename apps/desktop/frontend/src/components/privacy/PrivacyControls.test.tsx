@@ -117,8 +117,9 @@ describe("PrivacyControls", () => {
       expect(sw).toHaveAttribute("aria-checked", "false");
     });
 
-    const select = screen.getByRole("combobox");
-    expect(select).toBeDisabled();
+    const selects = screen.getAllByRole("combobox");
+    expect(selects).toHaveLength(2);
+    selects.forEach((select) => expect(select).toBeDisabled());
   });
 
   it("automatically renders an opt-out switch and endpoint disclosures for every service in PRIVACY_SERVICES", () => {

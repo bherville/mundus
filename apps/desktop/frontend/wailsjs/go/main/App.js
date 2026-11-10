@@ -338,21 +338,25 @@ export function UpdateAllAddons(arg1) {
   return window["go"]["main"]["App"]["UpdateAllAddons"](arg1);
 }
 
-export function RegisterSocialProfile(arg1, arg2, arg3, arg4) {
+export function RegisterSocialProfile(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window["go"]["main"]["App"]["RegisterSocialProfile"](
     arg1,
     arg2,
     arg3,
     arg4,
+    arg5,
+    arg6,
   );
 }
 
-export function UpdateSocialProfile(arg1, arg2, arg3, arg4) {
+export function UpdateSocialProfile(arg1, arg2, arg3, arg4, arg5, arg6) {
   return window["go"]["main"]["App"]["UpdateSocialProfile"](
     arg1,
     arg2,
     arg3,
     arg4,
+    arg5,
+    arg6,
   );
 }
 

@@ -111,7 +111,7 @@ export function PrivacyControls({
   hideDisclosures = false,
 }: PrivacyControlsProps) {
   const { t } = useTranslation();
-  const { config, updateConfig } = useSettingsStore();
+  const { config, updateConfig, fetchConfig } = useSettingsStore();
 
   const isControlled = propValues !== undefined && propOnChange !== undefined;
   const currentValues: PrivacyValues = isControlled
@@ -137,6 +137,28 @@ export function PrivacyControls({
       (propOnChange as any)(key, val);
     } else {
       await updateConfig({ [key]: val });
+      if (
+        config?.social_handle &&
+        (key === "social_discoverability" || key === "social_sharing_privacy")
+      ) {
+        const discoverability =
+          key === "social_discoverability"
+            ? val
+            : config.social_discoverability || config.social_privacy_mode || "public";
+        const sharing =
+          key === "social_sharing_privacy"
+            ? val
+            : config.social_sharing_privacy || config.social_privacy_mode || "public";
+        await useSocialStore.getState().updateProfile(
+          config.social_handle,
+          config.social_display_name || config.social_handle,
+          config.social_email || "",
+          sharing,
+          discoverability,
+          sharing,
+        );
+        await fetchConfig();
+      }
       toast.success("Privacy mode updated");
     }
   };
@@ -377,46 +399,47 @@ function renderServiceItem(
       />
 
       {/* Visually nested sub-controls aligned under the parent toggle */}
-      {service.subControl && (
+      {[...(service.subControl ? [service.subControl] : []), ...(service.subControls || [])].map((control) => (
         <div
+          key={control.id}
           className={`ml-11 mt-1 mb-3 pl-4 border-l-2 border-eso-charcoal/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-opacity ${
             !isChecked ? "opacity-50" : ""
           }`}
         >
           <div>
             <h5 className="text-xs font-semibold text-eso-light">
-              {service.subControl.titleKey
+              {control.titleKey
                 ? getLocalized(
-                    service.subControl.titleKey,
-                    service.subControl.title,
+                    control.titleKey,
+                    control.title,
                   )
-                : service.subControl.title}
+                : control.title}
             </h5>
             <p className="text-xs text-eso-stone mt-0.5">
-              {service.subControl.descKey
+              {control.descKey
                 ? getLocalized(
-                    service.subControl.descKey,
-                    service.subControl.description,
+                    control.descKey,
+                    control.description,
                   )
-                : service.subControl.description}
+                : control.description}
             </p>
           </div>
           <div className="relative shrink-0">
             <select
               disabled={!isChecked}
               value={
-                currentValues[service.subControl.configKey] ||
-                service.subControl.defaultValue
+                currentValues[control.configKey] ||
+                control.defaultValue
               }
               onChange={(e) =>
                 handleSubControlChange(
-                  service.subControl!.configKey,
+                  control.configKey,
                   e.target.value,
                 )
               }
               className="appearance-none bg-eso-charcoal border border-eso-charcoal-light rounded-lg pl-3 pr-8 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold disabled:cursor-not-allowed cursor-pointer"
             >
-              {service.subControl.options.map((opt) => (
+              {control.options.map((opt) => (
                 <option
                   key={opt.value}
                   value={opt.value}
@@ -431,7 +454,7 @@ function renderServiceItem(
             <ChevronDown className="w-4 h-4 text-eso-stone absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
-      )}
+      ))}
     </React.Fragment>
   );
 }
@@ -511,7 +534,9 @@ function SocialProfileEditor({ config }: { config: any }) {
         config.social_handle,
         displayName.trim() || config.social_handle,
         email.trim(),
-        config.social_privacy_mode || "public",
+        config.social_sharing_privacy || config.social_privacy_mode || "public",
+        config.social_discoverability || config.social_privacy_mode || "public",
+        config.social_sharing_privacy || config.social_privacy_mode || "public",
       );
       await fetchConfig();
       toast.success(

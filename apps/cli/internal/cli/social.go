@@ -61,9 +61,11 @@ var socialProfileCmd = &cobra.Command{
 }
 
 var (
-	regDisplayName string
-	regEmail       string
-	regPrivacy     string
+	regDisplayName     string
+	regEmail           string
+	regPrivacy         string
+	regDiscoverability string
+	regSharing         string
 )
 
 var socialRegisterCmd = &cobra.Command{
@@ -99,7 +101,15 @@ var socialRegisterCmd = &cobra.Command{
 		}
 
 		fmt.Fprintf(OutWriter, "Registering @%s...\n", handle)
-		res, err := ctx.SocialClient.RegisterProfile(handle, regDisplayName, regEmail, regPrivacy)
+		discoverability := regDiscoverability
+		sharing := regSharing
+		if discoverability == "" {
+			discoverability = regPrivacy
+		}
+		if sharing == "" {
+			sharing = regPrivacy
+		}
+		res, err := ctx.SocialClient.RegisterProfile(handle, regDisplayName, regEmail, regPrivacy, discoverability, sharing)
 		if err != nil {
 			PrintError(fmt.Errorf("registration failed: %w", err))
 			return
@@ -111,6 +121,8 @@ var socialRegisterCmd = &cobra.Command{
 		cfg.SocialEmail = res.User.Email
 		cfg.SocialToken = res.Token
 		cfg.SocialPrivacyMode = res.User.PrivacyMode
+		cfg.SocialDiscoverability = res.User.DiscoverabilityMode
+		cfg.SocialSharingPrivacy = res.User.SharingMode
 		cfg.SocialEnabled = true
 		if err := ctx.Store.SaveConfig(cfg); err != nil {
 			PrintError(fmt.Errorf("failed to save config: %w", err))
@@ -118,6 +130,47 @@ var socialRegisterCmd = &cobra.Command{
 		}
 
 		fmt.Fprintf(OutWriter, "Successfully registered @%s! Social token saved.\n", res.User.Handle)
+	},
+}
+
+var socialDiscoverability, socialSharing string
+var socialPrivacyCmd = &cobra.Command{Use: "privacy", Short: "Manage social profile privacy"}
+var socialPrivacySetCmd = &cobra.Command{
+	Use: "set", Short: "Set profile discoverability and incoming share permissions", Args: cobra.NoArgs,
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if cfg.SocialToken == "" {
+			PrintError(fmt.Errorf("no social account configured"))
+			return
+		}
+		discoverability := socialDiscoverability
+		if discoverability == "" {
+			discoverability = cfg.GetSocialDiscoverability()
+		}
+		sharing := socialSharing
+		if sharing == "" {
+			sharing = cfg.GetSocialSharingPrivacy()
+		}
+		profile, err := ctx.SocialClient.UpdateMyProfile(cfg.SocialHandle, cfg.SocialDisplayName, cfg.SocialEmail, sharing, discoverability, sharing)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		cfg.SocialPrivacyMode, cfg.SocialDiscoverability, cfg.SocialSharingPrivacy = profile.PrivacyMode, profile.DiscoverabilityMode, profile.SharingMode
+		if err := ctx.Store.SaveConfig(cfg); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintf(OutWriter, "Discoverability: %s\nIncoming shares: %s\n", profile.DiscoverabilityMode, profile.SharingMode)
 	},
 }
 
@@ -728,11 +781,17 @@ func init() {
 	socialRegisterCmd.Flags().StringVar(&regDisplayName, "name", "", "Display name (alias)")
 	socialRegisterCmd.Flags().StringVar(&regEmail, "email", "", "Optional discovery email")
 	socialRegisterCmd.Flags().StringVar(&regPrivacy, "privacy", "public", "Privacy mode (public, friends_only, private)")
+	socialRegisterCmd.Flags().StringVar(&regDiscoverability, "discoverability", "", "Who can find your profile (public, friends_only, private)")
+	socialRegisterCmd.Flags().StringVar(&regSharing, "sharing", "", "Who can send you shares (public, friends_only, private)")
+	socialPrivacySetCmd.Flags().StringVar(&socialDiscoverability, "discoverability", "", "Who can find your profile (public, friends_only, private)")
+	socialPrivacySetCmd.Flags().StringVar(&socialSharing, "sharing", "", "Who can send you shares (public, friends_only, private)")
 
 	socialShareCmd.Flags().StringVarP(&shareMessage, "message", "m", "", "Optional message attached to share")
 
 	socialCmd.AddCommand(socialProfileCmd)
 	socialCmd.AddCommand(socialRegisterCmd)
+	socialPrivacyCmd.AddCommand(socialPrivacySetCmd)
+	socialCmd.AddCommand(socialPrivacyCmd)
 	socialCmd.AddCommand(socialSearchCmd)
 	socialCmd.AddCommand(socialShareCmd)
 

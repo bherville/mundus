@@ -85,14 +85,14 @@ func TestClient_RegisterAndSearch(t *testing.T) {
 	client.SetBaseURL(server.URL)
 
 	// 1. Register Profile
-	regRes, err := client.RegisterProfile("alice", "Alice", "alice@example.com", "public")
+	regRes, err := client.RegisterProfile("alice", "Alice", "alice@example.com", "friends_only", "public", "friends_only")
 	if err != nil {
 		t.Fatalf("RegisterProfile failed: %v", err)
 	}
 	if regRes.User.Handle != "alice" || regRes.Token != "mock-bearer-token-123" {
 		t.Errorf("Unexpected register result: %+v", regRes)
 	}
-	if regRes.User.DiscoverabilityMode != "public" || regRes.User.SharingMode != "public" {
+	if regRes.User.DiscoverabilityMode != "public" || regRes.User.SharingMode != "friends_only" {
 		t.Errorf("Unexpected discoverability/sharing modes: %+v", regRes.User)
 	}
 

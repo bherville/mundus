@@ -1988,9 +1988,9 @@ func (a *App) requireSocialEnabled() (store.Config, error) {
 }
 
 // RegisterSocialProfile registers a new @handle on the social network.
-func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode string) (*social.UserProfile, error) {
+func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode, discoverabilityMode, sharingMode string) (*social.UserProfile, error) {
 	c := a.getSocialClient()
-	res, err := c.RegisterProfile(handle, displayName, email, privacyMode)
+	res, err := c.RegisterProfile(handle, displayName, email, privacyMode, discoverabilityMode, sharingMode)
 	if err != nil {
 		return nil, err
 	}
@@ -2005,6 +2005,8 @@ func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode stri
 		cfg.SocialEmailVerified = res.User.EmailVerified
 		cfg.SocialToken = res.Token
 		cfg.SocialPrivacyMode = res.User.PrivacyMode
+		cfg.SocialDiscoverability = res.User.DiscoverabilityMode
+		cfg.SocialSharingPrivacy = res.User.SharingMode
 		cfg.SocialEnabled = true
 		cfg.SocialProfileResetNotice = false
 		_ = a.storer.SaveConfig(cfg)
@@ -2017,9 +2019,9 @@ func (a *App) RegisterSocialProfile(handle, displayName, email, privacyMode stri
 }
 
 // UpdateSocialProfile updates user profile information on the social network.
-func (a *App) UpdateSocialProfile(handle, displayName, email, privacyMode string) (*social.UserProfile, error) {
+func (a *App) UpdateSocialProfile(handle, displayName, email, privacyMode, discoverabilityMode, sharingMode string) (*social.UserProfile, error) {
 	c := a.getSocialClient()
-	prof, err := c.UpdateMyProfile(handle, displayName, email, privacyMode)
+	prof, err := c.UpdateMyProfile(handle, displayName, email, privacyMode, discoverabilityMode, sharingMode)
 	if err != nil {
 		return nil, err
 	}
@@ -2031,6 +2033,8 @@ func (a *App) UpdateSocialProfile(handle, displayName, email, privacyMode string
 		cfg.SocialEmail = prof.Email
 		cfg.SocialEmailVerified = prof.EmailVerified
 		cfg.SocialPrivacyMode = prof.PrivacyMode
+		cfg.SocialDiscoverability = prof.DiscoverabilityMode
+		cfg.SocialSharingPrivacy = prof.SharingMode
 		_ = a.storer.SaveConfig(cfg)
 	}
 
@@ -2072,6 +2076,8 @@ func (a *App) VerifySocialAccountRecovery(identifier, code string) (*social.User
 	cfg.SocialEmailVerified = res.User.EmailVerified
 	cfg.SocialToken = res.Token
 	cfg.SocialPrivacyMode = res.User.PrivacyMode
+	cfg.SocialDiscoverability = res.User.DiscoverabilityMode
+	cfg.SocialSharingPrivacy = res.User.SharingMode
 	cfg.SocialEnabled = true
 	cfg.SocialProfileResetNotice = false
 	_ = a.storer.SaveConfig(cfg)
@@ -2114,6 +2120,8 @@ func (a *App) ImportSocialRecoveryKey(recoveryKey string) (*social.UserProfile, 
 	cfg.SocialEmailVerified = prof.EmailVerified
 	cfg.SocialToken = token
 	cfg.SocialPrivacyMode = prof.PrivacyMode
+	cfg.SocialDiscoverability = prof.DiscoverabilityMode
+	cfg.SocialSharingPrivacy = prof.SharingMode
 	cfg.SocialEnabled = true
 	cfg.SocialProfileResetNotice = false
 	_ = a.storer.SaveConfig(cfg)
@@ -2175,6 +2183,8 @@ func (a *App) RefreshSocialProfile() (*social.UserProfile, error) {
 		cfg.SocialEmail = prof.Email
 		cfg.SocialEmailVerified = prof.EmailVerified
 		cfg.SocialPrivacyMode = prof.PrivacyMode
+		cfg.SocialDiscoverability = prof.DiscoverabilityMode
+		cfg.SocialSharingPrivacy = prof.SharingMode
 		_ = a.storer.SaveConfig(cfg)
 	}
 	return prof, nil

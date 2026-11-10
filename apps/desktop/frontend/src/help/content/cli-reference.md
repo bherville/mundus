@@ -471,6 +471,29 @@ Import a portable recovery key or token
 mundus-cli social key import <recovery-key>
 ```
 
+## `mundus-cli social privacy`
+
+Manage social profile privacy
+
+```bash
+mundus-cli social privacy
+```
+
+## `mundus-cli social privacy set`
+
+Set profile discoverability and incoming share permissions
+
+```bash
+mundus-cli social privacy set [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--discoverability` | - | "" | Who can find your profile (public, friends_only, private) |
+| `--sharing` | - | "" | Who can send you shares (public, friends_only, private) |
+
 ## `mundus-cli social profile`
 
 View your current social profile
@@ -515,10 +538,12 @@ mundus-cli social register [handle] [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `--discoverability` | - | "" | Who can find your profile (public, friends_only, private) |
 | `--display-name` | - | "" | Display name |
 | `--email` | - | "" | Optional discovery email |
 | `--name` | - | "" | Display name (alias) |
 | `--privacy` | - | `public` | Privacy mode (public, friends_only, private) |
+| `--sharing` | - | "" | Who can send you shares (public, friends_only, private) |
 
 ## `mundus-cli social search`
 

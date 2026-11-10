@@ -40,7 +40,8 @@ describe("Privacy Registry Helpers", () => {
       auto_check_addon_updates: false,
       load_remote_media: true,
       social_enabled: false,
-      social_privacy_mode: "private",
+      social_discoverability: "private",
+      social_sharing_privacy: "friends_only",
     });
 
     expect(patch).toEqual({
@@ -49,7 +50,8 @@ describe("Privacy Registry Helpers", () => {
       auto_check_addon_updates: false,
       load_remote_media: true,
       social_enabled: false,
-      social_privacy_mode: "private",
+      social_discoverability: "private",
+      social_sharing_privacy: "friends_only",
     });
   });
 

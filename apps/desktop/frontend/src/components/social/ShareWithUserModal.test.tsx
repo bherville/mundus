@@ -73,7 +73,9 @@ describe("ShareWithUserModal", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /Claim & Continue/i }));
 
-    expect(mockRegister).toHaveBeenCalledWith("hero", "hero", "", "public");
+    expect(mockRegister).toHaveBeenCalledWith(
+      "hero", "hero", "", "public", "public", "public",
+    );
   });
 
   it("allows searching for users and sending share when profile exists", async () => {

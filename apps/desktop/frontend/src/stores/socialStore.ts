@@ -78,6 +78,8 @@ interface SocialState {
     displayName: string,
     email: string,
     privacyMode: string,
+    discoverabilityMode?: string,
+    sharingMode?: string,
   ) => Promise<social.UserProfile>;
   requestRecovery: (identifier: string) => Promise<void>;
   verifyRecovery: (
@@ -94,6 +96,8 @@ interface SocialState {
     displayName: string,
     email: string,
     privacyMode: string,
+    discoverabilityMode?: string,
+    sharingMode?: string,
   ) => Promise<social.UserProfile>;
   searchUsers: (query: string) => Promise<social.UserSearchResult[]>;
   sendShare: (
@@ -366,7 +370,7 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     }
   },
 
-  registerProfile: async (handle, displayName, email, privacyMode) => {
+  registerProfile: async (handle, displayName, email, privacyMode, discoverabilityMode, sharingMode) => {
     set({ isLoading: true });
     try {
       const profile = await RegisterSocialProfile(
@@ -374,6 +378,8 @@ export const useSocialStore = create<SocialState>((set, get) => ({
         displayName,
         email,
         privacyMode,
+        discoverabilityMode || privacyMode,
+        sharingMode || privacyMode,
       );
       set({ isLoading: false });
       // Ensure local settings store has refreshed config with token before fetching social data
@@ -466,7 +472,7 @@ export const useSocialStore = create<SocialState>((set, get) => ({
     }
   },
 
-  updateProfile: async (handle, displayName, email, privacyMode) => {
+  updateProfile: async (handle, displayName, email, privacyMode, discoverabilityMode, sharingMode) => {
     set({ isLoading: true });
     try {
       const profile = await UpdateSocialProfile(
@@ -474,6 +480,8 @@ export const useSocialStore = create<SocialState>((set, get) => ({
         displayName,
         email,
         privacyMode,
+        discoverabilityMode || privacyMode,
+        sharingMode || privacyMode,
       );
       set({ isLoading: false });
       await useSettingsStore.getState().fetchConfig();

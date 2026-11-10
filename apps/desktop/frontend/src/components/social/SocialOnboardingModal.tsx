@@ -49,9 +49,8 @@ export function SocialOnboardingModal({
   const [handleInput, setHandleInput] = useState("");
   const [displayNameInput, setDisplayNameInput] = useState("");
   const [emailInput, setEmailInput] = useState("");
-  const [privacyMode, setPrivacyMode] = useState(
-    config?.social_privacy_mode || "public",
-  );
+  const [discoverabilityMode, setDiscoverabilityMode] = useState(config?.social_discoverability || config?.social_privacy_mode || "public");
+  const [sharingMode, setSharingMode] = useState(config?.social_sharing_privacy || config?.social_privacy_mode || "public");
 
   // Recovery fields
   const [recoverIdentifier, setRecoverIdentifier] = useState("");
@@ -87,7 +86,9 @@ export function SocialOnboardingModal({
         cleanHandle,
         displayNameInput.trim() || cleanHandle,
         emailInput.trim(),
-        privacyMode,
+        sharingMode,
+        discoverabilityMode,
+        sharingMode,
       );
       await fetchConfig();
       toast.success(
@@ -394,13 +395,13 @@ export function SocialOnboardingModal({
                   <label className="block text-xs font-semibold text-eso-stone mb-1 uppercase tracking-wider">
                     {t(
                       "socialOnboarding.privacyModeLabel",
-                      "Discoverability & Sharing Privacy",
+                      "Who can find your profile?",
                     )}
                   </label>
                   <div className="relative">
                     <select
-                      value={privacyMode}
-                      onChange={(e) => setPrivacyMode(e.target.value)}
+                      value={discoverabilityMode}
+                      onChange={(e) => setDiscoverabilityMode(e.target.value)}
                       className="w-full appearance-none bg-eso-charcoal border border-eso-charcoal rounded-lg pl-3 pr-8 py-2 text-sm text-eso-light focus:outline-none focus:border-eso-gold cursor-pointer"
                     >
                       <option
@@ -434,6 +435,14 @@ export function SocialOnboardingModal({
                     <ChevronDown className="w-4 h-4 text-eso-stone absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
+                <label className="block text-xs font-semibold text-eso-stone mb-1 uppercase tracking-wider mt-3">
+                  {t("settings.privacy.socialSharingPrivacyTitle", "Who can send you shares?")}
+                  <select value={sharingMode} onChange={(e) => setSharingMode(e.target.value)} className="mt-1 w-full appearance-none bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-sm text-eso-light focus:outline-none focus:border-eso-gold cursor-pointer">
+                    <option value="public">{t("settings.privacy.socialPrivacyPublic", "Public (Everyone)")}</option>
+                    <option value="friends_only">{t("settings.privacy.socialPrivacyFriends", "Friends Only")}</option>
+                    <option value="private">{t("settings.privacy.socialPrivacyPrivate", "Private (Hidden)")}</option>
+                  </select>
+                </label>
 
                 {/* Footer controls & Never show again */}
                 <div className="pt-2 border-t border-eso-charcoal flex flex-col sm:flex-row sm:items-center justify-between gap-4">
