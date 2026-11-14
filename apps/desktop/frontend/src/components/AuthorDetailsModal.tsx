@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { X, Heart, Loader2, Sparkles } from "lucide-react";
 import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
+import { useHelpStore } from "../stores/helpStore";
 import { AddonCard } from "./AddonCard";
 import { ProviderBadge } from "./UIComponents";
 import { HelpButton } from "./help/HelpButton";
@@ -30,7 +31,11 @@ export function AuthorDetailsModal({
     openUninstallModal,
     activeAddonDetails,
     setActiveAddonDetails,
+    uninstallModal,
+    depModal,
   } = useAddonStore();
+
+  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
 
   const [addons, setAddons] = useState<domain.AddonMetadata[]>([]);
   const [loading, setLoading] = useState(false);
@@ -55,16 +60,22 @@ export function AuthorDetailsModal({
     }
   }, [isOpen, authorName, providerName, getAuthorAddons]);
 
+  const isChildOverlayOpen =
+    Boolean(activeAddonDetails) ||
+    uninstallModal.isOpen ||
+    depModal.isOpen ||
+    isHelpDrawerOpen;
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // If escape is pressed and no addon details drawer is open, close the author modal
-      if (e.key === "Escape" && isOpen && !activeAddonDetails) {
+      // If escape is pressed and no child modal/drawer is open, close the author modal
+      if (e.key === "Escape" && isOpen && !isChildOverlayOpen) {
         onClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, activeAddonDetails, onClose]);
+  }, [isOpen, isChildOverlayOpen, onClose]);
 
   const handleFollowToggle = async () => {
     if (following) {

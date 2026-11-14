@@ -17,6 +17,7 @@ import {
 } from "@headlessui/react";
 import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
+import { useHelpStore } from "../stores/helpStore";
 import { HelpButton } from "./help/HelpButton";
 
 export function UninstallModal() {
@@ -141,12 +142,22 @@ export function UninstallModal() {
       }
 
       // Close active addon details modal if it corresponds to the uninstalled addon
-      if (activeAddonDetails) {
+      const currentActiveDetails = useAddonStore.getState().activeAddonDetails;
+      if (currentActiveDetails) {
         const activeId =
-          (activeAddonDetails as domain.AddonMetadata).id ||
-          (activeAddonDetails as domain.Addon).metadata?.id;
-        if (activeId === mainAddonId) {
-          setActiveAddonDetails(null);
+          (currentActiveDetails as domain.AddonMetadata).id ||
+          (currentActiveDetails as domain.Addon).metadata?.id;
+        const activeFolderName = (currentActiveDetails as domain.Addon)
+          .installed_path
+          ? (currentActiveDetails as domain.Addon).installed_path
+              .split(/[/\\]/)
+              .pop()
+          : (currentActiveDetails as domain.AddonMetadata).name;
+        if (
+          (activeId && activeId === mainAddonId) ||
+          (folderName && activeFolderName === folderName)
+        ) {
+          useAddonStore.getState().setActiveAddonDetails(null);
         }
       }
 
@@ -156,11 +167,17 @@ export function UninstallModal() {
     }
   };
 
+  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
+
   return (
     <Dialog
       open={isOpen}
-      onClose={closeUninstallModal}
-      className="relative z-50"
+      onClose={() => {
+        if (!isHelpDrawerOpen) {
+          closeUninstallModal();
+        }
+      }}
+      className="relative z-[110]"
     >
       <DialogBackdrop
         transition
