@@ -91,6 +91,7 @@ var allRegisteredServices = []ServiceDefinition{
 		Endpoints: []string{
 			"https://cdn.esoui.com/*",
 			"https://*.mmoui.com/*",
+			"https://eso-hub.com/storage/icons/*",
 		},
 		TitleKey:       "settings.privacy.remoteMediaTitle",
 		DescKey:        "settings.privacy.remoteMediaDesc",

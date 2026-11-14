@@ -46,10 +46,34 @@ type VendorItem struct {
 	SetName      string   `json:"set_name,omitempty"`
 	WeightOrSlot string   `json:"slot,omitempty"` // "Head", "Shoulders", "Ring", "Necklace", "Affix", etc.
 	BindType     string   `json:"bind_type,omitempty"`
+	Quality      string   `json:"quality,omitempty"`
 	Prices       []Price  `json:"prices"`
 	IconURL      string   `json:"icon_url,omitempty"`
 	ItemURL      string   `json:"item_url,omitempty"`
 	Notes        string   `json:"notes,omitempty"`
+	Description  string   `json:"description,omitempty"`
+	Bonuses      []string `json:"bonuses,omitempty"`
+	Dimensions   string   `json:"dimensions,omitempty"`
+	SourceInfo   string   `json:"source_info,omitempty"`
+	ArmorType    string   `json:"armor_type,omitempty"`
+}
+
+// VendorItemDetails represents extended tooltip information from ESO-Hub.
+type VendorItemDetails struct {
+	ItemURL     string   `json:"item_url"`
+	Name        string   `json:"name"`
+	Quality     string   `json:"quality,omitempty"`
+	BindType    string   `json:"bind_type,omitempty"`
+	Category    string   `json:"category,omitempty"`
+	SetName     string   `json:"set_name,omitempty"`
+	Slot        string   `json:"slot,omitempty"`
+	ArmorType   string   `json:"armor_type,omitempty"`
+	Description string   `json:"description,omitempty"`
+	Bonuses     []string `json:"bonuses,omitempty"`
+	Dimensions  string   `json:"dimensions,omitempty"`
+	SourceInfo  string   `json:"source_info,omitempty"`
+	IconURL     string   `json:"icon_url,omitempty"`
+	UpdatedAt   string   `json:"updated_at"`
 }
 
 // VendorRotation contains the inventory and validity window for a vendor during a specific cycle.

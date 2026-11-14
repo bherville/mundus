@@ -65,8 +65,9 @@ The Weekly Reset Tracker automatically surfaces rotation inventories, vendor loc
 
 ## Filtering & Historical Rotations
 
-- **Search & Filter**: Use the toolbar to filter inventory by item name, set name, category, or specific currency (Gold, AP, Tel Var, Archival Fortunes).
-- **Archive Tab**: Browse past weeks' rotations for any of the 5 vendors to plan ahead or verify past item appearances.
+- **Unified Search & Filter**: Use the persistent toolbar to filter items across Current Inventory, Archive, and Watchlist by item name, set name, category, vendor, or currency (Gold, AP, Tel Var, Archival Fortunes).
+- **Interactive Item Cards**: Click any item card to slide down a detailed drawer showing ESO-Hub tooltips, set bonuses `(1 item)`–`(5 items)`, furnishing dimensions, scribing effects, and direct links.
+- **Archive Tab**: Browse past weeks' rotations organized by vendor and cycle. Each historical item card displays a muted **Historical Price** indicator and includes full slide-down details and star controls.
 
 ---
 
@@ -74,8 +75,9 @@ The Weekly Reset Tracker automatically surfaces rotation inventories, vendor loc
 
 Never miss a monster helm or scribing script you have been waiting for:
 
-1. Click the **Star (★)** icon next to any item in the current rotation, or type a pattern (e.g., `Zaan`, `Affix Script`, `Lead:`) in the **Watchlist** tab.
-2. Whenever a weekly vendor arrives with an item matching your watchlist, Mundus surfaces a match indicator on the sidebar and triggers a native desktop notification (when notifications are enabled).
+1. Click the **Star (★)** icon next to any item in Current Inventory or the Archive, or type a pattern (e.g., `Zaan`, `Affix Script`, `Lead:`) in the **Watchlist** tab.
+2. In the **Watchlist** tab, items currently sold by a weekly vendor are highlighted under **Available This Week (In Stock)** with live vendor pricing, location, and reset countdowns.
+3. Whenever a weekly vendor arrives with an item matching your watchlist, Mundus surfaces a match indicator on the sidebar and triggers a native desktop notification (when notifications are enabled).
 
 ---
 

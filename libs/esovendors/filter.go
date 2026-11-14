@@ -10,6 +10,7 @@ type Provider interface {
 	Name() string
 	FetchCurrent(ctx context.Context) ([]VendorRotation, error)
 	FetchVendorHistory(ctx context.Context, vendor VendorID, page int) ([]VendorRotation, error)
+	FetchItemDetails(ctx context.Context, itemURL string) (*VendorItemDetails, error)
 }
 
 // FilterOptions defines search and filtering criteria across vendor rotations.

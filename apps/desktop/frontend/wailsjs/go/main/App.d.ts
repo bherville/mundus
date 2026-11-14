@@ -354,3 +354,5 @@ export function GetVendorWatchlist(): Promise<Array<any>>;
 export function AddVendorWatchItem(arg1: string, arg2: string): Promise<Array<any>>;
 
 export function RemoveVendorWatchItem(arg1: string): Promise<Array<any>>;
+
+export function GetVendorItemDetails(arg1: string): Promise<any>;

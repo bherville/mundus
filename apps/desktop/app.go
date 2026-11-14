@@ -2525,7 +2525,7 @@ func (a *App) GetWeeklyVendors(forceRefresh bool) (*vendors.WeeklyVendorsRespons
 }
 
 // GetVendorHistory returns rotation history for a specific vendor.
-func (a *App) GetVendorHistory(vendorID string, page int) ([]esovendors.VendorRotation, error) {
+func (a *App) GetVendorHistory(vendorID string, page int) ([]vendors.VendorViewRotation, error) {
 	if a.vendorm == nil {
 		if a.storer != nil {
 			a.vendorm = vendors.NewManager(a.storer)
@@ -2538,6 +2538,22 @@ func (a *App) GetVendorHistory(vendorID string, page int) ([]esovendors.VendorRo
 		ctx = context.Background()
 	}
 	return a.vendorm.GetVendorHistory(ctx, esovendors.VendorID(vendorID), page)
+}
+
+// GetVendorItemDetails returns tooltip details for an item URL.
+func (a *App) GetVendorItemDetails(itemURL string) (*esovendors.VendorItemDetails, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return nil, fmt.Errorf("storage not initialized")
+		}
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.vendorm.GetItemDetails(ctx, itemURL)
 }
 
 // GetVendorWatchlist returns all active watchlist items.

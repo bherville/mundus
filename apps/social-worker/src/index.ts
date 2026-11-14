@@ -9,7 +9,7 @@ import {
   getBaselineVendorRotations,
   getBaselineVendorHistory,
 } from "./vendorData";
-import { syncAllVendors } from "./scraper";
+import { syncAllVendors, fetchAndCacheItemDetails } from "./scraper";
 
 export { UserNotificationHub };
 
@@ -564,12 +564,12 @@ export default {
       if (parts.endsWith(".json")) {
         parts = parts.slice(0, -5);
       }
-      const vendorId = parts;
+      const vendorId = parts === "infinite_archive" ? "filer_ool" : parts;
       try {
         const rows = await env.DB.prepare(
-          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations WHERE vendor_id = ? ORDER BY start_time DESC LIMIT 20",
+          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations WHERE vendor_id = ? OR (vendor_id = 'infinite_archive' AND ? = 'filer_ool') ORDER BY start_time DESC LIMIT 20",
         )
-          .bind(vendorId)
+          .bind(vendorId, vendorId)
           .all();
 
         let rotations = (rows.results || []).map((r: any) => {
@@ -578,7 +578,7 @@ export default {
             items = JSON.parse(r.items_json);
           } catch {}
           return {
-            vendor_id: r.vendor_id,
+            vendor_id: r.vendor_id === "infinite_archive" ? "filer_ool" : r.vendor_id,
             rotation_id: r.rotation_id,
             start_time: r.start_time,
             end_time: r.end_time,
@@ -599,6 +599,26 @@ export default {
         return jsonResponse(getBaselineVendorHistory(vendorId), 200, {
           "Cache-Control": "public, max-age=1800, s-maxage=3600",
         });
+      }
+    }
+
+    // Weekly Vendors Item Details Endpoint
+    if (url.pathname === "/mundus/api/v1/vendors/item-details" || url.pathname === "/mundus/vendors/item-details") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return errorResponse("Method not allowed", 405, "METHOD_NOT_ALLOWED");
+      }
+      const itemUrl = url.searchParams.get("url");
+      if (!itemUrl || !itemUrl.startsWith("https://eso-hub.com/")) {
+        return errorResponse("Invalid or missing item URL parameter", 400);
+      }
+
+      try {
+        const details = await fetchAndCacheItemDetails(itemUrl, env.DB, (env as any).FETCH || fetch);
+        return jsonResponse(details, 200, {
+          "Cache-Control": "public, max-age=86400, s-maxage=86400",
+        });
+      } catch (err: any) {
+        return errorResponse(err.message || "Failed to fetch item details", 500);
       }
     }
 
