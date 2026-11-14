@@ -263,6 +263,9 @@ func (m *Manager) assembleResponse(rotations []esovendors.VendorRotation, watchl
 			}
 
 			for j, item := range rot.Items {
+				if item.Prices == nil {
+					item.Prices = []esovendors.Price{}
+				}
 				isWatched, pattern := isItemWatched(item, meta.ID, watchlist)
 				if isWatched {
 					totalMatches++

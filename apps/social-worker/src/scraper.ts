@@ -10,12 +10,25 @@
  * like Whitestrake's Mayhem where vendor stock expands from 6 to 60+ items).
  */
 
+export interface VendorItemPrice {
+  amount: number;
+  currency: "gold" | "alliance_points" | "tel_var" | "archival_fortunes";
+}
+
 export interface VendorItem {
   id: string;
   name: string;
   category: string;
+  set_name?: string;
+  slot?: string;
+  bind_type?: string;
+  prices: VendorItemPrice[];
+  icon_url?: string;
+  item_url?: string;
+  notes?: string;
+
   type: string;
-  currency: "gold" | "alliance_points" | "archival_fortunes";
+  currency: "gold" | "alliance_points" | "archival_fortunes" | "tel_var";
   cost: number;
   gold_cost?: number;
   ap_cost?: number;
@@ -249,10 +262,28 @@ export function parseVendorPageHtml(
         .replace(/^-+|-+$/g, "");
       const itemId = `${slug}-${items.length}`;
 
+      const prices: VendorItemPrice[] = [];
+      if (goldCost !== undefined) {
+        prices.push({ amount: goldCost, currency: "gold" });
+      }
+      if (apCost !== undefined) {
+        prices.push({ amount: apCost, currency: "alliance_points" });
+      }
+      if (afCost !== undefined) {
+        prices.push({ amount: afCost, currency: "archival_fortunes" });
+      }
+      if (prices.length === 0 && cost > 0) {
+        prices.push({ amount: cost, currency: currency as any });
+      }
+
       items.push({
         id: itemId,
         name: rawName,
         category,
+        slot: type,
+        prices,
+        icon_url: imageUrl,
+        item_url: itemLink,
         type,
         currency,
         cost,

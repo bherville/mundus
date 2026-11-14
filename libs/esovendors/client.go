@@ -154,6 +154,13 @@ func (p *MundusFeedProvider) FetchCurrent(ctx context.Context) ([]VendorRotation
 		}
 
 		if len(rotations) > 0 {
+			for i := range rotations {
+				for j := range rotations[i].Items {
+					if rotations[i].Items[j].Prices == nil {
+						rotations[i].Items[j].Prices = []Price{}
+					}
+				}
+			}
 			return rotations, nil
 		}
 	}
@@ -221,6 +228,13 @@ func (p *MundusFeedProvider) FetchVendorHistory(ctx context.Context, vendor Vend
 		}
 
 		if len(rotations) > 0 {
+			for i := range rotations {
+				for j := range rotations[i].Items {
+					if rotations[i].Items[j].Prices == nil {
+						rotations[i].Items[j].Prices = []Price{}
+					}
+				}
+			}
 			return rotations, nil
 		}
 	}

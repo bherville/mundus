@@ -156,6 +156,10 @@ describe("Dynamic Vendor Scraper", () => {
     expect(zaan.type).toBe("Monster Helm");
     expect(zaan.gold_cost).toBe(100000);
     expect(zaan.ap_cost).toBe(200000);
+    expect(zaan.prices).toEqual([
+      { amount: 100000, currency: "gold" },
+      { amount: 200000, currency: "alliance_points" },
+    ]);
     expect(zaan.image_url).toBe("https://eso-hub.com/storage/icons/gear_zaan_helm.png");
 
     const ring = rot.items[1];
