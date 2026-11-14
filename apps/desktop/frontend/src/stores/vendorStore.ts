@@ -139,7 +139,17 @@ export const useVendorStore = create<VendorState>((set, get) => ({
       }));
     } catch (err: any) {
       set({ isLoadingHistory: false });
-      toast.error(`Failed to load vendor history: ${err?.message || err}`);
+      const msg = err?.message || String(err);
+      if (msg.includes("404") || msg.includes("not found")) {
+        set((state) => ({
+          historyByVendor: {
+            ...state.historyByVendor,
+            [vendorId]: [],
+          },
+        }));
+      } else {
+        toast.error(`Failed to load vendor history: ${msg}`);
+      }
     }
   },
 

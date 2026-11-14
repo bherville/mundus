@@ -5,6 +5,10 @@ import {
   buildEmailVerificationEmail,
   buildDormancyWarningEmail,
 } from "./email";
+import {
+  getBaselineVendorRotations,
+  getBaselineVendorHistory,
+} from "./vendorData";
 
 export { UserNotificationHub };
 
@@ -418,7 +422,13 @@ export default {
     }
 
     // Weekly Vendors Public Feed Endpoints
-    if (url.pathname === "/mundus/vendors/current.json" || url.pathname === "/mundus/api/v1/vendors/current") {
+    const isCurrentVendors =
+      url.pathname === "/mundus/vendors/current.json" ||
+      url.pathname === "/mundus/vendors/current" ||
+      url.pathname === "/mundus/api/v1/vendors/current" ||
+      url.pathname === "/mundus/api/v1/vendors/current.json";
+
+    if (isCurrentVendors) {
       try {
         const rows = await env.DB.prepare(
           "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time DESC",
@@ -445,17 +455,29 @@ export default {
           }
         }
 
-        const rotations = Array.from(latestByVendor.values());
+        // If no records in database, provide baseline vendor data
+        let rotations = Array.from(latestByVendor.values());
+        if (rotations.length === 0) {
+          rotations = getBaselineVendorRotations();
+        }
+
         return jsonResponse(rotations, 200, {
           "Cache-Control": "public, max-age=600, s-maxage=1800",
         });
       } catch (err: any) {
-        return jsonResponse([], 200);
+        return jsonResponse(getBaselineVendorRotations(), 200, {
+          "Cache-Control": "public, max-age=600, s-maxage=1800",
+        });
       }
     }
 
     if (url.pathname.startsWith("/mundus/vendors/history/") || url.pathname.startsWith("/mundus/api/v1/vendors/history/")) {
-      const parts = url.pathname.replace("/mundus/api/v1/vendors/history/", "").replace("/mundus/vendors/history/", "").split(".json")[0];
+      let parts = url.pathname
+        .replace("/mundus/api/v1/vendors/history/", "")
+        .replace("/mundus/vendors/history/", "");
+      if (parts.endsWith(".json")) {
+        parts = parts.slice(0, -5);
+      }
       const vendorId = parts;
       try {
         const rows = await env.DB.prepare(
@@ -464,7 +486,7 @@ export default {
           .bind(vendorId)
           .all();
 
-        const rotations = (rows.results || []).map((r: any) => {
+        let rotations = (rows.results || []).map((r: any) => {
           let items = [];
           try {
             items = JSON.parse(r.items_json);
@@ -480,11 +502,17 @@ export default {
           };
         });
 
+        if (rotations.length === 0) {
+          rotations = getBaselineVendorHistory(vendorId);
+        }
+
         return jsonResponse(rotations, 200, {
           "Cache-Control": "public, max-age=1800, s-maxage=3600",
         });
       } catch {
-        return jsonResponse([], 200);
+        return jsonResponse(getBaselineVendorHistory(vendorId), 200, {
+          "Cache-Control": "public, max-age=1800, s-maxage=3600",
+        });
       }
     }
 

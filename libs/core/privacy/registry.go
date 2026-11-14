@@ -117,6 +117,7 @@ var allRegisteredServices = []ServiceDefinition{
 		DefaultBool: true,
 		Endpoints: []string{
 			"https://apps.bherville.com/mundus/vendors/*",
+			"https://apps.bherville.com/mundus/api/v1/vendors/*",
 			"https://esohelper.com/*",
 			"https://benevolentbowd.ca/*",
 		},
