@@ -194,6 +194,32 @@ describe("AuthorDetailsModal", () => {
     expect(mockOnClose).not.toHaveBeenCalled();
   });
 
+  it("does not close AuthorDetailsModal on Escape when uninstallModal is open", () => {
+    act(() => {
+      useAddonStore.setState({
+        uninstallModal: {
+          isOpen: true,
+          addon: domain.AddonMetadata.createFrom({ id: "addon-1" }),
+          folderName: "addon-1",
+          orphanCandidates: [],
+          isLoadingCandidates: false,
+        },
+      });
+    });
+
+    render(
+      <AuthorDetailsModal
+        isOpen={true}
+        onClose={mockOnClose}
+        authorName="TestAuthor"
+        providerName="esoui"
+      />,
+    );
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(mockOnClose).not.toHaveBeenCalled();
+  });
+
   it("closes when the close button or backdrop is clicked", () => {
     const { container } = render(
       <AuthorDetailsModal

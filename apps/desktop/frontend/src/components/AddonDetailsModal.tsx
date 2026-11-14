@@ -27,6 +27,7 @@ import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useAddonStore } from "../stores/addonStore";
 import { useSocialStore } from "../stores/socialStore";
+import { useHelpStore } from "../stores/helpStore";
 import { domain } from "../../wailsjs/go/models";
 import { LogError } from "../../wailsjs/runtime/runtime";
 import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
@@ -127,7 +128,18 @@ export function AddonDetailsModal() {
     openAuthorModal,
     isFollowingAuthor,
     selectedProvider,
+    uninstallModal,
+    depModal,
   } = useAddonStore();
+
+  const shareModalTarget = useSocialStore((state) => state.shareModalTarget);
+  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
+
+  const isChildOverlayOpen =
+    uninstallModal.isOpen ||
+    depModal.isOpen ||
+    Boolean(shareModalTarget) ||
+    isHelpDrawerOpen;
 
   const [isVisible, setIsVisible] = useState(false);
   const [changeLog, setChangeLog] = useState<string | null>(null);
@@ -222,7 +234,7 @@ export function AddonDetailsModal() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !isChildOverlayOpen) {
         handleClose();
       }
     };
@@ -230,7 +242,7 @@ export function AddonDetailsModal() {
       window.addEventListener("keydown", handleKeyDown);
     }
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeAddonDetails]);
+  }, [activeAddonDetails, isChildOverlayOpen]);
 
   if (!activeAddonDetails) return null;
 
@@ -347,7 +359,11 @@ export function AddonDetailsModal() {
       {/* Backdrop */}
       <div
         className={`absolute inset-0 bg-eso-navy/80 backdrop-blur-sm transition-opacity duration-300 ${isVisible ? "opacity-100" : "opacity-0"}`}
-        onClick={handleClose}
+        onClick={() => {
+          if (!isChildOverlayOpen) {
+            handleClose();
+          }
+        }}
       />
 
       {/* Drawer */}

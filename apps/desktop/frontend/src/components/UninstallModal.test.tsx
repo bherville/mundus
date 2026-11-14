@@ -15,6 +15,7 @@ describe("UninstallModal", () => {
   const mockRemoveAddon = vi.fn().mockResolvedValue(undefined);
   const mockRemoveAddons = vi.fn().mockResolvedValue(undefined);
   const mockCloseUninstallModal = vi.fn();
+  const mockSetActiveAddonDetails = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -23,6 +24,8 @@ describe("UninstallModal", () => {
         removeAddon: mockRemoveAddon,
         removeAddons: mockRemoveAddons,
         closeUninstallModal: mockCloseUninstallModal,
+        setActiveAddonDetails: mockSetActiveAddonDetails,
+        activeAddonDetails: null,
         uninstallModal: {
           isOpen: false,
           addon: null,
@@ -180,5 +183,60 @@ describe("UninstallModal", () => {
     fireEvent.click(confirmBtn);
 
     expect(mockRemoveAddons).toHaveBeenCalledWith(["main1", "lib2"], true);
+  });
+
+  it("renders with high stacking order z-[110] above AddonDetailsModal", () => {
+    act(() => {
+      useAddonStore.setState({
+        uninstallModal: {
+          isOpen: true,
+          addon: domain.AddonMetadata.createFrom({
+            id: "123",
+            name: "Test Addon",
+          }),
+          folderName: "TestAddon",
+          orphanCandidates: [],
+          isLoadingCandidates: false,
+        },
+      });
+    });
+
+    render(<UninstallModal />);
+
+    // The Dialog container element has the z-[110] class
+    const dialogElement = document.querySelector(".z-\\[110\\]");
+    expect(dialogElement).toBeInTheDocument();
+  });
+
+  it("closes activeAddonDetails if uninstalled addon matches active details", async () => {
+    act(() => {
+      useAddonStore.setState({
+        activeAddonDetails: domain.AddonMetadata.createFrom({
+          id: "123",
+          name: "Test Addon",
+        }),
+        uninstallModal: {
+          isOpen: true,
+          addon: domain.AddonMetadata.createFrom({
+            id: "123",
+            name: "Test Addon",
+          }),
+          folderName: "TestAddon",
+          orphanCandidates: [],
+          isLoadingCandidates: false,
+        },
+      });
+    });
+
+    render(<UninstallModal />);
+
+    const confirmBtn = screen.getByText("Uninstall Addon Only");
+    await act(async () => {
+      fireEvent.click(confirmBtn);
+    });
+
+    expect(mockRemoveAddon).toHaveBeenCalledWith("123", false);
+    expect(mockSetActiveAddonDetails).toHaveBeenCalledWith(null);
+    expect(mockCloseUninstallModal).toHaveBeenCalled();
   });
 });

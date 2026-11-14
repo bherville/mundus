@@ -9,6 +9,7 @@ import {
 import { domain } from "../../wailsjs/go/models";
 import { AddonCard } from "./AddonCard";
 import { useAddonStore } from "../stores/addonStore";
+import { useHelpStore } from "../stores/helpStore";
 import { SearchAddons } from "../../wailsjs/go/main/App";
 import { AutocompleteSearch } from "./AutocompleteSearch";
 import { AddonUrlInput } from "./AddonUrlInput";
@@ -246,11 +247,17 @@ export function DependencyConfirmModal() {
     .map((dep, index) => ({ dep, index }))
     .filter(({ dep }) => dep.status === "installed");
 
+  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
+
   return (
     <Dialog
       open={depModal.isOpen}
-      onClose={closeDependencyModal}
-      className="relative z-50"
+      onClose={() => {
+        if (!isHelpDrawerOpen) {
+          closeDependencyModal();
+        }
+      }}
+      className="relative z-[110]"
     >
       <DialogBackdrop
         transition
