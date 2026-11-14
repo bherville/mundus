@@ -9,6 +9,7 @@ import {
   getBaselineVendorRotations,
   getBaselineVendorHistory,
 } from "./vendorData";
+import { syncAllVendors } from "./scraper";
 
 export { UserNotificationHub };
 
@@ -421,6 +422,29 @@ export default {
       return upstreamRes;
     }
 
+    // Weekly Vendors Dynamic Sync Endpoint
+    const isVendorSync =
+      url.pathname === "/mundus/api/v1/vendors/sync" ||
+      url.pathname === "/mundus/vendors/sync";
+
+    if (isVendorSync) {
+      const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
+      if (!checkRateLimit(`vendor-sync:${clientIp}`, 5, 300)) {
+        return errorResponse("Rate limit exceeded for vendor sync", 429);
+      }
+      try {
+        const result = await syncAllVendors(env, (env as any).FETCH || fetch);
+        return jsonResponse({
+          success: true,
+          synced: result.synced,
+          errors: result.errors,
+          timestamp: new Date().toISOString(),
+        });
+      } catch (err: any) {
+        return errorResponse(err.message || "Failed to sync vendors", 500);
+      }
+    }
+
     // Weekly Vendors Public Feed Endpoints
     const isCurrentVendors =
       url.pathname === "/mundus/vendors/current.json" ||
@@ -430,7 +454,7 @@ export default {
 
     if (isCurrentVendors) {
       try {
-        const rows = await env.DB.prepare(
+        let rows = await env.DB.prepare(
           "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time DESC",
         ).all();
 
@@ -455,8 +479,55 @@ export default {
           }
         }
 
-        // If no records in database, provide baseline vendor data
+        // If no records in database, immediately run live scraper
         let rotations = Array.from(latestByVendor.values());
+        if (rotations.length === 0) {
+          try {
+            const syncRes = await syncAllVendors(env, (env as any).FETCH || fetch);
+            if (syncRes.synced > 0) {
+              const freshRows = await env.DB.prepare(
+                "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time DESC",
+              ).all();
+              if (freshRows && freshRows.results) {
+                latestByVendor.clear();
+                for (const r of freshRows.results) {
+                  if (!latestByVendor.has(r.vendor_id)) {
+                    let items = [];
+                    try {
+                      items = JSON.parse(r.items_json);
+                    } catch {}
+                    latestByVendor.set(r.vendor_id, {
+                      vendor_id: r.vendor_id,
+                      rotation_id: r.rotation_id,
+                      start_time: r.start_time,
+                      end_time: r.end_time,
+                      items,
+                      source_url: r.source_url,
+                      updated_at: r.updated_at,
+                    });
+                  }
+                }
+                rotations = Array.from(latestByVendor.values());
+              }
+            }
+          } catch {}
+        } else if (ctx && typeof ctx.waitUntil === "function") {
+          // If newest rotation is older than 3 hours, refresh in background without delaying client
+          const threeHoursAgo = Date.now() - 3 * 3600 * 1000;
+          let isStale = false;
+          for (const rot of rotations) {
+            const updated = rot.updated_at ? new Date(rot.updated_at).getTime() : 0;
+            if (updated < threeHoursAgo) {
+              isStale = true;
+              break;
+            }
+          }
+          if (isStale) {
+            ctx.waitUntil(syncAllVendors(env, (env as any).FETCH || fetch));
+          }
+        }
+
+        // Fallback to baseline vendor data if remote fetch and DB had no records
         if (rotations.length === 0) {
           rotations = getBaselineVendorRotations();
         }
@@ -2726,6 +2797,13 @@ export default {
           await hub.fetch("http://internal/revoke", { method: "POST" });
         } catch {}
       }
+    }
+
+    // 5. Synchronize weekly rotating vendors (Golden, Luxury, Infinite Archive)
+    try {
+      await syncAllVendors(env, (env as any).FETCH || fetch);
+    } catch (err) {
+      console.error("Scheduled vendor sync failed:", err);
     }
   },
 };

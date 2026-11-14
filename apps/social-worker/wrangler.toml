@@ -11,7 +11,7 @@ routes = [
 ]
 
 [triggers]
-crons = ["0 3 * * *"] # Daily cleanup of expired shares at 03:00 UTC
+crons = ["0 * * * *"] # Hourly vendor inventory sync and expired share/token cleanup
 
 [[d1_databases]]
 binding = "DB"

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import worker from "./index";
 import { UserNotificationHub } from "./hub";
 
@@ -39,6 +39,7 @@ class MockD1Database {
     blocks: [],
     shares: [],
     recovery_codes: [],
+    vendor_rotations: [],
   };
 
   prepare(sql: string) {
@@ -78,6 +79,44 @@ class MockD1Database {
           },
         ],
       };
+    }
+
+    if (s.includes("FROM vendor_rotations")) {
+      let rows = [...this.tables.vendor_rotations];
+      if (s.includes("WHERE vendor_id = ?")) {
+        rows = rows.filter((r) => r.vendor_id === params[0]);
+      }
+      return { results: rows };
+    }
+
+    if (s.includes("INSERT INTO vendor_rotations")) {
+      const [
+        vendor_id,
+        rotation_id,
+        start_time,
+        end_time,
+        items_json,
+        source_url,
+        updated_at,
+      ] = params;
+      const existingIdx = this.tables.vendor_rotations.findIndex(
+        (r) => r.vendor_id === vendor_id && r.rotation_id === rotation_id,
+      );
+      const row = {
+        vendor_id,
+        rotation_id,
+        start_time,
+        end_time,
+        items_json,
+        source_url,
+        updated_at,
+      };
+      if (existingIdx >= 0) {
+        this.tables.vendor_rotations[existingIdx] = row;
+      } else {
+        this.tables.vendor_rotations.push(row);
+      }
+      return { success: true };
     }
 
     // Batch or table deletions
@@ -737,6 +776,11 @@ describe("Social Worker Endpoints", () => {
       DB: mockDb,
       NOTIFICATION_HUB: null,
       ADMIN_API_TOKEN: "super-secret-admin-token-12345",
+      FETCH: vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () => "",
+      }),
     };
   });
 
@@ -2444,6 +2488,39 @@ describe("Social Worker Endpoints", () => {
       expect(
         testDb.tables.users.find((u) => u.id === userActiveId),
       ).toBeDefined();
+    });
+  });
+
+  describe("Weekly Vendors Feed & Dynamic Sync", () => {
+    it("serves baseline rotations when database is empty and fetch returns nothing", async () => {
+      const req = new Request("http://localhost/mundus/vendors/current.json");
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const rotations = await res.json();
+      expect(Array.isArray(rotations)).toBe(true);
+      expect(rotations.length).toBeGreaterThanOrEqual(3);
+      expect(rotations.some((r: any) => r.vendor_id === "golden_vendor")).toBe(true);
+    });
+
+    it("serves vendor history for specific vendor", async () => {
+      const req = new Request("http://localhost/mundus/vendors/history/golden_vendor.json");
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const history = await res.json();
+      expect(Array.isArray(history)).toBe(true);
+      expect(history.length).toBeGreaterThan(0);
+      expect(history[0].vendor_id).toBe("golden_vendor");
+    });
+
+    it("runs on-demand sync via /mundus/api/v1/vendors/sync", async () => {
+      const req = new Request("http://localhost/mundus/api/v1/vendors/sync", {
+        method: "POST",
+      });
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(200);
+      const body = await res.json();
+      expect(body.success).toBe(true);
+      expect(typeof body.synced).toBe("number");
     });
   });
 });
