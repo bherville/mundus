@@ -18,7 +18,7 @@ Mundus makes it easy to find, install, update, and manage The Elder Scrolls Onli
 The **My Addons** view (`mundus://view/installed`) displays all addons currently present in your active game directory:
 
 - **Sorting**: Sort by `Needs Attention` (addons with pending updates, missing dependencies, or unmanaged conflicts), `Addon Name`, `Category`, or `Status`.
-- **Search & Filters**: Type free text or structured tags (`cat:Combat`, `has:update`, `is:disabled`) into the search bar.
+- **Search & Filters**: Type free text or structured tags (`cat:Combat`, `has:update`, `is:disabled`, `source:mundus`, `source:esoui`) into the search bar, or use the **Category**, **Author**, and **Source** filter dropdowns.
 - **Toggle Enabled/Disabled**: Click the switch on any addon card to enable or disable it for the currently selected scope.
 
 > [!NOTE]

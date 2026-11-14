@@ -35,6 +35,8 @@ const KNOWN_TAGS = [
   "category",
   "cat",
   "provider",
+  "source",
+  "src",
 ];
 
 const KNOWN_TAGS_SET = new Set(KNOWN_TAGS);
@@ -49,6 +51,9 @@ function canonicalTagKey(k: string): string {
       return "category";
     case "dir":
       return "folder";
+    case "source":
+    case "src":
+      return "provider";
     default:
       return k;
   }
@@ -186,8 +191,22 @@ function evaluateInstalledTag(
           .includes(val)
       );
 
-    case "provider":
-      return String(addon.metadata?.provider_name || "").toLowerCase() === val;
+    case "provider": {
+      const prov = (addon.metadata?.provider_name || "").toLowerCase();
+      const id = (addon.metadata?.id || "").toLowerCase();
+      const author = (addon.metadata?.author || "").toLowerCase();
+
+      if (val === "bherville") {
+        return prov === "mundus" || id.startsWith("mundus:") || author.includes("bherville");
+      }
+      if (val === "mundus") {
+        return prov === "mundus" || id.startsWith("mundus:");
+      }
+      if (val === "esoui") {
+        return prov === "esoui" || (id !== "" && !id.startsWith("mundus:"));
+      }
+      return prov === val;
+    }
 
     case "following": {
       const author = addon.metadata?.author || "";
@@ -303,6 +322,12 @@ function evaluateCatalogTag(
       );
 
     case "provider":
+      if (val === "bherville") {
+        return (
+          String(addon.provider_name || "").toLowerCase() === "mundus" ||
+          String(addon.author || "").toLowerCase().includes("bherville")
+        );
+      }
       return String(addon.provider_name || "").toLowerCase() === val;
 
     case "following": {

@@ -158,6 +158,23 @@ func (s *LocalStore) SetActiveContext(name string) error {
 	return s.saveConfigLocked(cfg)
 }
 
+// resolveCompanionAddonID checks if a directory or manifest title matches one of the official Mundus companion addons.
+func resolveCompanionAddonID(folderName, manifestTitle string) string {
+	fLower := strings.ToLower(folderName)
+	tLower := strings.ToLower(manifestTitle)
+
+	if fLower == "!mundusprofiler" || fLower == "mundusprofiler" || tLower == "mundus profiler" {
+		return "mundus:mundus-profiler"
+	}
+	if fLower == "!mundusinspector" || fLower == "mundusinspector" || tLower == "mundus inspector" {
+		return "mundus:mundus-inspector"
+	}
+	if fLower == "!mundusreporter" || fLower == "mundusreporter" || tLower == "mundus reporter" {
+		return "mundus:mundus-reporter"
+	}
+	return ""
+}
+
 // ListInstalled scans the addon directory and returns installed addons.
 //
 // Dependency resolution uses a two-pass approach to avoid false positives:
@@ -329,7 +346,52 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 			}
 		}
 
+		// Check if this folder is an official Mundus companion addon needing self-healing
+		companionID := resolveCompanionAddonID(entry.Name(), manifest.Title)
+		if companionID != "" && (!isManaged || metadata.ID == "" || metadata.HasConflict) {
+			author := manifest.Author
+			if author == "" {
+				author = "Bherville"
+			}
+			title := manifest.Title
+			if title == "" {
+				title = entry.Name()
+			}
+			metadata = domain.AddonMetadata{
+				ID:           companionID,
+				Name:         title,
+				Author:       author,
+				Version:      manifest.Version,
+				Description:  manifest.Description,
+				Category:     "Utility",
+				ProviderName: "mundus",
+				InstallDate:  installDate,
+				Dependencies: deps,
+				HasConflict:  false,
+				Conflicts:    nil,
+			}
+			// Write self-healed metadata to disk
+			if b, err := json.MarshalIndent(metadata, "", "  "); err == nil {
+				_ = os.WriteFile(metaPath, b, 0644)
+			}
+			isManaged = true
+		}
+
 		if isManaged {
+			// Backfill any missing fields from the local .txt manifest
+			if metadata.Name == "" && manifest.Title != "" {
+				metadata.Name = manifest.Title
+			}
+			if metadata.Author == "" && manifest.Author != "" {
+				metadata.Author = manifest.Author
+			}
+			if metadata.Version == "" && manifest.Version != "" {
+				metadata.Version = manifest.Version
+			}
+			if metadata.Description == "" && manifest.Description != "" {
+				metadata.Description = manifest.Description
+			}
+
 			// ESOUI API doesn't provide dependencies, so we always populate them from the manifest.
 			metadata.Dependencies = deps
 			if metadata.InstallDate == 0 {

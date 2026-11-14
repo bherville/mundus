@@ -226,4 +226,67 @@ func TestGetOrphanCandidates(t *testing.T) {
 	}
 }
 
+type multiProviderMock struct {
+	providers []domain.ProviderInfo
+	catalogs  map[domain.ProviderID][]domain.AddonMetadata
+}
+
+func (m *multiProviderMock) Name() string { return "composite" }
+func (m *multiProviderMock) GetProviders() []domain.ProviderInfo { return m.providers }
+func (m *multiProviderMock) Search(q string, p domain.ProviderInfo) ([]domain.AddonMetadata, error) {
+	return nil, nil
+}
+func (m *multiProviderMock) GetAddon(id string) (domain.AddonMetadata, error) {
+	return domain.AddonMetadata{}, nil
+}
+func (m *multiProviderMock) Download(id string) ([]byte, error) { return nil, nil }
+func (m *multiProviderMock) GetUpdates(installed []domain.Addon, onProgress func(current, total int, name string)) ([]domain.AddonMetadata, error) {
+	return nil, nil
+}
+func (m *multiProviderMock) CheckUpdate(addon domain.Addon) (*domain.AddonMetadata, error) {
+	return nil, nil
+}
+func (m *multiProviderMock) GetChangeLog(id string) (string, error) { return "", nil }
+func (m *multiProviderMock) ClearCache()                            {}
+func (m *multiProviderMock) GetCatalog(provider domain.ProviderInfo) ([]domain.AddonMetadata, error) {
+	return m.catalogs[provider.ID], nil
+}
+func (m *multiProviderMock) GetCategories(provider domain.ProviderInfo) ([]domain.Category, error) {
+	return nil, nil
+}
+
+func TestGetAuthorAddons_FallbackCrossProvider(t *testing.T) {
+	prov := &multiProviderMock{
+		providers: []domain.ProviderInfo{
+			{ID: "esoui", Name: "ESOUI"},
+			{ID: "mundus", Name: "Mundus"},
+		},
+		catalogs: map[domain.ProviderID][]domain.AddonMetadata{
+			"esoui": {
+				{ID: "100", Name: "ESOUI Addon", Author: "SomeAuthor"},
+			},
+			"mundus": {
+				{ID: "mundus:mundus-profiler", Name: "Mundus Profiler", Author: "Bherville"},
+				{ID: "mundus:mundus-inspector", Name: "Mundus Inspector", Author: "Bherville"},
+			},
+		},
+	}
+
+	st := &MockStore{}
+	mgr := manager.New(prov, st)
+
+	// User requests author "Bherville" with provider "esoui" (where Bherville is not registered)
+	addons, err := mgr.GetAuthorAddons("esoui", "Bherville")
+	if err != nil {
+		t.Fatalf("GetAuthorAddons failed: %v", err)
+	}
+
+	if len(addons) != 2 {
+		t.Fatalf("Expected 2 addons for Bherville via fallback, got %d", len(addons))
+	}
+	if addons[0].Author != "Bherville" {
+		t.Errorf("Expected author Bherville, got %s", addons[0].Author)
+	}
+}
+
 

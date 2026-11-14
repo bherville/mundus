@@ -817,3 +817,105 @@ func TestLocalStore_MultiDirectoryInstallAndRemove(t *testing.T) {
 	}
 }
 
+func TestListInstalled_CompanionAddonSelfHealing(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	os.MkdirAll(addonDir, 0755)
+
+	// Create !MundusProfiler with a local .txt manifest and a corrupted/conflict mundus.json
+	profilerDir := filepath.Join(addonDir, "!MundusProfiler")
+	os.MkdirAll(profilerDir, 0755)
+	manifestContent := "## Title: Mundus Profiler\n## Author: Bherville\n## Version: 0.30.6\n## Description: Captures real addon load times.\nMundusProfiler.lua\n"
+	os.WriteFile(filepath.Join(profilerDir, "!MundusProfiler.txt"), []byte(manifestContent), 0644)
+	corruptedMeta := `{"name":"Mundus Profiler","has_conflict":true,"conflicts":[]}`
+	os.WriteFile(filepath.Join(profilerDir, "mundus.json"), []byte(corruptedMeta), 0644)
+
+	s := &LocalStore{
+		basePath:  tmpDir,
+		addonPath: addonDir,
+	}
+
+	installed, err := s.ListInstalled()
+	if err != nil {
+		t.Fatalf("ListInstalled failed: %v", err)
+	}
+
+	if len(installed) != 1 {
+		t.Fatalf("Expected 1 installed addon, got %d", len(installed))
+	}
+
+	addon := installed[0]
+	if addon.Status != domain.StatusInstalled {
+		t.Errorf("Expected StatusInstalled, got %s", addon.Status)
+	}
+	if addon.Metadata.ID != "mundus:mundus-profiler" {
+		t.Errorf("Expected ID 'mundus:mundus-profiler', got %s", addon.Metadata.ID)
+	}
+	if addon.Metadata.Author != "Bherville" {
+		t.Errorf("Expected Author 'Bherville', got %s", addon.Metadata.Author)
+	}
+	if addon.Metadata.Version != "0.30.6" {
+		t.Errorf("Expected Version '0.30.6', got %s", addon.Metadata.Version)
+	}
+	if addon.Metadata.ProviderName != "mundus" {
+		t.Errorf("Expected ProviderName 'mundus', got %s", addon.Metadata.ProviderName)
+	}
+	if addon.Metadata.HasConflict {
+		t.Errorf("Expected HasConflict false after self healing")
+	}
+
+	// Verify repaired mundus.json on disk
+	data, err := os.ReadFile(filepath.Join(profilerDir, "mundus.json"))
+	if err != nil {
+		t.Fatalf("Failed to read repaired mundus.json: %v", err)
+	}
+	var repaired domain.AddonMetadata
+	if err := json.Unmarshal(data, &repaired); err != nil {
+		t.Fatalf("Failed to unmarshal repaired mundus.json: %v", err)
+	}
+	if repaired.Author != "Bherville" || repaired.ID != "mundus:mundus-profiler" {
+		t.Errorf("Repaired mundus.json invalid: %+v", repaired)
+	}
+}
+
+func TestListInstalled_BackfillManifestMetadataForConflictedAddon(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	os.MkdirAll(addonDir, 0755)
+
+	customDir := filepath.Join(addonDir, "CustomAddon")
+	os.MkdirAll(customDir, 0755)
+	manifestContent := "## Title: Custom Addon\n## Author: CoolDev\n## Version: 1.2.3\n## Description: A helpful addon.\nCustomAddon.lua\n"
+	os.WriteFile(filepath.Join(customDir, "CustomAddon.txt"), []byte(manifestContent), 0644)
+	conflictedMeta := `{"name":"Custom Addon","has_conflict":true,"conflicts":[{"id":"999","name":"Custom Addon","author":"CoolDev"}]}`
+	os.WriteFile(filepath.Join(customDir, "mundus.json"), []byte(conflictedMeta), 0644)
+
+	s := &LocalStore{
+		basePath:  tmpDir,
+		addonPath: addonDir,
+	}
+
+	installed, err := s.ListInstalled()
+	if err != nil {
+		t.Fatalf("ListInstalled failed: %v", err)
+	}
+
+	if len(installed) != 1 {
+		t.Fatalf("Expected 1 installed addon, got %d", len(installed))
+	}
+
+	addon := installed[0]
+	if addon.Status != domain.StatusConflict {
+		t.Errorf("Expected StatusConflict, got %s", addon.Status)
+	}
+	if addon.Metadata.Author != "CoolDev" {
+		t.Errorf("Expected Author backfilled to 'CoolDev', got %q", addon.Metadata.Author)
+	}
+	if addon.Metadata.Version != "1.2.3" {
+		t.Errorf("Expected Version backfilled to '1.2.3', got %q", addon.Metadata.Version)
+	}
+	if addon.Metadata.Description != "A helpful addon." {
+		t.Errorf("Expected Description backfilled, got %q", addon.Metadata.Description)
+	}
+}
+

@@ -133,6 +133,34 @@ func cleanAndGenerateQueries(title string, version string) []string {
 	return queries
 }
 
+// getAutoLinkCandidates retrieves file list candidates from both ESOUI and the Mundus provider.
+func (m *AddonManager) getAutoLinkCandidates() ([]esoui.APIAddon, error) {
+	client := esoui.NewClient()
+	results, err := client.GetFileList()
+	if err != nil {
+		results = []esoui.APIAddon{}
+	}
+
+	// Also include Mundus catalog addons if available
+	if m.provider != nil {
+		if mundusCatalog, err := m.provider.GetCatalog(domain.ProviderInfo{ID: domain.ProviderMundus}); err == nil {
+			for _, ma := range mundusCatalog {
+				results = append(results, esoui.APIAddon{
+					UIID:          ma.ID,
+					UIName:        ma.Name,
+					UIAuthorName:  ma.Author,
+					UIVersion:     ma.Version,
+					UIDescription: ma.Description,
+					UICategory:    ma.Category,
+					UIFileInfoURL: ma.URL,
+				})
+			}
+		}
+	}
+
+	return results, nil
+}
+
 // LinkUnmanagedAddon links an unmanaged addon to an ID or URL.
 func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 	logger.Debugf("Linking unmanaged addon '%s' to ID: %s", folderName, id)
@@ -204,6 +232,25 @@ func (m *AddonManager) LinkUnmanagedWithConflict(folderName string, title string
 		Conflicts:   conflicts,
 	}
 
+	addonPath := filepath.Join(cfg.AddonPath, folderName)
+	manifestPath := store.FindManifestPath(addonPath, folderName)
+	if manifestPath != "" {
+		if manifest, err := store.ParseManifest(manifestPath); err == nil {
+			if manifest.Title != "" {
+				metadata.Name = manifest.Title
+			}
+			if manifest.Author != "" {
+				metadata.Author = manifest.Author
+			}
+			if manifest.Version != "" {
+				metadata.Version = manifest.Version
+			}
+			if manifest.Description != "" {
+				metadata.Description = manifest.Description
+			}
+		}
+	}
+
 	metaPath := filepath.Join(cfg.AddonPath, folderName, "mundus.json")
 	metaDataBytes, err := json.MarshalIndent(metadata, "", "  ")
 	if err != nil {
@@ -234,10 +281,10 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 		return 0, err
 	}
 
-	// Count unmanaged addons first
+	// Count unmanaged or conflicted addons first
 	var unmanaged []domain.Addon
 	for _, addon := range addons {
-		if addon.Status == "Unmanaged" {
+		if addon.Status == "Unmanaged" || addon.Status == domain.StatusConflict {
 			unmanaged = append(unmanaged, addon)
 		}
 	}
@@ -266,8 +313,7 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 	analyzedCount := 0
 	totalUnmanaged := len(unmanaged)
 
-	client := esoui.NewClient()
-	results, err := client.GetFileList()
+	results, err := m.getAutoLinkCandidates()
 	if err != nil {
 		return 0, err
 	}
@@ -441,8 +487,6 @@ type DependencyResolution struct {
 
 // SearchDependency searches for a dependency and returns potential matches and the best match ID.
 func (m *AddonManager) SearchDependency(depName string) (*DependencyResolution, error) {
-	client := esoui.NewClient()
-
 	depTrimmed := strings.TrimSpace(depName)
 	if depTrimmed == "" {
 		return &DependencyResolution{
@@ -455,7 +499,7 @@ func (m *AddonManager) SearchDependency(depName string) (*DependencyResolution, 
 	depIsLib := strings.HasPrefix(strings.ToLower(depTrimmed), "lib") || strings.HasPrefix(strings.ToLower(depNormalized), "lib")
 	queries := cleanAndGenerateQueries(depTrimmed, "")
 
-	results, err := client.GetFileList()
+	results, err := m.getAutoLinkCandidates()
 	if err != nil {
 		return nil, err
 	}
@@ -612,7 +656,7 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 
 	var unmanaged []domain.Addon
 	for _, addon := range addons {
-		if addon.Status == "Unmanaged" {
+		if addon.Status == "Unmanaged" || addon.Status == domain.StatusConflict {
 			unmanaged = append(unmanaged, addon)
 		}
 	}
@@ -640,10 +684,9 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 	analyzedCount := 0
 	totalUnmanaged := len(unmanaged)
 
-	client := esoui.NewClient()
 	cfg, _ := m.storer.GetConfig()
 
-	results, err := client.GetFileList()
+	results, err := m.getAutoLinkCandidates()
 	if err != nil {
 		return nil, err
 	}

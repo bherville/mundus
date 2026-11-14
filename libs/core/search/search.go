@@ -151,7 +151,7 @@ func AllTagDocs() []TagDoc {
 		},
 		{
 			Key:         "provider",
-			Aliases:     nil,
+			Aliases:     []string{"source", "src"},
 			Values:      "esoui, mundus",
 			Description: "Filter addons by provider catalog origin.",
 			Example:     "provider:esoui",
@@ -168,7 +168,7 @@ func isKnownTag(k string) bool {
 		"is",
 		"following",
 		"category", "cat",
-		"provider":
+		"provider", "source", "src":
 		return true
 	default:
 		return false
@@ -185,6 +185,8 @@ func canonicalTagKey(k string) string {
 		return "category"
 	case "dir":
 		return "folder"
+	case "source", "src":
+		return "provider"
 	default:
 		return k
 	}
@@ -234,6 +236,9 @@ func evaluateCatalogTag(addon domain.AddonMetadata, tag TagFilter, ctx SearchCon
 		return strings.EqualFold(addon.Category, tag.Value) || strings.Contains(strings.ToLower(addon.Category), val)
 
 	case "provider":
+		if val == "bherville" {
+			return strings.EqualFold(addon.ProviderName, "mundus") || strings.EqualFold(addon.Author, "bherville")
+		}
 		return strings.EqualFold(addon.ProviderName, tag.Value)
 
 	case "following":
@@ -310,6 +315,9 @@ func evaluateInstalledTag(addon domain.Addon, tag TagFilter, ctx SearchContext) 
 		return strings.EqualFold(addon.Metadata.Category, tag.Value) || strings.Contains(strings.ToLower(addon.Metadata.Category), val)
 
 	case "provider":
+		if val == "bherville" {
+			return strings.EqualFold(addon.Metadata.ProviderName, "mundus") || strings.EqualFold(addon.Metadata.Author, "bherville")
+		}
 		return strings.EqualFold(addon.Metadata.ProviderName, tag.Value)
 
 	case "following":

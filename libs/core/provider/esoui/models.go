@@ -48,24 +48,31 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 
 	logger.Infof("Converting API addon %s to domain metadata", a.UIID)
 
+	providerName := "esoui"
+	if strings.HasPrefix(strings.ToLower(a.UIID), "mundus:") {
+		providerName = "mundus"
+	}
+
 	// Generate the addon URL
 	addonURL := ""
 	if a.UIFileInfoURL != "" {
 		addonURL = a.UIFileInfoURL
-	} else {
+	} else if providerName == "esoui" {
 		addonURL = fmt.Sprintf("%s/downloads/info%s.html", BaseURL, a.UIID)
 	}
 
 	// Ensure the URL ends with .html or similar so it's a valid ESOUI download page link
-	if !strings.HasSuffix(addonURL, ".html") && !strings.HasSuffix(addonURL, ".htm") {
+	if providerName == "esoui" && !strings.HasSuffix(addonURL, ".html") && !strings.HasSuffix(addonURL, ".htm") {
 		addonURL = addonURL + ".html"
 	}
 
 	changelogURL := ""
-	if strings.HasSuffix(addonURL, ".html") {
-		changelogURL = addonURL + "#changelog"
-	} else {
-		changelogURL = addonURL + "l#changelog" // Fallback if ends in .htm
+	if providerName == "esoui" {
+		if strings.HasSuffix(addonURL, ".html") {
+			changelogURL = addonURL + "#changelog"
+		} else {
+			changelogURL = addonURL + "l#changelog" // Fallback if ends in .htm
+		}
 	}
 
 	return domain.AddonMetadata{
@@ -84,6 +91,6 @@ func (a *APIAddon) ToAddonMetadata() domain.AddonMetadata {
 		Dependencies: []string{},
 		// Return Parsed Date
 		LastUpdated: a.UIDate,
-		ProviderName: "esoui",
+		ProviderName: providerName,
 	}
 }

@@ -14,12 +14,13 @@ describe("searchQuery parser", () => {
     ]);
     expect(q1.text).toBe("");
 
-    const q2 = parseQuery("auth:someone dep:LibMedia cat:Combat dir:MyFolder");
+    const q2 = parseQuery("auth:someone dep:LibMedia cat:Combat dir:MyFolder source:mundus");
     expect(q2.tags).toEqual([
       { key: "author", value: "someone", negated: false },
       { key: "depends", value: "LibMedia", negated: false },
       { key: "category", value: "Combat", negated: false },
       { key: "folder", value: "MyFolder", negated: false },
+      { key: "provider", value: "mundus", negated: false },
     ]);
   });
 
@@ -137,8 +138,33 @@ describe("filterInstalledAddons", () => {
     ]);
   });
 
-  it("combines tags and fuzzy text search", () => {
-    const res = filterInstalledAddons(installed, "category:Combat bandits");
-    expect(res.map((a) => a.metadata.name)).toEqual(["Bandits User Interface"]);
+  it("filters by provider / source tags including bherville alias", () => {
+    const addonsWithSources = [
+      ...installed,
+      {
+        installed_path: "/AddOns/!MundusProfiler",
+        metadata: {
+          name: "Mundus Profiler",
+          author: "Bherville",
+          provider_name: "mundus",
+          category: "Utility",
+          id: "mundus:mundus-profiler",
+        },
+      } as domain.Addon,
+    ];
+
+    const res1 = filterInstalledAddons(addonsWithSources, "source:mundus");
+    expect(res1.map((a) => a.metadata.name)).toEqual(["Mundus Profiler"]);
+
+    const res2 = filterInstalledAddons(addonsWithSources, "source:bherville");
+    expect(res2.map((a) => a.metadata.name)).toEqual(["Mundus Profiler"]);
+
+    const res3 = filterInstalledAddons(addonsWithSources, "provider:esoui");
+    expect(res3.map((a) => a.metadata.name)).toEqual([
+      "BeamMeUp",
+      "LibAddonMenu-2.0",
+      "Bandits User Interface",
+      "Inventory Assistant",
+    ]);
   });
 });

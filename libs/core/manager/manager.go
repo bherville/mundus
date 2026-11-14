@@ -1230,6 +1230,28 @@ func (m *AddonManager) GetAuthorAddons(providerName string, authorName string) (
 		}
 	}
 
+	// 3. Fallback: if no addons were found (e.g. author publishes on another provider or default provider was empty/mismatched),
+	// search across all registered providers.
+	if len(results) == 0 {
+		for _, p := range m.GetProviders() {
+			if strings.EqualFold(string(p.ID), providerName) {
+				continue // already searched
+			}
+			catalog, err := m.GetCatalog(p)
+			if err != nil {
+				continue
+			}
+			for _, addon := range catalog {
+				if strings.EqualFold(addon.Author, authorName) {
+					if !seenAddonIDs[addon.ID] {
+						seenAddonIDs[addon.ID] = true
+						results = append(results, addon)
+					}
+				}
+			}
+		}
+	}
+
 	return results, nil
 }
 
