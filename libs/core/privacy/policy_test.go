@@ -35,8 +35,8 @@ type testConfig struct {
 
 func TestRegistry_AllServicesAndDefaults(t *testing.T) {
 	services := privacy.AllServices()
-	if len(services) != 5 {
-		t.Fatalf("expected 5 registered services, got %d", len(services))
+	if len(services) != 6 {
+		t.Fatalf("expected 6 registered services, got %d", len(services))
 	}
 
 	for _, s := range services {
@@ -79,15 +79,18 @@ func TestRegistry_AllServicesAndDefaults(t *testing.T) {
 	if baseline[string(privacy.ServiceSocialSharing)] {
 		t.Errorf("social_sharing should NOT be in legacy baseline")
 	}
+	if baseline[string(privacy.ServiceWeeklyVendors)] {
+		t.Errorf("weekly_vendors should NOT be in legacy baseline")
+	}
 
 	unack := privacy.UnacknowledgedServices(baseline)
-	if len(unack) != 1 || unack[0].ID != privacy.ServiceSocialSharing {
-		t.Errorf("expected social_sharing to be unacknowledged with baseline map, got %+v", unack)
+	if len(unack) != 2 {
+		t.Errorf("expected 2 unacknowledged with baseline map (social_sharing & weekly_vendors), got %d: %+v", len(unack), unack)
 	}
 
 	allAck := privacy.AllAcknowledgedMap()
-	if len(allAck) != 5 {
-		t.Errorf("expected 5 acknowledged in AllAcknowledgedMap, got %d", len(allAck))
+	if len(allAck) != 6 {
+		t.Errorf("expected 6 acknowledged in AllAcknowledgedMap, got %d", len(allAck))
 	}
 	if len(privacy.UnacknowledgedServices(allAck)) != 0 {
 		t.Errorf("expected 0 unacknowledged when all are acknowledged")

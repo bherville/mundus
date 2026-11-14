@@ -417,6 +417,77 @@ export default {
       return upstreamRes;
     }
 
+    // Weekly Vendors Public Feed Endpoints
+    if (url.pathname === "/mundus/vendors/current.json" || url.pathname === "/mundus/api/v1/vendors/current") {
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time DESC",
+        ).all();
+
+        const latestByVendor = new Map<string, any>();
+        if (rows && rows.results) {
+          for (const r of rows.results) {
+            if (!latestByVendor.has(r.vendor_id)) {
+              let items = [];
+              try {
+                items = JSON.parse(r.items_json);
+              } catch {}
+              latestByVendor.set(r.vendor_id, {
+                vendor_id: r.vendor_id,
+                rotation_id: r.rotation_id,
+                start_time: r.start_time,
+                end_time: r.end_time,
+                items,
+                source_url: r.source_url,
+                updated_at: r.updated_at,
+              });
+            }
+          }
+        }
+
+        const rotations = Array.from(latestByVendor.values());
+        return jsonResponse(rotations, 200, {
+          "Cache-Control": "public, max-age=600, s-maxage=1800",
+        });
+      } catch (err: any) {
+        return jsonResponse([], 200);
+      }
+    }
+
+    if (url.pathname.startsWith("/mundus/vendors/history/") || url.pathname.startsWith("/mundus/api/v1/vendors/history/")) {
+      const parts = url.pathname.replace("/mundus/api/v1/vendors/history/", "").replace("/mundus/vendors/history/", "").split(".json")[0];
+      const vendorId = parts;
+      try {
+        const rows = await env.DB.prepare(
+          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations WHERE vendor_id = ? ORDER BY start_time DESC LIMIT 20",
+        )
+          .bind(vendorId)
+          .all();
+
+        const rotations = (rows.results || []).map((r: any) => {
+          let items = [];
+          try {
+            items = JSON.parse(r.items_json);
+          } catch {}
+          return {
+            vendor_id: r.vendor_id,
+            rotation_id: r.rotation_id,
+            start_time: r.start_time,
+            end_time: r.end_time,
+            items,
+            source_url: r.source_url,
+            updated_at: r.updated_at,
+          };
+        });
+
+        return jsonResponse(rotations, 200, {
+          "Cache-Control": "public, max-age=1800, s-maxage=3600",
+        });
+      } catch {
+        return jsonResponse([], 200);
+      }
+    }
+
     const { path, version } = normalizePath(url.pathname);
     if (version !== 1) {
       return errorResponse(

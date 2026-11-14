@@ -18,6 +18,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/provider/mundus"
 	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/vendors"
 )
 
 // Context holds the backend dependencies for CLI commands
@@ -27,6 +28,7 @@ type Context struct {
 	ProfileManager *profile.Manager
 	Store          store.LocalStorer
 	SocialClient   *social.Client
+	VendorManager  *vendors.Manager
 }
 
 // InitContext initializes and returns a CLI context with all managers ready.
@@ -76,5 +78,6 @@ func InitContext() (*Context, error) {
 		ProfileManager: profilem,
 		Store:          localStorage,
 		SocialClient:   socialc,
+		VendorManager:  vendors.NewManager(localStorage),
 	}, nil
 }

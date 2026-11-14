@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useAddonStore } from "../../stores/addonStore";
-import { RefreshCw, Key, MessageSquareOff, RotateCcw } from "lucide-react";
+import { RefreshCw, Key, MessageSquareOff, RotateCcw, LayoutDashboard, CalendarClock } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ImportMinionConfig } from "../../../wailsjs/go/main/App";
 import { Environment } from "../../../wailsjs/runtime/runtime";
@@ -33,8 +33,50 @@ export function GeneralSettings() {
           <HelpButton topicId="settings-and-configuration#automation-and-prompts" />
         </h2>
         <p className="text-eso-stone text-sm">
-          Automation and minion migration tools.
+          Startup preferences, automation, and minion migration tools.
         </p>
+      </div>
+
+      {/* Startup & Default Page */}
+      <div className="bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="p-2 bg-eso-charcoal rounded-lg">
+            <LayoutDashboard className="w-5 h-5 text-eso-gold" />
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold text-eso-light">
+              Startup & Navigation
+            </h3>
+            <p className="text-sm text-eso-stone">
+              Choose which page Mundus displays when launched.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+          <span className="text-sm text-eso-stone">
+            <strong>Default Starting Page</strong>
+            <br />
+            Select your preferred landing view on startup.
+          </span>
+
+          <select
+            value={config.default_start_page || "dashboard"}
+            onChange={async (e) => {
+              await updateConfig({ default_start_page: e.target.value });
+              toast.success("Default starting page updated");
+            }}
+            className="bg-eso-charcoal border border-eso-charcoal rounded-lg text-sm text-eso-light px-3 py-2 focus:outline-none focus:border-eso-gold"
+          >
+            <option value="dashboard">Dashboard (Command Center)</option>
+            <option value="installed">My Addons (Installed)</option>
+            <option value="browse">Browse Addons</option>
+            <option value="performance">Impact Analysis</option>
+            <option value="backups">Backups</option>
+            <option value="profiles">Role Profiles</option>
+            <option value="queue">Task Queue</option>
+          </select>
+        </div>
       </div>
 
       <div className="bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden">
@@ -99,7 +141,7 @@ export function GeneralSettings() {
                   <strong>Enable Desktop Notifications</strong>
                   <br />
                   If enabled, Mundus will trigger native system notifications
-                  when background tasks complete.
+                  when background tasks complete or watched vendor items appear.
                 </span>
 
                 <button
@@ -121,6 +163,34 @@ export function GeneralSettings() {
                 </button>
               </div>
             )}
+
+            <div className="flex justify-between items-center border-t border-eso-charcoal/30 pt-4">
+              <span className="text-sm text-eso-stone">
+                <strong>Weekly Vendor Reset Tracker</strong>
+                <br />
+                Query rotating weekly inventories for Cyrodiil Golden Vendor, Luxury Furnisher, Filer Ool, Tel Var, and Scholarium scripts.
+              </span>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(config.weekly_vendors_enabled ?? true)}
+                onClick={async () => {
+                  const nextVal = !(config.weekly_vendors_enabled ?? true);
+                  await updateConfig({ weekly_vendors_enabled: nextVal });
+                  toast.success(nextVal ? "Weekly vendors enabled" : "Weekly vendors disabled");
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  (config.weekly_vendors_enabled ?? true) ? "bg-eso-gold" : "bg-eso-charcoal"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    (config.weekly_vendors_enabled ?? true) ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 
@@ -245,11 +315,14 @@ export function GeneralSettings() {
                   {config.suppressed_prompts["whats_new"] && (
                     <li>{t("prompts.whatsNewSuppressed", "What's New modal is currently suppressed on updates")}</li>
                   )}
+                  {config.suppressed_prompts["start_page_prompt"] && (
+                    <li>{t("prompts.startPagePromptSuppressed", "Starting page selection prompt is suppressed")}</li>
+                  )}
                   {config.suppressed_prompts["social_onboarding"] && (
                     <li>{t("prompts.socialOnboardingSuppressed", "Social handle onboarding modal is currently suppressed on startup")}</li>
                   )}
                   {Object.keys(config.suppressed_prompts)
-                    .filter((k) => k !== "whats_new" && k !== "social_onboarding")
+                    .filter((k) => k !== "whats_new" && k !== "start_page_prompt" && k !== "social_onboarding")
                     .map((k) => (
                       <li key={k}>Custom confirmation suppressed: {k}</li>
                     ))}

@@ -344,3 +344,13 @@ export function RemoveSocialFriend(arg1: string): Promise<void>;
 export function BlockSocialUser(arg1: string): Promise<void>;
 
 export function UnblockSocialUser(arg1: string): Promise<void>;
+
+export function GetWeeklyVendors(arg1: boolean): Promise<any>;
+
+export function GetVendorHistory(arg1: string, arg2: number): Promise<Array<any>>;
+
+export function GetVendorWatchlist(): Promise<Array<any>>;
+
+export function AddVendorWatchItem(arg1: string, arg2: string): Promise<Array<any>>;
+
+export function RemoveVendorWatchItem(arg1: string): Promise<Array<any>>;

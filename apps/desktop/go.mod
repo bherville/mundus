@@ -99,4 +99,7 @@ require (
 	google.golang.org/protobuf v1.36.11 // indirect
 )
 
-replace gitlab.com/bherville/mundus/libs/core => ../../libs/core
+replace (
+	gitlab.com/bherville/mundus/libs/core => ../../libs/core
+	gitlab.com/bherville/mundus/libs/esovendors => ../../libs/esovendors
+)

@@ -1,5 +1,6 @@
 {
   "nav": {
+    "dashboard": "Dashboard",
     "myAddons": "My Addons",
     "browse": "Browse",
     "impactAnalysis": "Impact Analysis",
@@ -69,6 +70,8 @@
       "mediaDesc": "Control third-party content and image loading while browsing addons.",
       "remoteMediaTitle": "Load Remote Addon Media",
       "remoteMediaDesc": "Loads screenshots and thumbnails from MMOUI CDN. When disabled, displays local placeholder icons to prevent IP exposure to third-party image hosts.",
+      "weeklyVendorsTitle": "Fetch Weekly ESO Vendor Rotations",
+      "weeklyVendorsDesc": "Retrieves weekly inventory updates and schedules for the Golden Vendor, Luxury Furnisher, Filer Ool, Tel Var Merchant, and Scholarium Script Vendor.",
       "socialCategoryTitle": "Social Sharing & In-App Discovery",
       "socialCategoryDesc": "Control your in-app discoverability and who can share addons with you.",
       "socialSharingTitle": "Enable In-App Social Sharing",

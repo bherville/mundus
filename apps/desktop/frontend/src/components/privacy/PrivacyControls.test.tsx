@@ -12,6 +12,7 @@ describe("PrivacyControls", () => {
     auto_check_updates: true,
     auto_check_addon_updates: true,
     load_remote_media: true,
+    weekly_vendors_enabled: true,
     social_enabled: true,
     social_privacy_mode: "public",
   };
@@ -68,7 +69,7 @@ describe("PrivacyControls", () => {
     );
 
     const switches = screen.getAllByRole("switch");
-    expect(switches.length).toBe(5);
+    expect(switches.length).toBe(6);
 
     // Toggle shortener
     fireEvent.click(switches[0]);
@@ -85,12 +86,16 @@ describe("PrivacyControls", () => {
       false,
     );
 
-    // Toggle remote media
+    // Toggle weekly vendors
     fireEvent.click(switches[3]);
+    expect(handleChange).toHaveBeenCalledWith("weekly_vendors_enabled", false);
+
+    // Toggle remote media
+    fireEvent.click(switches[4]);
     expect(handleChange).toHaveBeenCalledWith("load_remote_media", false);
 
     // Toggle social
-    fireEvent.click(switches[4]);
+    fireEvent.click(switches[5]);
     expect(handleChange).toHaveBeenCalledWith("social_enabled", false);
   });
 
@@ -100,6 +105,7 @@ describe("PrivacyControls", () => {
       auto_check_updates: false,
       auto_check_addon_updates: false,
       load_remote_media: false,
+      weekly_vendors_enabled: false,
       social_enabled: false,
       social_privacy_mode: "private",
     };

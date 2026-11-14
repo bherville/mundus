@@ -22,7 +22,11 @@ import {
 } from "../privacy/registry";
 import { HelpButton } from "../components/help/HelpButton";
 
-export function SetupWizardView() {
+interface SetupWizardViewProps {
+  onCompleted?: () => void;
+}
+
+export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
   const { config, updateConfig, selectDirectory, addContext, switchContext } =
     useSettingsStore();
 
@@ -95,6 +99,7 @@ export function SetupWizardView() {
       update_check_prompted: true,
       ...buildPrivacyConfigPatch(privacyValues, config || { setup_complete: true }),
     });
+    onCompleted?.();
   };
 
   const isReady =

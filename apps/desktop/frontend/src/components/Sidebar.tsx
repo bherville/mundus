@@ -1,5 +1,6 @@
 import React from "react";
 import {
+  LayoutDashboard,
   Package,
   Compass,
   Settings,
@@ -44,6 +45,11 @@ export function Sidebar({
     (hasProfileResetNotice ? 1 : 0);
 
   const navItems = [
+    {
+      id: "dashboard",
+      label: t("nav.dashboard", "Dashboard"),
+      icon: LayoutDashboard,
+    },
     {
       id: "installed",
       label: t("nav.myAddons"),

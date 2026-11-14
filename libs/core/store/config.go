@@ -67,6 +67,12 @@ type Config struct {
 	LastSeenAppVersion          string                  `json:"last_seen_app_version" mapstructure:"last_seen_app_version"`
 	SuppressedPrompts           map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
 	AcknowledgedPrivacyServices map[string]bool         `json:"acknowledged_privacy_services" mapstructure:"acknowledged_privacy_services"`
+	DefaultStartPage            string                  `json:"default_start_page,omitempty" mapstructure:"default_start_page"`
+	DashboardCards              []string                `json:"dashboard_cards,omitempty" mapstructure:"dashboard_cards"`
+	HasSeenDashboard            bool                    `json:"has_seen_dashboard" mapstructure:"has_seen_dashboard"`
+	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
+	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
+	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`
 	SocialEnabled               bool                    `json:"social_enabled" mapstructure:"social_enabled"`
 	SocialUserID                string                  `json:"social_user_id,omitempty" mapstructure:"social_user_id"`
 	SocialHandle                string                  `json:"social_handle,omitempty" mapstructure:"social_handle"`
@@ -80,9 +86,25 @@ type Config struct {
 	// SocialProfileResetNotice is set when the server revoked/removed the user's social profile,
 	// and persists until the user claims a new handle or dismisses the notice.
 	SocialProfileResetNotice bool                  `json:"social_profile_reset_notice,omitempty" mapstructure:"social_profile_reset_notice"`
-	CustomAccounts           []domain.AccountScope `json:"custom_accounts,omitempty" mapstructure:"custom_accounts"`
-	HiddenScopes             []string              `json:"hidden_scopes,omitempty" mapstructure:"hidden_scopes"`
-	ProfileLinks             map[string]string     `json:"profile_links,omitempty" mapstructure:"profile_links"`
+	CustomAccounts           []domain.AccountScope          `json:"custom_accounts,omitempty" mapstructure:"custom_accounts"`
+	HiddenScopes             []string                       `json:"hidden_scopes,omitempty" mapstructure:"hidden_scopes"`
+	ProfileLinks             map[string]string              `json:"profile_links,omitempty" mapstructure:"profile_links"`
+	CompletedOnboarding      map[string]string              `json:"completed_onboarding,omitempty" mapstructure:"completed_onboarding"`
+	WidgetLayouts            map[string]WidgetSurfaceLayout `json:"widget_layouts,omitempty" mapstructure:"widget_layouts"`
+}
+
+// WidgetInstanceConfig represents a single widget's persisted state on a surface.
+type WidgetInstanceConfig struct {
+	ID       string                 `json:"id" mapstructure:"id"`
+	Visible  bool                   `json:"visible" mapstructure:"visible"`
+	Order    int                    `json:"order" mapstructure:"order"`
+	Size     string                 `json:"size,omitempty" mapstructure:"size"` // "sm" (1 col), "md" (2 col), "lg" (3 col / full)
+	Settings map[string]interface{} `json:"settings,omitempty" mapstructure:"settings"`
+}
+
+// WidgetSurfaceLayout stores the ordered widget configurations for a named UI surface (e.g. "dashboard", "backups").
+type WidgetSurfaceLayout struct {
+	Widgets []WidgetInstanceConfig `json:"widgets" mapstructure:"widgets"`
 }
 
 // IsServiceEnabled checks whether the given privacy service is enabled in this configuration.
@@ -128,6 +150,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			// fallback to return default struct if file missing, viper defaults handle the rest
 			defaultCfg := Config{
 				ActiveBackend:               "esoui",
+				DefaultStartPage:            "dashboard",
+				HasSeenDashboard:            false,
 				APIKeys:                     make(map[string]string),
 				Contexts:                    make(map[string]Context),
 				Version:                     "1.0",
@@ -138,6 +162,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				SocialSharingPrivacy:        privacy.DefaultSocialSharingPrivacy,
 				SuppressedPrompts:           make(map[string]bool),
 				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
+				CompletedOnboarding:         make(map[string]string),
+				WidgetLayouts:               make(map[string]WidgetSurfaceLayout),
 			}
 			privacy.ApplyStructDefaults(&defaultCfg)
 			return defaultCfg, nil
@@ -148,6 +174,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("version", "1.0")
 	viper.SetDefault("theme", "system")
 	viper.SetDefault("locale", "en")
+	viper.SetDefault("default_start_page", "dashboard")
+	viper.SetDefault("has_seen_dashboard", false)
 	privacy.ApplyDefaults(nil)
 
 	var config Config
@@ -168,6 +196,12 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	}
 	if config.AcknowledgedPrivacyServices == nil {
 		config.AcknowledgedPrivacyServices = make(map[string]bool)
+	}
+	if config.CompletedOnboarding == nil {
+		config.CompletedOnboarding = make(map[string]string)
+	}
+	if config.WidgetLayouts == nil {
+		config.WidgetLayouts = make(map[string]WidgetSurfaceLayout)
 	}
 	if config.SetupComplete && len(config.AcknowledgedPrivacyServices) == 0 {
 		config.AcknowledgedPrivacyServices = privacy.LegacyBaselineMap()

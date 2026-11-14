@@ -1,0 +1,15 @@
+{
+  "name": "esovendors",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "library",
+  "sourceRoot": "libs/esovendors",
+  "targets": {
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "go test ./...",
+        "cwd": "libs/esovendors"
+      }
+    }
+  }
+}

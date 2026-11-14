@@ -37,6 +37,8 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/share"
 	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/vendors"
+	"gitlab.com/bherville/mundus/libs/esovendors"
 )
 
 // App is the Go entry point for the Wails desktop host.
@@ -50,6 +52,7 @@ type App struct {
 	queuem     *queue.Manager
 	socialc    *social.Client
 	socials    *social.StreamManager
+	vendorm    *vendors.Manager
 	initialURI string
 }
 
@@ -168,6 +171,7 @@ func (a *App) startup(ctx context.Context) {
 
 	// Initialize profile manager
 	a.profilem = profile.NewManager(a.storer)
+	a.vendorm = vendors.NewManager(a.storer)
 
 	// Initialize queue manager
 	a.queuem = queue.NewManager()
@@ -2501,6 +2505,77 @@ func (a *App) CheckPrivacyService(serviceID string) bool {
 	}
 	return privacy.IsEnabled(cfg, privacy.ServiceID(serviceID))
 }
+
+// === Weekly Reset & Vendor Tracker Wails Methods ===
+
+// GetWeeklyVendors returns the current status, rotations, and watchlist matching.
+func (a *App) GetWeeklyVendors(forceRefresh bool) (*vendors.WeeklyVendorsResponse, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return nil, fmt.Errorf("storage not initialized")
+		}
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.vendorm.GetWeeklyVendors(ctx, forceRefresh)
+}
+
+// GetVendorHistory returns rotation history for a specific vendor.
+func (a *App) GetVendorHistory(vendorID string, page int) ([]esovendors.VendorRotation, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return nil, fmt.Errorf("storage not initialized")
+		}
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.vendorm.GetVendorHistory(ctx, esovendors.VendorID(vendorID), page)
+}
+
+// GetVendorWatchlist returns all active watchlist items.
+func (a *App) GetVendorWatchlist() ([]domain.VendorWatchItem, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return nil, fmt.Errorf("storage not initialized")
+		}
+	}
+	return a.vendorm.GetWatchlist()
+}
+
+// AddVendorWatchItem adds a pattern to the watchlist.
+func (a *App) AddVendorWatchItem(pattern string, vendorID string) ([]domain.VendorWatchItem, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return nil, fmt.Errorf("storage not initialized")
+		}
+	}
+	return a.vendorm.AddWatchItem(pattern, vendorID)
+}
+
+// RemoveVendorWatchItem removes an item from the watchlist.
+func (a *App) RemoveVendorWatchItem(idOrPattern string) ([]domain.VendorWatchItem, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return nil, fmt.Errorf("storage not initialized")
+		}
+	}
+	return a.vendorm.RemoveWatchItem(idOrPattern)
+}
+
 
 // CheckService is an alias for CheckPrivacyService.
 func (a *App) CheckService(serviceID string) bool {

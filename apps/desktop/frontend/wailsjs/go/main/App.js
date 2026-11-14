@@ -480,3 +480,23 @@ export function BlockSocialUser(arg1) {
 export function UnblockSocialUser(arg1) {
   return window["go"]["main"]["App"]["UnblockSocialUser"](arg1);
 }
+
+export function GetWeeklyVendors(arg1) {
+  return window["go"]["main"]["App"]["GetWeeklyVendors"](arg1);
+}
+
+export function GetVendorHistory(arg1, arg2) {
+  return window["go"]["main"]["App"]["GetVendorHistory"](arg1, arg2);
+}
+
+export function GetVendorWatchlist() {
+  return window["go"]["main"]["App"]["GetVendorWatchlist"]();
+}
+
+export function AddVendorWatchItem(arg1, arg2) {
+  return window["go"]["main"]["App"]["AddVendorWatchItem"](arg1, arg2);
+}
+
+export function RemoveVendorWatchItem(arg1) {
+  return window["go"]["main"]["App"]["RemoveVendorWatchItem"](arg1);
+}

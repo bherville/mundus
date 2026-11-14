@@ -4,6 +4,7 @@ import {
   Package,
   Image as ImageIcon,
   Users,
+  CalendarClock,
   LucideIcon,
 } from "lucide-react";
 
@@ -14,7 +15,8 @@ export type PrivacyServiceId =
   | "app_updates"
   | "addon_updates"
   | "remote_media"
-  | "social_sharing";
+  | "social_sharing"
+  | "weekly_vendors";
 
 export interface PrivacyCategoryDefinition {
   id: PrivacyCategoryId;
@@ -148,6 +150,24 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     legacyBaseline: true,
   },
   {
+    id: "weekly_vendors",
+    configKey: "weekly_vendors_enabled",
+    category: "network",
+    defaultBool: true,
+    titleKey: "settings.privacy.weeklyVendorsTitle",
+    descKey: "settings.privacy.weeklyVendorsDesc",
+    defaultTitle: "Fetch Weekly ESO Vendor Rotations",
+    defaultDesc:
+      "Retrieve weekly rotating inventories for the Golden Vendor, Luxury Furnisher, Filer Ool, Tel Var Merchant, and Scholarium Script Vendor.",
+    icon: CalendarClock,
+    endpoints: [
+      "https://apps.bherville.com/mundus/vendors/*",
+      "https://esohelper.com/*",
+      "https://benevolentbowd.ca/*",
+    ],
+    legacyBaseline: false,
+  },
+  {
     id: "remote_media",
     configKey: "load_remote_media",
     category: "media",
@@ -230,6 +250,7 @@ export interface PrivacyValues {
   auto_check_updates: boolean;
   auto_check_addon_updates: boolean;
   load_remote_media: boolean;
+  weekly_vendors_enabled?: boolean;
   social_enabled?: boolean;
   social_privacy_mode?: string;
   social_discoverability?: string;
@@ -243,6 +264,7 @@ export function extractPrivacyValues(config: any): PrivacyValues {
     auto_check_updates: true,
     auto_check_addon_updates: true,
     load_remote_media: true,
+    weekly_vendors_enabled: true,
     social_enabled: true,
     social_privacy_mode: config?.social_privacy_mode || "public",
     social_discoverability: config?.social_discoverability || config?.social_privacy_mode || "public",
