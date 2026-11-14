@@ -126,8 +126,18 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 				rotations = cachedRotations
 				return m.assembleResponse(rotations, cfg.VendorWatchlist, cacheTime), nil
 			}
+			// Fallback to baseline rotations if network failed and no disk cache
+			baseline := esovendors.GetBaselineRotations()
+			if len(baseline) > 0 {
+				m.saveDiskCache(baseline)
+				return m.assembleResponse(baseline, cfg.VendorWatchlist, time.Now()), nil
+			}
 			// Return schedule statuses without inventory if network failed and no cache
 			return m.assembleResponse(nil, cfg.VendorWatchlist, time.Time{}), fmt.Errorf("unable to load weekly vendors: %w", err)
+		}
+
+		if len(fetched) == 0 {
+			fetched = esovendors.GetBaselineRotations()
 		}
 
 		rotations = fetched
@@ -148,7 +158,15 @@ func (m *Manager) GetVendorHistory(ctx context.Context, id esovendors.VendorID, 
 	if err := privacy.RequireEnabled(cfg, privacy.ServiceWeeklyVendors); err != nil {
 		return nil, err
 	}
-	return m.client.GetVendorHistory(ctx, id, page)
+	history, err := m.client.GetVendorHistory(ctx, id, page)
+	if err != nil {
+		logger.Warnf("Failed to fetch vendor history from remote: %v", err)
+		return esovendors.GetBaselineHistory(id), nil
+	}
+	if len(history) == 0 {
+		return esovendors.GetBaselineHistory(id), nil
+	}
+	return history, nil
 }
 
 // GetWatchlist returns all active watchlist items.

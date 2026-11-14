@@ -162,6 +162,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     icon: CalendarClock,
     endpoints: [
       "https://apps.bherville.com/mundus/vendors/*",
+      "https://apps.bherville.com/mundus/api/v1/vendors/*",
       "https://esohelper.com/*",
       "https://benevolentbowd.ca/*",
     ],

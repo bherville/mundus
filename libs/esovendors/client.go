@@ -10,7 +10,10 @@ import (
 )
 
 // DefaultFeedURL is the default public endpoint serving edge-cached weekly vendor inventory.
-const DefaultFeedURL = "https://apps.bherville.com/mundus/vendors"
+const (
+	DefaultFeedURL = "https://apps.bherville.com/mundus/api/v1/vendors"
+	LegacyFeedURL  = "https://apps.bherville.com/mundus/vendors"
+)
 
 // ClientConfig holds configuration for the esovendors Client.
 type ClientConfig struct {
@@ -111,56 +114,117 @@ func (p *MundusFeedProvider) Name() string {
 }
 
 func (p *MundusFeedProvider) FetchCurrent(ctx context.Context) ([]VendorRotation, error) {
-	url := fmt.Sprintf("%s/current.json", p.baseURL)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
+	urlsToTry := []string{
+		fmt.Sprintf("%s/current", p.baseURL),
+		fmt.Sprintf("%s/current.json", p.baseURL),
 	}
-	req.Header.Set("User-Agent", "Mundus-ESO-Vendors/1.0")
-
-	resp, err := p.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("network request failed for %s: %w", url, err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("feed server returned status %d for %s", resp.StatusCode, url)
+	if p.baseURL == DefaultFeedURL {
+		urlsToTry = append(urlsToTry, LegacyFeedURL+"/current.json", LegacyFeedURL+"/current")
+	} else if p.baseURL == LegacyFeedURL {
+		urlsToTry = append(urlsToTry, DefaultFeedURL+"/current", DefaultFeedURL+"/current.json")
 	}
 
-	var rotations []VendorRotation
-	if err := json.NewDecoder(resp.Body).Decode(&rotations); err != nil {
-		return nil, fmt.Errorf("failed to parse vendor rotations JSON: %w", err)
+	var lastErr error
+	for _, url := range urlsToTry {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		req.Header.Set("User-Agent", "Mundus-ESO-Vendors/1.0")
+
+		resp, err := p.httpClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			lastErr = fmt.Errorf("feed server returned status %d for %s", resp.StatusCode, url)
+			continue
+		}
+
+		var rotations []VendorRotation
+		decodeErr := json.NewDecoder(resp.Body).Decode(&rotations)
+		resp.Body.Close()
+		if decodeErr != nil {
+			lastErr = decodeErr
+			continue
+		}
+
+		if len(rotations) > 0 {
+			return rotations, nil
+		}
 	}
 
-	return rotations, nil
+	// If remote server returned empty or failed, gracefully fall back to baseline rotations
+	baseline := GetBaselineRotations()
+	if len(baseline) > 0 {
+		return baseline, nil
+	}
+
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return []VendorRotation{}, nil
 }
 
 func (p *MundusFeedProvider) FetchVendorHistory(ctx context.Context, vendor VendorID, page int) ([]VendorRotation, error) {
 	if page < 1 {
 		page = 1
 	}
-	url := fmt.Sprintf("%s/history/%s.json?page=%d", p.baseURL, vendor, page)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-	req.Header.Set("User-Agent", "Mundus-ESO-Vendors/1.0")
 
-	resp, err := p.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("network request failed for %s: %w", url, err)
+	urlsToTry := []string{
+		fmt.Sprintf("%s/history/%s?page=%d", p.baseURL, vendor, page),
+		fmt.Sprintf("%s/history/%s.json?page=%d", p.baseURL, vendor, page),
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("feed server returned status %d for %s", resp.StatusCode, url)
-	}
-
-	var rotations []VendorRotation
-	if err := json.NewDecoder(resp.Body).Decode(&rotations); err != nil {
-		return nil, fmt.Errorf("failed to parse vendor history JSON: %w", err)
+	if p.baseURL == DefaultFeedURL {
+		urlsToTry = append(urlsToTry,
+			fmt.Sprintf("%s/history/%s.json?page=%d", LegacyFeedURL, vendor, page),
+			fmt.Sprintf("%s/history/%s?page=%d", LegacyFeedURL, vendor, page),
+		)
+	} else if p.baseURL == LegacyFeedURL {
+		urlsToTry = append(urlsToTry,
+			fmt.Sprintf("%s/history/%s?page=%d", DefaultFeedURL, vendor, page),
+			fmt.Sprintf("%s/history/%s.json?page=%d", DefaultFeedURL, vendor, page),
+		)
 	}
 
-	return rotations, nil
+	for _, url := range urlsToTry {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("User-Agent", "Mundus-ESO-Vendors/1.0")
+
+		resp, err := p.httpClient.Do(req)
+		if err != nil {
+			continue
+		}
+
+		if resp.StatusCode == http.StatusNotFound {
+			resp.Body.Close()
+			continue
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			continue
+		}
+
+		var rotations []VendorRotation
+		decodeErr := json.NewDecoder(resp.Body).Decode(&rotations)
+		resp.Body.Close()
+		if decodeErr != nil {
+			continue
+		}
+
+		if len(rotations) > 0 {
+			return rotations, nil
+		}
+	}
+
+	// If no records in remote history or remote returned 404, provide baseline history
+	return GetBaselineHistory(vendor), nil
 }
