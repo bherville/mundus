@@ -122,15 +122,17 @@ describe("DashboardView", () => {
     const customizeBtn = screen.getByText("Customize Dashboard");
     fireEvent.click(customizeBtn);
 
-    expect(screen.getByText("Customize Visible Cards")).toBeInTheDocument();
+    expect(screen.getByText("Customize Visible Widgets")).toBeInTheDocument();
 
     // Toggle off Addon Inventory
-    const addonCardBtn = screen.getByText("Addon Inventory & Updates");
+    const addonCardBtn = screen.getByTitle("Hide Addon Inventory & Updates");
     fireEvent.click(addonCardBtn);
 
-    expect(updateConfigMock).toHaveBeenCalledWith({
-      dashboard_cards: ["context", "backups", "vendors"],
-    });
+    expect(updateConfigMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dashboard_cards: ["context", "backups", "vendors"],
+      }),
+    );
   });
 
   it("renders privacy opt-out card when weekly_vendors is disabled", () => {

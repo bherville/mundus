@@ -45,6 +45,18 @@ mundus-cli backups list
 mundus-cli backups restore 2026-11-07-backup.zip
 ```
 
+## Customizable Layout & Guided Tour {#customizable-layout}
+
+The Backups view is powered by Mundus's modular widget framework:
+
+- **Modular Cards**:
+  - **Cloud Sync Provider**: Connect and manage cloud storage accounts (Google Drive or S3-compatible).
+  - **Snapshot Policy & Automation**: Configure scheduled snapshots, retention caps, and automatic pre-update backups.
+  - **Snapshots Archive**: Browse, search, filter, restore, or delete saved snapshots.
+- **Card Sizing & Reordering**: Each card features sizing pills (`1x`, `2x`, `Full`) and reordering controls (drag handle and &uarr;/&darr; move buttons).
+- **Customize Drawer**: Click **Customize** in the view header to show, hide, or reset cards to their default layout.
+- **Spotlight Tour**: Click **Tour** in the view header to run an interactive spotlight tour highlighting snapshot creation, cloud syncing, and retention policies.
+
 ## Google Drive Synchronization {#google-drive}
 
 You can automatically sync your backups to Google Drive:

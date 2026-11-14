@@ -890,6 +890,40 @@ export namespace store {
       this.secret_key = source["secret_key"];
     }
   }
+  export class WidgetInstanceConfig {
+    id: string;
+    visible: boolean;
+    order: number;
+    size?: string;
+    settings?: Record<string, any>;
+
+    static createFrom(source: any = {}) {
+      return new WidgetInstanceConfig(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.visible = source["visible"];
+      this.order = source["order"];
+      this.size = source["size"];
+      this.settings = source["settings"];
+    }
+  }
+
+  export class WidgetSurfaceLayout {
+    widgets: WidgetInstanceConfig[];
+
+    static createFrom(source: any = {}) {
+      return new WidgetSurfaceLayout(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.widgets = source["widgets"] || [];
+    }
+  }
+
   export class Context {
     name: string;
     addon_path: string;
@@ -962,6 +996,8 @@ export namespace store {
     weekly_vendors_enabled?: boolean;
     vendor_watchlist?: any[];
     notified_vendor_rotations?: Record<string, string>;
+    completed_onboarding?: Record<string, string>;
+    widget_layouts?: Record<string, WidgetSurfaceLayout>;
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -1030,6 +1066,8 @@ export namespace store {
       this.dashboard_cards = source["dashboard_cards"];
       this.has_seen_dashboard = source["has_seen_dashboard"];
       this.weekly_vendors_enabled = source["weekly_vendors_enabled"];
+      this.completed_onboarding = source["completed_onboarding"];
+      this.widget_layouts = source["widget_layouts"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -26,10 +26,12 @@ The Command Center features a widget-based layout with modular cards:
 
 ### Customizing Visible Cards
 
-You can customize which widgets appear on your Dashboard:
-- Click **Customize Dashboard** in the top-right corner of the Dashboard header.
-- Toggle any card on or off (e.g. show or hide Addon Inventory, Active Environment, Data Protection, or Weekly Reset Tracker).
-- Click **Reset to Defaults** at any time to restore the standard layout.
+The Command Center is powered by Mundus's modular widget framework:
+- **Card Sizing**: Click the `1x` (compact, single column), `2x` (wide, two columns), or `Full` (spans all columns) pills on any card to tailor its size to your display.
+- **Reordering**: Drag widgets by their header drag handle or use the up (&uarr;) and down (&darr;) buttons to reorder cards on the grid.
+- **Toggle Cards**: Click **Customize Dashboard** in the top-right corner to toggle any card on or off (e.g. Addon Inventory, Active Environment, Data Protection, Weekly Reset Tracker, Load Impact, and Task Queue).
+- **Reset Layout**: Click **Reset to Defaults** at any time to restore the standard layout.
+- **Interactive Tour**: Click **Tour** in the view header to run a guided spotlight walkthrough highlighting key command center widgets and features.
 
 ---
 
