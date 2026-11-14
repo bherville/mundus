@@ -1,11 +1,8 @@
----
-"desktop-frontend": patch
-"desktop-backend": patch
-"cli": patch
-"core": patch
-"social-worker": patch
-"esovendors": patch
----
+# esovendors
+
+## 0.1.1
+
+### Patch Changes
 
 ### Fixes
 
