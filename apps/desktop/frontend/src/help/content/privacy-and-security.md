@@ -56,4 +56,5 @@ The following external network services are governed by the Mundus Privacy Frame
 | **Load Remote Addon Media**<br>*(remote_media)* | `load_remote_media` | `media` | `true` | `https://cdn.esoui.com/*`<br>`https://*.mmoui.com/*` |
 | **Use URL Shortener for Shared Links**<br>*(share_shortener)* | `share_shortener_enabled` | `sharing` | `true` | `https://apps.bherville.com/mundus/s/*` |
 | **Enable In-App Social Sharing**<br>*(social_sharing)* | `social_enabled` | `social` | `true` | `https://apps.bherville.com/mundus/api/*`<br>`https://apps.bherville.com/mundus/api/v1/users/recover/*`<br>`https://apps.bherville.com/mundus/api/v1/users/verify-email/*` |
+| **Fetch Weekly ESO Vendor Rotations**<br>*(weekly_vendors)* | `weekly_vendors_enabled` | `network` | `true` | `https://apps.bherville.com/mundus/vendors/*`<br>`https://esohelper.com/*`<br>`https://benevolentbowd.ca/*` |
 <!-- AUTO-GENERATED-PRIVACY:END -->

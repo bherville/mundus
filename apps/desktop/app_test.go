@@ -263,8 +263,8 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	app := &App{storer: mock}
 
 	defs := app.GetPrivacyDefinitions()
-	if len(defs) != 5 {
-		t.Fatalf("expected 5 definitions, got %d", len(defs))
+	if len(defs) != 6 {
+		t.Fatalf("expected 6 definitions, got %d", len(defs))
 	}
 
 	if !app.CheckPrivacyService("share_shortener") {

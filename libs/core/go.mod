@@ -19,11 +19,14 @@ require (
 	github.com/spf13/viper v1.21.0
 	github.com/wailsapp/wails/v2 v2.13.0
 	github.com/yuin/gopher-lua v1.1.2
+	gitlab.com/bherville/mundus/libs/esovendors v0.1.0
 	golang.org/x/mod v0.41.0
 	golang.org/x/oauth2 v0.36.0
 	golang.org/x/sys v0.48.0
 	google.golang.org/api v0.284.0
 )
+
+replace gitlab.com/bherville/mundus/libs/esovendors => ../esovendors
 
 require (
 	cloud.google.com/go/auth v0.20.0 // indirect

@@ -956,6 +956,10 @@ export namespace store {
     social_discoverability?: string;
     social_sharing_privacy?: string;
     social_profile_reset_notice?: boolean;
+    default_start_page?: string;
+    weekly_vendors_enabled?: boolean;
+    vendor_watchlist?: any[];
+    notified_vendor_rotations?: Record<string, string>;
 
     static createFrom(source: any = {}) {
       return new Config(source);

@@ -39,6 +39,12 @@ export function SettingsView({ subView }: SettingsViewProps) {
         "dialogs",
         "never show again",
         "whats new",
+        "dashboard",
+        "starting page",
+        "default page",
+        "startup",
+        "weekly vendors",
+        "resets",
       ],
     },
     {

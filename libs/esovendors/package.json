@@ -1,0 +1,6 @@
+{
+  "name": "esovendors",
+  "version": "0.1.0",
+  "description": "Standalone ESO weekly reset and vendor library",
+  "private": true
+}

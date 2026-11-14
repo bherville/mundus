@@ -12,6 +12,7 @@ import {
   GetVersion,
 } from "../wailsjs/go/main/App";
 import { Layout } from "./components/Layout";
+import { DashboardView } from "./views/DashboardView";
 import { InstalledView } from "./views/InstalledView";
 import { BrowseView } from "./views/BrowseView";
 import { SettingsView } from "./views/SettingsView";
@@ -55,7 +56,7 @@ export default function App() {
   const getHashPath = () => {
     const hash = window.location.hash.replace(/^#\/?/, "");
     const [view, ...rest] = hash.split("/");
-    return { view: view || "installed", subView: rest.join("/") };
+    return { view: view || "", subView: rest.join("/") };
   };
 
   const [currentRoute, setCurrentRoute] = useState(getHashPath());
@@ -215,9 +216,10 @@ export default function App() {
     window.addEventListener("focus", handleFocusOrVisible);
     document.addEventListener("visibilitychange", handleFocusOrVisible);
 
-    // Initialize hash if empty
-    if (!window.location.hash) {
-      window.location.hash = "#/installed";
+    // Initialize hash if empty or navigate to configured default starting page
+    if (!window.location.hash || window.location.hash === "#" || window.location.hash === "#/") {
+      const defaultPage = config?.default_start_page || "dashboard";
+      window.location.hash = `#/${defaultPage}`;
     }
 
     return () => {
@@ -396,6 +398,8 @@ export default function App() {
 
   const renderView = () => {
     switch (currentView) {
+      case "dashboard":
+        return <DashboardView />;
       case "installed":
         return <InstalledView />;
       case "browse":

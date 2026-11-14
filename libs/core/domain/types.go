@@ -219,3 +219,12 @@ type DiagnosticsBundle struct {
 	HookCollisions []HookCollision        `json:"hook_collisions,omitempty"`
 }
 
+// VendorWatchItem represents a user watchlist entry for rotating vendor inventory.
+type VendorWatchItem struct {
+	ID        string    `json:"id"`
+	Pattern   string    `json:"pattern"` // Substring match or exact match on item/set name
+	VendorID  string    `json:"vendor_id,omitempty"` // Optional vendor ID constraint
+	CreatedAt time.Time `json:"created_at"`
+}
+
+

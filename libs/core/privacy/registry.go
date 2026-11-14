@@ -11,6 +11,7 @@ const (
 	ServiceAddonUpdates   ServiceID = "addon_updates"
 	ServiceRemoteMedia    ServiceID = "remote_media"
 	ServiceSocialSharing  ServiceID = "social_sharing"
+	ServiceWeeklyVendors  ServiceID = "weekly_vendors"
 )
 
 // ServiceCategory groups related external services.
@@ -107,6 +108,20 @@ var allRegisteredServices = []ServiceDefinition{
 		},
 		TitleKey:       "settings.privacy.socialSharingTitle",
 		DescKey:        "settings.privacy.socialSharingDesc",
+		LegacyBaseline: false,
+	},
+	{
+		ID:          ServiceWeeklyVendors,
+		ConfigKey:   "weekly_vendors_enabled",
+		Category:    CategoryNetwork,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://apps.bherville.com/mundus/vendors/*",
+			"https://esohelper.com/*",
+			"https://benevolentbowd.ca/*",
+		},
+		TitleKey:       "settings.privacy.weeklyVendorsTitle",
+		DescKey:        "settings.privacy.weeklyVendorsDesc",
 		LegacyBaseline: false,
 	},
 }

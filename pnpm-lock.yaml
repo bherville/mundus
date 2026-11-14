@@ -234,6 +234,8 @@ importers:
 
   libs/core: {}
 
+  libs/esovendors: {}
+
   tools: {}
 
 packages:

@@ -67,6 +67,10 @@ type Config struct {
 	LastSeenAppVersion          string                  `json:"last_seen_app_version" mapstructure:"last_seen_app_version"`
 	SuppressedPrompts           map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
 	AcknowledgedPrivacyServices map[string]bool         `json:"acknowledged_privacy_services" mapstructure:"acknowledged_privacy_services"`
+	DefaultStartPage            string                  `json:"default_start_page,omitempty" mapstructure:"default_start_page"`
+	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
+	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
+	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`
 	SocialEnabled               bool                    `json:"social_enabled" mapstructure:"social_enabled"`
 	SocialUserID                string                  `json:"social_user_id,omitempty" mapstructure:"social_user_id"`
 	SocialHandle                string                  `json:"social_handle,omitempty" mapstructure:"social_handle"`
@@ -128,6 +132,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			// fallback to return default struct if file missing, viper defaults handle the rest
 			defaultCfg := Config{
 				ActiveBackend:               "esoui",
+				DefaultStartPage:            "dashboard",
 				APIKeys:                     make(map[string]string),
 				Contexts:                    make(map[string]Context),
 				Version:                     "1.0",
@@ -148,6 +153,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("version", "1.0")
 	viper.SetDefault("theme", "system")
 	viper.SetDefault("locale", "en")
+	viper.SetDefault("default_start_page", "dashboard")
 	privacy.ApplyDefaults(nil)
 
 	var config Config

@@ -726,3 +726,99 @@ mundus-cli update [flags]
 | `--force` | `-f` | `false` | Force metadata recache |
 | `--progress-bar` | `-p` | `true` | Show progress bar during updates |
 
+## `mundus-cli vendors`
+
+Track Elder Scrolls Online weekly vendor reset schedules and rotating stock
+
+Track weekly rotating vendor inventories and reset schedules for:
+  • Adhazabi Aba-daro (The Golden Vendor in Cyrodiil)
+  • Zanil Theran (Luxury Furnisher in Coldharbour)
+  • Filer Ool (Infinite Archive in Apocrypha)
+  • Tel Var Equipment Merchant (Imperial City Sewers)
+  • Chronicler Firandil (Script Merchant in The Scholarium)
+
+All network requests are governed by Mundus Privacy Controls (weekly_vendors).
+
+**Aliases:** `vendor`, `reset`, `resets`
+
+```bash
+mundus-cli vendors
+```
+
+## `mundus-cli vendors history`
+
+View historical inventory rotations for a vendor
+
+```bash
+mundus-cli vendors history <vendor-id> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--page` | `-p` | `1` | Page number |
+
+## `mundus-cli vendors list`
+
+List current items for rotating weekly vendors
+
+```bash
+mundus-cli vendors list [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--currency` | `-C` | "" | Filter by currency (gold, alliance_points, tel_var, archival_fortunes) |
+| `--query` | `-q` | "" | Search item name or set name |
+| `--refresh` | `-r` | `false` | Bypass local cache and query remote vendor endpoint |
+| `--vendor` | `-V` | "" | Filter by vendor ID (golden_vendor, luxury_furnisher, filer_ool, tel_var_merchant, script_vendor) |
+
+## `mundus-cli vendors status`
+
+Show vendor active state and reset countdowns (works offline)
+
+```bash
+mundus-cli vendors status
+```
+
+## `mundus-cli vendors watch`
+
+Manage items on your weekly vendor watchlist
+
+```bash
+mundus-cli vendors watch
+```
+
+## `mundus-cli vendors watch add`
+
+Add an item name or set pattern to the watchlist
+
+```bash
+mundus-cli vendors watch add <pattern> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--vendor` | `-V` | "" | Limit watchlist alert to specific vendor ID |
+
+## `mundus-cli vendors watch list`
+
+List all items on your weekly vendor watchlist
+
+```bash
+mundus-cli vendors watch list
+```
+
+## `mundus-cli vendors watch remove`
+
+Remove an item from the watchlist
+
+```bash
+mundus-cli vendors watch remove <id-or-pattern>
+```
+
