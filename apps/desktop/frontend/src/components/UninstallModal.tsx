@@ -30,6 +30,8 @@ export function UninstallModal() {
     setActiveAddonDetails,
   } = useAddonStore();
 
+  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
+
   const [removeVars, setRemoveVars] = useState(false);
   const [selectedOrphanIds, setSelectedOrphanIds] = useState<Set<string>>(
     () => new Set(),
@@ -166,8 +168,6 @@ export function UninstallModal() {
       setIsRemoving(false);
     }
   };
-
-  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
 
   return (
     <Dialog

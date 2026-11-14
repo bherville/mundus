@@ -238,6 +238,8 @@ export function DependencyConfirmModal() {
     installOnly,
   } = useAddonStore();
 
+  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
+
   if (!depModal || !depModal.isOpen) return null;
 
   const missingDeps = depModal.dependencies
@@ -246,8 +248,6 @@ export function DependencyConfirmModal() {
   const installedDeps = depModal.dependencies
     .map((dep, index) => ({ dep, index }))
     .filter(({ dep }) => dep.status === "installed");
-
-  const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
 
   return (
     <Dialog
