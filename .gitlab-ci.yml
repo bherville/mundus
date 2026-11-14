@@ -567,13 +567,13 @@ release:
     - job: test-frontend
     - job: test-security
   script:
+    - git config --global user.name "CI Bot"
+    - git config --global user.email "ci-bot@bherville.com"
+    - git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
       if [ -n "$CHANGESETS" ]; then
         echo "Found changesets. Bumping version..."
-        git config --global user.name "CI Bot"
-        git config --global user.email "ci-bot@bherville.com"
-        git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git checkout -B main $CI_COMMIT_SHA
 
         git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json CHANGELOG.md apps/*/CHANGELOG.md apps/desktop/frontend/CHANGELOG.md libs/core/CHANGELOG.md tools/CHANGELOG.md || true
@@ -641,9 +641,19 @@ release:
     - echo "Releasing v$FINAL_APP_VERSION (binaries built with this version)"
 
     - |
-      if [ -z "$CHANGESETS" ] && git ls-remote --tags origin | grep -q "refs/tags/v$FINAL_APP_VERSION"; then
+      if [ -z "$CHANGESETS" ] && (git rev-parse "v$FINAL_APP_VERSION" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/v$FINAL_APP_VERSION" >/dev/null 2>&1); then
         echo "Tag v$FINAL_APP_VERSION already exists on remote and no changesets found. Skipping release."
+        echo "B2_UPLOADED=false" > b2-uploaded.env
         exit 0
+      fi
+
+    - export GITLAB_TOKEN="${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}"
+    - glab auth status || echo "glab not authenticated, relying on exported GITLAB_TOKEN"
+
+    - |
+      if glab release view "v$FINAL_APP_VERSION" >/dev/null 2>&1; then
+        echo "GitLab release v$FINAL_APP_VERSION already exists. Re-creating release to update assets and notes..."
+        glab release delete "v$FINAL_APP_VERSION" -y || true
       fi
 
     - echo "Releasing v$FINAL_APP_VERSION..."
@@ -652,8 +662,6 @@ release:
     - node tools/extract-release-notes.js
     - echo "Creating GitLab release..."
 
-    - export GITLAB_TOKEN="${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}"
-    - glab auth status || echo "glab not authenticated, relying on exported GITLAB_TOKEN"
     - glab release create "v$FINAL_APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
   artifacts:
     name: "mundus-release-$CI_COMMIT_REF_SLUG"
