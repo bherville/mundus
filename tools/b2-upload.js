@@ -1,5 +1,6 @@
 const fs = require("fs");
 const path = require("path");
+const https = require("https");
 const { createRequire } = require("module");
 const {
   S3Client,
@@ -210,7 +211,7 @@ async function main() {
   const clientConfig = {
     endpoint: process.env.B2_ENDPOINT,
     region: process.env.B2_REGION || "us-west-004",
-    maxAttempts: 5,
+    maxAttempts: 4,
     credentials: {
       accessKeyId: process.env.AWS_ACCESS_KEY_ID,
       secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
@@ -220,13 +221,14 @@ async function main() {
   const NodeHttpHandler = getHttpHandler();
   if (NodeHttpHandler) {
     clientConfig.requestHandler = new NodeHttpHandler({
-      connectionTimeout: 30000,
-      socketTimeout: 120000,
-      requestTimeout: 300000,
+      httpsAgent: new https.Agent({ keepAlive: false }),
+      connectionTimeout: 10000,
+      socketTimeout: 30000,
+      requestTimeout: 60000,
       throwOnRequestTimeout: true,
     });
     console.log(
-      "Configured S3Client with custom NodeHttpHandler timeouts (30s connect, 120s socket, 300s request).",
+      "Configured S3Client with custom NodeHttpHandler timeouts (keepAlive: false, 10s connect, 30s socket, 60s request).",
     );
   } else {
     console.warn(
@@ -235,12 +237,14 @@ async function main() {
   }
 
   const s3Client = new S3Client(clientConfig);
+  // Remove Expect: 100-continue middleware to prevent Backblaze B2 gateway stalls on large PUTs
+  s3Client.middlewareStack.remove("addExpectContinueMiddleware");
 
   const uploadFile = async (
     filePath,
     objectKey,
     contentType,
-    maxRetries = 3,
+    maxRetries = 4,
   ) => {
     if (!fs.existsSync(filePath)) {
       console.warn(`File not found for upload: ${filePath}`);
@@ -248,6 +252,7 @@ async function main() {
     }
 
     const fileSize = fs.statSync(filePath).size;
+    const fileSizeMB = (fileSize / (1024 * 1024)).toFixed(2);
     let cacheControl = "public, s-maxage=3600, max-age=3600";
     if (
       objectKey.endsWith("latest-version.json") ||
@@ -256,43 +261,44 @@ async function main() {
       cacheControl = "public, s-maxage=3600, max-age=300";
     }
 
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      const fileStream = fs.createReadStream(filePath);
-      fileStream.on("error", () => {});
+    // Read full file into Buffer upfront so @aws-sdk handles checksums and retries reliably
+    const fileBuffer = fs.readFileSync(filePath);
 
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const startTime = Date.now();
       try {
         const command = new PutObjectCommand({
           Bucket: process.env.B2_BUCKET_NAME,
           Key: objectKey,
-          Body: fileStream,
+          Body: fileBuffer,
           ContentLength: fileSize,
           ContentType: contentType,
           CacheControl: cacheControl,
         });
 
         console.log(
-          `Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME} (${contentType}, ${fileSize} bytes) with Cache-Control: ${cacheControl} (attempt ${attempt}/${maxRetries})...`,
+          `Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME} (${contentType}, ${fileSize} bytes / ${fileSizeMB} MB) with Cache-Control: ${cacheControl} (attempt ${attempt}/${maxRetries})...`,
         );
         await s3Client.send(command, {
-          abortSignal: AbortSignal.timeout(300000),
+          abortSignal: AbortSignal.timeout(60000),
         });
-        console.log(`Successfully uploaded ${objectKey}.`);
+        const durationSec = ((Date.now() - startTime) / 1000).toFixed(1);
+        console.log(`Successfully uploaded ${objectKey} in ${durationSec}s.`);
         return;
       } catch (err) {
+        const durationSec = ((Date.now() - startTime) / 1000).toFixed(1);
         if (attempt === maxRetries) {
           console.error(
-            `Failed to upload ${objectKey} after ${maxRetries} attempts:`,
+            `Failed to upload ${objectKey} after ${maxRetries} attempts (${durationSec}s elapsed):`,
             err.message,
           );
           throw err;
         }
-        const delayMs = 2000 * Math.pow(2, attempt - 1);
+        const delayMs = 1500 * Math.pow(2, attempt - 1);
         console.warn(
-          `Upload of ${objectKey} failed on attempt ${attempt}/${maxRetries} (${err.name || "Error"}: ${err.message}). Retrying in ${delayMs}ms...`,
+          `Upload of ${objectKey} failed on attempt ${attempt}/${maxRetries} after ${durationSec}s (${err.name || "Error"}: ${err.message}). Retrying in ${delayMs}ms...`,
         );
         await new Promise((resolve) => setTimeout(resolve, delayMs));
-      } finally {
-        fileStream.destroy();
       }
     }
   };

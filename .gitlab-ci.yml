@@ -111,6 +111,8 @@ build-builder:
     when:
       - runner_system_failure
       - stuck_or_timeout_failure
+      - job_execution_timeout
+      - api_failure
   services:
     - name: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:dind
       alias: docker
@@ -553,6 +555,8 @@ release:
     when:
       - runner_system_failure
       - stuck_or_timeout_failure
+      - job_execution_timeout
+      - api_failure
   variables:
     GIT_DEPTH: "0"
   rules:
