@@ -69,6 +69,7 @@ type Config struct {
 	AcknowledgedPrivacyServices map[string]bool         `json:"acknowledged_privacy_services" mapstructure:"acknowledged_privacy_services"`
 	DefaultStartPage            string                  `json:"default_start_page,omitempty" mapstructure:"default_start_page"`
 	DashboardCards              []string                `json:"dashboard_cards,omitempty" mapstructure:"dashboard_cards"`
+	HasSeenDashboard            bool                    `json:"has_seen_dashboard" mapstructure:"has_seen_dashboard"`
 	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
 	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
 	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`
@@ -134,6 +135,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			defaultCfg := Config{
 				ActiveBackend:               "esoui",
 				DefaultStartPage:            "dashboard",
+				HasSeenDashboard:            false,
 				APIKeys:                     make(map[string]string),
 				Contexts:                    make(map[string]Context),
 				Version:                     "1.0",
@@ -155,6 +157,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("theme", "system")
 	viper.SetDefault("locale", "en")
 	viper.SetDefault("default_start_page", "dashboard")
+	viper.SetDefault("has_seen_dashboard", false)
 	privacy.ApplyDefaults(nil)
 
 	var config Config

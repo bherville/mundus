@@ -45,6 +45,7 @@ import { UpdateConsentModal } from "./components/UpdateConsentModal";
 import { UpdateProgressModal } from "./components/UpdateProgressModal";
 import { WhatsNewModal } from "./components/WhatsNewModal";
 import { PrivacyFeatureModal } from "./components/privacy/PrivacyFeatureModal";
+import { StartPagePromptModal } from "./components/StartPagePromptModal";
 import { SocialOnboardingModal } from "./components/social/SocialOnboardingModal";
 import { ShareWithUserModal } from "./components/social/ShareWithUserModal";
 import { SocialInboxDrawer } from "./components/social/SocialInboxDrawer";
@@ -70,6 +71,7 @@ export default function App() {
   const [isUpdatingApp, setIsUpdatingApp] = useState(false);
   const [updateProgressMessage, setUpdateProgressMessage] = useState("");
   const [showWhatsNewModal, setShowWhatsNewModal] = useState(false);
+  const [showStartPagePrompt, setShowStartPagePrompt] = useState(false);
   const [currentAppVersion, setCurrentAppVersion] = useState<string>("");
   const [previousAppVersion, setPreviousAppVersion] = useState<
     string | undefined
@@ -305,10 +307,24 @@ export default function App() {
       return;
     }
 
-    // 2. Check for Social onboarding if enabled and user has no @handle (prompted on startup or after revocation)
+    // 2. Check if user has not yet seen the dashboard / chosen their start page
+    const settingsState = useSettingsStore.getState();
+    const isStartPageSuppressed =
+      settingsState.isPromptSuppressed("start_page_prompt") ||
+      settingsState.isSessionPromptSuppressed("start_page_prompt");
+
+    if (
+      !config.has_seen_dashboard &&
+      !isStartPageSuppressed &&
+      unackPrivacyServices.length === 0
+    ) {
+      setShowStartPagePrompt(true);
+      return;
+    }
+
+    // 3. Check for Social onboarding if enabled and user has no @handle (prompted on startup or after revocation)
     const isSocialEnabled = isPrivacyServiceEnabled(config, "social_sharing");
     const hasHandle = Boolean(config.social_handle && config.social_token);
-    const settingsState = useSettingsStore.getState();
     const isSuppressed =
       settingsState.isPromptSuppressed("social_onboarding") ||
       settingsState.isSessionPromptSuppressed("social_onboarding");
@@ -489,7 +505,11 @@ export default function App() {
         onCancel={() => setImportWizardAddons(null)}
       />
       <WhatsNewModal
-        isOpen={showWhatsNewModal}
+        isOpen={
+          showWhatsNewModal &&
+          unackPrivacyServices.length === 0 &&
+          !showStartPagePrompt
+        }
         version={currentAppVersion || "latest"}
         sinceVersion={previousAppVersion}
         onClose={() => setShowWhatsNewModal(false)}
@@ -504,6 +524,15 @@ export default function App() {
           onComplete={() => {
             setUnackPrivacyServices([]);
             const updatedConfig = useSettingsStore.getState().config;
+            const settingsState = useSettingsStore.getState();
+            if (
+              !updatedConfig?.has_seen_dashboard &&
+              !settingsState.isPromptSuppressed("start_page_prompt") &&
+              !settingsState.isSessionPromptSuppressed("start_page_prompt")
+            ) {
+              setShowStartPagePrompt(true);
+              return;
+            }
             const isSocialEnabled = isPrivacyServiceEnabled(
               updatedConfig,
               "social_sharing",
@@ -511,7 +540,6 @@ export default function App() {
             const hasHandle = Boolean(
               updatedConfig?.social_handle && updatedConfig?.social_token,
             );
-            const settingsState = useSettingsStore.getState();
             const isSuppressed =
               settingsState.isPromptSuppressed("social_onboarding") ||
               settingsState.isSessionPromptSuppressed("social_onboarding");
@@ -521,8 +549,16 @@ export default function App() {
           }}
         />
       )}
+      <StartPagePromptModal
+        isOpen={showStartPagePrompt && unackPrivacyServices.length === 0}
+        onClose={() => setShowStartPagePrompt(false)}
+      />
       <SocialOnboardingModal
-        isOpen={showSocialOnboarding && unackPrivacyServices.length === 0}
+        isOpen={
+          showSocialOnboarding &&
+          unackPrivacyServices.length === 0 &&
+          !showStartPagePrompt
+        }
         onClose={() => setShowSocialOnboarding(false)}
       />
       <ShareWithUserModal />

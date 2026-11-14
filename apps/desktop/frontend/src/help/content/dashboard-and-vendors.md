@@ -35,7 +35,9 @@ You can customize which widgets appear on your Dashboard:
 
 ## Choosing Your Starting Page
 
-By default, Mundus opens directly to the Dashboard. If you prefer jumping straight to your addon list, catalog browser, or role profiles, you can configure your landing page at any time:
+When first installing or upgrading to a version of Mundus featuring the new Dashboard, a prompt will automatically appear welcoming you and allowing you to choose your preferred starting view (Dashboard, My Addons, Browse Catalog, etc.).
+
+If you prefer jumping straight to your addon list, catalog browser, or role profiles, you can also configure your landing page at any time:
 
 1. Open **Settings** &rarr; **General**.
 2. Locate the **Startup & Navigation** section.
