@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   parseVendorPageHtml,
+  parseItemTooltipHtml,
   fetchAndParseVendor,
   syncAllVendors,
   VENDOR_URL_CONFIG,
@@ -214,7 +215,7 @@ describe("Dynamic Vendor Scraper", () => {
 
     expect(rotations).toHaveLength(1);
     const rot = rotations[0];
-    expect(rot.vendor_id).toBe("infinite_archive");
+    expect(rot.vendor_id).toBe("filer_ool");
     expect(rot.items).toHaveLength(1);
     expect(rot.items[0].name).toBe("Bound Affix Script: Expedition");
     expect(rot.items[0].category).toBe("script");
@@ -278,5 +279,32 @@ describe("Dynamic Vendor Scraper", () => {
     const items = JSON.parse(goldenRun[4]);
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("Zaan's Helm");
+  });
+
+  it("parseItemTooltipHtml extracts set bonuses and dimensions correctly", () => {
+    const mockTooltipHtml = `
+      <html>
+        <head>
+          <meta name="description" content="Bar-Sakka is an armor set in ESO." />
+        </head>
+        <body>
+          <h1>Bar-Sakka</h1>
+          <a class="text-xl" style="color: #E4C129">Bar-Sakka</a>
+          <scalabletext text="&lt;strong class=&quot;text-white&quot;&gt;(1 item)&lt;/strong&gt; Adds 1206 Maximum Health&lt;br&gt;&lt;strong class=&quot;text-white&quot;&gt;(2 items)&lt;/strong&gt; While in combat, roll dodge creates blood pool.&lt;br&gt;">
+          </scalabletext>
+          <div>Dimensions: 2.72 × 16.23 × 2.89 m</div>
+          <img src="/storage/icons/gear_zaan_helm.png" />
+        </body>
+      </html>
+    `;
+
+    const details = parseItemTooltipHtml(mockTooltipHtml, "https://eso-hub.com/en/sets/bar-sakka");
+    expect(details.name).toBe("Bar-Sakka");
+    expect(details.quality).toBe("Legendary");
+    expect(details.bonuses).toBeDefined();
+    expect(details.bonuses).toHaveLength(2);
+    expect(details.bonuses![0]).toContain("(1 item)");
+    expect(details.dimensions).toBe("2.72 × 16.23 × 2.89 m");
+    expect(details.icon_url).toBe("https://eso-hub.com/storage/icons/gear_zaan_helm.png");
   });
 });

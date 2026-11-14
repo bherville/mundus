@@ -18,6 +18,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useVendorStore, VendorViewItem, VendorCardData } from "../../stores/vendorStore";
 import { HelpButton } from "../help/HelpButton";
+import { VendorItemCard } from "./VendorItemCard";
 
 export function WeeklyVendorsSection() {
   const { t } = useTranslation();
@@ -89,6 +90,57 @@ export function WeeklyVendorsSection() {
     setNewWatchPattern("");
   };
 
+  // Sync active vendor in archive with filter toolbar if specific vendor chosen
+  useEffect(() => {
+    if (selectedVendorFilter !== "all") {
+      setHistoryVendorId(selectedVendorFilter);
+      if (!historyByVendor[selectedVendorFilter]) {
+        fetchVendorHistory(selectedVendorFilter, 1);
+      }
+    }
+  }, [selectedVendorFilter, historyByVendor, fetchVendorHistory]);
+
+  // Compute matched items for Watchlist Tab
+  const { availableWatchedItems, pendingWatchItems } = useMemo(() => {
+    const currentItemsMap = new Map<string, { item: VendorViewItem; vendor: VendorCardData }>();
+    for (const v of vendors) {
+      for (const it of v.rotation?.items || []) {
+        currentItemsMap.set(it.name.toLowerCase(), { item: it, vendor: v });
+      }
+    }
+
+    const available: { item: VendorViewItem; vendor: VendorCardData; watchPattern: string }[] = [];
+    const pending: { watch: typeof watchlist[0]; previewItem?: VendorViewItem }[] = [];
+
+    for (const w of watchlist) {
+      const p = w.pattern.toLowerCase();
+      let foundInCurrent = false;
+
+      for (const [name, entry] of currentItemsMap.entries()) {
+        if (
+          name.includes(p) ||
+          entry.item.set_name?.toLowerCase().includes(p) ||
+          entry.item.category?.toLowerCase().includes(p)
+        ) {
+          if (!w.vendor_id || w.vendor_id === entry.vendor.metadata.id) {
+            available.push({
+              item: entry.item,
+              vendor: entry.vendor,
+              watchPattern: w.pattern,
+            });
+            foundInCurrent = true;
+          }
+        }
+      }
+
+      if (!foundInCurrent) {
+        pending.push({ watch: w });
+      }
+    }
+
+    return { availableWatchedItems: available, pendingWatchItems: pending };
+  }, [vendors, watchlist]);
+
   return (
     <div className="bg-eso-navy/40 border border-eso-charcoal rounded-xl overflow-hidden space-y-6 p-6">
       {/* Header and Countdown Banners */}
@@ -149,9 +201,10 @@ export function WeeklyVendorsSection() {
         </div>
       </div>
 
-      {/* Tabs & Controls */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-center gap-2 border-b border-eso-charcoal/40 pb-2 md:border-b-0 md:pb-0">
+      {/* Persistent Controls Bar: Tabs on Left, Filter Controls on Right */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {/* Tabs */}
+        <div className="flex items-center gap-2 border-b border-eso-charcoal/40 pb-2 lg:border-b-0 lg:pb-0 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab("current")}
@@ -167,8 +220,9 @@ export function WeeklyVendorsSection() {
             type="button"
             onClick={() => {
               setActiveTab("history");
-              if (!historyByVendor[historyVendorId]) {
-                fetchVendorHistory(historyVendorId, 1);
+              const targetVendor = selectedVendorFilter !== "all" ? selectedVendorFilter : historyVendorId;
+              if (!historyByVendor[targetVendor]) {
+                fetchVendorHistory(targetVendor, 1);
               }
             }}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${
@@ -199,53 +253,59 @@ export function WeeklyVendorsSection() {
           </button>
         </div>
 
-        {/* Search & Filter Bar */}
-        {activeTab === "current" && (
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
-              <Search className="w-4 h-4 text-eso-stone absolute left-3 top-2.5" />
-              <input
-                type="text"
-                placeholder={t("vendors.searchPlaceholder", "Search items or sets...")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 pr-3 py-1.5 bg-eso-charcoal/40 border border-eso-charcoal rounded-lg text-xs text-eso-light placeholder-eso-stone focus:outline-none focus:border-eso-gold"
-              />
-            </div>
-
-            <select
-              value={selectedVendorFilter}
-              onChange={(e) => setSelectedVendorFilter(e.target.value)}
-              className="bg-eso-charcoal/40 border border-eso-charcoal rounded-lg text-xs text-eso-light px-2.5 py-1.5 focus:outline-none focus:border-eso-gold"
-            >
-              <option value="all">All Vendors</option>
-              <option value="golden_vendor">Golden Vendor</option>
-              <option value="luxury_furnisher">Luxury Furnisher</option>
-              <option value="filer_ool">Filer Ool</option>
-              <option value="tel_var_merchant">Tel Var Merchant</option>
-              <option value="script_vendor">Script Vendor</option>
-            </select>
-
-            <select
-              value={selectedCurrencyFilter}
-              onChange={(e) => setSelectedCurrencyFilter(e.target.value)}
-              className="bg-eso-charcoal/40 border border-eso-charcoal rounded-lg text-xs text-eso-light px-2.5 py-1.5 focus:outline-none focus:border-eso-gold"
-            >
-              <option value="all">All Currencies</option>
-              <option value="gold">Gold</option>
-              <option value="alliance_points">Alliance Points</option>
-              <option value="tel_var">Tel Var</option>
-              <option value="archival_fortunes">Archival Fortunes</option>
-            </select>
+        {/* Unified Search & Filter Toolbar across all tabs */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative">
+            <Search className="w-4 h-4 text-eso-stone absolute left-3 top-2.5" />
+            <input
+              type="text"
+              placeholder={t("vendors.searchPlaceholder", "Search items, sets, or scripts...")}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9 pr-3 py-1.5 bg-eso-charcoal/40 border border-eso-charcoal rounded-lg text-xs text-eso-light placeholder-eso-stone focus:outline-none focus:border-eso-gold min-w-[200px]"
+            />
           </div>
-        )}
+
+          <select
+            value={selectedVendorFilter}
+            onChange={(e) => {
+              setSelectedVendorFilter(e.target.value);
+              if (e.target.value !== "all") {
+                setHistoryVendorId(e.target.value);
+                if (!historyByVendor[e.target.value]) {
+                  fetchVendorHistory(e.target.value, 1);
+                }
+              }
+            }}
+            className="bg-eso-charcoal/40 border border-eso-charcoal rounded-lg text-xs text-eso-light px-2.5 py-1.5 focus:outline-none focus:border-eso-gold"
+          >
+            <option value="all">All Vendors</option>
+            <option value="golden_vendor">Golden Vendor (Adhazabi Aba-daro)</option>
+            <option value="luxury_furnisher">Luxury Furnisher (Zanil Theran)</option>
+            <option value="filer_ool">Filer Ool (Infinite Archive)</option>
+            <option value="tel_var_merchant">Tel Var Merchant</option>
+            <option value="script_vendor">Script Vendor (Scholarium)</option>
+          </select>
+
+          <select
+            value={selectedCurrencyFilter}
+            onChange={(e) => setSelectedCurrencyFilter(e.target.value)}
+            className="bg-eso-charcoal/40 border border-eso-charcoal rounded-lg text-xs text-eso-light px-2.5 py-1.5 focus:outline-none focus:border-eso-gold"
+          >
+            <option value="all">All Currencies</option>
+            <option value="gold">Gold</option>
+            <option value="alliance_points">Alliance Points</option>
+            <option value="tel_var">Tel Var</option>
+            <option value="archival_fortunes">Archival Fortunes</option>
+          </select>
+        </div>
       </div>
 
       {/* Tab 1: Current Inventory View */}
       {activeTab === "current" && (
         <div className="space-y-6">
           {filteredVendors.map((vendor) => (
-            <VendorCard
+            <CurrentVendorCard
               key={vendor.metadata.id}
               vendor={vendor}
               searchQuery={searchQuery}
@@ -256,117 +316,139 @@ export function WeeklyVendorsSection() {
         </div>
       )}
 
-      {/* Tab 2: Historical Archive */}
+      {/* Tab 2: Historical Archive (Unified Grouping & Style Parity) */}
       {activeTab === "history" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <span className="text-xs text-eso-stone">Select Vendor:</span>
-            <select
-              value={historyVendorId}
-              onChange={(e) => {
-                setHistoryVendorId(e.target.value);
-                fetchVendorHistory(e.target.value, 1);
-              }}
-              className="bg-eso-charcoal/60 border border-eso-charcoal rounded-lg text-xs text-eso-light px-3 py-1.5"
-            >
-              <option value="golden_vendor">Golden Vendor (Adhazabi Aba-daro)</option>
-              <option value="luxury_furnisher">Luxury Furnisher (Zanil Theran)</option>
-              <option value="filer_ool">Filer Ool (Infinite Archive)</option>
-              <option value="tel_var_merchant">Tel Var Merchant</option>
-              <option value="script_vendor">Script Vendor (Scholarium)</option>
-            </select>
-          </div>
-
-          {isLoadingHistory ? (
-            <div className="py-12 text-center text-xs text-eso-stone">Loading vendor archives...</div>
-          ) : (historyByVendor[historyVendorId] || []).length === 0 ? (
-            <div className="py-8 text-center text-xs text-eso-stone bg-eso-charcoal/20 rounded-xl border border-eso-charcoal/40">
-              No previous rotation records available yet.
-            </div>
-          ) : (
-            <div className="space-y-3">
-              {(historyByVendor[historyVendorId] || []).map((rot: any) => (
-                <div key={rot.rotation_id} className="p-4 bg-eso-charcoal/30 border border-eso-charcoal rounded-lg space-y-2">
-                  <div className="flex justify-between items-center text-xs">
-                    <span className="font-semibold text-eso-gold">Cycle {rot.rotation_id}</span>
-                    <span className="text-eso-stone">{new Date(rot.start_time).toLocaleDateString()}</span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    {(rot.items || []).map((it: any) => (
-                      <div key={it.id || it.name} className="p-2 bg-eso-charcoal/50 rounded border border-eso-charcoal/60 text-xs">
-                        <div className="text-eso-light font-medium">{it.name}</div>
-                        <div className="text-[11px] text-eso-stone">{it.category}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="space-y-6">
+          {filteredVendors.map((vendor) => {
+            const historyRotations = historyByVendor[vendor.metadata.id] || [];
+            return (
+              <ArchiveVendorCard
+                key={vendor.metadata.id}
+                vendor={vendor}
+                rotations={historyRotations}
+                isLoading={isLoadingHistory}
+                searchQuery={searchQuery}
+                currencyFilter={selectedCurrencyFilter}
+                onToggleWatch={handleToggleWatch}
+                onLoadHistory={() => fetchVendorHistory(vendor.metadata.id, 1)}
+              />
+            );
+          })}
         </div>
       )}
 
-      {/* Tab 3: Watchlist Management */}
+      {/* Tab 3: Watchlist View (Unified Grouping & Style Parity) */}
       {activeTab === "watchlist" && (
-        <div className="space-y-4">
+        <div className="space-y-6">
+          {/* Add Pattern Form */}
           <form onSubmit={handleAddCustomWatch} className="flex gap-2">
             <input
               type="text"
-              placeholder="Add monster set, script, or furnishing name to watchlist..."
+              placeholder="Add monster set, script, lead, or furnishing name to watchlist..."
               value={newWatchPattern}
               onChange={(e) => setNewWatchPattern(e.target.value)}
               className="flex-1 bg-eso-charcoal/40 border border-eso-charcoal rounded-lg text-xs text-eso-light px-3 py-2 placeholder-eso-stone focus:outline-none focus:border-eso-gold"
             />
             <button
               type="submit"
-              className="px-4 py-2 bg-eso-gold text-eso-navy text-xs font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors"
+              className="px-4 py-2 bg-eso-gold text-eso-navy text-xs font-semibold rounded-lg hover:bg-eso-gold-dim transition-colors cursor-pointer"
             >
               Add to Watchlist
             </button>
           </form>
 
-          {watchlist.length === 0 ? (
-            <div className="py-8 text-center text-xs text-eso-stone bg-eso-charcoal/20 rounded-xl border border-eso-charcoal/40">
-              Your watchlist is currently empty. Star items in the inventory or type a search pattern above to get notified when desired sets or items appear!
-            </div>
-          ) : (
-            <div className="divide-y divide-eso-charcoal/40 bg-eso-charcoal/20 border border-eso-charcoal/60 rounded-xl overflow-hidden">
-              {watchlist.map((w) => (
-                <div key={w.id} className="p-3.5 flex justify-between items-center text-xs">
-                  <div className="flex items-center gap-2">
-                    <Star className="w-4 h-4 text-eso-gold fill-eso-gold" />
-                    <span className="font-semibold text-eso-light">{w.pattern}</span>
-                    {w.vendor_id && (
-                      <span className="text-[10px] font-mono text-eso-stone px-1.5 py-0.5 rounded bg-eso-charcoal">
-                        {w.vendor_id}
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => removeWatchItem(w.id)}
-                    className="text-xs text-rose-400 hover:text-rose-300 transition-colors"
-                  >
-                    Remove
-                  </button>
+          {/* Section 1: Available This Week (In Stock) */}
+          {availableWatchedItems.length > 0 && (
+            <div className="bg-eso-charcoal/25 border border-eso-charcoal/80 rounded-xl p-4.5 space-y-3.5">
+              <div className="flex items-center justify-between border-b border-eso-charcoal/40 pb-3">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-emerald-400" />
+                  <h3 className="text-base font-semibold text-eso-light">Available This Week (In Stock)</h3>
+                  <span className="text-xs bg-emerald-950/80 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold">
+                    {availableWatchedItems.length}
+                  </span>
                 </div>
-              ))}
+                <div className="text-xs text-eso-stone">Visit vendor to purchase</div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {availableWatchedItems.map(({ item, vendor }) => (
+                  <VendorItemCard
+                    key={`${vendor.metadata.id}-${item.id || item.name}`}
+                    item={item}
+                    vendorId={vendor.metadata.id}
+                    vendorName={vendor.metadata.name}
+                    vendorLocation={`${vendor.metadata.zone} — ${vendor.metadata.location}`}
+                    variant="watchlist"
+                    isAvailableNow={true}
+                    onToggleWatch={handleToggleWatch}
+                  />
+                ))}
+              </div>
             </div>
           )}
+
+          {/* Section 2: Waiting for Rotation */}
+          <div className="bg-eso-charcoal/25 border border-eso-charcoal/80 rounded-xl p-4.5 space-y-3.5">
+            <div className="flex items-center justify-between border-b border-eso-charcoal/40 pb-3">
+              <div className="flex items-center gap-2">
+                <Star className="w-4 h-4 text-eso-gold fill-eso-gold" />
+                <h3 className="text-base font-semibold text-eso-light">Waiting for Rotation</h3>
+                <span className="text-xs bg-eso-charcoal text-eso-stone px-2 py-0.5 rounded-full">
+                  {pendingWatchItems.length}
+                </span>
+              </div>
+            </div>
+
+            {pendingWatchItems.length === 0 ? (
+              <div className="py-6 text-center text-xs text-eso-stone italic">
+                {watchlist.length === 0
+                  ? "Your watchlist is currently empty. Star items in Current Inventory or Archive, or add custom names above."
+                  : "All your watched items are currently available in vendor inventories!"}
+              </div>
+            ) : (
+              <div className="divide-y divide-eso-charcoal/40 bg-eso-charcoal/20 border border-eso-charcoal/60 rounded-xl overflow-hidden">
+                {pendingWatchItems.map(({ watch }) => (
+                  <div key={watch.id} className="p-3.5 flex justify-between items-center text-xs">
+                    <div className="flex items-center gap-2.5">
+                      <Star className="w-4 h-4 text-eso-gold fill-eso-gold shrink-0" />
+                      <span className="font-semibold text-eso-light">{watch.pattern}</span>
+                      {watch.vendor_id && (
+                        <span className="text-[10px] font-mono text-eso-stone px-1.5 py-0.5 rounded bg-eso-charcoal">
+                          {watch.vendor_id}
+                        </span>
+                      )}
+                      <span className="text-[10px] text-eso-stone/60">
+                        Added {new Date(watch.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => removeWatchItem(watch.id)}
+                      className="text-xs text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-interface VendorCardProps {
+interface CurrentVendorCardProps {
   vendor: VendorCardData;
   searchQuery: string;
   currencyFilter: string;
   onToggleWatch: (item: VendorViewItem, vendorId: string) => void;
 }
 
-function VendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: VendorCardProps) {
+function CurrentVendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: CurrentVendorCardProps) {
   const items = useMemo(() => {
     if (!vendor.rotation?.items) return [];
     return vendor.rotation.items.filter((it) => {
@@ -411,7 +493,9 @@ function VendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: Vend
         </div>
 
         <div className="text-xs text-eso-stone text-right">
-          <div>Next Reset: <strong className="text-eso-light">{vendor.status.formatted_duration}</strong></div>
+          <div>
+            Next Reset: <strong className="text-eso-light">{vendor.status.formatted_duration}</strong>
+          </div>
         </div>
       </div>
 
@@ -422,53 +506,15 @@ function VendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: Vend
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {items.map((it) => (
-            <div
+            <VendorItemCard
               key={it.id || it.name}
-              className={`p-3 rounded-lg border flex items-start justify-between gap-3 transition-colors ${
-                it.is_watched
-                  ? "bg-eso-gold/5 border-eso-gold/40 shadow-sm"
-                  : "bg-eso-charcoal/40 border-eso-charcoal/60 hover:border-eso-charcoal"
-              }`}
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-xs text-eso-light">{it.name}</span>
-                  {it.slot && (
-                    <span className="text-[10px] font-mono text-eso-stone px-1.5 py-0.2 rounded bg-eso-charcoal/80">
-                      {it.slot}
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] text-eso-stone flex items-center gap-2">
-                  <span>{it.category}</span>
-                  {it.set_name && <span className="text-eso-gold/80">• {it.set_name}</span>}
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {(it.prices || []).map((p, idx) => (
-                    <span
-                      key={idx}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-eso-navy/60 border border-eso-charcoal text-eso-light"
-                    >
-                      <CurrencyIcon currency={p.currency} />
-                      <span>{p.amount.toLocaleString()}</span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onToggleWatch(it, vendor.metadata.id)}
-                className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 ${
-                  it.is_watched
-                    ? "text-eso-gold hover:bg-eso-gold/10"
-                    : "text-eso-stone/60 hover:text-eso-light hover:bg-eso-charcoal"
-                }`}
-                title={it.is_watched ? "Remove from watchlist" : "Add to watchlist"}
-              >
-                <Star className={`w-4 h-4 ${it.is_watched ? "fill-eso-gold" : ""}`} />
-              </button>
-            </div>
+              item={it}
+              vendorId={vendor.metadata.id}
+              vendorName={vendor.metadata.name}
+              vendorLocation={`${vendor.metadata.zone} — ${vendor.metadata.location}`}
+              variant="current"
+              onToggleWatch={onToggleWatch}
+            />
           ))}
         </div>
       )}
@@ -476,15 +522,109 @@ function VendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: Vend
   );
 }
 
-function CurrencyIcon({ currency }: { currency: string }) {
-  switch (currency) {
-    case "alliance_points":
-      return <Swords className="w-3 h-3 text-emerald-400" />;
-    case "tel_var":
-      return <Gem className="w-3 h-3 text-cyan-400" />;
-    case "archival_fortunes":
-      return <Scroll className="w-3 h-3 text-purple-400" />;
-    default:
-      return <Coins className="w-3 h-3 text-amber-400" />;
-  }
+interface ArchiveVendorCardProps {
+  vendor: VendorCardData;
+  rotations: any[];
+  isLoading: boolean;
+  searchQuery: string;
+  currencyFilter: string;
+  onToggleWatch: (item: VendorViewItem, vendorId: string) => void;
+  onLoadHistory: () => void;
+}
+
+function ArchiveVendorCard({
+  vendor,
+  rotations,
+  isLoading,
+  searchQuery,
+  currencyFilter,
+  onToggleWatch,
+  onLoadHistory,
+}: ArchiveVendorCardProps) {
+  useEffect(() => {
+    if (rotations.length === 0 && !isLoading) {
+      onLoadHistory();
+    }
+  }, [rotations.length, isLoading, onLoadHistory]);
+
+  const filteredRotations = useMemo(() => {
+    return rotations
+      .map((rot) => {
+        const filteredItems = (rot.items || []).filter((it: VendorViewItem) => {
+          if (currencyFilter !== "all") {
+            const matchesCurr = (it.prices || []).some((p) => p.currency === currencyFilter);
+            if (!matchesCurr) return false;
+          }
+          if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase();
+            const mName = it.name.toLowerCase().includes(q);
+            const mSet = it.set_name?.toLowerCase().includes(q);
+            const mCat = (it.category || "").toLowerCase().includes(q);
+            if (!mName && !mSet && !mCat) return false;
+          }
+          return true;
+        });
+        return { ...rot, items: filteredItems };
+      })
+      .filter((rot) => rot.items.length > 0);
+  }, [rotations, currencyFilter, searchQuery]);
+
+  return (
+    <div className="bg-eso-charcoal/25 border border-eso-charcoal/80 rounded-xl p-4.5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-eso-charcoal/40 pb-3">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <h3 className="text-base font-semibold text-eso-light">{vendor.metadata.name}</h3>
+            <span className="text-xs text-eso-gold">({vendor.metadata.title})</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-eso-stone mt-0.5">
+            <MapPin className="w-3.5 h-3.5 text-eso-gold/80" />
+            <span>
+              {vendor.metadata.zone} — {vendor.metadata.location}
+            </span>
+          </div>
+        </div>
+
+        <div className="text-xs text-eso-stone">
+          Archive Cycles Recorded: <strong className="text-eso-light">{rotations.length}</strong>
+        </div>
+      </div>
+
+      {isLoading && rotations.length === 0 ? (
+        <div className="py-6 text-center text-xs text-eso-stone">Loading historical cycles...</div>
+      ) : filteredRotations.length === 0 ? (
+        <div className="py-6 text-center text-xs text-eso-stone italic">
+          {searchQuery ? "No matching historical items for this vendor." : "No previous rotation records available."}
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filteredRotations.map((rot) => (
+            <div key={rot.rotation_id} className="space-y-2">
+              <div className="flex justify-between items-center text-xs bg-eso-charcoal/40 px-3 py-1.5 rounded-lg border border-eso-charcoal/50">
+                <span className="font-semibold text-eso-gold">Rotation {rot.rotation_id}</span>
+                <span className="text-eso-stone font-mono">
+                  {new Date(rot.start_time).toLocaleDateString()} – {new Date(rot.end_time).toLocaleDateString()}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {rot.items.map((it: VendorViewItem) => (
+                  <VendorItemCard
+                    key={`${rot.rotation_id}-${it.id || it.name}`}
+                    item={it}
+                    vendorId={vendor.metadata.id}
+                    vendorName={vendor.metadata.name}
+                    vendorLocation={`${vendor.metadata.zone} — ${vendor.metadata.location}`}
+                    variant="archive"
+                    cycleLabel={`Cycle ${rot.rotation_id}`}
+                    onToggleWatch={onToggleWatch}
+                  />
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

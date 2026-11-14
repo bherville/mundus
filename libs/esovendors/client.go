@@ -78,6 +78,11 @@ func (c *Client) GetVendorHistory(ctx context.Context, id VendorID, page int) ([
 	return c.cfg.Provider.FetchVendorHistory(ctx, id, page)
 }
 
+// GetItemDetails fetches rich item tooltip details for a specific item URL.
+func (c *Client) GetItemDetails(ctx context.Context, itemURL string) (*VendorItemDetails, error) {
+	return c.cfg.Provider.FetchItemDetails(ctx, itemURL)
+}
+
 // GetVendorStatus returns the live schedule status for a vendor based on the current UTC time.
 func (c *Client) GetVendorStatus(id VendorID) VendorScheduleStatus {
 	return StatusAt(id, time.Now())
@@ -241,4 +246,48 @@ func (p *MundusFeedProvider) FetchVendorHistory(ctx context.Context, vendor Vend
 
 	// If no records in remote history or remote returned 404, provide baseline history
 	return GetBaselineHistory(vendor), nil
+}
+
+func (p *MundusFeedProvider) FetchItemDetails(ctx context.Context, itemURL string) (*VendorItemDetails, error) {
+	if itemURL == "" {
+		return nil, fmt.Errorf("itemURL cannot be empty")
+	}
+
+	urlsToTry := []string{
+		fmt.Sprintf("%s/item-details?url=%s", p.baseURL, itemURL),
+	}
+	if p.baseURL == DefaultFeedURL {
+		urlsToTry = append(urlsToTry, fmt.Sprintf("%s/item-details?url=%s", LegacyFeedURL, itemURL))
+	} else if p.baseURL == LegacyFeedURL {
+		urlsToTry = append(urlsToTry, fmt.Sprintf("%s/item-details?url=%s", DefaultFeedURL, itemURL))
+	}
+
+	for _, u := range urlsToTry {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			continue
+		}
+		req.Header.Set("User-Agent", "Mundus-ESO-Vendors/1.0")
+
+		resp, err := p.httpClient.Do(req)
+		if err != nil {
+			continue
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			continue
+		}
+
+		var details VendorItemDetails
+		decodeErr := json.NewDecoder(resp.Body).Decode(&details)
+		resp.Body.Close()
+		if decodeErr != nil {
+			continue
+		}
+
+		return &details, nil
+	}
+
+	return nil, fmt.Errorf("unable to fetch item details for %s", itemURL)
 }

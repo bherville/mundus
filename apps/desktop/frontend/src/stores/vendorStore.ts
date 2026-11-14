@@ -5,6 +5,7 @@ import {
   GetVendorWatchlist,
   AddVendorWatchItem,
   RemoveVendorWatchItem,
+  GetVendorItemDetails,
 } from "../../wailsjs/go/main/App";
 import { toast } from "react-hot-toast";
 
@@ -20,12 +21,20 @@ export interface VendorViewItem {
   set_name?: string;
   slot?: string;
   bind_type?: string;
+  quality?: string;
   prices: VendorItemPrice[];
   icon_url?: string;
   item_url?: string;
   notes?: string;
   is_watched: boolean;
   watch_pattern?: string;
+
+  // Enriched tooltip details
+  description?: string;
+  bonuses?: string[];
+  dimensions?: string;
+  source_info?: string;
+  armor_type?: string;
 }
 
 export interface VendorScheduleStatus {
@@ -70,6 +79,23 @@ export interface VendorWatchItem {
   created_at: string;
 }
 
+export interface VendorItemDetails {
+  item_url: string;
+  name: string;
+  quality?: string;
+  bind_type?: string;
+  category?: string;
+  set_name?: string;
+  slot?: string;
+  armor_type?: string;
+  description?: string;
+  bonuses?: string[];
+  dimensions?: string;
+  source_info?: string;
+  icon_url?: string;
+  updated_at: string;
+}
+
 interface VendorState {
   vendors: VendorCardData[];
   watchlist: VendorWatchItem[];
@@ -80,9 +106,12 @@ interface VendorState {
   cachedAt: string | null;
   historyByVendor: Record<string, any[]>;
   isLoadingHistory: boolean;
+  itemDetailsByUrl: Record<string, VendorItemDetails>;
+  loadingDetailsByUrl: Record<string, boolean>;
 
   fetchVendors: (forceRefresh?: boolean) => Promise<void>;
   fetchVendorHistory: (vendorId: string, page?: number) => Promise<void>;
+  fetchItemDetails: (itemUrl: string) => Promise<VendorItemDetails | null>;
   addWatchItem: (pattern: string, vendorId?: string) => Promise<void>;
   removeWatchItem: (idOrPattern: string) => Promise<void>;
 }
@@ -97,6 +126,8 @@ export const useVendorStore = create<VendorState>((set, get) => ({
   cachedAt: null,
   historyByVendor: {},
   isLoadingHistory: false,
+  itemDetailsByUrl: {},
+  loadingDetailsByUrl: {},
 
   fetchVendors: async (forceRefresh = false) => {
     if (forceRefresh) {
@@ -153,10 +184,59 @@ export const useVendorStore = create<VendorState>((set, get) => ({
     }
   },
 
+  fetchItemDetails: async (itemUrl: string) => {
+    if (!itemUrl) return null;
+    const existing = get().itemDetailsByUrl[itemUrl];
+    if (existing) return existing;
+    if (get().loadingDetailsByUrl[itemUrl]) return null;
+
+    set((state) => ({
+      loadingDetailsByUrl: { ...state.loadingDetailsByUrl, [itemUrl]: true },
+    }));
+
+    try {
+      const details = await GetVendorItemDetails(itemUrl);
+      if (details) {
+        set((state) => ({
+          itemDetailsByUrl: { ...state.itemDetailsByUrl, [itemUrl]: details },
+          loadingDetailsByUrl: { ...state.loadingDetailsByUrl, [itemUrl]: false },
+        }));
+        return details;
+      }
+    } catch {
+      // Graceful fallback
+    }
+
+    set((state) => ({
+      loadingDetailsByUrl: { ...state.loadingDetailsByUrl, [itemUrl]: false },
+    }));
+    return null;
+  },
+
   addWatchItem: async (pattern: string, vendorId = "") => {
     try {
       const updated = await AddVendorWatchItem(pattern, vendorId);
       set({ watchlist: updated });
+
+      // Immediate optimistic update on history items
+      const cleanP = pattern.toLowerCase();
+      set((state) => {
+        const nextHist = { ...state.historyByVendor };
+        for (const vKey of Object.keys(nextHist)) {
+          nextHist[vKey] = (nextHist[vKey] || []).map((rot: any) => ({
+            ...rot,
+            items: (rot.items || []).map((it: any) => {
+              const matches =
+                it.name?.toLowerCase().includes(cleanP) ||
+                it.set_name?.toLowerCase().includes(cleanP) ||
+                it.category?.toLowerCase().includes(cleanP);
+              return matches ? { ...it, is_watched: true, watch_pattern: pattern } : it;
+            }),
+          }));
+        }
+        return { historyByVendor: nextHist };
+      });
+
       toast.success(`Watching "${pattern}" for weekly resets`);
       get().fetchVendors(false);
     } catch (err: any) {
@@ -168,6 +248,28 @@ export const useVendorStore = create<VendorState>((set, get) => ({
     try {
       const updated = await RemoveVendorWatchItem(idOrPattern);
       set({ watchlist: updated });
+
+      // Immediate optimistic update on history items
+      const cleanP = idOrPattern.toLowerCase();
+      set((state) => {
+        const nextHist = { ...state.historyByVendor };
+        for (const vKey of Object.keys(nextHist)) {
+          nextHist[vKey] = (nextHist[vKey] || []).map((rot: any) => ({
+            ...rot,
+            items: (rot.items || []).map((it: any) => {
+              if (
+                it.watch_pattern?.toLowerCase() === cleanP ||
+                it.name?.toLowerCase() === cleanP
+              ) {
+                return { ...it, is_watched: false, watch_pattern: undefined };
+              }
+              return it;
+            }),
+          }));
+        }
+        return { historyByVendor: nextHist };
+      });
+
       toast.success("Watchlist updated");
       get().fetchVendors(false);
     } catch (err: any) {

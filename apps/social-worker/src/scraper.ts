@@ -22,10 +22,18 @@ export interface VendorItem {
   set_name?: string;
   slot?: string;
   bind_type?: string;
+  quality?: string;
   prices: VendorItemPrice[];
   icon_url?: string;
   item_url?: string;
   notes?: string;
+
+  // Enriched tooltip details
+  description?: string;
+  bonuses?: string[];
+  dimensions?: string;
+  source_info?: string;
+  armor_type?: string;
 
   type: string;
   currency: "gold" | "alliance_points" | "archival_fortunes" | "tel_var";
@@ -46,6 +54,23 @@ export interface VendorRotation {
   updated_at?: string;
 }
 
+export interface VendorItemDetails {
+  item_url: string;
+  name: string;
+  quality?: string;
+  bind_type?: string;
+  category?: string;
+  set_name?: string;
+  slot?: string;
+  armor_type?: string;
+  description?: string;
+  bonuses?: string[];
+  dimensions?: string;
+  source_info?: string;
+  icon_url?: string;
+  updated_at: string;
+}
+
 export const VENDOR_URL_CONFIG: Record<
   string,
   { url: string; titlePrefix: string }
@@ -58,6 +83,10 @@ export const VENDOR_URL_CONFIG: Record<
     url: "https://eso-hub.com/en/luxury-furnisher",
     titlePrefix: "Luxury Vendor",
   },
+  filer_ool: {
+    url: "https://eso-hub.com/en/merchant-ool",
+    titlePrefix: "Infinite Archive Vendor",
+  },
   infinite_archive: {
     url: "https://eso-hub.com/en/merchant-ool",
     titlePrefix: "Infinite Archive Vendor",
@@ -67,7 +96,7 @@ export const VENDOR_URL_CONFIG: Record<
 /**
  * Decode common HTML entities.
  */
-function decodeHtmlEntities(str: string): string {
+export function decodeHtmlEntities(str: string): string {
   return str
     .replace(/&#039;/g, "'")
     .replace(/&amp;/g, "&")
@@ -79,22 +108,42 @@ function decodeHtmlEntities(str: string): string {
 }
 
 /**
+ * Detect ESO item quality from ESO-Hub text color style.
+ */
+export function detectQualityFromColor(colorStr: string): string {
+  const c = colorStr.toUpperCase();
+  if (c.includes("E4C129") || c.includes("E6CA53") || c.includes("GOLD") || c.includes("YELLOW")) {
+    return "Legendary";
+  }
+  if (c.includes("9C2EF0") || c.includes("A020F0") || c.includes("PURPLE")) {
+    return "Epic";
+  }
+  if (c.includes("378BF2") || c.includes("3B82F6") || c.includes("BLUE")) {
+    return "Superior";
+  }
+  if (c.includes("2BBD0D") || c.includes("2DC50E") || c.includes("GREEN")) {
+    return "Fine";
+  }
+  return "Legendary";
+}
+
+/**
  * Categorize items dynamically based on vendor, name, and image metadata.
  */
-function categorizeItem(
+export function categorizeItem(
   vendorId: string,
   name: string,
   imageUrl: string,
-): { category: string; type: string } {
+): { category: string; type: string; bind_type: string } {
   const lowerName = name.toLowerCase();
   const lowerImg = imageUrl.toLowerCase();
 
   if (vendorId === "golden_vendor") {
     if (lowerImg.includes("ring") || lowerName.includes("ring")) {
-      return { category: "ring", type: "Ring" };
+      return { category: "ring", type: "Ring", bind_type: "Bind on Equip" };
     }
     if (lowerImg.includes("neck") || lowerName.includes("necklace") || lowerName.includes("pendant")) {
-      return { category: "necklace", type: "Necklace" };
+      return { category: "necklace", type: "Necklace", bind_type: "Bind on Equip" };
     }
     if (
       lowerImg.includes("helm") ||
@@ -104,7 +153,7 @@ function categorizeItem(
       lowerName.includes("hat") ||
       lowerName.includes("guise")
     ) {
-      return { category: "helm", type: "Monster Helm" };
+      return { category: "helm", type: "Monster Helm", bind_type: "Bind on Pickup" };
     }
     if (
       lowerImg.includes("shoulder") ||
@@ -113,32 +162,32 @@ function categorizeItem(
       lowerName.includes("armcop") ||
       lowerName.includes("pauldrons")
     ) {
-      return { category: "shoulders", type: "Monster Shoulders" };
+      return { category: "shoulders", type: "Monster Shoulders", bind_type: "Bind on Pickup" };
     }
-    return { category: "jewelry", type: "Jewelry" };
+    return { category: "jewelry", type: "Jewelry", bind_type: "Bind on Equip" };
   }
 
   if (vendorId === "luxury_furnisher") {
-    return { category: "furniture", type: "Housing Furnishing" };
+    return { category: "furniture", type: "Housing Furnishing", bind_type: "Bind on Equip" };
   }
 
-  if (vendorId === "infinite_archive") {
+  if (vendorId === "filer_ool" || vendorId === "infinite_archive") {
     if (lowerName.includes("script")) {
-      return { category: "script", type: "Scribing Script" };
+      return { category: "script", type: "Scribing Script", bind_type: "Bind on Pickup" };
     }
     if (lowerName.includes("map") || lowerName.includes("clue")) {
-      return { category: "clue", type: "Map / Clue" };
+      return { category: "clue", type: "Map / Clue", bind_type: "Bind on Pickup" };
     }
     if (lowerName.includes("fragment") || lowerName.includes("lead")) {
-      return { category: "fragment", type: "Fragment / Lead" };
+      return { category: "fragment", type: "Fragment / Lead", bind_type: "Bind on Pickup" };
     }
     if (lowerName.includes("tome") || lowerName.includes("furnishing") || lowerName.includes("tapestry")) {
-      return { category: "furniture", type: "Housing Furnishing" };
+      return { category: "furniture", type: "Housing Furnishing", bind_type: "Bind on Equip" };
     }
-    return { category: "archival", type: "Archival Item" };
+    return { category: "archival", type: "Archival Item", bind_type: "Bind on Pickup" };
   }
 
-  return { category: "miscellaneous", type: "Miscellaneous" };
+  return { category: "miscellaneous", type: "Miscellaneous", bind_type: "Bind on Pickup" };
 }
 
 /**
@@ -149,7 +198,9 @@ export function parseVendorPageHtml(
   vendorId: string,
   sourceUrl: string,
 ): VendorRotation[] {
-  const config = VENDOR_URL_CONFIG[vendorId];
+  // Normalize canonical vendor ID (filer_ool)
+  const canonicalId = vendorId === "infinite_archive" ? "filer_ool" : vendorId;
+  const config = VENDOR_URL_CONFIG[vendorId] || VENDOR_URL_CONFIG[canonicalId];
   const titlePrefix = config ? config.titlePrefix : "Vendor";
 
   const weekHeaderRegex = new RegExp(
@@ -189,7 +240,6 @@ export function parseVendorPageHtml(
       startTime = `${dateMatch[1]}T00:00:00Z`;
       endTime = `${dateMatch[2]}T23:59:59Z`;
     } else {
-      // Approximate from ISO week if date range isn't explicitly printed
       const approxDate = new Date(year, 0, 1 + (weekNum - 1) * 7);
       startTime = approxDate.toISOString();
       const endApprox = new Date(approxDate.getTime() + 3 * 86_400_000);
@@ -225,6 +275,12 @@ export function parseVendorPageHtml(
         imageUrl = `https://eso-hub.com${imageUrl}`;
       }
 
+      // Extract quality from style color
+      const colorMatch = card.match(/style="color:\s*([^"]+)"/);
+      const quality = colorMatch
+        ? detectQualityFromColor(colorMatch[1])
+        : "Legendary";
+
       // Extract costs
       const goldMatch = card.match(/([\d,]+)\s*Gold/i);
       const apMatch = card.match(/([\d,]+)\s*AP/i);
@@ -254,7 +310,7 @@ export function parseVendorPageHtml(
         cost = apCost;
       }
 
-      const { category, type } = categorizeItem(vendorId, rawName, imageUrl);
+      const { category, type, bind_type } = categorizeItem(canonicalId, rawName, imageUrl);
 
       const slug = rawName
         .toLowerCase()
@@ -280,7 +336,10 @@ export function parseVendorPageHtml(
         id: itemId,
         name: rawName,
         category,
+        set_name: rawName,
         slot: type,
+        bind_type,
+        quality,
         prices,
         icon_url: imageUrl,
         item_url: itemLink,
@@ -296,7 +355,7 @@ export function parseVendorPageHtml(
 
     if (items.length > 0) {
       rotations.push({
-        vendor_id: vendorId,
+        vendor_id: canonicalId,
         rotation_id: rotationId,
         start_time: startTime,
         end_time: endTime,
@@ -308,6 +367,85 @@ export function parseVendorPageHtml(
   }
 
   return rotations;
+}
+
+/**
+ * Parses ESO-Hub item / set / furnishing / script pages for rich tooltip details.
+ */
+export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemDetails {
+  // Extract item name
+  const titleMatch = html.match(/<h1[^>]*>([^<]+)<\/h1>/i) || html.match(/<title>([^<|]+)/i);
+  const name = titleMatch ? decodeHtmlEntities(titleMatch[1].trim()) : "Item Details";
+
+  // Quality
+  const qualityMatch = html.match(/Quality<\/strong>:\s*<span[^>]*style="color:\s*([^"]+)"[^>]*>([^<]+)<\/span>/i);
+  let quality = qualityMatch ? qualityMatch[2].trim() : "";
+  if (!quality) {
+    const headerColor = html.match(/class="[^"]*text-xl[^"]*"[^>]*style="color:\s*([^"]+)"/i);
+    if (headerColor) {
+      quality = detectQualityFromColor(headerColor[1]);
+    }
+  }
+  if (!quality) {
+    quality = "Legendary";
+  }
+
+  // Meta Description
+  const metaDescMatch = html.match(/<meta\s+name="description"\s+content="([^"]+)"/i) ||
+                        html.match(/<meta\s+property="og:description"\s+content="([^"]+)"/i);
+  let description = metaDescMatch ? decodeHtmlEntities(metaDescMatch[1].trim()) : "";
+
+  // Set Bonuses: (1 item) ... (5 items)
+  const bonuses: string[] = [];
+  const bonusMatches = [...html.matchAll(/&lt;strong class=&quot;text-white&quot;&gt;\((\d+ items?)\)&lt;\/strong&gt;\s*([^&<]+)/gi)];
+  if (bonusMatches.length > 0) {
+    for (const m of bonusMatches) {
+      const bonusText = decodeHtmlEntities(`(${m[1]}) ${m[2].trim()}`);
+      bonuses.push(bonusText);
+    }
+  } else {
+    // Plain HTML fallback
+    const directMatches = [...html.matchAll(/<strong class="text-white">\((\d+ items?)\)<\/strong>\s*([^<]+)/gi)];
+    for (const m of directMatches) {
+      bonuses.push(decodeHtmlEntities(`(${m[1]}) ${m[2].trim()}`));
+    }
+  }
+
+  // Furnishing Dimensions (e.g. Dimensions: 2.72 × 16.23 × 2.89 m)
+  const dimMatch = html.match(/Dimensions:\s*([^<]+)/i);
+  const dimensions = dimMatch ? dimMatch[1].trim() : undefined;
+
+  // Source / DLC Info
+  let sourceInfo = "";
+  const dlcMatch = html.match(/It is part of the ([^<.]+DLC[^<.]*)\./i);
+  if (dlcMatch) {
+    sourceInfo = dlcMatch[1].trim();
+  }
+
+  // Scribing effect or description in tooltip
+  const tooltipDesc = html.match(/Tooltips by ESO-Hub\.com<\/span>\s*<div><div[^>]*>.*?<div class="my-1\.5">([^<]+)<\/div>/s);
+  if (tooltipDesc) {
+    description = decodeHtmlEntities(tooltipDesc[1].trim());
+  }
+
+  // Icon
+  const iconMatch = html.match(/src="(\/storage\/icons\/[^"]+)"/);
+  let iconUrl = iconMatch ? iconMatch[1] : undefined;
+  if (iconUrl && !iconUrl.startsWith("http")) {
+    iconUrl = `https://eso-hub.com${iconUrl}`;
+  }
+
+  return {
+    item_url: itemUrl,
+    name,
+    quality,
+    description,
+    bonuses: bonuses.length > 0 ? bonuses : undefined,
+    dimensions,
+    source_info: sourceInfo || undefined,
+    icon_url: iconUrl,
+    updated_at: new Date().toISOString(),
+  };
 }
 
 /**
@@ -341,6 +479,96 @@ export async function fetchAndParseVendor(
 }
 
 /**
+ * Fetches and caches item tooltip details from ESO-Hub.
+ */
+export async function fetchAndCacheItemDetails(
+  itemUrl: string,
+  db: any,
+  fetchFn: typeof fetch = fetch,
+): Promise<VendorItemDetails> {
+  // Check D1 DB first
+  if (db) {
+    try {
+      const row = await db.prepare(
+        "SELECT * FROM vendor_item_details WHERE item_url = ?"
+      ).bind(itemUrl).first();
+      if (row) {
+        let bonuses = undefined;
+        try {
+          if (row.bonuses_json) bonuses = JSON.parse(row.bonuses_json);
+        } catch {}
+        return {
+          item_url: row.item_url,
+          name: row.name,
+          quality: row.quality,
+          bind_type: row.bind_type,
+          category: row.category,
+          set_name: row.set_name,
+          slot: row.slot,
+          armor_type: row.armor_type,
+          description: row.description,
+          bonuses,
+          dimensions: row.dimensions,
+          source_info: row.source_info,
+          icon_url: row.icon_url,
+          updated_at: row.updated_at,
+        };
+      }
+    } catch {}
+  }
+
+  const res = await fetchFn(itemUrl, {
+    headers: {
+      "User-Agent": "MundusWeeklyTracker/1.0 (+https://gitlab.com/bherville/apps/mundus)",
+      Accept: "text/html,application/xhtml+xml",
+    },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to fetch item page ${itemUrl}: HTTP ${res.status}`);
+  }
+
+  const html = await res.text();
+  const details = parseItemTooltipHtml(html, itemUrl);
+
+  if (db) {
+    try {
+      await db.prepare(
+        `INSERT INTO vendor_item_details (
+          item_url, name, quality, bind_type, category, set_name, slot, armor_type,
+          description, bonuses_json, dimensions, source_info, icon_url, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(item_url) DO UPDATE SET
+          quality = excluded.quality,
+          description = excluded.description,
+          bonuses_json = excluded.bonuses_json,
+          dimensions = excluded.dimensions,
+          source_info = excluded.source_info,
+          icon_url = excluded.icon_url,
+          updated_at = excluded.updated_at`
+      ).bind(
+        details.item_url,
+        details.name,
+        details.quality || "Legendary",
+        details.bind_type || "Bind on Pickup",
+        details.category || "",
+        details.set_name || details.name,
+        details.slot || "",
+        details.armor_type || "",
+        details.description || "",
+        details.bonuses ? JSON.stringify(details.bonuses) : null,
+        details.dimensions || null,
+        details.source_info || null,
+        details.icon_url || null,
+        details.updated_at,
+      ).run();
+    } catch {}
+  }
+
+  return details;
+}
+
+/**
  * Synchronizes all registered weekly vendors into the Cloudflare D1 database.
  */
 export async function syncAllVendors(
@@ -351,7 +579,8 @@ export async function syncAllVendors(
   rotations: VendorRotation[];
   errors: string[];
 }> {
-  const vendorIds = Object.keys(VENDOR_URL_CONFIG);
+  // Sync canonical vendors: golden_vendor, luxury_furnisher, filer_ool
+  const vendorIds = ["golden_vendor", "luxury_furnisher", "filer_ool"];
   const allRotations: VendorRotation[] = [];
   const errors: string[] = [];
 

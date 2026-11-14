@@ -500,3 +500,7 @@ export function AddVendorWatchItem(arg1, arg2) {
 export function RemoveVendorWatchItem(arg1) {
   return window["go"]["main"]["App"]["RemoveVendorWatchItem"](arg1);
 }
+
+export function GetVendorItemDetails(arg1) {
+  return window["go"]["main"]["App"]["GetVendorItemDetails"](arg1);
+}

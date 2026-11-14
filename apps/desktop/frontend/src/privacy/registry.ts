@@ -179,7 +179,11 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     defaultDesc:
       "Allow loading screenshots and media from third-party image hosts in addon details.",
     icon: ImageIcon,
-    endpoints: ["https://cdn.esoui.com/*", "https://*.mmoui.com/*"],
+    endpoints: [
+      "https://cdn.esoui.com/*",
+      "https://*.mmoui.com/*",
+      "https://eso-hub.com/storage/icons/*",
+    ],
     legacyBaseline: true,
   },
   {

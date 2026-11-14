@@ -149,8 +149,8 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 	return m.assembleResponse(rotations, cfg.VendorWatchlist, time.Now()), nil
 }
 
-// GetVendorHistory returns rotation history for a specific vendor.
-func (m *Manager) GetVendorHistory(ctx context.Context, id esovendors.VendorID, page int) ([]esovendors.VendorRotation, error) {
+// GetVendorHistory returns rotation history for a specific vendor decorated with watchlist matches.
+func (m *Manager) GetVendorHistory(ctx context.Context, id esovendors.VendorID, page int) ([]VendorViewRotation, error) {
 	cfg, err := m.store.GetConfig()
 	if err != nil {
 		return nil, err
@@ -161,12 +161,49 @@ func (m *Manager) GetVendorHistory(ctx context.Context, id esovendors.VendorID, 
 	history, err := m.client.GetVendorHistory(ctx, id, page)
 	if err != nil {
 		logger.Warnf("Failed to fetch vendor history from remote: %v", err)
-		return esovendors.GetBaselineHistory(id), nil
+		history = esovendors.GetBaselineHistory(id)
 	}
 	if len(history) == 0 {
-		return esovendors.GetBaselineHistory(id), nil
+		history = esovendors.GetBaselineHistory(id)
 	}
-	return history, nil
+
+	res := make([]VendorViewRotation, len(history))
+	for i, rot := range history {
+		viewItems := make([]VendorViewItem, len(rot.Items))
+		for j, it := range rot.Items {
+			if it.Prices == nil {
+				it.Prices = []esovendors.Price{}
+			}
+			isWatched, pattern := isItemWatched(it, id, cfg.VendorWatchlist)
+			viewItems[j] = VendorViewItem{
+				VendorItem:   it,
+				IsWatched:    isWatched,
+				WatchPattern: pattern,
+			}
+		}
+		res[i] = VendorViewRotation{
+			VendorID:   rot.VendorID,
+			RotationID: rot.RotationID,
+			StartTime:  rot.StartTime,
+			EndTime:    rot.EndTime,
+			Items:      viewItems,
+			SourceURL:  rot.SourceURL,
+			UpdatedAt:  rot.UpdatedAt,
+		}
+	}
+	return res, nil
+}
+
+// GetItemDetails retrieves tooltip details for a specific item URL.
+func (m *Manager) GetItemDetails(ctx context.Context, itemURL string) (*esovendors.VendorItemDetails, error) {
+	cfg, err := m.store.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceWeeklyVendors); err != nil {
+		return nil, err
+	}
+	return m.client.GetItemDetails(ctx, itemURL)
 }
 
 // GetWatchlist returns all active watchlist items.
@@ -276,6 +313,19 @@ func (m *Manager) assembleResponse(rotations []esovendors.VendorRotation, watchl
 					WatchPattern: pattern,
 				}
 			}
+
+			// Pin watched items to top of rotation item list
+			var watchedItems []VendorViewItem
+			var unwatchedItems []VendorViewItem
+			for _, vi := range viewRot.Items {
+				if vi.IsWatched {
+					watchedItems = append(watchedItems, vi)
+				} else {
+					unwatchedItems = append(unwatchedItems, vi)
+				}
+			}
+			viewRot.Items = append(watchedItems, unwatchedItems...)
+
 			card.Rotation = viewRot
 		}
 
