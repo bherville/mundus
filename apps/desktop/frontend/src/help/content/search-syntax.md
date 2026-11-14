@@ -37,7 +37,7 @@ The following tag keywords are supported:
 | `has:` | - | `update`, `missing`, `conflict` | Filter addons having updates available, missing dependencies, or folder conflicts. | `has:update` |
 | `is:` | - | `enabled`, `disabled`, `lib`, `unmanaged`, `updated` | Filter addons by active status, type (library vs addon), or state. | `is:enabled` |
 | `following:` | - | `true`, `false` | Filter addons by whether you are following the author. | `following:true` |
-| `provider:` | - | `esoui`, `mundus` | Filter addons by provider catalog origin. | `provider:esoui` |
+| `provider:` | `source:`, `src:` | `esoui`, `mundus` | Filter addons by provider catalog origin. | `provider:esoui` |
 <!-- AUTO-GENERATED-SEARCH:END -->
 
 ## Negation and Quotes

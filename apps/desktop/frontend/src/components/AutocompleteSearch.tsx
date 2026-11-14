@@ -87,6 +87,20 @@ export function AutocompleteSearch({
         label: "is:lib",
         description: "Show only library/dependency addons",
       },
+      {
+        id: "syn-source-esoui",
+        type: "syntax",
+        value: "source:esoui",
+        label: "source:esoui",
+        description: "Show ESOUI addons only",
+      },
+      {
+        id: "syn-source-mundus",
+        type: "syntax",
+        value: "source:mundus",
+        label: "source:mundus",
+        description: "Show Mundus addons only",
+      },
     ];
 
     if (showSyntaxes && q) {
@@ -293,6 +307,9 @@ export function AutocompleteSearch({
                     </li>
                     <li>
                       <code className="text-eso-stone">following:true</code> (only followed creators)
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">source:&lt;source&gt;</code> (e.g. source:esoui, source:mundus)
                     </li>
                   </ul>
                 </Popover.Panel>

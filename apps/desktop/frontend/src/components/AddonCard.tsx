@@ -153,8 +153,12 @@ export function AddonCard({
                     <span className="text-eso-light">Unknown</span>
                   )}
                 </span>
-                <span>•</span>
-                <span className="font-mono text-xs">v{addon.version}</span>
+                {addon.version && (
+                  <>
+                    <span>•</span>
+                    <span className="font-mono text-xs">v{addon.version}</span>
+                  </>
+                )}
                 {addon.provider_name && (
                   <>
                     <span>•</span>
@@ -380,8 +384,12 @@ export function AddonCard({
                 <span className="text-eso-light">Unknown</span>
               )}
             </span>
-            <span>•</span>
-            <span className="font-mono text-xs">v{addon.version}</span>
+            {addon.version && (
+              <>
+                <span>•</span>
+                <span className="font-mono text-xs">v{addon.version}</span>
+              </>
+            )}
             {addon.last_updated && (
               <>
                 <span>•</span>

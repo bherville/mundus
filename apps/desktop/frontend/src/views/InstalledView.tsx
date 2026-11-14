@@ -92,6 +92,7 @@ export function InstalledView() {
   const [showShareSubmenu, setShowShareSubmenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState("");
   const [authorFilter, setAuthorFilter] = React.useState("");
+  const [sourceFilter, setSourceFilter] = React.useState("");
   const [sortOption, setSortOption] = React.useState("needs-attention");
 
   useEffect(() => {
@@ -144,6 +145,23 @@ export function InstalledView() {
           return false;
         const authorList = a.metadata.author.split(",").map((s) => s.trim());
         return authorList.includes(authorFilter);
+      });
+    }
+
+    if (sourceFilter) {
+      result = result.filter((a) => {
+        const prov = (a.metadata?.provider_name || "").toLowerCase();
+        const id = (a.metadata?.id || "").toLowerCase();
+        if (sourceFilter === "mundus") {
+          return prov === "mundus" || id.startsWith("mundus:");
+        }
+        if (sourceFilter === "esoui") {
+          return (prov === "esoui" || (id !== "" && !id.startsWith("mundus:"))) && a.status !== "Unmanaged";
+        }
+        if (sourceFilter === "unmanaged") {
+          return a.status === "Unmanaged" || (!prov && !id);
+        }
+        return true;
       });
     }
 
@@ -244,6 +262,7 @@ export function InstalledView() {
     searchQuery,
     categoryFilter,
     authorFilter,
+    sourceFilter,
     sortOption,
     updates,
     installedNamesAndFolders,
@@ -256,12 +275,14 @@ export function InstalledView() {
     searchQuery !== "" ||
     categoryFilter !== "" ||
     authorFilter !== "" ||
+    sourceFilter !== "" ||
     sortOption !== "needs-attention";
 
   const clearFilters = () => {
     setSearchQuery("");
     setCategoryFilter("");
     setAuthorFilter("");
+    setSourceFilter("");
     setSortOption("needs-attention");
   };
 
@@ -709,6 +730,23 @@ export function InstalledView() {
                     {auth}
                   </option>
                 ))}
+              </select>
+              <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">
+                ▼
+              </div>
+            </div>
+
+            <div className="relative min-w-[130px] flex-1">
+              <select
+                value={sourceFilter}
+                onChange={(e) => setSourceFilter(e.target.value)}
+                className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+              >
+                <option value="">All Sources</option>
+                <option value="esoui">ESOUI</option>
+                <option value="mundus">Mundus</option>
+                {unmanagedCount > 0 && <option value="unmanaged">Unmanaged</option>}
               </select>
               <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
               <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">
