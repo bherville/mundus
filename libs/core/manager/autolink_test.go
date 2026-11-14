@@ -613,7 +613,7 @@ func TestManager_SearchDependency(t *testing.T) {
 	t.Setenv("HOME", tmpDir)
 
 	addons := []esoui.APIAddon{
-		{UIID: "1", UIName: "LibAddonMenu-2.0"},
+		{UIID: "1", UIName: "LibAddonMenu-2.0", UIDir: []string{"LibAddonMenu-2.0"}, UICategory: "53"},
 	}
 	responseBytes, _ := json.Marshal(addons)
 
@@ -636,6 +636,114 @@ func TestManager_SearchDependency(t *testing.T) {
 	}
 	if res.BestMatchID != "1" {
 		t.Errorf("Expected BestMatchID '1', got %q", res.BestMatchID)
+	}
+	if len(res.Results) != 1 || res.Results[0].UIID != "1" {
+		t.Errorf("Expected Results to contain item '1', got %+v", res.Results)
+	}
+}
+
+func TestManager_SearchDependency_ExactMatchWithPrecedingFuzzy(t *testing.T) {
+	// Issue #97 regression test:
+	// A fuzzy match earlier in the filelist ("Zolan's Chat Notifications") must not
+	// shadow or displace the exact match ("LibNotification") from Results or BestMatchID.
+	tmpDir, err := os.MkdirTemp("", "search_dependency_exact_fuzzy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+
+	addons := []esoui.APIAddon{
+		{
+			UIID:         "209",
+			UIName:       "Zolan's Chat Notifications",
+			UIAuthorName: "zolan",
+			UICategory:   "55",
+			UIDir:        []string{"Zolan_ChatNotifications"},
+		},
+		{
+			UIID:         "1224",
+			UIName:       "LibNotification",
+			UIAuthorName: "sirinsidiator",
+			UICategory:   "53",
+			UIDir:        []string{"LibNotification"},
+		},
+	}
+	responseBytes, _ := json.Marshal(addons)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(responseBytes)
+	}))
+	defer server.Close()
+
+	oldBaseURL := esoui.BaseAPIURL
+	esoui.BaseAPIURL = server.URL
+	defer func() { esoui.BaseAPIURL = oldBaseURL }()
+
+	mgr := New(nil, nil)
+	esoui.NewClient().ClearCache()
+
+	res, err := mgr.SearchDependency("LibNotification")
+	if err != nil {
+		t.Fatalf("SearchDependency failed: %v", err)
+	}
+	if res.BestMatchID != "1224" {
+		t.Fatalf("Expected BestMatchID '1224' (LibNotification), got %q", res.BestMatchID)
+	}
+	if len(res.Results) == 0 {
+		t.Fatalf("Expected non-empty Results, got 0")
+	}
+	if res.Results[0].UIID != "1224" {
+		t.Errorf("Expected Results[0].UIID to be '1224', got %q (%s)", res.Results[0].UIID, res.Results[0].UIName)
+	}
+}
+
+func TestManager_SearchDependency_UIDirMatch(t *testing.T) {
+	// Tests matching when UIName has a lengthy title but UIDir matches the declared manifest dependency name
+	tmpDir, err := os.MkdirTemp("", "search_dependency_uidir")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(tmpDir)
+
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+
+	addons := []esoui.APIAddon{
+		{
+			UIID:       "2241",
+			UIName:     "LibSets (All set items ingame & preview. lua API + excel sheet)",
+			UICategory: "53",
+			UIDir:      []string{"LibSets"},
+		},
+	}
+	responseBytes, _ := json.Marshal(addons)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(responseBytes)
+	}))
+	defer server.Close()
+
+	oldBaseURL := esoui.BaseAPIURL
+	esoui.BaseAPIURL = server.URL
+	defer func() { esoui.BaseAPIURL = oldBaseURL }()
+
+	mgr := New(nil, nil)
+	esoui.NewClient().ClearCache()
+
+	res, err := mgr.SearchDependency("LibSets")
+	if err != nil {
+		t.Fatalf("SearchDependency failed: %v", err)
+	}
+	if res.BestMatchID != "2241" {
+		t.Fatalf("Expected BestMatchID '2241', got %q", res.BestMatchID)
+	}
+	if len(res.Results) == 0 || res.Results[0].UIID != "2241" {
+		t.Errorf("Expected Results[0] to be '2241', got %+v", res.Results)
 	}
 }
 

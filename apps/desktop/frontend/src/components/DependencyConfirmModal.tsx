@@ -16,7 +16,11 @@ import { toast } from "react-hot-toast";
 import { HelpButton } from "./help/HelpButton";
 
 interface MissingDependencyRowProps {
-  dep: { metadata: domain.AddonMetadata; status: "installed" | "available" };
+  dep: {
+    metadata: domain.AddonMetadata;
+    status: "installed" | "available";
+    requestedName?: string;
+  };
   index: number;
   onResolve: (metadata: domain.AddonMetadata) => void;
   onIgnore: () => void;
@@ -28,7 +32,8 @@ function MissingDependencyRow({
   onResolve,
   onIgnore,
 }: MissingDependencyRowProps) {
-  const [query, setQuery] = useState(dep.metadata.name || "");
+  const initialQuery = dep.requestedName || dep.metadata.name || "";
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<domain.AddonMetadata[]>([]);
   const [searching, setSearching] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -103,6 +108,16 @@ function MissingDependencyRow({
 
   return (
     <div className="border border-eso-charcoal rounded-lg p-3 bg-eso-navy/30 flex flex-col gap-2">
+      {dep.requestedName &&
+        dep.metadata.name &&
+        dep.requestedName.toLowerCase() !== dep.metadata.name.toLowerCase() && (
+          <div className="text-[11px] text-eso-stone">
+            Required dependency:{" "}
+            <span className="font-semibold text-eso-gold">
+              {dep.requestedName}
+            </span>
+          </div>
+        )}
       <div className="flex justify-between items-start gap-3">
         <div className="min-w-0 flex-1">
           {dep.metadata.id ? (
@@ -110,7 +125,7 @@ function MissingDependencyRow({
           ) : (
             <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex justify-between items-center text-sm text-red-400">
               <div>
-                <strong>{dep.metadata.name}</strong> - Not found in catalog.
+                <strong>{dep.requestedName || dep.metadata.name}</strong> - Not found in catalog.
                 Please search and select manually.
               </div>
               <button
@@ -272,12 +287,20 @@ export function DependencyConfirmModal() {
                   Unresolved library dependencies were found in your installed
                   addons.
                 </span>
-              ) : (
+              ) : depModal.hasParentAddon ? (
                 <span>
                   <strong className="text-eso-light">
                     {depModal.addonName}
                   </strong>{" "}
                   depends on the following libraries.
+                </span>
+              ) : (
+                <span>
+                  Resolving dependency{" "}
+                  <strong className="text-eso-light">
+                    {depModal.addonName}
+                  </strong>
+                  .
                 </span>
               )}
             </p>
