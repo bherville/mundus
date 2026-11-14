@@ -79,7 +79,8 @@ function extractBullets(text) {
   let current = null;
 
   for (const line of lines) {
-    if (/^\s*[-*]\s+/.test(line)) {
+    // Only unindented bullet points start a new top-level list item
+    if (/^[-*]\s+/.test(line)) {
       if (current) bullets.push(current.trim());
       current = line.trim();
     } else if (current) {
@@ -144,7 +145,8 @@ function parseChangelogFile(filePath) {
         const sContent = body.slice(sStart, sEnd);
         const bullets = extractBullets(sContent);
         if (bullets.length > 0) {
-          secMap[s.title] = bullets;
+          if (!secMap[s.title]) secMap[s.title] = [];
+          secMap[s.title].push(...bullets);
         }
       }
     }
@@ -247,8 +249,79 @@ function main() {
   const args = process.argv.slice(2);
   const isCheckMode = args.includes("--check");
 
+  let targetVersion = null;
+  const targetVerIdx = args.indexOf("--target-version");
+  if (targetVerIdx !== -1 && args[targetVerIdx + 1]) {
+    targetVersion = args[targetVerIdx + 1].replace(/^v/i, "").trim();
+  }
+
   console.log("Aggregating changelogs across workspace packages...");
   const { sortedVersions, aggregatedByVersion } = aggregateChangelogs();
+
+  // If a target version is requested (e.g. from build scripts) and pending changesets exist,
+  // synthesize pending changesets into the target version notes if not already present.
+  if (targetVersion && !aggregatedByVersion[targetVersion]) {
+    const pendingChangesetsDir = path.join(rootDir, ".changeset");
+    if (fs.existsSync(pendingChangesetsDir)) {
+      const csFiles = fs
+        .readdirSync(pendingChangesetsDir)
+        .filter((f) => f.endsWith(".md") && f.toLowerCase() !== "readme.md");
+
+      if (csFiles.length > 0) {
+        console.log(
+          `Synthesizing ${csFiles.length} pending changeset(s) into target version ${targetVersion}...`,
+        );
+        const synthSections = {};
+        for (const file of csFiles) {
+          const content = fs.readFileSync(
+            path.join(pendingChangesetsDir, file),
+            "utf8",
+          );
+          // Strip YAML frontmatter
+          const body = content.replace(/^---[\s\S]*?---\s*/, "").trim();
+          if (!body) continue;
+
+          const sectionRegex = /^### (.*?)$/gm;
+          const matches = [];
+          let m;
+          while ((m = sectionRegex.exec(body)) !== null) {
+            matches.push({
+              title: m[1].trim(),
+              index: m.index,
+              headerEnd: sectionRegex.lastIndex,
+            });
+          }
+
+          if (matches.length === 0) {
+            const bullets = extractBullets(body);
+            if (!synthSections["Features"]) synthSections["Features"] = [];
+            synthSections["Features"].push(...bullets);
+          } else {
+            for (let i = 0; i < matches.length; i++) {
+              const sec = matches[i];
+              const start = sec.headerEnd;
+              const end =
+                i + 1 < matches.length ? matches[i + 1].index : body.length;
+              const secContent = body.slice(start, end);
+              const bullets = extractBullets(secContent);
+              let canonical = sec.title;
+              if (canonical.toLowerCase() === "bug fixes") canonical = "Fixes";
+              if (!synthSections[canonical]) synthSections[canonical] = [];
+              synthSections[canonical].push(...bullets);
+            }
+          }
+        }
+
+        if (Object.keys(synthSections).length > 0) {
+          aggregatedByVersion[targetVersion] = synthSections;
+          if (!sortedVersions.includes(targetVersion)) {
+            sortedVersions.unshift(targetVersion);
+            sortedVersions.sort(compareVersions);
+          }
+        }
+      }
+    }
+  }
 
   const renderedDesktop = renderChangelog(
     sortedVersions,
