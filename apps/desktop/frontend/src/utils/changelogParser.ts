@@ -256,6 +256,32 @@ export function parseReleaseSections(
 }
 
 /**
+ * Helper to compare two semver version strings (a vs b).
+ * Returns > 0 if a > b, < 0 if a < b, 0 if equal.
+ */
+export function compareSemver(a: string, b: string): number {
+  const clean = (v: string) => v.replace(/^v/i, "").trim();
+  const parse = (v: string) => {
+    const parts = clean(v)
+      .split(/[-+]/)[0]
+      .split(".")
+      .map((n) => parseInt(n, 10) || 0);
+    while (parts.length < 3) parts.push(0);
+    return parts;
+  };
+
+  const pa = parse(a);
+  const pb = parse(b);
+
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) {
+      return pa[i] - pb[i];
+    }
+  }
+  return clean(a).localeCompare(clean(b));
+}
+
+/**
  * Extracts and parses release highlights for Mundus desktop app.
  * If targetVersion is 'dev' or not found, it finds the latest version with release content.
  * If sinceVersion is provided, it aggregates highlights across the upgraded versions.
@@ -279,47 +305,52 @@ export function parseAppReleaseHighlights(
     (e) => cleanVer(e.version) === targetClean,
   );
 
-  // If running in dev mode or version not found in changelog, default to the latest version entry with notes
+  // If sinceVersion is provided (post-upgrade modal flow)
+  if (sinceClean && sinceClean !== targetClean && sinceClean !== "dev") {
+    // If targetClean is not in changelog and not "dev", we don't have the target release notes
+    if (targetIndex === -1) {
+      return [];
+    }
+
+    // Collect all entries where entry.version > sinceClean and <= targetClean
+    const upgradedEntries = entries.filter((e) => {
+      const eVer = cleanVer(e.version);
+      return (
+        compareSemver(eVer, sinceClean) > 0 &&
+        compareSemver(eVer, targetClean) <= 0
+      );
+    });
+
+    if (upgradedEntries.length > 0) {
+      return upgradedEntries.map((entry) =>
+        parseReleaseSections(entry.version, entry.content),
+      );
+    }
+
+    // If no entries are newer than sinceClean, the changelog does not yet contain
+    // the targetVersion notes. Do NOT fall back to sinceClean or older entries.
+    return [];
+  }
+
+  // Not an upgrade flow (e.g. opened manually from About view, or targetClean is dev)
   if (targetIndex === -1 || targetClean === "dev") {
     targetIndex = entries.findIndex((e) => e.content.trim().length > 0);
     if (targetIndex === -1) targetIndex = 0;
   }
 
-  // Find since index if provided
-  let sinceIndex = -1;
-  if (sinceClean && sinceClean !== targetClean && sinceClean !== "dev") {
-    sinceIndex = entries.findIndex((e) => cleanVer(e.version) === sinceClean);
-    // If sinceVersion is older than all parsed entries, include up to the oldest available entry (capped at 5 releases)
-    if (sinceIndex === -1) {
-      sinceIndex = Math.min(entries.length, targetIndex + 5);
-    }
+  const selectedEntry = entries[targetIndex];
+  const highlight = parseReleaseSections(
+    selectedEntry.version,
+    selectedEntry.content,
+  );
+
+  // If target entry has notes, return it
+  if (hasHighlights(highlight)) {
+    return [highlight];
   }
 
-  // Determine which entries to include
-  const selectedEntries: ChangelogEntry[] = [];
-  if (sinceIndex !== -1 && sinceIndex > targetIndex) {
-    // Include all releases between target and since (exclusive of since)
-    for (let i = targetIndex; i < sinceIndex; i++) {
-      selectedEntries.push(entries[i]);
-    }
-  } else {
-    selectedEntries.push(entries[targetIndex]);
-  }
-
-  // Parse each selected entry
-  const highlights: AppReleaseHighlight[] = [];
-  for (const entry of selectedEntries) {
-    const highlight = parseReleaseSections(entry.version, entry.content);
-    highlights.push(highlight);
-  }
-
-  // If the target version has no notes, but older versions do, and only 1 was selected,
-  // check if we can fall back to the closest previous release with notes so the user isn't shown an empty modal.
-  if (
-    highlights.length === 1 &&
-    !hasHighlights(highlights[0]) &&
-    targetIndex + 1 < entries.length
-  ) {
+  // If target entry has no notes, check for fallback to closest previous release with notes
+  if (targetIndex + 1 < entries.length) {
     for (let i = targetIndex + 1; i < entries.length; i++) {
       if (entries[i].content.trim().length > 0) {
         const fallback = parseReleaseSections(
@@ -327,18 +358,18 @@ export function parseAppReleaseHighlights(
           entries[i].content,
         );
         if (hasHighlights(fallback)) {
-          // Keep the target version header so user sees their version, but include the latest notes
-          highlights[0] = {
-            ...fallback,
-            version: `${highlights[0].version} (Notes from v${fallback.version})`,
-          };
-          break;
+          return [
+            {
+              ...fallback,
+              version: `${highlight.version} (Notes from v${fallback.version})`,
+            },
+          ];
         }
       }
     }
   }
 
-  return highlights;
+  return [highlight];
 }
 
 /**

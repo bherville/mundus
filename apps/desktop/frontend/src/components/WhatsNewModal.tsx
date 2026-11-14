@@ -223,12 +223,8 @@ export function WhatsNewModal({
     }
   }
 
-  // Deduplicate items between semantic categories and backward-compat lists
   const improvements = activeRelease?.improvements || [];
-  const fixes =
-    activeRelease?.fixes && activeRelease.fixes.length > 0
-      ? activeRelease.fixes
-      : activeRelease?.patch || [];
+  const fixes = activeRelease?.fixes || [];
   const docs = activeRelease?.docs || [];
   const majorChanges = activeRelease?.major || [];
   const otherChanges = activeRelease?.other || [];

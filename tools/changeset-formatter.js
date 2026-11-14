@@ -29,9 +29,11 @@ const getReleaseLine = async (changeset, _type) => {
     return trimmedLines.join("\n").trim();
   }
 
-  // Otherwise, format as a bullet point
+  // Otherwise, assign a semantic default header based on release type and format as a bullet point
+  const defaultCategory =
+    _type === "major" || _type === "minor" ? "Features" : "Fixes";
   const [first, ...rest] = trimmedLines;
-  let result = `- ${first.trim()}`;
+  let result = `### ${defaultCategory}\n\n- ${first.trim()}`;
   if (rest.length > 0) {
     result += `\n${rest.map((l) => (l.trim() ? `  ${l}` : "")).join("\n")}`;
   }

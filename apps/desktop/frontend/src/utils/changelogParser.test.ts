@@ -480,5 +480,28 @@ v1.0.0
       expect(parsed.docs[0].helpTopicId).toBe("cli-reference");
       expect(parsed.docs[0].badge).toBe("doc");
     });
+
+    it("should never return older/sinceVersion notes when targetVersion is not yet in changelog", () => {
+      // User upgraded from 0.39.0 to 0.40.0, but 0.40.0 is not in sampleChangelog
+      const highlights = parseAppReleaseHighlights(
+        sampleChangelog,
+        "0.40.0",
+        "0.39.0",
+      );
+      // It should NOT return 0.39.0 or older versions!
+      expect(highlights).toHaveLength(0);
+    });
+
+    it("should only return releases strictly newer than sinceVersion in an upgrade flow", () => {
+      // User upgraded from 0.38.0 to 0.39.0
+      const highlights = parseAppReleaseHighlights(
+        sampleChangelog,
+        "0.39.0",
+        "0.38.0",
+      );
+      expect(highlights).toHaveLength(1);
+      expect(highlights[0].version).toBe("0.39.0");
+      expect(highlights.some((h) => h.version === "0.38.0")).toBe(false);
+    });
   });
 });

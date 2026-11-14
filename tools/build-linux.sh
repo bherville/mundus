@@ -26,6 +26,9 @@ VERSION=$(bash "$(dirname "$0")/resolve-version.sh")
 export APP_VERSION="$VERSION"
 echo "Building version: $VERSION"
 
+# Ensure desktop changelog includes latest aggregated notes (and synthesizes pending changesets if needed)
+node "$(dirname "$0")/sync-app-changelog.js" --target-version "$VERSION" || true
+
 # Sync version and B2 credentials into wails.json info block
 node -e "
   const fs = require('fs');

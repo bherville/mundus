@@ -276,6 +276,7 @@ determine-version:
         echo "Found changesets. Bumping version locally to calculate next version..."
         pnpm changeset version
       fi
+    - node tools/sync-app-changelog.js
     - export APP_VERSION=$(node -p "require('./package.json').version")
     - echo "APP_VERSION=$APP_VERSION" > version.env
     - echo "VERSION=$APP_VERSION" >> version.env
@@ -320,6 +321,11 @@ determine-version:
       - apps/desktop/wails.json
       - apps/cli/versioninfo.json
       - libs/core/package.json
+      - CHANGELOG.md
+      - apps/*/CHANGELOG.md
+      - apps/desktop/frontend/CHANGELOG.md
+      - libs/core/CHANGELOG.md
+      - tools/CHANGELOG.md
 
 build-linux:
   stage: build
@@ -560,8 +566,9 @@ release:
         git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
         git checkout -B main $CI_COMMIT_SHA
 
-        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json || true
+        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json CHANGELOG.md apps/*/CHANGELOG.md apps/desktop/frontend/CHANGELOG.md libs/core/CHANGELOG.md tools/CHANGELOG.md || true
         pnpm changeset version
+        node tools/sync-app-changelog.js
 
         export COMMIT_VERSION="$APP_VERSION"
         echo "Pinning release version to APP_VERSION: $COMMIT_VERSION"
