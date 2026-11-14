@@ -1,5 +1,13 @@
 # mundus-tools
 
+## 0.56.9
+
+### Patch Changes
+
+### Improvements
+
+- **Release Automation**: Optimized Backblaze B2 binary uploads by disabling keep-alive socket reuse, disabling `Expect: 100-continue` handshake delays, and buffering payloads upfront to prevent gateway stalls and timeouts.
+
 ## 0.56.8
 
 ## 0.56.7

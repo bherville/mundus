@@ -1,5 +1,7 @@
 # mundus-core
 
+## 0.56.9
+
 ## 0.56.8
 
 ### Patch Changes
