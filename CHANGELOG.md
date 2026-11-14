@@ -1,5 +1,11 @@
 # mundus
 
+## 0.56.2
+
+### Fixes
+
+- **What's New Content**: Fixed What's New release highlights displaying notes from the previous version rather than the newly installed version. The CI pipeline now propagates generated changelogs to compilation jobs, synthesizes pending changesets during builds, synchronizes release notes across packages, and prevents the frontend parser from showing stale previous releases when skipping or upgrading versions.
+
 ## 0.56.1
 
 ### Patch Changes
@@ -614,7 +620,6 @@
 - **Decoupled Cache Purging**: Separated Cloudflare CDN cache purging from the B2 upload process into a standalone CI job `cloudflare-cache-purge` in `.gitlab-ci.yml`, triggered conditionally only when files are successfully uploaded.
 
 - # Release Artifact Lifecycle & Cloudflare Cache Purging Separation
-
   - **B2 Version Pruning**: Integrated automated version pruning in `tools/b2-upload.js` to clean up non-current (historical) object versions from the B2 bucket, preventing storage bloat from repeated binary uploads.
   - **Decoupled Cache Purging**: Separated Cloudflare CDN cache purging from the B2 upload process into a standalone CI job `cloudflare-cache-purge` in `.gitlab-ci.yml`, triggered conditionally only when files are successfully uploaded.
 
@@ -629,7 +634,6 @@
 - **Decoupled Cache Purging**: Separated Cloudflare CDN cache purging from the B2 upload process into a standalone CI job `cloudflare-cache-purge` in `.gitlab-ci.yml`, triggered conditionally only when files are successfully uploaded.
 
 - # Release Artifact Lifecycle & Cloudflare Cache Purging Separation
-
   - **B2 Version Pruning**: Integrated automated version pruning in `tools/b2-upload.js` to clean up non-current (historical) object versions from the B2 bucket, preventing storage bloat from repeated binary uploads.
   - **Decoupled Cache Purging**: Separated Cloudflare CDN cache purging from the B2 upload process into a standalone CI job `cloudflare-cache-purge` in `.gitlab-ci.yml`, triggered conditionally only when files are successfully uploaded.
 

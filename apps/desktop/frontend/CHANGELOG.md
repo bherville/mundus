@@ -1,5 +1,13 @@
 # desktop-frontend
 
+## 0.56.2
+
+### Patch Changes
+
+### Fixes
+
+- **What's New Content**: Fixed What's New release highlights displaying notes from the previous version rather than the newly installed version. The CI pipeline now propagates generated changelogs to compilation jobs, synthesizes pending changesets during builds, synchronizes release notes across packages, and prevents the frontend parser from showing stale previous releases when skipping or upgrading versions.
+
 ## 0.56.1
 
 ### Patch Changes
