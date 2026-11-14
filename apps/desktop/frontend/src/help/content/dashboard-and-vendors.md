@@ -17,11 +17,19 @@ The **Dashboard** serves as your primary Command Center in Mundus, providing an 
 
 ## Dashboard Overview
 
-The Command Center provides three fast, 100% offline overview cards:
+The Command Center features a widget-based layout with modular cards:
 
 1. **Addon Inventory & Updates**: Quickly see total installed addons, pending updates, and trigger a one-click scan or update.
 2. **Active Environment**: Displays the current ESO scope (`Live`, `PTS`, or custom environment) and directs you to profile loadouts.
 3. **Data Protection**: Tracks your SavedVariables snapshots and local/cloud backup status with a one-click **Quick Snapshot** action.
+4. **Weekly Reset Tracker**: Displays active vendor inventories, locations, and real-time countdown timers.
+
+### Customizing Visible Cards
+
+You can customize which widgets appear on your Dashboard:
+- Click **Customize Dashboard** in the top-right corner of the Dashboard header.
+- Toggle any card on or off (e.g. show or hide Addon Inventory, Active Environment, Data Protection, or Weekly Reset Tracker).
+- Click **Reset to Defaults** at any time to restore the standard layout.
 
 ---
 

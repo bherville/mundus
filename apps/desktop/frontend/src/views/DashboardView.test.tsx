@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { DashboardView } from "./DashboardView";
+import { DashboardView, ALL_DASHBOARD_CARDS } from "./DashboardView";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useAddonStore } from "../stores/addonStore";
 import { useBackupStore } from "../stores/backupStore";
@@ -21,10 +21,12 @@ describe("DashboardView", () => {
         setup_complete: true,
         default_context: "Live",
         default_start_page: "dashboard",
+        dashboard_cards: ["addons", "context", "backups", "vendors"],
         weekly_vendors_enabled: true,
         cloud_provider: "local",
         suppressed_prompts: {},
       } as any,
+      updateConfig: vi.fn(),
     });
 
     useAddonStore.setState({
@@ -108,6 +110,27 @@ describe("DashboardView", () => {
     expect(screen.getByText("Weekly Reset Tracker")).toBeInTheDocument();
     expect(screen.getByText("Adhazabi Aba-daro")).toBeInTheDocument();
     expect(screen.getByText("Zaan's Helm")).toBeInTheDocument();
+  });
+
+  it("allows customizing visible dashboard cards and hides deselected cards", async () => {
+    (usePrivacyService as any).mockReturnValue({ isEnabled: true });
+    const updateConfigMock = vi.fn();
+    useSettingsStore.setState({ updateConfig: updateConfigMock });
+
+    render(<DashboardView />);
+
+    const customizeBtn = screen.getByText("Customize Dashboard");
+    fireEvent.click(customizeBtn);
+
+    expect(screen.getByText("Customize Visible Cards")).toBeInTheDocument();
+
+    // Toggle off Addon Inventory
+    const addonCardBtn = screen.getByText("Addon Inventory & Updates");
+    fireEvent.click(addonCardBtn);
+
+    expect(updateConfigMock).toHaveBeenCalledWith({
+      dashboard_cards: ["context", "backups", "vendors"],
+    });
   });
 
   it("renders privacy opt-out card when weekly_vendors is disabled", () => {

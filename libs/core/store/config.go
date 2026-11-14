@@ -68,6 +68,7 @@ type Config struct {
 	SuppressedPrompts           map[string]bool         `json:"suppressed_prompts" mapstructure:"suppressed_prompts"`
 	AcknowledgedPrivacyServices map[string]bool         `json:"acknowledged_privacy_services" mapstructure:"acknowledged_privacy_services"`
 	DefaultStartPage            string                  `json:"default_start_page,omitempty" mapstructure:"default_start_page"`
+	DashboardCards              []string                `json:"dashboard_cards,omitempty" mapstructure:"dashboard_cards"`
 	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
 	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
 	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`

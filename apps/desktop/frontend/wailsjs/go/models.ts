@@ -957,6 +957,7 @@ export namespace store {
     social_sharing_privacy?: string;
     social_profile_reset_notice?: boolean;
     default_start_page?: string;
+    dashboard_cards?: string[];
     weekly_vendors_enabled?: boolean;
     vendor_watchlist?: any[];
     notified_vendor_rotations?: Record<string, string>;
