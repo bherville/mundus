@@ -1,0 +1,282 @@
+import { describe, it, expect, vi } from "vitest";
+import {
+  parseVendorPageHtml,
+  fetchAndParseVendor,
+  syncAllVendors,
+  VENDOR_URL_CONFIG,
+} from "./scraper";
+
+const MOCK_GOLDEN_NORMAL_HTML = `
+<!DOCTYPE html>
+<html>
+<body>
+<main>
+  <h2 class="text-[#F3634E] text-2xl uppercase font-black tracking-wide font-dense">Golden Vendor - Week 45, 2026</h2>
+  <div class="text-trash-500 grow-0 shrink-0 text-xs max-w-full text-pretty">2026-11-07 - 2026-11-09</div>
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(350px,1fr))] gap-4">
+    <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+      <div class="grow-0 shrink-0">
+        <a href="https://eso-hub.com/en/sets/zaans" title="Zaan&#039;s Helm">
+          <img src="/storage/icons/gear_zaan_helm.png" alt="Zaan icon" />
+        </a>
+      </div>
+      <div class="grow shrink">
+        <a href="https://eso-hub.com/en/sets/zaans" title="Zaan&#039;s Helm">Zaan&#039;s Helm</a>
+        <div class="text-white/75 flex gap-x-6 flex-wrap">
+          <div class="flex justify-center items-center gap-2">100,000 Gold</div>
+          <div class="flex justify-center items-center gap-2">200,000 AP</div>
+        </div>
+      </div>
+    </div>
+    <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+      <div class="grow-0 shrink-0">
+        <a href="https://eso-hub.com/en/sets/bright-throats-boast" title="Ring of Bright-Throat&#039;s Boast">
+          <img src="/storage/icons/gear_ring_a.png" alt="Ring icon" />
+        </a>
+      </div>
+      <div class="grow shrink">
+        <a href="https://eso-hub.com/en/sets/bright-throats-boast" title="Ring of Bright-Throat&#039;s Boast">Ring of Bright-Throat&#039;s Boast</a>
+        <div class="text-white/75 flex gap-x-6 flex-wrap">
+          <div class="flex justify-center items-center gap-2">125,000 Gold</div>
+          <div class="flex justify-center items-center gap-2">225,000 AP</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
+`;
+
+const MOCK_GOLDEN_MAYHEM_HTML = `
+<!DOCTYPE html>
+<html>
+<body>
+<main>
+  <h2 class="text-[#F3634E] text-2xl uppercase font-black tracking-wide font-dense">Golden Vendor - Week 46, 2026</h2>
+  <div class="text-trash-500 grow-0 shrink-0 text-xs max-w-full text-pretty">2026-11-14 - 2026-11-16</div>
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(350px,1fr))] gap-4">
+    ${Array.from({ length: 55 })
+      .map(
+        (_, i) => `
+    <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+      <div class="grow-0 shrink-0">
+        <a href="https://eso-hub.com/en/sets/item-${i}" title="Cyrodiil Ring ${i + 1}">
+          <img src="/storage/icons/gear_breton_ring_${i % 2 === 0 ? "a" : "b"}.png" alt="Ring icon" />
+        </a>
+      </div>
+      <div class="grow shrink">
+        <a href="https://eso-hub.com/en/sets/item-${i}" title="Cyrodiil Ring ${i + 1}">Cyrodiil Ring ${i + 1}</a>
+        <div class="text-white/75 flex gap-x-6 flex-wrap">
+          <div class="flex justify-center items-center gap-2">375,000 AP</div>
+        </div>
+      </div>
+    </div>`,
+      )
+      .join("")}
+  </div>
+</main>
+</body>
+</html>
+`;
+
+const MOCK_LUXURY_HTML = `
+<!DOCTYPE html>
+<html>
+<body>
+<main>
+  <h2 class="text-[#F3634E] text-2xl uppercase font-black tracking-wide font-dense">Luxury Vendor - Week 46, 2026</h2>
+  <div class="text-trash-500 grow-0 shrink-0 text-xs max-w-full text-pretty">2026-11-14 - 2026-11-16</div>
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(350px,1fr))] gap-4">
+    <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+      <div class="grow-0 shrink-0">
+        <a href="https://eso-hub.com/en/furniture/azure-plasm-cage" title="Azure Plasm Cage, Hanging">
+          <img src="/storage/icons/housing_cage.png" alt="Cage icon" />
+        </a>
+      </div>
+      <div class="grow shrink">
+        <a href="https://eso-hub.com/en/furniture/azure-plasm-cage" title="Azure Plasm Cage, Hanging">Azure Plasm Cage, Hanging</a>
+        <div class="text-white/75 flex gap-x-6 flex-wrap">
+          <div class="flex justify-center items-center gap-2">100,000 Gold</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
+`;
+
+const MOCK_ARCHIVE_HTML = `
+<!DOCTYPE html>
+<html>
+<body>
+<main>
+  <h2 class="text-[#F3634E] text-2xl uppercase font-black tracking-wide font-dense">Infinite Archive Vendor - Week 46, 2026</h2>
+  <div class="text-trash-500 grow-0 shrink-0 text-xs max-w-full text-pretty">2026-11-10 - 2026-11-17</div>
+  <div class="grid grid-cols-[repeat(auto-fill,minmax(350px,1fr))] gap-4">
+    <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+      <div class="grow-0 shrink-0">
+        <a href="https://eso-hub.com/en/scribing/scripts/expedition" title="Bound Affix Script: Expedition">
+          <img src="/storage/icons/script.png" alt="Script icon" />
+        </a>
+      </div>
+      <div class="grow shrink">
+        <a href="https://eso-hub.com/en/scribing/scripts/expedition" title="Bound Affix Script: Expedition">Bound Affix Script: Expedition</a>
+        <div class="text-white/75 flex gap-x-6 flex-wrap">
+          <div class="flex justify-center items-center gap-2">2,000 Archival Fortunes</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
+`;
+
+describe("Dynamic Vendor Scraper", () => {
+  it("parses normal Golden Vendor rotation correctly with dual currencies and monster sets", () => {
+    const rotations = parseVendorPageHtml(
+      MOCK_GOLDEN_NORMAL_HTML,
+      "golden_vendor",
+      "https://eso-hub.com/en/golden-vendor",
+    );
+
+    expect(rotations).toHaveLength(1);
+    const rot = rotations[0];
+    expect(rot.vendor_id).toBe("golden_vendor");
+    expect(rot.rotation_id).toBe("2026-W45");
+    expect(rot.start_time).toBe("2026-11-07T00:00:00Z");
+    expect(rot.end_time).toBe("2026-11-09T23:59:59Z");
+    expect(rot.items).toHaveLength(2);
+
+    const zaan = rot.items[0];
+    expect(zaan.name).toBe("Zaan's Helm");
+    expect(zaan.category).toBe("helm");
+    expect(zaan.type).toBe("Monster Helm");
+    expect(zaan.gold_cost).toBe(100000);
+    expect(zaan.ap_cost).toBe(200000);
+    expect(zaan.prices).toEqual([
+      { amount: 100000, currency: "gold" },
+      { amount: 200000, currency: "alliance_points" },
+    ]);
+    expect(zaan.image_url).toBe("https://eso-hub.com/storage/icons/gear_zaan_helm.png");
+
+    const ring = rot.items[1];
+    expect(ring.name).toBe("Ring of Bright-Throat's Boast");
+    expect(ring.category).toBe("ring");
+    expect(ring.type).toBe("Ring");
+    expect(ring.gold_cost).toBe(125000);
+    expect(ring.ap_cost).toBe(225000);
+  });
+
+  it("dynamically parses large vendor stock (e.g. 50+ Mayhem items) without truncation", () => {
+    const rotations = parseVendorPageHtml(
+      MOCK_GOLDEN_MAYHEM_HTML,
+      "golden_vendor",
+      "https://eso-hub.com/en/golden-vendor",
+    );
+
+    expect(rotations).toHaveLength(1);
+    const rot = rotations[0];
+    expect(rot.rotation_id).toBe("2026-W46");
+    expect(rot.items).toHaveLength(55);
+    expect(rot.items[0].name).toBe("Cyrodiil Ring 1");
+    expect(rot.items[54].name).toBe("Cyrodiil Ring 55");
+    expect(rot.items[0].currency).toBe("alliance_points");
+    expect(rot.items[0].cost).toBe(375000);
+  });
+
+  it("parses Luxury Furnisher rotations with furniture categorization", () => {
+    const rotations = parseVendorPageHtml(
+      MOCK_LUXURY_HTML,
+      "luxury_furnisher",
+      "https://eso-hub.com/en/luxury-furnisher",
+    );
+
+    expect(rotations).toHaveLength(1);
+    const rot = rotations[0];
+    expect(rot.vendor_id).toBe("luxury_furnisher");
+    expect(rot.items).toHaveLength(1);
+    expect(rot.items[0].name).toBe("Azure Plasm Cage, Hanging");
+    expect(rot.items[0].category).toBe("furniture");
+    expect(rot.items[0].type).toBe("Housing Furnishing");
+    expect(rot.items[0].cost).toBe(100000);
+    expect(rot.items[0].currency).toBe("gold");
+  });
+
+  it("parses Infinite Archive rotations with Archival Fortunes and script categorization", () => {
+    const rotations = parseVendorPageHtml(
+      MOCK_ARCHIVE_HTML,
+      "infinite_archive",
+      "https://eso-hub.com/en/merchant-ool",
+    );
+
+    expect(rotations).toHaveLength(1);
+    const rot = rotations[0];
+    expect(rot.vendor_id).toBe("infinite_archive");
+    expect(rot.items).toHaveLength(1);
+    expect(rot.items[0].name).toBe("Bound Affix Script: Expedition");
+    expect(rot.items[0].category).toBe("script");
+    expect(rot.items[0].type).toBe("Scribing Script");
+    expect(rot.items[0].cost).toBe(2000);
+    expect(rot.items[0].currency).toBe("archival_fortunes");
+  });
+
+  it("fetches and parses vendor with custom fetch function", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => MOCK_LUXURY_HTML,
+    } as any);
+
+    const rotations = await fetchAndParseVendor("luxury_furnisher", mockFetch as any);
+    expect(mockFetch).toHaveBeenCalledWith(
+      VENDOR_URL_CONFIG.luxury_furnisher.url,
+      expect.objectContaining({
+        headers: expect.objectContaining({
+          "User-Agent": expect.stringContaining("MundusWeeklyTracker"),
+        }),
+      }),
+    );
+    expect(rotations).toHaveLength(1);
+    expect(rotations[0].items[0].name).toBe("Azure Plasm Cage, Hanging");
+  });
+
+  it("syncAllVendors writes parsed rotations to D1 with conflict resolution", async () => {
+    const preparedRuns: any[] = [];
+    const mockDb = {
+      prepare: vi.fn().mockReturnValue({
+        bind: vi.fn().mockImplementation((...args: any[]) => ({
+          run: vi.fn().mockImplementation(async () => {
+            preparedRuns.push(args);
+            return { success: true };
+          }),
+        })),
+      }),
+    };
+
+    const mockFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes("golden")) {
+        return { ok: true, status: 200, text: async () => MOCK_GOLDEN_NORMAL_HTML };
+      }
+      if (url.includes("luxury")) {
+        return { ok: true, status: 200, text: async () => MOCK_LUXURY_HTML };
+      }
+      return { ok: true, status: 200, text: async () => MOCK_ARCHIVE_HTML };
+    });
+
+    const result = await syncAllVendors({ DB: mockDb }, mockFetch as any);
+    expect(result.synced).toBe(3);
+    expect(result.errors).toHaveLength(0);
+    expect(preparedRuns).toHaveLength(3);
+
+    // Verify bound args: vendor_id, rotation_id, start_time, end_time, items_json, source_url
+    const goldenRun = preparedRuns.find((r) => r[0] === "golden_vendor");
+    expect(goldenRun).toBeDefined();
+    expect(goldenRun[1]).toBe("2026-W45");
+    const items = JSON.parse(goldenRun[4]);
+    expect(items).toHaveLength(2);
+    expect(items[0].name).toBe("Zaan's Helm");
+  });
+});

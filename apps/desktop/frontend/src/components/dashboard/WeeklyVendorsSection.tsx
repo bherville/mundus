@@ -292,7 +292,7 @@ export function WeeklyVendorsSection() {
                     <span className="text-eso-stone">{new Date(rot.start_time).toLocaleDateString()}</span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                    {rot.items.map((it: any) => (
+                    {(rot.items || []).map((it: any) => (
                       <div key={it.id || it.name} className="p-2 bg-eso-charcoal/50 rounded border border-eso-charcoal/60 text-xs">
                         <div className="text-eso-light font-medium">{it.name}</div>
                         <div className="text-[11px] text-eso-stone">{it.category}</div>
@@ -371,14 +371,14 @@ function VendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: Vend
     if (!vendor.rotation?.items) return [];
     return vendor.rotation.items.filter((it) => {
       if (currencyFilter !== "all") {
-        const matchesCurr = it.prices.some((p) => p.currency === currencyFilter);
+        const matchesCurr = (it.prices || []).some((p) => p.currency === currencyFilter);
         if (!matchesCurr) return false;
       }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const mName = it.name.toLowerCase().includes(q);
         const mSet = it.set_name?.toLowerCase().includes(q);
-        const mCat = it.category.toLowerCase().includes(q);
+        const mCat = (it.category || "").toLowerCase().includes(q);
         if (!mName && !mSet && !mCat) return false;
       }
       return true;
@@ -444,7 +444,7 @@ function VendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: Vend
                   {it.set_name && <span className="text-eso-gold/80">• {it.set_name}</span>}
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  {it.prices.map((p, idx) => (
+                  {(it.prices || []).map((p, idx) => (
                     <span
                       key={idx}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-eso-navy/60 border border-eso-charcoal text-eso-light"
