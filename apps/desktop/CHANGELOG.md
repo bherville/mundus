@@ -1,5 +1,7 @@
 # desktop-backend
 
+## 0.57.3
+
 ## 0.57.2
 
 ### Improvements
