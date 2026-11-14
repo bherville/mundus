@@ -439,53 +439,147 @@ type DependencyResolution struct {
 	BestMatchID string           `json:"best_match_id"`
 }
 
-// SearchDependency searches for a dependency and returns potential matches and the best fuzzy match ID.
+// SearchDependency searches for a dependency and returns potential matches and the best match ID.
 func (m *AddonManager) SearchDependency(depName string) (*DependencyResolution, error) {
 	client := esoui.NewClient()
-	
-	queries := cleanAndGenerateQueries(depName, "")
-	
+
+	depTrimmed := strings.TrimSpace(depName)
+	if depTrimmed == "" {
+		return &DependencyResolution{
+			Results:     []esoui.APIAddon{},
+			BestMatchID: "",
+		}, nil
+	}
+
+	depNormalized := domain.NormalizeDependencyName(depTrimmed)
+	depIsLib := strings.HasPrefix(strings.ToLower(depTrimmed), "lib") || strings.HasPrefix(strings.ToLower(depNormalized), "lib")
+	queries := cleanAndGenerateQueries(depTrimmed, "")
+
 	results, err := client.GetFileList()
 	if err != nil {
 		return nil, err
 	}
 
-	bestMatchID := ""
-	bestMatchRatio := -1.0
-	var potentialMatches []esoui.APIAddon
+	type scoredCandidate struct {
+		addon esoui.APIAddon
+		score float64
+	}
+
+	var scoredCandidates []scoredCandidate
 
 	for _, res := range results {
-		if strings.EqualFold(res.UIName, depName) {
-			bestMatchID = res.UIID
-			break
-		}
-		
-		ratio := getFuzzyMatchRatio(depName, res.UIName)
-		if len(queries) > 1 {
-			cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
-			if cRatio > ratio {
-				ratio = cRatio
+		resNameTrimmed := strings.TrimSpace(res.UIName)
+		resNormalized := domain.NormalizeDependencyName(resNameTrimmed)
+
+		score := 0.0
+
+		// 1. Exact match on UIName or normalized UIName
+		if strings.EqualFold(resNameTrimmed, depTrimmed) {
+			score = 1.0
+		} else if strings.EqualFold(resNormalized, depNormalized) {
+			score = 0.98
+		} else {
+			// 2. Check UIDir list (ESO manifests declare folder/manifest names in DependsOn)
+			for _, dir := range res.UIDir {
+				dirTrimmed := strings.TrimSpace(dir)
+				dirNormalized := domain.NormalizeDependencyName(dirTrimmed)
+				if strings.EqualFold(dirTrimmed, depTrimmed) {
+					if score < 0.95 {
+						score = 0.95
+					}
+				} else if strings.EqualFold(dirNormalized, depNormalized) {
+					if score < 0.92 {
+						score = 0.92
+					}
+				}
 			}
 		}
-		
-		if ratio > 0.50 {
-			potentialMatches = append(potentialMatches, res)
+
+		// 3. Fallback to fuzzy similarity if no exact/UIDir match
+		if score < 0.90 {
+			ratio := getFuzzyMatchRatio(depTrimmed, resNameTrimmed)
+			for _, q := range queries {
+				cRatio := getFuzzyMatchRatio(q, resNameTrimmed)
+				if cRatio > ratio {
+					ratio = cRatio
+				}
+			}
+			for _, dir := range res.UIDir {
+				dRatio := getFuzzyMatchRatio(depTrimmed, dir)
+				if dRatio > ratio {
+					ratio = dRatio
+				}
+			}
+
+			// If depName starts with "lib", penalize or filter candidates that don't look like libraries
+			if depIsLib {
+				resHasLib := strings.HasPrefix(strings.ToLower(resNameTrimmed), "lib") ||
+					res.UICategory == "53" // Category 53 is Libraries on ESOUI
+				for _, dir := range res.UIDir {
+					if strings.HasPrefix(strings.ToLower(dir), "lib") {
+						resHasLib = true
+						break
+					}
+				}
+				if !resHasLib {
+					// Heavily penalize non-library matches for a "Lib*" dependency
+					ratio -= 0.35
+				}
+			}
+
+			if ratio > 0.50 {
+				score = ratio
+			}
 		}
 
-		if ratio >= 0.70 && ratio > bestMatchRatio {
-			bestMatchRatio = ratio
-			bestMatchID = res.UIID
+		// Category 53 (Libraries) slight bonus for library dependencies
+		if depIsLib && res.UICategory == "53" && score > 0.50 {
+			score += 0.03
+			if score > 1.0 {
+				score = 1.0
+			}
+		}
+
+		// Deprecated title penalty
+		if strings.HasPrefix(strings.ToLower(resNameTrimmed), "[deprecated]") && score > 0.50 {
+			score -= 0.15
+		}
+
+		if score > 0.50 {
+			scoredCandidates = append(scoredCandidates, scoredCandidate{
+				addon: res,
+				score: score,
+			})
 		}
 	}
 
-	sort.Slice(potentialMatches, func(i, j int) bool {
-		rI := getFuzzyMatchRatio(depName, potentialMatches[i].UIName)
-		rJ := getFuzzyMatchRatio(depName, potentialMatches[j].UIName)
-		return rI > rJ
+	sort.Slice(scoredCandidates, func(i, j int) bool {
+		if scoredCandidates[i].score != scoredCandidates[j].score {
+			return scoredCandidates[i].score > scoredCandidates[j].score
+		}
+		// Tie-breakers: category 53 (Libraries) preferred if dep is lib
+		if depIsLib {
+			iIsLibCat := scoredCandidates[i].addon.UICategory == "53"
+			jIsLibCat := scoredCandidates[j].addon.UICategory == "53"
+			if iIsLibCat != jIsLibCat {
+				return iIsLibCat
+			}
+		}
+		// Newer UIDate preferred
+		return scoredCandidates[i].addon.UIDate > scoredCandidates[j].addon.UIDate
 	})
 
-	if len(potentialMatches) > 10 {
-		potentialMatches = potentialMatches[:10]
+	bestMatchID := ""
+	if len(scoredCandidates) > 0 && scoredCandidates[0].score >= 0.70 {
+		bestMatchID = scoredCandidates[0].addon.UIID
+	}
+
+	var potentialMatches []esoui.APIAddon
+	for i, sc := range scoredCandidates {
+		if i >= 10 {
+			break
+		}
+		potentialMatches = append(potentialMatches, sc.addon)
 	}
 
 	return &DependencyResolution{

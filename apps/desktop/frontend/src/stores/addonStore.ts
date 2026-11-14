@@ -92,6 +92,7 @@ interface AddonState {
     dependencies: {
       metadata: domain.AddonMetadata;
       status: "installed" | "available";
+      requestedName?: string;
     }[];
     isUrlInstall: boolean;
     urlOrId: string;
@@ -972,6 +973,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       const resolvedDeps: {
         metadata: domain.AddonMetadata;
         status: "installed" | "available";
+        requestedName?: string;
       }[] = [];
 
       for (const depName of addonDetails.dependencies) {
@@ -999,6 +1001,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                 dependencies: [],
               }),
             status: "installed",
+            requestedName: depName,
           });
         } else {
           // Missing: Search catalog
@@ -1018,6 +1021,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                   dependencies: [],
                 }),
                 status: "available",
+                requestedName: depName,
               });
             } else {
               // Not found in catalog
@@ -1031,6 +1035,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                   dependencies: [],
                 }),
                 status: "available",
+                requestedName: depName,
               });
             }
           } catch {
@@ -1044,6 +1049,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                 dependencies: [],
               }),
               status: "available",
+              requestedName: depName,
             });
           }
         }
@@ -1084,6 +1090,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       let resolvedDep: {
         metadata: domain.AddonMetadata;
         status: "installed" | "available";
+        requestedName?: string;
       };
 
       try {
@@ -1102,6 +1109,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
               dependencies: [],
             }),
             status: "available",
+            requestedName: depName,
           };
         } else {
           resolvedDep = {
@@ -1114,6 +1122,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
               dependencies: [],
             }),
             status: "available",
+            requestedName: depName,
           };
         }
       } catch {
@@ -1127,6 +1136,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
             dependencies: [],
           }),
           status: "available",
+          requestedName: depName,
         };
       }
 
@@ -1155,6 +1165,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       const resolvedDeps: {
         metadata: domain.AddonMetadata;
         status: "installed" | "available";
+        requestedName?: string;
       }[] = [];
 
       for (const depName of deps) {
@@ -1182,6 +1193,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                 dependencies: [],
               }),
             status: "installed",
+            requestedName: depName,
           });
         } else {
           // Missing: Search catalog
@@ -1201,6 +1213,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                   dependencies: [],
                 }),
                 status: "available",
+                requestedName: depName,
               });
             } else {
               resolvedDeps.push({
@@ -1213,6 +1226,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                   dependencies: [],
                 }),
                 status: "available",
+                requestedName: depName,
               });
             }
           } catch {
@@ -1226,6 +1240,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
                 dependencies: [],
               }),
               status: "available",
+              requestedName: depName,
             });
           }
         }
@@ -1275,6 +1290,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       ...updatedDeps[index],
       metadata,
       status: isInstalled ? "installed" : "available",
+      requestedName: updatedDeps[index]?.requestedName,
     };
 
     let newUrlOrId = depModal.urlOrId;

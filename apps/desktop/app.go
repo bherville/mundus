@@ -1331,8 +1331,13 @@ func (a *App) QueueImportAddons() error {
 				continue
 			}
 
-			if len(res.Results) == 1 {
-				a.QueueDownload(res.Results[0].UIID)
+			idToQueue := res.BestMatchID
+			if idToQueue == "" && len(res.Results) == 1 {
+				idToQueue = res.Results[0].UIID
+			}
+
+			if idToQueue != "" {
+				a.QueueDownload(idToQueue)
 				queuedCount++
 			}
 		}
