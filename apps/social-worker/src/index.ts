@@ -422,14 +422,23 @@ export default {
       return upstreamRes;
     }
 
-    // Weekly Vendors Dynamic Sync Endpoint
+    // Weekly Vendors Dynamic Sync Endpoint (Admin Protected)
     const isVendorSync =
       url.pathname === "/mundus/api/v1/vendors/sync" ||
       url.pathname === "/mundus/vendors/sync";
 
     if (isVendorSync) {
+      const auth = await verifyAdminAuth(request, env);
+      if (!auth.authorized) {
+        return errorResponse(
+          auth.error || "Unauthorized: Admin authentication required",
+          auth.status || 401,
+          "UNAUTHORIZED",
+        );
+      }
+
       const clientIp = request.headers.get("cf-connecting-ip") || "unknown";
-      if (!checkRateLimit(`vendor-sync:${clientIp}`, 5, 300)) {
+      if (!checkRateLimit(`vendor-sync:${clientIp}`, 10, 60)) {
         return errorResponse("Rate limit exceeded for vendor sync", 429);
       }
       try {
@@ -445,7 +454,7 @@ export default {
       }
     }
 
-    // Weekly Vendors Public Feed Endpoints
+    // Weekly Vendors Public Feed Endpoints (Read-Only)
     const isCurrentVendors =
       url.pathname === "/mundus/vendors/current.json" ||
       url.pathname === "/mundus/vendors/current" ||
@@ -453,6 +462,9 @@ export default {
       url.pathname === "/mundus/api/v1/vendors/current.json";
 
     if (isCurrentVendors) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return errorResponse("Method not allowed", 405, "METHOD_NOT_ALLOWED");
+      }
       try {
         let rows = await env.DB.prepare(
           "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time DESC",
@@ -543,6 +555,9 @@ export default {
     }
 
     if (url.pathname.startsWith("/mundus/vendors/history/") || url.pathname.startsWith("/mundus/api/v1/vendors/history/")) {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        return errorResponse("Method not allowed", 405, "METHOD_NOT_ALLOWED");
+      }
       let parts = url.pathname
         .replace("/mundus/api/v1/vendors/history/", "")
         .replace("/mundus/vendors/history/", "");

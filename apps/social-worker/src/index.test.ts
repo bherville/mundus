@@ -2512,15 +2512,36 @@ describe("Social Worker Endpoints", () => {
       expect(history[0].vendor_id).toBe("golden_vendor");
     });
 
-    it("runs on-demand sync via /mundus/api/v1/vendors/sync", async () => {
+    it("rejects unauthenticated on-demand sync with 401 Unauthorized", async () => {
       const req = new Request("http://localhost/mundus/api/v1/vendors/sync", {
         method: "POST",
+      });
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(401);
+      const body = await res.json();
+      expect(body.error).toContain("Admin");
+    });
+
+    it("runs on-demand sync when authenticated with Admin token", async () => {
+      const req = new Request("http://localhost/mundus/api/v1/vendors/sync", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.ADMIN_API_TOKEN}`,
+        },
       });
       const res = await worker.fetch(req, env, {});
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.success).toBe(true);
       expect(typeof body.synced).toBe("number");
+    });
+
+    it("rejects non-GET methods on public feed with 405", async () => {
+      const req = new Request("http://localhost/mundus/vendors/current.json", {
+        method: "POST",
+      });
+      const res = await worker.fetch(req, env, {});
+      expect(res.status).toBe(405);
     });
   });
 });
