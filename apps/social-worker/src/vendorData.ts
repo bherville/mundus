@@ -26,13 +26,108 @@ export interface VendorRotation {
   updated_at: string;
 }
 
+const PVP_RING_PRICE: VendorItemPrice[] = [
+  { amount: 250000, currency: "gold" },
+  { amount: 375000, currency: "alliance_points" },
+];
+
+function makePvPRing(id: string, name: string, setName: string, trait: string): VendorItem {
+  return {
+    id,
+    name: `${name} (${trait})`,
+    category: "PvP Jewelry",
+    set_name: setName,
+    slot: "Ring",
+    bind_type: "Bind on Equip",
+    prices: PVP_RING_PRICE,
+  };
+}
+
 export function getBaselineVendorRotations(): VendorRotation[] {
-  // Current active cycles (November 2026 / 2026-W46)
+  // Current active cycles (November 2026 / 2026-W46 - Whitestrake's Mayhem)
   const weekendStart = "2026-11-13T00:00:00Z";
   const weekendEnd = "2026-11-16T12:00:00Z";
   const tuesdayStart = "2026-11-10T10:00:00Z";
   const tuesdayEnd = "2026-11-17T10:00:00Z";
   const updatedAt = "2026-11-14T00:00:00Z";
+
+  const goldenItems: VendorItem[] = [
+    // Monster sets
+    {
+      id: "zaan-helm",
+      name: "Zaan's Helm",
+      category: "Monster Set",
+      set_name: "Zaan",
+      slot: "Head",
+      bind_type: "Bind on Pickup",
+      prices: [
+        { amount: 100000, currency: "gold" },
+        { amount: 200000, currency: "alliance_points" },
+      ],
+    },
+    {
+      id: "iceheart-shoulders",
+      name: "Iceheart's Epaulets",
+      category: "Monster Set",
+      set_name: "Iceheart",
+      slot: "Shoulders",
+      bind_type: "Bind on Pickup",
+      prices: [
+        { amount: 100000, currency: "gold" },
+        { amount: 200000, currency: "alliance_points" },
+      ],
+    },
+    // Whitestrake's Mayhem Cyrodiil Gold Rings
+    makePvPRing("affliction-ring", "Affliction Ring", "Affliction", "Healthy"),
+    makePvPRing("alessian-order-ring", "Alessian Order Ring", "Alessian Order", "Healthy"),
+    makePvPRing("almalexias-mercy-ring", "Almalexia's Mercy Ring", "Almalexia's Mercy", "Arcane"),
+    makePvPRing("arkays-charity-ring", "Arkay's Charity Ring", "Arkay's Charity", "Arcane"),
+    makePvPRing("baan-dars-blessing-ring", "Baan Dar's Blessing Ring", "Baan Dar's Blessing", "Healthy"),
+    makePvPRing("bastion-of-heartland-ring", "Bastion of the Heartland Ring", "Bastion of the Heartland", "Healthy"),
+    makePvPRing("battalion-defender-ring", "Battalion Defender Ring", "Battalion Defender", "Healthy"),
+    makePvPRing("battlefield-acrobat-ring", "Battlefield Acrobat Ring", "Battlefield Acrobat", "Robust"),
+    makePvPRing("beckoning-steel-ring", "Beckoning Steel Ring", "Beckoning Steel", "Healthy"),
+    makePvPRing("blackfeather-flight-ring", "Blackfeather Flight Ring", "Blackfeather Flight", "Healthy"),
+    makePvPRing("blessing-potentates-ring", "Blessing of the Potentates Ring", "Blessing of the Potentates", "Healthy"),
+    makePvPRing("blunted-blades-ring", "Blunted Blades Ring", "Blunted Blades", "Robust"),
+    makePvPRing("buffer-swift-ring", "Buffer of the Swift Ring", "Buffer of the Swift", "Arcane"),
+    makePvPRing("crest-of-cyrodiil-ring", "Crest of Cyrodiil Ring", "Crest of Cyrodiil", "Healthy"),
+    makePvPRing("curse-eater-ring", "Curse Eater Ring", "Curse Eater", "Arcane"),
+    makePvPRing("dark-convergence-ring", "Dark Convergence Ring", "Dark Convergence", "Arcane"),
+    makePvPRing("deadly-strike-ring", "Deadly Strike Ring", "Deadly Strike", "Robust"),
+    makePvPRing("desert-rose-ring", "Desert Rose Ring", "Desert Rose", "Arcane"),
+    makePvPRing("eagle-eye-ring", "Eagle Eye Ring", "Eagle Eye", "Robust"),
+    makePvPRing("elf-bane-ring", "Elf Bane Ring", "Elf Bane", "Healthy"),
+    makePvPRing("enervating-aura-ring", "Enervating Aura Ring", "Enervating Aura", "Healthy"),
+    makePvPRing("fasallas-guile-ring", "Fasalla's Guile Ring", "Fasalla's Guile", "Healthy"),
+    makePvPRing("grace-ancients-ring", "Grace of the Ancients Ring", "Grace of the Ancients", "Arcane"),
+    makePvPRing("hawks-eye-ring", "Hawk's Eye Ring", "Hawk's Eye", "Robust"),
+    makePvPRing("hew-and-sunder-ring", "Hew and Sunder Ring", "Hew and Sunder", "Robust"),
+    makePvPRing("hrothgars-chill-ring", "Hrothgar's Chill Ring", "Hrothgar's Chill", "Healthy"),
+    makePvPRing("indomitable-fury-ring", "Indomitable Fury Ring", "Indomitable Fury", "Arcane"),
+    makePvPRing("judgment-akatosh-ring", "Judgment of Akatosh Ring", "Judgment of Akatosh", "Healthy"),
+    makePvPRing("kynes-kiss-ring", "Kyne's Kiss Ring", "Kyne's Kiss", "Robust"),
+    makePvPRing("lamp-knights-art-ring", "Lamp Knight's Art Ring", "Lamp Knight's Art", "Robust"),
+    makePvPRing("languor-peryite-ring", "Languor of Peryite Ring", "Languor of Peryite", "Arcane"),
+    makePvPRing("lekis-focus-ring", "Leki's Focus Ring", "Leki's Focus", "Robust"),
+    makePvPRing("light-of-cyrodiil-ring", "Light of Cyrodiil Ring", "Light of Cyrodiil", "Arcane"),
+    makePvPRing("maras-balm-ring", "Mara's Balm Ring", "Mara's Balm", "Healthy"),
+    makePvPRing("marksman-crest-ring", "Marksman's Crest Ring", "Marksman's Crest", "Robust"),
+    makePvPRing("meatbag-catapult-ring", "Meatbag Catapult Ring", "Meatbag Catapult", "Healthy"),
+    makePvPRing("morag-tong-ring", "Morag Tong Ring", "Morag Tong", "Robust"),
+    makePvPRing("plaguebreak-ring", "Plaguebreak Ring", "Plaguebreak", "Robust"),
+    makePvPRing("rallying-cry-ring", "Rallying Cry Ring", "Rallying Cry", "Arcane"),
+    makePvPRing("robes-transmutation-ring", "Robes of Transmutation Ring", "Robes of Transmutation", "Arcane"),
+    makePvPRing("shadowcheater-ring", "Shadowcheater Ring", "Shadowcheater", "Robust"),
+    makePvPRing("shield-of-valiant-ring", "Shield of the Valiant Ring", "Shield of the Valiant", "Healthy"),
+    makePvPRing("smugglers-ring", "Smuggler's Ring", "Smuggler's Last Stand", "Robust"),
+    makePvPRing("spell-strategist-ring", "Spell Strategist Ring", "Spell Strategist", "Arcane"),
+    makePvPRing("steadfast-hero-ring", "Steadfast Hero Ring", "Steadfast Hero", "Healthy"),
+    makePvPRing("the-juggernaut-ring", "The Juggernaut Ring", "The Juggernaut", "Healthy"),
+    makePvPRing("vicious-death-ring", "Vicious Death Ring", "Vicious Death", "Arcane"),
+    makePvPRing("ward-of-cyrodiil-ring", "Ward of Cyrodiil Ring", "Ward of Cyrodiil", "Robust"),
+    makePvPRing("wrath-of-imperium-ring", "Wrath of the Imperium Ring", "Wrath of the Imperium", "Arcane"),
+  ];
 
   return [
     {
@@ -42,80 +137,7 @@ export function getBaselineVendorRotations(): VendorRotation[] {
       end_time: weekendEnd,
       updated_at: updatedAt,
       source_url: "https://benevolentbowd.ca/",
-      items: [
-        {
-          id: "deadly-strike-ring",
-          name: "Ring of the Deadly Strike",
-          category: "PvP Jewelry",
-          set_name: "Deadly Strike",
-          slot: "Ring",
-          bind_type: "Bind on Equip",
-          prices: [
-            { amount: 250000, currency: "gold" },
-            { amount: 375000, currency: "alliance_points" },
-          ],
-        },
-        {
-          id: "plaguebreak-ring",
-          name: "Plaguebreak Ring",
-          category: "PvP Jewelry",
-          set_name: "Plaguebreak",
-          slot: "Ring",
-          bind_type: "Bind on Equip",
-          prices: [
-            { amount: 250000, currency: "gold" },
-            { amount: 375000, currency: "alliance_points" },
-          ],
-        },
-        {
-          id: "rallying-cry-ring",
-          name: "Rallying Cry Ring",
-          category: "PvP Jewelry",
-          set_name: "Rallying Cry",
-          slot: "Ring",
-          bind_type: "Bind on Equip",
-          prices: [
-            { amount: 250000, currency: "gold" },
-            { amount: 375000, currency: "alliance_points" },
-          ],
-        },
-        {
-          id: "maras-balm-ring",
-          name: "Mara's Balm Ring",
-          category: "PvP Jewelry",
-          set_name: "Mara's Balm",
-          slot: "Ring",
-          bind_type: "Bind on Equip",
-          prices: [
-            { amount: 250000, currency: "gold" },
-            { amount: 375000, currency: "alliance_points" },
-          ],
-        },
-        {
-          id: "zaan-helm",
-          name: "Zaan's Helm",
-          category: "Monster Set",
-          set_name: "Zaan",
-          slot: "Head",
-          bind_type: "Bind on Pickup",
-          prices: [
-            { amount: 100000, currency: "gold" },
-            { amount: 200000, currency: "alliance_points" },
-          ],
-        },
-        {
-          id: "iceheart-shoulders",
-          name: "Iceheart's Epaulets",
-          category: "Monster Set",
-          set_name: "Iceheart",
-          slot: "Shoulders",
-          bind_type: "Bind on Pickup",
-          prices: [
-            { amount: 100000, currency: "gold" },
-            { amount: 200000, currency: "alliance_points" },
-          ],
-        },
-      ],
+      items: goldenItems,
     },
     {
       vendor_id: "luxury_furnisher",
