@@ -826,7 +826,9 @@ export function InstalledView() {
 
               if (addon.metadata?.id && Array.isArray(updates)) {
                 const availableUpdate = updates.find(
-                  (u) => u.id === addon.metadata.id,
+                  (u) =>
+                    u.id === addon.metadata.id &&
+                    u.version !== addon.metadata.version,
                 );
                 if (availableUpdate) {
                   displayStatus = "update_ready";

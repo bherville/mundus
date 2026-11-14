@@ -107,6 +107,7 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(cur
 	}
 
 	total := len(installed)
+	seenUpdateIDs := make(map[string]bool)
 	for i, local := range installed {
 		if onProgress != nil {
 			onProgress(i+1, total, local.Metadata.Name)
@@ -117,7 +118,12 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(cur
 			continue
 		}
 
-		remote, exists := addonMap[cleanESOUIID(local.Metadata.ID)]
+		cleanID := cleanESOUIID(local.Metadata.ID)
+		if seenUpdateIDs[cleanID] {
+			continue
+		}
+
+		remote, exists := addonMap[cleanID]
 		if !exists {
 			continue
 		}
@@ -126,6 +132,7 @@ func (p *ESOUIProvider) GetUpdates(installed []domain.Addon, onProgress func(cur
 			meta := remote.ToAddonMetadata()
 			p.mapCategory(&meta, catMap)
 			updates = append(updates, meta)
+			seenUpdateIDs[cleanID] = true
 		}
 	}
 

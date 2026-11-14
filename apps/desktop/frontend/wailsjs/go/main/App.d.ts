@@ -106,6 +106,8 @@ export function LinkAuthors(
 
 export function LinkUnmanagedAddon(arg1: string, arg2: string): Promise<void>;
 
+export function UnlinkAddon(arg1: string): Promise<void>;
+
 export function LinkUnmanagedWithConflict(
   arg1: string,
   arg2: string,

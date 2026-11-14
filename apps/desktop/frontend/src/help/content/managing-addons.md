@@ -48,8 +48,17 @@ Many ESO addons depend on shared community libraries (such as `LibAddonMenu-2.0`
 
 When you manually drop files into your `AddOns` folder or migrate from another manager, addons may appear as **Unmanaged**:
 
-- **Linking Wizard**: Click **Resolve Unmanaged** in the top action menu to launch the smart linking wizard. Mundus analyzes folder names, addon titles, and ESOUI metadata to match local folders with catalog items.
-- **Folder Conflicts**: If two addons claim the same folder name, Mundus isolates the collision and lets you select the canonical source.
+- **Linking Wizard**: Click **Resolve Unmanaged** in the top action menu to launch the smart linking wizard. Mundus analyzes folder names, addon titles, and ESOUI archive directory structures (`UIDir`) to match local folders with catalog items with high precision.
+- **Folder Conflicts & Self-Healing**: If two addons claim the same folder name or duplicate IDs, Mundus automatically isolates the collision, retains the primary canonical addon, and restores the others to unmanaged status.
+- **Unlinking Addons**: If an addon was incorrectly linked to a remote catalog entry, you can restore it back to an unmanaged local addon at any time:
+  - From the UI: Open the three-dot action menu on the addon card or the Addon Details Modal, and select **Unlink Addon**.
+  - From the CLI: Run `mundus-cli unlink <folder-or-id>`.
+
+CLI equivalent:
+```bash
+# Unlink a mistakenly linked addon
+mundus-cli unlink MyAddonFolder
+```
 
 ## Updating and Pinning
 

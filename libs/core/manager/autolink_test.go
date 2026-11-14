@@ -1104,6 +1104,144 @@ func TestAutoLinkUnmanaged_Conflict(t *testing.T) {
 	}
 }
 
+func TestAutoLinkUnmanaged_UIDirRespectsArchiveStructure(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// Remote ESOUI candidate #4095: "ESO-Hub Trading" with UIDir: ["LibEsoHubPrices"]
+	addons := []esoui.APIAddon{
+		{
+			UIID:         "4095",
+			UIName:       "ESO-Hub Trading",
+			UIAuthorName: "Woeler",
+			UIDir:        []string{"LibEsoHubPrices"},
+		},
+	}
+	responseBytes, _ := json.Marshal(addons)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(responseBytes)
+	}))
+	defer server.Close()
+
+	oldBaseURL := esoui.BaseAPIURL
+	esoui.BaseAPIURL = server.URL
+	defer func() { esoui.BaseAPIURL = oldBaseURL }()
+
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	os.MkdirAll(filepath.Join(addonDir, "EsoTradingHub"), 0755)
+	os.MkdirAll(filepath.Join(addonDir, "EsoHubScanner"), 0755)
+	os.MkdirAll(filepath.Join(addonDir, "LibEsoHubPrices"), 0755)
+	os.MkdirAll(filepath.Join(addonDir, "!MundusInspector"), 0755)
+
+	st := &MockLocalStorerForAutolink{
+		cfg: store.Config{
+			AddonPath: addonDir,
+		},
+		addons: []domain.Addon{
+			{
+				InstalledPath: filepath.Join(addonDir, "EsoTradingHub"),
+				Status:        domain.StatusUnmanaged,
+				Metadata: domain.AddonMetadata{
+					Name: "ESO-Hub.com Trading Hub",
+				},
+			},
+			{
+				InstalledPath: filepath.Join(addonDir, "EsoHubScanner"),
+				Status:        domain.StatusUnmanaged,
+				Metadata: domain.AddonMetadata{
+					Name: "ESO-Hub Scanner",
+				},
+			},
+			{
+				InstalledPath: filepath.Join(addonDir, "LibEsoHubPrices"),
+				Status:        domain.StatusUnmanaged,
+				Metadata: domain.AddonMetadata{
+					Name: "LibEsoHubPrices",
+				},
+			},
+			{
+				InstalledPath: filepath.Join(addonDir, "!MundusInspector"),
+				Status:        domain.StatusUnmanaged,
+				Metadata: domain.AddonMetadata{
+					Name: "!MundusInspector",
+				},
+			},
+		},
+	}
+
+	mgr := New(esoui.NewESOUIProvider(), st)
+	esoui.NewClient().ClearCache()
+
+	resolved, err := mgr.AutoLinkUnmanaged(context.Background(), 1, 10, func(string) {})
+	if err != nil {
+		t.Fatalf("AutoLinkUnmanaged failed: %v", err)
+	}
+
+	// Only LibEsoHubPrices should be resolved
+	if resolved != 1 {
+		t.Errorf("Expected 1 resolved addon (LibEsoHubPrices), got %d", resolved)
+	}
+
+	// Verify EsoTradingHub and EsoHubScanner were NOT linked to 4095
+	if _, err := os.Stat(filepath.Join(addonDir, "EsoTradingHub", "mundus.json")); !os.IsNotExist(err) {
+		t.Errorf("Expected EsoTradingHub to not have mundus.json")
+	}
+	if _, err := os.Stat(filepath.Join(addonDir, "EsoHubScanner", "mundus.json")); !os.IsNotExist(err) {
+		data, _ := os.ReadFile(filepath.Join(addonDir, "EsoHubScanner", "mundus.json"))
+		t.Errorf("Expected EsoHubScanner to not have mundus.json, but found: %s", string(data))
+	}
+	// Verify !MundusInspector was ignored
+	if _, err := os.Stat(filepath.Join(addonDir, "!MundusInspector", "mundus.json")); !os.IsNotExist(err) {
+		t.Errorf("Expected !MundusInspector to be completely skipped")
+	}
+	// Verify LibEsoHubPrices was linked to 4095
+	libData, err := os.ReadFile(filepath.Join(addonDir, "LibEsoHubPrices", "mundus.json"))
+	if err != nil {
+		t.Fatalf("Expected LibEsoHubPrices to have mundus.json: %v", err)
+	}
+	var libMeta domain.AddonMetadata
+	json.Unmarshal(libData, &libMeta)
+	if libMeta.ID != "4095" {
+		t.Errorf("Expected LibEsoHubPrices to be linked to 4095, got %s", libMeta.ID)
+	}
+}
+
+func TestUnlinkAddon(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	testFolder := filepath.Join(addonDir, "TestFolder")
+	os.MkdirAll(testFolder, 0755)
+	os.WriteFile(filepath.Join(testFolder, "TestFolder.txt"), []byte("## Title: Test Folder\n"), 0644)
+	os.WriteFile(filepath.Join(testFolder, "mundus.json"), []byte(`{"id":"1234","name":"Test Folder"}`), 0644)
+
+	st := &MockLocalStorerForAutolink{
+		cfg: store.Config{
+			AddonPath: addonDir,
+		},
+		addons: []domain.Addon{
+			{
+				InstalledPath: testFolder,
+				Status:        domain.StatusInstalled,
+				Metadata: domain.AddonMetadata{
+					ID:   "1234",
+					Name: "Test Folder",
+				},
+			},
+		},
+	}
+
+	mgr := New(esoui.NewESOUIProvider(), st)
+	err := mgr.UnlinkAddon("TestFolder")
+	if err != nil {
+		t.Fatalf("UnlinkAddon failed: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(testFolder, "mundus.json")); !os.IsNotExist(err) {
+		t.Errorf("Expected mundus.json to be deleted after UnlinkAddon")
+	}
+}
+
 // Helper to create zip archives in memory
 func createMockZip(files map[string]string) []byte {
 	var buf bytes.Buffer

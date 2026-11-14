@@ -47,6 +47,7 @@ func init() {
 	shareCmd.Flags().BoolVarP(&shareAll, "all", "a", false, "Share all installed addons")
 	shareCmd.Flags().BoolVarP(&shareRaw, "raw", "r", false, "Output raw mundus:// URI instead of web link")
 	rootCmd.AddCommand(shareCmd)
+	rootCmd.AddCommand(unlinkCmd)
 
 	importLinkCmd.Flags().BoolVarP(&importLinkYes, "yes", "y", false, "Automatically confirm installation without prompting")
 	rootCmd.AddCommand(importLinkCmd)
@@ -670,5 +671,43 @@ var updateCmd = &cobra.Command{
 		} else {
 			fmt.Println() // Add a newline after the progress bar finishes
 		}
+	},
+}
+
+var unlinkCmd = &cobra.Command{
+	Use:   "unlink <addon_or_folder>",
+	Short: "Unlink a managed addon back to unmanaged status",
+	Long:  "Removes the mundus.json metadata link from an installed addon directory, restoring it to an unmanaged local addon.",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		target := args[0]
+		err = ctx.AddonManager.UnlinkAddon(target)
+		if err != nil {
+			PrintError(fmt.Errorf("failed to unlink addon: %w", err))
+			return
+		}
+
+		res := struct {
+			Target  string `json:"target"`
+			Status  string `json:"status"`
+			Message string `json:"message"`
+		}{
+			Target:  target,
+			Status:  "unlinked",
+			Message: fmt.Sprintf("Successfully unlinked '%s'. It is now unmanaged.", target),
+		}
+
+		headers := []string{"Target", "Status", "Message"}
+		rows := [][]string{
+			{res.Target, res.Status, res.Message},
+		}
+
+		Print(res, headers, rows)
 	},
 }

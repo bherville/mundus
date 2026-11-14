@@ -12,6 +12,7 @@ import {
   Send,
   ChevronRight,
   Copy,
+  Unlink,
 } from "lucide-react";
 import { PrivacyGate } from "../privacy/PrivacyGate";
 
@@ -25,6 +26,7 @@ export interface ActionMenuProps {
   onOpenFolder?: () => void;
   onShare?: () => void;
   onShareWithUser?: () => void;
+  onUnlink?: () => void;
 }
 
 export function ActionMenu({
@@ -37,6 +39,7 @@ export function ActionMenu({
   onOpenFolder,
   onShare,
   onShareWithUser,
+  onUnlink,
 }: ActionMenuProps) {
   const [showShareOptions, setShowShareOptions] = useState(false);
 
@@ -173,6 +176,18 @@ export function ActionMenu({
                   <EyeOff className="w-4 h-4" />
                 )}
                 {isIgnored ? "Enable Updates" : "Ignore Updates"}
+              </button>
+            </MenuItem>
+          )}
+
+          {onUnlink && (
+            <MenuItem>
+              <button
+                onClick={onUnlink}
+                className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-eso-stone hover:text-white hover:bg-eso-charcoal transition-colors data-[focus]:bg-eso-charcoal data-[focus]:text-white"
+              >
+                <Unlink className="w-4 h-4 text-eso-gold" />
+                Unlink Addon
               </button>
             </MenuItem>
           )}

@@ -150,6 +150,10 @@ export function LinkUnmanagedAddon(arg1, arg2) {
   return window["go"]["main"]["App"]["LinkUnmanagedAddon"](arg1, arg2);
 }
 
+export function UnlinkAddon(arg1) {
+  return window["go"]["main"]["App"]["UnlinkAddon"](arg1);
+}
+
 export function LinkUnmanagedWithConflict(arg1, arg2, arg3) {
   return window["go"]["main"]["App"]["LinkUnmanagedWithConflict"](
     arg1,

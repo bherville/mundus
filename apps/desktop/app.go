@@ -835,6 +835,15 @@ func (a *App) LinkUnmanagedAddon(folderName string, id string) error {
 	return addonm.LinkUnmanagedAddon(folderName, id)
 }
 
+// UnlinkAddon removes mundus.json from an installed addon folder, converting it back to Unmanaged.
+func (a *App) UnlinkAddon(folderOrID string) error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.UnlinkAddon(folderOrID)
+}
+
 func (a *App) LinkUnmanagedWithConflict(folderName string, title string, matches []esoui.APIAddon) error {
 	addonm := a.getAddonManager()
 	if addonm == nil {
@@ -917,9 +926,46 @@ func (a *App) ImportMinionConfig() error {
 				var err error
 
 				if ok && len(apiAddon.UIDir) > 0 {
-					// Link all directories associated with this addon
+					// Only link the primary existing directory associated with this addon
+					// to avoid creating duplicate mundus.json files across secondary folders
+					var existingDirs []string
 					for _, dir := range apiAddon.UIDir {
-						if linkErr := a.LinkUnmanagedAddon(dir, uid); linkErr != nil {
+						dirPath := filepath.Join(cfg.AddonPath, dir)
+						if info, statErr := os.Stat(dirPath); statErr == nil && info.IsDir() {
+							existingDirs = append(existingDirs, dir)
+						}
+					}
+
+					primaryDir := ""
+					if len(existingDirs) == 1 {
+						primaryDir = existingDirs[0]
+					} else if len(existingDirs) > 1 {
+						// Prefer non-library directory or exact title match
+						cleanAddonName := strings.ToLower(domain.CleanString(apiAddon.UIName))
+						cleanAddonName = strings.ReplaceAll(cleanAddonName, " ", "")
+						for _, dir := range existingDirs {
+							cleanDir := strings.ToLower(domain.CleanString(dir))
+							cleanDir = strings.ReplaceAll(cleanDir, " ", "")
+							if cleanDir == cleanAddonName {
+								primaryDir = dir
+								break
+							}
+						}
+						if primaryDir == "" {
+							for _, dir := range existingDirs {
+								if !strings.HasPrefix(strings.ToLower(dir), "lib") {
+									primaryDir = dir
+									break
+								}
+							}
+						}
+						if primaryDir == "" {
+							primaryDir = existingDirs[0]
+						}
+					}
+
+					if primaryDir != "" {
+						if linkErr := a.LinkUnmanagedAddon(primaryDir, uid); linkErr != nil {
 							err = linkErr
 						}
 					}
@@ -1788,7 +1834,18 @@ func (a *App) QueueUpdateCheck(force bool) error {
 
 		wg.Wait()
 
-		logger.Infof("Finished update check. Found %d updates.", updatesFound)
+		// Deduplicate updates by ID before emitting
+		dedupedUpdates := []manager.AddonMetadata{}
+		seenIDs := make(map[string]bool)
+		for _, u := range allUpdates {
+			if !seenIDs[u.ID] {
+				seenIDs[u.ID] = true
+				dedupedUpdates = append(dedupedUpdates, u)
+			}
+		}
+		allUpdates = dedupedUpdates
+
+		logger.Infof("Finished update check. Found %d updates.", len(allUpdates))
 
 		// Update timestamp in config
 		if cfg, err := a.storer.GetConfig(); err == nil {
