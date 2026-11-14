@@ -1,5 +1,13 @@
 # desktop-frontend
 
+## 0.56.7
+
+### Patch Changes
+
+### Fixes
+
+- **Addon Uninstallation**: Fixed a React hook ordering error when opening the uninstall or dependency confirmation modal from the addon details panel. [Help: managing-addons#uninstalling]
+
 ## 0.56.6
 
 ### Patch Changes
