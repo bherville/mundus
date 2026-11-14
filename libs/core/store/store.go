@@ -432,6 +432,109 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 		}
 	}
 
+	// Self-healing deduplication:
+	// If multiple folders claim the same non-empty metadata.ID, elect the best-matching canonical folder.
+	// For all other folders, remove the erroneous mundus.json and convert them back to Unmanaged.
+	idToIndices := make(map[string][]int)
+	for i, addon := range addons {
+		if addon.Status != domain.StatusUnmanaged && addon.Metadata.ID != "" {
+			idToIndices[addon.Metadata.ID] = append(idToIndices[addon.Metadata.ID], i)
+		}
+	}
+
+	for _, indices := range idToIndices {
+		if len(indices) <= 1 {
+			continue
+		}
+
+		// Score each candidate
+		bestIdx := indices[0]
+		var bestScore int64 = -1
+
+		for _, idx := range indices {
+			candidate := addons[idx]
+			var score int64 = 0
+			fn := filepath.Base(candidate.InstalledPath)
+
+			// 1. Manifest title matches metadata.Name
+			if candidate.ManifestName != "" && strings.EqualFold(candidate.ManifestName, candidate.Metadata.Name) {
+				score += 10000000000000
+			}
+			// 2. Folder name matches metadata.Name
+			cleanMeta := strings.ToLower(domain.CleanString(candidate.Metadata.Name))
+			cleanMeta = strings.ReplaceAll(cleanMeta, " ", "")
+			cleanFn := strings.ToLower(domain.CleanString(fn))
+			cleanFn = strings.ReplaceAll(cleanFn, " ", "")
+			if cleanFn == cleanMeta {
+				score += 5000000000000
+			}
+			// 3. Folder library status matches metadata library status
+			metaIsLib := strings.HasPrefix(strings.ToLower(candidate.Metadata.Name), "lib")
+			fnIsLib := strings.HasPrefix(strings.ToLower(fn), "lib")
+			if metaIsLib && fnIsLib {
+				score += 2000000000000
+			}
+			// 4. Incorporate InstallDate directly (millisecond epoch timestamp)
+			score += candidate.Metadata.InstallDate
+
+			if score > bestScore {
+				bestScore = score
+				bestIdx = idx
+			}
+		}
+
+		// Revert non-winners to Unmanaged and delete their invalid mundus.json
+		for _, idx := range indices {
+			if idx == bestIdx {
+				continue
+			}
+			duplicate := &addons[idx]
+			metaPath := filepath.Join(duplicate.InstalledPath, "mundus.json")
+			_ = os.Remove(metaPath)
+
+			// Re-parse local manifest if available to restore true local identity
+			folderName := filepath.Base(duplicate.InstalledPath)
+			manifestTitle := duplicate.ManifestName
+			manifestAuthor := ""
+			manifestVersion := ""
+			manifestDesc := ""
+			var manifestDeps []string
+
+			mPath := FindManifestPath(duplicate.InstalledPath, folderName)
+			if mPath != "" {
+				if manifest, err := ParseManifest(mPath); err == nil {
+					if manifest.Title != "" {
+						manifestTitle = manifest.Title
+					}
+					manifestAuthor = manifest.Author
+					manifestVersion = manifest.Version
+					manifestDesc = manifest.Description
+					for _, dep := range ParseDependsOnField(manifest.DependsOn) {
+						if !isBundledOnly(dep) {
+							manifestDeps = append(manifestDeps, dep)
+						}
+					}
+				}
+			}
+
+			if manifestTitle == "" {
+				manifestTitle = folderName
+			}
+
+			duplicate.Status = domain.StatusUnmanaged
+			duplicate.ManifestName = manifestTitle
+			duplicate.Metadata = domain.AddonMetadata{
+				ID:           "",
+				Name:         manifestTitle,
+				Author:       manifestAuthor,
+				Version:      manifestVersion,
+				Description:  manifestDesc,
+				Dependencies: manifestDeps,
+				InstallDate:  duplicate.Metadata.InstallDate,
+			}
+		}
+	}
+
 	return addons, nil
 }
 
@@ -515,17 +618,19 @@ func (s *LocalStore) Install(metadata domain.AddonMetadata, archiveBytes []byte)
 		return err
 	}
 
-	// For secondary directories, clean up any existing mundus.json that belonged to this ID
-	// so secondary directories do not duplicate the parent addon's ID/name.
-	for _, dir := range dirs {
-		if dir == primaryDir {
-			continue
-		}
-		secondaryMetaPath := filepath.Join(baseAddonPath, dir, "mundus.json")
-		if data, err := os.ReadFile(secondaryMetaPath); err == nil {
-			var oldMeta domain.AddonMetadata
-			if json.Unmarshal(data, &oldMeta) == nil && (oldMeta.ID == metadata.ID || oldMeta.ID == "") {
-				_ = os.Remove(secondaryMetaPath)
+	// For secondary directories in the archive and any other directories in the addons folder
+	// that previously claimed this ID, clean up mundus.json so they do not duplicate the addon ID/name.
+	if allEntries, readErr := os.ReadDir(baseAddonPath); readErr == nil {
+		for _, entry := range allEntries {
+			if !entry.IsDir() || entry.Name() == primaryDir {
+				continue
+			}
+			metaPath := filepath.Join(baseAddonPath, entry.Name(), "mundus.json")
+			if data, err := os.ReadFile(metaPath); err == nil {
+				var oldMeta domain.AddonMetadata
+				if json.Unmarshal(data, &oldMeta) == nil && (oldMeta.ID == metadata.ID || oldMeta.ID == "") {
+					_ = os.Remove(metaPath)
+				}
 			}
 		}
 	}

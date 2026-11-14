@@ -22,6 +22,7 @@ import {
   Image as ImageIcon,
   Send,
   Copy,
+  Unlink,
 } from "lucide-react";
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
 import { useSettingsStore } from "../stores/settingsStore";
@@ -325,7 +326,11 @@ export function AddonDetailsModal() {
   let updateMetadata: domain.AddonMetadata | undefined;
 
   if (addon.id) {
-    const availableUpdate = updates.find((u) => u.id === addon.id);
+    const availableUpdate = updates.find(
+      (u) =>
+        u.id === addon.id &&
+        (!localInfo || u.version !== localInfo.metadata.version),
+    );
     if (availableUpdate) {
       status = "update_ready";
       updateMetadata = availableUpdate;
@@ -587,6 +592,19 @@ export function AddonDetailsModal() {
                       <Trash2 className="w-4 h-4" />
                       Uninstall
                     </button>
+                    {folderName && !folderName.startsWith("!Mundus") && (
+                      <button
+                        onClick={async () => {
+                          await useAddonStore.getState().unlinkAddon(folderName);
+                          onClose();
+                        }}
+                        disabled={isAddonInstalling}
+                        className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
+                      >
+                        <Unlink className="w-4 h-4 text-eso-gold" />
+                        Unlink Addon
+                      </button>
+                    )}
                   </>
                 )}
             </div>

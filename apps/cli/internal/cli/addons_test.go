@@ -111,4 +111,20 @@ func TestCLI_Integration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("backup delete command failed: %v", err)
 	}
+
+	// 10. Test 'unlink' command
+	managedAddonDir := filepath.Join(liveAddonDir, "TestAddon")
+	os.MkdirAll(managedAddonDir, 0755)
+	os.WriteFile(filepath.Join(managedAddonDir, "TestAddon.txt"), []byte("## Title: Test Addon\n## Version: 1.0\n"), 0644)
+	os.WriteFile(filepath.Join(managedAddonDir, "mundus.json"), []byte(`{"id":"9999","name":"Test Addon","version":"1.0"}`), 0644)
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"unlink", "TestAddon"})
+	err = rootCmd.Execute()
+	if err != nil {
+		t.Fatalf("unlink command failed: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(managedAddonDir, "mundus.json")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected mundus.json to be deleted after unlink, but it still exists")
+	}
 }

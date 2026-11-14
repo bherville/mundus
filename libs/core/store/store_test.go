@@ -919,3 +919,121 @@ func TestListInstalled_BackfillManifestMetadataForConflictedAddon(t *testing.T) 
 	}
 }
 
+func TestListInstalled_DeduplicatesDuplicateAddonIDs(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	os.MkdirAll(addonDir, 0755)
+
+	// Simulate Work Item #100: three folders with mundus.json pointing to ID "4095"
+	// 1. EsoHubScanner
+	scannerDir := filepath.Join(addonDir, "EsoHubScanner")
+	os.MkdirAll(scannerDir, 0755)
+	os.WriteFile(filepath.Join(scannerDir, "EsoHubScanner.txt"), []byte("## Title: ESO-Hub Scanner\n## Version: 1.0.0\n## Author: Woeler\n"), 0644)
+	os.WriteFile(filepath.Join(scannerDir, "mundus.json"), []byte(`{"id":"4095","name":"ESO-Hub Trading","version":"1.0.0","install_date":100}`), 0644)
+
+	// 2. EsoTradingHub
+	tradingDir := filepath.Join(addonDir, "EsoTradingHub")
+	os.MkdirAll(tradingDir, 0755)
+	os.WriteFile(filepath.Join(tradingDir, "EsoTradingHub.txt"), []byte("## Title: ESO-Hub.com Trading Hub\n## Version: 0.2.7\n## Author: Woeler\n"), 0644)
+	os.WriteFile(filepath.Join(tradingDir, "mundus.json"), []byte(`{"id":"4095","name":"ESO-Hub Trading","version":"0.2.7","install_date":200}`), 0644)
+
+	// 3. LibEsoHubPrices (canonical)
+	libDir := filepath.Join(addonDir, "LibEsoHubPrices")
+	os.MkdirAll(libDir, 0755)
+	os.WriteFile(filepath.Join(libDir, "LibEsoHubPrices.txt"), []byte("## Title: LibEsoHubPrices\n## Version: 2026.11.09\n## Author: Woeler\n"), 0644)
+	os.WriteFile(filepath.Join(libDir, "mundus.json"), []byte(`{"id":"4095","name":"ESO-Hub Trading","version":"2026.11.09","install_date":300}`), 0644)
+
+	s := &LocalStore{
+		basePath:  tmpDir,
+		addonPath: addonDir,
+	}
+
+	installed, err := s.ListInstalled()
+	if err != nil {
+		t.Fatalf("ListInstalled failed: %v", err)
+	}
+
+	if len(installed) != 3 {
+		t.Fatalf("Expected 3 addons returned, got %d", len(installed))
+	}
+
+	// Verify only 1 addon is managed with ID "4095" and has newest install_date / canonical
+	managedCount := 0
+	unmanagedCount := 0
+	for _, a := range installed {
+		if a.Metadata.ID == "4095" {
+			managedCount++
+			if a.Status != domain.StatusInstalled {
+				t.Errorf("Expected managed addon to have status installed, got %v", a.Status)
+			}
+			if filepath.Base(a.InstalledPath) != "LibEsoHubPrices" {
+				t.Errorf("Expected LibEsoHubPrices to win deduplication, got %s", filepath.Base(a.InstalledPath))
+			}
+		} else {
+			unmanagedCount++
+			if a.Status != domain.StatusUnmanaged {
+				t.Errorf("Expected non-winner to be Unmanaged, got %v", a.Status)
+			}
+		}
+	}
+
+	if managedCount != 1 {
+		t.Errorf("Expected exactly 1 managed addon with ID 4095, got %d", managedCount)
+	}
+	if unmanagedCount != 2 {
+		t.Errorf("Expected exactly 2 unmanaged addons, got %d", unmanagedCount)
+	}
+
+	// Verify erroneous mundus.json files were deleted on disk
+	if _, err := os.Stat(filepath.Join(scannerDir, "mundus.json")); !os.IsNotExist(err) {
+		t.Errorf("Expected EsoHubScanner/mundus.json to be deleted")
+	}
+	if _, err := os.Stat(filepath.Join(tradingDir, "mundus.json")); !os.IsNotExist(err) {
+		t.Errorf("Expected EsoTradingHub/mundus.json to be deleted")
+	}
+	if _, err := os.Stat(filepath.Join(libDir, "mundus.json")); err != nil {
+		t.Errorf("Expected LibEsoHubPrices/mundus.json to still exist: %v", err)
+	}
+}
+
+func TestInstall_CleansUpExistingMundusJsonForSameID(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	os.MkdirAll(addonDir, 0755)
+
+	// An existing wrongly-linked folder
+	wrongDir := filepath.Join(addonDir, "OldWrongFolder")
+	os.MkdirAll(wrongDir, 0755)
+	os.WriteFile(filepath.Join(wrongDir, "mundus.json"), []byte(`{"id":"4095","name":"ESO-Hub Trading"}`), 0644)
+
+	s := &LocalStore{
+		basePath:  tmpDir,
+		addonPath: addonDir,
+	}
+
+	// Create zip with LibEsoHubPrices
+	buf := new(bytes.Buffer)
+	zw := zip.NewWriter(buf)
+	f, _ := zw.Create("LibEsoHubPrices/LibEsoHubPrices.txt")
+	f.Write([]byte("## Title: LibEsoHubPrices\n"))
+	zw.Close()
+
+	err := s.Install(domain.AddonMetadata{
+		ID:   "4095",
+		Name: "ESO-Hub Trading",
+	}, buf.Bytes())
+	if err != nil {
+		t.Fatalf("Install failed: %v", err)
+	}
+
+	// OldWrongFolder/mundus.json should be removed
+	if _, err := os.Stat(filepath.Join(wrongDir, "mundus.json")); !os.IsNotExist(err) {
+		t.Errorf("Expected OldWrongFolder/mundus.json to be removed")
+	}
+
+	// LibEsoHubPrices/mundus.json should exist
+	if _, err := os.Stat(filepath.Join(addonDir, "LibEsoHubPrices", "mundus.json")); err != nil {
+		t.Errorf("Expected LibEsoHubPrices/mundus.json to exist: %v", err)
+	}
+}
+

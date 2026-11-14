@@ -9,6 +9,7 @@ import {
   SearchAddons,
   OpenLocalFolder,
   LinkUnmanagedAddon,
+  UnlinkAddon,
   RelinkAllAddons,
   ExportAddons,
   SearchDependency,
@@ -118,6 +119,7 @@ interface AddonState {
   installAddon: (id: string) => Promise<void>;
   installFromURL: (url: string) => Promise<void>;
   linkUnmanagedAddon: (folderName: string, url: string) => Promise<void>;
+  unlinkAddon: (folderOrId: string) => Promise<void>;
   autoLinkUnmanaged: () => Promise<number>;
   relinkAllAddons: () => Promise<void>;
   exportAddons: (format: string) => Promise<string>;
@@ -663,6 +665,19 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       await get().fetchInstalled();
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
+    }
+  },
+
+  unlinkAddon: async (folderOrId: string) => {
+    set({ isLoading: true, error: null });
+    try {
+      await UnlinkAddon(folderOrId);
+      await get().fetchInstalled();
+      toast.success("Addon unlinked successfully");
+    } catch (err: any) {
+      const msg = err.message || String(err);
+      set({ error: msg, isLoading: false });
+      toast.error(`Failed to unlink addon: ${msg}`);
     }
   },
 

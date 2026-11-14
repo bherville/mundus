@@ -639,6 +639,11 @@ export function AddonCard({
                               })
                           : undefined
                       }
+                      onUnlink={
+                        folderName && !folderName.startsWith("!Mundus")
+                          ? () => useAddonStore.getState().unlinkAddon(folderName)
+                          : undefined
+                      }
                     />
                   </div>
                 )}

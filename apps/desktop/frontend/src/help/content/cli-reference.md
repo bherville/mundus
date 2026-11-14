@@ -709,6 +709,16 @@ Resend verification email to the user's registered discovery email address
 mundus-cli social verify-email resend
 ```
 
+## `mundus-cli unlink`
+
+Unlink a managed addon back to unmanaged status
+
+Removes the mundus.json metadata link from an installed addon directory, restoring it to an unmanaged local addon.
+
+```bash
+mundus-cli unlink <addon_or_folder>
+```
+
 ## `mundus-cli update`
 
 Check for updates and install them

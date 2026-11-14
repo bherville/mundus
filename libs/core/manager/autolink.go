@@ -141,10 +141,17 @@ func (m *AddonManager) getAutoLinkCandidates() ([]esoui.APIAddon, error) {
 		results = []esoui.APIAddon{}
 	}
 
-	// Also include Mundus catalog addons if available
+	// Also include Mundus catalog addons if available (avoiding duplicates if already in results)
 	if m.provider != nil {
+		existingIDs := make(map[string]bool)
+		for _, r := range results {
+			existingIDs[r.UIID] = true
+		}
 		if mundusCatalog, err := m.provider.GetCatalog(domain.ProviderInfo{ID: domain.ProviderMundus}); err == nil {
 			for _, ma := range mundusCatalog {
+				if existingIDs[ma.ID] {
+					continue
+				}
 				results = append(results, esoui.APIAddon{
 					UIID:          ma.ID,
 					UIName:        ma.Name,
@@ -159,6 +166,106 @@ func (m *AddonManager) getAutoLinkCandidates() ([]esoui.APIAddon, error) {
 	}
 
 	return results, nil
+}
+
+// matchesUIDir inspects non-empty UIDir entries of an ESOUI candidate against folderName.
+// If valid UIDir entries exist, folderName must match at least one UIDir entry.
+func matchesUIDir(folderName string, uiDirs []string) (hasUIDirs bool, matched bool, isSingleDir bool) {
+	if folderName == "" {
+		return false, false, false
+	}
+	var validDirs []string
+	for _, d := range uiDirs {
+		trimmed := strings.TrimSpace(d)
+		if trimmed != "" {
+			validDirs = append(validDirs, trimmed)
+		}
+	}
+	if len(validDirs) == 0 {
+		return false, false, false
+	}
+
+	normFolder := domain.NormalizeDependencyName(folderName)
+	cleanFolder := strings.ToLower(domain.CleanString(folderName))
+	cleanFolderNoSpace := strings.ReplaceAll(cleanFolder, " ", "")
+
+	for _, d := range validDirs {
+		if strings.EqualFold(d, folderName) {
+			return true, true, len(validDirs) == 1
+		}
+		normDir := domain.NormalizeDependencyName(d)
+		if strings.EqualFold(normDir, normFolder) {
+			return true, true, len(validDirs) == 1
+		}
+		cleanD := strings.ToLower(domain.CleanString(d))
+		if cleanD == cleanFolder || strings.ReplaceAll(cleanD, " ", "") == cleanFolderNoSpace {
+			return true, true, len(validDirs) == 1
+		}
+	}
+
+	return true, false, len(validDirs) == 1
+}
+
+// UnlinkAddon removes mundus.json from an installed addon folder, converting it back to Unmanaged.
+func (m *AddonManager) UnlinkAddon(folderOrID string) error {
+	folderOrID = strings.TrimSpace(folderOrID)
+	if folderOrID == "" {
+		return fmt.Errorf("folder name or addon ID required")
+	}
+
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	installed, err := m.storer.ListInstalled()
+	if err != nil {
+		return err
+	}
+
+	var targetPath string
+	var targetFolderName string
+	for _, addon := range installed {
+		fn := filepath.Base(addon.InstalledPath)
+		if strings.EqualFold(fn, folderOrID) || (addon.Metadata.ID != "" && addon.Metadata.ID == folderOrID) {
+			targetPath = addon.InstalledPath
+			targetFolderName = fn
+			break
+		}
+	}
+
+	if targetPath == "" {
+		// Try direct path under AddonPath
+		candidate := filepath.Join(cfg.AddonPath, folderOrID)
+		if info, statErr := os.Stat(candidate); statErr == nil && info.IsDir() {
+			targetPath = candidate
+			targetFolderName = folderOrID
+		}
+	}
+
+	if targetPath == "" {
+		return fmt.Errorf("addon '%s' not found", folderOrID)
+	}
+
+	metaFile := filepath.Join(targetPath, "mundus.json")
+	if _, statErr := os.Stat(metaFile); statErr == nil {
+		if err := os.Remove(metaFile); err != nil {
+			return fmt.Errorf("failed to unlink addon: %w", err)
+		}
+	}
+
+	logger.Infof("Unlinked addon in folder '%s'", targetFolderName)
+
+	if updatedList, err := m.ListInstalled(); err == nil {
+		for _, a := range updatedList {
+			if filepath.Base(a.InstalledPath) == targetFolderName {
+				m.emit("addon-state-changed", a)
+				break
+			}
+		}
+	}
+
+	return nil
 }
 
 // LinkUnmanagedAddon links an unmanaged addon to an ID or URL.
@@ -199,6 +306,22 @@ func (m *AddonManager) LinkUnmanagedAddon(folderName string, id string) error {
 	err = os.WriteFile(metaPath, metaDataBytes, 0644)
 	if err != nil {
 		return err
+	}
+
+	// Remove duplicate mundus.json from any other folder that claimed this ID
+	if entries, readErr := os.ReadDir(cfg.AddonPath); readErr == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() || entry.Name() == folderName {
+				continue
+			}
+			otherMetaPath := filepath.Join(cfg.AddonPath, entry.Name(), "mundus.json")
+			if data, err := os.ReadFile(otherMetaPath); err == nil {
+				var oldMeta domain.AddonMetadata
+				if json.Unmarshal(data, &oldMeta) == nil && oldMeta.ID == metadata.ID {
+					_ = os.Remove(otherMetaPath)
+				}
+			}
+		}
 	}
 
 	if addons, err := m.ListInstalled(); err == nil {
@@ -262,6 +385,22 @@ func (m *AddonManager) LinkUnmanagedWithConflict(folderName string, title string
 		return err
 	}
 
+	// Remove duplicate mundus.json from any other folder that claimed this ID
+	if entries, readErr := os.ReadDir(cfg.AddonPath); readErr == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() || entry.Name() == folderName {
+				continue
+			}
+			otherMetaPath := filepath.Join(cfg.AddonPath, entry.Name(), "mundus.json")
+			if data, err := os.ReadFile(otherMetaPath); err == nil {
+				var oldMeta domain.AddonMetadata
+				if json.Unmarshal(data, &oldMeta) == nil && oldMeta.ID == metadata.ID {
+					_ = os.Remove(otherMetaPath)
+				}
+			}
+		}
+	}
+
 	if addons, err := m.ListInstalled(); err == nil {
 		for _, a := range addons {
 			if a.InstalledPath != "" && strings.HasSuffix(a.InstalledPath, string(os.PathSeparator)+folderName) {
@@ -281,9 +420,16 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 		return 0, err
 	}
 
-	// Count unmanaged or conflicted addons first
+	// Count unmanaged or conflicted addons first (excluding built-in companion addons)
 	var unmanaged []domain.Addon
 	for _, addon := range addons {
+		fn := ""
+		if addon.InstalledPath != "" {
+			fn = filepath.Base(addon.InstalledPath)
+		}
+		if strings.HasPrefix(fn, "!Mundus") {
+			continue
+		}
 		if addon.Status == "Unmanaged" || addon.Status == domain.StatusConflict {
 			unmanaged = append(unmanaged, addon)
 		}
@@ -330,8 +476,7 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 			title := addon.Metadata.Name
 			folderName := ""
 			if addon.InstalledPath != "" {
-				parts := strings.Split(addon.InstalledPath, string(os.PathSeparator))
-				folderName = parts[len(parts)-1]
+				folderName = filepath.Base(addon.InstalledPath)
 			}
 
 			if title == "" {
@@ -374,6 +519,12 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 				default:
 				}
 
+				// If candidate specifies UIDir, folderName must be one of the directories.
+				hasUIDirs, matchedUIDir, isSingleDir := matchesUIDir(folderName, res.UIDir)
+				if hasUIDirs && !matchedUIDir {
+					continue
+				}
+
 				isExact := false
 				for _, q := range queries {
 					if strings.EqualFold(res.UIName, q) || strings.EqualFold(res.UIName, title) {
@@ -404,6 +555,12 @@ func (m *AddonManager) AutoLinkUnmanaged(ctx context.Context, concurrency int, d
 							ratio = sRatio
 						}
 					}
+				}
+
+				// Boost when candidate's unique UIDir precisely matches this local folder
+				if hasUIDirs && matchedUIDir && isSingleDir {
+					matchedID = res.UIID
+					break
 				}
 
 				if ratio > 0.50 {
@@ -656,6 +813,13 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 
 	var unmanaged []domain.Addon
 	for _, addon := range addons {
+		fn := ""
+		if addon.InstalledPath != "" {
+			fn = filepath.Base(addon.InstalledPath)
+		}
+		if strings.HasPrefix(fn, "!Mundus") {
+			continue
+		}
 		if addon.Status == "Unmanaged" || addon.Status == domain.StatusConflict {
 			unmanaged = append(unmanaged, addon)
 		}
@@ -703,8 +867,7 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 			title := addon.Metadata.Name
 			folderName := ""
 			if addon.InstalledPath != "" {
-				parts := strings.Split(addon.InstalledPath, string(os.PathSeparator))
-				folderName = parts[len(parts)-1]
+				folderName = filepath.Base(addon.InstalledPath)
 			}
 
 			if title == "" {
@@ -759,6 +922,12 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 				default:
 				}
 
+				// If candidate specifies UIDir, folderName must be one of the directories.
+				hasUIDirs, matchedUIDir, isSingleDir := matchesUIDir(folderName, res.UIDir)
+				if hasUIDirs && !matchedUIDir {
+					continue
+				}
+
 				ratio := getFuzzyMatchRatio(title, res.UIName)
 				if len(queries) > 1 {
 					cRatio := getFuzzyMatchRatio(queries[1], res.UIName)
@@ -785,6 +954,11 @@ func (m *AddonManager) AnalyzeUnmanaged(ctx context.Context, concurrency int, de
 						ratio = ratio + 0.15
 						if ratio > 1.0 { ratio = 1.0 }
 					}
+				}
+
+				// Boost when candidate's unique UIDir precisely matches this local folder
+				if hasUIDirs && matchedUIDir && isSingleDir {
+					ratio = 1.0
 				}
 
 				if ratio > 0.50 {
