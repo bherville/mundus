@@ -646,14 +646,21 @@ release:
         exit 0
       fi
 
+    - export GITLAB_TOKEN="${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}"
+    - glab auth status || echo "glab not authenticated, relying on exported GITLAB_TOKEN"
+
+    - |
+      if glab release view "v$FINAL_APP_VERSION" >/dev/null 2>&1; then
+        echo "GitLab release v$FINAL_APP_VERSION already exists. Re-creating release to update assets and notes..."
+        glab release delete "v$FINAL_APP_VERSION" -y || true
+      fi
+
     - echo "Releasing v$FINAL_APP_VERSION..."
     - node tools/b2-upload.js
     - echo "Extracting release notes..."
     - node tools/extract-release-notes.js
     - echo "Creating GitLab release..."
 
-    - export GITLAB_TOKEN="${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}"
-    - glab auth status || echo "glab not authenticated, relying on exported GITLAB_TOKEN"
     - glab release create "v$FINAL_APP_VERSION" apps/desktop/build/bin/mundus-* apps/desktop/build/bin/MundusSetup* --notes-file notes.md
   artifacts:
     name: "mundus-release-$CI_COMMIT_REF_SLUG"
