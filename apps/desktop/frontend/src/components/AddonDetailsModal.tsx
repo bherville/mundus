@@ -596,7 +596,7 @@ export function AddonDetailsModal() {
                       <button
                         onClick={async () => {
                           await useAddonStore.getState().unlinkAddon(folderName);
-                          onClose();
+                          setActiveAddonDetails(null);
                         }}
                         disabled={isAddonInstalling}
                         className="flex items-center gap-2 px-4 py-2 bg-eso-charcoal-light text-eso-light font-semibold rounded-lg hover:bg-eso-charcoal transition-colors disabled:opacity-50"
