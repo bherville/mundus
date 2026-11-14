@@ -1,11 +1,26 @@
 const fs = require("fs");
 const path = require("path");
+const { createRequire } = require("module");
 const {
   S3Client,
   PutObjectCommand,
   ListObjectVersionsCommand,
   DeleteObjectsCommand,
 } = require("@aws-sdk/client-s3");
+
+function getHttpHandler() {
+  try {
+    const s3Path = require.resolve("@aws-sdk/client-s3");
+    const s3Req = createRequire(s3Path);
+    return s3Req("@smithy/node-http-handler").NodeHttpHandler;
+  } catch {
+    try {
+      return require("@smithy/node-http-handler").NodeHttpHandler;
+    } catch {
+      return null;
+    }
+  }
+}
 
 async function pruneOldVersions(s3Client, bucketName, prefix = "") {
   console.log(`Pruning non-current versions in B2 bucket ${bucketName}...`);
@@ -192,22 +207,47 @@ async function main() {
     return;
   }
 
-  const s3Client = new S3Client({
+  const clientConfig = {
     endpoint: process.env.B2_ENDPOINT,
     region: process.env.B2_REGION || "us-west-004",
+    maxAttempts: 5,
     credentials: {
       accessKeyId: process.env.AWS_ACCESS_KEY_ID,
       secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     },
-  });
+  };
 
-  const uploadFile = async (filePath, objectKey, contentType) => {
+  const NodeHttpHandler = getHttpHandler();
+  if (NodeHttpHandler) {
+    clientConfig.requestHandler = new NodeHttpHandler({
+      connectionTimeout: 30000,
+      socketTimeout: 120000,
+      requestTimeout: 300000,
+      throwOnRequestTimeout: true,
+    });
+    console.log(
+      "Configured S3Client with custom NodeHttpHandler timeouts (30s connect, 120s socket, 300s request).",
+    );
+  } else {
+    console.warn(
+      "Warning: @smithy/node-http-handler not found; falling back to default S3 request handler.",
+    );
+  }
+
+  const s3Client = new S3Client(clientConfig);
+
+  const uploadFile = async (
+    filePath,
+    objectKey,
+    contentType,
+    maxRetries = 3,
+  ) => {
     if (!fs.existsSync(filePath)) {
       console.warn(`File not found for upload: ${filePath}`);
       return;
     }
-    const fileStream = fs.createReadStream(filePath);
 
+    const fileSize = fs.statSync(filePath).size;
     let cacheControl = "public, s-maxage=3600, max-age=3600";
     if (
       objectKey.endsWith("latest-version.json") ||
@@ -216,25 +256,56 @@ async function main() {
       cacheControl = "public, s-maxage=3600, max-age=300";
     }
 
-    const command = new PutObjectCommand({
-      Bucket: process.env.B2_BUCKET_NAME,
-      Key: objectKey,
-      Body: fileStream,
-      ContentType: contentType,
-      CacheControl: cacheControl,
-    });
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      const fileStream = fs.createReadStream(filePath);
+      fileStream.on("error", () => {});
 
-    console.log(
-      `Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME} (${contentType}) with Cache-Control: ${cacheControl}...`,
-    );
-    await s3Client.send(command);
-    console.log(`Successfully uploaded ${objectKey}.`);
+      try {
+        const command = new PutObjectCommand({
+          Bucket: process.env.B2_BUCKET_NAME,
+          Key: objectKey,
+          Body: fileStream,
+          ContentLength: fileSize,
+          ContentType: contentType,
+          CacheControl: cacheControl,
+        });
+
+        console.log(
+          `Uploading ${objectKey} to B2 bucket ${process.env.B2_BUCKET_NAME} (${contentType}, ${fileSize} bytes) with Cache-Control: ${cacheControl} (attempt ${attempt}/${maxRetries})...`,
+        );
+        await s3Client.send(command, {
+          abortSignal: AbortSignal.timeout(300000),
+        });
+        console.log(`Successfully uploaded ${objectKey}.`);
+        return;
+      } catch (err) {
+        if (attempt === maxRetries) {
+          console.error(
+            `Failed to upload ${objectKey} after ${maxRetries} attempts:`,
+            err.message,
+          );
+          throw err;
+        }
+        const delayMs = 2000 * Math.pow(2, attempt - 1);
+        console.warn(
+          `Upload of ${objectKey} failed on attempt ${attempt}/${maxRetries} (${err.name || "Error"}: ${err.message}). Retrying in ${delayMs}ms...`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      } finally {
+        fileStream.destroy();
+      }
+    }
   };
 
-  // Upload all files in binDir
+  // Upload all files in binDir, ensuring manifest (latest-version.json) is uploaded last
   const allFilesToUpload = fs
     .readdirSync(binDir)
-    .filter((f) => fs.statSync(path.join(binDir, f)).isFile());
+    .filter((f) => fs.statSync(path.join(binDir, f)).isFile())
+    .sort((a, b) => {
+      if (a === "latest-version.json") return 1;
+      if (b === "latest-version.json") return -1;
+      return a.localeCompare(b);
+    });
 
   const getContentType = (filename) => {
     if (filename.endsWith(".json")) return "application/json";
