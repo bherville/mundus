@@ -76,7 +76,8 @@ func (s *LocalStorage) List() ([]BackupMeta, error) {
 // Write streams data to a new backup zip file.
 func (s *LocalStorage) Write(name string, data io.Reader) error {
 	path := filepath.Join(s.baseDir, name)
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0644)
+	// Restrict backup file permissions to owner-only (0600) to protect embedded credentials and sensitive player variables
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
 		return fmt.Errorf("failed to open backup file for writing: %w", err)
 	}
