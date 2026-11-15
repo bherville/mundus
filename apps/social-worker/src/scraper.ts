@@ -10,6 +10,13 @@
  * like Whitestrake's Mayhem where vendor stock expands from 6 to 60+ items).
  */
 
+import {
+  KNOWN_HISTORICAL_APPEARANCES,
+  HistoricalAppearance,
+} from "./vendorHistoryCatalog";
+
+export { KNOWN_HISTORICAL_APPEARANCES, HistoricalAppearance };
+
 export interface VendorItemPrice {
   amount: number;
   currency: "gold" | "alliance_points" | "tel_var" | "archival_fortunes";
@@ -477,9 +484,25 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
 
 /**
  * Compute debut and appearance counts across rotations ordered chronologically.
+ * Leverages known historical vendor appearance seeds so returning items are properly
+ * recognized and only genuine vendor debuts receive the debut badge.
  */
-export function computeRotationAppearances(rotationsAsc: VendorRotation[]): VendorRotation[] {
+export function computeRotationAppearances(
+  rotationsAsc: VendorRotation[],
+  seedCatalog: Record<string, Record<string, HistoricalAppearance>> = KNOWN_HISTORICAL_APPEARANCES,
+): VendorRotation[] {
   const tracker = new Map<string, Map<string, { count: number; lastSeenAt: string }>>();
+
+  // Initialize tracker with historical seeds
+  if (seedCatalog) {
+    for (const [vendorId, items] of Object.entries(seedCatalog)) {
+      const vMap = new Map<string, { count: number; lastSeenAt: string }>();
+      for (const [key, val] of Object.entries(items)) {
+        vMap.set(key.trim().toLowerCase(), { ...val });
+      }
+      tracker.set(vendorId, vMap);
+    }
+  }
 
   return rotationsAsc.map((rot) => {
     let vendorTracker = tracker.get(rot.vendor_id);
@@ -490,7 +513,14 @@ export function computeRotationAppearances(rotationsAsc: VendorRotation[]): Vend
 
     const annotatedItems = rot.items.map((item) => {
       const normName = item.name.trim().toLowerCase();
-      const existing = vendorTracker!.get(normName);
+      const normBase = normName.replace(/\s*\([^)]+\)$/, "").trim();
+      const normSet = item.set_name ? item.set_name.trim().toLowerCase() : "";
+
+      const existing =
+        vendorTracker!.get(normName) ||
+        vendorTracker!.get(normBase) ||
+        (normSet ? vendorTracker!.get(normSet) : undefined);
+
       if (!existing) {
         vendorTracker!.set(normName, { count: 1, lastSeenAt: rot.start_time });
         return {

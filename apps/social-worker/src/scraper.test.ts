@@ -371,10 +371,10 @@ describe("Dynamic Vendor Scraper", () => {
       ],
     };
 
-    const result = computeRotationAppearances([rot1, rot2]);
+    const result = computeRotationAppearances([rot1, rot2], {});
     expect(result).toHaveLength(2);
 
-    // Week 40 Zaan is debut
+    // Week 40 Zaan is debut when using empty seed catalog
     expect(result[0].items[0].is_new_to_vendor).toBe(true);
     expect(result[0].items[0].total_appearances).toBe(1);
 
@@ -386,5 +386,57 @@ describe("Dynamic Vendor Scraper", () => {
     // Week 45 Iceheart is debut
     expect(result[1].items[1].is_new_to_vendor).toBe(true);
     expect(result[1].items[1].total_appearances).toBe(1);
+  });
+
+  it("leverages KNOWN_HISTORICAL_APPEARANCES seed catalog so only true debuts have is_new_to_vendor = true", () => {
+    const currentMayhem = {
+      vendor_id: "golden_vendor",
+      rotation_id: "2026-W46",
+      start_time: "2026-11-13T00:00:00Z",
+      end_time: "2026-11-16T12:00:00Z",
+      source_url: "",
+      items: [
+        {
+          id: "zaan",
+          name: "Zaan's Helm",
+          category: "Monster Set",
+          prices: [],
+          slot: "Head",
+        },
+        {
+          id: "deadly-strike",
+          name: "Deadly Strike Ring (Robust)",
+          category: "PvP Jewelry",
+          set_name: "Deadly Strike",
+          prices: [],
+          slot: "Ring",
+        },
+        {
+          id: "lamp-knight",
+          name: "Lamp Knight's Art Ring (Robust)",
+          category: "PvP Jewelry",
+          set_name: "Lamp Knight's Art",
+          prices: [],
+          slot: "Ring",
+        },
+      ],
+    };
+
+    const [annotated] = computeRotationAppearances([currentMayhem]);
+
+    // Zaan's Helm has historical appearances
+    expect(annotated.items[0].is_new_to_vendor).toBe(false);
+    expect(annotated.items[0].total_appearances).toBeGreaterThan(1);
+    expect(annotated.items[0].last_seen_at).toBeDefined();
+
+    // Deadly Strike Ring has historical appearances
+    expect(annotated.items[1].is_new_to_vendor).toBe(false);
+    expect(annotated.items[1].total_appearances).toBeGreaterThan(1);
+    expect(annotated.items[1].last_seen_at).toBeDefined();
+
+    // Lamp Knight's Art Ring is a genuine debut
+    expect(annotated.items[2].is_new_to_vendor).toBe(true);
+    expect(annotated.items[2].total_appearances).toBe(1);
+    expect(annotated.items[2].last_seen_at).toBeUndefined();
   });
 });
