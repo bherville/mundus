@@ -51,7 +51,7 @@ The following external network services are governed by the Mundus Privacy Frame
 <!-- AUTO-GENERATED-PRIVACY:START -->
 | Service ID | Config Key | Category | Default | Disclosed Endpoints |
 | :--- | :--- | :--- | :--- | :--- |
-| **Automatically Check for Addon Updates**<br>*(addon_updates)* | `auto_check_addon_updates` | `network` | `true` | `https://api.esoui.com/*`<br>`https://apps.bherville.com/mundus/catalog/*` |
+| **Automatically Check for Addon Updates**<br>*(addon_updates)* | `auto_check_addon_updates` | `network` | `true` | `https://api.esoui.com/*`<br>`https://apps.bherville.com/mundus/catalog/*`<br>`https://apps.bherville.com/mundus-addons/*` |
 | **Automatically Check for Application Updates**<br>*(app_updates)* | `auto_check_updates` | `network` | `true` | `https://gitlab.com/api/v4/projects/83372077/releases`<br>`https://*.backblazeb2.com/*` |
 | **Load Remote Addon Media**<br>*(remote_media)* | `load_remote_media` | `media` | `true` | `https://cdn.esoui.com/*`<br>`https://*.mmoui.com/*`<br>`https://eso-hub.com/storage/icons/*` |
 | **Use URL Shortener for Shared Links**<br>*(share_shortener)* | `share_shortener_enabled` | `sharing` | `true` | `https://apps.bherville.com/mundus/s/*` |

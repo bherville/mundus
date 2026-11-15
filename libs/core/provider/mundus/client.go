@@ -95,6 +95,9 @@ type Client struct {
 	versionCacheTime  map[string]time.Time
 	versionCacheMutex sync.Mutex
 	ttl               time.Duration
+	refreshMu         sync.Mutex
+	forceRefresh      bool
+	refreshedURLs     map[string]bool
 }
 
 func NewClient(keyID, appKey string) *Client {
@@ -112,14 +115,15 @@ func NewClient(keyID, appKey string) *Client {
 		http: &http.Client{
 			Timeout: 15 * time.Second,
 		},
-		baseURL:   baseURL,
-		keyID:     keyID,
-		appKey:    appKey,
+		baseURL:          baseURL,
+		keyID:            keyID,
+		appKey:           appKey,
 		cache:            make(map[string]*RegistryAddonManifest),
 		cacheTime:        make(map[string]time.Time),
 		versionCache:     make(map[string]*RegistryVersionManifest),
 		versionCacheTime: make(map[string]time.Time),
 		ttl:              5 * time.Minute,
+		refreshedURLs:    make(map[string]bool),
 	}
 }
 
@@ -138,6 +142,42 @@ func (c *Client) ClearCache() {
 	c.versionCache = make(map[string]*RegistryVersionManifest)
 	c.versionCacheTime = make(map[string]time.Time)
 	c.versionCacheMutex.Unlock()
+
+	c.refreshMu.Lock()
+	c.forceRefresh = true
+	c.refreshedURLs = make(map[string]bool)
+	c.refreshMu.Unlock()
+}
+
+// shouldBypassEdgeCache marks a metadata path to send edge-cache-bypass headers
+// once per ClearCache cycle so forced update checks skip stale CDN/Worker caches.
+func (c *Client) shouldBypassEdgeCache(relativePath string) bool {
+	if strings.HasSuffix(strings.ToLower(relativePath), ".zip") {
+		return false
+	}
+
+	c.refreshMu.Lock()
+	defer c.refreshMu.Unlock()
+
+	if !c.forceRefresh {
+		return false
+	}
+	if c.refreshedURLs == nil {
+		c.refreshedURLs = make(map[string]bool)
+	}
+	if c.refreshedURLs[relativePath] {
+		return false
+	}
+	c.refreshedURLs[relativePath] = true
+	return true
+}
+
+func setCacheBypassHeaders(req *http.Request, bypass bool) {
+	if !bypass || req == nil {
+		return
+	}
+	req.Header.Set("Cache-Control", "no-cache")
+	req.Header.Set("Pragma", "no-cache")
 }
 
 func (c *Client) authorizeB2() error {
@@ -221,6 +261,8 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		requestURL = c.getURL(relativePath)
 	}
 
+	bypassEdgeCache := c.shouldBypassEdgeCache(relativePath)
+
 	req, err := http.NewRequest("GET", requestURL, nil)
 	if err != nil {
 		return nil, err
@@ -229,6 +271,7 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 	if !buildconfig.IsCloudflareCDN() && authToken != "" {
 		req.Header.Set("Authorization", authToken)
 	}
+	setCacheBypassHeaders(req, bypassEdgeCache)
 
 	resp, err := c.http.Do(req)
 	if (err != nil || (resp != nil && resp.StatusCode >= 400)) && buildconfig.IsCloudflareCDN() && c.baseURL == buildconfig.CloudflareAddonsURL {
@@ -241,6 +284,7 @@ func (c *Client) get(relativePath string) (*http.Response, error) {
 		}
 		legacyURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.LegacyAddonsURL, "/"), legacyRel)
 		if legacyReq, legacyErr := http.NewRequest("GET", legacyURL, nil); legacyErr == nil {
+			setCacheBypassHeaders(legacyReq, bypassEdgeCache)
 			if legacyResp, errDo := c.http.Do(legacyReq); errDo == nil && legacyResp.StatusCode == http.StatusOK {
 				return legacyResp, nil
 			} else if legacyResp != nil {

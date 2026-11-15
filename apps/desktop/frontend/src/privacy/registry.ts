@@ -146,6 +146,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     endpoints: [
       "https://api.esoui.com/*",
       "https://apps.bherville.com/mundus/catalog/*",
+      "https://apps.bherville.com/mundus-addons/*",
     ],
     legacyBaseline: true,
   },

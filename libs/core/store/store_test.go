@@ -1037,3 +1037,44 @@ func TestInstall_CleansUpExistingMundusJsonForSameID(t *testing.T) {
 	}
 }
 
+func TestListInstalled_DetectsMundusAdvisorWithoutMundusJson(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	advisorDir := filepath.Join(addonDir, "MundusAdvisor")
+	if err := os.MkdirAll(advisorDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	manifest := "## Title: Mundus Advisor\n## Author: Bherville\n## Version: 0.0.1\n"
+	if err := os.WriteFile(filepath.Join(advisorDir, "MundusAdvisor.txt"), []byte(manifest), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	s := &LocalStore{
+		basePath:  tmpDir,
+		addonPath: addonDir,
+	}
+
+	installed, err := s.ListInstalled()
+	if err != nil {
+		t.Fatalf("ListInstalled failed: %v", err)
+	}
+	if len(installed) != 1 {
+		t.Fatalf("Expected 1 installed addon, got %d", len(installed))
+	}
+
+	addon := installed[0]
+	if addon.Status != domain.StatusInstalled {
+		t.Errorf("Expected StatusInstalled, got %s", addon.Status)
+	}
+	if addon.Metadata.ID != "mundus:mundus-advisor" {
+		t.Errorf("Expected ID 'mundus:mundus-advisor', got %q", addon.Metadata.ID)
+	}
+	if addon.Metadata.Version != "0.0.1" {
+		t.Errorf("Expected Version '0.0.1', got %q", addon.Metadata.Version)
+	}
+	if addon.Metadata.ProviderName != "mundus" {
+		t.Errorf("Expected ProviderName 'mundus', got %q", addon.Metadata.ProviderName)
+	}
+}
+
