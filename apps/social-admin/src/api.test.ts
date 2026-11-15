@@ -31,7 +31,7 @@ describe("Admin API Client", () => {
 
   it("sends Authorization, X-Admin-Token headers, and credentials: 'include' with requests", async () => {
     setStoredToken("secret-token");
-    setApiBaseUrl("https://apps.bherville.com/mundus/api");
+    setApiBaseUrl("https://apps.bherville.com/mundus/admin/api");
 
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -48,7 +48,7 @@ describe("Admin API Client", () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
 
     const [calledUrl, options] = mockFetch.mock.calls[0];
-    expect(calledUrl).toBe("https://apps.bherville.com/mundus/api/admin/stats");
+    expect(calledUrl).toBe("https://apps.bherville.com/mundus/admin/api/admin/stats");
     expect(options.credentials).toBe("include");
     expect(options.headers["Authorization"]).toBe("Bearer secret-token");
     expect(options.headers["X-Admin-Token"]).toBe("secret-token");
@@ -56,7 +56,7 @@ describe("Admin API Client", () => {
 
   it("formats user query parameters properly", async () => {
     setStoredToken("secret-token");
-    setApiBaseUrl("https://apps.bherville.com/mundus/api");
+    setApiBaseUrl("https://apps.bherville.com/mundus/admin/api");
 
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -70,7 +70,7 @@ describe("Admin API Client", () => {
     await api.getUsers({ q: "alice", limit: 25, offset: 50 });
     const [calledUrl] = mockFetch.mock.calls[0];
     expect(calledUrl).toBe(
-      "https://apps.bherville.com/mundus/api/admin/users?q=alice&limit=25&offset=50",
+      "https://apps.bherville.com/mundus/admin/api/admin/users?q=alice&limit=25&offset=50",
     );
   });
 

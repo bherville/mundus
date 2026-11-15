@@ -26,6 +26,7 @@ bindings = [
 ]
 
 [vars]
+CF_ACCESS_TEAM_DOMAIN = "bherville.cloudflareaccess.com"
 CF_ACCESS_AUD = "57568be2b856d988c45db453c33734ac4e3517f6757cc0fb371ca6873d2bacd7"
 EMAIL_FROM = "Mundus Social <noreply@bherville.com>"
 DORMANCY_WARN_DAYS = "335"

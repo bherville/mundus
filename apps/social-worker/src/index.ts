@@ -91,6 +91,8 @@ function jsonResponse(
       "Access-Control-Allow-Headers":
         "Content-Type, Authorization, X-Mundus-Client, X-Admin-Token, Cf-Access-Jwt-Assertion",
       "X-Mundus-API-Version": "1",
+      "X-Content-Type-Options": "nosniff",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
       ...headers,
     },
   });
@@ -121,6 +123,10 @@ function htmlResponse(
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Methods": "GET, OPTIONS",
       "X-Mundus-API-Version": "1",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none';",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
       ...headers,
     },
   });
@@ -213,11 +219,11 @@ function renderVerificationPage(
 
 function normalizePath(pathname: string): { path: string; version: number } {
   let path = pathname.replace(/^\/+|\/+$/g, "");
-  // Support direct /api/..., path-based /mundus/api/..., and console-nested /mundus/admin/api/...
-  if (path.startsWith("mundus/api/")) {
-    path = path.slice("mundus/api/".length);
-  } else if (path.startsWith("mundus/admin/api/")) {
+  // Support console-nested /mundus/admin/api/... and direct /mundus/api/... / /api/...
+  if (path.startsWith("mundus/admin/api/")) {
     path = path.slice("mundus/admin/api/".length);
+  } else if (path.startsWith("mundus/api/")) {
+    path = path.slice("mundus/api/".length);
   } else if (path.startsWith("api/")) {
     path = path.slice("api/".length);
   }
@@ -247,6 +253,53 @@ async function timingSafeEqualStr(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
+// Cryptographically secure numeric code generator (e.g. 6-digit OTP)
+function generateSecureCode(digits = 6): string {
+  const min = Math.pow(10, digits - 1);
+  const max = Math.pow(10, digits) - 1;
+  const range = max - min + 1;
+  const maxUint32 = 0xffffffff;
+  const limit = maxUint32 - (maxUint32 % range);
+  const buffer = new Uint32Array(1);
+
+  while (true) {
+    crypto.getRandomValues(buffer);
+    if (buffer[0] < limit) {
+      return String(min + (buffer[0] % range));
+    }
+  }
+}
+
+// In-memory cache for Cloudflare Access JWKS public keys
+let cachedJwks: { keys: any[]; expiresAt: number } | null = null;
+
+function base64UrlDecode(str: string): Uint8Array {
+  let b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) {
+    b64 += "=";
+  }
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function parseJwtHeader(jwt: string): any {
+  try {
+    const parts = jwt.split(".");
+    if (parts.length !== 3) return null;
+    let b64 = parts[0].replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) {
+      b64 += "=";
+    }
+    return JSON.parse(atob(b64));
+  } catch {
+    return null;
+  }
+}
+
 function parseJwtPayload(jwt: string): any {
   try {
     const parts = jwt.split(".");
@@ -265,17 +318,30 @@ function parseJwtPayload(jwt: string): any {
 async function verifyCfAccessJwt(
   jwt: string,
   expectedAud?: string,
-): Promise<{ valid: boolean; reason?: string }> {
-  const payload = parseJwtPayload(jwt);
-  if (!payload) {
+  teamDomain?: string,
+): Promise<{ valid: boolean; reason?: string; payload?: any }> {
+  const parts = jwt.split(".");
+  if (parts.length !== 3) {
     return { valid: false, reason: "Malformed JWT" };
   }
+
+  const header = parseJwtHeader(jwt);
+  const payload = parseJwtPayload(jwt);
+  if (!header || !payload) {
+    return { valid: false, reason: "Malformed JWT header or payload" };
+  }
+
+  if (header.alg !== "RS256") {
+    return { valid: false, reason: `Unsupported JWT algorithm: ${header.alg}` };
+  }
+
   if (expectedAud) {
     const auds = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
     if (!auds.includes(expectedAud)) {
       return { valid: false, reason: "JWT audience mismatch" };
     }
   }
+
   const nowSec = Math.floor(Date.now() / 1000);
   if (payload.exp && payload.exp < nowSec) {
     return { valid: false, reason: "JWT expired" };
@@ -283,7 +349,63 @@ async function verifyCfAccessJwt(
   if (payload.nbf && payload.nbf > nowSec) {
     return { valid: false, reason: "JWT not yet valid" };
   }
-  return { valid: true };
+
+  // Cryptographic signature verification via Cloudflare Access JWKS
+  if (teamDomain) {
+    const cleanDomain = teamDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    const certsUrl = `https://${cleanDomain}/cdn-cgi/access/certs`;
+
+    if (payload.iss && payload.iss !== `https://${cleanDomain}`) {
+      return { valid: false, reason: "JWT issuer mismatch" };
+    }
+
+    try {
+      const now = Date.now();
+      if (!cachedJwks || now > cachedJwks.expiresAt) {
+        const certsRes = await fetch(certsUrl);
+        if (!certsRes.ok) {
+          return { valid: false, reason: "Failed to fetch Cloudflare Access JWKS" };
+        }
+        const jwksData: any = await certsRes.json();
+        if (!Array.isArray(jwksData?.keys)) {
+          return { valid: false, reason: "Invalid JWKS response structure" };
+        }
+        // Cache JWKS for 1 hour
+        cachedJwks = { keys: jwksData.keys, expiresAt: now + 3600 * 1000 };
+      }
+
+      const keyJwk = cachedJwks.keys.find((k: any) => k.kid === header.kid);
+      if (!keyJwk) {
+        return { valid: false, reason: "Matching public key not found in JWKS" };
+      }
+
+      const cryptoKey = await crypto.subtle.importKey(
+        "jwk",
+        keyJwk,
+        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+        false,
+        ["verify"],
+      );
+
+      const signedData = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+      const signatureBytes = base64UrlDecode(parts[2]);
+
+      const verified = await crypto.subtle.verify(
+        "RSASSA-PKCS1-v1_5",
+        cryptoKey,
+        signatureBytes,
+        signedData,
+      );
+
+      if (!verified) {
+        return { valid: false, reason: "Invalid cryptographic signature" };
+      }
+    } catch (err: any) {
+      return { valid: false, reason: `JWKS verification failed: ${err.message}` };
+    }
+  }
+
+  return { valid: true, payload };
 }
 
 async function verifyAdminAuth(
@@ -294,7 +416,11 @@ async function verifyAdminAuth(
   if (env.CF_ACCESS_AUD) {
     const cfJwt = request.headers.get("Cf-Access-Jwt-Assertion");
     if (cfJwt) {
-      const check = await verifyCfAccessJwt(cfJwt, env.CF_ACCESS_AUD);
+      const check = await verifyCfAccessJwt(
+        cfJwt,
+        env.CF_ACCESS_AUD,
+        env.CF_ACCESS_TEAM_DOMAIN,
+      );
       if (check.valid) {
         return { authorized: true };
       }
@@ -359,10 +485,23 @@ async function verifyAdminAuth(
 export default {
   async fetch(request: Request, env: Env, ctx: any): Promise<Response> {
     if (request.method === "OPTIONS") {
+      const origin = request.headers.get("Origin") || "";
+      const isAllowedAdminOrigin =
+        origin === "https://apps.bherville.com" ||
+        origin === "https://mundus-1ah.pages.dev" ||
+        origin.startsWith("http://localhost:") ||
+        origin.startsWith("http://127.0.0.1:");
+      const allowOrigin =
+        request.url.includes("/admin/") && isAllowedAdminOrigin
+          ? origin
+          : request.url.includes("/admin/")
+            ? "https://apps.bherville.com"
+            : "*";
+
       return new Response(null, {
         status: 204,
         headers: {
-          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Origin": allowOrigin,
           "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
           "Access-Control-Allow-Headers":
             "Content-Type, Authorization, X-Mundus-Client, X-Admin-Token, Cf-Access-Jwt-Assertion",
@@ -399,14 +538,30 @@ export default {
         "https://mundus-1ah.pages.dev",
       );
 
+      // Sanitize forwarded headers to avoid leaking admin tokens or sensitive credentials upstream
+      const safeHeaders = new Headers();
+      const allowHeaderList = [
+        "accept",
+        "accept-encoding",
+        "accept-language",
+        "user-agent",
+        "if-none-match",
+        "if-modified-since",
+      ];
+      for (const [k, v] of request.headers.entries()) {
+        if (allowHeaderList.includes(k.toLowerCase())) {
+          safeHeaders.set(k, v);
+        }
+      }
+
       const upstreamRes = await fetch(upstreamUrl.toString(), {
         method: request.method,
-        headers: request.headers,
+        headers: safeHeaders,
         body:
           request.method !== "GET" && request.method !== "HEAD"
             ? request.body
             : undefined,
-        redirect: "follow",
+        redirect: "manual",
       });
 
       if (upstreamRes.status === 404 && !targetPath.includes(".")) {
@@ -623,6 +778,16 @@ export default {
     }
 
     const { path, version } = normalizePath(url.pathname);
+
+    // Security Hardening: Enforce dedicated /mundus/admin/api/ route prefix for all admin operations
+    if (path.startsWith("admin/") && !url.pathname.includes("/admin/api/")) {
+      return errorResponse(
+        "Admin endpoints must be accessed via /mundus/admin/api/",
+        403,
+        "INVALID_ADMIN_PATH",
+      );
+    }
+
     if (version !== 1) {
       return errorResponse(
         `Unsupported API version: v${version}`,
@@ -664,7 +829,7 @@ export default {
 
       const displayName =
         typeof body.display_name === "string" && body.display_name.trim()
-          ? body.display_name.trim()
+          ? body.display_name.trim().slice(0, 64)
           : rawHandle;
       const email =
         typeof body.email === "string" && body.email.trim()
@@ -717,8 +882,7 @@ export default {
         // Auto-dispatch email verification if email provided
         if (email) {
           try {
-            const codeNum = 100000 + Math.floor(Math.random() * 900000);
-            const code = String(codeNum);
+            const code = generateSecureCode(6);
             const codeHash = await hashToken(code);
             const expiresAt = now + 15 * 60 * 1000;
             const codeId = crypto.randomUUID();
@@ -793,7 +957,7 @@ export default {
           );
         }
         return jsonResponse(
-          { error: "Failed to create user profile: " + err.message },
+          { error: "Failed to create user profile" },
           500,
         );
       }
@@ -829,7 +993,7 @@ export default {
 
       const cleanHandle = identifier.replace(/^@/, "");
       const user: any = await env.DB.prepare(
-        "SELECT id, handle, display_name, email FROM users WHERE handle = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1",
+        "SELECT id, handle, display_name, email, email_verified FROM users WHERE handle = ? COLLATE NOCASE OR email = ? COLLATE NOCASE LIMIT 1",
       )
         .bind(cleanHandle, identifier.toLowerCase())
         .first();
@@ -849,6 +1013,14 @@ export default {
         );
       }
 
+      if (!user.email_verified) {
+        return errorResponse(
+          "The email address on this account is not verified. Account recovery via email is only available for verified email addresses. Please use your exported Recovery Key or restore from a Mundus backup.",
+          403,
+          "EMAIL_NOT_VERIFIED",
+        );
+      }
+
       if (!checkRateLimit(`rec_user:${user.id}`, 3, 900)) {
         return jsonResponse(
           {
@@ -859,9 +1031,8 @@ export default {
         );
       }
 
-      // Generate 6-digit numeric OTP
-      const codeNum = 100000 + Math.floor(Math.random() * 900000);
-      const code = String(codeNum);
+      // Generate cryptographically secure 6-digit numeric OTP
+      const code = generateSecureCode(6);
       const codeHash = await hashToken(code);
       const now = Date.now();
       const expiresAt = now + 15 * 60 * 1000; // 15 minutes
@@ -968,7 +1139,8 @@ export default {
       }
 
       const incomingCodeHash = await hashToken(code);
-      if (incomingCodeHash !== activeCode.code_hash) {
+      const isHashValid = await timingSafeEqualStr(incomingCodeHash, activeCode.code_hash);
+      if (!isHashValid) {
         const nextAttempts = activeCode.attempts + 1;
         if (nextAttempts >= 5) {
           await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
@@ -1142,7 +1314,8 @@ export default {
       }
 
       const incomingCodeHash = await hashToken(code);
-      if (incomingCodeHash !== activeCode.code_hash) {
+      const isHashValid = await timingSafeEqualStr(incomingCodeHash, activeCode.code_hash);
+      if (!isHashValid) {
         const nextAttempts = activeCode.attempts + 1;
         if (nextAttempts >= 5) {
           await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
@@ -1916,7 +2089,7 @@ export default {
 
         const newDisplayName =
           typeof body.display_name === "string" && body.display_name.trim()
-            ? body.display_name.trim()
+            ? body.display_name.trim().slice(0, 64)
             : currentUser.display_name;
         const newDiscoverability = ["public", "friends_only", "private"].includes(
           body.discoverability_mode,
@@ -1960,7 +2133,7 @@ export default {
             );
           }
           return errorResponse(
-            "Failed to update profile: " + err.message,
+            "Failed to update profile",
             500,
             "INTERNAL_ERROR",
           );
@@ -2080,8 +2253,8 @@ export default {
         );
       }
 
-      const codeNum = 100000 + Math.floor(Math.random() * 900000);
-      const code = String(codeNum);
+      // Generate cryptographically secure 6-digit numeric OTP
+      const code = generateSecureCode(6);
       const codeHash = await hashToken(code);
       const reqNow = Date.now();
       const expiresAt = reqNow + 15 * 60 * 1000;
@@ -2172,7 +2345,8 @@ export default {
       }
 
       const incomingCodeHash = await hashToken(code);
-      if (incomingCodeHash !== activeCode.code_hash) {
+      const isHashValid = await timingSafeEqualStr(incomingCodeHash, activeCode.code_hash);
+      if (!isHashValid) {
         const nextAttempts = activeCode.attempts + 1;
         if (nextAttempts >= 5) {
           await env.DB.prepare("DELETE FROM recovery_codes WHERE id = ?")
@@ -2220,10 +2394,14 @@ export default {
         return jsonResponse({ error: "Rate limit exceeded" }, 429);
       }
 
-      const q = (url.searchParams.get("q") || "").trim().replace(/^@/, "");
-      if (!q) {
+      const rawQ = (url.searchParams.get("q") || "").trim().replace(/^@/, "");
+      if (!rawQ || rawQ.length < 2) {
         return jsonResponse({ users: [] });
       }
+
+      // Escape SQL LIKE wildcard characters (_, %)
+      const escapedQ = rawQ.replace(/([%_\\])/g, "\\$1");
+      const q = rawQ;
 
       const results = await env.DB.prepare(
         `SELECT u.id, u.handle, u.display_name, u.privacy_mode, u.discoverability_mode, u.sharing_mode,
@@ -2235,12 +2413,12 @@ export default {
              OR (u.discoverability_mode = 'friends_only' AND EXISTS(SELECT 1 FROM friendships f2 WHERE f2.user_id = ? AND f2.friend_id = u.id AND f2.status = 'accepted'))
              OR (u.discoverability_mode IS NULL AND u.privacy_mode != 'private')
            )
-           AND (u.handle = ? OR u.handle LIKE ? || '%' OR u.display_name LIKE ? || '%' OR u.handle LIKE '%' || ? || '%' OR u.display_name LIKE '%' || ? || '%' OR u.email = ? OR u.id = ?)
+           AND (u.handle = ? OR u.handle LIKE ? || '%' ESCAPE '\\' OR u.display_name LIKE ? || '%' ESCAPE '\\' OR u.handle LIKE '%' || ? || '%' ESCAPE '\\' OR u.display_name LIKE '%' || ? || '%' ESCAPE '\\' OR u.id = ?)
            AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id = ? AND b.blocked_id = u.id) OR (b.blocker_id = u.id AND b.blocked_id = ?))
          ORDER BY
            CASE
              WHEN u.handle = ? THEN 1
-             WHEN u.handle LIKE ? || '%' THEN 2
+             WHEN u.handle LIKE ? || '%' ESCAPE '\\' THEN 2
              ELSE 3
            END,
            u.handle ASC
@@ -2251,16 +2429,17 @@ export default {
           currentUser.id,
           currentUser.id,
           q,
-          q,
-          q,
-          q,
-          q,
-          q.toLowerCase(),
+          escapedQ,
+          escapedQ,
+          escapedQ,
+          escapedQ,
           q,
           currentUser.id,
           currentUser.id,
+          currentUser.id,
+          currentUser.id,
           q,
-          q,
+          escapedQ,
         )
         .all();
 
@@ -2289,9 +2468,12 @@ export default {
         typeof body.recipient_id === "string" ? body.recipient_id.trim() : "";
       const kind = body.kind === "list" ? "list" : "addon";
       const addonId =
-        typeof body.addon_id === "string" ? body.addon_id.trim() : null;
+        typeof body.addon_id === "string" ? body.addon_id.trim().slice(0, 100) : null;
       const addonIds = Array.isArray(body.addon_ids)
-        ? body.addon_ids.map((s: any) => String(s).trim()).filter(Boolean)
+        ? body.addon_ids
+            .map((s: any) => String(s).trim().slice(0, 100))
+            .filter(Boolean)
+            .slice(0, 200)
         : null;
       const message =
         typeof body.message === "string"
@@ -2551,11 +2733,35 @@ export default {
     }
 
     if (path === "social/friends/request" && request.method === "POST") {
+      if (!checkRateLimit(`freq:${currentUser.id}`, 20, 60)) {
+        return jsonResponse({ error: "Friend request rate limit exceeded" }, 429);
+      }
+
       const body: any = await request.json().catch(() => ({}));
       const targetId =
         typeof body.user_id === "string" ? body.user_id.trim() : "";
       if (!targetId || targetId === currentUser.id) {
         return jsonResponse({ error: "Invalid target user" }, 400);
+      }
+
+      // Check target existence & discoverability
+      const targetUser: any = await env.DB.prepare(
+        "SELECT id, discoverability_mode, privacy_mode FROM users WHERE id = ?",
+      )
+        .bind(targetId)
+        .first();
+      if (!targetUser) {
+        return errorResponse("User not found", 404, "USER_NOT_FOUND");
+      }
+
+      const targetDiscoverability =
+        targetUser.discoverability_mode || targetUser.privacy_mode || "public";
+      if (targetDiscoverability === "private") {
+        return errorResponse(
+          "Unable to send friend request to this user",
+          403,
+          "USER_PRIVATE",
+        );
       }
 
       // Check if blocked in either direction
@@ -2570,6 +2776,17 @@ export default {
           403,
           "BLOCKED",
         );
+      }
+
+      // Check if friendship is already accepted (prevent downgrading accepted friendship back to pending)
+      const existingFriendship: any = await env.DB.prepare(
+        "SELECT status FROM friendships WHERE user_id = ? AND friend_id = ?",
+      )
+        .bind(currentUser.id, targetId)
+        .first();
+
+      if (existingFriendship?.status === "accepted") {
+        return jsonResponse({ success: true, message: "Already friends" });
       }
 
       const now = Date.now();
@@ -2633,6 +2850,36 @@ export default {
       if (!requesterId || requesterId === currentUser.id) {
         return jsonResponse({ error: "Invalid requester user" }, 400);
       }
+
+      // Check if blocked in either direction
+      const blockCheck = await env.DB.prepare(
+        "SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)",
+      )
+        .bind(currentUser.id, requesterId, requesterId, currentUser.id)
+        .first();
+      if (blockCheck) {
+        return errorResponse(
+          "Unable to respond to friend request from this user",
+          403,
+          "BLOCKED",
+        );
+      }
+
+      // Validate that an incoming pending friend request actually exists from requesterId to currentUser
+      const pendingRequest = await env.DB.prepare(
+        "SELECT status, requester_id FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending' AND requester_id = ?",
+      )
+        .bind(currentUser.id, requesterId, requesterId)
+        .first();
+
+      if (!pendingRequest) {
+        return errorResponse(
+          "No pending friend request found from this user",
+          404,
+          "NO_PENDING_REQUEST",
+        );
+      }
+
       const accept = Boolean(body.accept);
       const now = Date.now();
 

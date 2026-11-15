@@ -482,6 +482,20 @@ class MockD1Database {
       return { results: mapped };
     }
 
+    if (
+      s.includes("FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending' AND requester_id = ?")
+    ) {
+      const [userId, friendId, requesterId] = params;
+      const found = this.tables.friendships.find(
+        (f) =>
+          f.user_id === userId &&
+          f.friend_id === friendId &&
+          f.status === "pending" &&
+          f.requester_id === requesterId,
+      );
+      return { results: found ? [found] : [] };
+    }
+
     // Single user select
     if (
       s.startsWith("SELECT") &&
@@ -620,8 +634,18 @@ class MockD1Database {
     }
 
     if (s.startsWith("INSERT OR REPLACE INTO friendships")) {
-      const [user_id, friend_id, status, requester_id, created_at, updated_at] =
-        params;
+      const isPendingLiteral = s.includes("'pending'");
+      const isAcceptedLiteral = s.includes("'accepted'");
+      let user_id: any, friend_id: any, status: any, requester_id: any, created_at: any, updated_at: any;
+      if (isPendingLiteral) {
+        [user_id, friend_id, requester_id, created_at, updated_at] = params;
+        status = "pending";
+      } else if (isAcceptedLiteral) {
+        [user_id, friend_id, requester_id, created_at, updated_at] = params;
+        status = "accepted";
+      } else {
+        [user_id, friend_id, status, requester_id, created_at, updated_at] = params;
+      }
       this.tables.friendships = this.tables.friendships.filter(
         (f) => !(f.user_id === user_id && f.friend_id === friend_id),
       );
@@ -725,6 +749,18 @@ class MockD1Database {
         success: true,
         meta: { changes: initial - this.tables.shares.length },
       };
+    }
+
+    if (s.includes("FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending' AND requester_id = ?")) {
+      const [userId, friendId, requesterId] = params;
+      const found = this.tables.friendships.find(
+        (f) =>
+          f.user_id === userId &&
+          f.friend_id === friendId &&
+          f.status === "pending" &&
+          f.requester_id === requesterId,
+      );
+      return { results: found ? [found] : [] };
     }
 
     // social/friends queries
@@ -843,7 +879,7 @@ describe("Social Worker Endpoints", () => {
 
   describe("Admin API", () => {
     it("rejects admin requests when Authorization header is missing or invalid", async () => {
-      const req = new Request("http://localhost/mundus/api/admin/stats", {
+      const req = new Request("http://localhost/mundus/admin/api/admin/stats", {
         method: "GET",
       });
       const res = await worker.fetch(req, env, {});
@@ -851,7 +887,7 @@ describe("Social Worker Endpoints", () => {
       const data = await res.json();
       expect(data.error).toContain("Missing Admin token");
 
-      const badReq = new Request("http://localhost/mundus/api/admin/stats", {
+      const badReq = new Request("http://localhost/mundus/admin/api/admin/stats", {
         method: "GET",
         headers: { Authorization: "Bearer wrong-token" },
       });
@@ -861,61 +897,141 @@ describe("Social Worker Endpoints", () => {
 
     it("verifies Cloudflare Access assertion header when CF_ACCESS_AUD is configured", async () => {
       env.CF_ACCESS_AUD = "my-policy-aud-123";
+      env.CF_ACCESS_TEAM_DOMAIN = "test.cloudflareaccess.com";
 
-      // 1. Missing CF assertion and missing token
-      const req1 = new Request("http://localhost/mundus/api/admin/stats", {
-        method: "GET",
-        headers: {},
-      });
-      const res1 = await worker.fetch(req1, env, {});
-      expect(res1.status).toBe(403);
-      expect((await res1.json()).error).toContain(
-        "Missing Cloudflare Access assertion or valid Admin token",
-      );
-
-      // 2. Valid CF assertion without any Admin API token (seamless Zero Trust SSO)
-      const validPayload = {
-        aud: ["my-policy-aud-123"],
-        exp: Math.floor(Date.now() / 1000) + 3600,
-      };
-      const b64Payload = btoa(JSON.stringify(validPayload));
-      const fakeJwt = `eyJhbGciOiJSUzI1NiJ9.${b64Payload}.signature`;
-
-      const req2 = new Request("http://localhost/mundus/api/admin/stats", {
-        method: "GET",
-        headers: {
-          "Cf-Access-Jwt-Assertion": fakeJwt,
-        },
-      });
-      const res2 = await worker.fetch(req2, env, {});
-      expect(res2.status).toBe(200);
-      const data = await res2.json();
-      expect(data.stats).toBeDefined();
-
-      // 3. Nested /mundus/admin/api path works seamlessly with Zero Trust
-      const req3 = new Request(
-        "http://localhost/mundus/admin/api/admin/stats",
+      // Mock fetch for JWKS certs
+      const keyPair = await crypto.subtle.generateKey(
         {
+          name: "RSASSA-PKCS1-v1_5",
+          modulusLength: 2048,
+          publicExponent: new Uint8Array([1, 0, 1]),
+          hash: "SHA-256",
+        },
+        true,
+        ["sign", "verify"],
+      );
+      const exportedJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+      exportedJwk.kid = "test-key-id-123";
+
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = async (input: any, init?: any) => {
+        const urlStr = typeof input === "string" ? input : input.url;
+        if (urlStr.includes("/cdn-cgi/access/certs")) {
+          return new Response(JSON.stringify({ keys: [exportedJwk] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return originalFetch(input, init);
+      };
+
+      try {
+        // 1. Missing CF assertion and missing token
+        const req1 = new Request("http://localhost/mundus/admin/api/admin/stats", {
+          method: "GET",
+          headers: {},
+        });
+        const res1 = await worker.fetch(req1, env, {});
+        expect(res1.status).toBe(403);
+        expect((await res1.json()).error).toContain(
+          "Missing Cloudflare Access assertion or valid Admin token",
+        );
+
+        // Helper to sign JWTs
+        const createSignedJwt = async (payloadObj: any, kid = "test-key-id-123") => {
+          const encHeader = Buffer.from(
+            JSON.stringify({ alg: "RS256", typ: "JWT", kid }),
+          )
+            .toString("base64")
+            .replace(/=/g, "")
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_");
+          const encPayload = Buffer.from(JSON.stringify(payloadObj))
+            .toString("base64")
+            .replace(/=/g, "")
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_");
+          const data = new TextEncoder().encode(`${encHeader}.${encPayload}`);
+          const sig = await crypto.subtle.sign(
+            "RSASSA-PKCS1-v1_5",
+            keyPair.privateKey,
+            data,
+          );
+          const encSig = Buffer.from(sig)
+            .toString("base64")
+            .replace(/=/g, "")
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_");
+          return `${encHeader}.${encPayload}.${encSig}`;
+        };
+
+        // 2. Reject forged / fake unsigned JWT assertion
+        const forgedJwt = `eyJhbGciOiJSUzI1NiIsImtpZCI6InRlc3Qta2V5LWlkLTEyMyJ9.${Buffer.from(
+          JSON.stringify({
+            aud: ["my-policy-aud-123"],
+            iss: "https://test.cloudflareaccess.com",
+            exp: Math.floor(Date.now() / 1000) + 3600,
+          }),
+        ).toString("base64")}.invalidsignature`;
+
+        const reqForged = new Request("http://localhost/mundus/admin/api/admin/stats", {
           method: "GET",
           headers: {
-            "Cf-Access-Jwt-Assertion": fakeJwt,
+            "Cf-Access-Jwt-Assertion": forgedJwt,
           },
-        },
-      );
-      const res3 = await worker.fetch(req3, env, {});
-      expect(res3.status).toBe(200);
-      const data3 = await res3.json();
-      expect(data3.stats).toBeDefined();
+        });
+        const resForged = await worker.fetch(reqForged, env, {});
+        expect(resForged.status).toBe(403);
+        expect((await resForged.json()).error).toContain(
+          "Invalid cryptographic signature",
+        );
 
-      // 4. Token-only fallback (for CLI/curl without Zero Trust assertion)
-      const req4 = new Request("http://localhost/mundus/api/admin/stats", {
-        method: "GET",
-        headers: {
-          Authorization: "Bearer super-secret-admin-token-12345",
-        },
-      });
-      const res4 = await worker.fetch(req4, env, {});
-      expect(res4.status).toBe(200);
+        // 3. Valid cryptographically signed CF assertion without Admin API token
+        const validPayload = {
+          aud: ["my-policy-aud-123"],
+          iss: "https://test.cloudflareaccess.com",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        };
+        const validJwt = await createSignedJwt(validPayload);
+
+        const req2 = new Request("http://localhost/mundus/admin/api/admin/stats", {
+          method: "GET",
+          headers: {
+            "Cf-Access-Jwt-Assertion": validJwt,
+          },
+        });
+        const res2 = await worker.fetch(req2, env, {});
+        expect(res2.status).toBe(200);
+        const data = await res2.json();
+        expect(data.stats).toBeDefined();
+
+        // 4. Nested /mundus/admin/api path works seamlessly with verified Zero Trust
+        const req3 = new Request(
+          "http://localhost/mundus/admin/api/admin/stats",
+          {
+            method: "GET",
+            headers: {
+              "Cf-Access-Jwt-Assertion": validJwt,
+            },
+          },
+        );
+        const res3 = await worker.fetch(req3, env, {});
+        expect(res3.status).toBe(200);
+        const data3 = await res3.json();
+        expect(data3.stats).toBeDefined();
+
+        // 5. Token-only fallback (for CLI/curl without Zero Trust assertion)
+        const req4 = new Request("http://localhost/mundus/admin/api/admin/stats", {
+          method: "GET",
+          headers: {
+            Authorization: "Bearer super-secret-admin-token-12345",
+          },
+        });
+        const res4 = await worker.fetch(req4, env, {});
+        expect(res4.status).toBe(200);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
 
     it("returns admin stats and aggregates", async () => {
@@ -935,7 +1051,7 @@ describe("Social Worker Endpoints", () => {
         expires_at: Date.now() - 5000,
       });
 
-      const req = new Request("http://localhost/mundus/api/admin/stats", {
+      const req = new Request("http://localhost/mundus/admin/api/admin/stats", {
         method: "GET",
         headers: { Authorization: "Bearer super-secret-admin-token-12345" },
       });
@@ -969,7 +1085,7 @@ describe("Social Worker Endpoints", () => {
       );
 
       const req = new Request(
-        "http://localhost/mundus/api/admin/users?q=alpha",
+        "http://localhost/mundus/admin/api/admin/users?q=alpha",
         {
           method: "GET",
           headers: { Authorization: "Bearer super-secret-admin-token-12345" },
@@ -994,7 +1110,7 @@ describe("Social Worker Endpoints", () => {
       });
 
       const req = new Request(
-        "http://localhost/mundus/api/admin/users/u-target",
+        "http://localhost/mundus/admin/api/admin/users/u-target",
         {
           method: "PATCH",
           headers: {
@@ -1030,7 +1146,7 @@ describe("Social Worker Endpoints", () => {
       });
 
       const req = new Request(
-        "http://localhost/mundus/api/admin/users/u-target/rotate-token",
+        "http://localhost/mundus/admin/api/admin/users/u-target/rotate-token",
         {
           method: "POST",
           headers: { Authorization: "Bearer super-secret-admin-token-12345" },
@@ -1060,7 +1176,7 @@ describe("Social Worker Endpoints", () => {
       });
       mockDb.tables.blocks.push({ blocker_id: "u1", blocked_id: "other" });
 
-      const req = new Request("http://localhost/mundus/api/admin/users/u1", {
+      const req = new Request("http://localhost/mundus/admin/api/admin/users/u1", {
         method: "DELETE",
         headers: { Authorization: "Bearer super-secret-admin-token-12345" },
       });
@@ -1084,7 +1200,7 @@ describe("Social Worker Endpoints", () => {
       );
 
       const req = new Request(
-        "http://localhost/mundus/api/admin/maintenance/cleanup",
+        "http://localhost/mundus/admin/api/admin/maintenance/cleanup",
         {
           method: "POST",
           headers: { Authorization: "Bearer super-secret-admin-token-12345" },
@@ -1109,7 +1225,7 @@ describe("Social Worker Endpoints", () => {
 
       // Bad confirm keyword
       const badReq = new Request(
-        "http://localhost/mundus/api/admin/maintenance/purge-all",
+        "http://localhost/mundus/admin/api/admin/maintenance/purge-all",
         {
           method: "POST",
           headers: {
@@ -1124,7 +1240,7 @@ describe("Social Worker Endpoints", () => {
 
       // Good confirm keyword
       const req = new Request(
-        "http://localhost/mundus/api/admin/maintenance/purge-all",
+        "http://localhost/mundus/admin/api/admin/maintenance/purge-all",
         {
           method: "POST",
           headers: {
@@ -1889,6 +2005,11 @@ describe("Social Worker Endpoints", () => {
         {},
       );
       expect(regRes.status).toBe(201);
+      const regData: any = await regRes.json();
+
+      // Verify email first (since unverified emails are disallowed from email recovery)
+      const userInDb = testDb.tables.users.find((u) => u.id === regData.user.id);
+      if (userInDb) userInDb.email_verified = 1;
 
       // 2. Request recovery using @handle
       const reqRes = await worker.fetch(

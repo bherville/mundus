@@ -306,8 +306,8 @@ func (s *LocalStore) saveConfigLocked(cfg Config) error {
 		return err
 	}
 
-	// Write directly to file so it's clean, then tell Viper to re-read it
-	err = os.WriteFile(s.configPath, data, 0644)
+	// Write directly to file with user-only permissions (0600) to protect sensitive credentials (e.g. social_token), then tell Viper to re-read it
+	err = os.WriteFile(s.configPath, data, 0600)
 	if err == nil {
 		viper.SetConfigFile(s.configPath)
 		_ = viper.ReadInConfig() // refresh viper state
