@@ -8,4 +8,6 @@
 
 ### Fixes
 
-- **Mundus Addon Update Detection**: Added automatic companion recognition for **Mundus Advisor** when installed without metadata, normalized addon identifier lookups, switched update comparisons to semver-aware version checks so older versions never trigger false updates, and bypassed stale CDN edge caches when explicitly checking for addon updates.
+- **Mundus Advisor Detection**: Automatically recognizes **Mundus Advisor** in your ESO AddOns folder even when installed manually without Mundus metadata, so it is included in update checks.
+- **Mundus Addon Update Checks**: Uses proper version ordering when comparing installed and available Mundus addon releases, preventing missed updates or false downgrade prompts.
+- **Fresh Update Results**: Clicking **Check Updates** now bypasses cached registry responses so newly published Mundus addon releases appear right away.
