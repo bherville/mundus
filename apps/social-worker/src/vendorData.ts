@@ -1,3 +1,5 @@
+import { computeRotationAppearances } from "./scraper";
+
 export interface VendorItemPrice {
   amount: number;
   currency: "gold" | "alliance_points" | "tel_var" | "archival_fortunes";
@@ -129,7 +131,7 @@ export function getBaselineVendorRotations(): VendorRotation[] {
     makePvPRing("wrath-of-imperium-ring", "Wrath of the Imperium Ring", "Wrath of the Imperium", "Arcane"),
   ];
 
-  return [
+  return computeRotationAppearances([
     {
       vendor_id: "golden_vendor",
       rotation_id: "2026-W46",
@@ -189,6 +191,13 @@ export function getBaselineVendorRotations(): VendorRotation[] {
           slot: "Crypt",
           prices: [{ amount: 300, currency: "gold" }],
         },
+        {
+          id: "ossuary-altar-sacrificial",
+          name: "Ossuary Altar, Sacrificial",
+          category: "Furnishing",
+          slot: "Structures",
+          prices: [{ amount: 15000, currency: "gold" }],
+        },
       ],
     },
     {
@@ -204,6 +213,12 @@ export function getBaselineVendorRotations(): VendorRotation[] {
           name: "Lead: Thrassian Stranglers",
           category: "Antiquity Lead",
           prices: [{ amount: 5000, currency: "archival_fortunes" }],
+        },
+        {
+          id: "style-moras-whispers",
+          name: "Bound Style Page: Mora's Whispers Epaulets",
+          category: "Style Page",
+          prices: [{ amount: 15000, currency: "archival_fortunes" }],
         },
         {
           id: "style-malacath",
@@ -300,7 +315,7 @@ export function getBaselineVendorRotations(): VendorRotation[] {
         },
       ],
     },
-  ];
+  ]);
 }
 
 export function getBaselineVendorHistory(vendorId: string): VendorRotation[] {
@@ -426,5 +441,6 @@ export function getBaselineVendorHistory(vendorId: string): VendorRotation[] {
     ],
   };
 
-  return pastRotations[vendorId] || (current ? [current] : []);
+  const list = pastRotations[vendorId] || (current ? [current] : []);
+  return computeRotationAppearances(list.slice().reverse()).reverse();
 }
