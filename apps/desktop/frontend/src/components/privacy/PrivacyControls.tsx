@@ -530,21 +530,39 @@ function SocialProfileEditor({ config }: { config: any }) {
     e.preventDefault();
     setIsSaving(true);
     try {
+      const trimmedEmail = email.trim();
+      const emailNeedsVerification =
+        trimmedEmail !== "" &&
+        (trimmedEmail.toLowerCase() !== (config.social_email || "").toLowerCase() ||
+          !config.social_email_verified);
+
       await updateProfile(
         config.social_handle,
         displayName.trim() || config.social_handle,
-        email.trim(),
+        trimmedEmail,
         config.social_sharing_privacy || config.social_privacy_mode || "public",
         config.social_discoverability || config.social_privacy_mode || "public",
         config.social_sharing_privacy || config.social_privacy_mode || "public",
       );
       await fetchConfig();
-      toast.success(
-        t(
-          "settings.privacy.socialProfileSaved",
-          "Social profile updated successfully.",
-        ),
-      );
+
+      if (emailNeedsVerification) {
+        setShowEmailOtp(true);
+        setResendCooldown(60);
+        toast.success(
+          t(
+            "settings.privacy.socialProfileSavedWithVerification",
+            "Profile saved! A verification code has been sent to your email.",
+          ),
+        );
+      } else {
+        toast.success(
+          t(
+            "settings.privacy.socialProfileSaved",
+            "Social profile updated successfully.",
+          ),
+        );
+      }
     } catch (err: any) {
       toast.error(err.message || "Failed to update profile");
     } finally {
@@ -709,7 +727,7 @@ function SocialProfileEditor({ config }: { config: any }) {
               <div className="text-xs text-eso-stone">
                 Enter the 6-digit code sent to{" "}
                 <strong className="text-eso-light">
-                  {config.social_email}
+                  {config.social_email || email}
                 </strong>
                 :
               </div>

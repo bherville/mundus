@@ -247,4 +247,61 @@ describe("PrivacyControls", () => {
       ).toBeInTheDocument();
     });
   });
+
+  it("automatically opens OTP verification input when saving profile with a new email address", async () => {
+    useSettingsStore.setState({
+      config: {
+        setup_complete: true,
+        social_enabled: true,
+        social_handle: "dragonborn",
+        social_display_name: "The Dragonborn",
+        social_email: "",
+        social_email_verified: false,
+      } as any,
+    });
+
+    const updateProfileMock = vi.fn().mockResolvedValue({
+      handle: "dragonborn",
+      display_name: "The Dragonborn",
+      email: "newdragonborn@tamriel.org",
+      email_verified: false,
+    });
+
+    useSocialStore.setState({
+      blockedUsers: [],
+      fetchFriends: vi.fn(),
+      updateProfile: updateProfileMock,
+      exportRecoveryKey: vi.fn(),
+      requestEmailVerification: vi.fn(),
+      confirmEmailVerification: vi.fn(),
+      refreshProfile: vi.fn(),
+    });
+
+    render(<PrivacyControls variant="settings" />);
+
+    const emailInput = screen.getByPlaceholderText(
+      "e.g. dragonborn@tamriel.org",
+    );
+    fireEvent.change(emailInput, {
+      target: { value: "newdragonborn@tamriel.org" },
+    });
+
+    const saveBtn = screen.getByRole("button", { name: /save profile/i });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(updateProfileMock).toHaveBeenCalledWith(
+        "dragonborn",
+        "The Dragonborn",
+        "newdragonborn@tamriel.org",
+        "public",
+        "public",
+        "public",
+      );
+      expect(screen.getByPlaceholderText("123456")).toBeInTheDocument();
+      expect(
+        screen.getByText(/Enter the 6-digit code sent to/i),
+      ).toBeInTheDocument();
+    });
+  });
 });

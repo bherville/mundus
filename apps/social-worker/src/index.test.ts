@@ -2260,6 +2260,100 @@ describe("Social Worker Endpoints", () => {
       expect(secondHtml).toContain("mundus://email-verified");
     });
 
+    it("auto-dispatches email verification code on PATCH users/me when adding or updating email", async () => {
+      const testDb = new MockD1Database();
+      const testEnv = { ...env, DB: testDb };
+
+      // 1. Register user without an email
+      const regRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: "email_updater",
+            display_name: "Email Updater",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(regRes.status).toBe(201);
+      const { token, user } = (await regRes.json()) as any;
+      expect(user.email).toBeFalsy();
+      expect(user.email_verified).toBe(false);
+
+      // Verify no verification code was generated initially
+      expect(
+        testDb.tables.recovery_codes.filter(
+          (rc) => rc.user_id === user.id && rc.purpose === "verify_email",
+        ).length,
+      ).toBe(0);
+
+      // 2. User adds an email via PATCH /users/me from settings
+      const patchRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          method: "PATCH",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            display_name: "Updated Display Name",
+            email: "added_email@tamriel.org",
+          }),
+        }),
+        testEnv,
+        {},
+      );
+      expect(patchRes.status).toBe(200);
+      const patchData = (await patchRes.json()) as any;
+      expect(patchData.email).toBe("added_email@tamriel.org");
+      expect(patchData.email_verified).toBe(false);
+
+      // 3. Auto-dispatched code in recovery_codes for verify_email
+      const codeRow = testDb.tables.recovery_codes.find(
+        (rc) => rc.user_id === user.id && rc.purpose === "verify_email",
+      );
+      expect(codeRow).toBeDefined();
+      expect(codeRow!.purpose).toBe("verify_email");
+
+      // 4. Seed known hash and confirm OTP
+      const encoder = new TextEncoder();
+      const hashBuf = await crypto.subtle.digest(
+        "SHA-256",
+        encoder.encode("654321"),
+      );
+      codeRow!.code_hash = Array.from(new Uint8Array(hashBuf))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+
+      const confirmRes = await worker.fetch(
+        new Request(
+          "http://localhost/mundus/api/v1/users/verify-email/confirm",
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ code: "654321" }),
+          },
+        ),
+        testEnv,
+        {},
+      );
+      expect(confirmRes.status).toBe(200);
+      const confirmData = (await confirmRes.json()) as any;
+      expect(confirmData.user.email_verified).toBe(true);
+
+      // Code deleted after confirmation
+      expect(
+        testDb.tables.recovery_codes.find(
+          (rc) => rc.user_id === user.id && rc.purpose === "verify_email",
+        ),
+      ).toBeUndefined();
+    });
+
     it("web verification link handles invalid, expired, and missing parameters gracefully", async () => {
       const testDb = new MockD1Database();
       const testEnv = { ...env, DB: testDb };

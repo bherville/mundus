@@ -1960,6 +1960,77 @@ export default {
           );
         }
 
+        // Auto-dispatch email verification if email provided and unverified
+        if (
+          body.email !== undefined &&
+          newEmail &&
+          (newEmail !== currentUser.email || !newEmailVerified)
+        ) {
+          try {
+            const codeNum = 100000 + Math.floor(Math.random() * 900000);
+            const code = String(codeNum);
+            const codeHash = await hashToken(code);
+            const expiresAt = patchNow + 15 * 60 * 1000;
+            const codeId = crypto.randomUUID();
+
+            await env.DB.prepare(
+              "DELETE FROM recovery_codes WHERE user_id = ? AND purpose = ?",
+            )
+              .bind(currentUser.id, "verify_email")
+              .run();
+
+            await env.DB.prepare(
+              "INSERT INTO recovery_codes (id, user_id, purpose, code_hash, attempts, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+              .bind(
+                codeId,
+                currentUser.id,
+                "verify_email",
+                codeHash,
+                0,
+                patchNow,
+                expiresAt,
+              )
+              .run();
+
+            const sendVerification = async () => {
+              try {
+                const emailData = buildEmailVerificationEmail(
+                  newHandle,
+                  code,
+                  currentUser.id,
+                );
+                const emailResult = await sendTransactionalEmail(env, {
+                  to: newEmail,
+                  ...emailData,
+                });
+                if (!emailResult.success) {
+                  console.error(
+                    "Failed to send verification email on profile update:",
+                    emailResult.error,
+                  );
+                }
+              } catch (err: any) {
+                console.error(
+                  "Error dispatching verification email on profile update:",
+                  err,
+                );
+              }
+            };
+
+            if (ctx && typeof ctx.waitUntil === "function") {
+              ctx.waitUntil(sendVerification());
+            } else {
+              await sendVerification();
+            }
+          } catch (err: any) {
+            console.error(
+              "Failed to initialize verification email on profile update:",
+              err,
+            );
+          }
+        }
+
         return jsonResponse({
           ...currentUser,
           handle: newHandle,
