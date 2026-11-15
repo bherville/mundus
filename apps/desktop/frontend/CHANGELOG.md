@@ -1,5 +1,25 @@
 # desktop-frontend
 
+## 0.59.0
+
+### Minor Changes
+
+### Features
+
+- **Owned Item Detection**: Weekly vendor cards now detect whether you already own, have learned, or have collected an item in your Stickerbook by automatically scanning local `SavedVariables` (_Inventory Insight_, _Character Knowledge_, and _Item Set Browser_). [Help: dashboard-and-vendors#filtering--historical-rotations]
+- **Manual Ownership Toggles**: One-click manual toggle allows you to mark or unmark any vendor item as owned or unowned directly from its card or within its slide-down drawer.
+- **Unowned Only Filter**: Quick filter toggle added to the persistent toolbar across both Current Inventory and Archive tabs to instantly narrow down stock to items you still need.
+- **Vendor Debut & New in ESO Badges**: Items making their first appearance in a vendor's rotation history receive a distinctive `★ Vendor Debut` badge, and items introduced in recent game updates receive a `New in ESO` badge.
+- **Vendor Appearance History**: The slide-down item drawer now displays total historical appearances and the date the item was last sold by that vendor.
+- **CLI Commands & Flags**: Added `--unowned-only` flag to `mundus-cli vendors list` alongside `mundus-cli vendors own <name>` and `mundus-cli vendors unown <name>` subcommands. [Help: cli-reference#vendors]
+
+### Patch Changes
+
+### Fixes
+
+- **Email Verification on Profile Update**: Automatically generate verification codes and dispatch confirmation emails when adding or updating a discovery email address in Settings -> Privacy.
+- **Verification Code Prompt**: Instantly display the 6-digit verification code input and resend cooldown in the Social Profile settings view upon saving an unverified or updated email address.
+
 ## 0.58.0
 
 ### Minor Changes

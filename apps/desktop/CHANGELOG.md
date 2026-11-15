@@ -1,5 +1,47 @@
 # desktop-backend
 
+## 0.59.0
+
+### Features
+
+- **Owned Item Detection**: Weekly vendor cards now detect whether you already own, have learned, or have collected an item in your Stickerbook by automatically scanning local `SavedVariables` (_Inventory Insight_, _Character Knowledge_, and _Item Set Browser_). [Help: dashboard-and-vendors#filtering--historical-rotations]
+
+- **Manual Ownership Toggles**: One-click manual toggle allows you to mark or unmark any vendor item as owned or unowned directly from its card or within its slide-down drawer.
+
+- **Unowned Only Filter**: Quick filter toggle added to the persistent toolbar across both Current Inventory and Archive tabs to instantly narrow down stock to items you still need.
+
+- **Vendor Debut & New in ESO Badges**: Items making their first appearance in a vendor's rotation history receive a distinctive `★ Vendor Debut` badge, and items introduced in recent game updates receive a `New in ESO` badge.
+
+- **Vendor Appearance History**: The slide-down item drawer now displays total historical appearances and the date the item was last sold by that vendor.
+
+- **CLI Commands & Flags**: Added `--unowned-only` flag to `mundus-cli vendors list` alongside `mundus-cli vendors own <name>` and `mundus-cli vendors unown <name>` subcommands. [Help: cli-reference#vendors]
+
+### Fixes
+
+- **Email Verification on Profile Update**: Automatically generate verification codes and dispatch confirmation emails when adding or updating a discovery email address in Settings -> Privacy.
+
+- **Verification Code Prompt**: Instantly display the 6-digit verification code input and resend cooldown in the Social Profile settings view upon saving an unverified or updated email address.
+
+- **Cloudflare Access JWT Cryptographic Verification**: Implemented cryptographic RS256 signature verification against Cloudflare Access published public JWKS (`/cdn-cgi/access/certs`), preventing assertion spoofing and forged admin requests.
+
+- **Dedicated Admin Route Prefix**: Enforced `/mundus/admin/api/` as the only valid path for admin operations, preventing any admin request from slipping past Cloudflare Access edge policies.
+
+- **Friend Request Integrity & Abuse Mitigation**: Enforced server-side validation to verify an incoming pending request exists before allowing relationship state transitions to accepted, verified target existence and discoverability mode, added rate limiting, and prevented downgrading accepted friendships.
+
+- **Cryptographic OTP Generation & Timing Attack Mitigation**: Switched email verification and account recovery one-time passcodes to cryptographically secure `crypto.getRandomValues` and timing-safe hash comparisons.
+
+- **Account Recovery Hardening**: Required that account email addresses be verified (`email_verified = 1`) before dispatching account recovery OTP codes.
+
+- **Search Scraping Prevention**: Escaped SQL wildcard characters (`%`, `_`) and required a minimum 2-character query length to prevent bulk user scraping. Removed exact email matches from public search.
+
+- **Internal Error Masking**: Sanitized database error messages to prevent exposing internal D1 schema and engine details to clients.
+
+- **Admin Proxy Header Sanitization**: Allowlisted forwarded HTTP headers when proxying to `pages.dev` to prevent credential leakage.
+
+- **File Permissions Hardening**: Restricted local configuration and backup file permissions from `0644` to `0600` (`user-only`) to protect stored social tokens and player variables.
+
+- **Security Headers**: Added `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Strict-Transport-Security` headers to Worker responses.
+
 ## 0.58.0
 
 ### Features
