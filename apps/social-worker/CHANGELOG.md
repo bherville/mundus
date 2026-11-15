@@ -1,5 +1,13 @@
 # social-worker
 
+## 0.59.2
+
+### Patch Changes
+
+### Improvements
+
+- **Vendor Appearance History**: Comprehensive historical appearance seeding for returning Whitestrake's Mayhem PvP jewelry sets and seasonal Luxury Furnisher offerings, ensuring only genuine debuts receive debut badges.
+
 ## 0.59.1
 
 ### Patch Changes
