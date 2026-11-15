@@ -110,6 +110,8 @@ export interface VendorItemDetails {
   dimensions?: string;
   source_info?: string;
   icon_url?: string;
+  is_new_in_eso?: boolean;
+  release_patch?: string;
   updated_at: string;
 }
 
