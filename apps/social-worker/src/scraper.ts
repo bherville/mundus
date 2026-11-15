@@ -515,11 +515,15 @@ export function computeRotationAppearances(
       const normName = item.name.trim().toLowerCase();
       const normBase = normName.replace(/\s*\([^)]+\)$/, "").trim();
       const normSet = item.set_name ? item.set_name.trim().toLowerCase() : "";
+      const stripThe = (s: string) => s.replace(/^the\s+/, "").trim();
 
       const existing =
         vendorTracker!.get(normName) ||
         vendorTracker!.get(normBase) ||
-        (normSet ? vendorTracker!.get(normSet) : undefined);
+        vendorTracker!.get(stripThe(normName)) ||
+        vendorTracker!.get(stripThe(normBase)) ||
+        (normSet ? vendorTracker!.get(normSet) : undefined) ||
+        (normSet ? vendorTracker!.get(stripThe(normSet)) : undefined);
 
       if (!existing) {
         vendorTracker!.set(normName, { count: 1, lastSeenAt: rot.start_time });
