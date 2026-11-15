@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/viper"
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/profile"
@@ -23,12 +24,13 @@ import (
 
 // Context holds the backend dependencies for CLI commands
 type Context struct {
-	AddonManager   *manager.AddonManager
-	BackupManager  *backup.Manager
-	ProfileManager *profile.Manager
-	Store          store.LocalStorer
-	SocialClient   *social.Client
-	VendorManager  *vendors.Manager
+	AddonManager     *manager.AddonManager
+	BackupManager    *backup.Manager
+	ProfileManager   *profile.Manager
+	CharacterManager *characters.Manager
+	Store            store.LocalStorer
+	SocialClient     *social.Client
+	VendorManager    *vendors.Manager
 }
 
 // InitContext initializes and returns a CLI context with all managers ready.
@@ -72,12 +74,15 @@ func InitContext() (*Context, error) {
 		}
 	})
 
+	charm, _ := characters.NewManager(localStorage, "")
+
 	return &Context{
-		AddonManager:   addonm,
-		BackupManager:  backupm,
-		ProfileManager: profilem,
-		Store:          localStorage,
-		SocialClient:   socialc,
-		VendorManager:  vendors.NewManager(localStorage),
+		AddonManager:     addonm,
+		BackupManager:    backupm,
+		ProfileManager:   profilem,
+		CharacterManager: charm,
+		Store:            localStorage,
+		SocialClient:     socialc,
+		VendorManager:    vendors.NewManager(localStorage),
 	}, nil
 }

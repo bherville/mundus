@@ -9,6 +9,7 @@ import {
   Cloud,
   HardDrive,
   TableProperties,
+  UserRound,
 } from "lucide-react";
 import { WidgetDefinition, WidgetItemState } from "./types";
 import { AddonInventoryWidget } from "./builtin/AddonInventoryWidget";
@@ -21,6 +22,7 @@ import { TaskQueueWidget } from "./builtin/TaskQueueWidget";
 import { BackupsCloudWidget } from "./builtin/BackupsCloudWidget";
 import { BackupsPolicyWidget } from "./builtin/BackupsPolicyWidget";
 import { BackupsTableWidget } from "./builtin/BackupsTableWidget";
+import { CharactersWidget } from "./builtin/CharactersWidget";
 
 export const BUILTIN_WIDGETS: WidgetDefinition[] = [
   // --- Dashboard Widgets ---
@@ -73,6 +75,23 @@ export const BUILTIN_WIDGETS: WidgetDefinition[] = [
     defaultOrder: 30,
     helpTopicId: "backups-and-cloud#creating-and-restoring",
     component: DataProtectionWidget,
+    chrome: "card",
+  },
+  {
+    id: "characters",
+    surfaces: ["dashboard"],
+    category: "environment",
+    titleKey: "widgets.characters.title",
+    defaultTitle: "Character Showcase",
+    descKey: "widgets.characters.desc",
+    defaultDesc: "Quick portrait strip of your discovered ESO characters with click-through details.",
+    icon: UserRound,
+    defaultSize: "sm",
+    supportedSizes: ["sm", "md"],
+    defaultVisible: true,
+    defaultOrder: 35,
+    helpTopicId: "characters#overview",
+    component: CharactersWidget,
     chrome: "card",
   },
   {

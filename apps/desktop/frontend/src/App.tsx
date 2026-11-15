@@ -20,6 +20,7 @@ import { SetupWizardView } from "./views/SetupWizardView";
 import { QueueView } from "./views/QueueView";
 import { BackupsView } from "./views/BackupsView";
 import { ProfilesView } from "./views/ProfilesView";
+import { CharactersView } from "./views/CharactersView";
 import { AboutView } from "./views/AboutView";
 import { HelpView } from "./views/HelpView";
 import { HelpDrawer } from "./components/help/HelpDrawer";
@@ -373,6 +374,8 @@ export default function App() {
         return <BackupsView />;
       case "profiles":
         return <ProfilesView />;
+      case "characters":
+        return <CharactersView />;
       case "about":
         return <AboutView />;
       case "help":

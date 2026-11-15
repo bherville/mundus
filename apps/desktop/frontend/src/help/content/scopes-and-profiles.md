@@ -102,3 +102,7 @@ mundus-cli profiles create-sub "<parent-id>" "Arcanist Healer"
 # Reset an addon override in a sub-profile, restoring inheritance from parent
 mundus-cli profiles reset-override "<sub-profile-id>" "CruxTracker"
 ```
+
+## Character Showcase Integration {#character-showcase}
+
+Each character discovered in `AddOnSettings.txt` or `MundusAdvisor.lua` also appears in the **Characters** showcase view (`mundus://view/characters`). Characters hidden via **Manage Accounts & Characters** are automatically hidden from both Addon Profiles and the Character Showcase.
