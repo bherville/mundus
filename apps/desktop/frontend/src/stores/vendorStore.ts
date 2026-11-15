@@ -6,8 +6,15 @@ import {
   AddVendorWatchItem,
   RemoveVendorWatchItem,
   GetVendorItemDetails,
+  ToggleManualItemOwnership,
 } from "../../wailsjs/go/main/App";
 import { toast } from "react-hot-toast";
+
+export interface OwnershipStatus {
+  status: "unowned" | "collected" | "in_inventory" | "learned" | "owned";
+  source?: string;
+  detail?: string;
+}
 
 export interface VendorItemPrice {
   amount: number;
@@ -35,6 +42,16 @@ export interface VendorViewItem {
   dimensions?: string;
   source_info?: string;
   armor_type?: string;
+
+  // Newness & Debut
+  is_new_to_vendor?: boolean;
+  total_appearances?: number;
+  last_seen_at?: string;
+  is_new_in_eso?: boolean;
+  release_patch?: string;
+
+  // Ownership
+  ownership?: OwnershipStatus;
 }
 
 export interface VendorScheduleStatus {
@@ -114,6 +131,7 @@ interface VendorState {
   fetchItemDetails: (itemUrl: string) => Promise<VendorItemDetails | null>;
   addWatchItem: (pattern: string, vendorId?: string) => Promise<void>;
   removeWatchItem: (idOrPattern: string) => Promise<void>;
+  toggleManualOwnership: (itemName: string, owned: boolean) => Promise<void>;
 }
 
 export const useVendorStore = create<VendorState>((set, get) => ({
@@ -274,6 +292,56 @@ export const useVendorStore = create<VendorState>((set, get) => ({
       get().fetchVendors(false);
     } catch (err: any) {
       toast.error(`Failed to remove watch item: ${err?.message || err}`);
+    }
+  },
+
+  toggleManualOwnership: async (itemName: string, owned: boolean) => {
+    try {
+      await ToggleManualItemOwnership(itemName, owned);
+
+      // Optimistically update item ownership in memory
+      const norm = itemName.trim().toLowerCase();
+      const updatedStatus: OwnershipStatus = owned
+        ? { status: "owned", source: "Manual", detail: "Manually marked as owned" }
+        : { status: "unowned" };
+
+      set((state) => {
+        const nextVendors = state.vendors.map((card) => {
+          if (!card.rotation) return card;
+          return {
+            ...card,
+            rotation: {
+              ...card.rotation,
+              items: card.rotation.items.map((it) => {
+                if (it.name?.trim().toLowerCase() === norm || it.set_name?.trim().toLowerCase() === norm) {
+                  return { ...it, ownership: updatedStatus };
+                }
+                return it;
+              }),
+            },
+          };
+        });
+
+        const nextHist = { ...state.historyByVendor };
+        for (const vKey of Object.keys(nextHist)) {
+          nextHist[vKey] = (nextHist[vKey] || []).map((rot: any) => ({
+            ...rot,
+            items: (rot.items || []).map((it: any) => {
+              if (it.name?.trim().toLowerCase() === norm || it.set_name?.trim().toLowerCase() === norm) {
+                return { ...it, ownership: updatedStatus };
+              }
+              return it;
+            }),
+          }));
+        }
+
+        return { vendors: nextVendors, historyByVendor: nextHist };
+      });
+
+      toast.success(owned ? `Marked "${itemName}" as owned` : `Marked "${itemName}" as unowned`);
+      get().fetchVendors(false);
+    } catch (err: any) {
+      toast.error(`Failed to update ownership: ${err?.message || err}`);
     }
   },
 }));

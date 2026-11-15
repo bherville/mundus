@@ -12,9 +12,14 @@ vi.mock("../../privacy/usePrivacyService", () => ({
   usePrivacyService: vi.fn().mockReturnValue({ isEnabled: true }),
 }));
 
+const { mockToggleManualOwnership } = vi.hoisted(() => ({
+  mockToggleManualOwnership: vi.fn(),
+}));
+
 vi.mock("../../stores/vendorStore", () => ({
   useVendorStore: vi.fn().mockReturnValue({
     fetchItemDetails: vi.fn(),
+    toggleManualOwnership: mockToggleManualOwnership,
     itemDetailsByUrl: {
       "https://eso-hub.com/en/sets/zaan": {
         item_url: "https://eso-hub.com/en/sets/zaan",
@@ -133,5 +138,36 @@ describe("VendorItemCard", () => {
     fireEvent.click(starBtn);
 
     expect(handleToggleWatch).toHaveBeenCalledWith(mockItem, "golden_vendor");
+  });
+
+  it("renders Vendor Debut, New in ESO, and Collected badges", () => {
+    const debutItem: VendorViewItem = {
+      ...mockItem,
+      is_new_to_vendor: true,
+      is_new_in_eso: true,
+      release_patch: "Update 44",
+      ownership: {
+        status: "collected",
+        source: "Item Set Browser",
+        detail: "Unlocked in Set Collections",
+      },
+    };
+
+    render(
+      <VendorItemCard
+        item={debutItem}
+        vendorId="golden_vendor"
+        variant="current"
+        onToggleWatch={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("★ Vendor Debut")).toBeInTheDocument();
+    expect(screen.getByText(/New in ESO \(Update 44\)/i)).toBeInTheDocument();
+    expect(screen.getByText("Collected")).toBeInTheDocument();
+
+    // Clicking the collected button should toggle ownership
+    fireEvent.click(screen.getByText("Collected"));
+    expect(mockToggleManualOwnership).toHaveBeenCalledWith("Zaan's Helm", false);
   });
 });

@@ -2592,6 +2592,18 @@ func (a *App) RemoveVendorWatchItem(idOrPattern string) ([]domain.VendorWatchIte
 	return a.vendorm.RemoveWatchItem(idOrPattern)
 }
 
+// ToggleManualItemOwnership toggles manual ownership state for a vendor item.
+func (a *App) ToggleManualItemOwnership(itemName string, owned bool) error {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return fmt.Errorf("storage not initialized")
+		}
+	}
+	return a.vendorm.ToggleManualItemOwnership(itemName, owned)
+}
+
 
 // CheckService is an alias for CheckPrivacyService.
 func (a *App) CheckService(serviceID string) bool {

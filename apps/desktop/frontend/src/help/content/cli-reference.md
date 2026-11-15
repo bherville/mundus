@@ -784,7 +784,16 @@ mundus-cli vendors list [flags]
 | `--currency` | `-C` | "" | Filter by currency (gold, alliance_points, tel_var, archival_fortunes) |
 | `--query` | `-q` | "" | Search item name or set name |
 | `--refresh` | `-r` | `false` | Bypass local cache and query remote vendor endpoint |
+| `--unowned-only` | `-u` | `false` | Filter to unowned items only |
 | `--vendor` | `-V` | "" | Filter by vendor ID (golden_vendor, luxury_furnisher, filer_ool, tel_var_merchant, script_vendor) |
+
+## `mundus-cli vendors own`
+
+Mark an item or set as manually owned
+
+```bash
+mundus-cli vendors own <item-name>
+```
 
 ## `mundus-cli vendors status`
 
@@ -792,6 +801,14 @@ Show vendor active state and reset countdowns (works offline)
 
 ```bash
 mundus-cli vendors status
+```
+
+## `mundus-cli vendors unown`
+
+Remove an item from manually marked owned list
+
+```bash
+mundus-cli vendors unown <item-name>
 ```
 
 ## `mundus-cli vendors watch`

@@ -14,6 +14,7 @@ import {
   Gem,
   Swords,
   Scroll,
+  CheckCircle2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useVendorStore, VendorViewItem, VendorCardData } from "../../stores/vendorStore";
@@ -40,6 +41,7 @@ export function WeeklyVendorsSection() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedVendorFilter, setSelectedVendorFilter] = useState<string>("all");
   const [selectedCurrencyFilter, setSelectedCurrencyFilter] = useState<string>("all");
+  const [onlyUnowned, setOnlyUnowned] = useState(false);
   const [newWatchPattern, setNewWatchPattern] = useState("");
   const [historyVendorId, setHistoryVendorId] = useState<string>("golden_vendor");
 
@@ -298,6 +300,20 @@ export function WeeklyVendorsSection() {
             <option value="tel_var">Tel Var</option>
             <option value="archival_fortunes">Archival Fortunes</option>
           </select>
+
+          <button
+            type="button"
+            onClick={() => setOnlyUnowned((prev) => !prev)}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition-all cursor-pointer ${
+              onlyUnowned
+                ? "bg-emerald-950/80 border-emerald-500/60 text-emerald-300 shadow-sm"
+                : "bg-eso-charcoal/40 border-eso-charcoal text-eso-stone hover:text-eso-light hover:border-eso-charcoal-light"
+            }`}
+            title="Show only items not yet owned or collected"
+          >
+            <CheckCircle2 className={`w-3.5 h-3.5 ${onlyUnowned ? "text-emerald-400" : "text-eso-stone"}`} />
+            <span>Unowned Only</span>
+          </button>
         </div>
       </div>
 
@@ -310,6 +326,7 @@ export function WeeklyVendorsSection() {
               vendor={vendor}
               searchQuery={searchQuery}
               currencyFilter={selectedCurrencyFilter}
+              onlyUnowned={onlyUnowned}
               onToggleWatch={handleToggleWatch}
             />
           ))}
@@ -329,6 +346,7 @@ export function WeeklyVendorsSection() {
                 isLoading={isLoadingHistory}
                 searchQuery={searchQuery}
                 currencyFilter={selectedCurrencyFilter}
+                onlyUnowned={onlyUnowned}
                 onToggleWatch={handleToggleWatch}
                 onLoadHistory={() => fetchVendorHistory(vendor.metadata.id, 1)}
               />
@@ -445,13 +463,18 @@ interface CurrentVendorCardProps {
   vendor: VendorCardData;
   searchQuery: string;
   currencyFilter: string;
+  onlyUnowned: boolean;
   onToggleWatch: (item: VendorViewItem, vendorId: string) => void;
 }
 
-function CurrentVendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch }: CurrentVendorCardProps) {
+function CurrentVendorCard({ vendor, searchQuery, currencyFilter, onlyUnowned, onToggleWatch }: CurrentVendorCardProps) {
   const items = useMemo(() => {
     if (!vendor.rotation?.items) return [];
     return vendor.rotation.items.filter((it) => {
+      if (onlyUnowned) {
+        const isOwned = it.ownership && it.ownership.status !== "unowned";
+        if (isOwned) return false;
+      }
       if (currencyFilter !== "all") {
         const matchesCurr = (it.prices || []).some((p) => p.currency === currencyFilter);
         if (!matchesCurr) return false;
@@ -465,7 +488,7 @@ function CurrentVendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch 
       }
       return true;
     });
-  }, [vendor.rotation?.items, currencyFilter, searchQuery]);
+  }, [vendor.rotation?.items, currencyFilter, searchQuery, onlyUnowned]);
 
   return (
     <div className="bg-eso-charcoal/25 border border-eso-charcoal/80 rounded-xl p-4.5 space-y-3.5">
@@ -501,7 +524,9 @@ function CurrentVendorCard({ vendor, searchQuery, currencyFilter, onToggleWatch 
 
       {items.length === 0 ? (
         <div className="py-6 text-center text-xs text-eso-stone italic">
-          {searchQuery ? "No matching items for this vendor." : "Inventory updating or currently unavailable."}
+          {searchQuery || onlyUnowned
+            ? "No matching items for this vendor."
+            : "Inventory updating or currently unavailable."}
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -528,6 +553,7 @@ interface ArchiveVendorCardProps {
   isLoading: boolean;
   searchQuery: string;
   currencyFilter: string;
+  onlyUnowned: boolean;
   onToggleWatch: (item: VendorViewItem, vendorId: string) => void;
   onLoadHistory: () => void;
 }
@@ -538,6 +564,7 @@ function ArchiveVendorCard({
   isLoading,
   searchQuery,
   currencyFilter,
+  onlyUnowned,
   onToggleWatch,
   onLoadHistory,
 }: ArchiveVendorCardProps) {
@@ -551,6 +578,10 @@ function ArchiveVendorCard({
     return rotations
       .map((rot) => {
         const filteredItems = (rot.items || []).filter((it: VendorViewItem) => {
+          if (onlyUnowned) {
+            const isOwned = it.ownership && it.ownership.status !== "unowned";
+            if (isOwned) return false;
+          }
           if (currencyFilter !== "all") {
             const matchesCurr = (it.prices || []).some((p) => p.currency === currencyFilter);
             if (!matchesCurr) return false;
@@ -567,7 +598,7 @@ function ArchiveVendorCard({
         return { ...rot, items: filteredItems };
       })
       .filter((rot) => rot.items.length > 0);
-  }, [rotations, currencyFilter, searchQuery]);
+  }, [rotations, currencyFilter, searchQuery, onlyUnowned]);
 
   return (
     <div className="bg-eso-charcoal/25 border border-eso-charcoal/80 rounded-xl p-4.5 space-y-4">

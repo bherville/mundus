@@ -35,6 +35,13 @@ export interface VendorItem {
   source_info?: string;
   armor_type?: string;
 
+  // Historical & Newness flags
+  is_new_to_vendor?: boolean;
+  total_appearances?: number;
+  last_seen_at?: string;
+  is_new_in_eso?: boolean;
+  release_patch?: string;
+
   type: string;
   currency: "gold" | "alliance_points" | "archival_fortunes" | "tel_var";
   cost: number;
@@ -68,6 +75,8 @@ export interface VendorItemDetails {
   dimensions?: string;
   source_info?: string;
   icon_url?: string;
+  is_new_in_eso?: boolean;
+  release_patch?: string;
   updated_at: string;
 }
 
@@ -428,6 +437,22 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
     description = decodeHtmlEntities(tooltipDesc[1].trim());
   }
 
+  // Release Patch / Chapter detection
+  let releasePatch: string | undefined;
+  const patchMatch =
+    html.match(/(?:Introduced with|Introduced in|Added in|Part of(?: the)?)\s+(Update\s+\d+|[A-Za-z\s]+(?:Chapter|DLC))/i) ||
+    html.match(/class="[^"]*(?:badge|patch|update)[^"]*"[^>]*>(Update\s+\d+)/i) ||
+    html.match(/\b(Update\s+\d+)\b/i);
+  if (patchMatch) {
+    releasePatch = patchMatch[1].trim();
+  }
+
+  // Check if item is recently introduced in ESO (U42-U50, Gold Road, Feast of Shadows)
+  const isNewInEso = Boolean(
+    (releasePatch && (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(releasePatch) || /Gold Road|Feast of Shadows/i.test(releasePatch))) ||
+    (sourceInfo && (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(sourceInfo) || /Gold Road|Feast of Shadows/i.test(sourceInfo)))
+  );
+
   // Icon
   const iconMatch = html.match(/src="(\/storage\/icons\/[^"]+)"/);
   let iconUrl = iconMatch ? iconMatch[1] : undefined;
@@ -444,8 +469,53 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
     dimensions,
     source_info: sourceInfo || undefined,
     icon_url: iconUrl,
+    release_patch: releasePatch,
+    is_new_in_eso: isNewInEso || undefined,
     updated_at: new Date().toISOString(),
   };
+}
+
+/**
+ * Compute debut and appearance counts across rotations ordered chronologically.
+ */
+export function computeRotationAppearances(rotationsAsc: VendorRotation[]): VendorRotation[] {
+  const tracker = new Map<string, Map<string, { count: number; lastSeenAt: string }>>();
+
+  return rotationsAsc.map((rot) => {
+    let vendorTracker = tracker.get(rot.vendor_id);
+    if (!vendorTracker) {
+      vendorTracker = new Map();
+      tracker.set(rot.vendor_id, vendorTracker);
+    }
+
+    const annotatedItems = rot.items.map((item) => {
+      const normName = item.name.trim().toLowerCase();
+      const existing = vendorTracker!.get(normName);
+      if (!existing) {
+        vendorTracker!.set(normName, { count: 1, lastSeenAt: rot.start_time });
+        return {
+          ...item,
+          is_new_to_vendor: true,
+          total_appearances: 1,
+        };
+      } else {
+        const lastSeen = existing.lastSeenAt;
+        const total = existing.count + 1;
+        vendorTracker!.set(normName, { count: total, lastSeenAt: rot.start_time });
+        return {
+          ...item,
+          is_new_to_vendor: false,
+          total_appearances: total,
+          last_seen_at: lastSeen,
+        };
+      }
+    });
+
+    return {
+      ...rot,
+      items: annotatedItems,
+    };
+  });
 }
 
 /**

@@ -85,4 +85,23 @@ func TestCLI_VendorsWatch(t *testing.T) {
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("failed to remove watch item: %v", err)
 	}
+
+	// 4. Test vendors own & unown
+	buf.Reset()
+	rootCmd.SetArgs([]string{"vendors", "own", "Zaan's Helm"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("failed to own item: %v", err)
+	}
+	if !bytes.Contains(buf.Bytes(), []byte("marked \"Zaan's Helm\" as owned")) {
+		t.Errorf("expected marked as owned confirmation, got: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"vendors", "unown", "Zaan's Helm"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("failed to unown item: %v", err)
+	}
+	if !bytes.Contains(buf.Bytes(), []byte("marked \"Zaan's Helm\" as unowned")) {
+		t.Errorf("expected marked as unowned confirmation, got: %s", buf.String())
+	}
 }

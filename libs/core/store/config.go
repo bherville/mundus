@@ -72,6 +72,7 @@ type Config struct {
 	HasSeenDashboard            bool                    `json:"has_seen_dashboard" mapstructure:"has_seen_dashboard"`
 	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
 	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
+	ManualOwnedItems            []string                `json:"manual_owned_items,omitempty" mapstructure:"manual_owned_items"`
 	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`
 	SocialEnabled               bool                    `json:"social_enabled" mapstructure:"social_enabled"`
 	SocialUserID                string                  `json:"social_user_id,omitempty" mapstructure:"social_user_id"`

@@ -14,6 +14,9 @@ import {
   MapPin,
   Tag,
   Info,
+  CheckCircle2,
+  Circle,
+  History,
 } from "lucide-react";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { usePrivacyService } from "../../privacy/usePrivacyService";
@@ -45,7 +48,7 @@ export function VendorItemCard({
   const [isExpanded, setIsExpanded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const { isEnabled: loadRemoteMedia } = usePrivacyService("remote_media");
-  const { fetchItemDetails, itemDetailsByUrl, loadingDetailsByUrl } = useVendorStore();
+  const { fetchItemDetails, itemDetailsByUrl, loadingDetailsByUrl, toggleManualOwnership } = useVendorStore();
 
   const details = item.item_url ? itemDetailsByUrl[item.item_url] : undefined;
   const isLoadingDetails = item.item_url ? loadingDetailsByUrl[item.item_url] : false;
@@ -60,6 +63,16 @@ export function VendorItemCard({
 
   const qualityBorderClass = getQualityBorderClass(quality);
   const qualityTextClass = getQualityTextClass(quality);
+
+  const isOwned = item.ownership && item.ownership.status !== "unowned";
+  const isDebut = Boolean(item.is_new_to_vendor);
+  const isNewInEso = Boolean(details?.is_new_in_eso || item.is_new_in_eso);
+  const releasePatch = details?.release_patch || item.release_patch;
+
+  const handleToggleOwnership = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    toggleManualOwnership(item.name, !isOwned);
+  };
 
   const handleCardClick = () => {
     setIsExpanded((prev) => !prev);
@@ -124,6 +137,57 @@ export function VendorItemCard({
                 <span className="text-[10px] font-mono text-eso-stone px-1.5 py-0.2 rounded bg-eso-charcoal border border-eso-charcoal-light/60">
                   {item.slot}
                 </span>
+              )}
+
+              {/* Vendor Debut Badge */}
+              {isDebut && (
+                <span
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-500/40"
+                  title="First time appearing in this vendor's stock!"
+                >
+                  ★ Vendor Debut
+                </span>
+              )}
+
+              {/* New in ESO Badge */}
+              {isNewInEso && (
+                <span
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-300 border border-amber-500/40"
+                  title={releasePatch ? `Introduced in ${releasePatch}` : "Recently released in ESO"}
+                >
+                  New in ESO {releasePatch ? `(${releasePatch})` : ""}
+                </span>
+              )}
+
+              {/* Owned / Collected Badge */}
+              {isOwned ? (
+                <button
+                  type="button"
+                  onClick={handleToggleOwnership}
+                  className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-900/60 cursor-pointer"
+                  title={`${item.ownership?.detail || item.ownership?.source || "Owned"} (Click to mark unowned)`}
+                >
+                  <CheckCircle2 className="w-3 h-3 shrink-0" />
+                  <span>
+                    {item.ownership?.status === "collected"
+                      ? "Collected"
+                      : item.ownership?.status === "in_inventory"
+                      ? "In Bags"
+                      : item.ownership?.status === "learned"
+                      ? "Learned"
+                      : "Owned"}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleToggleOwnership}
+                  className="inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-full bg-eso-charcoal/80 text-eso-stone/70 border border-eso-charcoal-light/30 hover:text-eso-light hover:border-eso-charcoal-light cursor-pointer"
+                  title="Mark as owned"
+                >
+                  <Circle className="w-2.5 h-2.5 shrink-0" />
+                  <span>Unowned</span>
+                </button>
               )}
 
               {variant === "watchlist" && isAvailableNow && (
@@ -269,6 +333,66 @@ export function VendorItemCard({
                     <span className="text-eso-stone text-[10px]">{vendorLocation}</span>
                   </div>
                 )}
+
+                {/* Vendor History Status */}
+                <div className="col-span-2 sm:col-span-3 p-2 rounded bg-eso-charcoal/30 border border-eso-charcoal/50 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <History className="w-3.5 h-3.5 text-eso-gold shrink-0" />
+                    <div>
+                      <span className="text-eso-stone block text-[10px]">Vendor History</span>
+                      <span className="text-eso-light">
+                        {isDebut
+                          ? "Vendor Debut (First time available)"
+                          : item.total_appearances && item.total_appearances > 1
+                          ? `Seen ${item.total_appearances} times${
+                              item.last_seen_at
+                                ? ` (Last seen: ${new Date(item.last_seen_at).toLocaleDateString()})`
+                                : ""
+                            }`
+                          : "Returning Item"}
+                      </span>
+                    </div>
+                  </div>
+                  {releasePatch && (
+                    <span className="text-[10px] font-mono text-eso-gold bg-eso-navy/60 px-2 py-0.5 rounded border border-eso-gold/20">
+                      {releasePatch}
+                    </span>
+                  )}
+                </div>
+
+                {/* Ownership Detail & Toggle Box */}
+                <div className="col-span-2 sm:col-span-3 p-2 rounded bg-eso-charcoal/30 border border-eso-charcoal/50 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        isOwned ? "text-emerald-400" : "text-eso-stone/40"
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <span className="text-eso-stone block text-[10px]">Ownership Status</span>
+                      <span className="text-eso-light truncate block">
+                        {isOwned
+                          ? `${item.ownership?.detail || item.ownership?.source || "Marked as Owned"}${
+                              item.ownership?.source && item.ownership.source !== "Manual"
+                                ? ` (via ${item.ownership.source})`
+                                : ""
+                            }`
+                          : "Unowned (Not detected in inventory or collections)"}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleOwnership}
+                    className={`shrink-0 px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer border transition-colors ${
+                      isOwned
+                        ? "bg-eso-charcoal border-eso-charcoal-light text-eso-stone hover:text-eso-light"
+                        : "bg-emerald-950/70 border-emerald-500/50 text-emerald-300 hover:bg-emerald-900/80"
+                    }`}
+                  >
+                    {isOwned ? "Mark as Unowned" : "Mark as Owned"}
+                  </button>
+                </div>
               </div>
             </>
           )}

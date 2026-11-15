@@ -504,3 +504,7 @@ export function RemoveVendorWatchItem(arg1) {
 export function GetVendorItemDetails(arg1) {
   return window["go"]["main"]["App"]["GetVendorItemDetails"](arg1);
 }
+
+export function ToggleManualItemOwnership(arg1, arg2) {
+  return window["go"]["main"]["App"]["ToggleManualItemOwnership"](arg1, arg2);
+}

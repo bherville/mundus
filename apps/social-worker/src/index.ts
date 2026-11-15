@@ -9,7 +9,7 @@ import {
   getBaselineVendorRotations,
   getBaselineVendorHistory,
 } from "./vendorData";
-import { syncAllVendors, fetchAndCacheItemDetails } from "./scraper";
+import { syncAllVendors, fetchAndCacheItemDetails, computeRotationAppearances } from "./scraper";
 
 export { UserNotificationHub };
 
@@ -467,59 +467,49 @@ export default {
       }
       try {
         let rows = await env.DB.prepare(
-          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time DESC",
+          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time ASC",
         ).all();
 
-        const latestByVendor = new Map<string, any>();
-        if (rows && rows.results) {
-          for (const r of rows.results) {
-            if (!latestByVendor.has(r.vendor_id)) {
-              let items = [];
-              try {
-                items = JSON.parse(r.items_json);
-              } catch {}
-              latestByVendor.set(r.vendor_id, {
-                vendor_id: r.vendor_id,
-                rotation_id: r.rotation_id,
-                start_time: r.start_time,
-                end_time: r.end_time,
-                items,
-                source_url: r.source_url,
-                updated_at: r.updated_at,
-              });
-            }
+        const buildRotationsFromRows = (rowList: any[]) => {
+          let list: any[] = [];
+          for (const r of rowList) {
+            let items = [];
+            try {
+              items = JSON.parse(r.items_json);
+            } catch {}
+            list.push({
+              vendor_id: r.vendor_id === "infinite_archive" ? "filer_ool" : r.vendor_id,
+              rotation_id: r.rotation_id,
+              start_time: r.start_time,
+              end_time: r.end_time,
+              items,
+              source_url: r.source_url,
+              updated_at: r.updated_at,
+            });
           }
+          list = computeRotationAppearances(list);
+          const latestMap = new Map<string, any>();
+          for (const rot of list) {
+            latestMap.set(rot.vendor_id, rot);
+          }
+          return Array.from(latestMap.values());
+        };
+
+        let rotations: any[] = [];
+        if (rows && rows.results && rows.results.length > 0) {
+          rotations = buildRotationsFromRows(rows.results);
         }
 
         // If no records in database, immediately run live scraper
-        let rotations = Array.from(latestByVendor.values());
         if (rotations.length === 0) {
           try {
             const syncRes = await syncAllVendors(env, (env as any).FETCH || fetch);
             if (syncRes.synced > 0) {
               const freshRows = await env.DB.prepare(
-                "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time DESC",
+                "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time ASC",
               ).all();
               if (freshRows && freshRows.results) {
-                latestByVendor.clear();
-                for (const r of freshRows.results) {
-                  if (!latestByVendor.has(r.vendor_id)) {
-                    let items = [];
-                    try {
-                      items = JSON.parse(r.items_json);
-                    } catch {}
-                    latestByVendor.set(r.vendor_id, {
-                      vendor_id: r.vendor_id,
-                      rotation_id: r.rotation_id,
-                      start_time: r.start_time,
-                      end_time: r.end_time,
-                      items,
-                      source_url: r.source_url,
-                      updated_at: r.updated_at,
-                    });
-                  }
-                }
-                rotations = Array.from(latestByVendor.values());
+                rotations = buildRotationsFromRows(freshRows.results);
               }
             }
           } catch {}
@@ -567,7 +557,7 @@ export default {
       const vendorId = parts === "infinite_archive" ? "filer_ool" : parts;
       try {
         const rows = await env.DB.prepare(
-          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations WHERE vendor_id = ? OR (vendor_id = 'infinite_archive' AND ? = 'filer_ool') ORDER BY start_time DESC LIMIT 20",
+          "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations WHERE vendor_id = ? OR (vendor_id = 'infinite_archive' AND ? = 'filer_ool') ORDER BY start_time ASC",
         )
           .bind(vendorId, vendorId)
           .all();
@@ -592,11 +582,15 @@ export default {
           rotations = getBaselineVendorHistory(vendorId);
         }
 
+        // Annotate debut & appearances chronologically, then reverse to descending order
+        rotations = computeRotationAppearances(rotations).reverse().slice(0, 20);
+
         return jsonResponse(rotations, 200, {
           "Cache-Control": "public, max-age=1800, s-maxage=3600",
         });
       } catch {
-        return jsonResponse(getBaselineVendorHistory(vendorId), 200, {
+        const baseline = computeRotationAppearances(getBaselineVendorHistory(vendorId)).reverse();
+        return jsonResponse(baseline, 200, {
           "Cache-Control": "public, max-age=1800, s-maxage=3600",
         });
       }
