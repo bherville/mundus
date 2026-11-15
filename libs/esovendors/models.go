@@ -6,16 +6,18 @@ import "time"
 type VendorID string
 
 const (
-	VendorGolden    VendorID = "golden_vendor"
-	VendorLuxury    VendorID = "luxury_furnisher"
-	VendorFilerOol  VendorID = "filer_ool"
-	VendorTelVar    VendorID = "tel_var_merchant"
-	VendorScript    VendorID = "script_vendor"
+	VendorGolden          VendorID = "golden_vendor"
+	VendorGoldenAssistant VendorID = "golden_assistant"
+	VendorLuxury          VendorID = "luxury_furnisher"
+	VendorFilerOol        VendorID = "filer_ool"
+	VendorTelVar          VendorID = "tel_var_merchant"
+	VendorScript          VendorID = "script_vendor"
 )
 
 // AllVendorIDs lists all supported weekly rotating vendors in canonical order.
 var AllVendorIDs = []VendorID{
 	VendorGolden,
+	VendorGoldenAssistant,
 	VendorLuxury,
 	VendorFilerOol,
 	VendorTelVar,
@@ -132,6 +134,17 @@ func GetMetadata(id VendorID) VendorMetadata {
 			Schedule:    ScheduleWeekend,
 			Currencies:  []CurrencyType{CurrencyGold, CurrencyAlliancePoints},
 			Description: "Appears on weekends selling Golden monster set helms/shoulders and CP160 gold jewelry.",
+		}
+	case VendorGoldenAssistant:
+		return VendorMetadata{
+			ID:          VendorGoldenAssistant,
+			Name:        "Dalvin Lindres",
+			Title:       "The Golden's Assistant",
+			Location:    "Alliance Border Gates",
+			Zone:        "Cyrodiil",
+			Schedule:    ScheduleWeekend,
+			Currencies:  []CurrencyType{CurrencyGold, CurrencyAlliancePoints},
+			Description: "Accompanies The Golden during Cyrodiil overflow rotations, selling additional CP160 gold PvP jewelry.",
 		}
 	case VendorLuxury:
 		return VendorMetadata{

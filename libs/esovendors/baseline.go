@@ -31,7 +31,7 @@ func makePvPRing(id, name, setName, trait string, appearances int, lastSeen stri
 	return item
 }
 
-// GetBaselineRotations returns baseline rotation data for all 5 vendors.
+// GetBaselineRotations returns baseline rotation data for all 6 vendors.
 // Used when offline or as a fallback when the remote feed server has not yet published data.
 func GetBaselineRotations() []VendorRotation {
 	weekendStart := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
@@ -133,6 +133,44 @@ func GetBaselineRotations() []VendorRotation {
 			UpdatedAt:  updatedAt,
 			SourceURL:  "https://benevolentbowd.ca/",
 			Items:      goldenItems,
+		},
+		{
+			VendorID:   VendorGoldenAssistant,
+			RotationID: "2026-W46",
+			StartTime:  weekendStart,
+			EndTime:    weekendEnd,
+			UpdatedAt:  updatedAt,
+			SourceURL:  "https://eso-hub.com/en/vendors/dalvin-lindres",
+			Items: []VendorItem{
+				{
+					ID:               "afflicted-necklace",
+					Name:             "Afflicted Necklace",
+					Category:         "Cyrodiil Jewelry",
+					SetName:          "Afflicted",
+					WeightOrSlot:     "Necklace",
+					BindType:         "Bind on Equip",
+					IsNewToVendor:    false,
+					TotalAppearances: 5,
+					LastSeenAt:       "2024-02-16T00:00:00Z",
+					Prices: []Price{
+						{Amount: 375000, Currency: CurrencyAlliancePoints},
+					},
+				},
+				{
+					ID:               "alessian-necklace",
+					Name:             "Alessian Necklace",
+					Category:         "Cyrodiil Jewelry",
+					SetName:          "Alessian",
+					WeightOrSlot:     "Necklace",
+					BindType:         "Bind on Equip",
+					IsNewToVendor:    false,
+					TotalAppearances: 4,
+					LastSeenAt:       "2024-02-16T00:00:00Z",
+					Prices: []Price{
+						{Amount: 375000, Currency: CurrencyAlliancePoints},
+					},
+				},
+			},
 		},
 		{
 			VendorID:   VendorLuxury,

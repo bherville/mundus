@@ -215,4 +215,10 @@ export const KNOWN_HISTORICAL_APPEARANCES: Record<
     "affix script: minor vulnerability": { count: 7, lastSeenAt: "2024-10-29T10:00:00Z" },
     "grimoire: soul touch": { count: 8, lastSeenAt: "2024-10-08T10:00:00Z" },
   },
+
+  golden_assistant: {
+    "afflicted necklace": { count: 4, lastSeenAt: "2024-02-16T00:00:00Z" },
+    "alessian necklace": { count: 3, lastSeenAt: "2024-02-16T00:00:00Z" },
+    "amulet of akatosh's law": { count: 3, lastSeenAt: "2024-02-16T00:00:00Z" },
+  },
 };

@@ -85,8 +85,8 @@ func TestManager_WeeklyVendors(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	if len(resp.Vendors) != 5 {
-		t.Errorf("expected 5 vendors in response, got %d", len(resp.Vendors))
+	if len(resp.Vendors) != 6 {
+		t.Errorf("expected 6 vendors in response, got %d", len(resp.Vendors))
 	}
 
 	// 2. Watchlist test
@@ -111,8 +111,8 @@ func TestManager_WeeklyVendors(t *testing.T) {
 		t.Fatalf("expected ErrServiceOptedOut, got: %v", err)
 	}
 	// Still returns static vendor metadata and live schedule statuses
-	if len(respOptOut.Vendors) != 5 {
-		t.Errorf("expected 5 vendor statuses even when opted out, got %d", len(respOptOut.Vendors))
+	if len(respOptOut.Vendors) != 6 {
+		t.Errorf("expected 6 vendor statuses even when opted out, got %d", len(respOptOut.Vendors))
 	}
 
 	// 4. Manual ownership test

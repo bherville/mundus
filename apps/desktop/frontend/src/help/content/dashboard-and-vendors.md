@@ -49,13 +49,14 @@ If you prefer jumping straight to your addon list, catalog browser, or role prof
 
 ## Weekly Reset Tracker
 
-The Weekly Reset Tracker automatically surfaces rotation inventories, vendor locations, and live-ticking reset countdowns for the 5 rotating vendors in *The Elder Scrolls Online*:
+The Weekly Reset Tracker automatically surfaces rotation inventories, vendor locations, and live-ticking reset countdowns for the 6 rotating vendors in *The Elder Scrolls Online*:
 
 ### Tracked Vendors & Reset Schedules
 
 | Vendor | Location | Reset Schedule | Currencies Accepted | Typical Stock |
 | :--- | :--- | :--- | :--- | :--- |
 | **Adhazabi Aba-daro** *(The Golden)* | Cyrodiil Alliance Border Gates | **Weekend:** Friday 00:00 UTC &ndash; Monday 12:00 UTC | Gold, Alliance Points (AP) | Gold Monster helms/shoulders, CP160 overland/dungeon jewelry |
+| **Dalvin Lindres** *(The Golden's Assistant)* | Cyrodiil Alliance Border Gates | **Weekend:** Friday 00:00 UTC &ndash; Monday 12:00 UTC | Gold, Alliance Points (AP) | Additional Cyrodiil PvP set jewelry during overflow rotations |
 | **Zanil Theran** *(Luxury Furnisher)* | Cicero's General Goods, Coldharbour | **Weekend:** Friday 00:00 UTC &ndash; Monday 12:00 UTC | Gold | Exclusive luxury furniture, statues, exotic flora |
 | **Filer Ool** | Infinite Archive Index, Apocrypha | **Weekly:** Tuesday 10:00 UTC | Archival Fortunes | Antiquity leads, class scripts, style pages, companion boxes |
 | **Tel Var Equipment Merchant** | Imperial City Sewer Bases | **Weekly:** Tuesday 10:00 UTC | Tel Var Stones | Imperial City monster gear lockboxes, powerful jewelry |

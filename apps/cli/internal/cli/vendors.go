@@ -17,6 +17,7 @@ func VendorsCmd() *cobra.Command {
 		Short:   "Track Elder Scrolls Online weekly vendor reset schedules and rotating stock",
 		Long: `Track weekly rotating vendor inventories and reset schedules for:
   • Adhazabi Aba-daro (The Golden Vendor in Cyrodiil)
+  • Dalvin Lindres (The Golden's Assistant in Cyrodiil)
   • Zanil Theran (Luxury Furnisher in Coldharbour)
   • Filer Ool (Infinite Archive in Apocrypha)
   • Tel Var Equipment Merchant (Imperial City Sewers)
@@ -160,7 +161,7 @@ func vendorsListCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVarP(&vendorID, "vendor", "V", "", "Filter by vendor ID (golden_vendor, luxury_furnisher, filer_ool, tel_var_merchant, script_vendor)")
+	cmd.Flags().StringVarP(&vendorID, "vendor", "V", "", "Filter by vendor ID (golden_vendor, golden_assistant, luxury_furnisher, filer_ool, tel_var_merchant, script_vendor)")
 	cmd.Flags().StringVarP(&currency, "currency", "C", "", "Filter by currency (gold, alliance_points, tel_var, archival_fortunes)")
 	cmd.Flags().StringVarP(&query, "query", "q", "", "Search item name or set name")
 	cmd.Flags().BoolVarP(&refresh, "refresh", "r", false, "Bypass local cache and query remote vendor endpoint")
