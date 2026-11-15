@@ -283,6 +283,7 @@ export function WeeklyVendorsSection() {
           >
             <option value="all">All Vendors</option>
             <option value="golden_vendor">Golden Vendor (Adhazabi Aba-daro)</option>
+            <option value="golden_assistant">Golden's Assistant (Dalvin Lindres)</option>
             <option value="luxury_furnisher">Luxury Furnisher (Zanil Theran)</option>
             <option value="filer_ool">Filer Ool (Infinite Archive)</option>
             <option value="tel_var_merchant">Tel Var Merchant</option>

@@ -3,6 +3,7 @@
  *
  * Automatically parses rotating vendor inventories for:
  * - Adhazabi Aba-daro (The Golden)
+ * - Dalvin Lindres (The Golden's Assistant)
  * - Zanil Theran (Luxury Furnisher)
  * - Filer Ool (Infinite / Endless Archive)
  *
@@ -95,6 +96,10 @@ export const VENDOR_URL_CONFIG: Record<
     url: "https://eso-hub.com/en/golden-vendor",
     titlePrefix: "Golden Vendor",
   },
+  golden_assistant: {
+    url: "https://eso-hub.com/en/vendors/dalvin-lindres",
+    titlePrefix: "The Golden's Assistant",
+  },
   luxury_furnisher: {
     url: "https://eso-hub.com/en/luxury-furnisher",
     titlePrefix: "Luxury Vendor",
@@ -154,7 +159,7 @@ export function categorizeItem(
   const lowerName = name.toLowerCase();
   const lowerImg = imageUrl.toLowerCase();
 
-  if (vendorId === "golden_vendor") {
+  if (vendorId === "golden_vendor" || vendorId === "golden_assistant") {
     if (lowerImg.includes("ring") || lowerName.includes("ring")) {
       return { category: "ring", type: "Ring", bind_type: "Bind on Equip" };
     }
@@ -207,6 +212,148 @@ export function categorizeItem(
 }
 
 /**
+ * Computes the ISO week identifier and UTC weekend window (Friday 00:00Z -> Monday 12:00Z)
+ * for the active or most recent weekend cycle containing `now`.
+ */
+function getWeekendRotationWindow(now: Date = new Date()): {
+  rotationId: string;
+  startTime: string;
+  endTime: string;
+} {
+  const daysSinceFriday = (now.getUTCDay() - 5 + 7) % 7;
+  const friday = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysSinceFriday),
+  );
+  const mondayEnd = new Date(friday.getTime() + 3 * 86_400_000 + 12 * 3_600_000);
+
+  // Calculate ISO 8601 week of the Friday starting this rotation
+  const d = new Date(friday.getTime());
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNum = Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+
+  return {
+    rotationId: `${d.getUTCFullYear()}-W${weekNum.toString().padStart(2, "0")}`,
+    startTime: friday.toISOString().replace(".000Z", "Z"),
+    endTime: mondayEnd.toISOString().replace(".000Z", "Z"),
+  };
+}
+
+/**
+ * Extracts VendorItem entries from an HTML section containing ESO-Hub item cards.
+ */
+function parseSectionItems(sectionHtml: string, canonicalId: string): VendorItem[] {
+  const cardChunks = sectionHtml.split(
+    /class="[^"]*flex items-center gap-4 p-4 bg-\[#101010\]/,
+  );
+  const items: VendorItem[] = [];
+
+  for (let c = 1; c < cardChunks.length; c++) {
+    const card = cardChunks[c];
+
+    // Extract item name
+    const titleMatch = card.match(/title="([^"]+)"/);
+    if (!titleMatch) continue;
+    const rawName = decodeHtmlEntities(titleMatch[1]);
+    if (!rawName) continue;
+
+    // Extract item link
+    const linkMatch = card.match(/href="([^"]+)"/);
+    let itemLink = linkMatch ? linkMatch[1] : "";
+    if (itemLink && !itemLink.startsWith("http")) {
+      itemLink = `https://eso-hub.com${itemLink}`;
+    }
+
+    // Extract image URL
+    const imgMatch = card.match(/src="([^"]+)"/);
+    let imageUrl = imgMatch ? imgMatch[1] : "";
+    if (imageUrl && !imageUrl.startsWith("http")) {
+      imageUrl = `https://eso-hub.com${imageUrl}`;
+    }
+
+    // Extract quality from style color
+    const colorMatch = card.match(/style="color:\s*([^"]+)"/);
+    const quality = colorMatch
+      ? detectQualityFromColor(colorMatch[1])
+      : "Legendary";
+
+    // Extract costs (ESO-Hub uses "AP" on golden-vendor and "Alliance points" on dalvin-lindres)
+    const goldMatch = card.match(/([\d,]+)\s*Gold/i);
+    const apMatch = card.match(/([\d,]+)\s*(?:AP|Alliance\s*points)\b/i);
+    const afMatch = card.match(/([\d,]+)\s*Archival Fortunes/i);
+
+    const goldCost = goldMatch
+      ? parseInt(goldMatch[1].replace(/,/g, ""), 10)
+      : undefined;
+    const apCost = apMatch
+      ? parseInt(apMatch[1].replace(/,/g, ""), 10)
+      : undefined;
+    const afCost = afMatch
+      ? parseInt(afMatch[1].replace(/,/g, ""), 10)
+      : undefined;
+
+    let currency: "gold" | "alliance_points" | "archival_fortunes" = "gold";
+    let cost = 0;
+
+    if (afCost !== undefined) {
+      currency = "archival_fortunes";
+      cost = afCost;
+    } else if (goldCost !== undefined) {
+      currency = "gold";
+      cost = goldCost;
+    } else if (apCost !== undefined) {
+      currency = "alliance_points";
+      cost = apCost;
+    }
+
+    const { category, type, bind_type } = categorizeItem(canonicalId, rawName, imageUrl);
+
+    const slug = rawName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const itemId = `${slug}-${items.length}`;
+
+    const prices: VendorItemPrice[] = [];
+    if (goldCost !== undefined) {
+      prices.push({ amount: goldCost, currency: "gold" });
+    }
+    if (apCost !== undefined) {
+      prices.push({ amount: apCost, currency: "alliance_points" });
+    }
+    if (afCost !== undefined) {
+      prices.push({ amount: afCost, currency: "archival_fortunes" });
+    }
+    if (prices.length === 0 && cost > 0) {
+      prices.push({ amount: cost, currency: currency as any });
+    }
+
+    items.push({
+      id: itemId,
+      name: rawName,
+      category,
+      set_name: rawName,
+      slot: type,
+      bind_type,
+      quality,
+      prices,
+      icon_url: imageUrl,
+      item_url: itemLink,
+      type,
+      currency,
+      cost,
+      gold_cost: goldCost,
+      ap_cost: apCost,
+      image_url: imageUrl,
+      item_link: itemLink,
+    });
+  }
+
+  return items;
+}
+
+/**
  * Parses all weekly vendor sections found within the HTML document.
  */
 export function parseVendorPageHtml(
@@ -226,6 +373,27 @@ export function parseVendorPageHtml(
 
   const headerMatches = [...html.matchAll(weekHeaderRegex)];
   if (headerMatches.length === 0) {
+    // Dalvin Lindres (golden_assistant) displays a single <section id="items-"> without week headers
+    if (canonicalId === "golden_assistant") {
+      const sectionMatch = html.match(/<section\b[^>]*id=["']items-["'][^>]*>([\s\S]*?)<\/section>/i);
+      const sectionHtml = sectionMatch ? sectionMatch[1] : html;
+      const items = parseSectionItems(sectionHtml, canonicalId);
+      if (items.length === 0) {
+        return [];
+      }
+      const { rotationId, startTime, endTime } = getWeekendRotationWindow();
+      return [
+        {
+          vendor_id: canonicalId,
+          rotation_id: rotationId,
+          start_time: startTime,
+          end_time: endTime,
+          items,
+          source_url: sourceUrl,
+          updated_at: new Date().toISOString(),
+        },
+      ];
+    }
     return [];
   }
 
@@ -262,112 +430,7 @@ export function parseVendorPageHtml(
       endTime = endApprox.toISOString();
     }
 
-    // Split section into card containers
-    const cardChunks = sectionHtml.split(
-      /class="[^"]*flex items-center gap-4 p-4 bg-\[#101010\]/,
-    );
-    const items: VendorItem[] = [];
-
-    for (let c = 1; c < cardChunks.length; c++) {
-      const card = cardChunks[c];
-
-      // Extract item name
-      const titleMatch = card.match(/title="([^"]+)"/);
-      if (!titleMatch) continue;
-      const rawName = decodeHtmlEntities(titleMatch[1]);
-      if (!rawName) continue;
-
-      // Extract item link
-      const linkMatch = card.match(/href="([^"]+)"/);
-      let itemLink = linkMatch ? linkMatch[1] : "";
-      if (itemLink && !itemLink.startsWith("http")) {
-        itemLink = `https://eso-hub.com${itemLink}`;
-      }
-
-      // Extract image URL
-      const imgMatch = card.match(/src="([^"]+)"/);
-      let imageUrl = imgMatch ? imgMatch[1] : "";
-      if (imageUrl && !imageUrl.startsWith("http")) {
-        imageUrl = `https://eso-hub.com${imageUrl}`;
-      }
-
-      // Extract quality from style color
-      const colorMatch = card.match(/style="color:\s*([^"]+)"/);
-      const quality = colorMatch
-        ? detectQualityFromColor(colorMatch[1])
-        : "Legendary";
-
-      // Extract costs
-      const goldMatch = card.match(/([\d,]+)\s*Gold/i);
-      const apMatch = card.match(/([\d,]+)\s*AP/i);
-      const afMatch = card.match(/([\d,]+)\s*Archival Fortunes/i);
-
-      const goldCost = goldMatch
-        ? parseInt(goldMatch[1].replace(/,/g, ""), 10)
-        : undefined;
-      const apCost = apMatch
-        ? parseInt(apMatch[1].replace(/,/g, ""), 10)
-        : undefined;
-      const afCost = afMatch
-        ? parseInt(afMatch[1].replace(/,/g, ""), 10)
-        : undefined;
-
-      let currency: "gold" | "alliance_points" | "archival_fortunes" = "gold";
-      let cost = 0;
-
-      if (afCost !== undefined) {
-        currency = "archival_fortunes";
-        cost = afCost;
-      } else if (goldCost !== undefined) {
-        currency = "gold";
-        cost = goldCost;
-      } else if (apCost !== undefined) {
-        currency = "alliance_points";
-        cost = apCost;
-      }
-
-      const { category, type, bind_type } = categorizeItem(canonicalId, rawName, imageUrl);
-
-      const slug = rawName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
-      const itemId = `${slug}-${items.length}`;
-
-      const prices: VendorItemPrice[] = [];
-      if (goldCost !== undefined) {
-        prices.push({ amount: goldCost, currency: "gold" });
-      }
-      if (apCost !== undefined) {
-        prices.push({ amount: apCost, currency: "alliance_points" });
-      }
-      if (afCost !== undefined) {
-        prices.push({ amount: afCost, currency: "archival_fortunes" });
-      }
-      if (prices.length === 0 && cost > 0) {
-        prices.push({ amount: cost, currency: currency as any });
-      }
-
-      items.push({
-        id: itemId,
-        name: rawName,
-        category,
-        set_name: rawName,
-        slot: type,
-        bind_type,
-        quality,
-        prices,
-        icon_url: imageUrl,
-        item_url: itemLink,
-        type,
-        currency,
-        cost,
-        gold_cost: goldCost,
-        ap_cost: apCost,
-        image_url: imageUrl,
-        item_link: itemLink,
-      });
-    }
+    const items = parseSectionItems(sectionHtml, canonicalId);
 
     if (items.length > 0) {
       rotations.push({
@@ -683,8 +746,8 @@ export async function syncAllVendors(
   rotations: VendorRotation[];
   errors: string[];
 }> {
-  // Sync canonical vendors: golden_vendor, luxury_furnisher, filer_ool
-  const vendorIds = ["golden_vendor", "luxury_furnisher", "filer_ool"];
+  // Sync canonical vendors: golden_vendor, golden_assistant, luxury_furnisher, filer_ool
+  const vendorIds = ["golden_vendor", "golden_assistant", "luxury_furnisher", "filer_ool"];
   const allRotations: VendorRotation[] = [];
   const errors: string[] = [];
 

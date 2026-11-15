@@ -742,6 +742,7 @@ Track Elder Scrolls Online weekly vendor reset schedules and rotating stock
 
 Track weekly rotating vendor inventories and reset schedules for:
   • Adhazabi Aba-daro (The Golden Vendor in Cyrodiil)
+  • Dalvin Lindres (The Golden's Assistant in Cyrodiil)
   • Zanil Theran (Luxury Furnisher in Coldharbour)
   • Filer Ool (Infinite Archive in Apocrypha)
   • Tel Var Equipment Merchant (Imperial City Sewers)
@@ -785,7 +786,7 @@ mundus-cli vendors list [flags]
 | `--query` | `-q` | "" | Search item name or set name |
 | `--refresh` | `-r` | `false` | Bypass local cache and query remote vendor endpoint |
 | `--unowned-only` | `-u` | `false` | Filter to unowned items only |
-| `--vendor` | `-V` | "" | Filter by vendor ID (golden_vendor, luxury_furnisher, filer_ool, tel_var_merchant, script_vendor) |
+| `--vendor` | `-V` | "" | Filter by vendor ID (golden_vendor, golden_assistant, luxury_furnisher, filer_ool, tel_var_merchant, script_vendor) |
 
 ## `mundus-cli vendors own`
 

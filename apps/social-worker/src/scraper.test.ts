@@ -258,7 +258,29 @@ describe("Dynamic Vendor Scraper", () => {
       }),
     };
 
+    const MOCK_ASSISTANT_HTML = `
+      <html><body>
+        <h1>The Golden&#039;s Assistant Dalvin Lindres - ESO</h1>
+        <section id="items-" class="bg-surface p-4 rounded">
+          <h2 class="text-white">Items sold in Cyrodiil</h2>
+          <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+            <img src="/storage/icons/gear_cyrodiil_neck.png" />
+            <a href="/en/sets/affliction" title="Afflicted Necklace" style="color: #E4C129">Afflicted Necklace</a>
+            <span>375,000 Alliance points</span>
+          </div>
+          <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+            <img src="/storage/icons/gear_cyrodiil_neck.png" />
+            <a href="/en/sets/alessian-order" title="Alessian Necklace" style="color: #E4C129">Alessian Necklace</a>
+            <span>375,000 Alliance points</span>
+          </div>
+        </section>
+      </body></html>
+    `;
+
     const mockFetch = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes("dalvin-lindres")) {
+        return { ok: true, status: 200, text: async () => MOCK_ASSISTANT_HTML };
+      }
       if (url.includes("golden")) {
         return { ok: true, status: 200, text: async () => MOCK_GOLDEN_NORMAL_HTML };
       }
@@ -269,9 +291,9 @@ describe("Dynamic Vendor Scraper", () => {
     });
 
     const result = await syncAllVendors({ DB: mockDb }, mockFetch as any);
-    expect(result.synced).toBe(3);
+    expect(result.synced).toBe(4);
     expect(result.errors).toHaveLength(0);
-    expect(preparedRuns).toHaveLength(3);
+    expect(preparedRuns).toHaveLength(4);
 
     // Verify bound args: vendor_id, rotation_id, start_time, end_time, items_json, source_url
     const goldenRun = preparedRuns.find((r) => r[0] === "golden_vendor");
@@ -280,6 +302,15 @@ describe("Dynamic Vendor Scraper", () => {
     const items = JSON.parse(goldenRun[4]);
     expect(items).toHaveLength(2);
     expect(items[0].name).toBe("Zaan's Helm");
+
+    const assistantRun = preparedRuns.find((r) => r[0] === "golden_assistant");
+    expect(assistantRun).toBeDefined();
+    const assistantItems = JSON.parse(assistantRun[4]);
+    expect(assistantItems).toHaveLength(2);
+    expect(assistantItems[0].name).toBe("Afflicted Necklace");
+    expect(assistantItems[0].ap_cost).toBe(375000);
+    expect(assistantItems[0].currency).toBe("alliance_points");
+    expect(assistantItems[0].category).toBe("necklace");
   });
 
   it("parseItemTooltipHtml extracts set bonuses and dimensions correctly", () => {
@@ -476,5 +507,33 @@ describe("Dynamic Vendor Scraper", () => {
     expect(annotatedLuxury.items[0].total_appearances).toBeGreaterThan(1);
     expect(annotatedLuxury.items[1].is_new_to_vendor).toBe(false);
     expect(annotatedLuxury.items[1].total_appearances).toBeGreaterThan(1);
+  });
+
+  it("parseVendorPageHtml parses Dalvin Lindres (golden_assistant) section without week headers", () => {
+    const dalvinHtml = `
+      <html><body>
+        <h1>The Golden&#039;s Assistant Dalvin Lindres - ESO</h1>
+        <section id="items-" class="bg-surface p-4 rounded">
+          <h2>Items sold in Cyrodiil</h2>
+          <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222] shadow-md rounded watermark-bg">
+            <img src="/storage/icons/gear_cyrodiil_neck.png" />
+            <a href="/en/sets/amulet-of-akatoshs-law" title="Amulet of Akatosh&#039;s Law" style="color: #E4C129">Amulet of Akatosh&#039;s Law</a>
+            <span>375,000 Alliance points</span>
+          </div>
+        </section>
+      </body></html>
+    `;
+    const rotations = parseVendorPageHtml(
+      dalvinHtml,
+      "golden_assistant",
+      "https://eso-hub.com/en/vendors/dalvin-lindres",
+    );
+    expect(rotations).toHaveLength(1);
+    expect(rotations[0].vendor_id).toBe("golden_assistant");
+    expect(rotations[0].rotation_id).toMatch(/^\d{4}-W\d{2}$/);
+    expect(rotations[0].items).toHaveLength(1);
+    expect(rotations[0].items[0].name).toBe("Amulet of Akatosh's Law");
+    expect(rotations[0].items[0].ap_cost).toBe(375000);
+    expect(rotations[0].items[0].category).toBe("necklace");
   });
 });

@@ -99,3 +99,43 @@ func TestClient_FetchCurrent(t *testing.T) {
 		t.Errorf("expected 1 match for query 'zaan', got %d", len(matches))
 	}
 }
+
+func TestGetMetadata_GoldenAssistant(t *testing.T) {
+	meta := esovendors.GetMetadata(esovendors.VendorGoldenAssistant)
+	if meta.ID != esovendors.VendorGoldenAssistant {
+		t.Fatalf("expected ID %q, got %q", esovendors.VendorGoldenAssistant, meta.ID)
+	}
+	if meta.Name != "Dalvin Lindres" {
+		t.Errorf("expected Name 'Dalvin Lindres', got %q", meta.Name)
+	}
+	if meta.Title != "The Golden's Assistant" {
+		t.Errorf("expected Title \"The Golden's Assistant\", got %q", meta.Title)
+	}
+	if meta.Schedule != esovendors.ScheduleWeekend {
+		t.Errorf("expected ScheduleWeekend, got %q", meta.Schedule)
+	}
+
+	all := esovendors.AllMetadata()
+	if len(all) != 6 {
+		t.Fatalf("expected 6 vendors in AllMetadata, got %d", len(all))
+	}
+
+	baseline := esovendors.GetBaselineRotations()
+	found := false
+	for _, rot := range baseline {
+		if rot.VendorID == esovendors.VendorGoldenAssistant && len(rot.Items) > 0 {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Errorf("expected VendorGoldenAssistant rotation with items in GetBaselineRotations")
+	}
+
+	// Verify weekend schedule status calculation for Golden's Assistant
+	saturday := time.Date(2026, 4, 18, 15, 0, 0, 0, time.UTC)
+	status := esovendors.StatusAt(esovendors.VendorGoldenAssistant, saturday)
+	if !status.IsActive {
+		t.Errorf("expected Golden's Assistant to be active on Saturday")
+	}
+}
