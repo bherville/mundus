@@ -9,6 +9,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/search"
+	"gitlab.com/bherville/mundus/libs/core/version"
 )
 
 // MundusProvider implements the AddonProvider interface for remote Mundus addons hosted on B2.
@@ -199,17 +200,26 @@ func (p *MundusProvider) GetUpdates(installed []domain.Addon, onProgress func(cu
 	}
 
 	var updates []domain.AddonMetadata
+	seen := make(map[string]bool)
 	total := len(installed)
 	for i, local := range installed {
 		if onProgress != nil {
 			onProgress(i+1, total, local.Metadata.Name)
 		}
-		if remote, ok := addonMap[local.Metadata.ID]; ok {
-			if local.Metadata.Version != remote.LatestVersion {
+		if local.Metadata.ID == "" {
+			continue
+		}
+		id := ensureMundusID(local.Metadata.ID)
+		if seen[id] {
+			continue
+		}
+		if remote, ok := addonMap[id]; ok {
+			if version.IsNewer(remote.LatestVersion, local.Metadata.Version) {
 				// Fetch full details
 				meta, err := p.GetAddon(remote.ID)
 				if err == nil {
 					updates = append(updates, meta)
+					seen[id] = true
 				}
 			}
 		}
@@ -220,16 +230,21 @@ func (p *MundusProvider) GetUpdates(installed []domain.Addon, onProgress func(cu
 // CheckUpdate checks a single installed addon against registry.
 func (p *MundusProvider) CheckUpdate(local domain.Addon) (*domain.AddonMetadata, error) {
 	addonID := cleanID(local.Metadata.ID)
+	if addonID == "" {
+		return nil, nil
+	}
+
 	m, err := p.client.FetchAddonManifest(addonID)
 	if err != nil {
 		return nil, err
 	}
 
-	if local.Metadata.Version != m.LatestVersion {
+	if version.IsNewer(m.LatestVersion, local.Metadata.Version) {
 		meta, err := p.GetAddon(addonID)
-		if err == nil {
-			return &meta, nil
+		if err != nil {
+			return nil, err
 		}
+		return &meta, nil
 	}
 	return nil, nil
 }

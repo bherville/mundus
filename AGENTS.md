@@ -87,6 +87,7 @@ Before considering any feature or bugfix complete:
 - [ ] **Help & Documentation Check**: Are user guides in `apps/desktop/frontend/src/help/content/` updated for new/modified features, contextual `<HelpButton topicId="..." />` triggers added where appropriate, and `pnpm sync:help` re-run if CLI, Privacy, or Search definitions changed?
 - [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/social-worker`)?
 - [ ] **Changeset & Release Notes Check**: Is a `.changeset/<name>.md` file included with user-facing, categorized descriptions (`### Features`, `### Improvements`, `### Fixes`) following Section 6?
+- [ ] **Merge Request Description Check**: Does the MR include a clear, structured description following Section 7 (never an empty `--fill` description)?
 
 ---
 
@@ -111,8 +112,9 @@ Organize changeset content under standard markdown headings:
 
 ### 3. Bullet Point Formatting
 
-- Start each bullet point with a bold feature or component title followed by a colon and the user-facing explanation:
+- Start each top-level bullet point with a bold feature or component title followed by a colon and a concise, player-friendly explanation (avoid internal file paths, symbol names, or infrastructure jargon):
   `- **<Feature or Topic>**: <Clear explanation of what changed and why it helps the player>.`
+- Keep each bullet focused on one user-visible change so the **What's New** dialog renders scannable highlight cards instead of long run-on paragraphs; use separate bullets when multiple user-facing fixes or features ship together.
 - To link directly to in-app documentation in the What's New dialog, append an optional `[Help: <topicId>]` tag:
   `- **Backup Automation**: Added scheduled snapshots before addon upgrades. [Help: backups#scheduled-snapshots]`
 
@@ -121,3 +123,15 @@ Organize changeset content under standard markdown headings:
 - Mundus is a multi-package monorepo (`mundus`, `desktop-frontend`, `desktop-backend`, `core`, `cli`).
 - Always specify all affected packages in the changeset frontmatter so versioning bumps accurately reflect user-facing packages.
 - Run `pnpm sync:changelog` whenever package changelogs need to be synchronized into `apps/desktop/CHANGELOG.md`.
+
+---
+
+## 7. Merge Request (MR) Authoring Guidelines
+
+Every Merge Request must include a thorough, structured description so reviewers and future contributors understand the problem, design, and verification without having to reverse-engineer the diff.
+
+- **Never rely on `glab mr create --fill` alone** when commits only have one-line titles; always pass an explicit `--description` (or update via `glab mr update`) with the following sections:
+  - `## Summary`: Concise explanation of the user-facing problem or goal and the root cause(s).
+  - `## Changes`: Key architectural, backend, frontend, CLI, and documentation changes (referencing affected packages/files).
+  - `## Verification`: Exact test suites, linters, and manual/live checks run after the final edit, along with observed results.
+  - `## Linked Issues` (when applicable): GitLab issue references (`Closes #<id>`, `Related to #<id>`).

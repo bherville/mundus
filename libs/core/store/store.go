@@ -163,14 +163,26 @@ func resolveCompanionAddonID(folderName, manifestTitle string) string {
 	fLower := strings.ToLower(folderName)
 	tLower := strings.ToLower(manifestTitle)
 
-	if fLower == "!mundusprofiler" || fLower == "mundusprofiler" || tLower == "mundus profiler" {
-		return "mundus:mundus-profiler"
+	companions := []struct {
+		folders []string
+		title   string
+		id      string
+	}{
+		{folders: []string{"!mundusprofiler", "mundusprofiler"}, title: "mundus profiler", id: "mundus:mundus-profiler"},
+		{folders: []string{"!mundusinspector", "mundusinspector"}, title: "mundus inspector", id: "mundus:mundus-inspector"},
+		{folders: []string{"!mundusreporter", "mundusreporter"}, title: "mundus reporter", id: "mundus:mundus-reporter"},
+		{folders: []string{"!mundusadvisor", "mundusadvisor"}, title: "mundus advisor", id: "mundus:mundus-advisor"},
 	}
-	if fLower == "!mundusinspector" || fLower == "mundusinspector" || tLower == "mundus inspector" {
-		return "mundus:mundus-inspector"
-	}
-	if fLower == "!mundusreporter" || fLower == "mundusreporter" || tLower == "mundus reporter" {
-		return "mundus:mundus-reporter"
+
+	for _, c := range companions {
+		if tLower == c.title {
+			return c.id
+		}
+		for _, f := range c.folders {
+			if fLower == f {
+				return c.id
+			}
+		}
 	}
 	return ""
 }

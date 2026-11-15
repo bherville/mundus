@@ -361,3 +361,155 @@ func TestMundusProvider_CloudflareCDN(t *testing.T) {
 		t.Errorf("Expected B2 authorize to not be called in cloudflare CDN mode, got %d", authorizeCalled)
 	}
 }
+
+func TestMundusProvider_UpdateChecksAndCacheBypass(t *testing.T) {
+	var cacheBypassIndex int32
+	var cacheBypassManifest int32
+	var cacheBypassArchive int32
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		noCache := r.Header.Get("Cache-Control") == "no-cache" && r.Header.Get("Pragma") == "no-cache"
+		switch r.URL.Path {
+		case "/index.json":
+			if noCache {
+				atomic.AddInt32(&cacheBypassIndex, 1)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(RegistryIndex{
+				SchemaVersion: "1.0",
+				Addons: []RegistryAddon{
+					{
+						ID:            "mundus-advisor",
+						Name:          "Mundus Advisor",
+						LatestVersion: "0.0.2",
+						ManifestURL:   "mundus-advisor/manifest.json",
+					},
+					{
+						ID:            "mundus-profiler",
+						Name:          "Mundus Profiler",
+						LatestVersion: "0.30.6",
+						ManifestURL:   "mundus-profiler/manifest.json",
+					},
+				},
+			})
+		case "/mundus-advisor/manifest.json":
+			if noCache {
+				atomic.AddInt32(&cacheBypassManifest, 1)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(RegistryAddonManifest{
+				SchemaVersion: "1.0",
+				ID:            "mundus-advisor",
+				Name:          "Mundus Advisor",
+				LatestVersion: "0.0.2",
+				Versions: []RegistryVersionInfo{
+					{
+						Version:     "0.0.2",
+						ReleaseDate: 1794800000,
+						ManifestURL: "mundus-advisor/versions/0.0.2/manifest.json",
+						ArchiveURL:  "mundus-advisor/versions/0.0.2/archive.zip",
+					},
+				},
+			})
+		case "/mundus-advisor/versions/0.0.2/manifest.json":
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(RegistryVersionManifest{
+				SchemaVersion: "1.0",
+				AddonID:       "mundus-advisor",
+				Version:       "0.0.2",
+				ReleaseDate:   1794800000,
+				ArchiveURL:    "mundus-advisor/versions/0.0.2/archive.zip",
+			})
+		case "/mundus-profiler/manifest.json":
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(RegistryAddonManifest{
+				SchemaVersion: "1.0",
+				ID:            "mundus-profiler",
+				Name:          "Mundus Profiler",
+				LatestVersion: "0.30.6",
+				Versions: []RegistryVersionInfo{
+					{
+						Version:     "0.30.6",
+						ReleaseDate: 1794800000,
+						ManifestURL: "mundus-profiler/versions/0.30.6/manifest.json",
+						ArchiveURL:  "mundus-profiler/versions/0.30.6/archive.zip",
+					},
+				},
+			})
+		case "/mundus-advisor/versions/0.0.2/archive.zip":
+			if noCache {
+				atomic.AddInt32(&cacheBypassArchive, 1)
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("zip-bytes"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ts.Close()
+
+	t.Setenv("MUNDUS_REGISTRY_URL", ts.URL)
+
+	p := NewMundusProvider("", "")
+
+	// Before ClearCache: edge-cache bypass headers must NOT be sent
+	if _, err := p.client.FetchIndex(); err != nil {
+		t.Fatalf("FetchIndex failed: %v", err)
+	}
+	if atomic.LoadInt32(&cacheBypassIndex) != 0 {
+		t.Errorf("Expected 0 cache-bypass headers before ClearCache, got %d", cacheBypassIndex)
+	}
+
+	// After ClearCache: metadata fetches send no-cache headers once per endpoint, archives never do
+	p.ClearCache()
+
+	// Unprefixed slug and prefixed ID both resolve; duplicate is deduplicated; 0.30.6 vs v0.30.6 does not trigger update
+	updates, err := p.GetUpdates([]domain.Addon{
+		{Metadata: domain.AddonMetadata{ID: "mundus-advisor", Version: "0.0.1"}},
+		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-advisor", Version: "0.0.1"}},
+		{Metadata: domain.AddonMetadata{ID: "mundus:mundus-profiler", Version: "v0.30.6"}},
+	}, nil)
+	if err != nil {
+		t.Fatalf("GetUpdates failed: %v", err)
+	}
+	if len(updates) != 1 || updates[0].ID != "mundus:mundus-advisor" || updates[0].Version != "0.0.2" {
+		t.Fatalf("Expected single update to mundus:mundus-advisor@0.0.2, got %+v", updates)
+	}
+	if atomic.LoadInt32(&cacheBypassIndex) != 1 {
+		t.Errorf("Expected 1 cache-bypass index request after ClearCache, got %d", cacheBypassIndex)
+	}
+	if atomic.LoadInt32(&cacheBypassManifest) != 1 {
+		t.Errorf("Expected 1 cache-bypass manifest request after ClearCache, got %d", cacheBypassManifest)
+	}
+
+	// Downloading an archive never sends no-cache
+	if _, err := p.client.get("mundus-advisor/versions/0.0.2/archive.zip"); err != nil {
+		t.Fatalf("archive fetch failed: %v", err)
+	}
+	if atomic.LoadInt32(&cacheBypassArchive) != 0 {
+		t.Errorf("Expected no cache-bypass header on archive download, got %d", cacheBypassArchive)
+	}
+
+	// Downgrade check: local 0.1.0 must NOT report an update when remote is 0.0.2
+	upDowngrade, err := p.CheckUpdate(domain.Addon{
+		Metadata: domain.AddonMetadata{ID: "mundus:mundus-advisor", Version: "0.1.0"},
+	})
+	if err != nil {
+		t.Fatalf("CheckUpdate failed: %v", err)
+	}
+	if upDowngrade != nil {
+		t.Errorf("Expected nil update when installed (0.1.0) > remote (0.0.2), got %+v", upDowngrade)
+	}
+
+	// Normal upgrade check: local 0.0.1 reports update to 0.0.2
+	p.ClearCache()
+	upUpgrade, err := p.CheckUpdate(domain.Addon{
+		Metadata: domain.AddonMetadata{ID: "mundus:mundus-advisor", Version: "0.0.1"},
+	})
+	if err != nil || upUpgrade == nil || upUpgrade.Version != "0.0.2" {
+		t.Fatalf("Expected update to 0.0.2, got %+v, err=%v", upUpgrade, err)
+	}
+	if atomic.LoadInt32(&cacheBypassManifest) != 2 {
+		t.Errorf("Expected second cache-bypass manifest request after second ClearCache, got %d", cacheBypassManifest)
+	}
+}

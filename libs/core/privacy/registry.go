@@ -78,6 +78,7 @@ var allRegisteredServices = []ServiceDefinition{
 		Endpoints: []string{
 			"https://api.esoui.com/*",
 			"https://apps.bherville.com/mundus/catalog/*",
+			"https://apps.bherville.com/mundus-addons/*",
 		},
 		TitleKey:       "settings.privacy.addonUpdatesTitle",
 		DescKey:        "settings.privacy.addonUpdatesDesc",
