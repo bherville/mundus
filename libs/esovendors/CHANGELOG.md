@@ -1,5 +1,13 @@
 # esovendors
 
+## 0.2.0
+
+### Minor Changes
+
+### Features
+
+- **Weekly Reset Tracker (The Golden's Assistant)**: Added tracking support for **Dalvin Lindres (The Golden's Assistant)** alongside The Golden in Cyrodiil, including live weekly scraping of overflow PvP jewelry stock, historical rotation appearances, Desktop Dashboard & CLI filtering (`golden_assistant`), and weekend reset countdowns. [Help: dashboard-and-vendors#weekly-reset-tracker]
+
 ## 0.1.1
 
 ### Patch Changes
