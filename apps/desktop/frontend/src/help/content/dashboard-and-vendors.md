@@ -66,7 +66,10 @@ The Weekly Reset Tracker automatically surfaces rotation inventories, vendor loc
 ## Filtering & Historical Rotations
 
 - **Unified Search & Filter**: Use the persistent toolbar to filter items across Current Inventory, Archive, and Watchlist by item name, set name, category, vendor, or currency (Gold, AP, Tel Var, Archival Fortunes).
+- **Unowned Only Filter**: Toggle the **Unowned Only** button in the toolbar to instantly hide items you already own, have learned, or have collected in your Stickerbook.
 - **Interactive Item Cards**: Click any item card to slide down a detailed drawer showing ESO-Hub tooltips, set bonuses `(1 item)`–`(5 items)`, furnishing dimensions, scribing effects, and direct links.
+- **Vendor Debut & New in ESO Badges**: Items that have never before been sold by a vendor receive a `★ Vendor Debut` badge. Items released in recent game updates/DLCs receive a `New in ESO (U44)` badge. The slide-down drawer shows total historical appearance counts and the last appearance date.
+- **Owned Item Detection**: Mundus automatically checks your local `SavedVariables/` files (supporting *Inventory Insight*, *Character Knowledge*, and *Item Set Browser*) to display `✓ Collected`, `✓ In Bags`, or `✓ Learned` badges. You can also click any item's badge to manually mark or unmark it as owned.
 - **Archive Tab**: Browse past weeks' rotations organized by vendor and cycle. Each historical item card displays a muted **Historical Price** indicator and includes full slide-down details and star controls.
 
 ---
@@ -103,8 +106,15 @@ mundus-cli vendors status
 # List current items from all rotating vendors
 mundus-cli vendors list
 
+# Filter for unowned items only
+mundus-cli vendors list --unowned-only
+
 # Filter for monster sets or specific vendors
 mundus-cli vendors list --vendor golden_vendor --currency alliance_points
+
+# Manually mark an item as owned or unowned
+mundus-cli vendors own "Zaan's Helm"
+mundus-cli vendors unown "Zaan's Helm"
 
 # Add an item to your reset watchlist
 mundus-cli vendors watch add "Zaan"

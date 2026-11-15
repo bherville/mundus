@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/inventory"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/notify"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
@@ -21,11 +22,12 @@ import (
 	"gitlab.com/bherville/mundus/libs/esovendors"
 )
 
-// VendorViewItem decorates an esovendors.VendorItem with user-specific watchlist match state.
+// VendorViewItem decorates an esovendors.VendorItem with user-specific watchlist match state and ownership.
 type VendorViewItem struct {
 	esovendors.VendorItem
-	IsWatched    bool   `json:"is_watched"`
-	WatchPattern string `json:"watch_pattern,omitempty"`
+	IsWatched    bool                        `json:"is_watched"`
+	WatchPattern string                      `json:"watch_pattern,omitempty"`
+	Ownership    *esovendors.OwnershipStatus `json:"ownership,omitempty"`
 }
 
 // VendorViewRotation decorates an esovendors.VendorRotation with watchlist-aware items.
@@ -115,7 +117,7 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 		// Verify privacy requirement before initiating outbound network fetch
 		if err := privacy.RequireEnabled(cfg, privacy.ServiceWeeklyVendors); err != nil {
 			// If privacy is disabled, we still return the static vendor metadata and live schedule status!
-			return m.assembleResponse(nil, cfg.VendorWatchlist, time.Now()), err
+			return m.assembleResponse(nil, &cfg, time.Now()), err
 		}
 
 		fetched, err := m.client.GetCurrentRotations(ctx)
@@ -124,16 +126,16 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 			// Fallback to disk cache if available
 			if cachedRotations, cacheTime, ok := m.loadDiskCache(); ok {
 				rotations = cachedRotations
-				return m.assembleResponse(rotations, cfg.VendorWatchlist, cacheTime), nil
+				return m.assembleResponse(rotations, &cfg, cacheTime), nil
 			}
 			// Fallback to baseline rotations if network failed and no disk cache
 			baseline := esovendors.GetBaselineRotations()
 			if len(baseline) > 0 {
 				m.saveDiskCache(baseline)
-				return m.assembleResponse(baseline, cfg.VendorWatchlist, time.Now()), nil
+				return m.assembleResponse(baseline, &cfg, time.Now()), nil
 			}
 			// Return schedule statuses without inventory if network failed and no cache
-			return m.assembleResponse(nil, cfg.VendorWatchlist, time.Time{}), fmt.Errorf("unable to load weekly vendors: %w", err)
+			return m.assembleResponse(nil, &cfg, time.Time{}), fmt.Errorf("unable to load weekly vendors: %w", err)
 		}
 
 		if len(fetched) == 0 {
@@ -146,10 +148,10 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 
 	m.evaluateWatchlistNotifications(rotations, cfg)
 
-	return m.assembleResponse(rotations, cfg.VendorWatchlist, time.Now()), nil
+	return m.assembleResponse(rotations, &cfg, time.Now()), nil
 }
 
-// GetVendorHistory returns rotation history for a specific vendor decorated with watchlist matches.
+// GetVendorHistory returns rotation history for a specific vendor decorated with watchlist matches and ownership.
 func (m *Manager) GetVendorHistory(ctx context.Context, id esovendors.VendorID, page int) ([]VendorViewRotation, error) {
 	cfg, err := m.store.GetConfig()
 	if err != nil {
@@ -167,6 +169,7 @@ func (m *Manager) GetVendorHistory(ctx context.Context, id esovendors.VendorID, 
 		history = esovendors.GetBaselineHistory(id)
 	}
 
+	scanner := m.getOwnershipScanner(&cfg)
 	res := make([]VendorViewRotation, len(history))
 	for i, rot := range history {
 		viewItems := make([]VendorViewItem, len(rot.Items))
@@ -175,10 +178,12 @@ func (m *Manager) GetVendorHistory(ctx context.Context, id esovendors.VendorID, 
 				it.Prices = []esovendors.Price{}
 			}
 			isWatched, pattern := isItemWatched(it, id, cfg.VendorWatchlist)
+			ownership := scanner.CheckOwnership(it.Name, it.SetName)
 			viewItems[j] = VendorViewItem{
 				VendorItem:   it,
 				IsWatched:    isWatched,
 				WatchPattern: pattern,
+				Ownership:    &ownership,
 			}
 		}
 		res[i] = VendorViewRotation{
@@ -271,7 +276,65 @@ func (m *Manager) RemoveWatchItem(idOrPattern string) ([]domain.VendorWatchItem,
 	return cfg.VendorWatchlist, nil
 }
 
-func (m *Manager) assembleResponse(rotations []esovendors.VendorRotation, watchlist []domain.VendorWatchItem, cachedAt time.Time) *WeeklyVendorsResponse {
+// ToggleManualItemOwnership toggles the manual ownership state of an item.
+func (m *Manager) ToggleManualItemOwnership(itemName string, owned bool) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	cfg, err := m.store.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	normTarget := inventory.NormalizeName(itemName)
+	var updated []string
+	exists := false
+	for _, it := range cfg.ManualOwnedItems {
+		if inventory.NormalizeName(it) == normTarget {
+			exists = true
+			if !owned {
+				continue // remove
+			}
+		}
+		updated = append(updated, it)
+	}
+
+	if owned && !exists && normTarget != "" {
+		updated = append(updated, itemName)
+	}
+
+	cfg.ManualOwnedItems = updated
+	return m.store.SaveConfig(cfg)
+}
+
+func (m *Manager) getOwnershipScanner(cfg *store.Config) *inventory.OwnershipScanner {
+	svPath := ""
+	if cfg != nil {
+		svPath = cfg.SavedVariablesPath
+		if svPath == "" && cfg.AddonPath != "" {
+			svPath = filepath.Join(filepath.Dir(cfg.AddonPath), "SavedVariables")
+		}
+		if svPath == "" && cfg.DefaultContext != "" {
+			if ctx, ok := cfg.Contexts[cfg.DefaultContext]; ok {
+				svPath = ctx.SavedVariablesPath
+				if svPath == "" && ctx.AddonPath != "" {
+					svPath = filepath.Join(filepath.Dir(ctx.AddonPath), "SavedVariables")
+				}
+			}
+		}
+		return inventory.NewOwnershipScanner(svPath, cfg.ManualOwnedItems)
+	}
+	return inventory.NewOwnershipScanner("", nil)
+}
+
+func (m *Manager) assembleResponse(rotations []esovendors.VendorRotation, cfg *store.Config, cachedAt time.Time) *WeeklyVendorsResponse {
+	var watchlist []domain.VendorWatchItem
+	if cfg != nil {
+		watchlist = cfg.VendorWatchlist
+	}
+
+	scanner := m.getOwnershipScanner(cfg)
+
 	rotMap := make(map[esovendors.VendorID]esovendors.VendorRotation)
 	for _, r := range rotations {
 		rotMap[r.VendorID] = r
@@ -307,10 +370,12 @@ func (m *Manager) assembleResponse(rotations []esovendors.VendorRotation, watchl
 				if isWatched {
 					totalMatches++
 				}
+				ownership := scanner.CheckOwnership(item.Name, item.SetName)
 				viewRot.Items[j] = VendorViewItem{
 					VendorItem:   item,
 					IsWatched:    isWatched,
 					WatchPattern: pattern,
+					Ownership:    &ownership,
 				}
 			}
 

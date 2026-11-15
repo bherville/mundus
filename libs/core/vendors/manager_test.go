@@ -114,4 +114,48 @@ func TestManager_WeeklyVendors(t *testing.T) {
 	if len(respOptOut.Vendors) != 5 {
 		t.Errorf("expected 5 vendor statuses even when opted out, got %d", len(respOptOut.Vendors))
 	}
+
+	// 4. Manual ownership test
+	st.cfg.WeeklyVendorsEnabled = true
+	if err := mgr.ToggleManualItemOwnership("Zaan's Helm", true); err != nil {
+		t.Fatalf("failed to toggle manual item ownership: %v", err)
+	}
+
+	respOwned, err := mgr.GetWeeklyVendors(context.Background(), false)
+	if err != nil {
+		t.Fatalf("failed to get vendors: %v", err)
+	}
+	foundOwned := false
+	for _, v := range respOwned.Vendors {
+		if v.Rotation != nil {
+			for _, item := range v.Rotation.Items {
+				if item.Name == "Zaan's Helm" {
+					if item.Ownership == nil || item.Ownership.Status != "owned" {
+						t.Fatalf("expected Zaan's Helm to be owned, got %+v", item.Ownership)
+					}
+					foundOwned = true
+				}
+			}
+		}
+	}
+	if !foundOwned {
+		t.Fatalf("expected to find Zaan's Helm in rotations")
+	}
+
+	// Toggle unowned
+	if err := mgr.ToggleManualItemOwnership("Zaan's Helm", false); err != nil {
+		t.Fatalf("failed to untoggle ownership: %v", err)
+	}
+	respUnowned, _ := mgr.GetWeeklyVendors(context.Background(), false)
+	for _, v := range respUnowned.Vendors {
+		if v.Rotation != nil {
+			for _, item := range v.Rotation.Items {
+				if item.Name == "Zaan's Helm" {
+					if item.Ownership == nil || item.Ownership.Status != "unowned" {
+						t.Fatalf("expected Zaan's Helm to be unowned after toggle, got %+v", item.Ownership)
+					}
+				}
+			}
+		}
+	}
 }

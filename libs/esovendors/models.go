@@ -38,24 +38,36 @@ type Price struct {
 	Currency CurrencyType `json:"currency"`
 }
 
+// OwnershipStatus indicates whether and how an item is owned or collected by the player.
+type OwnershipStatus struct {
+	Status string `json:"status"`           // "unowned", "collected", "in_inventory", "learned", "owned"
+	Source string `json:"source,omitempty"` // "Inventory Insight", "Character Knowledge", "Item Set Browser", "Manual"
+	Detail string `json:"detail,omitempty"` // e.g. "Bank", "Stickerbook", "Character: Valen"
+}
+
 // VendorItem represents a single item available from a weekly vendor.
 type VendorItem struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Category     string   `json:"category"` // e.g. "Monster Set", "Overland Jewelry", "Furnishing", "Lead", "Script"
-	SetName      string   `json:"set_name,omitempty"`
-	WeightOrSlot string   `json:"slot,omitempty"` // "Head", "Shoulders", "Ring", "Necklace", "Affix", etc.
-	BindType     string   `json:"bind_type,omitempty"`
-	Quality      string   `json:"quality,omitempty"`
-	Prices       []Price  `json:"prices"`
-	IconURL      string   `json:"icon_url,omitempty"`
-	ItemURL      string   `json:"item_url,omitempty"`
-	Notes        string   `json:"notes,omitempty"`
-	Description  string   `json:"description,omitempty"`
-	Bonuses      []string `json:"bonuses,omitempty"`
-	Dimensions   string   `json:"dimensions,omitempty"`
-	SourceInfo   string   `json:"source_info,omitempty"`
-	ArmorType    string   `json:"armor_type,omitempty"`
+	ID               string   `json:"id"`
+	Name             string   `json:"name"`
+	Category         string   `json:"category"` // e.g. "Monster Set", "Overland Jewelry", "Furnishing", "Lead", "Script"
+	SetName          string   `json:"set_name,omitempty"`
+	WeightOrSlot     string   `json:"slot,omitempty"` // "Head", "Shoulders", "Ring", "Necklace", "Affix", etc.
+	BindType         string   `json:"bind_type,omitempty"`
+	Quality          string   `json:"quality,omitempty"`
+	Prices           []Price  `json:"prices"`
+	IconURL          string   `json:"icon_url,omitempty"`
+	ItemURL          string   `json:"item_url,omitempty"`
+	Notes            string   `json:"notes,omitempty"`
+	Description      string   `json:"description,omitempty"`
+	Bonuses          []string `json:"bonuses,omitempty"`
+	Dimensions       string   `json:"dimensions,omitempty"`
+	SourceInfo       string   `json:"source_info,omitempty"`
+	ArmorType        string   `json:"armor_type,omitempty"`
+	IsNewToVendor    bool     `json:"is_new_to_vendor,omitempty"`
+	TotalAppearances int      `json:"total_appearances,omitempty"`
+	LastSeenAt       string   `json:"last_seen_at,omitempty"`
+	IsNewInEso       bool     `json:"is_new_in_eso,omitempty"`
+	ReleasePatch     string   `json:"release_patch,omitempty"`
 }
 
 // VendorItemDetails represents extended tooltip information from ESO-Hub.

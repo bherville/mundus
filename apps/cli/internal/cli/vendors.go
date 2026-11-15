@@ -29,16 +29,19 @@ All network requests are governed by Mundus Privacy Controls (weekly_vendors).`,
 	cmd.AddCommand(vendorsStatusCmd())
 	cmd.AddCommand(vendorsHistoryCmd())
 	cmd.AddCommand(vendorsWatchCmd())
+	cmd.AddCommand(vendorsOwnCmd())
+	cmd.AddCommand(vendorsUnownCmd())
 
 	return cmd
 }
 
 func vendorsListCmd() *cobra.Command {
 	var (
-		vendorID string
-		currency string
-		query    string
-		refresh  bool
+		vendorID    string
+		currency    string
+		query       string
+		refresh     bool
+		unownedOnly bool
 	)
 
 	cmd := &cobra.Command{
@@ -69,6 +72,11 @@ func vendorsListCmd() *cobra.Command {
 				}
 
 				for _, item := range card.Rotation.Items {
+					// Unowned filter
+					if unownedOnly && item.Ownership != nil && item.Ownership.Status != "unowned" {
+						continue
+					}
+
 					// Currency filter
 					if currency != "" {
 						matchedCurr := false
@@ -99,27 +107,41 @@ func vendorsListCmd() *cobra.Command {
 						priceStrs = append(priceStrs, fmt.Sprintf("%d %s", p.Amount, formatCurrency(p.Currency)))
 					}
 
-					watchedMark := ""
+					displayPrefix := ""
 					if item.IsWatched {
-						watchedMark = "★ "
+						displayPrefix += "★ "
+					}
+					if item.IsNewToVendor {
+						displayPrefix += "[Debut] "
+					} else if item.IsNewInEso {
+						displayPrefix += "[New] "
+					}
+
+					ownershipStr := "Unowned"
+					if item.Ownership != nil && item.Ownership.Status != "" {
+						ownershipStr = strings.Title(item.Ownership.Status)
 					}
 
 					rows = append(rows, []string{
 						card.Metadata.Name,
-						watchedMark + item.Name,
+						displayPrefix + item.Name,
 						item.Category,
 						strings.Join(priceStrs, " / "),
+						ownershipStr,
 						card.Status.FormattedDuration,
 					})
 
 					rawItems = append(rawItems, map[string]interface{}{
-						"vendor":     card.Metadata.Name,
-						"vendor_id":  card.Metadata.ID,
-						"item":       item.Name,
-						"category":   item.Category,
-						"prices":     item.Prices,
-						"is_watched": item.IsWatched,
-						"time_left":  card.Status.FormattedDuration,
+						"vendor":           card.Metadata.Name,
+						"vendor_id":        card.Metadata.ID,
+						"item":             item.Name,
+						"category":         item.Category,
+						"prices":           item.Prices,
+						"is_watched":       item.IsWatched,
+						"is_new_to_vendor": item.IsNewToVendor,
+						"is_new_in_eso":    item.IsNewInEso,
+						"ownership":        item.Ownership,
+						"time_left":        card.Status.FormattedDuration,
 					})
 				}
 			}
@@ -133,7 +155,7 @@ func vendorsListCmd() *cobra.Command {
 				return nil
 			}
 
-			headers := []string{"Vendor", "Item", "Category", "Price", "Time Left"}
+			headers := []string{"Vendor", "Item", "Category", "Price", "Ownership", "Time Left"}
 			return Print(rawItems, headers, rows)
 		},
 	}
@@ -142,6 +164,7 @@ func vendorsListCmd() *cobra.Command {
 	cmd.Flags().StringVarP(&currency, "currency", "C", "", "Filter by currency (gold, alliance_points, tel_var, archival_fortunes)")
 	cmd.Flags().StringVarP(&query, "query", "q", "", "Search item name or set name")
 	cmd.Flags().BoolVarP(&refresh, "refresh", "r", false, "Bypass local cache and query remote vendor endpoint")
+	cmd.Flags().BoolVarP(&unownedOnly, "unowned-only", "u", false, "Filter to unowned items only")
 
 	return cmd
 }
@@ -355,6 +378,52 @@ func vendorsWatchCmd() *cobra.Command {
 	})
 
 	return watchCmd
+}
+
+func vendorsOwnCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "own <item-name>",
+		Short: "Mark an item or set as manually owned",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cliCtx, err := InitContext()
+			if err != nil {
+				return err
+			}
+
+			itemName := args[0]
+			if err := cliCtx.VendorManager.ToggleManualItemOwnership(itemName, true); err != nil {
+				PrintError(err)
+				return err
+			}
+
+			fmt.Fprintf(OutWriter, "Successfully marked %q as owned.\n", itemName)
+			return nil
+		},
+	}
+}
+
+func vendorsUnownCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "unown <item-name>",
+		Short: "Remove an item from manually marked owned list",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cliCtx, err := InitContext()
+			if err != nil {
+				return err
+			}
+
+			itemName := args[0]
+			if err := cliCtx.VendorManager.ToggleManualItemOwnership(itemName, false); err != nil {
+				PrintError(err)
+				return err
+			}
+
+			fmt.Fprintf(OutWriter, "Successfully marked %q as unowned.\n", itemName)
+			return nil
+		},
+	}
 }
 
 func formatCurrency(c esovendors.CurrencyType) string {

@@ -4,6 +4,7 @@ import {
   parseItemTooltipHtml,
   fetchAndParseVendor,
   syncAllVendors,
+  computeRotationAppearances,
   VENDOR_URL_CONFIG,
 } from "./scraper";
 
@@ -306,5 +307,84 @@ describe("Dynamic Vendor Scraper", () => {
     expect(details.bonuses![0]).toContain("(1 item)");
     expect(details.dimensions).toBe("2.72 × 16.23 × 2.89 m");
     expect(details.icon_url).toBe("https://eso-hub.com/storage/icons/gear_zaan_helm.png");
+  });
+
+  it("parseItemTooltipHtml detects release_patch and is_new_in_eso", () => {
+    const mockPatchHtml = `
+      <html>
+        <body>
+          <h1>Lucent Echoes</h1>
+          <div>Introduced with Update 44</div>
+        </body>
+      </html>
+    `;
+    const details = parseItemTooltipHtml(mockPatchHtml, "https://eso-hub.com/en/sets/lucent-echoes");
+    expect(details.release_patch).toBe("Update 44");
+    expect(details.is_new_in_eso).toBe(true);
+  });
+
+  it("computeRotationAppearances tracks debuts, counts, and last seen timestamps", () => {
+    const rot1 = {
+      vendor_id: "golden_vendor",
+      rotation_id: "2026-W40",
+      start_time: "2026-10-01T00:00:00Z",
+      end_time: "2026-10-04T00:00:00Z",
+      source_url: "",
+      items: [
+        {
+          id: "zaan",
+          name: "Zaan's Helm",
+          category: "Monster Set",
+          prices: [],
+          type: "Helm",
+          currency: "gold" as const,
+          cost: 100000,
+        },
+      ],
+    };
+
+    const rot2 = {
+      vendor_id: "golden_vendor",
+      rotation_id: "2026-W45",
+      start_time: "2026-11-05T00:00:00Z",
+      end_time: "2026-11-08T00:00:00Z",
+      source_url: "",
+      items: [
+        {
+          id: "zaan",
+          name: "Zaan's Helm",
+          category: "Monster Set",
+          prices: [],
+          type: "Helm",
+          currency: "gold" as const,
+          cost: 100000,
+        },
+        {
+          id: "iceheart",
+          name: "Iceheart's Helm",
+          category: "Monster Set",
+          prices: [],
+          type: "Helm",
+          currency: "gold" as const,
+          cost: 100000,
+        },
+      ],
+    };
+
+    const result = computeRotationAppearances([rot1, rot2]);
+    expect(result).toHaveLength(2);
+
+    // Week 40 Zaan is debut
+    expect(result[0].items[0].is_new_to_vendor).toBe(true);
+    expect(result[0].items[0].total_appearances).toBe(1);
+
+    // Week 45 Zaan is returning
+    expect(result[1].items[0].is_new_to_vendor).toBe(false);
+    expect(result[1].items[0].total_appearances).toBe(2);
+    expect(result[1].items[0].last_seen_at).toBe("2026-10-01T00:00:00Z");
+
+    // Week 45 Iceheart is debut
+    expect(result[1].items[1].is_new_to_vendor).toBe(true);
+    expect(result[1].items[1].total_appearances).toBe(1);
   });
 });
