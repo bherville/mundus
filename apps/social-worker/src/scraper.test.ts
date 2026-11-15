@@ -438,5 +438,43 @@ describe("Dynamic Vendor Scraper", () => {
     expect(annotated.items[2].is_new_to_vendor).toBe(true);
     expect(annotated.items[2].total_appearances).toBe(1);
     expect(annotated.items[2].last_seen_at).toBeUndefined();
+
+    // Verify returning items with leading "The", sets, and luxury grave goods
+    const extendedMayhem = {
+      vendor_id: "golden_vendor",
+      rotation_id: "2026-W46",
+      start_time: "2026-11-13T00:00:00Z",
+      end_time: "2026-11-16T12:00:00Z",
+      source_url: "",
+      items: [
+        { id: "morag-tong", name: "The Morag Tong", category: "PvP Jewelry", prices: [] },
+        { id: "ravager", name: "Ravager", category: "PvP Jewelry", prices: [] },
+        { id: "arch-mage", name: "The Arch-Mage", category: "PvP Jewelry", prices: [] },
+      ],
+    };
+    const [annotatedExtended] = computeRotationAppearances([extendedMayhem]);
+    expect(annotatedExtended.items[0].is_new_to_vendor).toBe(false);
+    expect(annotatedExtended.items[0].total_appearances).toBeGreaterThan(1);
+    expect(annotatedExtended.items[1].is_new_to_vendor).toBe(false);
+    expect(annotatedExtended.items[1].total_appearances).toBeGreaterThan(1);
+    expect(annotatedExtended.items[2].is_new_to_vendor).toBe(false);
+    expect(annotatedExtended.items[2].total_appearances).toBeGreaterThan(1);
+
+    const luxuryCheck = {
+      vendor_id: "luxury_furnisher",
+      rotation_id: "2026-W46",
+      start_time: "2026-11-13T00:00:00Z",
+      end_time: "2026-11-16T12:00:00Z",
+      source_url: "",
+      items: [
+        { id: "coffin-lid", name: "Coffin Lid, Granite", category: "Furnishing", prices: [] },
+        { id: "spire", name: "Necromancer's Spire, Compact", category: "Furnishing", prices: [] },
+      ],
+    };
+    const [annotatedLuxury] = computeRotationAppearances([luxuryCheck]);
+    expect(annotatedLuxury.items[0].is_new_to_vendor).toBe(false);
+    expect(annotatedLuxury.items[0].total_appearances).toBeGreaterThan(1);
+    expect(annotatedLuxury.items[1].is_new_to_vendor).toBe(false);
+    expect(annotatedLuxury.items[1].total_appearances).toBeGreaterThan(1);
   });
 });
