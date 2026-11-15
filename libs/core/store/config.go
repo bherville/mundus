@@ -92,6 +92,7 @@ type Config struct {
 	ProfileLinks             map[string]string              `json:"profile_links,omitempty" mapstructure:"profile_links"`
 	CompletedOnboarding      map[string]string              `json:"completed_onboarding,omitempty" mapstructure:"completed_onboarding"`
 	WidgetLayouts            map[string]WidgetSurfaceLayout `json:"widget_layouts,omitempty" mapstructure:"widget_layouts"`
+	CharactersAutoPortrait   bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.
@@ -165,6 +166,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
 				CompletedOnboarding:         make(map[string]string),
 				WidgetLayouts:               make(map[string]WidgetSurfaceLayout),
+				CharactersAutoPortrait:      true,
 			}
 			privacy.ApplyStructDefaults(&defaultCfg)
 			return defaultCfg, nil
@@ -177,6 +179,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("locale", "en")
 	viper.SetDefault("default_start_page", "dashboard")
 	viper.SetDefault("has_seen_dashboard", false)
+	viper.SetDefault("characters_auto_portrait", true)
 	privacy.ApplyDefaults(nil)
 
 	var config Config

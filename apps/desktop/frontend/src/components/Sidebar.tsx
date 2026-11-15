@@ -11,6 +11,7 @@ import {
   Info,
   Inbox,
   BookOpen,
+  UserRound,
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
@@ -60,6 +61,7 @@ export function Sidebar({
     { id: "performance", label: t("nav.impactAnalysis"), icon: Activity },
     { id: "backups", label: t("nav.backups"), icon: Database },
     { id: "profiles", label: t("nav.profiles"), icon: Layers },
+    { id: "characters", label: t("nav.characters", "Characters"), icon: UserRound },
     { id: "queue", label: t("nav.taskQueue"), icon: Activity },
   ];
 
