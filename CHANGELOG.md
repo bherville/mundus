@@ -1,5 +1,7 @@
 # mundus
 
+## 0.62.0
+
 ## 0.61.2
 
 ### Improvements
