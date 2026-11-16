@@ -7,14 +7,20 @@ import {
   LogOut,
   RefreshCw,
   AlertTriangle,
+  Store,
 } from "lucide-react";
 import { getApiBaseUrl } from "../api";
 
+export type AdminTab =
+  | "dashboard"
+  | "users"
+  | "shares"
+  | "relationships"
+  | "vendors";
+
 interface NavbarProps {
-  currentTab: "dashboard" | "users" | "shares" | "relationships";
-  onSelectTab: (
-    tab: "dashboard" | "users" | "shares" | "relationships",
-  ) => void;
+  currentTab: AdminTab;
+  onSelectTab: (tab: AdminTab) => void;
   onLogout: () => void;
   onOpenPurgeModal: () => void;
 }
@@ -97,6 +103,18 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <HeartHandshake className="w-4 h-4" />
               <span className="hidden sm:inline">Relationships</span>
+            </button>
+
+            <button
+              onClick={() => onSelectTab("vendors")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                currentTab === "vendors"
+                  ? "bg-amber-500/15 text-amber-300 border border-amber-500/30 shadow-sm"
+                  : "text-gray-300 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              <Store className="w-4 h-4" />
+              <span>Vendors</span>
             </button>
           </nav>
 

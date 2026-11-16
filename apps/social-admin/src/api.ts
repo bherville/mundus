@@ -61,6 +61,127 @@ export interface AdminBlock {
   created_at: number;
 }
 
+export interface VendorItemPrice {
+  amount: number;
+  currency: "gold" | "alliance_points" | "tel_var" | "archival_fortunes";
+}
+
+export interface VendorRotationItem {
+  id: string;
+  name: string;
+  category: string;
+  set_name?: string;
+  slot?: string;
+  bind_type?: string;
+  quality?: string;
+  prices: VendorItemPrice[];
+  icon_url?: string;
+  item_url?: string;
+  is_new_to_vendor?: boolean;
+  total_appearances?: number;
+  last_seen_at?: string;
+  is_new_in_eso?: boolean;
+  release_patch?: string;
+}
+
+export interface VendorOverviewSummary {
+  vendor_id: string;
+  name: string;
+  title: string;
+  location: string;
+  zone: string;
+  schedule: "weekend" | "tuesday";
+  rotation_count: number;
+  current_rotation_id: string | null;
+  current_item_count: number;
+  current_start_time: string | null;
+  current_end_time: string | null;
+  last_updated_at: string | null;
+  source_url: string | null;
+  source_mode: "live" | "baseline" | "empty";
+  is_active: boolean;
+  enabled_sources_count: number;
+}
+
+export interface VendorOverviewResponse {
+  total_rotations: number;
+  total_item_details: number;
+  purge_hold_until: string | null;
+  purge_hold_active: boolean;
+  last_sync_result: any;
+  vendors: VendorOverviewSummary[];
+}
+
+export interface VendorRotationRecord {
+  vendor_id: string;
+  rotation_id: string;
+  start_time: string;
+  end_time: string;
+  items: VendorRotationItem[];
+  item_count: number;
+  source_url: string | null;
+  updated_at: string;
+}
+
+export interface VendorSourceRecord {
+  id: string;
+  source_id: string;
+  name: string;
+  description: string;
+  url: string;
+  vendor_ids: string[];
+  kind: "scrape" | "baseline";
+  schedule: "weekend" | "tuesday" | "all";
+  enabled: boolean;
+  last_run_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+  last_count: number;
+}
+
+export interface VendorAuditEntry {
+  id: number;
+  action: string;
+  scope: string | null;
+  detail: Record<string, unknown> | null;
+  actor: string | null;
+  created_at: string;
+}
+
+export type VendorPurgeScope = "all" | "vendor" | "rotation" | "item_details";
+
+export interface VendorRefreshResponse {
+  success: boolean;
+  synced: number;
+  errors: string[];
+  source_results: Array<{
+    source_id: string;
+    name: string;
+    kind: "scrape" | "baseline";
+    vendor_ids: string[];
+    status: "success" | "empty" | "error" | "skipped";
+    rotations_fetched: number;
+    rotations_saved: number;
+    error?: string;
+  }>;
+  timestamp: string;
+}
+
+export interface VendorReseedResponse {
+  success: boolean;
+  inserted: number;
+  total_baseline_rotations: number;
+  timestamp: string;
+}
+
+export interface VendorPurgeResponse {
+  success: boolean;
+  scope: VendorPurgeScope;
+  deleted_count: number;
+  purge_hold_until: string | null;
+  timestamp: string;
+}
+
 const TOKEN_KEY = "mundus_admin_token";
 const CUSTOM_API_URL_KEY = "mundus_admin_api_url";
 
@@ -298,5 +419,79 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ confirm }),
       },
+    ),
+
+  getVendorOverview: () =>
+    request<VendorOverviewResponse>("admin/vendors/overview"),
+
+  getVendorRotations: (
+    params: {
+      vendor_id?: string;
+      from?: string;
+      to?: string;
+      limit?: number;
+      cursor?: number;
+    } = {},
+  ) => {
+    const query = new URLSearchParams();
+    if (params.vendor_id) query.set("vendor_id", params.vendor_id);
+    if (params.from) query.set("from", params.from);
+    if (params.to) query.set("to", params.to);
+    if (params.limit !== undefined) query.set("limit", String(params.limit));
+    if (params.cursor !== undefined) query.set("cursor", String(params.cursor));
+    const qs = query.toString();
+    return request<{
+      rotations: VendorRotationRecord[];
+      total: number;
+      limit: number;
+      cursor: number;
+      next_cursor: number | null;
+    }>(`admin/vendors/rotations${qs ? `?${qs}` : ""}`);
+  },
+
+  getVendorSources: () =>
+    request<{
+      sources: VendorSourceRecord[];
+      baseline_catalog_rotations: number;
+      purge_hold_until: string | null;
+      last_sync_result: any;
+    }>("admin/vendors/sources"),
+
+  toggleVendorSource: (sourceId: string, enabled: boolean) =>
+    request<{ success: boolean; source: VendorSourceRecord }>(
+      `admin/vendors/sources/${encodeURIComponent(sourceId)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ enabled }),
+      },
+    ),
+
+  refreshVendors: (
+    opts: { vendor_ids?: string[]; source_ids?: string[] } = {},
+  ) =>
+    request<VendorRefreshResponse>("admin/vendors/refresh", {
+      method: "POST",
+      body: JSON.stringify(opts),
+    }),
+
+  reseedVendorBaseline: () =>
+    request<VendorReseedResponse>("admin/vendors/reseed-baseline", {
+      method: "POST",
+    }),
+
+  purgeVendors: (payload: {
+    scope: VendorPurgeScope;
+    vendor_id?: string;
+    rotation_id?: string;
+    confirm: string;
+  }) =>
+    request<VendorPurgeResponse>("admin/vendors/purge", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getVendorAudit: (limit = 50) =>
+    request<{ entries: VendorAuditEntry[]; total: number }>(
+      `admin/vendors/audit?limit=${limit}`,
     ),
 };
