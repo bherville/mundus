@@ -14,6 +14,7 @@ const (
 	PortraitSourceManual    = "manual"
 	PortraitSourceAuto      = "auto"
 	PortraitSourceGenerated = "generated"
+	PortraitSourceEmblem    = "emblem"
 )
 
 // NamedID pairs a numeric ESO game ID with a display name and stable slug.

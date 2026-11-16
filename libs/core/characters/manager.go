@@ -175,6 +175,21 @@ func (m *Manager) ClearPortrait(keyOrName string) error {
 	return m.portraits.ClearPortrait(c.Key)
 }
 
+// SetEmblemPortrait switches the character's portrait to the non-bust class/alliance emblem.
+func (m *Manager) SetEmblemPortrait(keyOrName string) (PortraitRef, error) {
+	c, err := m.Get(keyOrName)
+	if err != nil {
+		return PortraitRef{}, err
+	}
+	ref, err := m.portraits.SetEmblemPortrait(c.Key)
+	if err != nil {
+		return PortraitRef{}, err
+	}
+	ref.RaceSlug = c.Race.Slug
+	ref.Gender = c.Gender
+	return ref, nil
+}
+
 // GetPortraitDataURL returns the stored portrait data URL for keyOrName, or empty if using default art.
 func (m *Manager) GetPortraitDataURL(keyOrName string) (string, error) {
 	c, err := m.Get(keyOrName)

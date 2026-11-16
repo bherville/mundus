@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { X, Upload, RotateCcw, Image as ImageIcon, Loader2, Camera } from "lucide-react";
+import { X, Upload, RotateCcw, Image as ImageIcon, Loader2, Camera, Shield } from "lucide-react";
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { useCharacterStore } from "../../stores/characterStore";
 import { CharacterPortrait } from "./CharacterPortrait";
@@ -23,6 +23,7 @@ export const PortraitPickerModal: React.FC<PortraitPickerModalProps> = ({
     pickAndSetPortrait,
     setPortrait,
     clearPortrait,
+    setEmblemPortrait,
   } = useCharacterStore();
 
   useEffect(() => {
@@ -100,6 +101,18 @@ export const PortraitPickerModal: React.FC<PortraitPickerModalProps> = ({
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     Use Default Bust
+                  </button>
+                )}
+                {character.portrait?.source !== "emblem" && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await setEmblemPortrait(character.key);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal/60 text-eso-stone hover:text-eso-light hover:bg-eso-charcoal text-xs font-medium border border-eso-charcoal transition-colors cursor-pointer"
+                  >
+                    <Shield className="w-3.5 h-3.5" />
+                    Use Class Emblem
                   </button>
                 )}
               </div>

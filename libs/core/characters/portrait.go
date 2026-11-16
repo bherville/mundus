@@ -206,7 +206,7 @@ func (pm *PortraitManager) SetPortrait(charKey, srcPath, source string) (Portrai
 	}
 
 	if source == PortraitSourceAuto {
-		if existing, ok := manifest.Portraits[charKey]; ok && existing.Source == PortraitSourceManual {
+		if existing, ok := manifest.Portraits[charKey]; ok && (existing.Source == PortraitSourceManual || existing.Source == PortraitSourceEmblem) {
 			return PortraitRef{}, ErrManualPortraitLocked
 		}
 	}
@@ -242,6 +242,47 @@ func (pm *PortraitManager) SetPortrait(charKey, srcPath, source string) (Portrai
 		Source:    source,
 		UpdatedAt: now,
 		DataURL:   encodeJPEGDataURL(encoded.Bytes()),
+	}, nil
+}
+
+// SetEmblemPortrait explicitly sets charKey's portrait mode to the non-bust class/alliance emblem.
+func (pm *PortraitManager) SetEmblemPortrait(charKey string) (PortraitRef, error) {
+	if strings.TrimSpace(charKey) == "" {
+		return PortraitRef{}, fmt.Errorf("character key is required")
+	}
+
+	pm.mu.Lock()
+	defer pm.mu.Unlock()
+
+	if err := os.MkdirAll(pm.dir, 0755); err != nil {
+		return PortraitRef{}, err
+	}
+
+	manifest, err := pm.loadManifestLocked()
+	if err != nil {
+		return PortraitRef{}, err
+	}
+
+	if existing, ok := manifest.Portraits[charKey]; ok && existing.FileName != "" {
+		target := filepath.Join(pm.dir, existing.FileName)
+		if rel, relErr := filepath.Rel(pm.dir, target); relErr == nil && !strings.HasPrefix(rel, "..") {
+			_ = os.Remove(target)
+		}
+	}
+
+	now := time.Now().UTC()
+	manifest.Portraits[charKey] = portraitManifestEntry{
+		Key:       charKey,
+		Source:    PortraitSourceEmblem,
+		UpdatedAt: now,
+	}
+	if err := pm.saveManifestLocked(manifest); err != nil {
+		return PortraitRef{}, err
+	}
+
+	return PortraitRef{
+		Source:    PortraitSourceEmblem,
+		UpdatedAt: now,
 	}, nil
 }
 

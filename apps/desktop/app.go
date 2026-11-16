@@ -2713,6 +2713,15 @@ func (a *App) ClearCharacterPortrait(key string) error {
 	return charm.ClearPortrait(key)
 }
 
+// SetCharacterEmblemPortrait switches the given character to the non-bust class/alliance emblem.
+func (a *App) SetCharacterEmblemPortrait(key string) (characters.PortraitRef, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.PortraitRef{}, err
+	}
+	return charm.SetEmblemPortrait(key)
+}
+
 // GetCharacterPortrait returns the stored portrait data URL for a character, if any.
 func (a *App) GetCharacterPortrait(key string) (string, error) {
 	charm, err := a.getCharacterManager()

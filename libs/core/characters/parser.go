@@ -251,44 +251,7 @@ func parseInventoryModuleFallback(invData *esoparse.LuaTable, byIdentity map[str
 		acctTbl := accEntry.Value.Table()
 
 		if knownTbl := acctTbl.GetTable("knownCharacters"); knownTbl != nil {
-			for _, kEntry := range knownTbl.Entries {
-				if kEntry.Value.Kind != esoparse.LuaTableKind {
-					continue
-				}
-				kt := kEntry.Value.Table()
-				name, _ := kt.GetString("name")
-				name = esoparse.CleanCharacterName(name)
-				if name == "" {
-					continue
-				}
-				idVal := kt.Get("id").String()
-				if idVal == "" {
-					idVal = kEntry.Key.String()
-				}
-				c := upsertIdentity(byIdentity, accountName, idVal, name)
-				if c.ID == "" {
-					c.ID = idVal
-				}
-				if lvl, ok := kt.GetInt("level"); ok && lvl > 0 && c.Level == 0 {
-					c.Level = int(lvl)
-				}
-				if zone, ok := kt.GetString("zone"); ok && c.Zone == "" {
-					c.Zone = zone
-				}
-				if ts, ok := kt.GetInt("scannedAt"); ok && ts > 0 && c.ScannedAt.IsZero() {
-					c.ScannedAt = time.Unix(ts, 0).UTC()
-				}
-				if clsVal := kt.Get("className"); !clsVal.IsNil() && c.Class.Name == "" {
-					if clsVal.Kind == esoparse.LuaNumber {
-						c.Class = ResolveClass(int(clsVal.Int()), "")
-					} else {
-						c.Class = ResolveClass(0, clsVal.String())
-					}
-				}
-				if c.DataLevel == DataLevelNamesOnly {
-					c.DataLevel = DataLevelBasic
-				}
-			}
+			parseKnownCharactersTable(knownTbl, accountName, byIdentity)
 		}
 
 		if charsTbl := acctTbl.GetTable("characters"); charsTbl != nil {
@@ -333,6 +296,92 @@ func parseInventoryModuleFallback(invData *esoparse.LuaTable, byIdentity map[str
 	}
 }
 
+func parseKnownCharactersTable(knownTbl *esoparse.LuaTable, accountName string, byIdentity map[string]*Character) {
+	for _, kEntry := range knownTbl.Entries {
+		if kEntry.Value.Kind != esoparse.LuaTableKind {
+			continue
+		}
+		kt := kEntry.Value.Table()
+		name, _ := kt.GetString("name")
+		name = esoparse.CleanCharacterName(name)
+		if name == "" {
+			continue
+		}
+		idVal := kt.Get("id").String()
+		if idVal == "" {
+			idVal = kEntry.Key.String()
+		}
+		c := upsertIdentity(byIdentity, accountName, idVal, name)
+		if c.ID == "" {
+			c.ID = idVal
+		}
+		if srv, ok := kt.GetString("server"); ok && srv != "" && c.Server == "" {
+			c.Server = srv
+		}
+		if lvl, ok := kt.GetInt("level"); ok && lvl > 0 && c.Level == 0 {
+			c.Level = int(lvl)
+		}
+		if zone, ok := kt.GetString("zone"); ok && zone != "" && c.Zone == "" {
+			c.Zone = zone
+		}
+		if ts, ok := kt.GetInt("scannedAt"); ok && ts > 0 && c.ScannedAt.IsZero() {
+			c.ScannedAt = time.Unix(ts, 0).UTC()
+		}
+		if c.Class.Name == "" {
+			for _, clsKey := range []string{"class", "classId", "className"} {
+				if clsVal := kt.Get(clsKey); !clsVal.IsNil() {
+					cid, cname := parseNamedOrScalar(clsVal)
+					resolved := ResolveClass(cid, cname)
+					if resolved.Name != "" {
+						c.Class = resolved
+						break
+					}
+				}
+			}
+		}
+		var defaultAlliance int
+		if c.Race.Slug == "" {
+			for _, raceKey := range []string{"race", "raceId"} {
+				if raceVal := kt.Get(raceKey); !raceVal.IsNil() {
+					rid, rname := parseNamedOrScalar(raceVal)
+					resolved, defAll := ResolveRace(rid, rname)
+					if resolved.Slug != "" {
+						c.Race = resolved
+						defaultAlliance = defAll
+						break
+					}
+				}
+			}
+		}
+		if c.Gender == "" {
+			genderVal := kt.Get("gender")
+			if genderVal.Kind == esoparse.LuaNumber {
+				c.Gender = ResolveGender(int(genderVal.Int()), "")
+			} else if !genderVal.IsNil() {
+				c.Gender = ResolveGender(0, genderVal.String())
+			}
+		}
+		if c.Alliance.Slug == "" {
+			for _, allKey := range []string{"alliance", "allianceId"} {
+				if allVal := kt.Get(allKey); !allVal.IsNil() {
+					aid, aname := parseNamedOrScalar(allVal)
+					resolved := ResolveAlliance(aid, aname)
+					if resolved.Slug != "" {
+						c.Alliance = resolved
+						break
+					}
+				}
+			}
+			if c.Alliance.Slug == "" && defaultAlliance > 0 {
+				c.Alliance = ResolveAlliance(defaultAlliance, "")
+			}
+		}
+		if c.DataLevel == DataLevelNamesOnly {
+			c.DataLevel = DataLevelBasic
+		}
+	}
+}
+
 func parseCharactersModuleData(charData *esoparse.LuaTable, byIdentity map[string]*Character) {
 	accountsTbl := charData.GetTable("accounts")
 	if accountsTbl == nil {
@@ -344,6 +393,9 @@ func parseCharactersModuleData(charData *esoparse.LuaTable, byIdentity map[strin
 		}
 		accountName := accEntry.Key.String()
 		acctTbl := accEntry.Value.Table()
+		if knownTbl := acctTbl.GetTable("knownCharacters"); knownTbl != nil {
+			parseKnownCharactersTable(knownTbl, accountName, byIdentity)
+		}
 		charsTbl := acctTbl.GetTable("characters")
 		if charsTbl == nil {
 			continue

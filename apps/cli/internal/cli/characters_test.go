@@ -148,4 +148,12 @@ func TestCharactersCLI(t *testing.T) {
 	if !strings.Contains(buf.String(), "cleared") {
 		t.Fatalf("expected cleared status, got:\n%s", buf.String())
 	}
+
+	buf.Reset()
+	if err := runCharactersPortraitSetEmblem(mgr, "Lyra Storm"); err != nil {
+		t.Fatalf("runCharactersPortraitSetEmblem failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "emblem") {
+		t.Fatalf("expected emblem status, got:\n%s", buf.String())
+	}
 }

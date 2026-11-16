@@ -376,6 +376,7 @@ export function SetCharacterPortrait(
 ): Promise<characters.PortraitRef>;
 
 export function ClearCharacterPortrait(arg1: string): Promise<void>;
+export function SetCharacterEmblemPortrait(arg1: string): Promise<characters.PortraitRef>;
 
 export function GetCharacterPortrait(arg1: string): Promise<string>;
 
