@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #090a0f;
+  --color-deep: #0f111a;
+  --color-gold: #d4af37;
+  --color-cyan: #06b6d4;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Outfit", system-ui, -apple-system, sans-serif;
+  --bg-obsidian: #090a0f;
+  --bg-deep: #0f111a;
+  --bg-card: rgba(22, 25, 38, 0.72);
+  --border-card: rgba(255, 255, 255, 0.08);
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --gold: #d4af37;
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    width: 100%;
+  }
+}
+
+body {
+  background-color: var(--bg-obsidian);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(
+      circle at 12% 18%,
+      rgba(212, 175, 55, 0.05) 0%,
+      transparent 40%
+    ),
+    radial-gradient(
+      circle at 88% 82%,
+      rgba(6, 182, 212, 0.04) 0%,
+      transparent 40%
+    );
+}
+
+.glass {
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
