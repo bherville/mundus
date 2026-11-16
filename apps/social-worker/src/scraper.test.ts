@@ -248,14 +248,18 @@ describe("Dynamic Vendor Scraper", () => {
   it("syncAllVendors writes parsed rotations to D1 with conflict resolution", async () => {
     const preparedRuns: any[] = [];
     const mockDb = {
-      prepare: vi.fn().mockReturnValue({
+      prepare: vi.fn().mockImplementation((sql: string) => ({
+        all: vi.fn().mockResolvedValue({ results: [] }),
+        first: vi.fn().mockResolvedValue(null),
         bind: vi.fn().mockImplementation((...args: any[]) => ({
           run: vi.fn().mockImplementation(async () => {
-            preparedRuns.push(args);
+            if (sql.includes("INSERT INTO vendor_rotations")) {
+              preparedRuns.push(args);
+            }
             return { success: true };
           }),
         })),
-      }),
+      })),
     };
 
     const MOCK_ASSISTANT_HTML = `
@@ -535,5 +539,119 @@ describe("Dynamic Vendor Scraper", () => {
     expect(rotations[0].items[0].name).toBe("Amulet of Akatosh's Law");
     expect(rotations[0].items[0].ap_cost).toBe(375000);
     expect(rotations[0].items[0].category).toBe("necklace");
+  });
+
+  it("parses Tel Var Weekly Merchant rotations with Tel Var currency and categories", () => {
+    const telVarHtml = `
+      <html><body>
+        <h2>Weekly IC Tel Var Merchant - Week 46, 2026</h2>
+        <div>2026-11-10 - 2026-11-17</div>
+        <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222]">
+          <a href="/en/items/powerful-assault-lockbox" title="Powerful Assault Lockbox" style="color: #E4C129">Powerful Assault Lockbox</a>
+          <span>10,000 Tel Var Stones</span>
+        </div>
+        <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222]">
+          <a href="/en/antiquities/lead-siege" title="Lead: Siege-Master&#039;s Plume" style="color: #9C2EF0">Lead: Siege-Master&#039;s Plume</a>
+          <span>25,000 Tel Var</span>
+        </div>
+      </body></html>
+    `;
+
+    const rotations = parseVendorPageHtml(
+      telVarHtml,
+      "tel_var_merchant",
+      "https://eso-hub.com/en/weekly-ic-tel-var-merchant",
+    );
+
+    expect(rotations).toHaveLength(1);
+    expect(rotations[0].vendor_id).toBe("tel_var_merchant");
+    expect(rotations[0].rotation_id).toBe("2026-W46");
+    expect(rotations[0].items).toHaveLength(2);
+    expect(rotations[0].items[0].category).toBe("lockbox");
+    expect(rotations[0].items[0].currency).toBe("tel_var");
+    expect(rotations[0].items[0].cost).toBe(10000);
+    expect(rotations[0].items[0].prices).toEqual([{ amount: 10000, currency: "tel_var" }]);
+    expect(rotations[0].items[1].category).toBe("fragment");
+    expect(rotations[0].items[1].quality).toBe("Epic");
+    expect(rotations[0].items[1].prices).toEqual([{ amount: 25000, currency: "tel_var" }]);
+  });
+
+  it("parses Scholarium Vendor (Chronicler Firandil) section with scripts and grimoires", () => {
+    const scholariumHtml = `
+      <html><body>
+        <h1>Scholarium Vendor - Chronicler Firandil</h1>
+        <section id="items-">
+          <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222]">
+            <a href="/en/scribing/scripts/magic-damage" title="Focus Script: Magic Damage" style="color: #378BF2">Focus Script: Magic Damage</a>
+            <span>10,000 Gold</span>
+          </div>
+          <div class="flex items-center gap-4 p-4 bg-[#101010] border border-[#222]">
+            <a href="/en/scribing/grimoires/soul-touch" title="Grimoire: Soul Touch" style="color: #E4C129">Grimoire: Soul Touch</a>
+            <span>50,000 Gold</span>
+          </div>
+        </section>
+      </body></html>
+    `;
+
+    const rotations = parseVendorPageHtml(
+      scholariumHtml,
+      "script_vendor",
+      "https://eso-hub.com/en/scholarium-vendor",
+    );
+
+    expect(rotations).toHaveLength(1);
+    expect(rotations[0].vendor_id).toBe("script_vendor");
+    expect(rotations[0].rotation_id).toMatch(/^\d{4}-W\d{2}$/);
+    expect(rotations[0].items).toHaveLength(2);
+    expect(rotations[0].items[0].category).toBe("script");
+    expect(rotations[0].items[0].slot).toBe("Focus Script");
+    expect(rotations[0].items[0].quality).toBe("Superior");
+    expect(rotations[0].items[0].prices).toEqual([{ amount: 10000, currency: "gold" }]);
+    expect(rotations[0].items[1].category).toBe("grimoire");
+    expect(rotations[0].items[1].prices).toEqual([{ amount: 50000, currency: "gold" }]);
+  });
+
+  it("skips disabled pluggable sources and respects scoped sourceIds in syncAllVendors", async () => {
+    const sourceRows = [
+      {
+        source_id: "esohub-luxury-furnisher",
+        enabled: 0,
+        last_run_at: null,
+        last_status: null,
+        last_error: null,
+        last_count: 0,
+      },
+    ];
+    const fetchedUrls: string[] = [];
+
+    const mockDb = {
+      prepare: vi.fn().mockImplementation((sql: string) => ({
+        all: vi.fn().mockResolvedValue({
+          results: sql.includes("FROM vendor_sources") ? sourceRows : [],
+        }),
+        first: vi.fn().mockResolvedValue(null),
+        bind: vi.fn().mockImplementation(() => ({
+          run: vi.fn().mockResolvedValue({ success: true }),
+        })),
+      })),
+    };
+
+    const mockFetch = vi.fn().mockImplementation(async (url: string) => {
+      fetchedUrls.push(url);
+      if (url.includes("golden-vendor")) {
+        return { ok: true, status: 200, text: async () => MOCK_GOLDEN_NORMAL_HTML };
+      }
+      return { ok: true, status: 200, text: async () => MOCK_LUXURY_HTML };
+    });
+
+    const result = await syncAllVendors({ DB: mockDb }, mockFetch as any, {
+      sourceIds: ["esohub-golden-vendor", "esohub-luxury-furnisher"],
+    });
+
+    expect(fetchedUrls).toEqual(["https://eso-hub.com/en/golden-vendor"]);
+    expect(result.synced).toBe(1);
+    expect(result.sourceResults).toHaveLength(2);
+    expect(result.sourceResults[0].status).toBe("success");
+    expect(result.sourceResults[1].status).toBe("skipped");
   });
 });
