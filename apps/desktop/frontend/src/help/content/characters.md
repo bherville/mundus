@@ -47,7 +47,7 @@ ESO provides no API to export 3D character models or slider values, so Mundus la
    - **Hotkey (Default)**: Bind a key in ESO's Controls menu to frame your character cleanly, hide the HUD briefly, take a screenshot, and hand it off to Mundus automatically.
    - **Automatic on Login**: Captures once per day per character after loading completes (skipping combat, mounts, and open menus).
    - **Off**: Disables automatic capture.
-3. **Default Portrait**: Original race-and-gender illustrations (with class/alliance emblem fallback when an illustration is unavailable).
+3. **Default Portrait**: Original race-and-gender illustrations (including unvisited alts on an account once Mundus Advisor has run on any character on that account), with a secondary **Use Class Emblem** option in the portrait picker if you prefer the non-bust class/alliance icon.
 
 ## Privacy & Local Storage {#privacy}
 
@@ -67,6 +67,7 @@ mundus-cli characters show "Valmorian" --section stats
 # Manage portraits from the CLI
 mundus-cli characters screenshots
 mundus-cli characters portrait set "Valmorian" "Screenshot_20261115.png"
+mundus-cli characters portrait set-emblem "Valmorian"
 mundus-cli characters portrait capture-status
 mundus-cli characters portrait clear "Valmorian"
 ```

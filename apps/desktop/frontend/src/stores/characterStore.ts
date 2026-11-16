@@ -6,6 +6,7 @@ import {
   PickCharacterPortraitFile,
   SetCharacterPortrait,
   ClearCharacterPortrait,
+  SetCharacterEmblemPortrait,
   MatchCharacterAutoCapture,
 } from "../../wailsjs/go/main/App";
 import { characters as charModels } from "../../wailsjs/go/models";
@@ -28,6 +29,7 @@ interface CharacterState {
   setPortrait: (key: string, path: string) => Promise<boolean>;
   pickAndSetPortrait: (key: string) => Promise<boolean>;
   clearPortrait: (key: string) => Promise<boolean>;
+  setEmblemPortrait: (key: string) => Promise<boolean>;
   matchAutoCapture: () => Promise<string>;
 }
 
@@ -122,6 +124,18 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
       return true;
     } catch (err: any) {
       toast.error(err?.message || String(err) || "Failed to clear portrait");
+      return false;
+    }
+  },
+
+  setEmblemPortrait: async (key) => {
+    try {
+      await SetCharacterEmblemPortrait(key);
+      await get().fetchCharacters();
+      toast.success("Switched portrait to class emblem");
+      return true;
+    } catch (err: any) {
+      toast.error(err?.message || String(err) || "Failed to set emblem portrait");
       return false;
     }
   },

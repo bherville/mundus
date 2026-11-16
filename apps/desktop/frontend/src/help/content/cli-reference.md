@@ -136,6 +136,14 @@ Set a custom portrait from a file path or ESO screenshot filename
 mundus-cli characters portrait set <name-or-key> <file-or-screenshot>
 ```
 
+## `mundus-cli characters portrait set-emblem`
+
+Use the non-bust class/alliance emblem icon instead of a portrait bust
+
+```bash
+mundus-cli characters portrait set-emblem <name-or-key>
+```
+
 ## `mundus-cli characters screenshots`
 
 List available screenshots in your ESO Screenshots folder

@@ -366,4 +366,68 @@ func TestManagerMergePortraitsAndAutoCapture(t *testing.T) {
 	if chars[0].Portrait.Source != PortraitSourceGenerated {
 		t.Fatalf("expected generated after clear, got %q", chars[0].Portrait.Source)
 	}
+
+	// Switching to emblem sets source="emblem" and blocks auto overwrite
+	if ref, err := mgr.SetEmblemPortrait(chars[0].Key); err != nil || ref.Source != PortraitSourceEmblem {
+		t.Fatalf("SetEmblemPortrait = (%+v, %v), want source=emblem", ref, err)
+	}
+	if _, err := mgr.portraits.SetPortrait(chars[0].Key, shotPath, PortraitSourceAuto); err != ErrManualPortraitLocked {
+		t.Fatalf("expected ErrManualPortraitLocked on emblem mode, got %v", err)
+	}
+	chars, _ = mgr.List()
+	if chars[0].Portrait.Source != PortraitSourceEmblem {
+		t.Fatalf("expected emblem portrait source, got %q", chars[0].Portrait.Source)
+	}
+}
+
+func TestParser_KnownCharactersDemographics(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	lua := `MundusAdvisor_SavedVars = {
+	["Default"] = {
+		["@Tester"] = {
+			["$AccountWide"] = {
+				["modules"] = {
+					["characters"] = {
+						["enabled"] = true,
+						["data"] = {
+							["accounts"] = {
+								["@Tester"] = {
+									["knownCharacters"] = {
+										["888888888888"] = {
+											["id"] = "888888888888",
+											["name"] = "Unvisited Alt^f",
+											["server"] = "NA Megaserver",
+											["raceId"] = 7,
+											["gender"] = 2,
+											["allianceId"] = 1,
+											["classId"] = 117,
+											["level"] = 50,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(lua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := NewParser()
+	parsed, err := p.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	if len(parsed.Characters) != 1 {
+		t.Fatalf("expected 1 character, got %d", len(parsed.Characters))
+	}
+	alt := parsed.Characters[0]
+	if alt.Name != "Unvisited Alt" || alt.Race.Slug != "altmer" || alt.Gender != "male" || alt.Class.Slug != "arcanist" || alt.Alliance.Slug != "daggerfall-covenant" {
+		t.Fatalf("unexpected alt demographics: %+v", alt)
+	}
 }

@@ -537,6 +537,10 @@ export function ClearCharacterPortrait(arg1) {
   return window["go"]["main"]["App"]["ClearCharacterPortrait"](arg1);
 }
 
+export function SetCharacterEmblemPortrait(arg1) {
+  return window["go"]["main"]["App"]["SetCharacterEmblemPortrait"](arg1);
+}
+
 export function GetCharacterPortrait(arg1) {
   return window["go"]["main"]["App"]["GetCharacterPortrait"](arg1);
 }

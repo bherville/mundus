@@ -167,11 +167,33 @@ describe("CharactersView", () => {
     });
   });
 
-  it("opens PortraitPickerModal and lists ESO screenshots", () => {
+  it("opens PortraitPickerModal, lists ESO screenshots, and offers class emblem", () => {
     render(<CharactersView />);
     fireEvent.click(screen.getByRole("button", { name: /Change Portrait/i }));
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText("Screenshot_20261115.png")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Use Class Emblem/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the non-bust class emblem when portrait source is emblem", () => {
+    useCharacterStore.setState({
+      characters: [
+        {
+          ...sampleCharacter,
+          portrait: {
+            source: "emblem",
+            race_slug: "breton",
+            gender: "male",
+          },
+        } as any,
+      ],
+    });
+
+    render(<CharactersView />);
+    expect(screen.queryByAltText(/Breton portrait/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Change Portrait/i })).toBeInTheDocument();
   });
 });

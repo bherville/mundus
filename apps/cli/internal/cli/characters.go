@@ -257,6 +257,19 @@ func charactersPortraitCmd() *cobra.Command {
 	})
 
 	cmd.AddCommand(&cobra.Command{
+		Use:   "set-emblem <name-or-key>",
+		Short: "Use the non-bust class/alliance emblem icon instead of a portrait bust",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cliCtx, err := InitContext()
+			if err != nil {
+				return err
+			}
+			return runCharactersPortraitSetEmblem(cliCtx.CharacterManager, args[0])
+		},
+	})
+
+	cmd.AddCommand(&cobra.Command{
 		Use:   "capture-status",
 		Short: "Show Mundus Advisor portrait capture mode and matching status",
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -292,6 +305,18 @@ func runCharactersPortraitSet(mgr *characters.Manager, keyOrName, fileOrShot str
 	ref.DataURL = ""
 	headers := []string{"CHARACTER", "SOURCE", "UPDATED"}
 	rows := [][]string{{keyOrName, ref.Source, ref.UpdatedAt.Format("2006-01-02 15:04:05")}}
+	return Print(ref, headers, rows)
+}
+
+func runCharactersPortraitSetEmblem(mgr *characters.Manager, keyOrName string) error {
+	ref, err := mgr.SetEmblemPortrait(keyOrName)
+	if err != nil {
+		PrintError(err)
+		return err
+	}
+	ref.DataURL = ""
+	headers := []string{"CHARACTER", "SOURCE", "UPDATED"}
+	rows := [][]string{{keyOrName, ref.Source, ref.UpdatedAt.Format("2006-11-15 15:04:05")}}
 	return Print(ref, headers, rows)
 }
 

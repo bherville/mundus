@@ -59,10 +59,12 @@ export const CharacterPortrait: React.FC<CharacterPortraitProps> = ({
   showSourceBadge = false,
   onEditClick,
 }) => {
-  const customUrl = character.portrait?.data_url;
-  const bustUrl = !customUrl
-    ? getGeneratedBustUrl(character.race?.slug, character.gender)
-    : undefined;
+  const isEmblemMode = character.portrait?.source === "emblem";
+  const customUrl = !isEmblemMode ? character.portrait?.data_url : undefined;
+  const bustUrl =
+    !isEmblemMode && !customUrl
+      ? getGeneratedBustUrl(character.race?.slug, character.gender)
+      : undefined;
 
   const classMeta =
     CLASS_ACCENT[character.class?.slug || ""] || {
