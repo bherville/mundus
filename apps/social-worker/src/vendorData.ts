@@ -472,3 +472,123 @@ export function getBaselineVendorHistory(vendorId: string): VendorRotation[] {
   const list = pastRotations[vendorId] || (current ? [current] : []);
   return computeRotationAppearances(list.slice().reverse()).reverse();
 }
+
+/**
+ * Returns the complete set of baseline current and historical rotations
+ * across all canonical vendors for admin baseline re-seeding.
+ */
+export function getAllBaselineHistoryRotations(): VendorRotation[] {
+  const vendorIds = [
+    "golden_vendor",
+    "golden_assistant",
+    "luxury_furnisher",
+    "filer_ool",
+    "tel_var_merchant",
+    "script_vendor",
+  ];
+
+  const seen = new Set<string>();
+  const all: VendorRotation[] = [];
+
+  for (const vId of vendorIds) {
+    for (const rot of getBaselineVendorHistory(vId)) {
+      const key = `${rot.vendor_id}:${rot.rotation_id}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        all.push(rot);
+      }
+    }
+  }
+
+  // Include extra historical seed cycles from migration 0007
+  const extraHistorical: VendorRotation[] = [
+    {
+      vendor_id: "golden_vendor",
+      rotation_id: "2026-W40",
+      start_time: "2026-10-02T00:00:00Z",
+      end_time: "2026-10-05T12:00:00Z",
+      updated_at: "2026-10-03T00:00:00Z",
+      source_url: "https://benevolentbowd.ca/",
+      items: [
+        {
+          id: "zaan-helm",
+          name: "Zaan's Helm",
+          category: "Monster Set",
+          set_name: "Zaan",
+          slot: "Head",
+          prices: [
+            { amount: 100000, currency: "gold" },
+            { amount: 200000, currency: "alliance_points" },
+          ],
+        },
+        {
+          id: "iceheart-shoulders",
+          name: "Iceheart's Epaulets",
+          category: "Monster Set",
+          set_name: "Iceheart",
+          slot: "Shoulders",
+          prices: [
+            { amount: 100000, currency: "gold" },
+            { amount: 200000, currency: "alliance_points" },
+          ],
+        },
+      ],
+    },
+    {
+      vendor_id: "luxury_furnisher",
+      rotation_id: "2025-W46",
+      start_time: "2025-11-14T00:00:00Z",
+      end_time: "2025-11-17T12:00:00Z",
+      updated_at: "2025-11-15T00:00:00Z",
+      source_url: "https://benevolentbowd.ca/",
+      items: [
+        {
+          id: "azure-plasm-cage",
+          name: "Azure Plasm Cage, Hanging",
+          category: "Furnishing",
+          slot: "Lighting",
+          prices: [{ amount: 100000, currency: "gold" }],
+        },
+        {
+          id: "breton-monument-mossy",
+          name: "Breton Monument, Tall Mossy",
+          category: "Furnishing",
+          slot: "Structures",
+          prices: [{ amount: 5000, currency: "gold" }],
+        },
+      ],
+    },
+    {
+      vendor_id: "filer_ool",
+      rotation_id: "2026-W44",
+      start_time: "2026-10-27T10:00:00Z",
+      end_time: "2026-11-03T10:00:00Z",
+      updated_at: "2026-10-28T00:00:00Z",
+      source_url: "https://eso-hub.com/",
+      items: [
+        {
+          id: "lead-thrassian",
+          name: "Lead: Thrassian Stranglers",
+          category: "Antiquity Lead",
+          prices: [{ amount: 5000, currency: "archival_fortunes" }],
+        },
+        {
+          id: "style-malacath",
+          name: "Bound Style Page: Malacath's Band",
+          category: "Style Page",
+          prices: [{ amount: 15000, currency: "archival_fortunes" }],
+        },
+      ],
+    },
+  ];
+
+  for (const rot of extraHistorical) {
+    const key = `${rot.vendor_id}:${rot.rotation_id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      all.push(rot);
+    }
+  }
+
+  return all;
+}

@@ -9,7 +9,13 @@ import {
   getBaselineVendorRotations,
   getBaselineVendorHistory,
 } from "./vendorData";
-import { syncAllVendors, fetchAndCacheItemDetails, computeRotationAppearances } from "./scraper";
+import {
+  syncAllVendors,
+  fetchAndCacheItemDetails,
+  computeRotationAppearances,
+  isBaselineSourceEnabled,
+} from "./scraper";
+import { handleVendorAdminRequest, isPurgeHoldActive } from "./adminVendors";
 
 export { UserNotificationHub };
 
@@ -411,7 +417,7 @@ async function verifyCfAccessJwt(
 async function verifyAdminAuth(
   request: Request,
   env: Env,
-): Promise<{ authorized: boolean; error?: string; status?: number }> {
+): Promise<{ authorized: boolean; error?: string; status?: number; actor?: string }> {
   // 1. Cloudflare Access JWT validation (Zero Trust SSO)
   if (env.CF_ACCESS_AUD) {
     const cfJwt = request.headers.get("Cf-Access-Jwt-Assertion");
@@ -422,7 +428,13 @@ async function verifyAdminAuth(
         env.CF_ACCESS_TEAM_DOMAIN,
       );
       if (check.valid) {
-        return { authorized: true };
+        const actor =
+          typeof check.payload?.email === "string"
+            ? check.payload.email
+            : typeof check.payload?.sub === "string"
+              ? check.payload.sub
+              : "cf-access";
+        return { authorized: true, actor };
       }
       return {
         authorized: false,
@@ -445,7 +457,7 @@ async function verifyAdminAuth(
 
     if (token) {
       if (await timingSafeEqualStr(token, env.ADMIN_API_TOKEN)) {
-        return { authorized: true };
+        return { authorized: true, actor: "admin-token" };
       }
       return {
         authorized: false,
@@ -655,8 +667,10 @@ export default {
           rotations = buildRotationsFromRows(rows.results);
         }
 
-        // If no records in database, immediately run live scraper
-        if (rotations.length === 0) {
+        const purgeHold = await isPurgeHoldActive(env.DB);
+
+        // If no records in database and not in purge hold, immediately run live scraper
+        if (rotations.length === 0 && !purgeHold) {
           try {
             const syncRes = await syncAllVendors(env, (env as any).FETCH || fetch);
             if (syncRes.synced > 0) {
@@ -668,7 +682,12 @@ export default {
               }
             }
           } catch {}
-        } else if (ctx && typeof ctx.waitUntil === "function") {
+        } else if (
+          rotations.length > 0 &&
+          !purgeHold &&
+          ctx &&
+          typeof ctx.waitUntil === "function"
+        ) {
           // If newest rotation is older than 3 hours, refresh in background without delaying client
           const threeHoursAgo = Date.now() - 3 * 3600 * 1000;
           let isStale = false;
@@ -684,13 +703,19 @@ export default {
           }
         }
 
-        // Fallback to baseline vendor data if remote fetch and DB had no records
-        if (rotations.length === 0) {
+        // Fallback to baseline vendor data if remote fetch and DB had no records (unless under purge hold or baseline disabled)
+        if (
+          rotations.length === 0 &&
+          !purgeHold &&
+          (await isBaselineSourceEnabled(env.DB))
+        ) {
           rotations = getBaselineVendorRotations();
         }
 
         return jsonResponse(rotations, 200, {
-          "Cache-Control": "public, max-age=600, s-maxage=1800",
+          "Cache-Control": purgeHold
+            ? "no-store"
+            : "public, max-age=600, s-maxage=1800",
         });
       } catch (err: any) {
         return jsonResponse(getBaselineVendorRotations(), 200, {
@@ -733,7 +758,12 @@ export default {
           };
         });
 
-        if (rotations.length === 0) {
+        const purgeHold = await isPurgeHoldActive(env.DB);
+        if (
+          rotations.length === 0 &&
+          !purgeHold &&
+          (await isBaselineSourceEnabled(env.DB))
+        ) {
           rotations = getBaselineVendorHistory(vendorId);
         }
 
@@ -741,7 +771,9 @@ export default {
         rotations = computeRotationAppearances(rotations).reverse().slice(0, 20);
 
         return jsonResponse(rotations, 200, {
-          "Cache-Control": "public, max-age=1800, s-maxage=3600",
+          "Cache-Control": purgeHold
+            ? "no-store"
+            : "public, max-age=1800, s-maxage=3600",
         });
       } catch {
         const baseline = computeRotationAppearances(getBaselineVendorHistory(vendorId)).reverse();
@@ -771,10 +803,80 @@ export default {
       }
     }
 
+    // Public Weekly Vendors Web UI Routing: Proxy /mundus/vendors* (non-API) to Cloudflare Pages
+    if (
+      url.pathname === "/mundus/vendors" ||
+      url.pathname.startsWith("/mundus/vendors/")
+    ) {
+      const sub = url.pathname.slice("/mundus/vendors".length);
+      const isReservedApiPath =
+        sub === "/current" ||
+        sub === "/current.json" ||
+        sub === "/item-details" ||
+        sub === "/sync" ||
+        sub.startsWith("/history/");
+
+      if (!isReservedApiPath) {
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          return errorResponse("Method not allowed", 405, "METHOD_NOT_ALLOWED");
+        }
+
+        if (url.pathname === "/mundus/vendors") {
+          return Response.redirect(
+            `${url.origin}/mundus/vendors/${url.search}`,
+            302,
+          );
+        }
+
+        const upstreamFetch: typeof fetch = (env as any).FETCH || fetch;
+        const upstreamUrl = new URL(
+          url.pathname + url.search,
+          "https://mundus-1ah.pages.dev",
+        );
+
+        const safeHeaders = new Headers();
+        const allowHeaderList = [
+          "accept",
+          "accept-encoding",
+          "accept-language",
+          "user-agent",
+          "if-none-match",
+          "if-modified-since",
+        ];
+        for (const [k, v] of request.headers.entries()) {
+          if (allowHeaderList.includes(k.toLowerCase())) {
+            safeHeaders.set(k, v);
+          }
+        }
+
+        const upstreamRes = await upstreamFetch(upstreamUrl.toString(), {
+          method: request.method,
+          headers: safeHeaders,
+          redirect: "manual",
+        });
+
+        if (upstreamRes.status === 404 && !url.pathname.includes(".")) {
+          const fallbackRes = await upstreamFetch(
+            "https://mundus-1ah.pages.dev/mundus/vendors/index.html",
+            { method: request.method, headers: safeHeaders },
+          );
+          return new Response(fallbackRes.body, {
+            status: fallbackRes.ok ? 200 : fallbackRes.status,
+            headers: fallbackRes.headers,
+          });
+        }
+
+        return upstreamRes;
+      }
+    }
+
     const { path, version } = normalizePath(url.pathname);
 
     // Security Hardening: Enforce dedicated /mundus/admin/api/ route prefix for all admin operations
-    if (path.startsWith("admin/") && !url.pathname.includes("/admin/api/")) {
+    if (
+      (path.startsWith("admin/") || path.startsWith("vendors/")) &&
+      !url.pathname.includes("/admin/api/")
+    ) {
       return errorResponse(
         "Admin endpoints must be accessed via /mundus/admin/api/",
         403,
@@ -1362,11 +1464,42 @@ export default {
       );
     }
 
-    // 1b. Social Admin Endpoints: /mundus/api/admin/*
-    if (path.startsWith("admin/")) {
+    // 1b. Social Admin Endpoints: /mundus/admin/api/*
+    if (
+      path.startsWith("admin/") ||
+      (path.startsWith("vendors/") && url.pathname.includes("/admin/api/"))
+    ) {
       const auth = await verifyAdminAuth(request, env);
       if (!auth.authorized) {
         return jsonResponse({ error: auth.error }, auth.status || 401);
+      }
+
+      if (
+        path.startsWith("admin/vendors/") ||
+        path === "admin/vendors" ||
+        path.startsWith("vendors/")
+      ) {
+        if (!checkRateLimit(`vendor-admin:${clientIP}`, 60, 60)) {
+          return errorResponse("Rate limit exceeded for vendor admin API", 429);
+        }
+        const vendorRes = await handleVendorAdminRequest(
+          request,
+          env,
+          path,
+          auth.actor || "admin",
+        );
+        const body = await vendorRes.json().catch(() => ({}));
+        const reqOrigin = request.headers.get("Origin") || "";
+        const isAllowedAdminOrigin =
+          reqOrigin === "https://apps.bherville.com" ||
+          reqOrigin === "https://mundus-1ah.pages.dev" ||
+          reqOrigin.startsWith("http://localhost:") ||
+          reqOrigin.startsWith("http://127.0.0.1:");
+        return jsonResponse(body, vendorRes.status, {
+          "Access-Control-Allow-Origin": isAllowedAdminOrigin
+            ? reqOrigin
+            : "https://apps.bherville.com",
+        });
       }
 
       // Stats: GET admin/stats
@@ -3146,9 +3279,11 @@ export default {
       }
     }
 
-    // 5. Synchronize weekly rotating vendors (Golden, Luxury, Infinite Archive)
+    // 5. Synchronize weekly rotating vendors (Golden, Luxury, Infinite Archive, Tel Var, Scribing)
     try {
-      await syncAllVendors(env, (env as any).FETCH || fetch);
+      if (!(await isPurgeHoldActive(env.DB))) {
+        await syncAllVendors(env, (env as any).FETCH || fetch);
+      }
     } catch (err) {
       console.error("Scheduled vendor sync failed:", err);
     }
