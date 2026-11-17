@@ -90,4 +90,51 @@ describe("Admin API Client", () => {
       "Unauthorized: Invalid Admin token",
     );
   });
+
+  it("calls vendor admin endpoints with proper paths, methods, and query params", async () => {
+    setStoredToken("secret-token");
+    setApiBaseUrl("https://apps.bherville.com/mundus/admin/api/v1");
+
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: { get: () => "application/json" },
+      json: async () => ({ success: true, rotations: [], total: 0 }),
+    });
+    global.fetch = mockFetch;
+
+    await api.getVendorOverview();
+    expect(mockFetch.mock.calls[0][0]).toBe(
+      "https://apps.bherville.com/mundus/admin/api/v1/admin/vendors/overview",
+    );
+
+    await api.getVendorRotations({
+      vendor_id: "tel_var_merchant",
+      from: "2026-11-01",
+      limit: 20,
+      cursor: 20,
+    });
+    expect(mockFetch.mock.calls[1][0]).toBe(
+      "https://apps.bherville.com/mundus/admin/api/v1/admin/vendors/rotations?vendor_id=tel_var_merchant&from=2026-11-01&limit=20&cursor=20",
+    );
+
+    await api.toggleVendorSource("esohub-script-vendor", false);
+    expect(mockFetch.mock.calls[2][0]).toBe(
+      "https://apps.bherville.com/mundus/admin/api/v1/admin/vendors/sources/esohub-script-vendor",
+    );
+    expect(mockFetch.mock.calls[2][1].method).toBe("PATCH");
+    expect(mockFetch.mock.calls[2][1].body).toBe(
+      JSON.stringify({ enabled: false }),
+    );
+
+    await api.purgeVendors({
+      scope: "rotation",
+      vendor_id: "golden_vendor",
+      rotation_id: "2026-W46",
+      confirm: "golden_vendor:2026-W46",
+    });
+    expect(mockFetch.mock.calls[3][0]).toBe(
+      "https://apps.bherville.com/mundus/admin/api/v1/admin/vendors/purge",
+    );
+    expect(mockFetch.mock.calls[3][1].method).toBe("POST");
+  });
 });

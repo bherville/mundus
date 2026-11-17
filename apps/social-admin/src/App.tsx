@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { Navbar } from "./components/Navbar";
+import { Navbar, AdminTab } from "./components/Navbar";
 import { AdminLogin } from "./components/AdminLogin";
 import { DashboardView } from "./components/DashboardView";
 import { UsersView } from "./components/UsersView";
 import { SharesView } from "./components/SharesView";
 import { RelationshipsView } from "./components/RelationshipsView";
+import { VendorsView } from "./components/VendorsView";
 import { MaintenanceModal } from "./components/MaintenanceModal";
 import { getStoredToken, setStoredToken, api } from "./api";
 
@@ -14,9 +15,7 @@ export function App() {
   });
   const [checkingAuth, setCheckingAuth] = useState<boolean>(!getStoredToken());
 
-  const [currentTab, setCurrentTab] = useState<
-    "dashboard" | "users" | "shares" | "relationships"
-  >("dashboard");
+  const [currentTab, setCurrentTab] = useState<AdminTab>("dashboard");
   const [purgeModalOpen, setPurgeModalOpen] = useState(false);
 
   useEffect(() => {
@@ -86,6 +85,7 @@ export function App() {
         {currentTab === "users" && <UsersView />}
         {currentTab === "shares" && <SharesView />}
         {currentTab === "relationships" && <RelationshipsView />}
+        {currentTab === "vendors" && <VendorsView />}
       </main>
 
       <footer className="border-t border-white/5 py-4 text-center text-xs text-gray-500 bg-[#090a0f]">
