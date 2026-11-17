@@ -402,7 +402,7 @@
 │                     │                                                        │
 │                     │ apps__desktop__frontend>vite>postcss>nanoid            │
 │                     │                                                        │
-│                     │ ... Found 11 paths, run `pnpm why nanoid` for more     │
+│                     │ ... Found 14 paths, run `pnpm why nanoid` for more     │
 │                     │ information                                            │
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-28wg-ghj8-5hjv      │
@@ -425,7 +425,7 @@
 │                     │                                                        │
 │                     │ apps__desktop__frontend>vite>postcss>nanoid            │
 │                     │                                                        │
-│                     │ ... Found 11 paths, run `pnpm why nanoid` for more     │
+│                     │ ... Found 14 paths, run `pnpm why nanoid` for more     │
 │                     │ information                                            │
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-2v37-7h3g-55p8      │
@@ -448,7 +448,7 @@
 │                     │                                                        │
 │                     │ apps__desktop__frontend>vite>postcss                   │
 │                     │                                                        │
-│                     │ ... Found 11 paths, run `pnpm why postcss` for more    │
+│                     │ ... Found 14 paths, run `pnpm why postcss` for more    │
 │                     │ information                                            │
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-r28c-9q8g-f849      │
@@ -475,7 +475,7 @@
 │                     │ plugin-transform-react-jsx-source>@babel/core>@babel/  │
 │                     │ helper-compilation-targets>browserslist                │
 │                     │                                                        │
-│                     │ ... Found 10 paths, run `pnpm why browserslist` for    │
+│                     │ ... Found 13 paths, run `pnpm why browserslist` for    │
 │                     │ more information                                       │
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-c83g-rgw3-j3cx      │
@@ -502,7 +502,7 @@
 │                     │ plugin-transform-react-jsx-source>@babel/core>@babel/  │
 │                     │ helper-compilation-targets>browserslist                │
 │                     │                                                        │
-│                     │ ... Found 10 paths, run `pnpm why browserslist` for    │
+│                     │ ... Found 13 paths, run `pnpm why browserslist` for    │
 │                     │ more information                                       │
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-73wf-gq98-2v4g      │
@@ -881,7 +881,7 @@
 │                     │ apps__desktop__frontend>@vitejs/plugin-                │
 │                     │ react>vite>postcss>source-map-js                       │
 │                     │                                                        │
-│                     │ ... Found 14 paths, run `pnpm why source-map-js` for   │
+│                     │ ... Found 18 paths, run `pnpm why source-map-js` for   │
 │                     │ more information                                       │
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-68fv-2mgg-jv7q      │
@@ -974,7 +974,7 @@
 │                     │                                                        │
 │                     │ apps__desktop__frontend>vite                           │
 │                     │                                                        │
-│                     │ ... Found 11 paths, run `pnpm why vite` for more       │
+│                     │ ... Found 14 paths, run `pnpm why vite` for more       │
 │                     │ information                                            │
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-587h-7wmj-h5pm      │
