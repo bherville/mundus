@@ -123,3 +123,13 @@ mundus-cli vendors watch add "Zaan"
 # View your active watchlist
 mundus-cli vendors watch list
 ```
+
+---
+
+## Weekly Vendors on the Web
+
+You can also browse current and historical weekly vendor rotations from any browser without opening Mundus Desktop at **https://apps.bherville.com/mundus/vendors/**:
+
+- **Live & Historical Views**: Switch between **Current Inventory** and **Historical Rotations** across all six tracked ESO vendors.
+- **Search & Multi-Facet Filters**: Filter items by name, set, vendor, category, currency, quality, slot/type, or **Debut / New Only**, and share filtered views via URL query parameters.
+- **Same Public Feed**: Powered by the exact same `apps.bherville.com` vendor feed used by Mundus Desktop and `mundus-cli` (local SavedVariables ownership badges and desktop watchlists remain exclusive to the desktop app and CLI).

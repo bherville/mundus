@@ -214,8 +214,12 @@ test-frontend:
     - pnpm --filter social-worker test
     - echo "Running social admin tests..."
     - pnpm --filter social-admin test
+    - echo "Running public vendors web tests..."
+    - pnpm --filter vendors-web test
     - echo "Building social admin distribution..."
     - pnpm exec nx build social-admin
+    - echo "Building public vendors web distribution..."
+    - pnpm exec nx build vendors-web
     - echo "Building frontend distribution..."
     - (cd apps/desktop/frontend && ./node_modules/.bin/vite build)
   artifacts:
@@ -223,6 +227,7 @@ test-frontend:
     paths:
       - apps/desktop/frontend/dist/
       - dist/apps/social-admin/
+      - dist/apps/vendors-web/
     expire_in: 1 day
 
 test-security:
@@ -710,10 +715,13 @@ deploy-ui:
     - pnpm exec nx build web
     - echo "Building social admin UI..."
     - pnpm exec nx build social-admin
-    - echo "Merging social admin UI into dist/apps/web/admin and dist/apps/web/mundus/admin..."
-    - mkdir -p dist/apps/web/admin dist/apps/web/mundus/admin
+    - echo "Building public vendors web UI..."
+    - pnpm exec nx build vendors-web
+    - echo "Merging social admin UI and public vendors UI into dist/apps/web..."
+    - mkdir -p dist/apps/web/admin dist/apps/web/mundus/admin dist/apps/web/mundus/vendors
     - cp -r dist/apps/social-admin/* dist/apps/web/admin/
     - cp -r dist/apps/social-admin/* dist/apps/web/mundus/admin/
+    - cp -r dist/apps/vendors-web/* dist/apps/web/mundus/vendors/
     - echo "Deploying web UI and admin console to Cloudflare Pages..."
     - npx wrangler pages deploy dist/apps/web --project-name mundus --branch $CI_COMMIT_BRANCH
 
