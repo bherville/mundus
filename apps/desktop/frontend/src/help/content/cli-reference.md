@@ -846,6 +846,24 @@ All network requests are governed by Mundus Privacy Controls (weekly_vendors).
 mundus-cli vendors
 ```
 
+## `mundus-cli vendors export-advisor`
+
+Export weekly vendor rotations to the Mundus Advisor addon
+
+Write the latest weekly vendor rotations to Mundus Advisor's local
+Data/WeeklyResetOverride.lua file inside the ESO AddOns folder.
+
+```bash
+mundus-cli vendors export-advisor [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--path` | - | "" | Override ESO AddOns directory path |
+| `--refresh` | - | `false` | Force a fresh fetch before exporting |
+
 ## `mundus-cli vendors history`
 
 View historical inventory rotations for a vendor

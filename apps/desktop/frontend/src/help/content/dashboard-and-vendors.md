@@ -70,7 +70,7 @@ The Weekly Reset Tracker automatically surfaces rotation inventories, vendor loc
 - **Unowned Only Filter**: Toggle the **Unowned Only** button in the toolbar to instantly hide items you already own, have learned, or have collected in your Stickerbook.
 - **Interactive Item Cards**: Click any item card to slide down a detailed drawer showing ESO-Hub tooltips, set bonuses `(1 item)`–`(5 items)`, furnishing dimensions, scribing effects, and direct links.
 - **Vendor Debut & New in ESO Badges**: Items that have never before been sold by a vendor receive a `★ Vendor Debut` badge. Items released in recent game updates/DLCs receive a `New in ESO (U44)` badge. The slide-down drawer shows total historical appearance counts and the last appearance date.
-- **Owned Item Detection**: Mundus automatically checks your local `SavedVariables/` files (supporting *Inventory Insight*, *Character Knowledge*, and *Item Set Browser*) to display `✓ Collected`, `✓ In Bags`, or `✓ Learned` badges. You can also click any item's badge to manually mark or unmark it as owned.
+- **Owned Item Detection**: Mundus automatically checks your local `SavedVariables/` files (supporting *Mundus Advisor*, *Inventory Insight*, *Character Knowledge*, and *Item Set Browser*) to display `✓ Collected`, `✓ In Bags`, or `✓ Learned` badges. You can also click any item's badge to manually mark or unmark it as owned.
 - **Archive Tab**: Browse past weeks' rotations organized by vendor and cycle. Each historical item card displays a muted **Historical Price** indicator and includes full slide-down details and star controls.
 
 ---
@@ -122,6 +122,9 @@ mundus-cli vendors watch add "Zaan"
 
 # View your active watchlist
 mundus-cli vendors watch list
+
+# Export latest vendor rotations to Mundus Advisor
+mundus-cli vendors export-advisor
 ```
 
 ---
@@ -133,3 +136,13 @@ You can also browse current and historical weekly vendor rotations from any brow
 - **Live & Historical Views**: Switch between **Current Inventory** and **Historical Rotations** across all six tracked ESO vendors.
 - **Search & Multi-Facet Filters**: Filter items by name, set, vendor, category, currency, quality, slot/type, or **Debut / New Only**, and share filtered views via URL query parameters.
 - **Same Public Feed**: Powered by the exact same `apps.bherville.com` vendor feed used by Mundus Desktop and `mundus-cli` (local SavedVariables ownership badges and desktop watchlists remain exclusive to the desktop app and CLI).
+
+---
+
+## In-Game Tracker (Mundus Advisor)
+
+When the **Mundus Advisor** addon (with the `weekly-reset` module) is installed in your ESO `AddOns` folder, Mundus automatically keeps your in-game tracker synchronized with the newest fetched vendor rotations:
+
+- **Automatic Sync**: Whenever Mundus fetches or refreshes Weekly Vendor data, it writes `Data/WeeklyResetOverride.lua` inside your configured `MundusAdvisor/modules/weekly-reset` directory if **Mundus Advisor Local Data Sync** is enabled in **Settings &rarr; General**.
+- **In-Game Ownership Detection**: Scanning characters, banks, craft bag, housing storage, collectibles, achievements, or Scribing unlocks in Mundus Advisor (`MundusAdvisor.lua`) automatically feeds **✓ In Bags**, **✓ Collected**, and **✓ Learned** ownership badges back into Mundus Desktop and CLI (including Scribing Grimoires, Focus/Signature/Affix Scripts, and ESO Script Mastery achievements).
+- **Manual & CLI Sync**: You can run `mundus-cli vendors export-advisor` (or `--path` to target a custom AddOns folder) at any time, or disable local file exports in **Settings &rarr; General**.

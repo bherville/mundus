@@ -71,6 +71,7 @@ type Config struct {
 	DashboardCards              []string                `json:"dashboard_cards,omitempty" mapstructure:"dashboard_cards"`
 	HasSeenDashboard            bool                    `json:"has_seen_dashboard" mapstructure:"has_seen_dashboard"`
 	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
+	AdvisorDataExport           bool                    `json:"advisor_data_export" mapstructure:"advisor_data_export"`
 	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
 	ManualOwnedItems            []string                `json:"manual_owned_items,omitempty" mapstructure:"manual_owned_items"`
 	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`
@@ -154,6 +155,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				ActiveBackend:               "esoui",
 				DefaultStartPage:            "dashboard",
 				HasSeenDashboard:            false,
+				AdvisorDataExport:           true,
 				APIKeys:                     make(map[string]string),
 				Contexts:                    make(map[string]Context),
 				Version:                     "1.0",
@@ -180,6 +182,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("default_start_page", "dashboard")
 	viper.SetDefault("has_seen_dashboard", false)
 	viper.SetDefault("characters_auto_portrait", true)
+	viper.SetDefault("advisor_data_export", true)
 	privacy.ApplyDefaults(nil)
 
 	var config Config

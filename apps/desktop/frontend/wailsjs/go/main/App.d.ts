@@ -381,3 +381,5 @@ export function SetCharacterEmblemPortrait(arg1: string): Promise<characters.Por
 export function GetCharacterPortrait(arg1: string): Promise<string>;
 
 export function MatchCharacterAutoCapture(): Promise<string>;
+
+export function ExportAdvisorVendorData(): Promise<string>;
