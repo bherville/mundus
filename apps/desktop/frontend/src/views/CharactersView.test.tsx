@@ -352,4 +352,26 @@ describe("CharactersView", () => {
     fireEvent.click(helmBtn);
     expect(screen.getByText(/Reduces companion ability cooldowns/i)).toBeInTheDocument();
   });
+
+  it("shows Mundus Advisor update guidance when full character scan lacks companion data", () => {
+    useCharacterStore.setState({
+      characters: [
+        {
+          ...sampleCharacter,
+          data_level: "full",
+          companions: {
+            ...sampleCharacter.companions,
+            scanned: false,
+          },
+        } as any,
+      ],
+    });
+
+    render(<CharactersView />);
+    fireEvent.click(screen.getByRole("button", { name: /Companions \(2\/3\)/i }));
+
+    expect(
+      screen.getByText(/did not include companion data\. Update/i),
+    ).toBeInTheDocument();
+  });
 });

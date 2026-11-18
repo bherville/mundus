@@ -138,6 +138,7 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 
 	byIdentity := make(map[string]*Character)
 	accountCompanionCollectibles := make(map[string]map[int]bool)
+	accountCompanionCache := make(map[string]map[string]CompanionStatus)
 
 	var moduleContainers []*esoparse.LuaTable
 	for _, root := range tables {
@@ -178,7 +179,22 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 				}
 			}
 		}
-		parseCharactersModuleData(charData, byIdentity, accountCompanionCollectibles)
+		parseCharactersModuleData(charData, byIdentity, accountCompanionCollectibles, accountCompanionCache)
+	}
+
+	// Collect any companion gear/level scanned on any character into the account-wide cache.
+	for _, c := range byIdentity {
+		for _, entry := range c.Companions.Roster {
+			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, entry)
+		}
+		if len(c.Companions.ActiveEquipment) > 0 && (c.Companions.ActiveID > 0 || c.Companions.ActiveName != "") {
+			resolved, ok := ResolveCompanion(c.Companions.ActiveID, 0, c.Companions.ActiveName)
+			if !ok && c.Companions.ActiveSlug != "" {
+				resolved.Slug = c.Companions.ActiveSlug
+			}
+			resolved.Equipment = c.Companions.ActiveEquipment
+			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, resolved)
+		}
 	}
 
 	res.Characters = make([]Character, 0, len(byIdentity))
@@ -189,7 +205,7 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 			})
 		}
 		accLower := strings.ToLower(strings.TrimSpace(c.AccountName))
-		finalizeCharacterCompanions(c, accountCompanionCollectibles[accLower])
+		finalizeCharacterCompanions(c, accountCompanionCollectibles[accLower], accountCompanionCache[accLower])
 		res.Characters = append(res.Characters, *c)
 	}
 
@@ -423,6 +439,7 @@ func parseCharactersModuleData(
 	charData *esoparse.LuaTable,
 	byIdentity map[string]*Character,
 	accountCompanionCollectibles map[string]map[int]bool,
+	accountCompanionCache map[string]map[string]CompanionStatus,
 ) {
 	accountsTbl := charData.GetTable("accounts")
 	if accountsTbl == nil {
@@ -435,6 +452,15 @@ func parseCharactersModuleData(
 		accountName := accEntry.Key.String()
 		acctTbl := accEntry.Value.Table()
 		collectCompanionCollectiblesFromAccount(acctTbl, accountName, accountCompanionCollectibles)
+		if compCacheTbl := acctTbl.GetTable("companions"); compCacheTbl != nil {
+			for _, e := range compCacheTbl.Entries {
+				if e.Value.Kind != esoparse.LuaTableKind {
+					continue
+				}
+				entry := parseCompanionEntry(e.Key.String(), e.Value.Table())
+				mergeCompanionCacheEntry(accountCompanionCache, accountName, entry)
+			}
+		}
 		if knownTbl := acctTbl.GetTable("knownCharacters"); knownTbl != nil {
 			parseKnownCharactersTable(knownTbl, accountName, byIdentity)
 		}
@@ -865,7 +891,56 @@ func parseCompanionEntry(rawKey string, tbl *esoparse.LuaTable) CompanionStatus 
 	return entry
 }
 
-func finalizeCharacterCompanions(c *Character, acctCollectibles map[int]bool) {
+func mergeCompanionCacheEntry(
+	cache map[string]map[string]CompanionStatus,
+	accountName string,
+	entry CompanionStatus,
+) {
+	if cache == nil || (len(entry.Equipment) == 0 && entry.Level == 0) {
+		return
+	}
+	slug := entry.Slug
+	if slug == "" {
+		if resolved, ok := ResolveCompanion(entry.DefID, entry.CollectibleID, entry.Name); ok {
+			slug = resolved.Slug
+		} else if entry.Name != "" {
+			slug = slugify(entry.Name)
+		}
+	}
+	if slug == "" {
+		return
+	}
+	accLower := strings.ToLower(strings.TrimSpace(accountName))
+	if cache[accLower] == nil {
+		cache[accLower] = make(map[string]CompanionStatus)
+	}
+	cur, exists := cache[accLower][slug]
+	if !exists {
+		if len(entry.Equipment) > 0 {
+			eqCopy := make([]EquippedItem, len(entry.Equipment))
+			copy(eqCopy, entry.Equipment)
+			entry.Equipment = eqCopy
+		}
+		entry.Slug = slug
+		cache[accLower][slug] = entry
+		return
+	}
+	if entry.Level > cur.Level {
+		cur.Level = entry.Level
+	}
+	if len(entry.Equipment) > len(cur.Equipment) {
+		eqCopy := make([]EquippedItem, len(entry.Equipment))
+		copy(eqCopy, entry.Equipment)
+		cur.Equipment = eqCopy
+	}
+	cache[accLower][slug] = cur
+}
+
+func finalizeCharacterCompanions(
+	c *Character,
+	acctCollectibles map[int]bool,
+	acctCompCache map[string]CompanionStatus,
+) {
 	if c == nil {
 		return
 	}
@@ -989,6 +1064,27 @@ func finalizeCharacterCompanions(c *Character, acctCollectibles map[int]bool) {
 			c.Companions.ActiveEquipment = make([]EquippedItem, len(roster[activeIdx].Equipment))
 			copy(c.Companions.ActiveEquipment, roster[activeIdx].Equipment)
 		}
+	}
+
+	// Hydrate account-wide companion gear & level for companions unlocked on this character.
+	for i := range roster {
+		if !roster[i].Unlocked {
+			continue
+		}
+		roster[i].AccountUnlocked = true
+		if cached, ok := acctCompCache[roster[i].Slug]; ok {
+			if len(roster[i].Equipment) == 0 && len(cached.Equipment) > 0 {
+				roster[i].Equipment = make([]EquippedItem, len(cached.Equipment))
+				copy(roster[i].Equipment, cached.Equipment)
+			}
+			if roster[i].Level == 0 && cached.Level > 0 {
+				roster[i].Level = cached.Level
+			}
+		}
+	}
+	if activeIdx >= 0 && len(c.Companions.ActiveEquipment) == 0 && len(roster[activeIdx].Equipment) > 0 {
+		c.Companions.ActiveEquipment = make([]EquippedItem, len(roster[activeIdx].Equipment))
+		copy(c.Companions.ActiveEquipment, roster[activeIdx].Equipment)
 	}
 
 	unlockedCount := 0
