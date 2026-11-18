@@ -79,6 +79,7 @@ export function App() {
             onNavigateUsers={() => setCurrentTab("users")}
             onNavigateShares={() => setCurrentTab("shares")}
             onNavigateRelationships={() => setCurrentTab("relationships")}
+            onNavigateVendors={() => setCurrentTab("vendors")}
             onOpenPurgeModal={() => setPurgeModalOpen(true)}
           />
         )}
@@ -88,11 +89,27 @@ export function App() {
         {currentTab === "vendors" && <VendorsView />}
       </main>
 
-      <footer className="border-t border-white/5 py-4 text-center text-xs text-gray-500 bg-[#090a0f]">
-        <p>
-          Mundus Social Administration &bull; Cloudflare D1 &bull;
-          apps.bherville.com/mundus/admin
-        </p>
+      <footer className="border-t border-white/[0.06] py-5 text-xs text-neutral-500 bg-[#090a0f]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <p>
+            Mundus Administration &bull; Cloudflare D1 &bull;{" "}
+            <span className="font-mono">apps.bherville.com/mundus/admin</span>
+          </p>
+          <div className="flex items-center gap-4">
+            <a href="/" className="hover:text-amber-400 transition-colors">
+              Bherville Apps
+            </a>
+            <a href="/mundus" className="hover:text-amber-400 transition-colors">
+              Mundus App
+            </a>
+            <a
+              href="/mundus/vendors/"
+              className="hover:text-amber-400 transition-colors"
+            >
+              Weekly Vendors
+            </a>
+          </div>
+        </div>
       </footer>
 
       <MaintenanceModal

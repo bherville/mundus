@@ -8,7 +8,6 @@ import {
   Sparkles,
   Store,
   X,
-  ArrowLeft,
   AlertCircle,
 } from "lucide-react";
 import {
@@ -33,6 +32,8 @@ import {
 } from "./filters";
 import { VendorCard } from "./VendorCard";
 import { formatCurrencyLabel } from "./ItemTable";
+import { SiteNavbar } from "../components/SiteNavbar";
+import { SiteFooter } from "../components/SiteFooter";
 
 export const VendorsPage: React.FC = () => {
   const [filters, setFilters] = useState<VendorFilterState>(() =>
@@ -62,7 +63,6 @@ export const VendorsPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [, setTick] = useState(0);
 
-  // Sync URL query params cleanly without reloading
   useEffect(() => {
     if (typeof window === "undefined") return;
     const qs = serializeFiltersToSearch(filters);
@@ -72,7 +72,6 @@ export const VendorsPage: React.FC = () => {
     }
   }, [filters]);
 
-  // Refresh countdowns every 30s
   useEffect(() => {
     const timer = setInterval(() => setTick((n) => n + 1), 30_000);
     return () => clearInterval(timer);
@@ -171,6 +170,27 @@ export const VendorsPage: React.FC = () => {
     return CANONICAL_VENDORS.filter((v) => v.id === filters.vendor);
   }, [filters.vendor]);
 
+  const totalMatchingItems = useMemo(() => {
+    if (filters.view === "history") {
+      return (historyByVendor[historyVendorId] || []).reduce(
+        (acc, r) => acc + filterVendorItems(r.items || [], filters).length,
+        0,
+      );
+    }
+    return visibleVendors.reduce((acc, meta) => {
+      const rot = currentRotations.find((r) => r.vendor_id === meta.id);
+      return (
+        acc + (rot ? filterVendorItems(rot.items || [], filters).length : 0)
+      );
+    }, 0);
+  }, [
+    filters,
+    historyByVendor,
+    historyVendorId,
+    visibleVendors,
+    currentRotations,
+  ]);
+
   const selectedHistoryVendorMeta =
     CANONICAL_VENDORS.find((v) => v.id === historyVendorId) ||
     CANONICAL_VENDORS[0];
@@ -179,57 +199,28 @@ export const VendorsPage: React.FC = () => {
   const apiHost = getVendorsApiBaseUrl();
 
   return (
-    <div className="min-h-screen flex flex-col text-gray-100">
-      {/* Header */}
-      <header className="glass sticky top-0 z-40 border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <a
-              href="https://apps.bherville.com/"
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white transition-colors"
-              title="Back to Mundus"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </a>
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500/20 to-amber-600/35 border border-amber-500/30 flex items-center justify-center">
-              <CalendarClock className="w-5 h-5 text-amber-400" />
-            </div>
-            <div>
-              <h1
-                className="text-lg sm:text-xl font-bold tracking-tight text-white"
-                style={{ fontFamily: "var(--font-display)" }}
-              >
+    <div className="min-h-screen flex flex-col text-neutral-100">
+      <SiteNavbar />
+
+      {/* Hero Section */}
+      <section className="pt-12 pb-10 md:pt-16 md:pb-12 border-b border-white/[0.06]">
+        <div className="site-container space-y-8">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="max-w-2xl space-y-4">
+              <div className="badge badge-gold gap-2">
+                <CalendarClock className="w-3.5 h-3.5" />
+                <span>
+                  Elder Scrolls Online &bull; Live &amp; Historical Stock
+                </span>
+              </div>
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold text-neutral-100 tracking-tight">
                 Mundus Weekly Vendor Rests
               </h1>
-              <p className="text-xs text-gray-400">
-                Current &amp; historical ESO rotating vendor stock
+              <p className="text-sm sm:text-base text-neutral-300 leading-relaxed">
+                Track rotating monster helms, Cyrodiil overflow jewelry, Luxury
+                Furnishings, Infinite Archive wares, Tel Var lockboxes, and
+                Scholarium scripts using the same live feed as Mundus Desktop.
               </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-1.5 ${
-                weekendStatus.isActive
-                  ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                  : "bg-amber-500/10 border-amber-500/30 text-amber-300"
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>
-                <strong>Weekend:</strong>{" "}
-                {weekendStatus.isActive
-                  ? `Departs ${weekendStatus.formattedDuration}`
-                  : `Arrives ${weekendStatus.formattedDuration}`}
-              </span>
-            </div>
-
-            <div className="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 text-gray-200 text-xs font-medium flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-amber-400" />
-              <span>
-                <strong>Tuesday Reset:</strong>{" "}
-                {tuesdayStatus.formattedDuration}
-              </span>
             </div>
 
             <button
@@ -241,32 +232,98 @@ export const VendorsPage: React.FC = () => {
               }
               disabled={loadingCurrent || loadingHistory}
               aria-label="Refresh vendor data"
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 hover:text-white disabled:opacity-50"
+              className="self-start lg:self-end inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass hover:bg-white/[0.08] border border-white/[0.12] text-xs sm:text-sm font-semibold text-neutral-200 transition-all disabled:opacity-50"
             >
               <RefreshCw
-                className={`w-4 h-4 ${
+                className={`w-4 h-4 text-amber-400 ${
                   loadingCurrent || loadingHistory ? "animate-spin" : ""
                 }`}
               />
+              <span>Refresh Feed</span>
             </button>
           </div>
-        </div>
-      </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-        {/* View Switcher + Filter Toolbar */}
-        <section className="glass rounded-2xl border border-white/10 p-4 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="inline-flex rounded-xl bg-black/40 p-1 border border-white/10 self-start">
+          {/* Live Reset Countdown Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="glass rounded-3xl p-5 sm:p-6 border border-white/[0.08] flex items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full ${
+                      weekendStatus.isActive
+                        ? "bg-emerald-400 animate-pulse"
+                        : "bg-amber-400"
+                    }`}
+                  />
+                  <span className="text-xs font-mono uppercase tracking-wider text-neutral-400">
+                    Weekend Vendors (Fri 00:00 &ndash; Mon 12:00 UTC)
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-lg font-bold text-neutral-100">
+                  The Golden, Dalvin Lindres &amp; Zanil Theran
+                </h2>
+                <p className="text-xs text-neutral-400">
+                  Cyrodiil Alliance Gates &amp; Hollow City, Coldharbour
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="text-[11px] uppercase tracking-wider text-neutral-400 font-mono">
+                  {weekendStatus.isActive ? "Departs in" : "Arrives in"}
+                </div>
+                <div
+                  className={`text-base sm:text-lg font-bold font-mono ${
+                    weekendStatus.isActive
+                      ? "text-emerald-300"
+                      : "text-amber-300"
+                  }`}
+                >
+                  {weekendStatus.formattedDuration}
+                </div>
+              </div>
+            </div>
+
+            <div className="glass rounded-3xl p-5 sm:p-6 border border-white/[0.08] flex items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-cyan-400" />
+                  <span className="text-xs font-mono uppercase tracking-wider text-neutral-400">
+                    Weekly Tuesday Reset (10:00 UTC)
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-lg font-bold text-neutral-100">
+                  Filer Ool, Tel Var &amp; Chronicler Firandil
+                </h2>
+                <p className="text-xs text-neutral-400">
+                  Infinite Archive, Imperial City Sewers &amp; The Scholarium
+                </p>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="text-[11px] uppercase tracking-wider text-neutral-400 font-mono">
+                  Next Reset
+                </div>
+                <div className="text-base sm:text-lg font-bold font-mono text-cyan-300">
+                  {tuesdayStatus.formattedDuration}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main className="flex-1 site-container py-8 md:py-10 space-y-8">
+        {/* Control Bar */}
+        <section className="glass rounded-3xl p-6 sm:p-7 border border-white/[0.08] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="inline-flex rounded-full bg-white/[0.03] p-1.5 border border-white/[0.06] self-start">
               <button
                 type="button"
                 onClick={() =>
                   setFilters((prev) => ({ ...prev, view: "current" }))
                 }
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${
                   filters.view === "current"
-                    ? "bg-amber-500 text-black"
-                    : "text-gray-300 hover:text-white"
+                    ? "bg-amber-400 text-neutral-950 shadow-[0_0_15px_rgba(212,175,55,0.25)]"
+                    : "text-neutral-300 hover:text-white"
                 }`}
               >
                 <Store className="w-3.5 h-3.5" />
@@ -277,10 +334,10 @@ export const VendorsPage: React.FC = () => {
                 onClick={() =>
                   setFilters((prev) => ({ ...prev, view: "history" }))
                 }
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors ${
+                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${
                   filters.view === "history"
-                    ? "bg-amber-500 text-black"
-                    : "text-gray-300 hover:text-white"
+                    ? "bg-amber-400 text-neutral-950 shadow-[0_0_15px_rgba(212,175,55,0.25)]"
+                    : "text-neutral-300 hover:text-white"
                 }`}
               >
                 <History className="w-3.5 h-3.5" />
@@ -288,22 +345,30 @@ export const VendorsPage: React.FC = () => {
               </button>
             </div>
 
-            {hasActiveFilters && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-1 text-xs text-amber-300 hover:text-amber-200 self-start sm:self-center"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span>Clear all filters</span>
-              </button>
-            )}
+            <div className="flex items-center gap-4 text-xs">
+              <span className="font-mono text-neutral-400">
+                Showing{" "}
+                <strong className="text-neutral-100">
+                  {totalMatchingItems}
+                </strong>{" "}
+                item{totalMatchingItems === 1 ? "" : "s"}
+              </span>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-1 text-amber-400 hover:text-amber-300 font-medium cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Clear all filters</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-            {/* Search Input */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <div className="relative lg:col-span-2">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="search"
                 aria-label="Search items or sets"
@@ -312,7 +377,7 @@ export const VendorsPage: React.FC = () => {
                   setFilters((prev) => ({ ...prev, query: e.target.value }))
                 }
                 placeholder="Search item, set, or category..."
-                className="w-full pl-9 pr-3 py-2 bg-black/50 border border-white/15 rounded-xl text-xs text-white placeholder-gray-500 focus:outline-none focus:border-amber-400"
+                className="w-full pl-10 pr-3 py-2.5 bg-[#0a0c13]/90 border border-white/[0.08] rounded-xl text-xs sm:text-sm text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-amber-400/50 focus:ring-1 focus:ring-amber-400/50"
               />
             </div>
 
@@ -323,7 +388,7 @@ export const VendorsPage: React.FC = () => {
                 onChange={(e) =>
                   setFilters((prev) => ({ ...prev, vendor: e.target.value }))
                 }
-                className="px-3 py-2 bg-black/50 border border-white/15 rounded-xl text-xs text-gray-100"
+                className="px-3 py-2.5 bg-[#0a0c13]/90 border border-white/[0.08] rounded-xl text-xs sm:text-sm text-neutral-200 focus:outline-none focus:border-amber-400/50"
               >
                 <option value="all">All Vendors</option>
                 {CANONICAL_VENDORS.map((v) => (
@@ -340,7 +405,7 @@ export const VendorsPage: React.FC = () => {
               onChange={(e) =>
                 setFilters((prev) => ({ ...prev, category: e.target.value }))
               }
-              className="px-3 py-2 bg-black/50 border border-white/15 rounded-xl text-xs text-gray-100"
+              className="px-3 py-2.5 bg-[#0a0c13]/90 border border-white/[0.08] rounded-xl text-xs sm:text-sm text-neutral-200 focus:outline-none focus:border-amber-400/50"
             >
               <option value="all">All Categories</option>
               {facets.categories.map((c) => (
@@ -356,7 +421,7 @@ export const VendorsPage: React.FC = () => {
               onChange={(e) =>
                 setFilters((prev) => ({ ...prev, currency: e.target.value }))
               }
-              className="px-3 py-2 bg-black/50 border border-white/15 rounded-xl text-xs text-gray-100"
+              className="px-3 py-2.5 bg-[#0a0c13]/90 border border-white/[0.08] rounded-xl text-xs sm:text-sm text-neutral-200 focus:outline-none focus:border-amber-400/50"
             >
               <option value="all">All Currencies</option>
               {(
@@ -379,7 +444,7 @@ export const VendorsPage: React.FC = () => {
               onChange={(e) =>
                 setFilters((prev) => ({ ...prev, quality: e.target.value }))
               }
-              className="px-3 py-2 bg-black/50 border border-white/15 rounded-xl text-xs text-gray-100"
+              className="px-3 py-2.5 bg-[#0a0c13]/90 border border-white/[0.08] rounded-xl text-xs sm:text-sm text-neutral-200 focus:outline-none focus:border-amber-400/50"
             >
               <option value="all">All Qualities</option>
               {facets.qualities.map((q) => (
@@ -399,7 +464,7 @@ export const VendorsPage: React.FC = () => {
                     slotOrArmor: e.target.value,
                   }))
                 }
-                className="px-3 py-2 bg-black/50 border border-white/15 rounded-xl text-xs text-gray-100"
+                className="px-3 py-2.5 bg-[#0a0c13]/90 border border-white/[0.08] rounded-xl text-xs sm:text-sm text-neutral-200 focus:outline-none focus:border-amber-400/50"
               >
                 <option value="all">All Slots / Types</option>
                 {facets.slotsAndArmor.map((s) => (
@@ -416,10 +481,10 @@ export const VendorsPage: React.FC = () => {
                 setFilters((prev) => ({ ...prev, newOnly: !prev.newOnly }))
               }
               aria-pressed={filters.newOnly}
-              className={`px-3 py-2 rounded-xl text-xs font-medium border flex items-center justify-center gap-1.5 transition-colors ${
+              className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium border flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                 filters.newOnly
-                  ? "bg-cyan-500/20 text-cyan-200 border-cyan-500/40"
-                  : "bg-black/40 text-gray-300 border-white/15 hover:bg-white/5"
+                  ? "bg-cyan-400/15 text-cyan-300 border-cyan-400/40 shadow-[0_0_15px_rgba(6,182,212,0.18)]"
+                  : "bg-[#0a0c13]/90 text-neutral-300 border-white/[0.08] hover:border-white/[0.2]"
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -430,8 +495,8 @@ export const VendorsPage: React.FC = () => {
 
         {/* Error Banner */}
         {error && (
-          <div className="p-4 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-between gap-3 text-xs text-red-200">
-            <div className="flex items-center gap-2">
+          <div className="p-4 rounded-2xl bg-red-500/15 border border-red-500/30 flex items-center justify-between gap-3 text-xs sm:text-sm text-red-200">
+            <div className="flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
               <span>{error}</span>
             </div>
@@ -442,7 +507,7 @@ export const VendorsPage: React.FC = () => {
                   ? loadCurrent()
                   : loadHistory(historyVendorId, true)
               }
-              className="px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-white font-medium"
+              className="px-3.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-white font-semibold"
             >
               Retry
             </button>
@@ -452,20 +517,20 @@ export const VendorsPage: React.FC = () => {
         {/* Current Inventory View */}
         {filters.view === "current" ? (
           loadingCurrent ? (
-            <div className="grid grid-cols-1 gap-4">
+            <div className="grid grid-cols-1 gap-5">
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="glass rounded-2xl border border-white/10 p-6 animate-pulse h-40"
+                  className="glass rounded-3xl border border-white/[0.08] p-8 animate-pulse h-44"
                 />
               ))}
             </div>
           ) : currentRotations.length === 0 ? (
-            <div className="glass rounded-2xl border border-white/10 p-10 text-center space-y-2">
-              <p className="text-sm font-medium text-gray-200">
+            <div className="glass rounded-3xl border border-white/[0.08] p-12 text-center space-y-2">
+              <p className="text-base font-semibold text-neutral-200">
                 No vendor inventory is currently published.
               </p>
-              <p className="text-xs text-gray-400">
+              <p className="text-xs sm:text-sm text-neutral-400">
                 The vendor cache may be refreshing or temporarily cleared by an
                 administrator.
               </p>
@@ -480,7 +545,6 @@ export const VendorsPage: React.FC = () => {
                   ? filterVendorItems(rot.items || [], filters)
                   : [];
 
-                // If user has active filters and this vendor has no matching items, hide empty cards unless explicitly selected
                 if (
                   hasActiveFilters &&
                   filters.vendor === "all" &&
@@ -506,8 +570,8 @@ export const VendorsPage: React.FC = () => {
           )
         ) : (
           /* Historical Rotations View */
-          <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {CANONICAL_VENDORS.map((v) => {
                 const selected = v.id === historyVendorId;
                 return (
@@ -518,30 +582,33 @@ export const VendorsPage: React.FC = () => {
                       setHistoryVendorId(v.id);
                       setFilters((prev) => ({ ...prev, vendor: v.id }));
                     }}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors ${
+                    className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer ${
                       selected
-                        ? "bg-amber-500/20 text-amber-200 border-amber-500/40"
-                        : "bg-white/5 text-gray-300 border-white/10 hover:bg-white/10"
+                        ? "bg-amber-400/15 text-amber-300 border-amber-400/40 shadow-[0_0_18px_rgba(212,175,55,0.16)]"
+                        : "glass text-neutral-300 border-white/[0.08] hover:border-white/[0.2]"
                     }`}
                   >
-                    {v.name}
+                    <div className="text-xs font-bold truncate">{v.name}</div>
+                    <div className="text-[11px] text-neutral-400 truncate mt-0.5">
+                      {v.zone}
+                    </div>
                   </button>
                 );
               })}
             </div>
 
             {loadingHistory ? (
-              <div className="glass rounded-2xl border border-white/10 p-10 text-center text-sm text-gray-400">
+              <div className="glass rounded-3xl border border-white/[0.08] p-12 text-center text-sm text-neutral-400">
                 Loading historical rotations for{" "}
                 {selectedHistoryVendorMeta.name}...
               </div>
             ) : historyRotations.length === 0 ? (
-              <div className="glass rounded-2xl border border-white/10 p-10 text-center text-xs text-gray-400">
+              <div className="glass rounded-3xl border border-white/[0.08] p-12 text-center text-xs sm:text-sm text-neutral-400">
                 No historical rotations stored for{" "}
                 {selectedHistoryVendorMeta.name}.
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-6">
                 {historyRotations.map((rot) => {
                   const filteredItems = filterVendorItems(
                     rot.items || [],
@@ -566,33 +633,7 @@ export const VendorsPage: React.FC = () => {
         )}
       </main>
 
-      {/* Footer with Data Source Disclosure */}
-      <footer className="border-t border-white/10 py-6 mt-8 bg-black/30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-400">
-          <p>
-            Weekly vendor data served from{" "}
-            <code className="text-amber-300/90">{apiHost}</code> &bull;{" "}
-            Inventory sourced from{" "}
-            <a
-              href="https://eso-hub.com/en/weekly-vendors"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-cyan-400 hover:text-cyan-300"
-            >
-              ESO-Hub
-            </a>
-            .
-          </p>
-          <a
-            href="https://gitlab.com/bherville/apps/mundus/-/releases"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-amber-300 hover:text-amber-200 font-medium"
-          >
-            Get Mundus Desktop for Owned Item Tracking &amp; Watchlists &rarr;
-          </a>
-        </div>
-      </footer>
+      <SiteFooter apiHost={apiHost} />
     </div>
   );
 };

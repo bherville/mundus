@@ -154,7 +154,7 @@ function renderVerificationPage(
 
   const deepLinkBtn = showDeepLink
     ? `<div style="margin-top: 28px;">
-        <a href="mundus://email-verified" style="display: inline-block; background-color: #f59e0b; color: #0f172a; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 8px; text-decoration: none; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);">
+        <a href="mundus://email-verified" style="display: inline-block; background-color: #d4af37; color: #090a0f; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 12px; text-decoration: none; box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);">
           Open Mundus Desktop
         </a>
        </div>`
@@ -165,47 +165,57 @@ function renderVerificationPage(
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${title} - Mundus Social</title>
+  <title>${title} - Mundus</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     body {
       margin: 0;
       padding: 40px 16px;
-      background-color: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      color: #f8fafc;
+      background-color: #090a0f;
+      background-image:
+        radial-gradient(circle at 20% 10%, rgba(212, 175, 55, 0.06) 0%, transparent 50%),
+        radial-gradient(circle at 80% 90%, rgba(6, 182, 212, 0.05) 0%, transparent 50%);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #f3f4f6;
       display: flex;
       align-items: center;
       justify-content: center;
-      min-height: 80vh;
+      min-height: 100vh;
       box-sizing: border-box;
     }
     .card {
       max-width: 480px;
       width: 100%;
-      background-color: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 16px;
-      padding: 36px 28px;
+      background: rgba(22, 25, 38, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 24px;
+      padding: 40px 32px;
       text-align: center;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
     }
     h1 {
-      font-size: 22px;
+      font-family: 'Outfit', sans-serif;
+      font-size: 24px;
       font-weight: 700;
       margin: 0 0 12px 0;
-      color: #f8fafc;
+      color: #f3f4f6;
     }
     p {
       font-size: 14px;
       line-height: 1.6;
-      color: #94a3b8;
+      color: #9ca3af;
       margin: 0;
     }
     .logo {
-      color: #f59e0b;
+      color: #d4af37;
+      font-family: 'Outfit', sans-serif;
       font-weight: 700;
-      font-size: 13px;
-      letter-spacing: 0.5px;
+      font-size: 12px;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
       margin-bottom: 24px;
     }
@@ -213,7 +223,7 @@ function renderVerificationPage(
 </head>
 <body>
   <div class="card">
-    <div class="logo">Mundus Social</div>
+    <div class="logo">Bherville Apps &bull; Mundus</div>
     ${icon}
     <h1>${title}</h1>
     <p>${message}</p>

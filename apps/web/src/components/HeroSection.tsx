@@ -1,131 +1,73 @@
 import React from "react";
-import { Download, Monitor, Shield, Zap } from "lucide-react";
-import { Button } from "./UIComponents";
+import {
+  CalendarClock,
+  Download,
+  Monitor,
+  Shield,
+  Sparkles,
+  Zap,
+} from "lucide-react";
 
 export const HeroSection: React.FC = () => {
   return (
-    <section className="text-center max-w-4xl mx-auto py-12 md:py-16 flex flex-col items-center gap-6 px-4">
-      {/* Badge / Announcement */}
-      <div
-        className="badge badge-gold px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide uppercase flex items-center gap-1.5"
-        style={{
-          background: "rgba(212, 175, 55, 0.1)",
-          color: "var(--gold)",
-          border: "1px solid rgba(212, 175, 55, 0.2)",
-        }}
-      >
-        <Zap className="w-3.5 h-3.5" />
-        <span>Version 0.33.3 Available Now</span>
+    <section className="text-center max-w-4xl mx-auto py-12 md:py-20 flex flex-col items-center gap-6 px-4">
+      <div className="badge badge-gold gap-2">
+        <Sparkles className="w-3.5 h-3.5" />
+        <span>Elder Scrolls Online Desktop Client</span>
       </div>
 
-      {/* Main Title */}
-      <h2
-        className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight mt-2"
-        style={{
-          fontFamily: "var(--font-display)",
-          color: "var(--text-primary)",
-          lineHeight: "1.15",
-        }}
-      >
-        The Elegant{" "}
-        <span style={{ color: "var(--gold)" }}>Elder Scrolls Online</span>
+      <h2 className="text-4xl md:text-5xl lg:text-6xl font-extrabold tracking-tight text-neutral-100 leading-[1.12]">
+        The Elegant <span className="text-amber-400">Elder Scrolls Online</span>
         <br /> Addon Manager
       </h2>
 
-      {/* Subtitle */}
-      <p
-        className="text-base md:text-lg max-w-2xl text-secondary mt-2"
-        style={{ color: "var(--text-secondary)", lineHeight: "1.6" }}
-      >
-        A modern, fast, cross-platform desktop application built with Go and
-        React. Manage your ESO addons, resolve complex dependencies
-        automatically, and enjoy automatic backups without the clutter.
+      <p className="text-base md:text-lg max-w-2xl text-neutral-300 leading-relaxed">
+        An open-source desktop addon manager built with Go and React. Manage ESO
+        addons, resolve dependencies, profile load times, track Weekly Vendor
+        Rests, and view your Character Showcase without bloatware.
       </p>
 
-      {/* Call to Actions */}
-      <div className="flex flex-col sm:flex-row items-center gap-4 mt-6">
+      <div className="flex flex-wrap items-center justify-center gap-4 mt-4">
         <a
           id="hero-download-btn"
           href="https://gitlab.com/bherville/mundus/-/releases"
           target="_blank"
           rel="noopener noreferrer"
-          style={{ textDecoration: "none" }}
+          className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-sm sm:text-base transition-all shadow-[0_0_25px_rgba(212,175,55,0.35)] no-underline hover:-translate-y-0.5"
         >
-          <Button variant="primary" size="lg" className="gap-2">
-            <Download className="w-5 h-5" />
-            <span>Download for Windows & Linux</span>
-          </Button>
+          <Download className="w-4 h-4" />
+          <span>Download for Windows &amp; Linux</span>
+        </a>
+        <a
+          id="hero-vendors-btn"
+          href="https://apps.bherville.com/mundus/vendors/"
+          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl glass hover:bg-white/[0.08] text-neutral-200 font-semibold text-sm sm:text-base transition-all border border-white/[0.12] no-underline hover:-translate-y-0.5"
+        >
+          <CalendarClock className="w-4 h-4 text-cyan-400" />
+          <span>Weekly Vendor Rests</span>
         </a>
         <a
           id="hero-addons-btn"
           href="https://apps.bherville.com/mundus-addons"
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{ textDecoration: "none" }}
+          className="flex items-center gap-2 px-6 py-3.5 rounded-2xl glass hover:bg-white/[0.08] text-neutral-200 font-semibold text-sm sm:text-base transition-all border border-white/[0.12] no-underline hover:-translate-y-0.5"
         >
-          <Button variant="glass" size="lg" className="gap-2">
-            <Zap className="w-5 h-5" style={{ color: "var(--cyan)" }} />
-            <span>Browse Addons Catalog</span>
-          </Button>
+          <Zap className="w-4 h-4 text-amber-400" />
+          <span>Addons Catalog</span>
         </a>
       </div>
 
-      {/* Quick Download Links */}
-      <div className="text-xs text-muted mt-2 flex flex-wrap justify-center gap-x-4 gap-y-2">
-        <span style={{ color: "var(--text-muted)" }}>Quick Downloads:</span>
-        <a
-          id="download-win-setup"
-          href="https://gitlab.com/bherville/mundus/-/releases"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-gold transition font-medium"
-          style={{
-            color: "var(--text-secondary)",
-            textDecoration: "underline",
-          }}
-        >
-          Windows Setup (EXE)
-        </a>
-        <span
-          className="hidden sm:inline"
-          style={{ color: "var(--text-muted)" }}
-        >
-          |
-        </span>
-        <a
-          id="download-linux-bin"
-          href="https://gitlab.com/bherville/mundus/-/releases"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="hover:text-gold transition font-medium"
-          style={{
-            color: "var(--text-secondary)",
-            textDecoration: "underline",
-          }}
-        >
-          Linux AppImage / Binary
-        </a>
-      </div>
-
-      {/* Trust Badges */}
-      <div className="flex flex-wrap justify-center gap-8 mt-10 md:mt-12 text-sm text-secondary">
+      <div className="flex flex-wrap justify-center gap-8 mt-8 text-xs sm:text-sm text-neutral-400">
         <div className="flex items-center gap-2">
-          <Shield
-            className="w-4 h-4 text-gold"
-            style={{ color: "var(--gold)" }}
-          />
-          <span>Open Source & Secure</span>
+          <Shield className="w-4 h-4 text-amber-400" />
+          <span>Privacy-First &amp; Open Source</span>
         </div>
         <div className="flex items-center gap-2">
-          <Monitor
-            className="w-4 h-4 text-cyan"
-            style={{ color: "var(--cyan)" }}
-          />
+          <Monitor className="w-4 h-4 text-cyan-400" />
           <span>Native Performance (Wails + Go)</span>
         </div>
         <div className="flex items-center gap-2">
-          <Zap className="w-4 h-4 text-gold" style={{ color: "var(--gold)" }} />
-          <span>Zero Bloatware or Ads</span>
+          <Zap className="w-4 h-4 text-amber-400" />
+          <span>Zero Telemetry or Ads</span>
         </div>
       </div>
     </section>
