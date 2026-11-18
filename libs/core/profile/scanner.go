@@ -251,29 +251,119 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 	return scopes, nil
 }
 
+// buildHiddenSet returns a lowercase lookup set for hidden scope keys and names.
+func buildHiddenSet(hiddenScopes []string) map[string]bool {
+	hiddenMap := make(map[string]bool, len(hiddenScopes))
+	for _, h := range hiddenScopes {
+		trimmed := strings.ToLower(strings.TrimSpace(h))
+		if trimmed != "" {
+			hiddenMap[trimmed] = true
+		}
+	}
+	return hiddenMap
+}
+
+func isHiddenMatch(hiddenMap map[string]bool, candidates ...string) bool {
+	for _, c := range candidates {
+		trimmed := strings.ToLower(strings.TrimSpace(c))
+		if trimmed != "" && hiddenMap[trimmed] {
+			return true
+		}
+	}
+	return false
+}
+
+// IsScopeHidden reports whether scopeKey (or its parent accountName) is marked hidden in hiddenScopes.
+func IsScopeHidden(scopeKey string, accountName string, hiddenScopes []string) bool {
+	if len(hiddenScopes) == 0 {
+		return false
+	}
+	hiddenMap := buildHiddenSet(hiddenScopes)
+	trimmed := strings.TrimSpace(scopeKey)
+	if trimmed == "" {
+		return false
+	}
+
+	lower := strings.ToLower(trimmed)
+	if strings.HasPrefix(lower, "char:") {
+		stripped := trimmed[len("char:"):]
+		charName := stripped
+		if dash := strings.Index(stripped, "-"); dash != -1 {
+			charName = stripped[dash+1:]
+		}
+		if isHiddenMatch(hiddenMap, trimmed, stripped, charName) {
+			return true
+		}
+	} else if strings.HasPrefix(lower, "account:") {
+		accName := trimmed[len("account:"):]
+		if isHiddenMatch(hiddenMap, trimmed, accName) {
+			return true
+		}
+	} else {
+		if isHiddenMatch(hiddenMap, trimmed) {
+			return true
+		}
+	}
+
+	if accountName != "" {
+		accKey := accountName
+		if !strings.HasPrefix(strings.ToLower(accKey), "account:") {
+			accKey = "account:" + accountName
+		}
+		if isHiddenMatch(hiddenMap, accKey, accountName) {
+			return true
+		}
+	}
+	return false
+}
+
+// GetActiveAccountCharacterKeys returns non-hidden character keys belonging to the given account scope.
+func GetActiveAccountCharacterKeys(scopes domain.AddonScopes, accountScope string) []string {
+	accName := strings.TrimPrefix(strings.TrimSpace(accountScope), "account:")
+	var keys []string
+	for _, acc := range scopes.Accounts {
+		if strings.EqualFold(acc.Name, accName) || strings.EqualFold(acc.Key, accountScope) {
+			if acc.IsHidden {
+				return nil
+			}
+			for _, c := range acc.Characters {
+				if !c.IsHidden {
+					keys = append(keys, c.Key)
+				}
+			}
+		}
+	}
+	return keys
+}
+
 // MergeScopes combines discovered scopes with user-defined custom accounts and applies hidden flags.
 func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountScope, hiddenScopes []string) domain.AddonScopes {
-	hiddenMap := make(map[string]bool)
-	for _, h := range hiddenScopes {
-		hiddenMap[h] = true
-	}
+	hiddenMap := buildHiddenSet(hiddenScopes)
 
 	result := domain.AddonScopes{
 		Accounts:   make([]domain.AccountScope, 0),
 		Characters: make([]domain.CharacterScope, 0),
 	}
 
+	isCharHidden := func(c domain.CharacterScope, parentHidden bool) bool {
+		if parentHidden {
+			return true
+		}
+		stripped := strings.TrimPrefix(c.Key, "char:")
+		return isHiddenMatch(hiddenMap, c.Key, stripped, c.Name)
+	}
+
 	accountMap := make(map[string]*domain.AccountScope)
 	for _, acc := range discovered.Accounts {
 		accCopy := acc
 		accCopy.IsCustom = false
-		accCopy.IsHidden = hiddenMap[accCopy.Key] || hiddenMap[accCopy.Name]
+		accCopy.IsHidden = isHiddenMatch(hiddenMap, accCopy.Key, accCopy.Name)
 
 		markedChars := make([]domain.CharacterScope, 0, len(accCopy.Characters))
 		for _, c := range accCopy.Characters {
 			cCopy := c
 			cCopy.IsCustom = false
-			cCopy.IsHidden = hiddenMap[cCopy.Key] || hiddenMap[cCopy.Name] || accCopy.IsHidden
+			cCopy.IsHidden = isCharHidden(cCopy, accCopy.IsHidden)
 			markedChars = append(markedChars, cCopy)
 		}
 		accCopy.Characters = markedChars
@@ -293,21 +383,21 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 		if existing, ok := accountMap[name]; ok {
 			existingCharKeys := make(map[string]bool)
 			for _, ec := range existing.Characters {
-				existingCharKeys[ec.Key] = true
+				existingCharKeys[strings.ToLower(ec.Key)] = true
 			}
 			for _, char := range cAcc.Characters {
 				charKey := char.Key
 				if charKey == "" {
 					charKey = "char:" + char.Server + "-" + char.Name
 				}
-				if !existingCharKeys[charKey] {
+				if !existingCharKeys[strings.ToLower(charKey)] {
 					charCopy := char
 					charCopy.Key = charKey
 					charCopy.AccountName = name
 					charCopy.IsCustom = true
-					charCopy.IsHidden = hiddenMap[charCopy.Key] || hiddenMap[charCopy.Name] || existing.IsHidden
+					charCopy.IsHidden = isCharHidden(charCopy, existing.IsHidden)
 					existing.Characters = append(existing.Characters, charCopy)
-					existingCharKeys[charKey] = true
+					existingCharKeys[strings.ToLower(charKey)] = true
 				}
 			}
 		} else {
@@ -315,7 +405,7 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 				Key:        key,
 				Name:       name,
 				IsCustom:   true,
-				IsHidden:   hiddenMap[key] || hiddenMap[name],
+				IsHidden:   isHiddenMatch(hiddenMap, key, name),
 				Characters: make([]domain.CharacterScope, 0),
 			}
 			for _, char := range cAcc.Characters {
@@ -327,7 +417,7 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 				charCopy.Key = charKey
 				charCopy.AccountName = name
 				charCopy.IsCustom = true
-				charCopy.IsHidden = hiddenMap[charCopy.Key] || hiddenMap[charCopy.Name] || accScope.IsHidden
+				charCopy.IsHidden = isCharHidden(charCopy, accScope.IsHidden)
 				accScope.Characters = append(accScope.Characters, charCopy)
 			}
 			accountMap[name] = &accScope
@@ -340,20 +430,22 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 	for _, acc := range accountMap {
 		result.Accounts = append(result.Accounts, *acc)
 		for _, c := range acc.Characters {
-			if !charKeySeen[c.Key] {
+			lowerKey := strings.ToLower(c.Key)
+			if !charKeySeen[lowerKey] {
 				allChars = append(allChars, c)
-				charKeySeen[c.Key] = true
+				charKeySeen[lowerKey] = true
 			}
 		}
 	}
 
 	for _, c := range discovered.Characters {
-		if !charKeySeen[c.Key] {
+		lowerKey := strings.ToLower(c.Key)
+		if !charKeySeen[lowerKey] {
 			cCopy := c
 			cCopy.IsCustom = false
-			cCopy.IsHidden = hiddenMap[cCopy.Key] || hiddenMap[cCopy.Name]
+			cCopy.IsHidden = isCharHidden(cCopy, isHiddenMatch(hiddenMap, "account:"+cCopy.AccountName, cCopy.AccountName))
 			allChars = append(allChars, cCopy)
-			charKeySeen[c.Key] = true
+			charKeySeen[lowerKey] = true
 		}
 	}
 

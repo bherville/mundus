@@ -19,6 +19,7 @@ describe("ScopeSelector", () => {
       setSyncCharacters: vi.fn((sync: boolean) => {
         useAddonStore.setState({ syncCharacters: sync });
       }),
+      setScopeHidden: vi.fn().mockResolvedValue(undefined),
     });
   });
 
@@ -191,5 +192,33 @@ describe("ScopeSelector", () => {
     fireEvent.click(saveBtn);
 
     expect(screen.getByText("Save as Addon Profile")).toBeInTheDocument();
+  });
+
+  it("calls setScopeHidden when clicking quick-hide icon on a character in dropdown", () => {
+    const mockScopes = domain.AddonScopes.createFrom({
+      default_enabled: true,
+      accounts: [],
+      characters: [
+        {
+          key: "char:NA Megaserver-OldChar",
+          server: "NA Megaserver",
+          name: "OldChar",
+          account_name: "@Acc",
+          is_hidden: false,
+        },
+      ],
+    });
+    useAddonStore.setState({ scopes: mockScopes });
+
+    render(<ScopeSelector />);
+    fireEvent.click(screen.getByTitle("Select Character, Account, or Profile"));
+
+    const hideBtn = screen.getByRole("button", { name: "Hide OldChar" });
+    fireEvent.click(hideBtn);
+
+    expect(useAddonStore.getState().setScopeHidden).toHaveBeenCalledWith(
+      "char:NA Megaserver-OldChar",
+      true,
+    );
   });
 });

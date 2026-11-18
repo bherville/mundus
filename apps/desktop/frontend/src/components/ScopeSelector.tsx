@@ -15,12 +15,14 @@ import {
   Unlink,
   Save,
   GitBranch,
+  EyeOff,
 } from "lucide-react";
 import { AccountManagerModal } from "./AccountManagerModal";
 import { CopyScopeModal } from "./CopyScopeModal";
 import { SaveProfileModal } from "./SaveProfileModal";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "./help/HelpButton";
+import { getCharacterCounts } from "../utils/scopeUtils";
 
 interface ScopeSelectorProps {
   className?: string;
@@ -29,7 +31,7 @@ interface ScopeSelectorProps {
 export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
   className = "",
 }) => {
-  const { scopes, activeScope, setActiveScope } = useAddonStore();
+  const { scopes, activeScope, setActiveScope, setScopeHidden } = useAddonStore();
   const { profiles, profileLinks, fetchProfiles, unlinkCharacter } =
     useProfileStore();
 
@@ -94,6 +96,22 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
 
   const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
   const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
+  const charCounts = React.useMemo(() => getCharacterCounts(scopes), [scopes]);
+
+  const handleQuickHideCharacter = async (
+    e: React.MouseEvent,
+    charKey: string,
+    charName: string,
+  ) => {
+    e.stopPropagation();
+    if (!setScopeHidden) return;
+    try {
+      await setScopeHidden(charKey, true);
+      toast.success(`Hidden inactive character "${charName}"`);
+    } catch (err: any) {
+      toast.error(`Failed to hide character: ${err.message || err}`);
+    }
+  };
 
   const organizedProfiles = React.useMemo(() => {
     const baseList = profiles.filter((p) => !p.parent_id);
@@ -209,8 +227,20 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
 
               {visibleCharacters.length > 0 && (
                 <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1">
-                    Characters
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-eso-stone px-2 py-1 flex items-center justify-between">
+                    <span>Characters ({visibleCharacters.length})</span>
+                    {charCounts.hidden > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          setIsAccountModalOpen(true);
+                        }}
+                        className="text-[9px] text-amber-400 hover:underline font-normal normal-case"
+                      >
+                        {charCounts.hidden} hidden
+                      </button>
+                    )}
                   </div>
                   {visibleCharacters.map((char) => {
                     const linkedPId = profileLinks[char.key];
@@ -219,40 +249,56 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                       : undefined;
 
                     return (
-                      <button
+                      <div
                         key={char.key}
-                        onClick={() => {
-                          setActiveScope(char.key);
-                          setIsOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-sm text-left transition-colors ${
+                        className={`group w-full flex items-center justify-between rounded-lg text-sm transition-colors ${
                           activeScope === char.key
                             ? "bg-emerald-500/20 text-emerald-300 font-medium"
                             : "text-eso-light hover:bg-eso-charcoal/50"
                         }`}
                       >
-                        <span className="flex flex-col min-w-0 pr-2">
-                          <span className="truncate font-medium flex items-center gap-2">
-                            <User className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                            {char.name}
-                          </span>
-                          <span className="text-[11px] text-eso-stone pl-5.5 truncate flex items-center gap-1.5">
-                            <span>
-                              {char.server}{" "}
-                              {char.account_name ? `• ${char.account_name}` : ""}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveScope(char.key);
+                            setIsOpen(false);
+                          }}
+                          className="flex-1 flex items-center justify-between px-2.5 py-1.5 text-left min-w-0"
+                        >
+                          <span className="flex flex-col min-w-0 pr-2">
+                            <span className="truncate font-medium flex items-center gap-2">
+                              <User className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              {char.name}
                             </span>
-                            {charLinkedProfile && (
-                              <span className="text-purple-300 bg-purple-900/40 px-1 py-0.2 rounded text-[10px] flex items-center gap-0.5">
-                                <Link2 className="w-2.5 h-2.5" />
-                                {charLinkedProfile.name}
+                            <span className="text-[11px] text-eso-stone pl-5.5 truncate flex items-center gap-1.5">
+                              <span>
+                                {char.server}{" "}
+                                {char.account_name ? `• ${char.account_name}` : ""}
                               </span>
-                            )}
+                              {charLinkedProfile && (
+                                <span className="text-purple-300 bg-purple-900/40 px-1 py-0.2 rounded text-[10px] flex items-center gap-0.5">
+                                  <Link2 className="w-2.5 h-2.5" />
+                                  {charLinkedProfile.name}
+                                </span>
+                              )}
+                            </span>
                           </span>
-                        </span>
-                        {activeScope === char.key && (
-                          <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                        )}
-                      </button>
+                          {activeScope === char.key && (
+                            <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) =>
+                            handleQuickHideCharacter(e, char.key, char.name)
+                          }
+                          title={`Hide inactive character ${char.name}`}
+                          aria-label={`Hide ${char.name}`}
+                          className="p-1.5 mr-1 text-eso-stone/60 hover:text-amber-400 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity rounded hover:bg-eso-charcoal shrink-0"
+                        >
+                          <EyeOff className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -349,10 +395,10 @@ export const ScopeSelector: React.FC<ScopeSelectorProps> = ({
                     setIsAccountModalOpen(true);
                   }}
                   className="flex-1 flex items-center justify-center gap-1.5 px-2 py-1.5 text-xs font-medium text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/40 rounded-lg transition-colors border border-eso-charcoal-light/40"
-                  title="Manage ESO Accounts & Characters"
+                  title="Manage ESO Accounts & Character Scopes"
                 >
                   <UserCog className="w-3.5 h-3.5 shrink-0" />
-                  <span className="truncate">Manage Accounts...</span>
+                  <span className="truncate">Manage Accounts & Scopes...</span>
                 </button>
               </div>
             </div>

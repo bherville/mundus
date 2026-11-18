@@ -23,6 +23,7 @@ vi.mock("./help/HelpButton", () => ({
 
 describe("LinkCharactersModal", () => {
   const mockSetProfileLinkedCharacters = vi.fn().mockResolvedValue(undefined);
+  const mockSetScopeHidden = vi.fn().mockResolvedValue(undefined);
 
   const mockScopes = domain.AddonScopes.createFrom({
     accounts: [
@@ -45,7 +46,44 @@ describe("LinkCharactersModal", () => {
             account_name: "@Account1",
             is_hidden: false,
           }),
+          domain.CharacterScope.createFrom({
+            key: "char:NA Megaserver-DeletedChar",
+            name: "DeletedChar",
+            server: "NA Megaserver",
+            account_name: "@Account1",
+            is_hidden: true,
+          }),
         ],
+      }),
+    ],
+    characters: [
+      domain.CharacterScope.createFrom({
+        key: "char:NA Megaserver-CharOne",
+        name: "CharOne",
+        server: "NA Megaserver",
+        account_name: "@Account1",
+        is_hidden: false,
+      }),
+      domain.CharacterScope.createFrom({
+        key: "char:NA Megaserver-CharTwo",
+        name: "CharTwo",
+        server: "NA Megaserver",
+        account_name: "@Account1",
+        is_hidden: false,
+      }),
+      domain.CharacterScope.createFrom({
+        key: "char:NA Megaserver-DeletedChar",
+        name: "DeletedChar",
+        server: "NA Megaserver",
+        account_name: "@Account1",
+        is_hidden: true,
+      }),
+      domain.CharacterScope.createFrom({
+        key: "char:EU Megaserver-OrphanChar",
+        name: "OrphanChar",
+        server: "EU Megaserver",
+        account_name: "",
+        is_hidden: false,
       }),
     ],
   });
@@ -59,14 +97,19 @@ describe("LinkCharactersModal", () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    mockSetProfileLinkedCharacters.mockResolvedValue(undefined);
+    mockSetScopeHidden.mockResolvedValue(undefined);
     useAddonStore.setState({
       scopes: mockScopes,
+      setScopeHidden: mockSetScopeHidden,
     });
     useProfileStore.setState({
       profiles: [targetProfile],
       profileLinks: {
         // Test case-insensitivity: lowercase key in store
         "char:na megaserver-charone": "prof-tank",
+        // Hidden character that was previously linked should not inflate selected count
+        "char:na megaserver-deletedchar": "prof-tank",
       },
       setProfileLinkedCharacters: mockSetProfileLinkedCharacters,
     });
@@ -98,14 +141,14 @@ describe("LinkCharactersModal", () => {
       />,
     );
 
-    const selectAllBtn = screen.getByText("Select All");
+    const selectAllBtn = screen.getAllByText("Select All")[0];
     fireEvent.click(selectAllBtn);
 
     const checkboxes = screen.getAllByRole("checkbox") as HTMLInputElement[];
     expect(checkboxes[0].checked).toBe(true);
     expect(checkboxes[1].checked).toBe(true);
 
-    const deselectBtn = screen.getByText("Deselect All");
+    const deselectBtn = screen.getAllByText("Deselect All")[0];
     fireEvent.click(deselectBtn);
 
     expect(checkboxes[0].checked).toBe(false);
@@ -134,6 +177,48 @@ describe("LinkCharactersModal", () => {
         expect.arrayContaining(["char:NA Megaserver-CharOne", "char:NA Megaserver-CharTwo"]),
       );
       expect(onClose).toHaveBeenCalled();
+    });
+  });
+
+  it("excludes hidden characters from selection count and allows inline hide/unhide", async () => {
+    render(
+      <LinkCharactersModal
+        isOpen={true}
+        onClose={vi.fn()}
+        targetProfile={targetProfile}
+      />,
+    );
+
+    // Only CharOne should be counted (DeletedChar is hidden, OrphanChar is unchecked)
+    expect(screen.getByText("1 character(s) selected")).toBeInTheDocument();
+    expect(screen.getByText("OrphanChar")).toBeInTheDocument();
+    expect(screen.queryByText("DeletedChar")).not.toBeInTheDocument();
+
+    // Hide CharOne inline
+    const hideBtn = screen.getByRole("button", { name: "Hide CharOne" });
+    fireEvent.click(hideBtn);
+
+    await waitFor(() => {
+      expect(mockSetScopeHidden).toHaveBeenCalledWith(
+        "char:NA Megaserver-CharOne",
+        true,
+      );
+    });
+    expect(screen.getByText("0 character(s) selected")).toBeInTheDocument();
+
+    // Toggle Show Hidden to view and unhide DeletedChar
+    const showHiddenBtn = screen.getByRole("button", { name: /show hidden/i });
+    fireEvent.click(showHiddenBtn);
+
+    expect(screen.getByText("DeletedChar")).toBeInTheDocument();
+    const unhideBtn = screen.getByRole("button", { name: "Unhide DeletedChar" });
+    fireEvent.click(unhideBtn);
+
+    await waitFor(() => {
+      expect(mockSetScopeHidden).toHaveBeenCalledWith(
+        "char:NA Megaserver-DeletedChar",
+        false,
+      );
     });
   });
 });

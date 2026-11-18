@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
 var (
@@ -15,6 +16,7 @@ var (
 	linkCharacterKey      string
 	linkProfileID         string
 	unlinkCharacterKey    string
+	scopesActiveOnly      bool
 )
 
 var profilesCmd = &cobra.Command{
@@ -307,6 +309,143 @@ var profilesLinksCmd = &cobra.Command{
 	},
 }
 
+var profilesScopesCmd = &cobra.Command{
+	Use:   "scopes",
+	Short: "List discovered ESO account and character scopes with their active/hidden status",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		scopes, err := ctx.AddonManager.GetAddonScopes()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if scopesActiveOnly {
+			var activeAccounts []domain.AccountScope
+			for _, acc := range scopes.Accounts {
+				if acc.IsHidden {
+					continue
+				}
+				var activeChars []domain.CharacterScope
+				for _, c := range acc.Characters {
+					if !c.IsHidden {
+						activeChars = append(activeChars, c)
+					}
+				}
+				acc.Characters = activeChars
+				activeAccounts = append(activeAccounts, acc)
+			}
+			var activeCharacters []domain.CharacterScope
+			for _, c := range scopes.Characters {
+				if !c.IsHidden {
+					activeCharacters = append(activeCharacters, c)
+				}
+			}
+			scopes.Accounts = activeAccounts
+			scopes.Characters = activeCharacters
+		}
+
+		headers := []string{"KEY", "TYPE", "NAME", "SERVER", "ACCOUNT", "CUSTOM", "STATUS"}
+		var rows [][]string
+		for _, acc := range scopes.Accounts {
+			status := "Active"
+			if acc.IsHidden {
+				status = "Hidden"
+			}
+			custom := "no"
+			if acc.IsCustom {
+				custom = "yes"
+			}
+			rows = append(rows, []string{
+				acc.Key,
+				"account",
+				acc.Name,
+				"-",
+				acc.Name,
+				custom,
+				status,
+			})
+		}
+		for _, c := range scopes.Characters {
+			status := "Active"
+			if c.IsHidden {
+				status = "Hidden"
+			}
+			custom := "no"
+			if c.IsCustom {
+				custom = "yes"
+			}
+			accName := c.AccountName
+			if accName == "" {
+				accName = "-"
+			}
+			rows = append(rows, []string{
+				c.Key,
+				"character",
+				c.Name,
+				c.Server,
+				accName,
+				custom,
+				status,
+			})
+		}
+
+		if len(rows) == 0 {
+			fmt.Fprintln(OutWriter, "No account or character scopes found.")
+			return
+		}
+
+		if err := Print(scopes, headers, rows); err != nil {
+			PrintError(err)
+		}
+	},
+}
+
+var profilesHideScopeCmd = &cobra.Command{
+	Use:   "hide-scope [scope-key]",
+	Short: "Hide or disable an inactive character or account scope from dropdowns and profile counts",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		scopeKey := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if err := ctx.ProfileManager.SetScopeHidden(scopeKey, true); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintf(OutWriter, "Scope '%s' marked as hidden (inactive).\n", scopeKey)
+	},
+}
+
+var profilesUnhideScopeCmd = &cobra.Command{
+	Use:   "unhide-scope [scope-key]",
+	Short: "Restore a previously hidden character or account scope to active status",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		scopeKey := args[0]
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		if err := ctx.ProfileManager.SetScopeHidden(scopeKey, false); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintf(OutWriter, "Scope '%s' restored to active.\n", scopeKey)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(profilesCmd)
 	profilesCmd.AddCommand(profilesListCmd)
@@ -332,4 +471,9 @@ func init() {
 	profilesCmd.AddCommand(profilesUnlinkCmd)
 
 	profilesCmd.AddCommand(profilesLinksCmd)
+
+	profilesScopesCmd.Flags().BoolVar(&scopesActiveOnly, "active-only", false, "Only show active (non-hidden) scopes")
+	profilesCmd.AddCommand(profilesScopesCmd)
+	profilesCmd.AddCommand(profilesHideScopeCmd)
+	profilesCmd.AddCommand(profilesUnhideScopeCmd)
 }
