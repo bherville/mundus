@@ -2617,6 +2617,23 @@ func (a *App) ToggleManualItemOwnership(itemName string, owned bool) error {
 	return a.vendorm.ToggleManualItemOwnership(itemName, owned)
 }
 
+// ExportAdvisorVendorData exports the latest weekly vendor snapshot into Mundus Advisor's
+// Data/WeeklyResetOverride.lua file inside the configured ESO AddOns directory.
+func (a *App) ExportAdvisorVendorData() (string, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return "", fmt.Errorf("storage not initialized")
+		}
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.vendorm.ExportAdvisorData(ctx, "", false)
+}
+
 
 // CheckService is an alias for CheckPrivacyService.
 func (a *App) CheckService(serviceID string) bool {

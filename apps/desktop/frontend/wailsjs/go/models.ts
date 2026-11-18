@@ -994,6 +994,7 @@ export namespace store {
     dashboard_cards?: string[];
     has_seen_dashboard?: boolean;
     weekly_vendors_enabled?: boolean;
+    advisor_data_export?: boolean;
     vendor_watchlist?: any[];
     notified_vendor_rotations?: Record<string, string>;
     completed_onboarding?: Record<string, string>;
@@ -1066,6 +1067,7 @@ export namespace store {
       this.dashboard_cards = source["dashboard_cards"];
       this.has_seen_dashboard = source["has_seen_dashboard"];
       this.weekly_vendors_enabled = source["weekly_vendors_enabled"];
+      this.advisor_data_export = source["advisor_data_export"];
       this.completed_onboarding = source["completed_onboarding"];
       this.widget_layouts = source["widget_layouts"];
     }

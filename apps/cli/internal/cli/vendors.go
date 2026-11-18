@@ -32,6 +32,7 @@ All network requests are governed by Mundus Privacy Controls (weekly_vendors).`,
 	cmd.AddCommand(vendorsWatchCmd())
 	cmd.AddCommand(vendorsOwnCmd())
 	cmd.AddCommand(vendorsUnownCmd())
+	cmd.AddCommand(vendorsExportAdvisorCmd())
 
 	return cmd
 }
@@ -425,6 +426,43 @@ func vendorsUnownCmd() *cobra.Command {
 			return nil
 		},
 	}
+}
+
+func vendorsExportAdvisorCmd() *cobra.Command {
+	var (
+		addonsDir string
+		refresh   bool
+	)
+
+	cmd := &cobra.Command{
+		Use:   "export-advisor",
+		Short: "Export weekly vendor rotations to the Mundus Advisor addon",
+		Long: `Write the latest weekly vendor rotations to Mundus Advisor's local
+Data/WeeklyResetOverride.lua file inside the ESO AddOns folder.`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cliCtx, err := InitContext()
+			if err != nil {
+				return err
+			}
+
+			outPath, err := cliCtx.VendorManager.ExportAdvisorData(context.Background(), addonsDir, refresh)
+			if err != nil {
+				PrintError(err)
+				return err
+			}
+
+			result := map[string]string{
+				"status": "exported",
+				"path":   outPath,
+			}
+			Print(result, []string{"STATUS", "PATH"}, [][]string{{"exported", outPath}})
+			return nil
+		},
+	}
+
+	cmd.Flags().StringVar(&addonsDir, "path", "", "Override ESO AddOns directory path")
+	cmd.Flags().BoolVar(&refresh, "refresh", false, "Force a fresh fetch before exporting")
+	return cmd
 }
 
 func formatCurrency(c esovendors.CurrencyType) string {

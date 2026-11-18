@@ -505,6 +505,10 @@ export function GetVendorItemDetails(arg1) {
   return window["go"]["main"]["App"]["GetVendorItemDetails"](arg1);
 }
 
+export function ExportAdvisorVendorData() {
+  return window["go"]["main"]["App"]["ExportAdvisorVendorData"]();
+}
+
 export function ToggleManualItemOwnership(arg1, arg2) {
   return window["go"]["main"]["App"]["ToggleManualItemOwnership"](arg1, arg2);
 }

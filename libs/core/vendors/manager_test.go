@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -18,7 +19,8 @@ import (
 )
 
 type mockStore struct {
-	cfg store.Config
+	cfg       store.Config
+	activeCtx string
 }
 
 func (m *mockStore) GetConfig() (store.Config, error) {
@@ -39,7 +41,7 @@ func (m *mockStore) ListInstalled() ([]domain.Addon, error)                     
 func (m *mockStore) Install(metadata domain.AddonMetadata, archiveBytes []byte) error            { return nil }
 func (m *mockStore) Remove(id string) error                                                      { return nil }
 func (m *mockStore) UpdateAddonMetadata(addon domain.Addon) error                                 { return nil }
-func (m *mockStore) GetActiveContext() string                                                     { return "" }
+func (m *mockStore) GetActiveContext() string                                                     { return m.activeCtx }
 func (m *mockStore) SetActiveContext(name string) error                                          { return nil }
 
 func TestManager_WeeklyVendors(t *testing.T) {
@@ -157,5 +159,126 @@ func TestManager_WeeklyVendors(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestManager_ScriptVendorOwnershipFromActiveContext(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonsDir := filepath.Join(tmpDir, "live", "AddOns") + string(os.PathSeparator)
+	svDir := filepath.Join(tmpDir, "live", "SavedVariables")
+	if err := os.MkdirAll(addonsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	advisorLua := `
+MundusAdvisor_SavedVars = {
+    ["modules"] = {
+        ["inventory"] = {
+            ["data"] = {
+                ["accounts"] = {
+                    ["@Player"] = {
+                        ["scribing"] = {
+                            ["grimoires"] = {
+                                ["1"] = { ["name"] = "Ulfsild's Contingency", ["unlocked"] = true },
+                            },
+                            ["scripts"] = {
+                                ["2"] = { ["name"] = "Expedition", ["kind"] = "Affix Script", ["unlocked"] = true },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(svDir, "MundusAdvisor.lua"), []byte(advisorLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mockRotations := []esovendors.VendorRotation{
+		{
+			VendorID:   esovendors.VendorScript,
+			RotationID: "2026-W46",
+			StartTime:  time.Now(),
+			EndTime:    time.Now().Add(72 * time.Hour),
+			Items: []esovendors.VendorItem{
+				{
+					ID:       "bound-affix-script-expedition",
+					Name:     "Bound Affix Script: Expedition",
+					Category: "Scribing Script",
+					Prices:   []esovendors.Price{{Amount: 4000, Currency: esovendors.CurrencyGold}},
+				},
+				{
+					ID:       "grimoire-ulfsilds-contingency",
+					Name:     "Grimoire: Ulfsild's Contingency",
+					Category: "Grimoire",
+					Prices:   []esovendors.Price{{Amount: 10000, Currency: esovendors.CurrencyGold}},
+				},
+				{
+					ID:       "grimoire-smash",
+					Name:     "Grimoire: Smash",
+					Category: "Grimoire",
+					Prices:   []esovendors.Price{{Amount: 10000, Currency: esovendors.CurrencyGold}},
+				},
+			},
+		},
+	}
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode(mockRotations)
+	}))
+	defer ts.Close()
+
+	st := &mockStore{
+		activeCtx: "Live",
+		cfg: store.Config{
+			WeeklyVendorsEnabled: true,
+			Contexts: map[string]store.Context{
+				"Live": {
+					Name:      "Live",
+					AddonPath: addonsDir,
+				},
+			},
+		},
+	}
+
+	mgr := vendors.NewManager(st, esovendors.WithBaseURL(ts.URL))
+	mgr.SetCachePath(filepath.Join(tmpDir, "cache.json"))
+
+	resp, err := mgr.GetWeeklyVendors(context.Background(), true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	var scriptCard *vendors.VendorCardData
+	for i := range resp.Vendors {
+		if resp.Vendors[i].Metadata.ID == esovendors.VendorScript {
+			scriptCard = &resp.Vendors[i]
+			break
+		}
+	}
+	if scriptCard == nil || scriptCard.Rotation == nil {
+		t.Fatalf("expected script_vendor rotation in response")
+	}
+
+	got := make(map[string]string)
+	for _, it := range scriptCard.Rotation.Items {
+		if it.Ownership != nil {
+			got[it.Name] = it.Ownership.Status
+		}
+	}
+
+	if got["Bound Affix Script: Expedition"] != "learned" {
+		t.Errorf("expected Bound Affix Script: Expedition to be learned, got %q", got["Bound Affix Script: Expedition"])
+	}
+	if got["Grimoire: Ulfsild's Contingency"] != "learned" {
+		t.Errorf("expected Grimoire: Ulfsild's Contingency to be learned, got %q", got["Grimoire: Ulfsild's Contingency"])
+	}
+	if got["Grimoire: Smash"] != "unowned" {
+		t.Errorf("expected Grimoire: Smash to be unowned, got %q", got["Grimoire: Smash"])
 	}
 }

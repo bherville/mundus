@@ -104,6 +104,14 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 		return nil, fmt.Errorf("failed to load config: %w", err)
 	}
 
+	resp, fetchErr := m.fetchWeeklyVendors(ctx, forceRefresh, &cfg)
+	if fetchErr == nil {
+		m.tryAutoExportAdvisor(resp, &cfg)
+	}
+	return resp, fetchErr
+}
+
+func (m *Manager) fetchWeeklyVendors(ctx context.Context, forceRefresh bool, cfg *store.Config) (*WeeklyVendorsResponse, error) {
 	var rotations []esovendors.VendorRotation
 
 	// Check if cached data is fresh (within 30 mins)
@@ -115,9 +123,9 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 
 	if len(rotations) == 0 {
 		// Verify privacy requirement before initiating outbound network fetch
-		if err := privacy.RequireEnabled(cfg, privacy.ServiceWeeklyVendors); err != nil {
+		if err := privacy.RequireEnabled(*cfg, privacy.ServiceWeeklyVendors); err != nil {
 			// If privacy is disabled, we still return the static vendor metadata and live schedule status!
-			return m.assembleResponse(nil, &cfg, time.Now()), err
+			return m.assembleResponse(nil, cfg, time.Now()), err
 		}
 
 		fetched, err := m.client.GetCurrentRotations(ctx)
@@ -126,16 +134,16 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 			// Fallback to disk cache if available
 			if cachedRotations, cacheTime, ok := m.loadDiskCache(); ok {
 				rotations = cachedRotations
-				return m.assembleResponse(rotations, &cfg, cacheTime), nil
+				return m.assembleResponse(rotations, cfg, cacheTime), nil
 			}
 			// Fallback to baseline rotations if network failed and no disk cache
 			baseline := esovendors.GetBaselineRotations()
 			if len(baseline) > 0 {
 				m.saveDiskCache(baseline)
-				return m.assembleResponse(baseline, &cfg, time.Now()), nil
+				return m.assembleResponse(baseline, cfg, time.Now()), nil
 			}
 			// Return schedule statuses without inventory if network failed and no cache
-			return m.assembleResponse(nil, &cfg, time.Time{}), fmt.Errorf("unable to load weekly vendors: %w", err)
+			return m.assembleResponse(nil, cfg, time.Time{}), fmt.Errorf("unable to load weekly vendors: %w", err)
 		}
 
 		if len(fetched) == 0 {
@@ -146,9 +154,9 @@ func (m *Manager) GetWeeklyVendors(ctx context.Context, forceRefresh bool) (*Wee
 		m.saveDiskCache(rotations)
 	}
 
-	m.evaluateWatchlistNotifications(rotations, cfg)
+	m.evaluateWatchlistNotifications(rotations, *cfg)
 
-	return m.assembleResponse(rotations, &cfg, time.Now()), nil
+	return m.assembleResponse(rotations, cfg, time.Now()), nil
 }
 
 // GetVendorHistory returns rotation history for a specific vendor decorated with watchlist matches and ownership.
@@ -307,24 +315,45 @@ func (m *Manager) ToggleManualItemOwnership(itemName string, owned bool) error {
 	return m.store.SaveConfig(cfg)
 }
 
-func (m *Manager) getOwnershipScanner(cfg *store.Config) *inventory.OwnershipScanner {
-	svPath := ""
-	if cfg != nil {
-		svPath = cfg.SavedVariablesPath
-		if svPath == "" && cfg.AddonPath != "" {
-			svPath = filepath.Join(filepath.Dir(cfg.AddonPath), "SavedVariables")
-		}
-		if svPath == "" && cfg.DefaultContext != "" {
-			if ctx, ok := cfg.Contexts[cfg.DefaultContext]; ok {
-				svPath = ctx.SavedVariablesPath
-				if svPath == "" && ctx.AddonPath != "" {
-					svPath = filepath.Join(filepath.Dir(ctx.AddonPath), "SavedVariables")
-				}
+func (m *Manager) resolveSavedVariablesPath(cfg *store.Config) string {
+	if cfg == nil {
+		return ""
+	}
+
+	var addonsDir, svDir string
+	if m.store != nil {
+		if active := m.store.GetActiveContext(); active != "" {
+			if ctxCfg, ok := cfg.Contexts[active]; ok {
+				addonsDir = ctxCfg.AddonPath
+				svDir = ctxCfg.SavedVariablesPath
 			}
 		}
-		return inventory.NewOwnershipScanner(svPath, cfg.ManualOwnedItems)
 	}
-	return inventory.NewOwnershipScanner("", nil)
+	if addonsDir == "" && svDir == "" && cfg.DefaultContext != "" {
+		if ctxCfg, ok := cfg.Contexts[cfg.DefaultContext]; ok {
+			addonsDir = ctxCfg.AddonPath
+			svDir = ctxCfg.SavedVariablesPath
+		}
+	}
+	if addonsDir == "" {
+		addonsDir = cfg.AddonPath
+	}
+	if svDir == "" {
+		svDir = cfg.SavedVariablesPath
+	}
+	if svDir == "" && addonsDir != "" {
+		cleanAddons := filepath.Clean(addonsDir)
+		svDir = filepath.Join(filepath.Dir(cleanAddons), "SavedVariables")
+	}
+	return svDir
+}
+
+func (m *Manager) getOwnershipScanner(cfg *store.Config) *inventory.OwnershipScanner {
+	if cfg == nil {
+		return inventory.NewOwnershipScanner("", nil)
+	}
+	svPath := m.resolveSavedVariablesPath(cfg)
+	return inventory.NewOwnershipScanner(svPath, cfg.ManualOwnedItems)
 }
 
 func (m *Manager) assembleResponse(rotations []esovendors.VendorRotation, cfg *store.Config, cachedAt time.Time) *WeeklyVendorsResponse {
