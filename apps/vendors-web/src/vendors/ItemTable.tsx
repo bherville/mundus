@@ -51,19 +51,46 @@ function CurrencyIcon({ currency }: { currency: CurrencyType }) {
 
 function getQualityClasses(quality: string): {
   border: string;
+  accentBar: string;
   text: string;
+  glow: string;
 } {
   switch (quality.toLowerCase()) {
     case "legendary":
-      return { border: "border-amber-400/70", text: "text-amber-300" };
+      return {
+        border: "border-amber-400/60",
+        accentBar: "border-l-amber-400",
+        text: "text-amber-300",
+        glow: "shadow-[0_0_14px_rgba(212,175,55,0.18)]",
+      };
     case "epic":
-      return { border: "border-purple-400/70", text: "text-purple-300" };
+      return {
+        border: "border-purple-400/60",
+        accentBar: "border-l-purple-400",
+        text: "text-purple-300",
+        glow: "shadow-[0_0_14px_rgba(168,85,247,0.18)]",
+      };
     case "superior":
-      return { border: "border-sky-400/70", text: "text-sky-300" };
+      return {
+        border: "border-sky-400/60",
+        accentBar: "border-l-sky-400",
+        text: "text-sky-300",
+        glow: "shadow-[0_0_14px_rgba(56,189,248,0.18)]",
+      };
     case "fine":
-      return { border: "border-emerald-400/70", text: "text-emerald-300" };
+      return {
+        border: "border-emerald-400/60",
+        accentBar: "border-l-emerald-400",
+        text: "text-emerald-300",
+        glow: "shadow-[0_0_14px_rgba(16,185,129,0.18)]",
+      };
     default:
-      return { border: "border-white/20", text: "text-gray-100" };
+      return {
+        border: "border-white/20",
+        accentBar: "border-l-white/20",
+        text: "text-neutral-100",
+        glow: "",
+      };
   }
 }
 
@@ -99,16 +126,18 @@ const VendorItemRow: React.FC<{
   };
 
   return (
-    <div className="rounded-xl border border-white/10 bg-black/30 hover:border-amber-500/30 transition-colors overflow-hidden">
+    <div
+      className={`rounded-2xl border border-white/[0.08] border-l-2 ${qClasses.accentBar} bg-[#0a0c13]/85 hover:border-amber-400/40 transition-all overflow-hidden`}
+    >
       <button
         type="button"
         onClick={handleToggle}
-        className="w-full text-left p-3.5 flex items-start justify-between gap-3 cursor-pointer"
+        className="w-full text-left p-4 flex items-start justify-between gap-3 cursor-pointer"
         aria-expanded={expanded}
       >
-        <div className="flex items-start gap-3 min-w-0 flex-1">
+        <div className="flex items-start gap-3.5 min-w-0 flex-1">
           <div
-            className={`w-11 h-11 rounded-lg shrink-0 flex items-center justify-center border-2 overflow-hidden bg-black/50 ${qClasses.border}`}
+            className={`w-12 h-12 rounded-xl shrink-0 flex items-center justify-center border-2 overflow-hidden bg-black/60 ${qClasses.border} ${qClasses.glow}`}
             title={`${quality} Quality`}
           >
             {item.icon_url && !imgError ? (
@@ -120,66 +149,68 @@ const VendorItemRow: React.FC<{
                 onError={() => setImgError(true)}
               />
             ) : (
-              <Shield className="w-5 h-5 text-amber-400/70" />
+              <Shield className="w-5 h-5 text-amber-400/75" />
             )}
           </div>
 
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={`font-semibold text-sm ${qClasses.text}`}>
+              <span
+                className={`font-semibold text-sm sm:text-[15px] ${qClasses.text}`}
+              >
                 {item.name}
               </span>
 
               {item.slot && (
-                <span className="text-[10px] font-mono text-gray-300 px-1.5 py-0.5 rounded bg-white/5 border border-white/10">
+                <span className="text-[10px] font-mono text-neutral-300 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08]">
                   {item.slot}
                 </span>
               )}
 
               {item.is_new_to_vendor && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                <span className="badge badge-cyan !py-0.5 !px-2 !text-[10px]">
                   ★ Vendor Debut
                 </span>
               )}
 
               {isNewInEso && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                <span className="badge badge-gold !py-0.5 !px-2 !text-[10px]">
                   New in ESO {releasePatch ? `(${releasePatch})` : ""}
                 </span>
               )}
             </div>
 
-            <div className="text-xs text-gray-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <div className="text-xs text-neutral-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>{item.category}</span>
               {item.set_name && item.set_name !== item.name && (
-                <span className="text-amber-300/80">
+                <span className="text-amber-300/90 font-medium">
                   &bull; {item.set_name}
                 </span>
               )}
               {typeof item.total_appearances === "number" &&
                 item.total_appearances > 0 && (
-                  <span className="inline-flex items-center gap-1 text-gray-500">
+                  <span className="inline-flex items-center gap-1 text-neutral-500 font-mono text-[11px]">
                     <History className="w-3 h-3" />
                     Seen {item.total_appearances}x
                   </span>
                 )}
               {item.last_seen_at && (
-                <span className="text-gray-500">
+                <span className="text-neutral-500 font-mono text-[11px]">
                   &bull; Last seen {item.last_seen_at.slice(0, 10)}
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2 pt-1 items-center">
+            <div className="flex flex-wrap gap-2 pt-0.5 items-center">
               {variant === "history" && (
-                <span className="text-[10px] uppercase tracking-wider text-gray-400 px-1.5 py-0.5 rounded bg-white/5 border border-white/10">
+                <span className="text-[10px] uppercase tracking-wider font-mono text-neutral-400 px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.08]">
                   Historical
                 </span>
               )}
               {(item.prices || []).map((p, idx) => (
                 <span
                   key={idx}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-xs font-mono font-medium bg-white/5 border border-white/10 text-gray-100"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-white/[0.04] border border-white/[0.08] text-neutral-100"
                 >
                   <CurrencyIcon currency={p.currency} />
                   <span>
@@ -192,7 +223,7 @@ const VendorItemRow: React.FC<{
           </div>
         </div>
 
-        <span className="text-gray-400 p-1 shrink-0">
+        <span className="text-neutral-400 p-1 shrink-0">
           {expanded ? (
             <ChevronUp className="w-4 h-4" />
           ) : (
@@ -202,19 +233,21 @@ const VendorItemRow: React.FC<{
       </button>
 
       {expanded && (
-        <div className="border-t border-white/10 bg-black/40 px-4 py-3 text-xs space-y-2">
+        <div className="border-t border-white/[0.08] bg-black/50 px-4 py-3.5 text-xs space-y-2.5">
           {isLoadingDetails ? (
-            <p className="text-gray-400">Loading ESO-Hub item details...</p>
+            <p className="text-neutral-400">Loading ESO-Hub item details...</p>
           ) : (
             <>
               {description && (
-                <p className="text-gray-300 leading-relaxed">{description}</p>
+                <p className="text-neutral-300 leading-relaxed">
+                  {description}
+                </p>
               )}
 
               {bonuses.length > 0 && (
-                <ul className="space-y-1 text-gray-300">
+                <ul className="space-y-1.5 text-neutral-300">
                   {bonuses.map((b, i) => (
-                    <li key={i} className="flex items-start gap-1.5">
+                    <li key={i} className="flex items-start gap-2">
                       <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                       <span>{b}</span>
                     </li>
@@ -222,9 +255,13 @@ const VendorItemRow: React.FC<{
                 </ul>
               )}
 
-              <div className="flex flex-wrap items-center gap-4 text-[11px] text-gray-400 pt-1">
-                {item.bind_type && <span>Bind: {item.bind_type}</span>}
-                {dimensions && <span>Dimensions: {dimensions}</span>}
+              <div className="flex flex-wrap items-center gap-4 text-[11px] text-neutral-400 pt-1">
+                {item.bind_type && (
+                  <span className="font-mono">Bind: {item.bind_type}</span>
+                )}
+                {dimensions && (
+                  <span className="font-mono">Dimensions: {dimensions}</span>
+                )}
                 {sourceInfo && (
                   <span className="inline-flex items-center gap-1">
                     <Info className="w-3 h-3 text-cyan-400" />
@@ -236,7 +273,7 @@ const VendorItemRow: React.FC<{
                     href={item.item_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 ml-auto"
+                    className="inline-flex items-center gap-1 text-cyan-400 hover:text-cyan-300 ml-auto font-medium"
                   >
                     <span>View on ESO-Hub</span>
                     <ExternalLink className="w-3 h-3" />
@@ -260,14 +297,14 @@ export const ItemTable: React.FC<ItemTableProps> = ({
 }) => {
   if (items.length === 0) {
     return (
-      <div className="p-6 text-center text-xs text-gray-500 border border-dashed border-white/10 rounded-xl">
+      <div className="p-8 text-center text-xs text-neutral-500 border border-dashed border-white/[0.1] rounded-2xl">
         No items match your active search or filters for this rotation.
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
       {items.map((item) => (
         <VendorItemRow
           key={item.id}
