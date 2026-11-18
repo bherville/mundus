@@ -1,5 +1,11 @@
 # mundus
 
+## 0.62.4
+
+### Improvements
+
+- **CI & Build Pipeline Efficiency**: Scoped CI test, build, and deployment jobs to only affected projects using the Nx dependency graph, decoupled backend worker versioning from desktop releases, and sped up local pre-commit checks.
+
 ## 0.62.3
 
 ## 0.62.2
