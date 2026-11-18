@@ -1,5 +1,13 @@
 # web
 
+## 0.2.5
+
+### Patch Changes
+
+### Improvements
+
+- **Mundus Admin & Worker Branding**: Renamed the `social-admin` and `social-worker` workspace packages to `mundus-admin` and `mundus-worker` and aligned remaining admin console labels with Mundus Administration.
+
 ## 0.2.4
 
 ### Patch Changes

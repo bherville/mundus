@@ -1015,34 +1015,5 @@
 ├─────────────────────┼────────────────────────────────────────────────────────┤
 │ More info           │ https://github.com/advisories/GHSA-mrwp-f3q8-3g9p      │
 └─────────────────────┴────────────────────────────────────────────────────────┘
-┌─────────────────────┬────────────────────────────────────────────────────────┐
-│ high                │ picomatch vulnerable to ReDoS through single-branch    │
-│                     │ repeated extglobs                                      │
-├─────────────────────┼────────────────────────────────────────────────────────┤
-│ Package             │ picomatch                                              │
-├─────────────────────┼────────────────────────────────────────────────────────┤
-│ Vulnerable versions │ <=4.0.7                                                │
-├─────────────────────┼────────────────────────────────────────────────────────┤
-│ Patched versions    │ >=4.0.8                                                │
-├─────────────────────┼────────────────────────────────────────────────────────┤
-│ Paths               │ .>@changesets/cli>@changesets/apply-release-           │
-│                     │ plan>@changesets/config>@changesets/get-dependents-    │
-│                     │ graph>@manypkg/get-packages>globby>fast-               │
-│                     │ glob>micromatch>picomatch                              │
-│                     │                                                        │
-│                     │ .>@changesets/cli>@changesets/apply-release-           │
-│                     │ plan>@changesets/config>@changesets/should-skip-       │
-│                     │ package>@manypkg/get-packages>globby>fast-             │
-│                     │ glob>micromatch>picomatch                              │
-│                     │                                                        │
-│                     │ .>@changesets/cli>@changesets/apply-release-           │
-│                     │ plan>@changesets/config>@manypkg/get-                  │
-│                     │ packages>globby>fast-glob>micromatch>picomatch         │
-│                     │                                                        │
-│                     │ ... Found 82 paths, run `pnpm why picomatch` for more  │
-│                     │ information                                            │
-├─────────────────────┼────────────────────────────────────────────────────────┤
-│ More info           │ https://github.com/advisories/GHSA-fc5q-39xc-vjpf      │
-└─────────────────────┴────────────────────────────────────────────────────────┘
-87 vulnerabilities found
-Severity: 3 low | 36 moderate | 48 high
+86 vulnerabilities found
+Severity: 3 low | 36 moderate | 47 high
