@@ -1,21 +1,21 @@
 {
-  "name": "social-worker",
+  "name": "mundus-worker",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
   "tags": ["scope:app", "type:app", "platform:worker", "language:ts"],
-  "sourceRoot": "apps/social-worker/src",
+  "sourceRoot": "apps/mundus-worker/src",
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
       "options": {
-        "cwd": "apps/social-worker",
+        "cwd": "apps/mundus-worker",
         "command": "prettier --check \"src/**/*.{ts,js}\""
       }
     },
     "test": {
       "executor": "nx:run-commands",
       "options": {
-        "cwd": "apps/social-worker",
+        "cwd": "apps/mundus-worker",
         "command": "../../apps/desktop/frontend/node_modules/.bin/vitest run"
       }
     }

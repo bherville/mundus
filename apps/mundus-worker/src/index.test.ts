@@ -814,7 +814,7 @@ class MockD1Database {
   }
 }
 
-describe("Social Worker Endpoints", () => {
+describe("Mundus Worker Endpoints", () => {
   let mockDb: MockD1Database;
   let env: any;
 
@@ -1315,13 +1315,10 @@ describe("Social Worker Endpoints", () => {
         globalThis.fetch = (async (input: any) => {
           const urlStr = typeof input === "string" ? input : input.url;
           if (urlStr.includes("mundus-1ah.pages.dev")) {
-            return new Response(
-              "<!doctype html><title>Mundus Social Admin</title>",
-              {
-                status: 200,
-                headers: { "Content-Type": "text/html" },
-              },
-            );
+            return new Response("<!doctype html><title>Mundus Admin</title>", {
+              status: 200,
+              headers: { "Content-Type": "text/html" },
+            });
           }
           return originalFetch(input);
         }) as any;
@@ -1330,7 +1327,7 @@ describe("Social Worker Endpoints", () => {
         const res3 = await worker.fetch(req3, env, {});
         expect(res3.status).toBe(200);
         const text = await res3.text();
-        expect(text).toContain("Mundus Social Admin");
+        expect(text).toContain("Mundus Admin");
       } finally {
         globalThis.fetch = originalFetch;
       }

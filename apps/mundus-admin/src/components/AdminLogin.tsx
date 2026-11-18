@@ -123,7 +123,7 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess }) => {
             {showSettings && (
               <div className="mt-3 p-3 rounded-xl bg-white/[0.03] border border-white/5 space-y-2">
                 <label className="block text-[11px] font-medium text-gray-400">
-                  Social Worker Base URL
+                  Mundus Worker Base URL
                 </label>
                 <input
                   type="text"

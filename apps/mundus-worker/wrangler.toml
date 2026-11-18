@@ -1,3 +1,5 @@
+# Keep existing Cloudflare Worker script name to preserve live routes, secrets,
+# D1 database bindings, and UserNotificationHub Durable Object storage without downtime.
 name = "mundus-social-worker"
 main = "src/index.ts"
 compatibility_date = "2024-04-03"

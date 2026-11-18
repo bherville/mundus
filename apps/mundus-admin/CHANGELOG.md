@@ -1,4 +1,4 @@
-# social-admin
+# mundus-admin
 
 ## 0.3.1
 
