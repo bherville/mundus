@@ -9,7 +9,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/desktop/frontend",
-        "command": "pnpm exec vite"
+        "command": "vite"
       }
     },
     "build": {
@@ -17,21 +17,21 @@
       "outputs": ["{projectRoot}/dist"],
       "options": {
         "cwd": "apps/desktop/frontend",
-        "command": "pnpm exec vite build"
+        "command": "vite build"
       }
     },
     "test": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/desktop/frontend",
-        "command": "pnpm exec vitest run"
+        "command": "vitest run"
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/desktop/frontend",
-        "command": "pnpm exec tsc -p tsconfig.json --noEmit"
+        "command": "tsc -p tsconfig.json --noEmit"
       }
     }
   }

@@ -2,6 +2,7 @@
   "name": "web",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "implicitDependencies": ["social-admin", "vendors-web"],
   "tags": ["scope:app", "type:app", "platform:web", "language:ts"],
   "sourceRoot": "apps/web/src",
   "targets": {
@@ -10,28 +11,37 @@
       "outputs": ["{workspaceRoot}/dist/apps/web"],
       "options": {
         "cwd": "apps/web",
-        "command": "pnpm exec vite build"
+        "command": "vite build"
+      }
+    },
+    "bundle": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["build", "social-admin:build", "vendors-web:build"],
+      "outputs": ["{workspaceRoot}/dist/apps/web"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "node -e 'const fs=require(\"fs\"); fs.rmSync(\"dist/apps/web/admin\",{recursive:true,force:true}); fs.rmSync(\"dist/apps/web/mundus\",{recursive:true,force:true}); fs.mkdirSync(\"dist/apps/web/admin\",{recursive:true}); fs.mkdirSync(\"dist/apps/web/mundus/admin\",{recursive:true}); fs.mkdirSync(\"dist/apps/web/mundus/vendors\",{recursive:true}); fs.cpSync(\"dist/apps/social-admin\",\"dist/apps/web/admin\",{recursive:true}); fs.cpSync(\"dist/apps/social-admin\",\"dist/apps/web/mundus/admin\",{recursive:true}); fs.cpSync(\"dist/apps/vendors-web\",\"dist/apps/web/mundus/vendors\",{recursive:true});'"
       }
     },
     "dev": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/web",
-        "command": "pnpm exec vite"
+        "command": "vite"
       }
     },
     "preview": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/web",
-        "command": "pnpm exec vite preview"
+        "command": "vite preview"
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/web",
-        "command": "pnpm exec prettier --check \"src/**/*.{ts,tsx}\""
+        "command": "prettier --check \"src/**/*.{ts,tsx}\""
       }
     }
   }

@@ -10,21 +10,21 @@
       "outputs": ["{workspaceRoot}/dist/apps/social-admin"],
       "options": {
         "cwd": "apps/social-admin",
-        "command": "pnpm exec vite build"
+        "command": "vite build"
       }
     },
     "dev": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/social-admin",
-        "command": "pnpm exec vite"
+        "command": "vite"
       }
     },
     "preview": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/social-admin",
-        "command": "pnpm exec vite preview"
+        "command": "vite preview"
       }
     },
     "test": {
@@ -38,7 +38,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/social-admin",
-        "command": "pnpm exec prettier --check \"src/**/*.{ts,tsx}\""
+        "command": "prettier --check \"src/**/*.{ts,tsx}\""
       }
     }
   }

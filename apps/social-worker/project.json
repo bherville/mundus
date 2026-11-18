@@ -9,7 +9,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/social-worker",
-        "command": "pnpm exec prettier --check \"src/**/*.{ts,js}\""
+        "command": "prettier --check \"src/**/*.{ts,js}\""
       }
     },
     "test": {
