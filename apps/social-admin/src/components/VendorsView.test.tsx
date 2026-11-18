@@ -174,7 +174,9 @@ describe("VendorsView & VendorPurgeModal", () => {
       sourcesBtn!.click();
     });
 
-    expect(container.textContent).toContain("ESO-Hub IC Tel Var Weekly Merchant");
+    expect(container.textContent).toContain(
+      "ESO-Hub IC Tel Var Weekly Merchant",
+    );
     const toggleBtn = container.querySelector(
       'button[aria-label="Disable ESO-Hub IC Tel Var Weekly Merchant"]',
     ) as HTMLButtonElement | null;
@@ -233,7 +235,9 @@ describe("VendorsView & VendorPurgeModal", () => {
 
     const form = container.querySelector("form") as HTMLFormElement;
     await act(async () => {
-      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
     });
 
     expect(purgeSpy).toHaveBeenCalledWith({

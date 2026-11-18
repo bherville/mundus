@@ -162,7 +162,9 @@ describe("Dynamic Vendor Scraper", () => {
       { amount: 100000, currency: "gold" },
       { amount: 200000, currency: "alliance_points" },
     ]);
-    expect(zaan.image_url).toBe("https://eso-hub.com/storage/icons/gear_zaan_helm.png");
+    expect(zaan.image_url).toBe(
+      "https://eso-hub.com/storage/icons/gear_zaan_helm.png",
+    );
 
     const ring = rot.items[1];
     expect(ring.name).toBe("Ring of Bright-Throat's Boast");
@@ -232,7 +234,10 @@ describe("Dynamic Vendor Scraper", () => {
       text: async () => MOCK_LUXURY_HTML,
     } as any);
 
-    const rotations = await fetchAndParseVendor("luxury_furnisher", mockFetch as any);
+    const rotations = await fetchAndParseVendor(
+      "luxury_furnisher",
+      mockFetch as any,
+    );
     expect(mockFetch).toHaveBeenCalledWith(
       VENDOR_URL_CONFIG.luxury_furnisher.url,
       expect.objectContaining({
@@ -286,7 +291,11 @@ describe("Dynamic Vendor Scraper", () => {
         return { ok: true, status: 200, text: async () => MOCK_ASSISTANT_HTML };
       }
       if (url.includes("golden")) {
-        return { ok: true, status: 200, text: async () => MOCK_GOLDEN_NORMAL_HTML };
+        return {
+          ok: true,
+          status: 200,
+          text: async () => MOCK_GOLDEN_NORMAL_HTML,
+        };
       }
       if (url.includes("luxury")) {
         return { ok: true, status: 200, text: async () => MOCK_LUXURY_HTML };
@@ -334,14 +343,19 @@ describe("Dynamic Vendor Scraper", () => {
       </html>
     `;
 
-    const details = parseItemTooltipHtml(mockTooltipHtml, "https://eso-hub.com/en/sets/bar-sakka");
+    const details = parseItemTooltipHtml(
+      mockTooltipHtml,
+      "https://eso-hub.com/en/sets/bar-sakka",
+    );
     expect(details.name).toBe("Bar-Sakka");
     expect(details.quality).toBe("Legendary");
     expect(details.bonuses).toBeDefined();
     expect(details.bonuses).toHaveLength(2);
     expect(details.bonuses![0]).toContain("(1 item)");
     expect(details.dimensions).toBe("2.72 × 16.23 × 2.89 m");
-    expect(details.icon_url).toBe("https://eso-hub.com/storage/icons/gear_zaan_helm.png");
+    expect(details.icon_url).toBe(
+      "https://eso-hub.com/storage/icons/gear_zaan_helm.png",
+    );
   });
 
   it("parseItemTooltipHtml detects release_patch and is_new_in_eso", () => {
@@ -353,7 +367,10 @@ describe("Dynamic Vendor Scraper", () => {
         </body>
       </html>
     `;
-    const details = parseItemTooltipHtml(mockPatchHtml, "https://eso-hub.com/en/sets/lucent-echoes");
+    const details = parseItemTooltipHtml(
+      mockPatchHtml,
+      "https://eso-hub.com/en/sets/lucent-echoes",
+    );
     expect(details.release_patch).toBe("Update 44");
     expect(details.is_new_in_eso).toBe(true);
   });
@@ -482,9 +499,19 @@ describe("Dynamic Vendor Scraper", () => {
       end_time: "2026-11-16T12:00:00Z",
       source_url: "",
       items: [
-        { id: "morag-tong", name: "The Morag Tong", category: "PvP Jewelry", prices: [] },
+        {
+          id: "morag-tong",
+          name: "The Morag Tong",
+          category: "PvP Jewelry",
+          prices: [],
+        },
         { id: "ravager", name: "Ravager", category: "PvP Jewelry", prices: [] },
-        { id: "arch-mage", name: "The Arch-Mage", category: "PvP Jewelry", prices: [] },
+        {
+          id: "arch-mage",
+          name: "The Arch-Mage",
+          category: "PvP Jewelry",
+          prices: [],
+        },
       ],
     };
     const [annotatedExtended] = computeRotationAppearances([extendedMayhem]);
@@ -502,8 +529,18 @@ describe("Dynamic Vendor Scraper", () => {
       end_time: "2026-11-16T12:00:00Z",
       source_url: "",
       items: [
-        { id: "coffin-lid", name: "Coffin Lid, Granite", category: "Furnishing", prices: [] },
-        { id: "spire", name: "Necromancer's Spire, Compact", category: "Furnishing", prices: [] },
+        {
+          id: "coffin-lid",
+          name: "Coffin Lid, Granite",
+          category: "Furnishing",
+          prices: [],
+        },
+        {
+          id: "spire",
+          name: "Necromancer's Spire, Compact",
+          category: "Furnishing",
+          prices: [],
+        },
       ],
     };
     const [annotatedLuxury] = computeRotationAppearances([luxuryCheck]);
@@ -570,10 +607,14 @@ describe("Dynamic Vendor Scraper", () => {
     expect(rotations[0].items[0].category).toBe("lockbox");
     expect(rotations[0].items[0].currency).toBe("tel_var");
     expect(rotations[0].items[0].cost).toBe(10000);
-    expect(rotations[0].items[0].prices).toEqual([{ amount: 10000, currency: "tel_var" }]);
+    expect(rotations[0].items[0].prices).toEqual([
+      { amount: 10000, currency: "tel_var" },
+    ]);
     expect(rotations[0].items[1].category).toBe("fragment");
     expect(rotations[0].items[1].quality).toBe("Epic");
-    expect(rotations[0].items[1].prices).toEqual([{ amount: 25000, currency: "tel_var" }]);
+    expect(rotations[0].items[1].prices).toEqual([
+      { amount: 25000, currency: "tel_var" },
+    ]);
   });
 
   it("parses Scholarium Vendor (Chronicler Firandil) section with scripts and grimoires", () => {
@@ -606,9 +647,13 @@ describe("Dynamic Vendor Scraper", () => {
     expect(rotations[0].items[0].category).toBe("script");
     expect(rotations[0].items[0].slot).toBe("Focus Script");
     expect(rotations[0].items[0].quality).toBe("Superior");
-    expect(rotations[0].items[0].prices).toEqual([{ amount: 10000, currency: "gold" }]);
+    expect(rotations[0].items[0].prices).toEqual([
+      { amount: 10000, currency: "gold" },
+    ]);
     expect(rotations[0].items[1].category).toBe("grimoire");
-    expect(rotations[0].items[1].prices).toEqual([{ amount: 50000, currency: "gold" }]);
+    expect(rotations[0].items[1].prices).toEqual([
+      { amount: 50000, currency: "gold" },
+    ]);
   });
 
   it("skips disabled pluggable sources and respects scoped sourceIds in syncAllVendors", async () => {
@@ -639,7 +684,11 @@ describe("Dynamic Vendor Scraper", () => {
     const mockFetch = vi.fn().mockImplementation(async (url: string) => {
       fetchedUrls.push(url);
       if (url.includes("golden-vendor")) {
-        return { ok: true, status: 200, text: async () => MOCK_GOLDEN_NORMAL_HTML };
+        return {
+          ok: true,
+          status: 200,
+          text: async () => MOCK_GOLDEN_NORMAL_HTML,
+        };
       }
       return { ok: true, status: 200, text: async () => MOCK_LUXURY_HTML };
     });

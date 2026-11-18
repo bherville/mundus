@@ -98,7 +98,8 @@ function jsonResponse(
         "Content-Type, Authorization, X-Mundus-Client, X-Admin-Token, Cf-Access-Jwt-Assertion",
       "X-Mundus-API-Version": "1",
       "X-Content-Type-Options": "nosniff",
-      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      "Strict-Transport-Security":
+        "max-age=31536000; includeSubDomains; preload",
       ...headers,
     },
   });
@@ -131,8 +132,10 @@ function htmlResponse(
       "X-Mundus-API-Version": "1",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none';",
-      "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none';",
+      "Strict-Transport-Security":
+        "max-age=31536000; includeSubDomains; preload",
       ...headers,
     },
   });
@@ -368,7 +371,9 @@ async function verifyCfAccessJwt(
 
   // Cryptographic signature verification via Cloudflare Access JWKS
   if (teamDomain) {
-    const cleanDomain = teamDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    const cleanDomain = teamDomain
+      .replace(/^https?:\/\//, "")
+      .replace(/\/+$/, "");
     const certsUrl = `https://${cleanDomain}/cdn-cgi/access/certs`;
 
     if (payload.iss && payload.iss !== `https://${cleanDomain}`) {
@@ -380,7 +385,10 @@ async function verifyCfAccessJwt(
       if (!cachedJwks || now > cachedJwks.expiresAt) {
         const certsRes = await fetch(certsUrl);
         if (!certsRes.ok) {
-          return { valid: false, reason: "Failed to fetch Cloudflare Access JWKS" };
+          return {
+            valid: false,
+            reason: "Failed to fetch Cloudflare Access JWKS",
+          };
         }
         const jwksData: any = await certsRes.json();
         if (!Array.isArray(jwksData?.keys)) {
@@ -392,7 +400,10 @@ async function verifyCfAccessJwt(
 
       const keyJwk = cachedJwks.keys.find((k: any) => k.kid === header.kid);
       if (!keyJwk) {
-        return { valid: false, reason: "Matching public key not found in JWKS" };
+        return {
+          valid: false,
+          reason: "Matching public key not found in JWKS",
+        };
       }
 
       const cryptoKey = await crypto.subtle.importKey(
@@ -417,7 +428,10 @@ async function verifyCfAccessJwt(
         return { valid: false, reason: "Invalid cryptographic signature" };
       }
     } catch (err: any) {
-      return { valid: false, reason: `JWKS verification failed: ${err.message}` };
+      return {
+        valid: false,
+        reason: `JWKS verification failed: ${err.message}`,
+      };
     }
   }
 
@@ -427,7 +441,12 @@ async function verifyCfAccessJwt(
 async function verifyAdminAuth(
   request: Request,
   env: Env,
-): Promise<{ authorized: boolean; error?: string; status?: number; actor?: string }> {
+): Promise<{
+  authorized: boolean;
+  error?: string;
+  status?: number;
+  actor?: string;
+}> {
   // 1. Cloudflare Access JWT validation (Zero Trust SSO)
   if (env.CF_ACCESS_AUD) {
     const cfJwt = request.headers.get("Cf-Access-Jwt-Assertion");
@@ -655,7 +674,8 @@ export default {
               items = JSON.parse(r.items_json);
             } catch {}
             list.push({
-              vendor_id: r.vendor_id === "infinite_archive" ? "filer_ool" : r.vendor_id,
+              vendor_id:
+                r.vendor_id === "infinite_archive" ? "filer_ool" : r.vendor_id,
               rotation_id: r.rotation_id,
               start_time: r.start_time,
               end_time: r.end_time,
@@ -682,7 +702,10 @@ export default {
         // If no records in database and not in purge hold, immediately run live scraper
         if (rotations.length === 0 && !purgeHold) {
           try {
-            const syncRes = await syncAllVendors(env, (env as any).FETCH || fetch);
+            const syncRes = await syncAllVendors(
+              env,
+              (env as any).FETCH || fetch,
+            );
             if (syncRes.synced > 0) {
               const freshRows = await env.DB.prepare(
                 "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time ASC",
@@ -702,7 +725,9 @@ export default {
           const threeHoursAgo = Date.now() - 3 * 3600 * 1000;
           let isStale = false;
           for (const rot of rotations) {
-            const updated = rot.updated_at ? new Date(rot.updated_at).getTime() : 0;
+            const updated = rot.updated_at
+              ? new Date(rot.updated_at).getTime()
+              : 0;
             if (updated < threeHoursAgo) {
               isStale = true;
               break;
@@ -734,7 +759,10 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/mundus/vendors/history/") || url.pathname.startsWith("/mundus/api/v1/vendors/history/")) {
+    if (
+      url.pathname.startsWith("/mundus/vendors/history/") ||
+      url.pathname.startsWith("/mundus/api/v1/vendors/history/")
+    ) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return errorResponse("Method not allowed", 405, "METHOD_NOT_ALLOWED");
       }
@@ -758,7 +786,8 @@ export default {
             items = JSON.parse(r.items_json);
           } catch {}
           return {
-            vendor_id: r.vendor_id === "infinite_archive" ? "filer_ool" : r.vendor_id,
+            vendor_id:
+              r.vendor_id === "infinite_archive" ? "filer_ool" : r.vendor_id,
             rotation_id: r.rotation_id,
             start_time: r.start_time,
             end_time: r.end_time,
@@ -778,7 +807,9 @@ export default {
         }
 
         // Annotate debut & appearances chronologically, then reverse to descending order
-        rotations = computeRotationAppearances(rotations).reverse().slice(0, 20);
+        rotations = computeRotationAppearances(rotations)
+          .reverse()
+          .slice(0, 20);
 
         return jsonResponse(rotations, 200, {
           "Cache-Control": purgeHold
@@ -786,7 +817,9 @@ export default {
             : "public, max-age=1800, s-maxage=3600",
         });
       } catch {
-        const baseline = computeRotationAppearances(getBaselineVendorHistory(vendorId)).reverse();
+        const baseline = computeRotationAppearances(
+          getBaselineVendorHistory(vendorId),
+        ).reverse();
         return jsonResponse(baseline, 200, {
           "Cache-Control": "public, max-age=1800, s-maxage=3600",
         });
@@ -794,7 +827,10 @@ export default {
     }
 
     // Weekly Vendors Item Details Endpoint
-    if (url.pathname === "/mundus/api/v1/vendors/item-details" || url.pathname === "/mundus/vendors/item-details") {
+    if (
+      url.pathname === "/mundus/api/v1/vendors/item-details" ||
+      url.pathname === "/mundus/vendors/item-details"
+    ) {
       if (request.method !== "GET" && request.method !== "HEAD") {
         return errorResponse("Method not allowed", 405, "METHOD_NOT_ALLOWED");
       }
@@ -804,12 +840,19 @@ export default {
       }
 
       try {
-        const details = await fetchAndCacheItemDetails(itemUrl, env.DB, (env as any).FETCH || fetch);
+        const details = await fetchAndCacheItemDetails(
+          itemUrl,
+          env.DB,
+          (env as any).FETCH || fetch,
+        );
         return jsonResponse(details, 200, {
           "Cache-Control": "public, max-age=86400, s-maxage=86400",
         });
       } catch (err: any) {
-        return errorResponse(err.message || "Failed to fetch item details", 500);
+        return errorResponse(
+          err.message || "Failed to fetch item details",
+          500,
+        );
       }
     }
 
@@ -941,9 +984,11 @@ export default {
         typeof body.email === "string" && body.email.trim()
           ? body.email.trim().toLowerCase()
           : null;
-      const discoverabilityMode = ["public", "friends_only", "private"].includes(
-        body.discoverability_mode,
-      )
+      const discoverabilityMode = [
+        "public",
+        "friends_only",
+        "private",
+      ].includes(body.discoverability_mode)
         ? body.discoverability_mode
         : ["public", "friends_only", "private"].includes(body.privacy_mode)
           ? body.privacy_mode
@@ -1062,10 +1107,7 @@ export default {
             409,
           );
         }
-        return jsonResponse(
-          { error: "Failed to create user profile" },
-          500,
-        );
+        return jsonResponse({ error: "Failed to create user profile" }, 500);
       }
     }
 
@@ -1245,7 +1287,10 @@ export default {
       }
 
       const incomingCodeHash = await hashToken(code);
-      const isHashValid = await timingSafeEqualStr(incomingCodeHash, activeCode.code_hash);
+      const isHashValid = await timingSafeEqualStr(
+        incomingCodeHash,
+        activeCode.code_hash,
+      );
       if (!isHashValid) {
         const nextAttempts = activeCode.attempts + 1;
         if (nextAttempts >= 5) {
@@ -1420,7 +1465,10 @@ export default {
       }
 
       const incomingCodeHash = await hashToken(code);
-      const isHashValid = await timingSafeEqualStr(incomingCodeHash, activeCode.code_hash);
+      const isHashValid = await timingSafeEqualStr(
+        incomingCodeHash,
+        activeCode.code_hash,
+      );
       if (!isHashValid) {
         const nextAttempts = activeCode.attempts + 1;
         if (nextAttempts >= 5) {
@@ -1713,9 +1761,11 @@ export default {
           typeof body.display_name === "string" && body.display_name.trim()
             ? body.display_name.trim()
             : user.display_name;
-        const newDiscoverability = ["public", "friends_only", "private"].includes(
-          body.discoverability_mode,
-        )
+        const newDiscoverability = [
+          "public",
+          "friends_only",
+          "private",
+        ].includes(body.discoverability_mode)
           ? body.discoverability_mode
           : ["public", "friends_only", "private"].includes(body.privacy_mode)
             ? body.privacy_mode
@@ -2228,13 +2278,17 @@ export default {
           typeof body.display_name === "string" && body.display_name.trim()
             ? body.display_name.trim().slice(0, 64)
             : currentUser.display_name;
-        const newDiscoverability = ["public", "friends_only", "private"].includes(
-          body.discoverability_mode,
-        )
+        const newDiscoverability = [
+          "public",
+          "friends_only",
+          "private",
+        ].includes(body.discoverability_mode)
           ? body.discoverability_mode
           : ["public", "friends_only", "private"].includes(body.privacy_mode)
             ? body.privacy_mode
-            : currentUser.discoverability_mode || currentUser.privacy_mode || "public";
+            : currentUser.discoverability_mode ||
+              currentUser.privacy_mode ||
+              "public";
         const newSharing = ["public", "friends_only", "private"].includes(
           body.sharing_mode,
         )
@@ -2553,7 +2607,10 @@ export default {
       }
 
       const incomingCodeHash = await hashToken(code);
-      const isHashValid = await timingSafeEqualStr(incomingCodeHash, activeCode.code_hash);
+      const isHashValid = await timingSafeEqualStr(
+        incomingCodeHash,
+        activeCode.code_hash,
+      );
       if (!isHashValid) {
         const nextAttempts = activeCode.attempts + 1;
         if (nextAttempts >= 5) {
@@ -2676,7 +2733,9 @@ export default {
         typeof body.recipient_id === "string" ? body.recipient_id.trim() : "";
       const kind = body.kind === "list" ? "list" : "addon";
       const addonId =
-        typeof body.addon_id === "string" ? body.addon_id.trim().slice(0, 100) : null;
+        typeof body.addon_id === "string"
+          ? body.addon_id.trim().slice(0, 100)
+          : null;
       const addonIds = Array.isArray(body.addon_ids)
         ? body.addon_ids
             .map((s: any) => String(s).trim().slice(0, 100))
@@ -2942,7 +3001,10 @@ export default {
 
     if (path === "social/friends/request" && request.method === "POST") {
       if (!checkRateLimit(`freq:${currentUser.id}`, 20, 60)) {
-        return jsonResponse({ error: "Friend request rate limit exceeded" }, 429);
+        return jsonResponse(
+          { error: "Friend request rate limit exceeded" },
+          429,
+        );
       }
 
       const body: any = await request.json().catch(() => ({}));

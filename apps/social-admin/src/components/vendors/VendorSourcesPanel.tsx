@@ -102,7 +102,9 @@ export const VendorSourcesPanel: React.FC<VendorSourcesPanelProps> = ({
                       {src.schedule}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">{src.description}</p>
+                  <p className="text-xs text-gray-400 mt-1">
+                    {src.description}
+                  </p>
                 </div>
 
                 <button

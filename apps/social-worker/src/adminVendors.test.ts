@@ -73,7 +73,8 @@ class VendorMockStatement {
         rows = rows.filter(
           (r) =>
             r.vendor_id === this.params[0] ||
-            (r.vendor_id === "infinite_archive" && this.params[1] === "filer_ool"),
+            (r.vendor_id === "infinite_archive" &&
+              this.params[1] === "filer_ool"),
         );
       }
       rows.sort((a, b) => a.start_time.localeCompare(b.start_time));
@@ -200,8 +201,14 @@ class VendorMockStatement {
 
     if (s.includes("INSERT INTO vendor_sources")) {
       if (s.includes("last_run_at")) {
-        const [source_id, enabled, last_run_at, last_status, last_error, last_count] =
-          this.params;
+        const [
+          source_id,
+          enabled,
+          last_run_at,
+          last_status,
+          last_error,
+          last_count,
+        ] = this.params;
         const idx = this.db.tables.vendor_sources.findIndex(
           (r) => r.source_id === source_id,
         );
@@ -260,7 +267,9 @@ class VendorMockStatement {
     if (s.startsWith("DELETE FROM vendor_admin_state WHERE key = ?")) {
       const before = this.db.tables.vendor_admin_state.length;
       this.db.tables.vendor_admin_state =
-        this.db.tables.vendor_admin_state.filter((r) => r.key !== this.params[0]);
+        this.db.tables.vendor_admin_state.filter(
+          (r) => r.key !== this.params[0],
+        );
       return {
         success: true,
         meta: { changes: before - this.db.tables.vendor_admin_state.length },
@@ -309,7 +318,9 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
 
   it("enforces admin auth and /admin/api/ path prefix for vendor admin endpoints", async () => {
     const unauth = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/overview"),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/overview",
+      ),
       env,
       {},
     );
@@ -334,7 +345,9 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
         rotation_id: "2026-W45",
         start_time: "2026-11-06T00:00:00Z",
         end_time: "2026-11-09T12:00:00Z",
-        items_json: JSON.stringify([{ id: "i1", name: "Item 1", category: "helm", prices: [] }]),
+        items_json: JSON.stringify([
+          { id: "i1", name: "Item 1", category: "helm", prices: [] },
+        ]),
         source_url: "https://eso-hub.com/en/golden-vendor",
         updated_at: "2026-11-07T00:00:00Z",
       },
@@ -343,7 +356,9 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
         rotation_id: "2026-W46",
         start_time: "2026-11-13T00:00:00Z",
         end_time: "2026-11-16T12:00:00Z",
-        items_json: JSON.stringify([{ id: "i2", name: "Item 2", category: "ring", prices: [] }]),
+        items_json: JSON.stringify([
+          { id: "i2", name: "Item 2", category: "ring", prices: [] },
+        ]),
         source_url: "https://eso-hub.com/en/golden-vendor",
         updated_at: "2026-11-14T00:00:00Z",
       },
@@ -352,16 +367,26 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
         rotation_id: "2026-W46",
         start_time: "2026-11-10T10:00:00Z",
         end_time: "2026-11-17T10:00:00Z",
-        items_json: JSON.stringify([{ id: "tv1", name: "Powerful Assault Lockbox", category: "lockbox", prices: [{ amount: 10000, currency: "tel_var" }] }]),
+        items_json: JSON.stringify([
+          {
+            id: "tv1",
+            name: "Powerful Assault Lockbox",
+            category: "lockbox",
+            prices: [{ amount: 10000, currency: "tel_var" }],
+          },
+        ]),
         source_url: "https://eso-hub.com/en/weekly-ic-tel-var-merchant",
         updated_at: "2026-11-14T00:00:00Z",
       },
     );
 
     const ovRes = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/overview", {
-        headers: authHeaders,
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/overview",
+        {
+          headers: authHeaders,
+        },
+      ),
       env,
       {},
     );
@@ -404,17 +429,24 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
 
   it("lists, toggles, and refreshes pluggable data sources with audit logging", async () => {
     const srcRes = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/sources", {
-        headers: authHeaders,
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/sources",
+        {
+          headers: authHeaders,
+        },
+      ),
       env,
       {},
     );
     expect(srcRes.status).toBe(200);
     const srcData = await srcRes.json();
     expect(srcData.sources.length).toBe(7);
-    expect(srcData.sources.some((s: any) => s.id === "esohub-tel-var-merchant")).toBe(true);
-    expect(srcData.sources.some((s: any) => s.id === "esohub-script-vendor")).toBe(true);
+    expect(
+      srcData.sources.some((s: any) => s.id === "esohub-tel-var-merchant"),
+    ).toBe(true);
+    expect(
+      srcData.sources.some((s: any) => s.id === "esohub-script-vendor"),
+    ).toBe(true);
 
     // Toggle Tel Var source off
     const patchRes = await worker.fetch(
@@ -441,11 +473,14 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
     });
 
     const refDisabled = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/refresh", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({ source_ids: ["esohub-tel-var-merchant"] }),
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/refresh",
+        {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({ source_ids: ["esohub-tel-var-merchant"] }),
+        },
+      ),
       env,
       {},
     );
@@ -483,11 +518,14 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
     });
 
     const refEnabled = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/refresh", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({ source_ids: ["esohub-tel-var-merchant"] }),
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/refresh",
+        {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({ source_ids: ["esohub-tel-var-merchant"] }),
+        },
+      ),
       env,
       {},
     );
@@ -498,9 +536,12 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
 
     // Audit log recorded toggle + refresh calls
     const auditRes = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/audit", {
-        headers: authHeaders,
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/audit",
+        {
+          headers: authHeaders,
+        },
+      ),
       env,
       {},
     );
@@ -526,11 +567,14 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
 
     // Reject wrong confirmation keyword
     const badPurge = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/purge", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({ scope: "all", confirm: "WRONG" }),
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/purge",
+        {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({ scope: "all", confirm: "WRONG" }),
+        },
+      ),
       env,
       {},
     );
@@ -538,16 +582,19 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
 
     // Purge single rotation
     const rotPurge = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/purge", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({
-          scope: "rotation",
-          vendor_id: "golden_vendor",
-          rotation_id: "2026-W40",
-          confirm: "golden_vendor:2026-W40",
-        }),
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/purge",
+        {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({
+            scope: "rotation",
+            vendor_id: "golden_vendor",
+            rotation_id: "2026-W40",
+            confirm: "golden_vendor:2026-W40",
+          }),
+        },
+      ),
       env,
       {},
     );
@@ -556,15 +603,18 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
 
     // Purge single vendor
     const vendorPurge = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/purge", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({
-          scope: "vendor",
-          vendor_id: "luxury_furnisher",
-          confirm: "luxury_furnisher",
-        }),
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/purge",
+        {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({
+            scope: "vendor",
+            vendor_id: "luxury_furnisher",
+            confirm: "luxury_furnisher",
+          }),
+        },
+      ),
       env,
       {},
     );
@@ -573,11 +623,14 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
 
     // Purge all -> activates 5-minute purge hold
     const allPurge = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/admin/api/v1/vendors/purge", {
-        method: "POST",
-        headers: authHeaders,
-        body: JSON.stringify({ scope: "all", confirm: "PURGE_VENDORS" }),
-      }),
+      new Request(
+        "https://apps.bherville.com/mundus/admin/api/v1/vendors/purge",
+        {
+          method: "POST",
+          headers: authHeaders,
+          body: JSON.stringify({ scope: "all", confirm: "PURGE_VENDORS" }),
+        },
+      ),
       env,
       {},
     );
@@ -623,7 +676,9 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
   it("proxies /mundus/vendors UI paths without shadowing reserved JSON API endpoints", async () => {
     // 1. /mundus/vendors -> 302 redirect to /mundus/vendors/ preserving query string
     const redirRes = await worker.fetch(
-      new Request("https://apps.bherville.com/mundus/vendors?vendor=golden_vendor"),
+      new Request(
+        "https://apps.bherville.com/mundus/vendors?vendor=golden_vendor",
+      ),
       env,
       {},
     );
@@ -687,6 +742,8 @@ describe("Vendor Admin API, Pluggable Sources, and Public UI Proxy", () => {
       {},
     );
     expect(legacyCurrent.status).toBe(200);
-    expect(legacyCurrent.headers.get("Content-Type")).toContain("application/json");
+    expect(legacyCurrent.headers.get("Content-Type")).toContain(
+      "application/json",
+    );
   });
 });

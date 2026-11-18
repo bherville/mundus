@@ -73,7 +73,14 @@ export const VendorsView: React.FC = () => {
   }, []);
 
   const loadRotations = useCallback(
-    async (opts: { cursorVal?: number; vendor?: string; from?: string; to?: string } = {}) => {
+    async (
+      opts: {
+        cursorVal?: number;
+        vendor?: string;
+        from?: string;
+        to?: string;
+      } = {},
+    ) => {
       const targetCursor = opts.cursorVal ?? cursor;
       const res = await api.getVendorRotations({
         vendor_id: (opts.vendor ?? vendorFilter) || undefined,
@@ -94,7 +101,10 @@ export const VendorsView: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      await Promise.all([loadOverviewAndSources(), loadRotations({ cursorVal: 0 })]);
+      await Promise.all([
+        loadOverviewAndSources(),
+        loadRotations({ cursorVal: 0 }),
+      ]);
     } catch (err: any) {
       setError(err.message || "Failed to load weekly vendor data");
     } finally {
@@ -244,7 +254,9 @@ export const VendorsView: React.FC = () => {
             <RefreshCw
               className={`w-3.5 h-3.5 ${refreshingAll ? "animate-spin" : ""}`}
             />
-            <span>{refreshingAll ? "Refreshing..." : "Refresh All Sources"}</span>
+            <span>
+              {refreshingAll ? "Refreshing..." : "Refresh All Sources"}
+            </span>
           </button>
 
           <button
@@ -729,7 +741,8 @@ export const VendorsView: React.FC = () => {
                   type="button"
                   disabled={nextCursor === null}
                   onClick={() =>
-                    nextCursor !== null && loadRotations({ cursorVal: nextCursor })
+                    nextCursor !== null &&
+                    loadRotations({ cursorVal: nextCursor })
                   }
                   className="px-3 py-1 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-40"
                 >

@@ -5,16 +5,12 @@ export GOFLAGS="-buildvcs=false"
 export MUNDUS_UPDATE_MODE="${MUNDUS_UPDATE_MODE:-cloudflare}"
 export MUNDUS_LDFLAGS="-X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientID=$GDRIVE_CLIENT_ID -X gitlab.com/bherville/mundus/libs/core/backup.gdriveClientSecret=$GDRIVE_CLIENT_SECRET -X gitlab.com/bherville/mundus/libs/core/buildconfig.UpdateMode=$MUNDUS_UPDATE_MODE"
 
-
-# Detect architecture
-DPKG_ARCH=$(dpkg --print-architecture)
-if [ "$DPKG_ARCH" = "arm64" ]; then
-  export ARCH="arm64"
-  NX_CONFIG="linux-arm64"
-else
-  export ARCH="amd64"
-  NX_CONFIG="linux-amd64"
+# Respect ARCH if provided (e.g. by Nx configuration), otherwise detect host arch
+ARCH="${ARCH:-$(dpkg --print-architecture)}"
+if [ "$ARCH" != "arm64" ]; then
+  ARCH="amd64"
 fi
+export ARCH
 
 echo "Building Linux $ARCH binaries..."
 
@@ -22,27 +18,22 @@ echo "Building Linux $ARCH binaries..."
 # determine-version dotenv was not injected) instead of silently using the
 # pre-bump package.json, which caused binaries to be one version behind.
 VERSION=$(bash "$(dirname "$0")/resolve-version.sh")
-# Export so the Nx 'build' input { "env": "APP_VERSION" } busts the cache on a version bump
 export APP_VERSION="$VERSION"
 echo "Building version: $VERSION"
 
-# Ensure desktop changelog includes latest aggregated notes (and synthesizes pending changesets if needed)
-node "$(dirname "$0")/sync-app-changelog.js" --target-version "$VERSION" || true
+# Ensure changelog, wails.json, and versioninfo.json match APP_VERSION
+node "$(dirname "$0")/sync-wails-info.js" --sync-changelog
 
-# Sync version and B2 credentials into wails.json info block
-node -e "
-  const fs = require('fs');
-  const wj = JSON.parse(fs.readFileSync('apps/desktop/wails.json', 'utf8'));
-  if (wj.info) { 
-    wj.info.productVersion = '$VERSION';
-    if (process.env.B2_READ_KEY_ID) wj.info.b2ReadKeyId = process.env.B2_READ_KEY_ID;
-    if (process.env.B2_READ_APP_KEY) wj.info.b2ReadAppKey = process.env.B2_READ_APP_KEY;
-    if (process.env.B2_ADDON_READ_KEY_ID) wj.info.b2AddonReadKeyId = process.env.B2_ADDON_READ_KEY_ID;
-    if (process.env.B2_ADDON_READ_APP_KEY) wj.info.b2AddonReadAppKey = process.env.B2_ADDON_READ_APP_KEY;
-    if (process.env.B2_BUCKET_NAME) wj.info.b2BucketName = process.env.B2_BUCKET_NAME;
-  }
-  fs.writeFileSync('apps/desktop/wails.json', JSON.stringify(wj, null, 2) + '\n');
-"
+# Build desktop-frontend if dist assets are not already present (e.g. local runs)
+if [ ! -d apps/desktop/frontend/dist/assets ] && [ -x ./node_modules/.bin/nx ]; then
+  echo "Building desktop-frontend dist..."
+  ./node_modules/.bin/nx run desktop-frontend:build
+fi
+
+if [ ! -d apps/desktop/frontend/dist/assets ] || [ ! -s apps/desktop/frontend/dist/index.html ]; then
+  echo "ERROR: apps/desktop/frontend/dist/ is missing built frontend assets." >&2
+  exit 1
+fi
 
 echo "Building CLI binary (linux/$ARCH)..."
 mkdir -p apps/desktop/build/bin

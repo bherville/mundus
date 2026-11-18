@@ -2,6 +2,7 @@
   "name": "social-admin",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "tags": ["scope:app", "type:app", "platform:web", "language:ts"],
   "sourceRoot": "apps/social-admin/src",
   "targets": {
     "build": {
@@ -37,7 +38,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/social-admin",
-        "command": "npx prettier --check \"src/**/*.{ts,tsx}\""
+        "command": "prettier --check \"src/**/*.{ts,tsx}\""
       }
     }
   }

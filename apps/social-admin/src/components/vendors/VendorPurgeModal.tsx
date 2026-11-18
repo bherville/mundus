@@ -87,7 +87,9 @@ export const VendorPurgeModal: React.FC<VendorPurgeModalProps> = ({
     try {
       const res = await api.purgeVendors({
         scope,
-        ...(scope === "vendor" || scope === "rotation" ? { vendor_id: vendorId } : {}),
+        ...(scope === "vendor" || scope === "rotation"
+          ? { vendor_id: vendorId }
+          : {}),
         ...(scope === "rotation" ? { rotation_id: rotationId.trim() } : {}),
         confirm: confirmInput,
       });
@@ -205,7 +207,9 @@ export const VendorPurgeModal: React.FC<VendorPurgeModalProps> = ({
             </div>
             {(scope === "all" || scope === "vendor") && (
               <div className="text-amber-300/90">
-                A 5-minute purge hold will activate to prevent cron or public feed traffic from silently refilling purged rows. Use Refresh or Re-seed Baseline to restore data sooner.
+                A 5-minute purge hold will activate to prevent cron or public
+                feed traffic from silently refilling purged rows. Use Refresh or
+                Re-seed Baseline to restore data sooner.
               </div>
             )}
           </div>

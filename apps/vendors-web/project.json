@@ -2,6 +2,7 @@
   "name": "vendors-web",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "tags": ["scope:app", "type:app", "platform:web", "language:ts"],
   "sourceRoot": "apps/vendors-web/src",
   "targets": {
     "build": {
@@ -37,7 +38,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/vendors-web",
-        "command": "npx prettier --check \"src/**/*.{ts,tsx}\""
+        "command": "prettier --check \"src/**/*.{ts,tsx}\""
       }
     }
   }

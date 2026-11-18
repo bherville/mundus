@@ -733,8 +733,7 @@ export function parseItemTooltipHtml(
   itemUrl: string,
 ): VendorItemDetails {
   const titleMatch =
-    html.match(/<h1[^>]*>([^<]+)<\/h1>/i) ||
-    html.match(/<title>([^<|]+)/i);
+    html.match(/<h1[^>]*>([^<]+)<\/h1>/i) || html.match(/<title>([^<|]+)/i);
   const name = titleMatch
     ? decodeHtmlEntities(titleMatch[1].trim())
     : "Item Details";
@@ -817,9 +816,9 @@ export function parseItemTooltipHtml(
     (releasePatch &&
       (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(releasePatch) ||
         /Gold Road|Feast of Shadows/i.test(releasePatch))) ||
-      (sourceInfo &&
-        (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(sourceInfo) ||
-          /Gold Road|Feast of Shadows/i.test(sourceInfo))),
+    (sourceInfo &&
+      (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(sourceInfo) ||
+        /Gold Road|Feast of Shadows/i.test(sourceInfo))),
   );
 
   const iconMatch = html.match(/src="(\/storage\/icons\/[^"]+)"/);

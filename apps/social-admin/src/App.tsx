@@ -99,7 +99,10 @@ export function App() {
             <a href="/" className="hover:text-amber-400 transition-colors">
               Bherville Apps
             </a>
-            <a href="/mundus" className="hover:text-amber-400 transition-colors">
+            <a
+              href="/mundus"
+              className="hover:text-amber-400 transition-colors"
+            >
               Mundus App
             </a>
             <a

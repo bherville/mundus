@@ -249,11 +249,7 @@ export async function syncAllVendors(
     }
 
     const status =
-      dbErrors.length > 0
-        ? "error"
-        : fetched.length > 0
-          ? "success"
-          : "empty";
+      dbErrors.length > 0 ? "error" : fetched.length > 0 ? "success" : "empty";
     const errText = dbErrors.length > 0 ? dbErrors.join("; ") : null;
 
     await recordSourceRunState(

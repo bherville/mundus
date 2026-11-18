@@ -108,7 +108,10 @@ export async function setAdminStateValue(
   }
 }
 
-export async function deleteAdminStateValue(db: any, key: string): Promise<void> {
+export async function deleteAdminStateValue(
+  db: any,
+  key: string,
+): Promise<void> {
   if (!db) return;
   try {
     await db
@@ -191,9 +194,7 @@ export async function handleVendorAdminRequest(
         env.DB.prepare(
           "SELECT vendor_id, rotation_id, start_time, end_time, items_json, source_url, updated_at FROM vendor_rotations ORDER BY start_time ASC",
         ).all(),
-        env.DB.prepare(
-          "SELECT COUNT(*) as count FROM vendor_item_details",
-        )
+        env.DB.prepare("SELECT COUNT(*) as count FROM vendor_item_details")
           .first()
           .catch(() => ({ count: 0 })),
         listSourcesWithState(env.DB),
@@ -250,11 +251,7 @@ export async function handleVendorAdminRequest(
         current_end_time: latest?.end_time || null,
         last_updated_at: latest?.updated_at || null,
         source_url: latest?.source_url || null,
-        source_mode: !latest
-          ? "empty"
-          : isBaselineOnly
-            ? "baseline"
-            : "live",
+        source_mode: !latest ? "empty" : isBaselineOnly ? "baseline" : "live",
         is_active: isActive,
         enabled_sources_count: enabledScrapeCount,
       };
@@ -345,7 +342,8 @@ export async function handleVendorAdminRequest(
 
     const total = allRotations.length;
     const page = allRotations.slice(cursor, cursor + limit);
-    const nextCursor = cursor + page.length < total ? cursor + page.length : null;
+    const nextCursor =
+      cursor + page.length < total ? cursor + page.length : null;
 
     return jsonResp({
       rotations: page,
@@ -420,10 +418,14 @@ export async function handleVendorAdminRequest(
   if (subPath === "vendors/refresh" && request.method === "POST") {
     const body: any = await request.json().catch(() => ({}));
     const vendorIds = Array.isArray(body?.vendor_ids)
-      ? body.vendor_ids.filter((v: unknown) => typeof v === "string" && v.trim())
+      ? body.vendor_ids.filter(
+          (v: unknown) => typeof v === "string" && v.trim(),
+        )
       : undefined;
     const sourceIds = Array.isArray(body?.source_ids)
-      ? body.source_ids.filter((s: unknown) => typeof s === "string" && s.trim())
+      ? body.source_ids.filter(
+          (s: unknown) => typeof s === "string" && s.trim(),
+        )
       : undefined;
 
     if (sourceIds && sourceIds.length > 0) {
@@ -446,8 +448,7 @@ export async function handleVendorAdminRequest(
       await deleteAdminStateValue(env.DB, "purge_hold_until");
     }
 
-    const scope =
-      sourceIds?.join(",") || vendorIds?.join(",") || "all";
+    const scope = sourceIds?.join(",") || vendorIds?.join(",") || "all";
     await writeVendorAuditLog(
       env.DB,
       "refresh",
@@ -528,7 +529,8 @@ export async function handleVendorAdminRequest(
         : "";
     const rotationId =
       typeof body?.rotation_id === "string" ? body.rotation_id.trim() : "";
-    const confirm = typeof body?.confirm === "string" ? body.confirm.trim() : "";
+    const confirm =
+      typeof body?.confirm === "string" ? body.confirm.trim() : "";
 
     let deletedCount = 0;
     let auditScope = scope || "unknown";
@@ -545,7 +547,8 @@ export async function handleVendorAdminRequest(
       const res: any = await env.DB.prepare(
         "DELETE FROM vendor_rotations",
       ).run();
-      deletedCount = typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
+      deletedCount =
+        typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
       setHold = true;
     } else if (scope === "vendor") {
       if (!vendorId) {
@@ -563,7 +566,8 @@ export async function handleVendorAdminRequest(
       )
         .bind(vendorId, vendorId)
         .run();
-      deletedCount = typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
+      deletedCount =
+        typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
       auditScope = vendorId;
       setHold = true;
     } else if (scope === "rotation") {
@@ -586,7 +590,8 @@ export async function handleVendorAdminRequest(
       )
         .bind(vendorId, vendorId, rotationId)
         .run();
-      deletedCount = typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
+      deletedCount =
+        typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
       auditScope = expectedConfirm;
     } else if (scope === "item_details") {
       if (confirm !== "PURGE_ITEM_DETAILS") {
@@ -599,7 +604,8 @@ export async function handleVendorAdminRequest(
       const res: any = await env.DB.prepare(
         "DELETE FROM vendor_item_details",
       ).run();
-      deletedCount = typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
+      deletedCount =
+        typeof res?.meta?.changes === "number" ? res.meta.changes : 0;
     } else {
       return errResp(
         "Invalid purge scope; expected one of: all, vendor, rotation, item_details",
@@ -674,5 +680,9 @@ export async function handleVendorAdminRequest(
     return jsonResp({ entries: rows, total: rows.length });
   }
 
-  return errResp(`Vendor admin endpoint not found: ${subPath}`, 404, "NOT_FOUND");
+  return errResp(
+    `Vendor admin endpoint not found: ${subPath}`,
+    404,
+    "NOT_FOUND",
+  );
 }
