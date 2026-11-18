@@ -229,9 +229,23 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
         <div className="p-3.5 rounded-xl bg-amber-950/20 border border-amber-500/30 flex items-start gap-2.5 text-xs text-amber-100/90">
           <Info className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
           <span>
-            Companion roster &amp; gear details require an in-game scan on{" "}
-            <strong className="text-amber-200">{character.name}</strong> with
-            Mundus Advisor&apos;s Characters module enabled.
+            {character.data_level === "full" ? (
+              <>
+                Your last scan on{" "}
+                <strong className="text-amber-200">{character.name}</strong> did
+                not include companion data. Update{" "}
+                <strong className="text-amber-200">Mundus Advisor</strong> to
+                the latest version and log into{" "}
+                <strong className="text-amber-200">{character.name}</strong>{" "}
+                (summoning each companion once to scan their worn gear).
+              </>
+            ) : (
+              <>
+                Companion roster &amp; gear details require an in-game scan on{" "}
+                <strong className="text-amber-200">{character.name}</strong>{" "}
+                with Mundus Advisor&apos;s Characters module enabled.
+              </>
+            )}
           </span>
         </div>
       )}

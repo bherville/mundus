@@ -601,3 +601,117 @@ func TestParserCompanionsAndEquipment(t *testing.T) {
 		t.Fatalf("unexpected appearance fallback companion: %+v", altChar.Companions)
 	}
 }
+
+func TestParseSavedVars_AccountCompanionGearSync(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	lua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@TestAcct"] = {
+						["companions"] = {
+							["6"] = {
+								["defId"] = 6,
+								["collectibleId"] = 9912,
+								["name"] = "Isobel Veloise",
+								["level"] = 20,
+								["equipment"] = {
+									["0"] = { ["slot"] = 0, ["name"] = "Companion's Helm", ["quality"] = 4, ["trait"] = "Quickened", ["armorType"] = 3, ["itemType"] = 2, ["weaponType"] = 0 },
+									["4"] = { ["slot"] = 4, ["name"] = "Companion's Sword", ["quality"] = 4, ["trait"] = "Bolstered", ["armorType"] = 0, ["itemType"] = 1, ["weaponType"] = 3 },
+								},
+							},
+						},
+						["characters"] = {
+							["1001"] = {
+								["id"] = "1001",
+								["name"] = "MainHero",
+								["level"] = 50,
+								["companions"] = {
+									["activeId"] = 0,
+									["activeName"] = "",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["collectibleId"] = 9245, ["name"] = "Bastian Hallix", ["unlocked"] = true, ["level"] = 15, ["equipment"] = {
+											["2"] = { ["slot"] = 2, ["name"] = "Companion's Cuirass", ["quality"] = 3, ["trait"] = "Vigorous", ["armorType"] = 3, ["itemType"] = 2, ["weaponType"] = 0 },
+										} },
+										["6"] = { ["defId"] = 6, ["collectibleId"] = 9912, ["name"] = "Isobel Veloise", ["unlocked"] = true },
+										["9"] = { ["defId"] = 9, ["collectibleId"] = 11114, ["name"] = "Azandar al-Cybiades", ["unlocked"] = false },
+									},
+								},
+							},
+							["1002"] = {
+								["id"] = "1002",
+								["name"] = "AltHero",
+								["level"] = 50,
+								["companions"] = {
+									["activeId"] = 1,
+									["activeName"] = "Bastian Hallix",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["collectibleId"] = 9245, ["name"] = "Bastian Hallix", ["unlocked"] = true, ["isActive"] = true },
+										["6"] = { ["defId"] = 6, ["collectibleId"] = 9912, ["name"] = "Isobel Veloise", ["unlocked"] = false },
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(lua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := NewParser()
+	parsed, err := p.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	if len(parsed.Characters) != 2 {
+		t.Fatalf("expected 2 characters, got %d", len(parsed.Characters))
+	}
+
+	var mainHero, altHero *Character
+	for i := range parsed.Characters {
+		switch parsed.Characters[i].Name {
+		case "MainHero":
+			mainHero = &parsed.Characters[i]
+		case "AltHero":
+			altHero = &parsed.Characters[i]
+		}
+	}
+	if mainHero == nil || altHero == nil {
+		t.Fatalf("missing expected characters: %+v", parsed.Characters)
+	}
+
+	findComp := func(c *Character, slug string) *CompanionStatus {
+		for i := range c.Companions.Roster {
+			if c.Companions.Roster[i].Slug == slug {
+				return &c.Companions.Roster[i]
+			}
+		}
+		return nil
+	}
+
+	// MainHero has Isobel unlocked and inherits Isobel's gear + level from acct.companions
+	mainIsobel := findComp(mainHero, "isobel-veloise")
+	if mainIsobel == nil || !mainIsobel.Unlocked || mainIsobel.Level != 20 || len(mainIsobel.Equipment) != 2 {
+		t.Fatalf("expected MainHero Isobel hydrated with level=20 and 2 items, got %+v", mainIsobel)
+	}
+	// AltHero has Bastian active and inherits Bastian's gear + level from MainHero's scan
+	altBastian := findComp(altHero, "bastian-hallix")
+	if altBastian == nil || !altBastian.IsActive || altBastian.Level != 15 || len(altBastian.Equipment) != 1 {
+		t.Fatalf("expected AltHero Bastian hydrated with level=15 and 1 item, got %+v", altBastian)
+	}
+	if len(altHero.Companions.ActiveEquipment) != 1 || altHero.Companions.ActiveEquipment[0].Weight != "Heavy" {
+		t.Fatalf("expected AltHero ActiveEquipment hydrated, got %+v", altHero.Companions.ActiveEquipment)
+	}
+	// AltHero has Isobel LOCKED -> must remain locked with empty equipment
+	altIsobel := findComp(altHero, "isobel-veloise")
+	if altIsobel == nil || altIsobel.Unlocked || len(altIsobel.Equipment) != 0 || altIsobel.Level != 0 {
+		t.Fatalf("expected locked Isobel on AltHero to stay empty, got %+v", altIsobel)
+	}
+}

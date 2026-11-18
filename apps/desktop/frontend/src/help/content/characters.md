@@ -40,9 +40,9 @@ Each character card shows a data completeness badge:
 
 ## Companions & Companion Gear Paper-Doll {#companions}
 
-- **Active Companion Badge**: Once a character is scanned in-game, any currently summoned companion appears directly on their roster card, hero banner, and Overview tab.
+- **Active Companion Badge**: Once a character is scanned in-game with the latest **Mundus Advisor** Characters module, any currently summoned companion appears directly on their roster card, hero banner, and Overview tab.
 - **Companion Ownership Roster (Has vs. Does Not Have)**: The **Companions** tab displays all Elder Scrolls Online companions and tracks which ones the selected character has unlocked versus which ones are still locked (`All`, `Has`, and `Does Not Have` filters).
-- **Companion Gear Paper-Doll**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`) with explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), trait count summaries, and **color-coding by item type and armor weight**:
+- **Companion Gear Paper-Doll**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`) with explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), trait count summaries, and **color-coding by item type and armor weight**. Summoning a companion once updates their worn gear and level across every character on your account that has unlocked them:
   - **Light Armor**: Sky Blue
   - **Medium Armor**: Emerald Green
   - **Heavy Armor**: Rose / Crimson
