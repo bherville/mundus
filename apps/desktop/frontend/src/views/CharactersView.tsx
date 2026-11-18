@@ -13,6 +13,7 @@ import {
   Info,
   Clock,
   MapPin,
+  Users,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "react-hot-toast";
@@ -23,12 +24,13 @@ import { CharacterPortrait } from "../components/characters/CharacterPortrait";
 import { PaperDoll } from "../components/characters/PaperDoll";
 import { StatsPanel } from "../components/characters/StatsPanel";
 import { AppearancePanel } from "../components/characters/AppearancePanel";
+import { CompanionsPanel } from "../components/characters/CompanionsPanel";
 import { PortraitPickerModal } from "../components/characters/PortraitPickerModal";
 import { HelpButton } from "../components/help/HelpButton";
 import { EmptyState, ErrorBox, LoadingView } from "../components/UIComponents";
 import { EventsOn, EventsOff } from "../../wailsjs/runtime/runtime";
 
-type DetailTab = "overview" | "gear" | "stats" | "appearance";
+type DetailTab = "overview" | "gear" | "stats" | "appearance" | "companions";
 
 export const CharactersView: React.FC = () => {
   const {
@@ -363,6 +365,20 @@ export const CharactersView: React.FC = () => {
                         <Camera className="w-3.5 h-3.5" />
                         <span>Change Portrait</span>
                       </button>
+
+                      {selectedCharacter.companions?.active_name && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("companions")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-gold/15 hover:bg-eso-gold/25 text-eso-gold text-xs font-semibold border border-eso-gold/35 transition-colors cursor-pointer"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span>
+                            Active Companion:{" "}
+                            {selectedCharacter.companions.active_name}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -379,6 +395,13 @@ export const CharactersView: React.FC = () => {
                       },
                       { id: "stats", label: "Stats & Attributes", Icon: BarChart3 },
                       { id: "appearance", label: "Appearance", Icon: Palette },
+                      {
+                        id: "companions",
+                        label: selectedCharacter.companions?.total_count
+                          ? `Companions (${selectedCharacter.companions.unlocked_count || 0}/${selectedCharacter.companions.total_count})`
+                          : "Companions",
+                        Icon: Users,
+                      },
                     ] as const
                   ).map((tab) => (
                     <button
@@ -402,6 +425,48 @@ export const CharactersView: React.FC = () => {
                   {activeTab === "overview" && (
                     <div className="space-y-6">
                       <StatsPanel character={selectedCharacter} />
+                      {(selectedCharacter.companions?.active_name ||
+                        (selectedCharacter.companions?.unlocked_count ?? 0) >
+                          0) && (
+                        <div className="p-4 rounded-xl bg-eso-charcoal/40 border border-eso-charcoal flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 rounded-lg bg-eso-gold/15 text-eso-gold">
+                              <Users className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-eso-stone">
+                                Companion Status
+                              </div>
+                              <div className="text-sm font-semibold text-eso-light">
+                                {selectedCharacter.companions?.active_name ? (
+                                  <>
+                                    Active:{" "}
+                                    <span className="text-eso-gold">
+                                      {selectedCharacter.companions.active_name}
+                                    </span>
+                                  </>
+                                ) : (
+                                  "No companion active at last scan"
+                                )}
+                                {selectedCharacter.companions?.total_count ? (
+                                  <span className="text-xs font-normal text-eso-stone ml-2">
+                                    ({selectedCharacter.companions.unlocked_count}{" "}
+                                    / {selectedCharacter.companions.total_count}{" "}
+                                    unlocked)
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("companions")}
+                            className="text-xs text-eso-gold hover:underline cursor-pointer"
+                          >
+                            View companions &amp; gear &rarr;
+                          </button>
+                        </div>
+                      )}
                       {selectedCharacter.equipment &&
                         selectedCharacter.equipment.length > 0 && (
                           <div className="space-y-3">
@@ -459,6 +524,10 @@ export const CharactersView: React.FC = () => {
 
                   {activeTab === "appearance" && (
                     <AppearancePanel character={selectedCharacter} />
+                  )}
+
+                  {activeTab === "companions" && (
+                    <CompanionsPanel character={selectedCharacter} />
                   )}
                 </div>
 

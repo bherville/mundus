@@ -154,7 +154,7 @@ mundus-cli characters screenshots
 
 ## `mundus-cli characters show`
 
-Show detailed character stats, equipped gear, or appearance
+Show detailed character stats, equipped gear, appearance, or companions
 
 ```bash
 mundus-cli characters show <name-or-key> [flags]
@@ -164,7 +164,7 @@ mundus-cli characters show <name-or-key> [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--section` | - | `all` | Section to display: all, stats, gear, appearance |
+| `--section` | - | `all` | Section to display: all, stats, gear, appearance, companions, companion-gear |
 
 ## `mundus-cli context`
 

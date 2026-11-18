@@ -56,6 +56,113 @@ const sampleCharacter = {
       },
     },
   },
+  companions: {
+    active_id: 6,
+    active_slug: "isobel-veloise",
+    active_name: "Isobel Veloise",
+    scanned: true,
+    unlocked_count: 2,
+    total_count: 3,
+    roster: [
+      {
+        def_id: 6,
+        collectible_id: 9912,
+        slug: "isobel-veloise",
+        name: "Isobel Veloise",
+        title: "Breton Templar",
+        class: "Templar",
+        chapter: "High Isle",
+        unlocked: true,
+        is_active: true,
+        level: 20,
+        rapport: 5500,
+        equipment: [
+          {
+            slot: 0,
+            slot_key: "head",
+            slot_name: "Head",
+            name: "Companion's Helm",
+            quality: 4,
+            quality_name: "Epic",
+            trait: "Quickened",
+            weight: "Heavy",
+            item_type: "Armor",
+            sub_type: "Heavy Armor",
+          },
+          {
+            slot: 2,
+            slot_key: "chest",
+            slot_name: "Chest",
+            name: "Companion's Jack",
+            quality: 3,
+            quality_name: "Superior",
+            trait: "Vigorous",
+            weight: "Medium",
+            item_type: "Armor",
+            sub_type: "Medium Armor",
+          },
+          {
+            slot: 9,
+            slot_key: "feet",
+            slot_name: "Feet",
+            name: "Companion's Shoes",
+            quality: 2,
+            quality_name: "Fine",
+            trait: "Soothing",
+            weight: "Light",
+            item_type: "Armor",
+            sub_type: "Light Armor",
+          },
+          {
+            slot: 1,
+            slot_key: "neck",
+            slot_name: "Neck",
+            name: "Companion's Necklace",
+            quality: 4,
+            quality_name: "Epic",
+            trait: "Quickened",
+            item_type: "Jewelry",
+            sub_type: "Necklace",
+          },
+          {
+            slot: 4,
+            slot_key: "main_hand",
+            slot_name: "Main Hand",
+            name: "Companion's Sword",
+            quality: 4,
+            quality_name: "Epic",
+            trait: "Bolstered",
+            item_type: "Weapon",
+            sub_type: "Sword",
+          },
+        ],
+      },
+      {
+        def_id: 1,
+        collectible_id: 9245,
+        slug: "bastian-hallix",
+        name: "Bastian Hallix",
+        title: "Imperial Dragonknight",
+        class: "Dragonknight",
+        chapter: "Blackwood",
+        unlocked: true,
+        is_active: false,
+        level: 12,
+      },
+      {
+        def_id: 5,
+        collectible_id: 9911,
+        slug: "ember",
+        name: "Ember",
+        title: "Khajiit Sorcerer",
+        class: "Sorcerer",
+        chapter: "High Isle",
+        unlocked: false,
+        is_active: false,
+      },
+    ],
+    active_equipment: [],
+  },
   portrait: {
     source: "generated",
     race_slug: "altmer",
@@ -195,5 +302,54 @@ describe("CharactersView", () => {
     render(<CharactersView />);
     expect(screen.queryByAltText(/Breton portrait/i)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Change Portrait/i })).toBeInTheDocument();
+  });
+
+  it("displays active companion, unlocked vs locked roster, and companion gear paper-doll colored by type and weight", () => {
+    render(<CharactersView />);
+
+    // Hero badge & overview summary show active companion
+    expect(
+      screen.getByRole("button", { name: /Active Companion: Isobel Veloise/i }),
+    ).toBeInTheDocument();
+
+    // Open Companions tab
+    fireEvent.click(screen.getByRole("button", { name: /Companions \(2\/3\)/i }));
+
+    // Ownership roster shows Has vs Does Not Have
+    expect(screen.getAllByText("Isobel Veloise").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Bastian Hallix")).toBeInTheDocument();
+    expect(screen.getByText("Ember")).toBeInTheDocument();
+
+    // Filter to Does Not Have (locked)
+    fireEvent.click(screen.getByRole("button", { name: /Does Not Have \(1\)/i }));
+    expect(screen.getByText("Ember")).toBeInTheDocument();
+    expect(screen.queryByText("Bastian Hallix")).not.toBeInTheDocument();
+
+    // Reset filter to All
+    fireEvent.click(screen.getByRole("button", { name: /^All \(3\)$/i }));
+
+    // Companion Gear Paper-Doll displays traits and color classes by type and weight
+    const helmBtn = screen.getByText("Companion's Helm").closest("button")!;
+    expect(helmBtn.className).toContain("border-rose-400"); // Heavy Armor
+
+    const jackBtn = screen.getByText("Companion's Jack").closest("button")!;
+    expect(jackBtn.className).toContain("border-emerald-400"); // Medium Armor
+
+    const shoesBtn = screen.getByText("Companion's Shoes").closest("button")!;
+    expect(shoesBtn.className).toContain("border-sky-400"); // Light Armor
+
+    const neckBtn = screen.getByText("Companion's Necklace").closest("button")!;
+    expect(neckBtn.className).toContain("border-violet-400"); // Jewelry
+
+    const swordBtn = screen.getByText("Companion's Sword").closest("button")!;
+    expect(swordBtn.className).toContain("border-amber-400"); // Weapon
+
+    expect(screen.getByText("Quickened (2)")).toBeInTheDocument();
+    expect(screen.getByText("Vigorous (1)")).toBeInTheDocument();
+    expect(screen.getByText("Bolstered (1)")).toBeInTheDocument();
+
+    // Click slot to inspect trait description
+    fireEvent.click(helmBtn);
+    expect(screen.getByText(/Reduces companion ability cooldowns/i)).toBeInTheDocument();
   });
 });

@@ -64,7 +64,7 @@ func runCharactersList(mgr *characters.Manager, accountFilter string) error {
 		filtered = append(filtered, c)
 	}
 
-	headers := []string{"NAME", "ACCOUNT", "CLASS", "RACE", "LEVEL", "CP", "DATA", "PORTRAIT"}
+	headers := []string{"NAME", "ACCOUNT", "CLASS", "RACE", "LEVEL", "CP", "COMPANION", "DATA", "PORTRAIT"}
 	rows := make([][]string, 0, len(filtered))
 	for _, c := range filtered {
 		lvl := "-"
@@ -82,6 +82,7 @@ func runCharactersList(mgr *characters.Manager, accountFilter string) error {
 			emptyDash(c.Race.Name),
 			lvl,
 			cp,
+			emptyDash(c.Companions.ActiveName),
 			c.DataLevel,
 			c.Portrait.Source,
 		})
@@ -95,7 +96,7 @@ func charactersShowCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "show <name-or-key>",
-		Short: "Show detailed character stats, equipped gear, or appearance",
+		Short: "Show detailed character stats, equipped gear, appearance, or companions",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cliCtx, err := InitContext()
@@ -106,7 +107,7 @@ func charactersShowCmd() *cobra.Command {
 		},
 	}
 
-	cmd.Flags().StringVar(&section, "section", "all", "Section to display: all, stats, gear, appearance")
+	cmd.Flags().StringVar(&section, "section", "all", "Section to display: all, stats, gear, appearance, companions, companion-gear")
 	return cmd
 }
 
@@ -131,6 +132,8 @@ func runCharactersShow(mgr *characters.Manager, keyOrName, section string) error
 			{"Alliance", emptyDash(c.Alliance.Name)},
 			{"Level / CP", fmt.Sprintf("%d / CP %d", c.Level, c.ChampionPoints)},
 			{"Equipped Slots", fmt.Sprintf("%d", len(c.Equipment))},
+			{"Active Companion", emptyDash(c.Companions.ActiveName)},
+			{"Companions Unlocked", fmt.Sprintf("%d / %d", c.Companions.UnlockedCount, c.Companions.TotalCount)},
 			{"Portrait Source", c.Portrait.Source},
 			{"Data Level", c.DataLevel},
 		}
@@ -184,8 +187,52 @@ func runCharactersShow(mgr *characters.Manager, keyOrName, section string) error
 		}
 		return Print(c.Appearance, headers, rows)
 
+	case "companions":
+		headers := []string{"COMPANION", "STATUS", "CLASS", "CHAPTER", "LEVEL", "GEAR"}
+		rows := make([][]string, 0, len(c.Companions.Roster))
+		for _, comp := range c.Companions.Roster {
+			status := "Locked"
+			if comp.IsActive {
+				status = "Active"
+			} else if comp.Unlocked {
+				status = "Unlocked"
+			}
+			lvl := "-"
+			if comp.Level > 0 {
+				lvl = fmt.Sprintf("%d", comp.Level)
+			}
+			gear := "-"
+			if len(comp.Equipment) > 0 {
+				gear = fmt.Sprintf("%d", len(comp.Equipment))
+			}
+			rows = append(rows, []string{
+				comp.Name,
+				status,
+				emptyDash(comp.Class),
+				emptyDash(comp.Chapter),
+				lvl,
+				gear,
+			})
+		}
+		return Print(c.Companions, headers, rows)
+
+	case "companion-gear":
+		headers := []string{"SLOT", "ITEM", "WEIGHT", "TYPE", "TRAIT", "QUALITY"}
+		rows := make([][]string, 0, len(c.Companions.ActiveEquipment))
+		for _, item := range c.Companions.ActiveEquipment {
+			rows = append(rows, []string{
+				item.SlotName,
+				item.Name,
+				emptyDash(item.Weight),
+				emptyDash(item.SubType),
+				emptyDash(item.Trait),
+				emptyDash(item.QualityName),
+			})
+		}
+		return Print(c.Companions.ActiveEquipment, headers, rows)
+
 	default:
-		err := fmt.Errorf("unknown section %q (valid: all, stats, gear, appearance)", section)
+		err := fmt.Errorf("unknown section %q (valid: all, stats, gear, appearance, companions, companion-gear)", section)
 		PrintError(err)
 		return err
 	}

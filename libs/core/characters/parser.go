@@ -113,6 +113,21 @@ func cloneCharacter(c Character) Character {
 			out.Appearance.Active[k] = v
 		}
 	}
+	if c.Companions.Roster != nil {
+		out.Companions.Roster = make([]CompanionStatus, len(c.Companions.Roster))
+		for i, comp := range c.Companions.Roster {
+			compCopy := comp
+			if comp.Equipment != nil {
+				compCopy.Equipment = make([]EquippedItem, len(comp.Equipment))
+				copy(compCopy.Equipment, comp.Equipment)
+			}
+			out.Companions.Roster[i] = compCopy
+		}
+	}
+	if c.Companions.ActiveEquipment != nil {
+		out.Companions.ActiveEquipment = make([]EquippedItem, len(c.Companions.ActiveEquipment))
+		copy(out.Companions.ActiveEquipment, c.Companions.ActiveEquipment)
+	}
 	return out
 }
 
@@ -122,6 +137,7 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 	}
 
 	byIdentity := make(map[string]*Character)
+	accountCompanionCollectibles := make(map[string]map[int]bool)
 
 	var moduleContainers []*esoparse.LuaTable
 	for _, root := range tables {
@@ -138,7 +154,7 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 		if invData == nil {
 			continue
 		}
-		parseInventoryModuleFallback(invData, byIdentity)
+		parseInventoryModuleFallback(invData, byIdentity, accountCompanionCollectibles)
 	}
 
 	// Second pass: parse dedicated characters module (overrides/enriches fallback).
@@ -162,7 +178,7 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 				}
 			}
 		}
-		parseCharactersModuleData(charData, byIdentity)
+		parseCharactersModuleData(charData, byIdentity, accountCompanionCollectibles)
 	}
 
 	res.Characters = make([]Character, 0, len(byIdentity))
@@ -172,6 +188,8 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 				return c.Equipment[i].Slot < c.Equipment[j].Slot
 			})
 		}
+		accLower := strings.ToLower(strings.TrimSpace(c.AccountName))
+		finalizeCharacterCompanions(c, accountCompanionCollectibles[accLower])
 		res.Characters = append(res.Characters, *c)
 	}
 
@@ -238,7 +256,11 @@ func upsertIdentity(byIdentity map[string]*Character, accountName, charID, charN
 	return c
 }
 
-func parseInventoryModuleFallback(invData *esoparse.LuaTable, byIdentity map[string]*Character) {
+func parseInventoryModuleFallback(
+	invData *esoparse.LuaTable,
+	byIdentity map[string]*Character,
+	accountCompanionCollectibles map[string]map[int]bool,
+) {
 	accountsTbl := invData.GetTable("accounts")
 	if accountsTbl == nil {
 		return
@@ -249,6 +271,8 @@ func parseInventoryModuleFallback(invData *esoparse.LuaTable, byIdentity map[str
 		}
 		accountName := accEntry.Key.String()
 		acctTbl := accEntry.Value.Table()
+
+		collectCompanionCollectiblesFromAccount(acctTbl, accountName, accountCompanionCollectibles)
 
 		if knownTbl := acctTbl.GetTable("knownCharacters"); knownTbl != nil {
 			parseKnownCharactersTable(knownTbl, accountName, byIdentity)
@@ -283,6 +307,19 @@ func parseInventoryModuleFallback(invData *esoparse.LuaTable, byIdentity map[str
 								item := parseEquipmentEntry(itemEntry.Key.String(), itemEntry.Value.Table())
 								if item.Name != "" {
 									c.Equipment = append(c.Equipment, item)
+								}
+							}
+						}
+					}
+					if compWornTbl := bagsTbl.GetTable("companion_worn"); compWornTbl != nil {
+						if itemsTbl := compWornTbl.GetTable("items"); itemsTbl != nil && len(c.Companions.ActiveEquipment) == 0 {
+							for _, itemEntry := range itemsTbl.Entries {
+								if itemEntry.Value.Kind != esoparse.LuaTableKind {
+									continue
+								}
+								item := parseEquipmentEntry(itemEntry.Key.String(), itemEntry.Value.Table())
+								if item.Name != "" {
+									c.Companions.ActiveEquipment = append(c.Companions.ActiveEquipment, item)
 								}
 							}
 						}
@@ -382,7 +419,11 @@ func parseKnownCharactersTable(knownTbl *esoparse.LuaTable, accountName string, 
 	}
 }
 
-func parseCharactersModuleData(charData *esoparse.LuaTable, byIdentity map[string]*Character) {
+func parseCharactersModuleData(
+	charData *esoparse.LuaTable,
+	byIdentity map[string]*Character,
+	accountCompanionCollectibles map[string]map[int]bool,
+) {
 	accountsTbl := charData.GetTable("accounts")
 	if accountsTbl == nil {
 		return
@@ -393,6 +434,7 @@ func parseCharactersModuleData(charData *esoparse.LuaTable, byIdentity map[strin
 		}
 		accountName := accEntry.Key.String()
 		acctTbl := accEntry.Value.Table()
+		collectCompanionCollectiblesFromAccount(acctTbl, accountName, accountCompanionCollectibles)
 		if knownTbl := acctTbl.GetTable("knownCharacters"); knownTbl != nil {
 			parseKnownCharactersTable(knownTbl, accountName, byIdentity)
 		}
@@ -501,21 +543,17 @@ func parseCharactersModuleData(charData *esoparse.LuaTable, byIdentity map[strin
 
 			// Equipment
 			if eqTbl := ct.GetTable("equipment"); eqTbl != nil {
-				c.Equipment = make([]EquippedItem, 0, len(eqTbl.Entries))
-				for _, e := range eqTbl.Entries {
-					if e.Value.Kind != esoparse.LuaTableKind {
-						continue
-					}
-					item := parseEquipmentEntry(e.Key.String(), e.Value.Table())
-					if item.Name != "" {
-						c.Equipment = append(c.Equipment, item)
-					}
-				}
+				c.Equipment = parseEquipmentTable(eqTbl)
 			}
 
 			// Appearance
 			if appTbl := ct.GetTable("appearance"); appTbl != nil {
 				c.Appearance = parseAppearance(appTbl)
+			}
+
+			// Companions
+			if compTbl := ct.GetTable("companions"); compTbl != nil {
+				c.Companions = parseCharacterCompanions(compTbl, c.Companions.ActiveEquipment)
 			}
 		}
 	}
@@ -543,6 +581,26 @@ func parseNamedOrScalar(v esoparse.LuaValue) (int, string) {
 	}
 }
 
+func parseEquipmentTable(eqTbl *esoparse.LuaTable) []EquippedItem {
+	if eqTbl == nil {
+		return nil
+	}
+	items := make([]EquippedItem, 0, len(eqTbl.Entries))
+	for _, e := range eqTbl.Entries {
+		if e.Value.Kind != esoparse.LuaTableKind {
+			continue
+		}
+		item := parseEquipmentEntry(e.Key.String(), e.Value.Table())
+		if item.Name != "" {
+			items = append(items, item)
+		}
+	}
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].Slot < items[j].Slot
+	})
+	return items
+}
+
 func parseEquipmentEntry(rawKey string, tbl *esoparse.LuaTable) EquippedItem {
 	slot := -1
 	if s, ok := tbl.GetInt("slot"); ok {
@@ -563,13 +621,39 @@ func parseEquipmentEntry(rawKey string, tbl *esoparse.LuaTable) EquippedItem {
 	itemID, _ := tbl.GetInt("itemId")
 	quality, _ := tbl.GetInt("quality")
 	trait, _ := tbl.GetString("trait")
+	trait = esoparse.CleanCharacterName(trait)
 	setName, _ := tbl.GetString("setName")
 	setName = esoparse.CleanCharacterName(setName)
 	level, _ := tbl.GetInt("level")
 	cp, _ := tbl.GetInt("cp")
 	enchant, _ := tbl.GetString("enchant")
+	enchant = esoparse.CleanCharacterName(enchant)
 	condition, _ := tbl.GetInt("condition")
 	icon, _ := tbl.GetString("icon")
+
+	armorTypeInt, _ := tbl.GetInt("armorType")
+	rawWeight, _ := tbl.GetString("weight")
+	if rawWeight == "" {
+		rawWeight, _ = tbl.GetString("armorWeight")
+	}
+	itemTypeInt, _ := tbl.GetInt("itemType")
+	rawItemType, _ := tbl.GetString("itemType")
+	weaponTypeInt, _ := tbl.GetInt("weaponType")
+	rawSubType, _ := tbl.GetString("subType")
+	if rawSubType == "" {
+		rawSubType, _ = tbl.GetString("weaponTypeName")
+	}
+	weight, itemType, subType := ResolveGearTypeAndWeight(
+		slotKey,
+		int(armorTypeInt),
+		rawWeight,
+		int(itemTypeInt),
+		rawItemType,
+		int(weaponTypeInt),
+		rawSubType,
+		name,
+		icon,
+	)
 
 	return EquippedItem{
 		Slot:        slot,
@@ -582,6 +666,9 @@ func parseEquipmentEntry(rawKey string, tbl *esoparse.LuaTable) EquippedItem {
 		QualityName: ResolveQualityName(int(quality)),
 		Trait:       trait,
 		SetName:     setName,
+		Weight:      weight,
+		ItemType:    itemType,
+		SubType:     subType,
 		Level:       int(level),
 		CP:          int(cp),
 		Enchant:     enchant,
@@ -589,6 +676,331 @@ func parseEquipmentEntry(rawKey string, tbl *esoparse.LuaTable) EquippedItem {
 		Icon:        icon,
 		IconURL:     ResolveIconURL(icon),
 	}
+}
+
+func collectCompanionCollectiblesFromAccount(
+	acctTbl *esoparse.LuaTable,
+	accountName string,
+	out map[string]map[int]bool,
+) {
+	if acctTbl == nil {
+		return
+	}
+	colTbl := acctTbl.GetTable("collectibles")
+	if colTbl == nil {
+		return
+	}
+	accLower := strings.ToLower(strings.TrimSpace(accountName))
+	if out[accLower] == nil {
+		out[accLower] = make(map[int]bool)
+	}
+	for _, e := range colTbl.Entries {
+		if e.Value.Kind != esoparse.LuaTableKind {
+			continue
+		}
+		ct := e.Value.Table()
+		unlockedVal := ct.Get("unlocked")
+		if unlockedVal.Kind == esoparse.LuaBool && !unlockedVal.BoolVal {
+			continue
+		}
+		colID, ok := ct.GetInt("id")
+		if !ok || colID <= 0 {
+			if parsed, err := strconv.Atoi(e.Key.String()); err == nil {
+				colID = int64(parsed)
+			}
+		}
+		cat, _ := ct.GetString("category")
+		if IsCompanionCollectible(int(colID), cat) && colID > 0 {
+			out[accLower][int(colID)] = true
+		}
+	}
+}
+
+func parseCharacterCompanions(compTbl *esoparse.LuaTable, fallbackActiveEquip []EquippedItem) CharacterCompanions {
+	cc := CharacterCompanions{
+		Scanned:         true,
+		ActiveEquipment: fallbackActiveEquip,
+	}
+
+	if activeID, ok := compTbl.GetInt("activeId"); ok && activeID > 0 {
+		cc.ActiveID = int(activeID)
+	} else if activeDefID, ok := compTbl.GetInt("activeDefId"); ok && activeDefID > 0 {
+		cc.ActiveID = int(activeDefID)
+	}
+	if activeName, ok := compTbl.GetString("activeName"); ok && activeName != "" {
+		cc.ActiveName = esoparse.CleanCharacterName(activeName)
+	}
+	if activeSlug, ok := compTbl.GetString("activeSlug"); ok && activeSlug != "" {
+		cc.ActiveSlug = strings.TrimSpace(activeSlug)
+	}
+
+	if eqTbl := compTbl.GetTable("equipment"); eqTbl != nil {
+		cc.ActiveEquipment = parseEquipmentTable(eqTbl)
+	} else if eqTbl := compTbl.GetTable("activeEquipment"); eqTbl != nil {
+		cc.ActiveEquipment = parseEquipmentTable(eqTbl)
+	}
+
+	var parsedRoster []CompanionStatus
+	if activeTbl := compTbl.GetTable("active"); activeTbl != nil {
+		entry := parseCompanionEntry("", activeTbl)
+		entry.IsActive = true
+		entry.Unlocked = true
+		if entry.DefID > 0 && cc.ActiveID == 0 {
+			cc.ActiveID = entry.DefID
+		}
+		if entry.Name != "" && cc.ActiveName == "" {
+			cc.ActiveName = entry.Name
+		}
+		if len(entry.Equipment) == 0 && len(cc.ActiveEquipment) > 0 {
+			entry.Equipment = cc.ActiveEquipment
+		} else if len(entry.Equipment) > 0 && len(cc.ActiveEquipment) == 0 {
+			cc.ActiveEquipment = entry.Equipment
+		}
+		if entry.Name != "" || entry.DefID > 0 || entry.CollectibleID > 0 {
+			parsedRoster = append(parsedRoster, entry)
+		}
+	}
+
+	for _, rosterKey := range []string{"roster", "companions", "unlocked", "list"} {
+		rosterTbl := compTbl.GetTable(rosterKey)
+		if rosterTbl == nil {
+			continue
+		}
+		for _, e := range rosterTbl.Entries {
+			switch e.Value.Kind {
+			case esoparse.LuaTableKind:
+				entry := parseCompanionEntry(e.Key.String(), e.Value.Table())
+				if rosterKey == "unlocked" && e.Value.Table().Get("unlocked").IsNil() {
+					entry.Unlocked = true
+				}
+				if entry.Name != "" || entry.DefID > 0 || entry.CollectibleID > 0 {
+					parsedRoster = append(parsedRoster, entry)
+				}
+			case esoparse.LuaBool:
+				if e.Value.BoolVal {
+					defID, _ := strconv.Atoi(e.Key.String())
+					rawName := ""
+					if defID == 0 {
+						rawName = e.Key.String()
+					}
+					if resolved, ok := ResolveCompanion(defID, 0, rawName); ok {
+						resolved.Unlocked = true
+						parsedRoster = append(parsedRoster, resolved)
+					}
+				}
+			}
+		}
+	}
+
+	cc.Roster = parsedRoster
+	return cc
+}
+
+func parseCompanionEntry(rawKey string, tbl *esoparse.LuaTable) CompanionStatus {
+	defID := 0
+	for _, k := range []string{"defId", "id", "companionId"} {
+		if v, ok := tbl.GetInt(k); ok && v > 0 {
+			defID = int(v)
+			break
+		}
+	}
+	if defID == 0 {
+		if parsed, err := strconv.Atoi(rawKey); err == nil && parsed > 0 {
+			defID = parsed
+		}
+	}
+	colID := 0
+	if v, ok := tbl.GetInt("collectibleId"); ok && v > 0 {
+		colID = int(v)
+	}
+	rawName, _ := tbl.GetString("name")
+	rawName = esoparse.CleanCharacterName(rawName)
+	if rawName == "" && defID == 0 {
+		rawName = esoparse.CleanCharacterName(rawKey)
+	}
+
+	entry, matched := ResolveCompanion(defID, colID, rawName)
+	if !matched && rawName != "" {
+		entry.Name = rawName
+		entry.Slug = slugify(rawName)
+	}
+	if defID > 0 && entry.DefID == 0 {
+		entry.DefID = defID
+	}
+	if colID > 0 && entry.CollectibleID == 0 {
+		entry.CollectibleID = colID
+	}
+	if title, ok := tbl.GetString("title"); ok && title != "" {
+		entry.Title = esoparse.CleanCharacterName(title)
+	}
+	if cls, ok := tbl.GetString("class"); ok && cls != "" {
+		entry.Class = esoparse.CleanCharacterName(cls)
+	}
+	if chapter, ok := tbl.GetString("chapter"); ok && chapter != "" {
+		entry.Chapter = esoparse.CleanCharacterName(chapter)
+	}
+	if icon, ok := tbl.GetString("icon"); ok && icon != "" {
+		entry.Icon = icon
+		entry.IconURL = ResolveIconURL(icon)
+	}
+	if lvl, ok := tbl.GetInt("level"); ok && lvl > 0 {
+		entry.Level = int(lvl)
+	}
+	if rap, ok := tbl.GetInt("rapport"); ok {
+		entry.Rapport = int(rap)
+	}
+	if unlockedVal := tbl.Get("unlocked"); unlockedVal.Kind == esoparse.LuaBool {
+		entry.Unlocked = unlockedVal.BoolVal
+	}
+	if activeVal := tbl.Get("isActive"); activeVal.Kind == esoparse.LuaBool && activeVal.BoolVal {
+		entry.IsActive = true
+		entry.Unlocked = true
+	} else if activeVal := tbl.Get("active"); activeVal.Kind == esoparse.LuaBool && activeVal.BoolVal {
+		entry.IsActive = true
+		entry.Unlocked = true
+	}
+	if eqTbl := tbl.GetTable("equipment"); eqTbl != nil {
+		entry.Equipment = parseEquipmentTable(eqTbl)
+	}
+	return entry
+}
+
+func finalizeCharacterCompanions(c *Character, acctCollectibles map[int]bool) {
+	if c == nil {
+		return
+	}
+
+	// Fallback: if appearance.active.companion is present and companions.active wasn't set
+	if col, ok := c.Appearance.Active["companion"]; ok && col.Name != "" {
+		if c.Companions.ActiveName == "" && c.Companions.ActiveID == 0 {
+			if resolved, matched := ResolveCompanion(0, col.ID, col.Name); matched {
+				c.Companions.ActiveID = resolved.DefID
+				c.Companions.ActiveSlug = resolved.Slug
+				c.Companions.ActiveName = resolved.Name
+			} else {
+				c.Companions.ActiveName = col.Name
+				c.Companions.ActiveSlug = slugify(col.Name)
+			}
+		}
+	}
+
+	roster := CanonicalCompanionRoster()
+	bySlug := make(map[string]int, len(roster))
+	for i := range roster {
+		bySlug[roster[i].Slug] = i
+		if acctCollectibles != nil && acctCollectibles[roster[i].CollectibleID] {
+			roster[i].AccountUnlocked = true
+		}
+	}
+
+	mergeEntry := func(dst *CompanionStatus, src CompanionStatus) {
+		if src.Unlocked {
+			dst.Unlocked = true
+		}
+		if src.IsActive {
+			dst.IsActive = true
+			dst.Unlocked = true
+		}
+		if src.Level > 0 {
+			dst.Level = src.Level
+		}
+		if src.Rapport != 0 {
+			dst.Rapport = src.Rapport
+		}
+		if src.Title != "" && dst.Title == "" {
+			dst.Title = src.Title
+		}
+		if src.Class != "" && dst.Class == "" {
+			dst.Class = src.Class
+		}
+		if src.Chapter != "" && dst.Chapter == "" {
+			dst.Chapter = src.Chapter
+		}
+		if src.Icon != "" {
+			dst.Icon = src.Icon
+			dst.IconURL = src.IconURL
+		}
+		if len(src.Equipment) > 0 {
+			dst.Equipment = src.Equipment
+		}
+	}
+
+	for _, parsed := range c.Companions.Roster {
+		idx := -1
+		if parsed.Slug != "" {
+			if i, ok := bySlug[parsed.Slug]; ok {
+				idx = i
+			}
+		}
+		if idx < 0 {
+			for i := range roster {
+				if (parsed.DefID > 0 && roster[i].DefID == parsed.DefID) ||
+					(parsed.CollectibleID > 0 && roster[i].CollectibleID == parsed.CollectibleID) ||
+					(parsed.Name != "" && strings.EqualFold(roster[i].Name, parsed.Name)) {
+					idx = i
+					break
+				}
+			}
+		}
+		if idx >= 0 {
+			mergeEntry(&roster[idx], parsed)
+		} else if parsed.Name != "" {
+			if parsed.Slug == "" {
+				parsed.Slug = slugify(parsed.Name)
+			}
+			bySlug[parsed.Slug] = len(roster)
+			roster = append(roster, parsed)
+		}
+	}
+
+	// Mark active companion across roster and link ActiveEquipment
+	activeIdx := -1
+	for i := range roster {
+		if roster[i].IsActive ||
+			(c.Companions.ActiveID > 0 && (roster[i].DefID == c.Companions.ActiveID || roster[i].CollectibleID == c.Companions.ActiveID)) ||
+			(c.Companions.ActiveSlug != "" && roster[i].Slug == c.Companions.ActiveSlug) ||
+			(c.Companions.ActiveName != "" && strings.EqualFold(roster[i].Name, c.Companions.ActiveName)) {
+			activeIdx = i
+			break
+		}
+	}
+
+	// Handle active companion not yet in canonical catalog
+	if activeIdx < 0 && c.Companions.ActiveName != "" {
+		resolved, _ := ResolveCompanion(c.Companions.ActiveID, 0, c.Companions.ActiveName)
+		resolved.IsActive = true
+		resolved.Unlocked = true
+		roster = append(roster, resolved)
+		activeIdx = len(roster) - 1
+	}
+
+	if activeIdx >= 0 {
+		roster[activeIdx].IsActive = true
+		roster[activeIdx].Unlocked = true
+		if c.Companions.ActiveID == 0 {
+			c.Companions.ActiveID = roster[activeIdx].DefID
+		}
+		c.Companions.ActiveSlug = roster[activeIdx].Slug
+		c.Companions.ActiveName = roster[activeIdx].Name
+		if len(c.Companions.ActiveEquipment) > 0 && len(roster[activeIdx].Equipment) == 0 {
+			roster[activeIdx].Equipment = make([]EquippedItem, len(c.Companions.ActiveEquipment))
+			copy(roster[activeIdx].Equipment, c.Companions.ActiveEquipment)
+		} else if len(roster[activeIdx].Equipment) > 0 && len(c.Companions.ActiveEquipment) == 0 {
+			c.Companions.ActiveEquipment = make([]EquippedItem, len(roster[activeIdx].Equipment))
+			copy(c.Companions.ActiveEquipment, roster[activeIdx].Equipment)
+		}
+	}
+
+	unlockedCount := 0
+	for i := range roster {
+		if roster[i].Unlocked {
+			unlockedCount++
+		}
+	}
+
+	c.Companions.Roster = roster
+	c.Companions.UnlockedCount = unlockedCount
+	c.Companions.TotalCount = len(roster)
 }
 
 func parseAppearance(appTbl *esoparse.LuaTable) Appearance {

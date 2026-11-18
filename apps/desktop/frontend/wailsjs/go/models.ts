@@ -1244,6 +1244,9 @@ export namespace characters {
     quality_name?: string;
     trait?: string;
     set_name?: string;
+    weight?: string;
+    item_type?: string;
+    sub_type?: string;
     level?: number;
     cp?: number;
     enchant?: string;
@@ -1267,12 +1270,83 @@ export namespace characters {
       this.quality_name = source["quality_name"];
       this.trait = source["trait"];
       this.set_name = source["set_name"];
+      this.weight = source["weight"];
+      this.item_type = source["item_type"];
+      this.sub_type = source["sub_type"];
       this.level = source["level"];
       this.cp = source["cp"];
       this.enchant = source["enchant"];
       this.condition = source["condition"];
       this.icon = source["icon"];
       this.icon_url = source["icon_url"];
+    }
+  }
+
+  export class CompanionStatus {
+    def_id?: number;
+    collectible_id?: number;
+    slug: string;
+    name: string;
+    title?: string;
+    class?: string;
+    chapter?: string;
+    unlocked: boolean;
+    account_unlocked?: boolean;
+    is_active: boolean;
+    level?: number;
+    rapport?: number;
+    icon?: string;
+    icon_url?: string;
+    equipment?: EquippedItem[];
+
+    static createFrom(source: any = {}) {
+      return new CompanionStatus(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.def_id = source["def_id"];
+      this.collectible_id = source["collectible_id"];
+      this.slug = source["slug"];
+      this.name = source["name"];
+      this.title = source["title"];
+      this.class = source["class"];
+      this.chapter = source["chapter"];
+      this.unlocked = source["unlocked"];
+      this.account_unlocked = source["account_unlocked"];
+      this.is_active = source["is_active"];
+      this.level = source["level"];
+      this.rapport = source["rapport"];
+      this.icon = source["icon"];
+      this.icon_url = source["icon_url"];
+      this.equipment = source["equipment"];
+    }
+  }
+
+  export class CharacterCompanions {
+    active_id?: number;
+    active_slug?: string;
+    active_name?: string;
+    scanned: boolean;
+    unlocked_count: number;
+    total_count: number;
+    roster?: CompanionStatus[];
+    active_equipment?: EquippedItem[];
+
+    static createFrom(source: any = {}) {
+      return new CharacterCompanions(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.active_id = source["active_id"];
+      this.active_slug = source["active_slug"];
+      this.active_name = source["active_name"];
+      this.scanned = source["scanned"];
+      this.unlocked_count = source["unlocked_count"];
+      this.total_count = source["total_count"];
+      this.roster = source["roster"];
+      this.active_equipment = source["active_equipment"];
     }
   }
 
@@ -1367,6 +1441,7 @@ export namespace characters {
     stats?: Record<string, number>;
     equipment?: EquippedItem[];
     appearance: Appearance;
+    companions?: CharacterCompanions;
     portrait: PortraitRef;
     scanned_at?: string;
     data_level: string;
@@ -1395,6 +1470,7 @@ export namespace characters {
       this.stats = source["stats"];
       this.equipment = source["equipment"];
       this.appearance = source["appearance"];
+      this.companions = source["companions"];
       this.portrait = source["portrait"];
       this.scanned_at = source["scanned_at"];
       this.data_level = source["data_level"];
