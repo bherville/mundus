@@ -2,13 +2,14 @@
   "name": "social-worker",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "tags": ["scope:app", "type:app", "platform:worker", "language:ts"],
   "sourceRoot": "apps/social-worker/src",
   "targets": {
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/social-worker",
-        "command": "npx prettier --check \"src/**/*.{ts,js}\""
+        "command": "pnpm exec prettier --check \"src/**/*.{ts,js}\""
       }
     },
     "test": {

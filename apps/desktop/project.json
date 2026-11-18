@@ -110,6 +110,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "inputs": ["versionless", "^versionless", "goShared"],
       "outputs": ["{projectRoot}/report.xml"],
       "options": {
         "cwd": "apps/desktop",
@@ -119,6 +120,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": ["versionless", "^versionless", "goShared"],
       "options": {
         "cwd": "apps/desktop",
         "command": "go vet ./..."

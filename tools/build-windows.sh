@@ -49,6 +49,10 @@ node -e "
 rm -f apps/desktop/build/windows/icon.ico
 mkdir -p apps/desktop/build/bin
 echo "Building Desktop binary (windows/amd64)..."
+if [ ! -d apps/desktop/frontend/dist/assets ] || [ ! -s apps/desktop/frontend/dist/index.html ]; then
+  echo "ERROR: apps/desktop/frontend/dist/ is missing built frontend assets." >&2
+  exit 1
+fi
 (cd apps/desktop && wails build -s -m -skipbindings -ldflags "$MUNDUS_LDFLAGS" -tags webkit2_41 -webview2 embed -platform windows/amd64)
 
 # Generate Windows resources for CLI (icon + version info)

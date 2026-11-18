@@ -2,6 +2,7 @@
   "name": "web",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "application",
+  "tags": ["scope:app", "type:app", "platform:web", "language:ts"],
   "sourceRoot": "apps/web/src",
   "targets": {
     "build": {
@@ -9,28 +10,28 @@
       "outputs": ["{workspaceRoot}/dist/apps/web"],
       "options": {
         "cwd": "apps/web",
-        "command": "vite build"
+        "command": "pnpm exec vite build"
       }
     },
     "dev": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/web",
-        "command": "vite"
+        "command": "pnpm exec vite"
       }
     },
     "preview": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/web",
-        "command": "vite preview"
+        "command": "pnpm exec vite preview"
       }
     },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
         "cwd": "apps/web",
-        "command": "npx prettier --check \"src/**/*.{ts,tsx}\""
+        "command": "pnpm exec prettier --check \"src/**/*.{ts,tsx}\""
       }
     }
   }

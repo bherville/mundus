@@ -43,6 +43,13 @@ if [ -n "$CHANGESETS" ]; then
     NEXT=$(node -e "
       try {
         const fs = require('fs');
+        let fixedPkgs = new Set(['mundus', 'desktop-frontend', 'desktop-backend', 'cli', 'core', 'tools']);
+        try {
+          const cfg = JSON.parse(fs.readFileSync('.changeset/config.json', 'utf8'));
+          if (Array.isArray(cfg.fixed) && Array.isArray(cfg.fixed[0])) {
+            fixedPkgs = new Set(cfg.fixed[0]);
+          }
+        } catch {}
         const files = fs.readdirSync('.changeset').filter(f => f.endsWith('.md') && f !== 'README.md');
         let bump = '';
         const order = { '': 0, patch: 1, minor: 2, major: 3 };
@@ -51,8 +58,11 @@ if [ -n "$CHANGESETS" ]; then
           const m = content.match(/^---\\r?\\n([\\s\\S]*?)\\r?\\n---/);
           if (!m) continue;
           for (const line of m[1].split(/\\r?\\n/)) {
-            const b = (line.split(':')[1] || '').trim().replace(/['\"]/g, '');
-            if (order[b] > order[bump]) bump = b;
+            const parts = line.split(':');
+            if (parts.length < 2) continue;
+            const pkg = parts[0].trim().replace(/['\"]/g, '');
+            const b = parts.slice(1).join(':').trim().replace(/['\"]/g, '');
+            if (fixedPkgs.has(pkg) && order[b] > order[bump]) bump = b;
           }
         }
         const p = '$CURRENT'.split('.').map(Number);

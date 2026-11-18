@@ -1,1 +1,8 @@
-pnpm test
+#!/bin/sh
+if git rev-parse --verify main >/dev/null 2>&1; then
+  pnpm exec nx affected -t test --base=main
+elif git rev-parse --verify origin/main >/dev/null 2>&1; then
+  pnpm exec nx affected -t test --base=origin/main
+else
+  pnpm exec nx affected -t test --uncommitted
+fi

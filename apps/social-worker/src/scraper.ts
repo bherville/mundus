@@ -133,7 +133,12 @@ export function decodeHtmlEntities(str: string): string {
  */
 export function detectQualityFromColor(colorStr: string): string {
   const c = colorStr.toUpperCase();
-  if (c.includes("E4C129") || c.includes("E6CA53") || c.includes("GOLD") || c.includes("YELLOW")) {
+  if (
+    c.includes("E4C129") ||
+    c.includes("E6CA53") ||
+    c.includes("GOLD") ||
+    c.includes("YELLOW")
+  ) {
     return "Legendary";
   }
   if (c.includes("9C2EF0") || c.includes("A020F0") || c.includes("PURPLE")) {
@@ -163,8 +168,16 @@ export function categorizeItem(
     if (lowerImg.includes("ring") || lowerName.includes("ring")) {
       return { category: "ring", type: "Ring", bind_type: "Bind on Equip" };
     }
-    if (lowerImg.includes("neck") || lowerName.includes("necklace") || lowerName.includes("pendant")) {
-      return { category: "necklace", type: "Necklace", bind_type: "Bind on Equip" };
+    if (
+      lowerImg.includes("neck") ||
+      lowerName.includes("necklace") ||
+      lowerName.includes("pendant")
+    ) {
+      return {
+        category: "necklace",
+        type: "Necklace",
+        bind_type: "Bind on Equip",
+      };
     }
     if (
       lowerImg.includes("helm") ||
@@ -174,7 +187,11 @@ export function categorizeItem(
       lowerName.includes("hat") ||
       lowerName.includes("guise")
     ) {
-      return { category: "helm", type: "Monster Helm", bind_type: "Bind on Pickup" };
+      return {
+        category: "helm",
+        type: "Monster Helm",
+        bind_type: "Bind on Pickup",
+      };
     }
     if (
       lowerImg.includes("shoulder") ||
@@ -183,32 +200,68 @@ export function categorizeItem(
       lowerName.includes("armcop") ||
       lowerName.includes("pauldrons")
     ) {
-      return { category: "shoulders", type: "Monster Shoulders", bind_type: "Bind on Pickup" };
+      return {
+        category: "shoulders",
+        type: "Monster Shoulders",
+        bind_type: "Bind on Pickup",
+      };
     }
     return { category: "jewelry", type: "Jewelry", bind_type: "Bind on Equip" };
   }
 
   if (vendorId === "luxury_furnisher") {
-    return { category: "furniture", type: "Housing Furnishing", bind_type: "Bind on Equip" };
+    return {
+      category: "furniture",
+      type: "Housing Furnishing",
+      bind_type: "Bind on Equip",
+    };
   }
 
   if (vendorId === "filer_ool" || vendorId === "infinite_archive") {
     if (lowerName.includes("script")) {
-      return { category: "script", type: "Scribing Script", bind_type: "Bind on Pickup" };
+      return {
+        category: "script",
+        type: "Scribing Script",
+        bind_type: "Bind on Pickup",
+      };
     }
     if (lowerName.includes("map") || lowerName.includes("clue")) {
-      return { category: "clue", type: "Map / Clue", bind_type: "Bind on Pickup" };
+      return {
+        category: "clue",
+        type: "Map / Clue",
+        bind_type: "Bind on Pickup",
+      };
     }
     if (lowerName.includes("fragment") || lowerName.includes("lead")) {
-      return { category: "fragment", type: "Fragment / Lead", bind_type: "Bind on Pickup" };
+      return {
+        category: "fragment",
+        type: "Fragment / Lead",
+        bind_type: "Bind on Pickup",
+      };
     }
-    if (lowerName.includes("tome") || lowerName.includes("furnishing") || lowerName.includes("tapestry")) {
-      return { category: "furniture", type: "Housing Furnishing", bind_type: "Bind on Equip" };
+    if (
+      lowerName.includes("tome") ||
+      lowerName.includes("furnishing") ||
+      lowerName.includes("tapestry")
+    ) {
+      return {
+        category: "furniture",
+        type: "Housing Furnishing",
+        bind_type: "Bind on Equip",
+      };
     }
-    return { category: "archival", type: "Archival Item", bind_type: "Bind on Pickup" };
+    return {
+      category: "archival",
+      type: "Archival Item",
+      bind_type: "Bind on Pickup",
+    };
   }
 
-  return { category: "miscellaneous", type: "Miscellaneous", bind_type: "Bind on Pickup" };
+  return {
+    category: "miscellaneous",
+    type: "Miscellaneous",
+    bind_type: "Bind on Pickup",
+  };
 }
 
 /**
@@ -222,16 +275,24 @@ function getWeekendRotationWindow(now: Date = new Date()): {
 } {
   const daysSinceFriday = (now.getUTCDay() - 5 + 7) % 7;
   const friday = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - daysSinceFriday),
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate() - daysSinceFriday,
+    ),
   );
-  const mondayEnd = new Date(friday.getTime() + 3 * 86_400_000 + 12 * 3_600_000);
+  const mondayEnd = new Date(
+    friday.getTime() + 3 * 86_400_000 + 12 * 3_600_000,
+  );
 
   // Calculate ISO 8601 week of the Friday starting this rotation
   const d = new Date(friday.getTime());
   const dayNum = d.getUTCDay() || 7;
   d.setUTCDate(d.getUTCDate() + 4 - dayNum);
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNum = Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+  const weekNum = Math.ceil(
+    ((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
+  );
 
   return {
     rotationId: `${d.getUTCFullYear()}-W${weekNum.toString().padStart(2, "0")}`,
@@ -243,7 +304,10 @@ function getWeekendRotationWindow(now: Date = new Date()): {
 /**
  * Extracts VendorItem entries from an HTML section containing ESO-Hub item cards.
  */
-function parseSectionItems(sectionHtml: string, canonicalId: string): VendorItem[] {
+function parseSectionItems(
+  sectionHtml: string,
+  canonicalId: string,
+): VendorItem[] {
   const cardChunks = sectionHtml.split(
     /class="[^"]*flex items-center gap-4 p-4 bg-\[#101010\]/,
   );
@@ -307,7 +371,11 @@ function parseSectionItems(sectionHtml: string, canonicalId: string): VendorItem
       cost = apCost;
     }
 
-    const { category, type, bind_type } = categorizeItem(canonicalId, rawName, imageUrl);
+    const { category, type, bind_type } = categorizeItem(
+      canonicalId,
+      rawName,
+      imageUrl,
+    );
 
     const slug = rawName
       .toLowerCase()
@@ -375,7 +443,9 @@ export function parseVendorPageHtml(
   if (headerMatches.length === 0) {
     // Dalvin Lindres (golden_assistant) displays a single <section id="items-"> without week headers
     if (canonicalId === "golden_assistant") {
-      const sectionMatch = html.match(/<section\b[^>]*id=["']items-["'][^>]*>([\s\S]*?)<\/section>/i);
+      const sectionMatch = html.match(
+        /<section\b[^>]*id=["']items-["'][^>]*>([\s\S]*?)<\/section>/i,
+      );
       const sectionHtml = sectionMatch ? sectionMatch[1] : html;
       const items = parseSectionItems(sectionHtml, canonicalId);
       if (items.length === 0) {
@@ -451,16 +521,26 @@ export function parseVendorPageHtml(
 /**
  * Parses ESO-Hub item / set / furnishing / script pages for rich tooltip details.
  */
-export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemDetails {
+export function parseItemTooltipHtml(
+  html: string,
+  itemUrl: string,
+): VendorItemDetails {
   // Extract item name
-  const titleMatch = html.match(/<h1[^>]*>([^<]+)<\/h1>/i) || html.match(/<title>([^<|]+)/i);
-  const name = titleMatch ? decodeHtmlEntities(titleMatch[1].trim()) : "Item Details";
+  const titleMatch =
+    html.match(/<h1[^>]*>([^<]+)<\/h1>/i) || html.match(/<title>([^<|]+)/i);
+  const name = titleMatch
+    ? decodeHtmlEntities(titleMatch[1].trim())
+    : "Item Details";
 
   // Quality
-  const qualityMatch = html.match(/Quality<\/strong>:\s*<span[^>]*style="color:\s*([^"]+)"[^>]*>([^<]+)<\/span>/i);
+  const qualityMatch = html.match(
+    /Quality<\/strong>:\s*<span[^>]*style="color:\s*([^"]+)"[^>]*>([^<]+)<\/span>/i,
+  );
   let quality = qualityMatch ? qualityMatch[2].trim() : "";
   if (!quality) {
-    const headerColor = html.match(/class="[^"]*text-xl[^"]*"[^>]*style="color:\s*([^"]+)"/i);
+    const headerColor = html.match(
+      /class="[^"]*text-xl[^"]*"[^>]*style="color:\s*([^"]+)"/i,
+    );
     if (headerColor) {
       quality = detectQualityFromColor(headerColor[1]);
     }
@@ -470,13 +550,20 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
   }
 
   // Meta Description
-  const metaDescMatch = html.match(/<meta\s+name="description"\s+content="([^"]+)"/i) ||
-                        html.match(/<meta\s+property="og:description"\s+content="([^"]+)"/i);
-  let description = metaDescMatch ? decodeHtmlEntities(metaDescMatch[1].trim()) : "";
+  const metaDescMatch =
+    html.match(/<meta\s+name="description"\s+content="([^"]+)"/i) ||
+    html.match(/<meta\s+property="og:description"\s+content="([^"]+)"/i);
+  let description = metaDescMatch
+    ? decodeHtmlEntities(metaDescMatch[1].trim())
+    : "";
 
   // Set Bonuses: (1 item) ... (5 items)
   const bonuses: string[] = [];
-  const bonusMatches = [...html.matchAll(/&lt;strong class=&quot;text-white&quot;&gt;\((\d+ items?)\)&lt;\/strong&gt;\s*([^&<]+)/gi)];
+  const bonusMatches = [
+    ...html.matchAll(
+      /&lt;strong class=&quot;text-white&quot;&gt;\((\d+ items?)\)&lt;\/strong&gt;\s*([^&<]+)/gi,
+    ),
+  ];
   if (bonusMatches.length > 0) {
     for (const m of bonusMatches) {
       const bonusText = decodeHtmlEntities(`(${m[1]}) ${m[2].trim()}`);
@@ -484,7 +571,11 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
     }
   } else {
     // Plain HTML fallback
-    const directMatches = [...html.matchAll(/<strong class="text-white">\((\d+ items?)\)<\/strong>\s*([^<]+)/gi)];
+    const directMatches = [
+      ...html.matchAll(
+        /<strong class="text-white">\((\d+ items?)\)<\/strong>\s*([^<]+)/gi,
+      ),
+    ];
     for (const m of directMatches) {
       bonuses.push(decodeHtmlEntities(`(${m[1]}) ${m[2].trim()}`));
     }
@@ -502,7 +593,9 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
   }
 
   // Scribing effect or description in tooltip
-  const tooltipDesc = html.match(/Tooltips by ESO-Hub\.com<\/span>\s*<div><div[^>]*>.*?<div class="my-1\.5">([^<]+)<\/div>/s);
+  const tooltipDesc = html.match(
+    /Tooltips by ESO-Hub\.com<\/span>\s*<div><div[^>]*>.*?<div class="my-1\.5">([^<]+)<\/div>/s,
+  );
   if (tooltipDesc) {
     description = decodeHtmlEntities(tooltipDesc[1].trim());
   }
@@ -510,8 +603,12 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
   // Release Patch / Chapter detection
   let releasePatch: string | undefined;
   const patchMatch =
-    html.match(/(?:Introduced with|Introduced in|Added in|Part of(?: the)?)\s+(Update\s+\d+|[A-Za-z\s]+(?:Chapter|DLC))/i) ||
-    html.match(/class="[^"]*(?:badge|patch|update)[^"]*"[^>]*>(Update\s+\d+)/i) ||
+    html.match(
+      /(?:Introduced with|Introduced in|Added in|Part of(?: the)?)\s+(Update\s+\d+|[A-Za-z\s]+(?:Chapter|DLC))/i,
+    ) ||
+    html.match(
+      /class="[^"]*(?:badge|patch|update)[^"]*"[^>]*>(Update\s+\d+)/i,
+    ) ||
     html.match(/\b(Update\s+\d+)\b/i);
   if (patchMatch) {
     releasePatch = patchMatch[1].trim();
@@ -519,8 +616,12 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
 
   // Check if item is recently introduced in ESO (U42-U50, Gold Road, Feast of Shadows)
   const isNewInEso = Boolean(
-    (releasePatch && (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(releasePatch) || /Gold Road|Feast of Shadows/i.test(releasePatch))) ||
-    (sourceInfo && (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(sourceInfo) || /Gold Road|Feast of Shadows/i.test(sourceInfo)))
+    (releasePatch &&
+      (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(releasePatch) ||
+        /Gold Road|Feast of Shadows/i.test(releasePatch))) ||
+    (sourceInfo &&
+      (/Update\s+(?:4[2-9]|[5-9]\d)/i.test(sourceInfo) ||
+        /Gold Road|Feast of Shadows/i.test(sourceInfo))),
   );
 
   // Icon
@@ -552,9 +653,15 @@ export function parseItemTooltipHtml(html: string, itemUrl: string): VendorItemD
  */
 export function computeRotationAppearances(
   rotationsAsc: VendorRotation[],
-  seedCatalog: Record<string, Record<string, HistoricalAppearance>> = KNOWN_HISTORICAL_APPEARANCES,
+  seedCatalog: Record<
+    string,
+    Record<string, HistoricalAppearance>
+  > = KNOWN_HISTORICAL_APPEARANCES,
 ): VendorRotation[] {
-  const tracker = new Map<string, Map<string, { count: number; lastSeenAt: string }>>();
+  const tracker = new Map<
+    string,
+    Map<string, { count: number; lastSeenAt: string }>
+  >();
 
   // Initialize tracker with historical seeds
   if (seedCatalog) {
@@ -598,7 +705,10 @@ export function computeRotationAppearances(
       } else {
         const lastSeen = existing.lastSeenAt;
         const total = existing.count + 1;
-        vendorTracker!.set(normName, { count: total, lastSeenAt: rot.start_time });
+        vendorTracker!.set(normName, {
+          count: total,
+          lastSeenAt: rot.start_time,
+        });
         return {
           ...item,
           is_new_to_vendor: false,
@@ -656,9 +766,10 @@ export async function fetchAndCacheItemDetails(
   // Check D1 DB first
   if (db) {
     try {
-      const row = await db.prepare(
-        "SELECT * FROM vendor_item_details WHERE item_url = ?"
-      ).bind(itemUrl).first();
+      const row = await db
+        .prepare("SELECT * FROM vendor_item_details WHERE item_url = ?")
+        .bind(itemUrl)
+        .first();
       if (row) {
         let bonuses = undefined;
         try {
@@ -686,7 +797,8 @@ export async function fetchAndCacheItemDetails(
 
   const res = await fetchFn(itemUrl, {
     headers: {
-      "User-Agent": "MundusWeeklyTracker/1.0 (+https://gitlab.com/bherville/apps/mundus)",
+      "User-Agent":
+        "MundusWeeklyTracker/1.0 (+https://gitlab.com/bherville/apps/mundus)",
       Accept: "text/html,application/xhtml+xml",
     },
   });
@@ -700,8 +812,9 @@ export async function fetchAndCacheItemDetails(
 
   if (db) {
     try {
-      await db.prepare(
-        `INSERT INTO vendor_item_details (
+      await db
+        .prepare(
+          `INSERT INTO vendor_item_details (
           item_url, name, quality, bind_type, category, set_name, slot, armor_type,
           description, bonuses_json, dimensions, source_info, icon_url, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -712,23 +825,25 @@ export async function fetchAndCacheItemDetails(
           dimensions = excluded.dimensions,
           source_info = excluded.source_info,
           icon_url = excluded.icon_url,
-          updated_at = excluded.updated_at`
-      ).bind(
-        details.item_url,
-        details.name,
-        details.quality || "Legendary",
-        details.bind_type || "Bind on Pickup",
-        details.category || "",
-        details.set_name || details.name,
-        details.slot || "",
-        details.armor_type || "",
-        details.description || "",
-        details.bonuses ? JSON.stringify(details.bonuses) : null,
-        details.dimensions || null,
-        details.source_info || null,
-        details.icon_url || null,
-        details.updated_at,
-      ).run();
+          updated_at = excluded.updated_at`,
+        )
+        .bind(
+          details.item_url,
+          details.name,
+          details.quality || "Legendary",
+          details.bind_type || "Bind on Pickup",
+          details.category || "",
+          details.set_name || details.name,
+          details.slot || "",
+          details.armor_type || "",
+          details.description || "",
+          details.bonuses ? JSON.stringify(details.bonuses) : null,
+          details.dimensions || null,
+          details.source_info || null,
+          details.icon_url || null,
+          details.updated_at,
+        )
+        .run();
     } catch {}
   }
 
@@ -747,7 +862,12 @@ export async function syncAllVendors(
   errors: string[];
 }> {
   // Sync canonical vendors: golden_vendor, golden_assistant, luxury_furnisher, filer_ool
-  const vendorIds = ["golden_vendor", "golden_assistant", "luxury_furnisher", "filer_ool"];
+  const vendorIds = [
+    "golden_vendor",
+    "golden_assistant",
+    "luxury_furnisher",
+    "filer_ool",
+  ];
   const allRotations: VendorRotation[] = [];
   const errors: string[] = [];
 

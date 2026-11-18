@@ -33,6 +33,75 @@ variables:
   MUNDUS_LEGACY_RELEASES_URL: "https://mundus.bherville.com/releases"
 
 # ---------------------------------------------------------------------------
+# Reusable rules:changes path anchors
+# ---------------------------------------------------------------------------
+.changes_go: &changes_go
+  - libs/core/**/*
+  - libs/esovendors/**/*
+  - apps/cli/**/*
+  - apps/desktop/**/*
+  - go.work
+  - go.work.sum
+  - nx.json
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - package.json
+  - .gitlab-ci.yml
+
+.changes_desktop: &changes_desktop
+  - libs/core/**/*
+  - libs/esovendors/**/*
+  - apps/cli/**/*
+  - apps/desktop/**/*
+  - tools/**/*
+  - go.work
+  - go.work.sum
+  - tsconfig.base.json
+  - nx.json
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - package.json
+  - .gitlab-ci.yml
+
+.changes_frontend: &changes_frontend
+  - apps/desktop/frontend/**/*
+  - apps/social-admin/**/*
+  - apps/social-worker/**/*
+  - apps/web/**/*
+  - tools/**/*
+  - tsconfig.base.json
+  - libs/core/**/*
+  - libs/esovendors/**/*
+  - apps/cli/**/*
+  - apps/desktop/**/*
+  - go.work
+  - go.work.sum
+  - nx.json
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - package.json
+  - .gitlab-ci.yml
+
+.changes_ui: &changes_ui
+  - apps/web/**/*
+  - apps/social-admin/**/*
+  - tsconfig.base.json
+  - nx.json
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - package.json
+  - .gitlab-ci.yml
+
+.changes_worker: &changes_worker
+  - apps/social-worker/**/*
+  - tsconfig.base.json
+  - nx.json
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - package.json
+  - .gitlab-ci.yml
+
+# ---------------------------------------------------------------------------
 # Base configurations
 # ---------------------------------------------------------------------------
 .base_linux:
@@ -45,11 +114,10 @@ variables:
     - shared
   cache: []
   before_script:
-    - export NX_BASE="${CI_MERGE_REQUEST_DIFF_BASE_SHA:-HEAD~1}"
-    - export NX_HEAD="HEAD"
+    - source tools/resolve-nx-range.sh
     - mkdir -p apps/desktop/frontend/dist && touch apps/desktop/frontend/dist/index.html
   after_script:
-    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" 2>/dev/null || true
+    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" "$CI_PROJECT_DIR/apps/social-admin/node_modules" "$CI_PROJECT_DIR/apps/social-worker/node_modules" 2>/dev/null || true
 
 .setup_frontend:
   extends: .base_linux
@@ -59,18 +127,22 @@ variables:
       if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$CI_PROJECT_DIR/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
         echo "Linking pre-baked workspace node_modules from /opt/pnpm-seed..."
         ln -sfn /opt/pnpm-seed/node_modules "$CI_PROJECT_DIR/node_modules"
-        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web"
+        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web" "$CI_PROJECT_DIR/apps/social-admin" "$CI_PROJECT_DIR/apps/social-worker"
         ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules"
         [ -d /opt/pnpm-seed/apps/web/node_modules ] && ln -sfn /opt/pnpm-seed/apps/web/node_modules "$CI_PROJECT_DIR/apps/web/node_modules" || true
+        [ -d /opt/pnpm-seed/apps/social-admin/node_modules ] && ln -sfn /opt/pnpm-seed/apps/social-admin/node_modules "$CI_PROJECT_DIR/apps/social-admin/node_modules" || true
+        [ -d /opt/pnpm-seed/apps/social-worker/node_modules ] && ln -sfn /opt/pnpm-seed/apps/social-worker/node_modules "$CI_PROJECT_DIR/apps/social-worker/node_modules" || true
       elif [ -f /opt/node_modules.tar ] && [ -f /tmp/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$CI_PROJECT_DIR/pnpm-lock.yaml" /tmp/pnpm-seed/pnpm-lock.yaml 2>/dev/null; then
         echo "Extracting pre-baked workspace node_modules to /tmp/pnpm-seed..."
         mkdir -p /tmp/pnpm-seed
         tar -xf /opt/node_modules.tar -C /tmp/pnpm-seed
         cp -f package.json pnpm-lock.yaml pnpm-workspace.yaml /tmp/pnpm-seed/ 2>/dev/null || true
         ln -sfn /tmp/pnpm-seed/node_modules "$CI_PROJECT_DIR/node_modules"
-        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web"
+        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web" "$CI_PROJECT_DIR/apps/social-admin" "$CI_PROJECT_DIR/apps/social-worker"
         ln -sfn /tmp/pnpm-seed/apps/desktop/frontend/node_modules "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules"
         [ -d /tmp/pnpm-seed/apps/web/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/web/node_modules "$CI_PROJECT_DIR/apps/web/node_modules" || true
+        [ -d /tmp/pnpm-seed/apps/social-admin/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/social-admin/node_modules "$CI_PROJECT_DIR/apps/social-admin/node_modules" || true
+        [ -d /tmp/pnpm-seed/apps/social-worker/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/social-worker/node_modules "$CI_PROJECT_DIR/apps/social-worker/node_modules" || true
       else
         echo "Pre-baked node_modules mismatch or not found, falling back to pnpm install..."
         pnpm config set store-dir /tmp/pnpm-store
@@ -80,7 +152,7 @@ variables:
 
 .security_notify:
   after_script:
-    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" 2>/dev/null || true
+    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" "$CI_PROJECT_DIR/apps/social-admin/node_modules" "$CI_PROJECT_DIR/apps/social-worker/node_modules" 2>/dev/null || true
     - |
       if [ "$CI_JOB_STATUS" = "failed" ] && [ -n "$SLACK_WEBHOOK_URL" ]; then
         curl -fsSL -X POST "$SLACK_WEBHOOK_URL" \
@@ -176,22 +248,43 @@ test-backend:
   extends: [.base_linux, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_go
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *changes_go
   script:
     - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
-        CHANGED=$(git diff --name-only "$NX_BASE" "$NX_HEAD" -- libs/core/ apps/cli/ apps/desktop/ go.work go.work.sum 2>/dev/null || true)
-        if [ -z "$CHANGED" ]; then
-          echo "No Go projects affected on this MR. Skipping backend tests."
-          exit 0
-        fi
+      NX_BIN="nx"
+      if [ -x ./node_modules/.bin/nx ]; then
+        NX_BIN="./node_modules/.bin/nx"
       fi
-    - echo "Running Go vet..."
-    - go vet ./libs/core/... ./apps/cli/... ./apps/desktop/...
-    - echo "Running Go tests..."
-    - go test -v ./libs/core/... ./apps/cli/... ./apps/desktop/...
-    - echo "Running Go security check..."
-    - gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text ./libs/core/... ./apps/cli/... ./apps/desktop/... || true
+      if [ "$NX_FALLBACK_ALL" = "1" ]; then
+        AFFECTED_GO=$($NX_BIN show projects --projects=tag:language:go)
+      else
+        AFFECTED_GO=$($NX_BIN show projects --affected --projects=tag:language:go --base="$NX_BASE" --head="$NX_HEAD")
+      fi
+      if [ -z "$AFFECTED_GO" ]; then
+        echo "No Go projects affected. Skipping backend tests."
+        exit 0
+      fi
+      echo "Affected Go projects: $AFFECTED_GO"
+      if [ "$NX_FALLBACK_ALL" = "1" ]; then
+        $NX_BIN run-many -t lint,test --projects=tag:language:go
+      else
+        $NX_BIN affected -t lint,test --projects=tag:language:go --base="$NX_BASE" --head="$NX_HEAD"
+      fi
+      GOSEC_PATHS=()
+      for proj in $AFFECTED_GO; do
+        case "$proj" in
+          core) GOSEC_PATHS+=("./libs/core/...") ;;
+          esovendors) GOSEC_PATHS+=("./libs/esovendors/...") ;;
+          cli) GOSEC_PATHS+=("./apps/cli/...") ;;
+          desktop-backend) GOSEC_PATHS+=("./apps/desktop/...") ;;
+        esac
+      done
+      if [ "${#GOSEC_PATHS[@]}" -gt 0 ]; then
+        echo "Running Go security check on: ${GOSEC_PATHS[*]}"
+        gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text "${GOSEC_PATHS[@]}" || true
+      fi
   artifacts:
     when: always
     paths:
@@ -204,20 +297,24 @@ test-frontend:
   extends: [.setup_frontend, .security_notify]
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_frontend
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *changes_frontend
   script:
-    - echo "Running frontend linter..."
-    - (cd apps/desktop/frontend && ./node_modules/.bin/tsc -p tsconfig.json --noEmit)
-    - echo "Running frontend tests..."
-    - (cd apps/desktop/frontend && ./node_modules/.bin/vitest run)
-    - echo "Running social worker tests..."
-    - pnpm --filter social-worker test
-    - echo "Running social admin tests..."
-    - pnpm --filter social-admin test
-    - echo "Building social admin distribution..."
-    - pnpm exec nx build social-admin
-    - echo "Building frontend distribution..."
-    - (cd apps/desktop/frontend && ./node_modules/.bin/vite build)
+    - |
+      if [ "$NX_FALLBACK_ALL" = "1" ]; then
+        echo "Running lint, test, build for all JS/TS projects..."
+        pnpm exec nx run-many -t lint,test,build --projects=tag:language:ts,tag:language:js
+      else
+        echo "Running affected lint, test, build (base=$NX_BASE, head=$NX_HEAD)..."
+        pnpm exec nx affected -t lint,test,build --projects=tag:language:ts,tag:language:js --base="$NX_BASE" --head="$NX_HEAD"
+        if pnpm exec nx show projects --affected --base="$NX_BASE" --head="$NX_HEAD" | grep -Eq '^(desktop-backend|cli|tools)$'; then
+          if [ ! -d apps/desktop/frontend/dist/assets ]; then
+            echo "Desktop/CLI/tools affected; building desktop-frontend dist for downstream packaging..."
+            pnpm exec nx build desktop-frontend
+          fi
+        fi
+      fi
   artifacts:
     when: always
     paths:
@@ -234,7 +331,7 @@ test-security:
   script:
     - echo "Running secret detection (Gitleaks)..."
     - |
-      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ]; then
+      if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ] && [ "$NX_FALLBACK_ALL" != "1" ] && [ -n "$NX_BASE" ]; then
         gitleaks detect --source . --log-opts="$NX_BASE..$NX_HEAD" --report-path=gitleaks-report.json --report-format=json || true
       else
         gitleaks detect --source . --log-opts="-n 50" --report-path=gitleaks-report.json --report-format=json || true
@@ -276,6 +373,7 @@ determine-version:
     GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
   script:
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
@@ -339,10 +437,13 @@ build-linux:
   extends: .base_linux
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *changes_desktop
   needs:
     - job: test-frontend
       artifacts: true
+      optional: true
     - job: determine-version
       artifacts: true
       optional: true
@@ -367,10 +468,13 @@ build-windows:
   extends: .base_linux
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *changes_desktop
   needs:
     - job: test-frontend
       artifacts: true
+      optional: true
     - job: determine-version
       artifacts: true
       optional: true
@@ -406,7 +510,9 @@ binary-scanning:
     GOGC: "50"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *changes_desktop
   needs:
     - job: build-linux
     - job: build-windows
@@ -561,6 +667,7 @@ release:
     GIT_DEPTH: "0"
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
   needs:
     - job: determine-version
       artifacts: true
@@ -568,7 +675,9 @@ release:
     - job: build-windows
     - job: binary-scanning
     - job: test-backend
+      optional: true
     - job: test-frontend
+      optional: true
     - job: test-security
   script:
     - git config --global user.name "CI Bot"
@@ -688,6 +797,7 @@ cloudflare-cache-purge:
   extends: .base_linux
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
   needs:
     - job: release
       artifacts: true
@@ -705,6 +815,7 @@ deploy-ui:
   extends: .setup_frontend
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_ui
   script:
     - echo "Building web marketing/landing UI..."
     - pnpm exec nx build web
@@ -722,16 +833,68 @@ deploy-social-worker:
   extends: .setup_frontend
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_worker
   script:
     - echo "Applying D1 migrations and deploying social worker to Cloudflare..."
     - cd apps/social-worker
     - npx wrangler d1 migrations apply mundus-social-db --remote
     - npx wrangler deploy
 
+version-packages:
+  stage: release
+  extends: .setup_frontend
+  timeout: 5 minutes
+  interruptible: false
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
+      when: never
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - .changeset/*.md
+  script:
+    - |
+      CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+      if [ -z "$CHANGESETS" ]; then
+        echo "No pending changesets found. Skipping independent versioning."
+        exit 0
+      fi
+      STATUS_FILE=$(mktemp)
+      pnpm exec changeset status --output "$STATUS_FILE"
+      HAS_FIXED=$(node -e '
+        const fs = require("fs");
+        const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+        const cfg = JSON.parse(fs.readFileSync(".changeset/config.json", "utf8"));
+        const fixed = new Set((cfg.fixed && cfg.fixed[0]) || ["mundus"]);
+        const hit = (s.releases || []).some(r => fixed.has(r.name));
+        process.stdout.write(hit ? "true" : "false");
+      ' "$STATUS_FILE")
+      rm -f "$STATUS_FILE"
+      if [ "$HAS_FIXED" = "true" ]; then
+        echo "Changeset targets fixed desktop package(s), but desktop pipeline did not run. Skipping independent version commit."
+        exit 0
+      fi
+      git config --global user.name "CI Bot"
+      git config --global user.email "ci-bot@bherville.com"
+      git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      git checkout -B main "$CI_COMMIT_SHA"
+      pnpm changeset version
+      git add .
+      if ! git diff --cached --quiet; then
+        git commit -m "chore(release): version packages"
+        git push -o ci.skip --no-verify origin main
+        echo "Independent package versions bumped and pushed to main with ci.skip."
+      else
+        echo "No version changes produced."
+      fi
+
 trigger-portal-deploy:
   stage: release
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
   needs:
     - job: cloudflare-cache-purge
   trigger:

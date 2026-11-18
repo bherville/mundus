@@ -49,6 +49,10 @@ mkdir -p apps/desktop/build/bin
 (cd apps/cli && GOOS=linux GOARCH=$ARCH go build -ldflags "$MUNDUS_LDFLAGS" -o ../desktop/build/bin/mundus-cli .)
 
 echo "Building Desktop binary (linux/$ARCH)..."
+if [ ! -d apps/desktop/frontend/dist/assets ] || [ ! -s apps/desktop/frontend/dist/index.html ]; then
+  echo "ERROR: apps/desktop/frontend/dist/ is missing built frontend assets." >&2
+  exit 1
+fi
 (cd apps/desktop && wails build -s -m -skipbindings -ldflags "$MUNDUS_LDFLAGS" -tags webkit2_41 -webview2 download -platform linux/$ARCH)
 
 ARCH=$ARCH bash tools/package-linux.sh

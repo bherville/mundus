@@ -483,7 +483,9 @@ class MockD1Database {
     }
 
     if (
-      s.includes("FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending' AND requester_id = ?")
+      s.includes(
+        "FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending' AND requester_id = ?",
+      )
     ) {
       const [userId, friendId, requesterId] = params;
       const found = this.tables.friendships.find(
@@ -636,7 +638,12 @@ class MockD1Database {
     if (s.startsWith("INSERT OR REPLACE INTO friendships")) {
       const isPendingLiteral = s.includes("'pending'");
       const isAcceptedLiteral = s.includes("'accepted'");
-      let user_id: any, friend_id: any, status: any, requester_id: any, created_at: any, updated_at: any;
+      let user_id: any,
+        friend_id: any,
+        status: any,
+        requester_id: any,
+        created_at: any,
+        updated_at: any;
       if (isPendingLiteral) {
         [user_id, friend_id, requester_id, created_at, updated_at] = params;
         status = "pending";
@@ -644,7 +651,8 @@ class MockD1Database {
         [user_id, friend_id, requester_id, created_at, updated_at] = params;
         status = "accepted";
       } else {
-        [user_id, friend_id, status, requester_id, created_at, updated_at] = params;
+        [user_id, friend_id, status, requester_id, created_at, updated_at] =
+          params;
       }
       this.tables.friendships = this.tables.friendships.filter(
         (f) => !(f.user_id === user_id && f.friend_id === friend_id),
@@ -751,7 +759,11 @@ class MockD1Database {
       };
     }
 
-    if (s.includes("FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending' AND requester_id = ?")) {
+    if (
+      s.includes(
+        "FROM friendships WHERE user_id = ? AND friend_id = ? AND status = 'pending' AND requester_id = ?",
+      )
+    ) {
       const [userId, friendId, requesterId] = params;
       const found = this.tables.friendships.find(
         (f) =>
@@ -887,10 +899,13 @@ describe("Social Worker Endpoints", () => {
       const data = await res.json();
       expect(data.error).toContain("Missing Admin token");
 
-      const badReq = new Request("http://localhost/mundus/admin/api/admin/stats", {
-        method: "GET",
-        headers: { Authorization: "Bearer wrong-token" },
-      });
+      const badReq = new Request(
+        "http://localhost/mundus/admin/api/admin/stats",
+        {
+          method: "GET",
+          headers: { Authorization: "Bearer wrong-token" },
+        },
+      );
       const badRes = await worker.fetch(badReq, env, {});
       expect(badRes.status).toBe(401);
     });
@@ -910,7 +925,10 @@ describe("Social Worker Endpoints", () => {
         true,
         ["sign", "verify"],
       );
-      const exportedJwk = await crypto.subtle.exportKey("jwk", keyPair.publicKey);
+      const exportedJwk = await crypto.subtle.exportKey(
+        "jwk",
+        keyPair.publicKey,
+      );
       exportedJwk.kid = "test-key-id-123";
 
       const originalFetch = globalThis.fetch;
@@ -927,10 +945,13 @@ describe("Social Worker Endpoints", () => {
 
       try {
         // 1. Missing CF assertion and missing token
-        const req1 = new Request("http://localhost/mundus/admin/api/admin/stats", {
-          method: "GET",
-          headers: {},
-        });
+        const req1 = new Request(
+          "http://localhost/mundus/admin/api/admin/stats",
+          {
+            method: "GET",
+            headers: {},
+          },
+        );
         const res1 = await worker.fetch(req1, env, {});
         expect(res1.status).toBe(403);
         expect((await res1.json()).error).toContain(
@@ -938,7 +959,10 @@ describe("Social Worker Endpoints", () => {
         );
 
         // Helper to sign JWTs
-        const createSignedJwt = async (payloadObj: any, kid = "test-key-id-123") => {
+        const createSignedJwt = async (
+          payloadObj: any,
+          kid = "test-key-id-123",
+        ) => {
           const encHeader = Buffer.from(
             JSON.stringify({ alg: "RS256", typ: "JWT", kid }),
           )
@@ -974,12 +998,15 @@ describe("Social Worker Endpoints", () => {
           }),
         ).toString("base64")}.invalidsignature`;
 
-        const reqForged = new Request("http://localhost/mundus/admin/api/admin/stats", {
-          method: "GET",
-          headers: {
-            "Cf-Access-Jwt-Assertion": forgedJwt,
+        const reqForged = new Request(
+          "http://localhost/mundus/admin/api/admin/stats",
+          {
+            method: "GET",
+            headers: {
+              "Cf-Access-Jwt-Assertion": forgedJwt,
+            },
           },
-        });
+        );
         const resForged = await worker.fetch(reqForged, env, {});
         expect(resForged.status).toBe(403);
         expect((await resForged.json()).error).toContain(
@@ -994,12 +1021,15 @@ describe("Social Worker Endpoints", () => {
         };
         const validJwt = await createSignedJwt(validPayload);
 
-        const req2 = new Request("http://localhost/mundus/admin/api/admin/stats", {
-          method: "GET",
-          headers: {
-            "Cf-Access-Jwt-Assertion": validJwt,
+        const req2 = new Request(
+          "http://localhost/mundus/admin/api/admin/stats",
+          {
+            method: "GET",
+            headers: {
+              "Cf-Access-Jwt-Assertion": validJwt,
+            },
           },
-        });
+        );
         const res2 = await worker.fetch(req2, env, {});
         expect(res2.status).toBe(200);
         const data = await res2.json();
@@ -1021,12 +1051,15 @@ describe("Social Worker Endpoints", () => {
         expect(data3.stats).toBeDefined();
 
         // 5. Token-only fallback (for CLI/curl without Zero Trust assertion)
-        const req4 = new Request("http://localhost/mundus/admin/api/admin/stats", {
-          method: "GET",
-          headers: {
-            Authorization: "Bearer super-secret-admin-token-12345",
+        const req4 = new Request(
+          "http://localhost/mundus/admin/api/admin/stats",
+          {
+            method: "GET",
+            headers: {
+              Authorization: "Bearer super-secret-admin-token-12345",
+            },
           },
-        });
+        );
         const res4 = await worker.fetch(req4, env, {});
         expect(res4.status).toBe(200);
       } finally {
@@ -1176,10 +1209,13 @@ describe("Social Worker Endpoints", () => {
       });
       mockDb.tables.blocks.push({ blocker_id: "u1", blocked_id: "other" });
 
-      const req = new Request("http://localhost/mundus/admin/api/admin/users/u1", {
-        method: "DELETE",
-        headers: { Authorization: "Bearer super-secret-admin-token-12345" },
-      });
+      const req = new Request(
+        "http://localhost/mundus/admin/api/admin/users/u1",
+        {
+          method: "DELETE",
+          headers: { Authorization: "Bearer super-secret-admin-token-12345" },
+        },
+      );
 
       const res = await worker.fetch(req, env, {});
       expect(res.status).toBe(200);
@@ -2008,7 +2044,9 @@ describe("Social Worker Endpoints", () => {
       const regData: any = await regRes.json();
 
       // Verify email first (since unverified emails are disallowed from email recovery)
-      const userInDb = testDb.tables.users.find((u) => u.id === regData.user.id);
+      const userInDb = testDb.tables.users.find(
+        (u) => u.id === regData.user.id,
+      );
       if (userInDb) userInDb.email_verified = 1;
 
       // 2. Request recovery using @handle
@@ -2714,11 +2752,15 @@ describe("Social Worker Endpoints", () => {
       const rotations = await res.json();
       expect(Array.isArray(rotations)).toBe(true);
       expect(rotations.length).toBeGreaterThanOrEqual(3);
-      expect(rotations.some((r: any) => r.vendor_id === "golden_vendor")).toBe(true);
+      expect(rotations.some((r: any) => r.vendor_id === "golden_vendor")).toBe(
+        true,
+      );
     });
 
     it("serves vendor history for specific vendor", async () => {
-      const req = new Request("http://localhost/mundus/vendors/history/golden_vendor.json");
+      const req = new Request(
+        "http://localhost/mundus/vendors/history/golden_vendor.json",
+      );
       const res = await worker.fetch(req, env, {});
       expect(res.status).toBe(200);
       const history = await res.json();

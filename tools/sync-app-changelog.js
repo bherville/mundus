@@ -268,15 +268,36 @@ function main() {
         .filter((f) => f.endsWith(".md") && f.toLowerCase() !== "readme.md");
 
       if (csFiles.length > 0) {
-        console.log(
-          `Synthesizing ${csFiles.length} pending changeset(s) into target version ${targetVersion}...`,
-        );
+        const desktopPackages = new Set([
+          "mundus",
+          "desktop-frontend",
+          "desktop-backend",
+          "cli",
+          "core",
+          "tools",
+          "esovendors",
+        ]);
         const synthSections = {};
+        let desktopCsCount = 0;
         for (const file of csFiles) {
           const content = fs.readFileSync(
             path.join(pendingChangesetsDir, file),
             "utf8",
           );
+          const fmMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+          if (fmMatch) {
+            const targets = fmMatch[1]
+              .split(/\r?\n/)
+              .map((line) => line.split(":")[0].trim().replace(/['"]/g, ""))
+              .filter(Boolean);
+            if (
+              targets.length > 0 &&
+              !targets.some((pkg) => desktopPackages.has(pkg))
+            ) {
+              continue;
+            }
+          }
+          desktopCsCount++;
           // Strip YAML frontmatter
           const body = content.replace(/^---[\s\S]*?---\s*/, "").trim();
           if (!body) continue;

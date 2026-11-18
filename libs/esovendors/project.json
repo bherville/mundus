@@ -2,12 +2,23 @@
   "name": "esovendors",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
+  "tags": ["scope:lib", "type:lib", "platform:go", "language:go"],
   "sourceRoot": "libs/esovendors",
   "targets": {
     "test": {
       "executor": "nx:run-commands",
+      "inputs": ["versionless", "^versionless", "goShared"],
+      "outputs": ["{projectRoot}/report.xml"],
       "options": {
-        "command": "go test ./...",
+        "command": "gotestsum --junitfile report.xml --format testname -- ./...",
+        "cwd": "libs/esovendors"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "inputs": ["versionless", "^versionless", "goShared"],
+      "options": {
+        "command": "go vet ./...",
         "cwd": "libs/esovendors"
       }
     }
