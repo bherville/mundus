@@ -3,7 +3,7 @@ id: characters
 title: "Character Showcase"
 category: scopes-profiles
 summary: "Inspect your ESO characters, combat stats, equipped gear paper-doll, active cosmetics, and local portraits."
-tags: [characters, showcase, stats, equipment, gear, appearance, portraits, screenshots, advisor]
+tags: [characters, showcase, stats, equipment, gear, appearance, companions, portraits, screenshots, advisor]
 relatedViews: [characters, dashboard, profiles]
 cliCommand: mundus-cli characters list
 order: 35
@@ -38,6 +38,17 @@ Each character card shows a data completeness badge:
 - **Gear Paper-Doll**: Arranges equipped armor, jewelry, and primary/backup weapons by slot with item quality borders and active set piece counts. Click any slot to inspect its trait, enchantment, and level/CP.
 - **Appearance**: Lists your character's active Outfit slot and equipped cosmetic collectibles (costume, hat, hair, skin, markings, polymorph, mount, and non-combat pet).
 
+## Companions & Companion Gear Paper-Doll {#companions}
+
+- **Active Companion Badge**: Once a character is scanned in-game, any currently summoned companion appears directly on their roster card, hero banner, and Overview tab.
+- **Companion Ownership Roster (Has vs. Does Not Have)**: The **Companions** tab displays all Elder Scrolls Online companions and tracks which ones the selected character has unlocked versus which ones are still locked (`All`, `Has`, and `Does Not Have` filters).
+- **Companion Gear Paper-Doll**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`) with explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), trait count summaries, and **color-coding by item type and armor weight**:
+  - **Light Armor**: Sky Blue
+  - **Medium Armor**: Emerald Green
+  - **Heavy Armor**: Rose / Crimson
+  - **Jewelry**: Violet
+  - **Weapons & Shield**: Amber
+
 ## Character Portraits & Auto-Capture {#portraits}
 
 ESO provides no API to export 3D character models or slider values, so Mundus layers portraits in priority order:
@@ -60,9 +71,11 @@ ESO provides no API to export 3D character models or slider values, so Mundus la
 # List all characters
 mundus-cli characters list
 
-# Inspect a character's gear or stats
+# Inspect a character's gear, stats, or companions
 mundus-cli characters show "Valmorian" --section gear
 mundus-cli characters show "Valmorian" --section stats
+mundus-cli characters show "Valmorian" --section companions
+mundus-cli characters show "Valmorian" --section companion-gear
 
 # Manage portraits from the CLI
 mundus-cli characters screenshots

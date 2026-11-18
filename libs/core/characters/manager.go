@@ -352,6 +352,7 @@ func mergeCharactersAndScopes(parsed []Character, scopes domain.AddonScopes, hid
 			Name:        sc.Name,
 			AccountName: sc.AccountName,
 			Server:      sc.Server,
+			Companions:  BuildDefaultCompanions(),
 			DataLevel:   DataLevelNamesOnly,
 		})
 	}

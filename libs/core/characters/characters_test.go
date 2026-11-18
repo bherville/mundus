@@ -431,3 +431,173 @@ func TestParser_KnownCharactersDemographics(t *testing.T) {
 		t.Fatalf("unexpected alt demographics: %+v", alt)
 	}
 }
+
+func TestResolveGearTypeAndWeight(t *testing.T) {
+	w, it, st := ResolveGearTypeAndWeight("chest", 3, "", 2, "", 0, "", "Companion's Cuirass", "")
+	if w != "Heavy" || it != "Armor" || st != "Heavy Armor" {
+		t.Fatalf("explicit heavy armor = (%q, %q, %q)", w, it, st)
+	}
+
+	w, it, st = ResolveGearTypeAndWeight("hands", 0, "", 0, "", 0, "", "Companion's Bracers", "/esoui/art/icons/gear_companion_medium_hands_a.dds")
+	if w != "Medium" || it != "Armor" || st != "Medium Armor" {
+		t.Fatalf("inferred medium armor = (%q, %q, %q)", w, it, st)
+	}
+
+	w, it, st = ResolveGearTypeAndWeight("feet", 0, "", 0, "", 0, "", "Companion's Shoes", "")
+	if w != "Light" || it != "Armor" || st != "Light Armor" {
+		t.Fatalf("inferred light armor = (%q, %q, %q)", w, it, st)
+	}
+
+	w, it, st = ResolveGearTypeAndWeight("ring1", 0, "", 2, "", 0, "", "Companion's Ring", "")
+	if w != "" || it != "Jewelry" || st != "Ring" {
+		t.Fatalf("jewelry slot = (%q, %q, %q)", w, it, st)
+	}
+
+	w, it, st = ResolveGearTypeAndWeight("off_hand", 0, "", 1, "", 14, "", "Companion's Shield", "")
+	if w != "" || it != "Shield" || st != "Shield" {
+		t.Fatalf("shield slot = (%q, %q, %q)", w, it, st)
+	}
+
+	w, it, st = ResolveGearTypeAndWeight("main_hand", 0, "", 1, "", 9, "", "Companion's Restoration Staff", "")
+	if w != "" || it != "Weapon" || st != "Restoration Staff" {
+		t.Fatalf("weapon slot = (%q, %q, %q)", w, it, st)
+	}
+}
+
+func TestParserCompanionsAndEquipment(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	lua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["inventory"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@CompanionTester"] = {
+						["collectibles"] = {
+							["9353"] = { ["id"] = 9353, ["name"] = "Mirri Elendis", ["category"] = "Allies / Companions", ["unlocked"] = true },
+						},
+					},
+				},
+			},
+		},
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@CompanionTester"] = {
+						["characters"] = {
+							["77777777"] = {
+								["id"] = "77777777",
+								["name"] = "Serana Vane^Fx",
+								["level"] = 50,
+								["race"] = { ["id"] = 1, ["name"] = "Breton" },
+								["gender"] = 1,
+								["class"] = { ["id"] = 6, ["name"] = "Templar" },
+								["companions"] = {
+									["activeId"] = 6,
+									["activeName"] = "Isobel Veloise^Fx",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["name"] = "Bastian Hallix", ["unlocked"] = true, ["level"] = 14, ["rapport"] = 1800 },
+										["6"] = { ["defId"] = 6, ["name"] = "Isobel Veloise", ["unlocked"] = true, ["isActive"] = true, ["level"] = 20, ["rapport"] = 5500 },
+										["5"] = { ["defId"] = 5, ["name"] = "Ember", ["unlocked"] = true, ["level"] = 12, ["rapport"] = 950 },
+										["2"] = { ["defId"] = 2, ["name"] = "Mirri Elendis", ["unlocked"] = false },
+									},
+									["equipment"] = {
+										["0"] = { ["slot"] = 0, ["name"] = "Companion's Helm", ["quality"] = 4, ["trait"] = "Quickened", ["armorType"] = 3 },
+										["2"] = { ["slot"] = 2, ["name"] = "Companion's Jack", ["quality"] = 3, ["trait"] = "Vigorous", ["armorType"] = 2 },
+										["9"] = { ["slot"] = 9, ["name"] = "Companion's Shoes", ["quality"] = 2, ["trait"] = "Soothing", ["armorType"] = 1 },
+										["1"] = { ["slot"] = 1, ["name"] = "Companion's Necklace", ["quality"] = 4, ["trait"] = "Quickened" },
+										["4"] = { ["slot"] = 4, ["name"] = "Companion's Sword", ["quality"] = 4, ["trait"] = "Bolstered", ["weaponType"] = 3 },
+										["5"] = { ["slot"] = 5, ["name"] = "Companion's Shield", ["quality"] = 3, ["trait"] = "Bolstered", ["weaponType"] = 14 },
+									},
+								},
+							},
+							["77777778"] = {
+								["id"] = "77777778",
+								["name"] = "Alt Fallback^Mx",
+								["level"] = 12,
+								["appearance"] = {
+									["active"] = {
+										["companion"] = { ["id"] = 9245, ["name"] = "Bastian Hallix" },
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(lua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := NewParser()
+	parsed, err := p.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	if len(parsed.Characters) != 2 {
+		t.Fatalf("expected 2 characters, got %d", len(parsed.Characters))
+	}
+
+	var mainChar, altChar *Character
+	for i := range parsed.Characters {
+		switch parsed.Characters[i].Name {
+		case "Serana Vane":
+			mainChar = &parsed.Characters[i]
+		case "Alt Fallback":
+			altChar = &parsed.Characters[i]
+		}
+	}
+	if mainChar == nil || altChar == nil {
+		t.Fatalf("missing expected characters in %+v", parsed.Characters)
+	}
+
+	if !mainChar.Companions.Scanned || mainChar.Companions.ActiveName != "Isobel Veloise" || mainChar.Companions.ActiveSlug != "isobel-veloise" {
+		t.Fatalf("unexpected active companion: %+v", mainChar.Companions)
+	}
+	if mainChar.Companions.UnlockedCount != 3 || mainChar.Companions.TotalCount != 8 {
+		t.Fatalf("unexpected companion counts: unlocked=%d total=%d", mainChar.Companions.UnlockedCount, mainChar.Companions.TotalCount)
+	}
+	if len(mainChar.Companions.ActiveEquipment) != 6 {
+		t.Fatalf("expected 6 companion gear slots, got %d", len(mainChar.Companions.ActiveEquipment))
+	}
+
+	var mirri, isobel *CompanionStatus
+	for i := range mainChar.Companions.Roster {
+		r := &mainChar.Companions.Roster[i]
+		if r.Slug == "mirri-elendis" {
+			mirri = r
+		}
+		if r.Slug == "isobel-veloise" {
+			isobel = r
+		}
+	}
+	if mirri == nil || mirri.Unlocked || !mirri.AccountUnlocked {
+		t.Fatalf("expected Mirri locked on char but account_unlocked=true, got %+v", mirri)
+	}
+	if isobel == nil || !isobel.IsActive || !isobel.Unlocked || isobel.Level != 20 || isobel.Rapport != 5500 || len(isobel.Equipment) != 6 {
+		t.Fatalf("expected active Isobel with 6 items, got %+v", isobel)
+	}
+
+	if mainChar.Companions.ActiveEquipment[0].Weight != "Heavy" || mainChar.Companions.ActiveEquipment[0].Trait != "Quickened" {
+		t.Fatalf("unexpected head gear metadata: %+v", mainChar.Companions.ActiveEquipment[0])
+	}
+	if mainChar.Companions.ActiveEquipment[1].ItemType != "Jewelry" || mainChar.Companions.ActiveEquipment[1].SubType != "Necklace" {
+		t.Fatalf("unexpected neck gear metadata: %+v", mainChar.Companions.ActiveEquipment[1])
+	}
+	if mainChar.Companions.ActiveEquipment[3].ItemType != "Weapon" || mainChar.Companions.ActiveEquipment[3].SubType != "Sword" {
+		t.Fatalf("unexpected weapon gear metadata: %+v", mainChar.Companions.ActiveEquipment[3])
+	}
+	if mainChar.Companions.ActiveEquipment[4].ItemType != "Shield" {
+		t.Fatalf("unexpected shield gear metadata: %+v", mainChar.Companions.ActiveEquipment[4])
+	}
+
+	// Verify appearance.active.companion fallback on altChar
+	if altChar.Companions.ActiveName != "Bastian Hallix" || altChar.Companions.UnlockedCount != 1 {
+		t.Fatalf("unexpected appearance fallback companion: %+v", altChar.Companions)
+	}
+}

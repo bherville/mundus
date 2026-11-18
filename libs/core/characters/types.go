@@ -36,12 +36,46 @@ type EquippedItem struct {
 	QualityName string `json:"quality_name,omitempty"`
 	Trait       string `json:"trait,omitempty"`
 	SetName     string `json:"set_name,omitempty"`
+	Weight      string `json:"weight,omitempty"`    // "Light" | "Medium" | "Heavy" | ""
+	ItemType    string `json:"item_type,omitempty"` // "Armor" | "Jewelry" | "Weapon" | "Shield" | ""
+	SubType     string `json:"sub_type,omitempty"`  // e.g. "Heavy Armor", "Ring", "Restoration Staff"
 	Level       int    `json:"level,omitempty"`
 	CP          int    `json:"cp,omitempty"`
 	Enchant     string `json:"enchant,omitempty"`
 	Condition   int    `json:"condition,omitempty"`
 	Icon        string `json:"icon,omitempty"`
 	IconURL     string `json:"icon_url,omitempty"`
+}
+
+// CompanionStatus represents a single ESO companion's unlock state, active flag, and equipped gear.
+type CompanionStatus struct {
+	DefID           int            `json:"def_id,omitempty"`
+	CollectibleID   int            `json:"collectible_id,omitempty"`
+	Slug            string         `json:"slug"`
+	Name            string         `json:"name"`
+	Title           string         `json:"title,omitempty"`
+	Class           string         `json:"class,omitempty"`
+	Chapter         string         `json:"chapter,omitempty"`
+	Unlocked        bool           `json:"unlocked"`
+	AccountUnlocked bool           `json:"account_unlocked,omitempty"`
+	IsActive        bool           `json:"is_active"`
+	Level           int            `json:"level,omitempty"`
+	Rapport         int            `json:"rapport,omitempty"`
+	Icon            string         `json:"icon,omitempty"`
+	IconURL         string         `json:"icon_url,omitempty"`
+	Equipment       []EquippedItem `json:"equipment,omitempty"`
+}
+
+// CharacterCompanions summarizes the active companion, per-character unlock roster, and active gear.
+type CharacterCompanions struct {
+	ActiveID        int               `json:"active_id,omitempty"`
+	ActiveSlug      string            `json:"active_slug,omitempty"`
+	ActiveName      string            `json:"active_name,omitempty"`
+	Scanned         bool              `json:"scanned"`
+	UnlockedCount   int               `json:"unlocked_count"`
+	TotalCount      int               `json:"total_count"`
+	Roster          []CompanionStatus `json:"roster,omitempty"`
+	ActiveEquipment []EquippedItem    `json:"active_equipment,omitempty"`
 }
 
 // CollectibleEntry describes an active cosmetic collectible on a character.
@@ -92,9 +126,10 @@ type Character struct {
 	ChampionSpent  int            `json:"champion_spent,omitempty"`
 	Attributes     map[string]int `json:"attributes,omitempty"`
 	Stats          map[string]int `json:"stats,omitempty"`
-	Equipment      []EquippedItem `json:"equipment,omitempty"`
-	Appearance     Appearance     `json:"appearance"`
-	Portrait       PortraitRef    `json:"portrait"`
+	Equipment      []EquippedItem      `json:"equipment,omitempty"`
+	Appearance     Appearance          `json:"appearance"`
+	Companions     CharacterCompanions `json:"companions"`
+	Portrait       PortraitRef         `json:"portrait"`
 	ScannedAt      time.Time      `json:"scanned_at,omitempty"`
 	DataLevel      string         `json:"data_level"`
 }

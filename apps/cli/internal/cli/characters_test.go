@@ -62,6 +62,18 @@ func TestCharactersCLI(t *testing.T) {
 								["equipment"] = {
 									["2"] = { ["slot"] = 2, ["name"] = "Cuirass of Yolnahkriin", ["quality"] = 5, ["setName"] = "Claw of Yolnahkriin" },
 								},
+								["companions"] = {
+									["activeId"] = 1,
+									["activeName"] = "Bastian Hallix",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["name"] = "Bastian Hallix", ["unlocked"] = true, ["isActive"] = true, ["level"] = 20 },
+										["5"] = { ["defId"] = 5, ["name"] = "Ember", ["unlocked"] = true, ["level"] = 11 },
+									},
+									["equipment"] = {
+										["2"] = { ["slot"] = 2, ["name"] = "Companion's Cuirass", ["quality"] = 4, ["trait"] = "Bolstered", ["armorType"] = 3 },
+										["4"] = { ["slot"] = 4, ["name"] = "Companion's Sword", ["quality"] = 3, ["trait"] = "Quickened", ["weaponType"] = 3 },
+									},
+								},
 							},
 						},
 					},
@@ -112,7 +124,7 @@ func TestCharactersCLI(t *testing.T) {
 	if err := json.Unmarshal(buf.Bytes(), &listed); err != nil {
 		t.Fatalf("invalid json output: %v\n%s", err, buf.String())
 	}
-	if len(listed) != 1 || listed[0].Name != "Lyra Storm" || listed[0].ChampionPoints != 810 {
+	if len(listed) != 1 || listed[0].Name != "Lyra Storm" || listed[0].ChampionPoints != 810 || listed[0].Companions.ActiveName != "Bastian Hallix" {
 		t.Fatalf("unexpected CLI list output: %+v", listed)
 	}
 
@@ -123,6 +135,22 @@ func TestCharactersCLI(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "Cuirass of Yolnahkriin") {
 		t.Fatalf("expected gear output to contain item name, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	if err := runCharactersShow(mgr, "Lyra Storm", "companions"); err != nil {
+		t.Fatalf("runCharactersShow companions failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Bastian Hallix") || !strings.Contains(buf.String(), "Active") || !strings.Contains(buf.String(), "Locked") {
+		t.Fatalf("expected companions output to contain active and locked rows, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	if err := runCharactersShow(mgr, "Lyra Storm", "companion-gear"); err != nil {
+		t.Fatalf("runCharactersShow companion-gear failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Companion's Cuirass") || !strings.Contains(buf.String(), "Heavy") || !strings.Contains(buf.String(), "Bolstered") {
+		t.Fatalf("expected companion-gear output to contain weight and trait, got:\n%s", buf.String())
 	}
 
 	buf.Reset()
