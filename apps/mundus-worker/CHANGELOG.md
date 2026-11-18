@@ -1,4 +1,4 @@
-# social-worker
+# mundus-worker
 
 ## 0.62.3
 

@@ -85,7 +85,7 @@ Before considering any feature or bugfix complete:
 - [ ] **User Control Check**: Can the user configure, opt out of, or restrict the feature in `Settings -> Privacy` (`PrivacyControls.tsx`)?
 - [ ] **CLI Parity Check**: Does `apps/cli` expose equivalent subcommands/flags for the new capability, backed by `libs/core`?
 - [ ] **Help & Documentation Check**: Are user guides in `apps/desktop/frontend/src/help/content/` updated for new/modified features, contextual `<HelpButton topicId="..." />` triggers added where appropriate, and `pnpm sync:help` re-run if CLI, Privacy, or Search definitions changed?
-- [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/social-worker`)?
+- [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/mundus-worker`)?
 - [ ] **Changeset & Release Notes Check**: Is a `.changeset/<name>.md` file included with user-facing, categorized descriptions (`### Features`, `### Improvements`, `### Fixes`) following Section 6?
 - [ ] **Merge Request Description Check**: Does the MR include a clear, structured description following Section 7 (never an empty `--fill` description)?
 

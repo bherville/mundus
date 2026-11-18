@@ -1522,7 +1522,7 @@ export default {
       );
     }
 
-    // 1b. Social Admin Endpoints: /mundus/admin/api/*
+    // 1b. Mundus Admin Endpoints: /mundus/admin/api/*
     if (
       path.startsWith("admin/") ||
       (path.startsWith("vendors/") && url.pathname.includes("/admin/api/"))

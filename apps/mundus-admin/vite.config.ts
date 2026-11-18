@@ -8,7 +8,7 @@ export default defineConfig({
   base: "/mundus/admin/",
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: "../../dist/apps/social-admin",
+    outDir: "../../dist/apps/mundus-admin",
     emptyOutDir: true,
   },
   resolve: {
