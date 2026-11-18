@@ -337,6 +337,14 @@ Duplicate an existing profile
 mundus-cli profiles duplicate [id] [new-name]
 ```
 
+## `mundus-cli profiles hide-scope`
+
+Hide or disable an inactive character or account scope from dropdowns and profile counts
+
+```bash
+mundus-cli profiles hide-scope [scope-key]
+```
+
 ## `mundus-cli profiles link`
 
 Link a character to a profile
@@ -397,6 +405,28 @@ mundus-cli profiles save [name] [flags]
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--scope` | `-s` | `all` | Scope or profile to capture (all, default, char/account key, or profile:<id>) |
+
+## `mundus-cli profiles scopes`
+
+List discovered ESO account and character scopes with their active/hidden status
+
+```bash
+mundus-cli profiles scopes [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--active-only` | - | `false` | Only show active (non-hidden) scopes |
+
+## `mundus-cli profiles unhide-scope`
+
+Restore a previously hidden character or account scope to active status
+
+```bash
+mundus-cli profiles unhide-scope [scope-key]
+```
 
 ## `mundus-cli profiles unlink`
 

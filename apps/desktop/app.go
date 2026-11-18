@@ -817,6 +817,15 @@ func (a *App) SaveAccountScopes(customAccounts []domain.AccountScope, hiddenScop
 	return addonm.SaveAccountScopes(customAccounts, hiddenScopes)
 }
 
+// SetScopeHidden marks an account or character scope as hidden (inactive) or visible (active).
+func (a *App) SetScopeHidden(scopeKey string, hidden bool) error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.SetScopeHidden(scopeKey, hidden)
+}
+
 // GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
 func (a *App) GetAddonDetails(urlOrID string) (*domain.AddonMetadata, error) {
 	addonm := a.getAddonManager()

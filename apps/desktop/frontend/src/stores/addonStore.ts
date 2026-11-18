@@ -3,6 +3,7 @@ import { domain, manager, esoui } from "../../wailsjs/go/models";
 import { EventsOn, EventsOff, LogError } from "../../wailsjs/runtime/runtime";
 import { toast } from "react-hot-toast";
 import { useSettingsStore } from "./settingsStore";
+import { useProfileStore } from "./profileStore";
 import { isPrivacyServiceEnabled } from "../privacy/registry";
 import {
   ListInstalledAddons,
@@ -35,6 +36,7 @@ import {
   ListInstalledAddonsForScope,
   GetAddonScopes,
   SaveAccountScopes,
+  SetScopeHidden,
   CopyScopeSettings,
   GetCategories,
   BrowseAddons,
@@ -149,6 +151,7 @@ interface AddonState {
     customAccounts: domain.AccountScope[],
     hiddenScopes: string[],
   ) => Promise<void>;
+  setScopeHidden: (scopeKey: string, hidden: boolean) => Promise<void>;
   copyScopeSettings: (
     sourceScope: string,
     targetScope: string,
@@ -530,7 +533,44 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     try {
       await SaveAccountScopes(customAccounts, hiddenScopes);
       await get().fetchScopes();
-      await get().fetchInstalled();
+      const updatedScopes = get().scopes;
+      const currentActive = get().activeScope;
+      if (currentActive && updatedScopes) {
+        const isCurrentHidden =
+          (updatedScopes.accounts || []).some(
+            (a) => a.key.toLowerCase() === currentActive.toLowerCase() && a.is_hidden,
+          ) ||
+          (updatedScopes.characters || []).some(
+            (c) => c.key.toLowerCase() === currentActive.toLowerCase() && c.is_hidden,
+          );
+        if (isCurrentHidden) {
+          set({ activeScope: "" });
+        }
+      }
+      await Promise.all([
+        get().fetchInstalled(),
+        useProfileStore.getState().fetchProfiles(),
+      ]);
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      throw err;
+    }
+  },
+
+  setScopeHidden: async (scopeKey: string, hidden: boolean) => {
+    try {
+      await SetScopeHidden(scopeKey, hidden);
+      if (
+        hidden &&
+        get().activeScope.toLowerCase() === scopeKey.toLowerCase()
+      ) {
+        set({ activeScope: "" });
+      }
+      await Promise.all([
+        get().fetchScopes(),
+        get().fetchInstalled(),
+        useProfileStore.getState().fetchProfiles(),
+      ]);
     } catch (err: any) {
       set({ error: err.message || String(err) });
       throw err;

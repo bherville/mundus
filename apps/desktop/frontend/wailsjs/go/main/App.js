@@ -202,6 +202,10 @@ export function SaveAccountScopes(arg1, arg2) {
   return window["go"]["main"]["App"]["SaveAccountScopes"](arg1, arg2);
 }
 
+export function SetScopeHidden(arg1, arg2) {
+  return window["go"]["main"]["App"]["SetScopeHidden"](arg1, arg2);
+}
+
 export function DuplicateProfile(arg1, arg2) {
   return window["go"]["main"]["App"]["DuplicateProfile"](arg1, arg2);
 }

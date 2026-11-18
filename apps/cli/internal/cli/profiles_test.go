@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/spf13/viper"
@@ -153,5 +154,61 @@ SetAddonVersion MapPins 1
 	err = rootCmd.Execute()
 	if err != nil {
 		t.Fatalf("enable failed: %v", err)
+	}
+
+	// 9. Test 'profiles scopes', 'hide-scope', and 'unhide-scope'
+	origOut := OutWriter
+	defer func() { OutWriter = origOut }()
+	OutWriter = buf
+
+	// Link TankChar so we can verify ListProfiles filters hidden characters
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "link", "--character", "char:NA Megaserver-TankChar", "--profile", targetID})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("profiles link failed: %v", err)
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "scopes"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("profiles scopes failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "char:NA Megaserver-TankChar") || !strings.Contains(buf.String(), "Active") {
+		t.Errorf("expected TankChar Active in scopes output, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "hide-scope", "char:NA Megaserver-TankChar"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("profiles hide-scope failed: %v", err)
+	}
+
+	profs, _ = ctx.ProfileManager.ListProfiles()
+	for _, p := range profs {
+		if p.ID == targetID && len(p.LinkedCharacters) != 0 {
+			t.Errorf("expected hidden character to be excluded from LinkedCharacters, got %+v", p.LinkedCharacters)
+		}
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "scopes", "--active-only"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("profiles scopes --active-only failed: %v", err)
+	}
+	if strings.Contains(buf.String(), "char:NA Megaserver-TankChar") {
+		t.Errorf("expected hidden TankChar to be excluded with --active-only, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "unhide-scope", "char:NA Megaserver-TankChar"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("profiles unhide-scope failed: %v", err)
+	}
+
+	profs, _ = ctx.ProfileManager.ListProfiles()
+	for _, p := range profs {
+		if p.ID == targetID && len(p.LinkedCharacters) != 1 {
+			t.Errorf("expected unhidden character to reappear in LinkedCharacters, got %+v", p.LinkedCharacters)
+		}
 	}
 }

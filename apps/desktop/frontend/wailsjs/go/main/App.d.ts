@@ -149,6 +149,8 @@ export function SaveAccountScopes(
   arg2: Array<string>,
 ): Promise<void>;
 
+export function SetScopeHidden(arg1: string, arg2: boolean): Promise<void>;
+
 export function DuplicateProfile(
   arg1: string,
   arg2: string,
