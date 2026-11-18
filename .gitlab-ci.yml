@@ -67,6 +67,7 @@ variables:
   - apps/desktop/frontend/**/*
   - apps/social-admin/**/*
   - apps/social-worker/**/*
+  - apps/vendors-web/**/*
   - apps/web/**/*
   - tools/**/*
   - tsconfig.base.json
@@ -85,6 +86,7 @@ variables:
 .changes_ui: &changes_ui
   - apps/web/**/*
   - apps/social-admin/**/*
+  - apps/vendors-web/**/*
   - tsconfig.base.json
   - nx.json
   - pnpm-lock.yaml
@@ -117,7 +119,7 @@ variables:
     - source tools/resolve-nx-range.sh
     - mkdir -p apps/desktop/frontend/dist && touch apps/desktop/frontend/dist/index.html
   after_script:
-    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" "$CI_PROJECT_DIR/apps/social-admin/node_modules" "$CI_PROJECT_DIR/apps/social-worker/node_modules" 2>/dev/null || true
+    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" "$CI_PROJECT_DIR/apps/social-admin/node_modules" "$CI_PROJECT_DIR/apps/social-worker/node_modules" "$CI_PROJECT_DIR/apps/vendors-web/node_modules" 2>/dev/null || true
 
 .setup_frontend:
   extends: .base_linux
@@ -127,22 +129,24 @@ variables:
       if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$CI_PROJECT_DIR/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
         echo "Linking pre-baked workspace node_modules from /opt/pnpm-seed..."
         ln -sfn /opt/pnpm-seed/node_modules "$CI_PROJECT_DIR/node_modules"
-        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web" "$CI_PROJECT_DIR/apps/social-admin" "$CI_PROJECT_DIR/apps/social-worker"
+        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web" "$CI_PROJECT_DIR/apps/social-admin" "$CI_PROJECT_DIR/apps/social-worker" "$CI_PROJECT_DIR/apps/vendors-web"
         ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules"
         [ -d /opt/pnpm-seed/apps/web/node_modules ] && ln -sfn /opt/pnpm-seed/apps/web/node_modules "$CI_PROJECT_DIR/apps/web/node_modules" || true
         [ -d /opt/pnpm-seed/apps/social-admin/node_modules ] && ln -sfn /opt/pnpm-seed/apps/social-admin/node_modules "$CI_PROJECT_DIR/apps/social-admin/node_modules" || true
         [ -d /opt/pnpm-seed/apps/social-worker/node_modules ] && ln -sfn /opt/pnpm-seed/apps/social-worker/node_modules "$CI_PROJECT_DIR/apps/social-worker/node_modules" || true
+        [ -d /opt/pnpm-seed/apps/vendors-web/node_modules ] && ln -sfn /opt/pnpm-seed/apps/vendors-web/node_modules "$CI_PROJECT_DIR/apps/vendors-web/node_modules" || true
       elif [ -f /opt/node_modules.tar ] && [ -f /tmp/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$CI_PROJECT_DIR/pnpm-lock.yaml" /tmp/pnpm-seed/pnpm-lock.yaml 2>/dev/null; then
         echo "Extracting pre-baked workspace node_modules to /tmp/pnpm-seed..."
         mkdir -p /tmp/pnpm-seed
         tar -xf /opt/node_modules.tar -C /tmp/pnpm-seed
         cp -f package.json pnpm-lock.yaml pnpm-workspace.yaml /tmp/pnpm-seed/ 2>/dev/null || true
         ln -sfn /tmp/pnpm-seed/node_modules "$CI_PROJECT_DIR/node_modules"
-        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web" "$CI_PROJECT_DIR/apps/social-admin" "$CI_PROJECT_DIR/apps/social-worker"
+        mkdir -p "$CI_PROJECT_DIR/apps/desktop/frontend" "$CI_PROJECT_DIR/apps/web" "$CI_PROJECT_DIR/apps/social-admin" "$CI_PROJECT_DIR/apps/social-worker" "$CI_PROJECT_DIR/apps/vendors-web"
         ln -sfn /tmp/pnpm-seed/apps/desktop/frontend/node_modules "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules"
         [ -d /tmp/pnpm-seed/apps/web/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/web/node_modules "$CI_PROJECT_DIR/apps/web/node_modules" || true
         [ -d /tmp/pnpm-seed/apps/social-admin/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/social-admin/node_modules "$CI_PROJECT_DIR/apps/social-admin/node_modules" || true
         [ -d /tmp/pnpm-seed/apps/social-worker/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/social-worker/node_modules "$CI_PROJECT_DIR/apps/social-worker/node_modules" || true
+        [ -d /tmp/pnpm-seed/apps/vendors-web/node_modules ] && ln -sfn /tmp/pnpm-seed/apps/vendors-web/node_modules "$CI_PROJECT_DIR/apps/vendors-web/node_modules" || true
       else
         echo "Pre-baked node_modules mismatch or not found, falling back to pnpm install..."
         pnpm config set store-dir /tmp/pnpm-store
@@ -152,7 +156,7 @@ variables:
 
 .security_notify:
   after_script:
-    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" "$CI_PROJECT_DIR/apps/social-admin/node_modules" "$CI_PROJECT_DIR/apps/social-worker/node_modules" 2>/dev/null || true
+    - rm -f "$CI_PROJECT_DIR/node_modules" "$CI_PROJECT_DIR/apps/desktop/frontend/node_modules" "$CI_PROJECT_DIR/apps/web/node_modules" "$CI_PROJECT_DIR/apps/social-admin/node_modules" "$CI_PROJECT_DIR/apps/social-worker/node_modules" "$CI_PROJECT_DIR/apps/vendors-web/node_modules" 2>/dev/null || true
     - |
       if [ "$CI_JOB_STATUS" = "failed" ] && [ -n "$SLACK_WEBHOOK_URL" ]; then
         curl -fsSL -X POST "$SLACK_WEBHOOK_URL" \
@@ -320,6 +324,7 @@ test-frontend:
     paths:
       - apps/desktop/frontend/dist/
       - dist/apps/social-admin/
+      - dist/apps/vendors-web/
     expire_in: 1 day
 
 test-security:
@@ -821,10 +826,13 @@ deploy-ui:
     - pnpm exec nx build web
     - echo "Building social admin UI..."
     - pnpm exec nx build social-admin
-    - echo "Merging social admin UI into dist/apps/web/admin and dist/apps/web/mundus/admin..."
-    - mkdir -p dist/apps/web/admin dist/apps/web/mundus/admin
+    - echo "Building public vendors web UI..."
+    - pnpm exec nx build vendors-web
+    - echo "Merging social admin UI and public vendors UI into dist/apps/web..."
+    - mkdir -p dist/apps/web/admin dist/apps/web/mundus/admin dist/apps/web/mundus/vendors
     - cp -r dist/apps/social-admin/* dist/apps/web/admin/
     - cp -r dist/apps/social-admin/* dist/apps/web/mundus/admin/
+    - cp -r dist/apps/vendors-web/* dist/apps/web/mundus/vendors/
     - echo "Deploying web UI and admin console to Cloudflare Pages..."
     - npx wrangler pages deploy dist/apps/web --project-name mundus --branch $CI_COMMIT_BRANCH
 

@@ -20,6 +20,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
@@ -53,6 +54,7 @@ type App struct {
 	socialc    *social.Client
 	socials    *social.StreamManager
 	vendorm    *vendors.Manager
+	charm      *characters.Manager
 	initialURI string
 }
 
@@ -172,6 +174,17 @@ func (a *App) startup(ctx context.Context) {
 	// Initialize profile manager
 	a.profilem = profile.NewManager(a.storer)
 	a.vendorm = vendors.NewManager(a.storer)
+
+	if charm, err := characters.NewManager(a.storer, ""); err == nil {
+		a.mu.Lock()
+		a.charm = charm
+		a.mu.Unlock()
+		charm.StartWatcher(ctx, func(charKey string) {
+			runtime.EventsEmit(ctx, "character-portrait-updated", charKey)
+		})
+	} else {
+		logger.Warnf("Failed to initialize character manager: %v", err)
+	}
 
 	// Initialize queue manager
 	a.queuem = queue.NewManager()
@@ -2608,4 +2621,121 @@ func (a *App) ToggleManualItemOwnership(itemName string, owned bool) error {
 // CheckService is an alias for CheckPrivacyService.
 func (a *App) CheckService(serviceID string) bool {
 	return a.CheckPrivacyService(serviceID)
+}
+
+func (a *App) getCharacterManager() (*characters.Manager, error) {
+	a.mu.RLock()
+	charm := a.charm
+	a.mu.RUnlock()
+	if charm != nil {
+		return charm, nil
+	}
+	if a.storer == nil {
+		return nil, fmt.Errorf("storage not initialized")
+	}
+	charm, err := characters.NewManager(a.storer, "")
+	if err != nil {
+		return nil, err
+	}
+	a.mu.Lock()
+	a.charm = charm
+	a.mu.Unlock()
+	return charm, nil
+}
+
+// GetCharacters returns all discovered and scanned characters for the Character Showcase.
+func (a *App) GetCharacters() ([]characters.Character, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return nil, err
+	}
+	return charm.List()
+}
+
+// GetCharacter returns detailed data for a single character by key or name.
+func (a *App) GetCharacter(key string) (*characters.Character, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return nil, err
+	}
+	return charm.Get(key)
+}
+
+// GetCharacterShowcaseStatus reports Mundus Advisor readiness and portrait capture settings.
+func (a *App) GetCharacterShowcaseStatus() (characters.ShowcaseStatus, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.ShowcaseStatus{}, err
+	}
+	return charm.GetShowcaseStatus()
+}
+
+// ListCharacterScreenshots returns image files from the active ESO Screenshots directory.
+func (a *App) ListCharacterScreenshots() ([]characters.ScreenshotInfo, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return nil, err
+	}
+	return charm.ListScreenshots()
+}
+
+// PickCharacterPortraitFile opens a native file dialog to pick a custom portrait image.
+func (a *App) PickCharacterPortraitFile() (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("window context not initialized")
+	}
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Select Character Portrait",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "Image Files (*.png, *.jpg, *.jpeg)",
+				Pattern:     "*.png;*.jpg;*.jpeg",
+			},
+		},
+	})
+}
+
+// SetCharacterPortrait imports and stores a portrait image for the given character.
+func (a *App) SetCharacterPortrait(key string, path string) (characters.PortraitRef, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.PortraitRef{}, err
+	}
+	return charm.SetPortrait(key, path)
+}
+
+// ClearCharacterPortrait removes any custom or auto-captured portrait for the given character.
+func (a *App) ClearCharacterPortrait(key string) error {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return err
+	}
+	return charm.ClearPortrait(key)
+}
+
+// SetCharacterEmblemPortrait switches the given character to the non-bust class/alliance emblem.
+func (a *App) SetCharacterEmblemPortrait(key string) (characters.PortraitRef, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.PortraitRef{}, err
+	}
+	return charm.SetEmblemPortrait(key)
+}
+
+// GetCharacterPortrait returns the stored portrait data URL for a character, if any.
+func (a *App) GetCharacterPortrait(key string) (string, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return "", err
+	}
+	return charm.GetPortraitDataURL(key)
+}
+
+// MatchCharacterAutoCapture checks for a recent Advisor capture marker and matches it to a screenshot.
+func (a *App) MatchCharacterAutoCapture() (string, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return "", err
+	}
+	return charm.MatchAutoCapture(time.Now().UTC())
 }

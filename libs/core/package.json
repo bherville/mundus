@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "0.60.1",
+  "version": "0.62.3",
   "private": true,
   "description": "Mundus Core Library"
 }

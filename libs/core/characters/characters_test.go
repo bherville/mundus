@@ -1,0 +1,433 @@
+package characters
+
+import (
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/store"
+)
+
+type stubStore struct {
+	cfg store.Config
+}
+
+func (s *stubStore) ListInstalled() ([]domain.Addon, error)          { return nil, nil }
+func (s *stubStore) Install(domain.AddonMetadata, []byte) error      { return nil }
+func (s *stubStore) Remove(string) error                             { return nil }
+func (s *stubStore) UpdateAddonMetadata(domain.Addon) error          { return nil }
+func (s *stubStore) GetConfig() (store.Config, error)                { return s.cfg, nil }
+func (s *stubStore) SaveConfig(cfg store.Config) error               { s.cfg = cfg; return nil }
+func (s *stubStore) GetActiveContext() string                        { return "Live" }
+func (s *stubStore) SetActiveContext(string) error                   { return nil }
+
+func createTempPNG(t *testing.T, path string, w, h int, c color.RGBA) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			img.SetRGBA(x, y, c)
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLookupAndIconURL(t *testing.T) {
+	cls := ResolveClass(117, "")
+	if cls.Name != "Arcanist" || cls.Slug != "arcanist" {
+		t.Fatalf("unexpected class resolution: %+v", cls)
+	}
+	race, defAlliance := ResolveRace(7, "")
+	if race.Name != "High Elf" || race.Slug != "altmer" || defAlliance != 3 {
+		t.Fatalf("unexpected race resolution: %+v, alliance=%d", race, defAlliance)
+	}
+	if got := ResolveGender(1, ""); got != "female" {
+		t.Fatalf("expected female for gender 1, got %q", got)
+	}
+	if got := ResolveGender(2, ""); got != "male" {
+		t.Fatalf("expected male for gender 2, got %q", got)
+	}
+	iconURL := ResolveIconURL(`/esoui/art/icons/Gear_Altmer_Heavy_Chest_A.dds`)
+	wantURL := "https://eso-hub.com/storage/icons/gear_altmer_heavy_chest_a.png"
+	if iconURL != wantURL {
+		t.Fatalf("ResolveIconURL = %q, want %q", iconURL, wantURL)
+	}
+}
+
+func TestParserFullAndFallback(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	luaContent := `MundusAdvisor_SavedVars =
+{
+	["modules"] =
+	{
+		["inventory"] =
+		{
+			["enabled"] = true,
+			["data"] =
+			{
+				["accounts"] =
+				{
+					["@TestAcct"] =
+					{
+						["knownCharacters"] =
+						{
+							[1] =
+							{
+								["id"] = "1001",
+								["name"] = "Basic Alt^Fx",
+								["className"] = 4,
+								["level"] = 22,
+								["scannedAt"] = 1794700000,
+								["zone"] = "Auridon",
+							},
+						},
+					},
+				},
+			},
+		},
+		["characters"] =
+		{
+			["enabled"] = true,
+			["data"] =
+			{
+				["portraitCaptureMode"] = "hotkey",
+				["portrait"] =
+				{
+					["charId"] = "99999999",
+					["charName"] = "Valmorian^Mx",
+					["accountName"] = "@TestAcct",
+					["requestedAt"] = 1794750000,
+					["mode"] = "hotkey",
+					["seq"] = 42,
+				},
+				["accounts"] =
+				{
+					["@TestAcct"] =
+					{
+						["characters"] =
+						{
+							["99999999"] =
+							{
+								["id"] = "99999999",
+								["name"] = "Valmorian^Mx",
+								["scannedAt"] = 1794750000,
+								["server"] = "NA Megaserver",
+								["zone"] = "Summerset",
+								["race"] = { ["id"] = 7, ["name"] = "High Elf" },
+								["gender"] = 2,
+								["alliance"] = { ["id"] = 3, ["name"] = "Aldmeri Dominion" },
+								["class"] = { ["id"] = 2, ["name"] = "Sorcerer" },
+								["level"] = 50,
+								["championPoints"] = { ["earned"] = 1650, ["spent"] = 1650 },
+								["attributes"] = { ["health"] = 0, ["magicka"] = 64, ["stamina"] = 0 },
+								["stats"] = { ["maxMagicka"] = 34200, ["spellPower"] = 5100 },
+								["equipment"] =
+								{
+									["0"] =
+									{
+										["slot"] = 0,
+										["name"] = "Zaan's Visage",
+										["itemId"] = 139398,
+										["quality"] = 5,
+										["trait"] = "Divines",
+										["setName"] = "Zaan",
+										["level"] = 50,
+										["cp"] = 160,
+										["enchant"] = "Maximum Magicka",
+										["icon"] = "/esoui/art/icons/gear_monster_zaan_head_a.dds",
+									},
+								},
+								["appearance"] =
+								{
+									["outfit"] = { ["index"] = 1, ["name"] = "Arcane Battlemage" },
+									["active"] =
+									{
+										["costume"] = { ["id"] = 555, ["name"] = "High Collared Coin Ball Gown", ["icon"] = "/esoui/art/icons/collectible_costume.dds" },
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(luaContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	parser := NewParser()
+	parsed, err := parser.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	if !parsed.CharactersModuleDetected {
+		t.Fatal("expected CharactersModuleDetected=true")
+	}
+	if parsed.AddonCaptureMode != "hotkey" {
+		t.Fatalf("expected AddonCaptureMode=hotkey, got %q", parsed.AddonCaptureMode)
+	}
+	if parsed.LastMarker == nil || parsed.LastMarker.Seq != 42 || parsed.LastMarker.CharName != "Valmorian" {
+		t.Fatalf("unexpected LastMarker: %+v", parsed.LastMarker)
+	}
+	if len(parsed.Characters) != 2 {
+		t.Fatalf("expected 2 characters, got %d", len(parsed.Characters))
+	}
+
+	var basic, full *Character
+	for i := range parsed.Characters {
+		c := &parsed.Characters[i]
+		switch c.Name {
+		case "Basic Alt":
+			basic = c
+		case "Valmorian":
+			full = c
+		}
+	}
+	if basic == nil || basic.DataLevel != DataLevelBasic || basic.Class.Name != "Warden" || basic.Level != 22 {
+		t.Fatalf("unexpected basic character: %+v", basic)
+	}
+	if full == nil || full.DataLevel != DataLevelFull {
+		t.Fatalf("unexpected full character: %+v", full)
+	}
+	if full.Race.Slug != "altmer" || full.Gender != "male" || full.Alliance.Slug != "aldmeri-dominion" {
+		t.Fatalf("unexpected full identity: race=%+v gender=%q alliance=%+v", full.Race, full.Gender, full.Alliance)
+	}
+	if full.ChampionPoints != 1650 || full.Attributes["magicka"] != 64 || full.Stats["maxMagicka"] != 34200 {
+		t.Fatalf("unexpected full stats: cp=%d attrs=%v stats=%v", full.ChampionPoints, full.Attributes, full.Stats)
+	}
+	if len(full.Equipment) != 1 || full.Equipment[0].SlotKey != "head" || full.Equipment[0].QualityName != "Legendary" {
+		t.Fatalf("unexpected full equipment: %+v", full.Equipment)
+	}
+	if full.Appearance.Outfit == nil || full.Appearance.Outfit.Name != "Arcane Battlemage" {
+		t.Fatalf("unexpected appearance outfit: %+v", full.Appearance)
+	}
+	if full.Appearance.Active["costume"].Name != "High Collared Coin Ball Gown" {
+		t.Fatalf("unexpected active costume: %+v", full.Appearance.Active)
+	}
+}
+
+func TestManagerMergePortraitsAndAutoCapture(t *testing.T) {
+	tmp := t.TempDir()
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	ssDir := filepath.Join(liveDir, "Screenshots")
+	portraitsDir := filepath.Join(tmp, "portraits")
+
+	if err := os.MkdirAll(filepath.Join(addonsDir, "MundusAdvisor"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(ssDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// AddOnSettings.txt defines two characters, one of which will be hidden.
+	addonSettings := "#NA Megaserver-Valmorian\n#NA Megaserver-Hidden Mule\n"
+	if err := os.WriteFile(filepath.Join(liveDir, "AddOnSettings.txt"), []byte(addonSettings), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC()
+	svLua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["portraitCaptureMode"] = "hotkey",
+				["portrait"] = {
+					["charId"] = "99999999",
+					["charName"] = "Valmorian",
+					["accountName"] = "@TestAcct",
+					["requestedAt"] = ` + itoa(int(now.Unix())) + `,
+					["mode"] = "hotkey",
+					["seq"] = 7,
+				},
+				["accounts"] = {
+					["@TestAcct"] = {
+						["characters"] = {
+							["99999999"] = {
+								["id"] = "99999999",
+								["name"] = "Valmorian",
+								["level"] = 50,
+								["race"] = { ["id"] = 1, ["name"] = "Breton" },
+								["gender"] = 2,
+								["class"] = { ["id"] = 6, ["name"] = "Templar" },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(filepath.Join(svDir, "MundusAdvisor.lua"), []byte(svLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Create a screenshot inside Screenshots dir and a symlink (which must be rejected).
+	shotPath := filepath.Join(ssDir, "Screenshot_20261115.png")
+	createTempPNG(t, shotPath, 1000, 800, color.RGBA{R: 120, G: 80, B: 40, A: 255})
+	symlinkPath := filepath.Join(ssDir, "evil_link.png")
+	_ = os.Symlink(shotPath, symlinkPath)
+
+	st := &stubStore{
+		cfg: store.Config{
+			AddonPath:              addonsDir,
+			SavedVariablesPath:     svDir,
+			DefaultContext:         "Live",
+			Contexts:               map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
+			HiddenScopes:           []string{"char:NA Megaserver-Hidden Mule"},
+			CharactersAutoPortrait: true,
+		},
+	}
+
+	mgr, err := NewManager(st, portraitsDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	status, err := mgr.GetShowcaseStatus()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !status.AdvisorInstalled || !status.CharactersModuleDetected || !status.SavedVariablesFound {
+		t.Fatalf("unexpected showcase status: %+v", status)
+	}
+
+	chars, err := mgr.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(chars) != 1 || chars[0].Name != "Valmorian" || chars[0].Key != "char:NA Megaserver-Valmorian" {
+		t.Fatalf("unexpected merged chars: %+v", chars)
+	}
+	if chars[0].Portrait.Source != PortraitSourceGenerated {
+		t.Fatalf("expected default generated portrait, got %q", chars[0].Portrait.Source)
+	}
+
+	// Symlink listing must skip evil_link.png
+	shots, err := mgr.ListScreenshots()
+	if err != nil || len(shots) != 1 || shots[0].Name != "Screenshot_20261115.png" {
+		t.Fatalf("unexpected screenshot list: %+v (err=%v)", shots, err)
+	}
+
+	// Direct SetPortrait must reject symlinks
+	if _, err := mgr.SetPortrait(chars[0].Key, symlinkPath); err == nil {
+		t.Fatal("expected symlink portrait to be rejected")
+	}
+
+	// Auto capture should match seq=7 and store portrait as source="auto"
+	matchedKey, err := mgr.MatchAutoCapture(now.Add(2 * time.Second))
+	if err != nil || matchedKey != chars[0].Key {
+		t.Fatalf("MatchAutoCapture = (%q, %v), want %q", matchedKey, err, chars[0].Key)
+	}
+	chars, _ = mgr.List()
+	if chars[0].Portrait.Source != PortraitSourceAuto || !strings.HasPrefix(chars[0].Portrait.DataURL, "data:image/jpeg;base64,") {
+		t.Fatalf("expected auto portrait with jpeg data URL, got source=%q len=%d", chars[0].Portrait.Source, len(chars[0].Portrait.DataURL))
+	}
+
+	// Manual portrait overrides auto and locks against subsequent auto captures
+	manualShot := filepath.Join(tmp, "manual.png")
+	createTempPNG(t, manualShot, 900, 900, color.RGBA{R: 10, G: 20, B: 200, A: 255})
+	if _, err := mgr.SetPortrait(chars[0].Key, manualShot); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mgr.portraits.SetPortrait(chars[0].Key, shotPath, PortraitSourceAuto); err != ErrManualPortraitLocked {
+		t.Fatalf("expected ErrManualPortraitLocked, got %v", err)
+	}
+
+	// Clearing manual portrait returns to generated
+	if err := mgr.ClearPortrait(chars[0].Key); err != nil {
+		t.Fatal(err)
+	}
+	chars, _ = mgr.List()
+	if chars[0].Portrait.Source != PortraitSourceGenerated {
+		t.Fatalf("expected generated after clear, got %q", chars[0].Portrait.Source)
+	}
+
+	// Switching to emblem sets source="emblem" and blocks auto overwrite
+	if ref, err := mgr.SetEmblemPortrait(chars[0].Key); err != nil || ref.Source != PortraitSourceEmblem {
+		t.Fatalf("SetEmblemPortrait = (%+v, %v), want source=emblem", ref, err)
+	}
+	if _, err := mgr.portraits.SetPortrait(chars[0].Key, shotPath, PortraitSourceAuto); err != ErrManualPortraitLocked {
+		t.Fatalf("expected ErrManualPortraitLocked on emblem mode, got %v", err)
+	}
+	chars, _ = mgr.List()
+	if chars[0].Portrait.Source != PortraitSourceEmblem {
+		t.Fatalf("expected emblem portrait source, got %q", chars[0].Portrait.Source)
+	}
+}
+
+func TestParser_KnownCharactersDemographics(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	lua := `MundusAdvisor_SavedVars = {
+	["Default"] = {
+		["@Tester"] = {
+			["$AccountWide"] = {
+				["modules"] = {
+					["characters"] = {
+						["enabled"] = true,
+						["data"] = {
+							["accounts"] = {
+								["@Tester"] = {
+									["knownCharacters"] = {
+										["888888888888"] = {
+											["id"] = "888888888888",
+											["name"] = "Unvisited Alt^f",
+											["server"] = "NA Megaserver",
+											["raceId"] = 7,
+											["gender"] = 2,
+											["allianceId"] = 1,
+											["classId"] = 117,
+											["level"] = 50,
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(lua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := NewParser()
+	parsed, err := p.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	if len(parsed.Characters) != 1 {
+		t.Fatalf("expected 1 character, got %d", len(parsed.Characters))
+	}
+	alt := parsed.Characters[0]
+	if alt.Name != "Unvisited Alt" || alt.Race.Slug != "altmer" || alt.Gender != "male" || alt.Class.Slug != "arcanist" || alt.Alliance.Slug != "daggerfall-covenant" {
+		t.Fatalf("unexpected alt demographics: %+v", alt)
+	}
+}

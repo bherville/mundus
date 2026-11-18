@@ -10,13 +10,15 @@ import {
   RefreshCw,
   CheckCircle,
   Clock,
+  Store,
 } from "lucide-react";
-import { api, AdminStats } from "../api";
+import { api, AdminStats, VendorOverviewResponse } from "../api";
 
 interface DashboardViewProps {
   onNavigateUsers: () => void;
   onNavigateShares: () => void;
   onNavigateRelationships: () => void;
+  onNavigateVendors: () => void;
   onOpenPurgeModal: () => void;
 }
 
@@ -24,9 +26,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigateUsers,
   onNavigateShares,
   onNavigateRelationships,
+  onNavigateVendors,
   onOpenPurgeModal,
 }) => {
   const [stats, setStats] = useState<AdminStats | null>(null);
+  const [vendorOverview, setVendorOverview] =
+    useState<VendorOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cleanupMessage, setCleanupMessage] = useState<string | null>(null);
@@ -37,8 +42,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getStats();
-      setStats(res.stats);
+      const [statsRes, vendorsRes] = await Promise.all([
+        api.getStats(),
+        api.getVendorOverview().catch(() => null),
+      ]);
+      setStats(statsRes.stats);
+      setVendorOverview(vendorsRes);
     } catch (err: any) {
       setError(err.message || "Failed to load database stats");
     } finally {
@@ -108,11 +117,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-white tracking-tight">
+          <h2 className="text-2xl font-bold text-neutral-100 tracking-tight">
             Database Overview
           </h2>
-          <p className="text-sm text-gray-400 mt-1">
-            Real-time aggregate status of Mundus Social D1 storage.
+          <p className="text-sm text-neutral-400 mt-1">
+            Real-time aggregate status of Mundus Cloudflare D1 storage.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -251,6 +260,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
           </div>
         </div>
+      </div>
+
+      {/* Weekly Vendor Rests Summary Banner */}
+      <div
+        onClick={onNavigateVendors}
+        className="glass-interactive rounded-3xl p-6 cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-white/[0.08]"
+      >
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-400 shadow-[0_0_20px_rgba(212,175,55,0.18)] shrink-0">
+            <Store className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h3 className="text-base sm:text-lg font-bold text-neutral-100">
+                Weekly Vendor Rests
+              </h3>
+              {vendorOverview?.purge_hold_active && (
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  Purge Hold Active
+                </span>
+              )}
+            </div>
+            <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
+              {vendorOverview
+                ? `${vendorOverview.total_rotations} stored rotation(s) across ${vendorOverview.vendors.length} vendors • ${vendorOverview.total_item_details} cached ESO-Hub tooltips`
+                : "Inspect current & historical vendor rotations, toggle scrapers, and manage D1 cache."}
+            </p>
+          </div>
+        </div>
+        <span className="text-xs sm:text-sm font-semibold text-amber-400 shrink-0">
+          Manage Vendors &rarr;
+        </span>
       </div>
 
       {/* Maintenance & Operational Tools */}

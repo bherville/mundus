@@ -1,5 +1,59 @@
 # desktop-backend
 
+## 0.62.3
+
+## 0.62.2
+
+### Features
+
+- **Public Weekly Vendors Web Page**: Added a public Weekly Vendor Rests web interface at `https://apps.bherville.com/mundus/vendors/` showing current and historical vendor stock for all six rotating ESO vendors with live reset countdowns, search, multi-facet filters, shareable filter URLs, and expandable ESO-Hub item details.
+
+### Documentation & Help
+
+- **Weekly Vendors Web Guide**: Documented the public Weekly Vendors web interface in the Dashboard & Weekly Reset Tracker guide. [Help: dashboard-and-vendors#weekly-vendors-on-the-web]
+
+## 0.62.1
+
+### Features
+
+- **Public Weekly Vendors Web Page**: Added a public Weekly Vendor Rests web interface at `https://apps.bherville.com/mundus/vendors/` showing current and historical vendor stock for all six rotating ESO vendors with live reset countdowns, search, multi-facet filters, shareable filter URLs, and expandable ESO-Hub item details.
+
+### Documentation & Help
+
+- **Weekly Vendors Web Guide**: Documented the public Weekly Vendors web interface in the Dashboard & Weekly Reset Tracker guide. [Help: dashboard-and-vendors#weekly-vendors-on-the-web]
+
+## 0.62.0
+
+## 0.61.2
+
+### Improvements
+
+- **Unvisited Alt Portrait Busts**: Characters on the same account that have not been logged into yet now display their illustrated race/gender bust automatically as soon as Mundus Advisor runs on any character on that account. [Help: characters#portraits]
+
+- **Class Emblem Portrait Option**: Added a secondary **Use Class Emblem** option in the portrait picker (and `mundus-cli characters portrait set-emblem`) to display the non-bust class/alliance icon for any character.
+
+## 0.61.1
+
+### Improvements
+
+- **Character Portrait Busts**: Added the remaining 7 illustrated race/gender portrait busts (`Dunmer Female`, `Bosmer Male/Female`, `Khajiit Male/Female`, and `Redguard Male/Female`), completing illustrated coverage for all 10 playable ESO races. [Help: characters#portraits]
+
+## 0.61.0
+
+### Features
+
+- **Character Showcase Page**: Added a new **Characters** view (`#/characters`) to browse characters across your ESO accounts, inspect attribute points and combat stats, review an equipped gear paper-doll with active set counts, and view equipped cosmetic collectibles. [Help: characters#overview]
+
+- **Character Portraits & Auto-Capture**: Added layered character portraits combining locally stored manual/auto-captured ESO screenshots with race/gender illustrated busts and class/alliance emblem fallbacks, plus a portrait picker modal and automatic screenshot matching that never overwrites manual portraits. [Help: characters#portraits]
+
+- **Characters Dashboard Widget**: Added a built-in **Characters** widget to the customizable Dashboard showing your roster summary and quick navigation to any character.
+
+- **CLI Character Commands**: Added `mundus-cli characters` subcommands (`list`, `show`, `screenshots`, `portrait set`, `portrait clear`, `portrait capture-status`) for inspecting character data and managing local portraits from the terminal.
+
+### Documentation & Help
+
+- **Character Showcase Guide**: Added a comprehensive Character Showcase help article and updated the Getting Started, Scopes & Profiles, and CLI Reference guides.
+
 ## 0.60.1
 
 ### Fixes

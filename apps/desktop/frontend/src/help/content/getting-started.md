@@ -73,3 +73,7 @@ Mundus supports multiple game installations simultaneously (e.g., Live, PTS, EU,
   # Run a single command against a specific context
   mundus-cli -c PTS addons list
   ```
+
+## Exploring Your Character Showcase {#character-showcase}
+
+Once you have installed **Mundus Advisor** and logged into your Elder Scrolls Online characters, open the **Characters** page (`mundus://view/characters`) to browse their stats, equipped gear paper-doll, active cosmetics, and portraits. See [Character Showcase](characters#overview) for details.

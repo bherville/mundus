@@ -9,6 +9,7 @@ import { esoui } from "../models";
 import { profile } from "../models";
 import { share } from "../models";
 import { social } from "../models";
+import { characters } from "../models";
 
 export function AnalyzeLoadImpact(): Promise<
   Record<string, domain.LoadMetrics>
@@ -358,3 +359,25 @@ export function RemoveVendorWatchItem(arg1: string): Promise<Array<any>>;
 export function GetVendorItemDetails(arg1: string): Promise<any>;
 
 export function ToggleManualItemOwnership(arg1: string, arg2: boolean): Promise<void>;
+
+export function GetCharacters(): Promise<Array<characters.Character>>;
+
+export function GetCharacter(arg1: string): Promise<characters.Character>;
+
+export function GetCharacterShowcaseStatus(): Promise<characters.ShowcaseStatus>;
+
+export function ListCharacterScreenshots(): Promise<Array<characters.ScreenshotInfo>>;
+
+export function PickCharacterPortraitFile(): Promise<string>;
+
+export function SetCharacterPortrait(
+  arg1: string,
+  arg2: string,
+): Promise<characters.PortraitRef>;
+
+export function ClearCharacterPortrait(arg1: string): Promise<void>;
+export function SetCharacterEmblemPortrait(arg1: string): Promise<characters.PortraitRef>;
+
+export function GetCharacterPortrait(arg1: string): Promise<string>;
+
+export function MatchCharacterAutoCapture(): Promise<string>;

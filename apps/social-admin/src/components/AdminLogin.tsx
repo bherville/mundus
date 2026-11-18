@@ -56,20 +56,20 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess }) => {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="max-w-md w-full glass rounded-2xl p-8 border border-white/10 shadow-2xl relative overflow-hidden">
+      <div className="max-w-md w-full glass rounded-3xl p-8 border border-white/[0.08] shadow-2xl relative overflow-hidden">
         {/* Ambient Top Glow */}
         <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-64 h-32 bg-amber-500/10 blur-3xl pointer-events-none rounded-full" />
 
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 mb-4 shadow-lg shadow-amber-500/10">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-amber-400/15 border border-amber-400/30 mb-4 shadow-[0_0_25px_rgba(212,175,55,0.2)]">
             <Shield className="w-7 h-7 text-amber-400" />
           </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            Mundus Social Admin
+          <h1 className="text-2xl font-extrabold text-neutral-100 tracking-tight">
+            Mundus Admin
           </h1>
-          <p className="text-sm text-gray-400 mt-2">
-            Secure database console for managing user handles, tokens, and
-            social sharing.
+          <p className="text-sm text-neutral-400 mt-2">
+            Operations console for user handles, social sharing, and Weekly
+            Vendor Rests.
           </p>
         </div>
 
@@ -159,12 +159,12 @@ export const AdminLogin: React.FC<AdminLoginProps> = ({ onSuccess }) => {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-white/5 flex items-center justify-between text-[11px] text-gray-500">
+        <div className="mt-8 pt-6 border-t border-white/[0.08] flex items-center justify-between text-[11px] text-neutral-500">
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
             <span>Cloudflare Zero Trust Protected</span>
           </div>
-          <span>v0.42</span>
+          <span className="font-mono">apps.bherville.com</span>
         </div>
       </div>
     </div>

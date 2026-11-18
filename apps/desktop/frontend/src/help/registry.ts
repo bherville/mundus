@@ -253,6 +253,8 @@ export function getDefaultTopicForView(view?: string, subView?: string): string 
       return "backups-and-cloud#creating-and-restoring";
     case "profiles":
       return "scopes-and-profiles#role-profiles";
+    case "characters":
+      return "characters#overview";
     case "queue":
       return "troubleshooting-and-performance#task-queue";
     case "setup":

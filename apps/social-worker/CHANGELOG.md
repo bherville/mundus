@@ -1,5 +1,35 @@
 # social-worker
 
+## 0.62.3
+
+### Patch Changes
+
+### Improvements
+
+- **Unified Bherville Apps Design System**: Aligned the Public Weekly Vendors site (`/mundus/vendors/`), Mundus Admin Console (`/mundus/admin/`), standalone Mundus web landing page, and email verification screen with the `apps.bherville.com` obsidian, gold, and cyan glassmorphism theme and floating pill navigation.
+- **Weekly Vendors Hero & Card Polish**: Added live Weekend and Tuesday Reset countdown status cards, quality-accented item cards, and streamlined filter controls on `/mundus/vendors/`.
+- **Mundus Admin Console Polish**: Unified admin branding to **Mundus Admin**, added a mobile navigation drawer, and added a Weekly Vendor Rests overview banner on the admin Dashboard.
+
+## 0.62.2
+
+## 0.62.1
+
+## 0.62.0
+
+### Minor Changes
+
+### Features
+
+- **Extended Weekly Vendor Coverage**: Added live weekly inventory tracking for the Imperial City **Tel Var Equipment Merchant** and **Chronicler Firandil** (Scholarium Script Merchant) alongside the existing weekend and Infinite Archive vendors.
+- **Pluggable Vendor Data Sources**: Weekly vendor data sources can now be inspected, refreshed individually, or enabled and disabled cleanly by administrators, with automatic fallback to curated baseline data when live sources are unavailable.
+- **Public Weekly Vendors Web Proxy**: Added routing support to serve the public Weekly Vendors web view directly at `https://apps.bherville.com/mundus/vendors` without disrupting existing desktop and CLI feeds.
+
+## 0.61.2
+
+## 0.61.1
+
+## 0.61.0
+
 ## 0.60.1
 
 ## 0.60.0

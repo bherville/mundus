@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -275,5 +277,76 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	}
 	if !app.CheckService("social_sharing") {
 		t.Errorf("expected CheckService alias to return true for social_sharing")
+	}
+}
+
+func TestCharacters_AppMethods(t *testing.T) {
+	tmp := t.TempDir()
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	if err := os.MkdirAll(filepath.Join(addonsDir, "MundusAdvisor"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(liveDir, "AddOnSettings.txt"), []byte("#NA Megaserver-TestHero\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	svLua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["portraitCaptureMode"] = "login",
+				["accounts"] = {
+					["@Tester"] = {
+						["characters"] = {
+							["12345678"] = {
+								["id"] = "12345678",
+								["name"] = "TestHero",
+								["level"] = 50,
+								["race"] = { ["id"] = 4, ["name"] = "Dark Elf" },
+								["gender"] = 1,
+								["class"] = { ["id"] = 3, ["name"] = "Nightblade" },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(filepath.Join(svDir, "MundusAdvisor.lua"), []byte(svLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mock := &mockStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts:           map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
+		},
+	}
+	app := &App{storer: mock}
+
+	chars, err := app.GetCharacters()
+	if err != nil {
+		t.Fatalf("GetCharacters failed: %v", err)
+	}
+	if len(chars) != 1 || chars[0].Name != "TestHero" || chars[0].Race.Slug != "dunmer" {
+		t.Fatalf("unexpected GetCharacters result: %+v", chars)
+	}
+
+	got, err := app.GetCharacter(chars[0].Key)
+	if err != nil || got.Class.Name != "Nightblade" {
+		t.Fatalf("GetCharacter failed: %+v err=%v", got, err)
+	}
+
+	status, err := app.GetCharacterShowcaseStatus()
+	if err != nil || !status.AdvisorInstalled || !status.CharactersModuleDetected || status.Capture.AddonCaptureMode != "login" {
+		t.Fatalf("unexpected GetCharacterShowcaseStatus: %+v err=%v", status, err)
 	}
 }

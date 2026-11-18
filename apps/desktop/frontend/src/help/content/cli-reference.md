@@ -76,6 +76,96 @@ Restore a backup from a zip file
 mundus-cli backup restore [filename]
 ```
 
+## `mundus-cli characters`
+
+Inspect your ESO characters, stats, equipped gear, appearance, and portraits
+
+Inspect discovered Elder Scrolls Online characters and showcase snapshots
+exported by the Mundus Advisor Characters module, and manage local portraits
+from your ESO Screenshots directory or custom image files.
+
+**Aliases:** `character`, `char`, `chars`
+
+```bash
+mundus-cli characters
+```
+
+## `mundus-cli characters list`
+
+List all discovered and scanned characters
+
+```bash
+mundus-cli characters list [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--account` | - | "" | Filter characters by ESO account name (e.g. @Account) |
+
+## `mundus-cli characters portrait`
+
+Manage character portraits and inspect auto-capture status
+
+```bash
+mundus-cli characters portrait
+```
+
+## `mundus-cli characters portrait capture-status`
+
+Show Mundus Advisor portrait capture mode and matching status
+
+```bash
+mundus-cli characters portrait capture-status
+```
+
+## `mundus-cli characters portrait clear`
+
+Remove a custom or auto-captured portrait and restore the default bust
+
+```bash
+mundus-cli characters portrait clear <name-or-key>
+```
+
+## `mundus-cli characters portrait set`
+
+Set a custom portrait from a file path or ESO screenshot filename
+
+```bash
+mundus-cli characters portrait set <name-or-key> <file-or-screenshot>
+```
+
+## `mundus-cli characters portrait set-emblem`
+
+Use the non-bust class/alliance emblem icon instead of a portrait bust
+
+```bash
+mundus-cli characters portrait set-emblem <name-or-key>
+```
+
+## `mundus-cli characters screenshots`
+
+List available screenshots in your ESO Screenshots folder
+
+```bash
+mundus-cli characters screenshots
+```
+
+## `mundus-cli characters show`
+
+Show detailed character stats, equipped gear, or appearance
+
+```bash
+mundus-cli characters show <name-or-key> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--section` | - | `all` | Section to display: all, stats, gear, appearance |
+
 ## `mundus-cli context`
 
 Manage addon contexts

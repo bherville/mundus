@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from "react";
-import { Navbar } from "./components/Navbar";
+import { Navbar, AdminTab } from "./components/Navbar";
 import { AdminLogin } from "./components/AdminLogin";
 import { DashboardView } from "./components/DashboardView";
 import { UsersView } from "./components/UsersView";
 import { SharesView } from "./components/SharesView";
 import { RelationshipsView } from "./components/RelationshipsView";
+import { VendorsView } from "./components/VendorsView";
 import { MaintenanceModal } from "./components/MaintenanceModal";
 import { getStoredToken, setStoredToken, api } from "./api";
 
@@ -14,9 +15,7 @@ export function App() {
   });
   const [checkingAuth, setCheckingAuth] = useState<boolean>(!getStoredToken());
 
-  const [currentTab, setCurrentTab] = useState<
-    "dashboard" | "users" | "shares" | "relationships"
-  >("dashboard");
+  const [currentTab, setCurrentTab] = useState<AdminTab>("dashboard");
   const [purgeModalOpen, setPurgeModalOpen] = useState(false);
 
   useEffect(() => {
@@ -80,19 +79,40 @@ export function App() {
             onNavigateUsers={() => setCurrentTab("users")}
             onNavigateShares={() => setCurrentTab("shares")}
             onNavigateRelationships={() => setCurrentTab("relationships")}
+            onNavigateVendors={() => setCurrentTab("vendors")}
             onOpenPurgeModal={() => setPurgeModalOpen(true)}
           />
         )}
         {currentTab === "users" && <UsersView />}
         {currentTab === "shares" && <SharesView />}
         {currentTab === "relationships" && <RelationshipsView />}
+        {currentTab === "vendors" && <VendorsView />}
       </main>
 
-      <footer className="border-t border-white/5 py-4 text-center text-xs text-gray-500 bg-[#090a0f]">
-        <p>
-          Mundus Social Administration &bull; Cloudflare D1 &bull;
-          apps.bherville.com/mundus/admin
-        </p>
+      <footer className="border-t border-white/[0.06] py-5 text-xs text-neutral-500 bg-[#090a0f]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <p>
+            Mundus Administration &bull; Cloudflare D1 &bull;{" "}
+            <span className="font-mono">apps.bherville.com/mundus/admin</span>
+          </p>
+          <div className="flex items-center gap-4">
+            <a href="/" className="hover:text-amber-400 transition-colors">
+              Bherville Apps
+            </a>
+            <a
+              href="/mundus"
+              className="hover:text-amber-400 transition-colors"
+            >
+              Mundus App
+            </a>
+            <a
+              href="/mundus/vendors/"
+              className="hover:text-amber-400 transition-colors"
+            >
+              Weekly Vendors
+            </a>
+          </div>
+        </div>
       </footer>
 
       <MaintenanceModal
