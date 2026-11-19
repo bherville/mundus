@@ -48,6 +48,11 @@ type TicketRequest struct {
 	SubmittedAtLocal   string              `json:"submitted_at_local,omitempty"`
 	OS                 string              `json:"os,omitempty"`
 	Arch               string              `json:"arch,omitempty"`
+	OSVersion          string              `json:"os_version,omitempty"`
+	CPUModel           string              `json:"cpu_model,omitempty"`
+	CPUCores           int                 `json:"cpu_cores,omitempty"`
+	MemoryGB           string              `json:"memory_gb,omitempty"`
+	Display            string              `json:"display,omitempty"`
 	Diagnostics        *DiagnosticsSummary `json:"diagnostics,omitempty"`
 }
 
@@ -72,6 +77,11 @@ type TicketPreview struct {
 	SubmittedAtLocal  string                    `json:"submitted_at_local,omitempty"`
 	OS                string                    `json:"os,omitempty"`
 	Arch              string                    `json:"arch,omitempty"`
+	OSVersion         string                    `json:"os_version,omitempty"`
+	CPUModel          string                    `json:"cpu_model,omitempty"`
+	CPUCores          int                       `json:"cpu_cores,omitempty"`
+	MemoryGB          string                    `json:"memory_gb,omitempty"`
+	Display           string                    `json:"display,omitempty"`
 }
 
 // SubmitResponse is returned by the feedback relay when a ticket is created on GitLab.
@@ -88,6 +98,10 @@ type DefaultsResponse struct {
 	SubmittedAtLocal     string           `json:"submitted_at_local"`
 	OS                   string           `json:"os"`
 	Arch                 string           `json:"arch"`
+	OSVersion            string           `json:"os_version,omitempty"`
+	CPUModel             string           `json:"cpu_model,omitempty"`
+	CPUCores             int              `json:"cpu_cores,omitempty"`
+	MemoryGB             string           `json:"memory_gb,omitempty"`
 	Categories           []CategoryOption `json:"categories"`
 	FeedbackEnabled      bool             `json:"feedback_enabled"`
 	FeedbackMetadataMode string           `json:"feedback_metadata_mode"`

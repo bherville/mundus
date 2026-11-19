@@ -2840,6 +2840,11 @@ describe("Mundus Worker Endpoints", () => {
           submitted_at_iso: "2026-11-19T20:45:00Z",
           os: "linux",
           arch: "amd64",
+          os_version: "Fedora Linux 41",
+          cpu_model: "AMD Ryzen 9 7950X",
+          cpu_cores: 32,
+          memory_gb: "64.0 GB",
+          display: "2560x1440 (1x)",
         }),
       });
 
@@ -2856,7 +2861,14 @@ describe("Mundus Worker Endpoints", () => {
       expect(capturedPayload.labels).toContain("user-feedback");
       expect(capturedPayload.description).toContain("v0.65.3");
       expect(capturedPayload.description).toContain("2026-11-19T20:45:00Z");
-      expect(capturedPayload.description).toContain("linux/amd64");
+      expect(capturedPayload.description).toContain(
+        "linux/amd64 (Fedora Linux 41)",
+      );
+      expect(capturedPayload.description).toContain(
+        "AMD Ryzen 9 7950X (32 logical cores)",
+      );
+      expect(capturedPayload.description).toContain("64.0 GB");
+      expect(capturedPayload.description).toContain("2560x1440 (1x)");
     });
 
     it("creates a privacy-minimal GitLab issue when user omits version and local system info", async () => {

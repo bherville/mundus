@@ -1616,6 +1616,28 @@ export default {
         includeSystemInfo && typeof body.arch === "string"
           ? body.arch.trim().slice(0, 32)
           : "";
+      const osVersion =
+        includeSystemInfo && typeof body.os_version === "string"
+          ? body.os_version.trim().slice(0, 100)
+          : "";
+      const cpuModel =
+        includeSystemInfo && typeof body.cpu_model === "string"
+          ? body.cpu_model.trim().slice(0, 120)
+          : "";
+      const cpuCores =
+        includeSystemInfo &&
+        typeof body.cpu_cores === "number" &&
+        body.cpu_cores > 0
+          ? Math.min(Math.floor(body.cpu_cores), 1024)
+          : 0;
+      const memoryGb =
+        includeSystemInfo && typeof body.memory_gb === "string"
+          ? body.memory_gb.trim().slice(0, 32)
+          : "";
+      const displayInfo =
+        includeSystemInfo && typeof body.display === "string"
+          ? body.display.trim().slice(0, 64)
+          : "";
 
       const steps =
         typeof body.steps_to_reproduce === "string"
@@ -1652,11 +1674,26 @@ export default {
       }
 
       if (includeSystemInfo && (osName || archName)) {
-        mdLines.push(
-          `- **Platform**: \`${[osName, archName].filter(Boolean).join("/")}\``,
-        );
+        const platBase = [osName, archName].filter(Boolean).join("/");
+        const platFull = osVersion ? `${platBase} (${osVersion})` : platBase;
+        mdLines.push(`- **Platform**: \`${platFull}\``);
+        if (cpuModel && cpuCores > 0) {
+          mdLines.push(
+            `- **CPU**: \`${cpuModel} (${cpuCores} logical cores)\``,
+          );
+        } else if (cpuCores > 0) {
+          mdLines.push(`- **CPU**: \`${cpuCores} logical cores\``);
+        }
+        if (memoryGb) {
+          mdLines.push(`- **Memory**: \`${memoryGb}\``);
+        }
+        if (displayInfo) {
+          mdLines.push(`- **Display**: \`${displayInfo}\``);
+        }
       } else {
-        mdLines.push("- **Platform**: *Omitted by user privacy preference*");
+        mdLines.push(
+          "- **Platform & Hardware**: *Omitted by user privacy preference*",
+        );
       }
 
       if (contactHandle) {

@@ -75,6 +75,11 @@ func TestBuildPreview_ExcludesLocalInfoWhenOptedOut(t *testing.T) {
 		AppVersion:         "v0.65.3",
 		OS:                 "linux",
 		Arch:               "amd64",
+		OSVersion:          "Fedora Linux 41",
+		CPUModel:           "AMD Ryzen 9",
+		CPUCores:           16,
+		MemoryGB:           "32.0 GB",
+		Display:            "2560x1440 (1x)",
 		Diagnostics: &DiagnosticsSummary{
 			TotalInstalled: 12,
 		},
@@ -85,14 +90,14 @@ func TestBuildPreview_ExcludesLocalInfoWhenOptedOut(t *testing.T) {
 	if preview.AppVersion != "" || preview.SubmittedAtISO != "" || preview.SubmittedAtLocal != "" {
 		t.Errorf("expected version/timestamp cleared when IncludeVersionInfo=false, got %+v", preview)
 	}
-	if preview.OS != "" || preview.Arch != "" {
-		t.Errorf("expected OS/Arch cleared when IncludeSystemInfo=false, got %s/%s", preview.OS, preview.Arch)
+	if preview.OS != "" || preview.Arch != "" || preview.OSVersion != "" || preview.CPUModel != "" || preview.CPUCores != 0 || preview.MemoryGB != "" || preview.Display != "" {
+		t.Errorf("expected all OS/hardware fields cleared when IncludeSystemInfo=false, got %+v", preview)
 	}
 	if strings.Contains(preview.FormattedMarkdown, "v0.65.3") {
 		t.Errorf("markdown should not contain version when opted out:\n%s", preview.FormattedMarkdown)
 	}
-	if strings.Contains(preview.FormattedMarkdown, "linux/amd64") {
-		t.Errorf("markdown should not contain OS/Arch when opted out:\n%s", preview.FormattedMarkdown)
+	if strings.Contains(preview.FormattedMarkdown, "linux/amd64") || strings.Contains(preview.FormattedMarkdown, "AMD Ryzen") {
+		t.Errorf("markdown should not contain OS/hardware when opted out:\n%s", preview.FormattedMarkdown)
 	}
 	if !strings.Contains(preview.FormattedMarkdown, "Omitted by user privacy preference") {
 		t.Errorf("expected explicit omission notice in markdown:\n%s", preview.FormattedMarkdown)
@@ -183,7 +188,18 @@ func TestClientSubmit_RespectsPrivacyGuardAndStripsOptedOutMetadata(t *testing.T
 	if resp.IssueIID != 42 {
 		t.Errorf("expected IssueIID 42, got %d", resp.IssueIID)
 	}
-	if received.AppVersion != "" || received.OS != "" || received.Arch != "" || received.Diagnostics != nil {
+	if received.AppVersion != "" || received.OS != "" || received.Arch != "" || received.CPUModel != "" || received.CPUCores != 0 || received.MemoryGB != "" || received.Display != "" || received.Diagnostics != nil {
 		t.Errorf("expected opted-out local fields to be stripped before network send, got %+v", received)
+	}
+}
+
+func TestDetectHardwareInfo_PopulatesCPUAndPlatform(t *testing.T) {
+	hw := DetectHardwareInfo()
+	if hw.OS == "" || hw.Arch == "" || hw.CPUCores <= 0 {
+		t.Fatalf("expected non-empty OS, Arch, and CPUCores > 0, got %+v", hw)
+	}
+	summary := hw.FormatSummary()
+	if !strings.Contains(summary, hw.OS) || !strings.Contains(summary, "cores") {
+		t.Errorf("expected hardware summary to include OS and cores, got %q", summary)
 	}
 }

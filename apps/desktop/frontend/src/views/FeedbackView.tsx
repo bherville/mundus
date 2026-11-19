@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   Eye,
   EyeOff,
-  RefreshCw,
   AlertCircle,
   CheckCircle2,
   Lock,
@@ -89,15 +88,18 @@ export function FeedbackView() {
   const [preview, setPreview] = useState<feedback.TicketPreview | null>(null);
   const [showMarkdownPreview, setShowMarkdownPreview] =
     useState<boolean>(false);
-  const [isLoadingDefaults, setIsLoadingDefaults] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [copiedMarkdown, setCopiedMarkdown] = useState<boolean>(false);
   const [submittedTicket, setSubmittedTicket] =
     useState<feedback.SubmitResponse | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const displaySpec =
+    typeof window !== "undefined" && window.screen?.width && window.screen?.height
+      ? `${window.screen.width}x${window.screen.height} (${window.devicePixelRatio || 1}x)`
+      : "";
+
   const loadDefaults = useCallback(async (preserveToggles = false) => {
-    setIsLoadingDefaults(true);
     try {
       const def = await GetFeedbackDefaults();
       setDefaults(def);
@@ -116,8 +118,6 @@ export function FeedbackView() {
       toast.error(
         `Failed to load feedback metadata: ${err?.message || String(err)}`,
       );
-    } finally {
-      setIsLoadingDefaults(false);
     }
   }, []);
 
@@ -137,14 +137,15 @@ export function FeedbackView() {
       include_system_info: includeSystemInfo,
       include_diagnostics: includeDiagnostics,
       app_version: includeVersionInfo ? defaults?.app_version || "" : "",
-      submitted_at_iso: includeVersionInfo
-        ? defaults?.submitted_at_iso || ""
-        : "",
-      submitted_at_local: includeVersionInfo
-        ? defaults?.submitted_at_local || ""
-        : "",
+      submitted_at_iso: "",
+      submitted_at_local: "",
       os: includeSystemInfo ? defaults?.os || "" : "",
       arch: includeSystemInfo ? defaults?.arch || "" : "",
+      os_version: includeSystemInfo ? defaults?.os_version || "" : "",
+      cpu_model: includeSystemInfo ? defaults?.cpu_model || "" : "",
+      cpu_cores: includeSystemInfo ? defaults?.cpu_cores || 0 : 0,
+      memory_gb: includeSystemInfo ? defaults?.memory_gb || "" : "",
+      display: includeSystemInfo ? displaySpec : "",
     });
   }, [
     category,
@@ -157,6 +158,7 @@ export function FeedbackView() {
     includeSystemInfo,
     includeDiagnostics,
     defaults,
+    displaySpec,
   ]);
 
   useEffect(() => {
@@ -230,22 +232,15 @@ export function FeedbackView() {
       toast.error(validationErr);
       return;
     }
-    let url = preview?.gitlab_new_issue_url;
-    if (!url) {
-      const fresh = await PreviewFeedbackTicket(buildRequestPayload());
-      url = fresh.gitlab_new_issue_url;
-    }
-    if (url) {
-      BrowserOpenURL(url);
+    const fresh = await PreviewFeedbackTicket(buildRequestPayload());
+    if (fresh?.gitlab_new_issue_url) {
+      BrowserOpenURL(fresh.gitlab_new_issue_url);
     }
   };
 
   const handleCopyMarkdown = async () => {
-    let md = preview?.formatted_markdown;
-    if (!md) {
-      const fresh = await PreviewFeedbackTicket(buildRequestPayload());
-      md = fresh.formatted_markdown;
-    }
+    const fresh = await PreviewFeedbackTicket(buildRequestPayload());
+    const md = fresh?.formatted_markdown || preview?.formatted_markdown;
     if (md) {
       await navigator.clipboard.writeText(md);
       setCopiedMarkdown(true);
@@ -368,34 +363,21 @@ export function FeedbackView() {
         aria-label="Captured Information and Privacy Controls"
         className="bg-eso-navy/70 border border-eso-charcoal rounded-xl overflow-hidden shadow-lg"
       >
-        <div className="p-5 border-b border-eso-charcoal flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="p-2 bg-eso-charcoal rounded-lg shrink-0">
-              <ShieldCheck className="w-5 h-5 text-eso-gold" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-eso-light">
-                What Information Is Captured &amp; Submitted
-              </h2>
-              <p className="text-xs text-eso-stone mt-0.5">
-                Mundus automatically detects your version and current date/time
-                so you don&apos;t get asked for it later. Uncheck any item below
-                to omit local information and still submit feedback.
-              </p>
-            </div>
+        <div className="p-5 border-b border-eso-charcoal flex items-start gap-3">
+          <div className="p-2 bg-eso-charcoal rounded-lg shrink-0">
+            <ShieldCheck className="w-5 h-5 text-eso-gold" />
           </div>
-          <button
-            type="button"
-            onClick={() => loadDefaults(true)}
-            disabled={isLoadingDefaults}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal/70 hover:bg-eso-charcoal text-xs text-eso-stone hover:text-eso-light border border-eso-charcoal-light/30 transition-colors cursor-pointer shrink-0 self-start"
-            title="Refresh current date and time"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isLoadingDefaults ? "animate-spin" : ""}`}
-            />
-            <span>Refresh Timestamp</span>
-          </button>
+          <div>
+            <h2 className="text-base font-semibold text-eso-light">
+              What Information Is Captured &amp; Submitted
+            </h2>
+            <p className="text-xs text-eso-stone mt-0.5">
+              Mundus automatically inserts your app version and captures the
+              exact date and time when you submit so you don&apos;t get asked
+              for it later. Uncheck any item below to omit local information and
+              still submit feedback.
+            </p>
+          </div>
         </div>
 
         <div className="p-5 space-y-3">
@@ -414,19 +396,15 @@ export function FeedbackView() {
                   Include Mundus Version &amp; Submission Date/Time
                 </div>
                 <p className="text-xs text-eso-stone mt-0.5">
-                  Automatically inserts your current app version and timestamp
-                  so maintainers don&apos;t need to ask which version you are
-                  running.
+                  Automatically inserts your current app version and records the
+                  submission timestamp (local &amp; UTC) when you click submit.
                 </p>
                 <div className="flex flex-wrap gap-2 mt-2 text-[11px] font-mono">
                   <span className="px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal text-eso-gold">
                     Version: {defaults?.app_version || "..."}
                   </span>
                   <span className="px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal text-eso-light">
-                    Local: {defaults?.submitted_at_local || "..."}
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal text-eso-stone">
-                    UTC: {defaults?.submitted_at_iso || "..."}
+                    Date &amp; Time: Auto-captured on submit (Local &amp; UTC)
                   </span>
                 </div>
               </div>
@@ -442,7 +420,7 @@ export function FeedbackView() {
             </span>
           </label>
 
-          {/* Toggle 2: Local Platform (OS / Arch) */}
+          {/* Toggle 2: Local Platform & Hardware Info */}
           <label className="flex items-start justify-between gap-4 p-3.5 rounded-lg bg-eso-charcoal/30 border border-eso-charcoal hover:border-eso-charcoal-light/60 transition-colors cursor-pointer">
             <div className="flex items-start gap-3">
               <input
@@ -454,17 +432,38 @@ export function FeedbackView() {
               />
               <div>
                 <div className="text-sm font-semibold text-eso-light">
-                  Include Local Platform Info (OS &amp; Architecture)
+                  Include Local Platform &amp; Hardware Info
                 </div>
                 <p className="text-xs text-eso-stone mt-0.5">
-                  Helps identify Windows vs. Linux vs. macOS issues. Uncheck if
-                  you prefer not to share local system details.
+                  Helps diagnose OS-specific, performance, and scaling issues.
+                  Uncheck if you prefer not to share local system or hardware
+                  details.
                 </p>
                 <div className="flex flex-wrap gap-2 mt-2 text-[11px] font-mono">
                   <span className="px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal text-eso-light">
                     Platform:{" "}
-                    {defaults ? `${defaults.os}/${defaults.arch}` : "..."}
+                    {defaults
+                      ? `${defaults.os}/${defaults.arch}${defaults.os_version ? ` (${defaults.os_version})` : ""}`
+                      : "..."}
                   </span>
+                  {defaults?.cpu_cores ? (
+                    <span className="px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal text-eso-light">
+                      CPU:{" "}
+                      {defaults.cpu_model
+                        ? `${defaults.cpu_model} (${defaults.cpu_cores} cores)`
+                        : `${defaults.cpu_cores} cores`}
+                    </span>
+                  ) : null}
+                  {defaults?.memory_gb ? (
+                    <span className="px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal text-eso-light">
+                      Memory: {defaults.memory_gb}
+                    </span>
+                  ) : null}
+                  {displaySpec ? (
+                    <span className="px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal text-eso-stone">
+                      Display: {displaySpec}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>

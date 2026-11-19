@@ -30,6 +30,10 @@ describe("FeedbackView", () => {
     submitted_at_local: "2026-11-19 14:45:00 CST",
     os: "linux",
     arch: "amd64",
+    os_version: "Fedora Linux 41",
+    cpu_model: "AMD Ryzen 9 7950X",
+    cpu_cores: 32,
+    memory_gb: "64.0 GB",
     categories: [
       {
         id: "bug",
@@ -77,20 +81,24 @@ describe("FeedbackView", () => {
     });
   });
 
-  it("auto-populates Mundus version, date/time, and platform disclosure badges", async () => {
+  it("auto-populates Mundus version, submit-time timestamp note, and hardware disclosure badges", async () => {
     render(<FeedbackView />);
 
     await waitFor(() => {
       expect(screen.getByText(/Version: v0\.65\.3/)).toBeInTheDocument();
       expect(
-        screen.getByText(/Local: 2026-11-19 14:45:00 CST/),
+        screen.getByText(/Auto-captured on submit \(Local & UTC\)/),
       ).toBeInTheDocument();
       expect(
-        screen.getByText(/UTC: 2026-11-19T20:45:00Z/),
+        screen.getByText(/Platform: linux\/amd64 \(Fedora Linux 41\)/),
       ).toBeInTheDocument();
-      expect(screen.getByText(/Platform: linux\/amd64/)).toBeInTheDocument();
+      expect(
+        screen.getByText(/CPU: AMD Ryzen 9 7950X \(32 cores\)/),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Memory: 64\.0 GB/)).toBeInTheDocument();
     });
 
+    expect(screen.queryByText(/Refresh Timestamp/i)).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("@vestige")).toBeInTheDocument();
   });
 
@@ -129,8 +137,14 @@ describe("FeedbackView", () => {
           include_version_info: false,
           include_system_info: false,
           app_version: "",
+          submitted_at_iso: "",
+          submitted_at_local: "",
           os: "",
           arch: "",
+          os_version: "",
+          cpu_model: "",
+          cpu_cores: 0,
+          memory_gb: "",
         }),
       );
       expect(screen.getByTestId("feedback-success-banner")).toBeInTheDocument();

@@ -1632,6 +1632,11 @@ export namespace feedback {
     submitted_at_local?: string;
     os?: string;
     arch?: string;
+    os_version?: string;
+    cpu_model?: string;
+    cpu_cores?: number;
+    memory_gb?: string;
+    display?: string;
     diagnostics?: DiagnosticsSummary;
 
     static createFrom(source: any = {}) {
@@ -1654,6 +1659,11 @@ export namespace feedback {
       this.submitted_at_local = source["submitted_at_local"];
       this.os = source["os"];
       this.arch = source["arch"];
+      this.os_version = source["os_version"];
+      this.cpu_model = source["cpu_model"];
+      this.cpu_cores = source["cpu_cores"];
+      this.memory_gb = source["memory_gb"];
+      this.display = source["display"];
       this.diagnostics = source["diagnostics"];
     }
   }
@@ -1690,6 +1700,11 @@ export namespace feedback {
     submitted_at_local?: string;
     os?: string;
     arch?: string;
+    os_version?: string;
+    cpu_model?: string;
+    cpu_cores?: number;
+    memory_gb?: string;
+    display?: string;
 
     static createFrom(source: any = {}) {
       return new TicketPreview(source);
@@ -1707,6 +1722,11 @@ export namespace feedback {
       this.submitted_at_local = source["submitted_at_local"];
       this.os = source["os"];
       this.arch = source["arch"];
+      this.os_version = source["os_version"];
+      this.cpu_model = source["cpu_model"];
+      this.cpu_cores = source["cpu_cores"];
+      this.memory_gb = source["memory_gb"];
+      this.display = source["display"];
     }
   }
 
@@ -1733,6 +1753,10 @@ export namespace feedback {
     submitted_at_local: string;
     os: string;
     arch: string;
+    os_version?: string;
+    cpu_model?: string;
+    cpu_cores?: number;
+    memory_gb?: string;
     categories: CategoryOption[];
     feedback_enabled: boolean;
     feedback_metadata_mode: string;
@@ -1752,6 +1776,10 @@ export namespace feedback {
       this.submitted_at_local = source["submitted_at_local"];
       this.os = source["os"];
       this.arch = source["arch"];
+      this.os_version = source["os_version"];
+      this.cpu_model = source["cpu_model"];
+      this.cpu_cores = source["cpu_cores"];
+      this.memory_gb = source["memory_gb"];
       this.categories = source["categories"];
       this.feedback_enabled = source["feedback_enabled"];
       this.feedback_metadata_mode = source["feedback_metadata_mode"];

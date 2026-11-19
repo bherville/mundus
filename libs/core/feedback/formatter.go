@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
 
@@ -169,15 +168,34 @@ func SanitizeAndPopulate(req *TicketRequest, appVersion string, now time.Time) {
 	}
 
 	if req.IncludeSystemInfo {
+		hw := DetectHardwareInfo()
 		if strings.TrimSpace(req.OS) == "" {
-			req.OS = runtime.GOOS
+			req.OS = hw.OS
 		}
 		if strings.TrimSpace(req.Arch) == "" {
-			req.Arch = runtime.GOARCH
+			req.Arch = hw.Arch
 		}
+		if strings.TrimSpace(req.OSVersion) == "" {
+			req.OSVersion = hw.OSVersion
+		}
+		if strings.TrimSpace(req.CPUModel) == "" {
+			req.CPUModel = hw.CPUModel
+		}
+		if req.CPUCores <= 0 {
+			req.CPUCores = hw.CPUCores
+		}
+		if strings.TrimSpace(req.MemoryGB) == "" {
+			req.MemoryGB = hw.MemoryGB
+		}
+		req.Display = strings.TrimSpace(req.Display)
 	} else {
 		req.OS = ""
 		req.Arch = ""
+		req.OSVersion = ""
+		req.CPUModel = ""
+		req.CPUCores = 0
+		req.MemoryGB = ""
+		req.Display = ""
 	}
 
 	if !req.IncludeDiagnostics {
@@ -192,11 +210,10 @@ func SanitizeAndPopulate(req *TicketRequest, appVersion string, now time.Time) {
 // BuildPreview generates formatted Markdown, labels, captured field disclosures, and a pre-filled GitLab URL.
 func BuildPreview(req TicketRequest, detectedVersion string, now time.Time) TicketPreview {
 	// Capture baseline candidate values for transparent disclosure before sanitizing
+	hw := DetectHardwareInfo()
 	candVersion := NormalizeVersion(detectedVersion)
 	candLocal := now.Format("2006-01-02 15:04:05 MST")
 	candISO := now.UTC().Format(time.RFC3339)
-	candOS := runtime.GOOS
-	candArch := runtime.GOARCH
 
 	if strings.TrimSpace(req.AppVersion) != "" {
 		candVersion = NormalizeVersion(req.AppVersion)
@@ -208,10 +225,25 @@ func BuildPreview(req TicketRequest, detectedVersion string, now time.Time) Tick
 		candISO = req.SubmittedAtISO
 	}
 	if strings.TrimSpace(req.OS) != "" {
-		candOS = req.OS
+		hw.OS = req.OS
 	}
 	if strings.TrimSpace(req.Arch) != "" {
-		candArch = req.Arch
+		hw.Arch = req.Arch
+	}
+	if strings.TrimSpace(req.OSVersion) != "" {
+		hw.OSVersion = req.OSVersion
+	}
+	if strings.TrimSpace(req.CPUModel) != "" {
+		hw.CPUModel = req.CPUModel
+	}
+	if req.CPUCores > 0 {
+		hw.CPUCores = req.CPUCores
+	}
+	if strings.TrimSpace(req.MemoryGB) != "" {
+		hw.MemoryGB = req.MemoryGB
+	}
+	if strings.TrimSpace(req.Display) != "" {
+		hw.Display = strings.TrimSpace(req.Display)
 	}
 
 	SanitizeAndPopulate(&req, candVersion, now)
@@ -268,8 +300,8 @@ func BuildPreview(req TicketRequest, detectedVersion string, now time.Time) Tick
 		},
 		{
 			Key:      "platform",
-			Label:    "Operating System & Arch",
-			Value:    fmt.Sprintf("%s/%s", candOS, candArch),
+			Label:    "Platform & Hardware Specs",
+			Value:    hw.FormatSummary(),
 			Included: req.IncludeSystemInfo,
 			Category: "system",
 		},
@@ -299,9 +331,24 @@ func BuildPreview(req TicketRequest, detectedVersion string, now time.Time) Tick
 		md.WriteString("- **Version & Timestamp**: *Omitted by user privacy preference*\n")
 	}
 	if req.IncludeSystemInfo {
-		md.WriteString(fmt.Sprintf("- **Platform**: `%s/%s`\n", req.OS, req.Arch))
+		platformVal := fmt.Sprintf("%s/%s", req.OS, req.Arch)
+		if req.OSVersion != "" {
+			platformVal = fmt.Sprintf("%s (%s)", platformVal, req.OSVersion)
+		}
+		md.WriteString(fmt.Sprintf("- **Platform**: `%s`\n", platformVal))
+		if req.CPUModel != "" && req.CPUCores > 0 {
+			md.WriteString(fmt.Sprintf("- **CPU**: `%s (%d logical cores)`\n", req.CPUModel, req.CPUCores))
+		} else if req.CPUCores > 0 {
+			md.WriteString(fmt.Sprintf("- **CPU**: `%d logical cores`\n", req.CPUCores))
+		}
+		if req.MemoryGB != "" {
+			md.WriteString(fmt.Sprintf("- **Memory**: `%s`\n", req.MemoryGB))
+		}
+		if req.Display != "" {
+			md.WriteString(fmt.Sprintf("- **Display**: `%s`\n", req.Display))
+		}
 	} else {
-		md.WriteString("- **Platform**: *Omitted by user privacy preference*\n")
+		md.WriteString("- **Platform & Hardware**: *Omitted by user privacy preference*\n")
 	}
 	if handle := strings.TrimSpace(req.ContactHandle); handle != "" {
 		md.WriteString(fmt.Sprintf("- **Contact / Handle**: `%s`\n", handle))
@@ -364,5 +411,10 @@ func BuildPreview(req TicketRequest, detectedVersion string, now time.Time) Tick
 		SubmittedAtLocal:  req.SubmittedAtLocal,
 		OS:                req.OS,
 		Arch:              req.Arch,
+		OSVersion:         req.OSVersion,
+		CPUModel:          req.CPUModel,
+		CPUCores:          req.CPUCores,
+		MemoryGB:          req.MemoryGB,
+		Display:           req.Display,
 	}
 }
