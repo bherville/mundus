@@ -94,6 +94,8 @@ type Config struct {
 	CompletedOnboarding      map[string]string              `json:"completed_onboarding,omitempty" mapstructure:"completed_onboarding"`
 	WidgetLayouts            map[string]WidgetSurfaceLayout `json:"widget_layouts,omitempty" mapstructure:"widget_layouts"`
 	CharactersAutoPortrait   bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
+	FeedbackEnabled          bool                           `json:"feedback_enabled" mapstructure:"feedback_enabled"`
+	FeedbackMetadataMode     string                         `json:"feedback_metadata_mode,omitempty" mapstructure:"feedback_metadata_mode"`
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.
@@ -139,6 +141,17 @@ func (c Config) GetSocialSharingPrivacy() string {
 	return "public"
 }
 
+// GetFeedbackMetadataMode returns the configured default feedback metadata mode
+// ("standard", "version_only", or "none"), defaulting to "standard".
+func (c Config) GetFeedbackMetadataMode() string {
+	switch c.FeedbackMetadataMode {
+	case "standard", "version_only", "none":
+		return c.FeedbackMetadataMode
+	default:
+		return privacy.DefaultFeedbackMetadataMode
+	}
+}
+
 // GetConfig retrieves the application configuration using Viper.
 func (s *LocalStore) GetConfig() (Config, error) {
 	viperMu.Lock()
@@ -164,6 +177,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				SocialPrivacyMode:           privacy.DefaultSocialPrivacyMode,
 				SocialDiscoverability:       privacy.DefaultSocialDiscoverability,
 				SocialSharingPrivacy:        privacy.DefaultSocialSharingPrivacy,
+				FeedbackMetadataMode:        privacy.DefaultFeedbackMetadataMode,
 				SuppressedPrompts:           make(map[string]bool),
 				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
 				CompletedOnboarding:         make(map[string]string),

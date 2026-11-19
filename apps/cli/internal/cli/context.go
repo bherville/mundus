@@ -10,6 +10,7 @@ import (
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
 	"gitlab.com/bherville/mundus/libs/core/characters"
+	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/profile"
@@ -31,6 +32,7 @@ type Context struct {
 	Store            store.LocalStorer
 	SocialClient     *social.Client
 	VendorManager    *vendors.Manager
+	FeedbackClient   *feedback.Client
 }
 
 // InitContext initializes and returns a CLI context with all managers ready.
@@ -75,6 +77,8 @@ func InitContext() (*Context, error) {
 	})
 
 	charm, _ := characters.NewManager(localStorage, "")
+	feedbackc := feedback.NewClient()
+	feedbackc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, localStorage, privacy.ServiceFeedback))
 
 	return &Context{
 		AddonManager:     addonm,
@@ -84,5 +88,6 @@ func InitContext() (*Context, error) {
 		Store:            localStorage,
 		SocialClient:     socialc,
 		VendorManager:    vendors.NewManager(localStorage),
+		FeedbackClient:   feedbackc,
 	}, nil
 }

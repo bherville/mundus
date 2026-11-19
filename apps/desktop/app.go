@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -23,6 +24,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
+	"gitlab.com/bherville/mundus/libs/core/feedback"
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/manager"
@@ -55,6 +57,7 @@ type App struct {
 	socials    *social.StreamManager
 	vendorm    *vendors.Manager
 	charm      *characters.Manager
+	feedbackc  *feedback.Client
 	initialURI string
 }
 
@@ -174,6 +177,8 @@ func (a *App) startup(ctx context.Context) {
 	// Initialize profile manager
 	a.profilem = profile.NewManager(a.storer)
 	a.vendorm = vendors.NewManager(a.storer)
+	a.feedbackc = feedback.NewClient()
+	a.feedbackc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceFeedback))
 
 	if charm, err := characters.NewManager(a.storer, ""); err == nil {
 		a.mu.Lock()
@@ -2767,4 +2772,90 @@ func (a *App) MatchCharacterAutoCapture() (string, error) {
 		return "", err
 	}
 	return charm.MatchAutoCapture(time.Now().UTC())
+}
+
+func (a *App) getFeedbackClient() *feedback.Client {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.feedbackc == nil {
+		a.feedbackc = feedback.NewClient()
+		if a.storer != nil {
+			a.feedbackc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceFeedback))
+		}
+	}
+	return a.feedbackc
+}
+
+// GetFeedbackDefaults returns current Mundus version, timestamps, platform info,
+// feedback categories, and initial capture toggles derived from user privacy settings.
+func (a *App) GetFeedbackDefaults() (feedback.DefaultsResponse, error) {
+	now := time.Now()
+	mode := privacy.DefaultFeedbackMetadataMode
+	enabled := true
+	handle := ""
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			mode = cfg.GetFeedbackMetadataMode()
+			enabled = privacy.IsEnabled(cfg, privacy.ServiceFeedback)
+			handle = cfg.SocialHandle
+		}
+	}
+	incVer, incSys, incDiag := feedback.MetadataFlagsForMode(mode)
+	return feedback.DefaultsResponse{
+		AppVersion:           feedback.NormalizeVersion(a.GetVersion()),
+		SubmittedAtISO:       now.UTC().Format(time.RFC3339),
+		SubmittedAtLocal:     now.Format("2006-01-02 15:04:05 MST"),
+		OS:                   goruntime.GOOS,
+		Arch:                 goruntime.GOARCH,
+		Categories:           feedback.Categories(),
+		FeedbackEnabled:      enabled,
+		FeedbackMetadataMode: mode,
+		IncludeVersionInfo:   incVer,
+		IncludeSystemInfo:    incSys,
+		IncludeDiagnostics:   incDiag,
+		ContactHandle:        handle,
+	}, nil
+}
+
+// PreviewFeedbackTicket builds a live Markdown ticket preview, pre-filled GitLab URL,
+// and transparent CapturedFields disclosure strictly honoring the user's capture toggles.
+func (a *App) PreviewFeedbackTicket(req feedback.TicketRequest) (*feedback.TicketPreview, error) {
+	if req.IncludeDiagnostics && req.Diagnostics == nil {
+		if addonm := a.getAddonManager(); addonm != nil {
+			if bundle, err := addonm.GenerateDiagnosticsBundle(); err == nil {
+				req.Diagnostics = feedback.SummarizeDiagnostics(bundle)
+			}
+		}
+	}
+	preview := feedback.BuildPreview(req, a.GetVersion(), time.Now())
+	return &preview, nil
+}
+
+// SubmitFeedbackTicket validates, sanitizes per privacy preferences, and submits a feedback ticket.
+func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.SubmitResponse, error) {
+	if a.storer != nil {
+		cfg, err := a.storer.GetConfig()
+		if err != nil {
+			return nil, fmt.Errorf("failed to read configuration: %w", err)
+		}
+		if err := privacy.RequireEnabled(cfg, privacy.ServiceFeedback); err != nil {
+			return nil, err
+		}
+	}
+
+	if req.IncludeDiagnostics && req.Diagnostics == nil {
+		if addonm := a.getAddonManager(); addonm != nil {
+			if bundle, err := addonm.GenerateDiagnosticsBundle(); err == nil {
+				req.Diagnostics = feedback.SummarizeDiagnostics(bundle)
+			}
+		}
+	}
+
+	feedback.SanitizeAndPopulate(&req, a.GetVersion(), time.Now())
+
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.getFeedbackClient().Submit(ctx, req)
 }

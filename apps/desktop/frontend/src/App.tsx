@@ -23,6 +23,7 @@ import { ProfilesView } from "./views/ProfilesView";
 import { CharactersView } from "./views/CharactersView";
 import { AboutView } from "./views/AboutView";
 import { HelpView } from "./views/HelpView";
+import { FeedbackView } from "./views/FeedbackView";
 import { HelpDrawer } from "./components/help/HelpDrawer";
 import { useHelpStore } from "./stores/helpStore";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -378,6 +379,8 @@ export default function App() {
         return <CharactersView />;
       case "about":
         return <AboutView />;
+      case "feedback":
+        return <FeedbackView />;
       case "help":
         return <HelpView subView={subView} />;
       case "settings":

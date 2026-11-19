@@ -12,6 +12,7 @@ const (
 	ServiceRemoteMedia    ServiceID = "remote_media"
 	ServiceSocialSharing  ServiceID = "social_sharing"
 	ServiceWeeklyVendors  ServiceID = "weekly_vendors"
+	ServiceFeedback       ServiceID = "feedback"
 )
 
 // ServiceCategory groups related external services.
@@ -43,6 +44,8 @@ const (
 	DefaultSocialDiscoverability   = "public"
 	ConfigKeySocialSharingPrivacy  = "social_sharing_privacy"
 	DefaultSocialSharingPrivacy    = "public"
+	ConfigKeyFeedbackMetadataMode  = "feedback_metadata_mode"
+	DefaultFeedbackMetadataMode    = "standard"
 )
 
 // allRegisteredServices defines the canonical list of privacy-governed services.
@@ -127,6 +130,18 @@ var allRegisteredServices = []ServiceDefinition{
 		DescKey:        "settings.privacy.weeklyVendorsDesc",
 		LegacyBaseline: false,
 	},
+	{
+		ID:          ServiceFeedback,
+		ConfigKey:   "feedback_enabled",
+		Category:    CategoryNetwork,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://apps.bherville.com/mundus/api/v1/feedback",
+		},
+		TitleKey:       "settings.privacy.feedbackTitle",
+		DescKey:        "settings.privacy.feedbackDesc",
+		LegacyBaseline: false,
+	},
 }
 
 // AllServices returns a copy of all registered service definitions.
@@ -186,6 +201,7 @@ func ApplyDefaults(v *viper.Viper) {
 		viper.SetDefault(ConfigKeySocialPrivacyMode, DefaultSocialPrivacyMode)
 		viper.SetDefault(ConfigKeySocialDiscoverability, DefaultSocialDiscoverability)
 		viper.SetDefault(ConfigKeySocialSharingPrivacy, DefaultSocialSharingPrivacy)
+		viper.SetDefault(ConfigKeyFeedbackMetadataMode, DefaultFeedbackMetadataMode)
 		return
 	}
 
@@ -195,4 +211,5 @@ func ApplyDefaults(v *viper.Viper) {
 	v.SetDefault(ConfigKeySocialPrivacyMode, DefaultSocialPrivacyMode)
 	v.SetDefault(ConfigKeySocialDiscoverability, DefaultSocialDiscoverability)
 	v.SetDefault(ConfigKeySocialSharingPrivacy, DefaultSocialSharingPrivacy)
+	v.SetDefault(ConfigKeyFeedbackMetadataMode, DefaultFeedbackMetadataMode)
 }

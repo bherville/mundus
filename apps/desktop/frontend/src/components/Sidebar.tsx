@@ -12,6 +12,7 @@ import {
   Inbox,
   BookOpen,
   UserRound,
+  MessageSquarePlus,
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
@@ -134,6 +135,19 @@ export function Sidebar({
               )}
             </button>
           </PrivacyGate>
+
+          <button
+            onClick={() => onChangeView("feedback")}
+            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
+            ${
+              currentView === "feedback"
+                ? "bg-eso-charcoal text-eso-gold"
+                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
+            }`}
+          >
+            <MessageSquarePlus className="w-5 h-5" />
+            <span className="font-medium">{t("nav.feedback", "Feedback")}</span>
+          </button>
 
           <button
             onClick={() => onChangeView("help")}

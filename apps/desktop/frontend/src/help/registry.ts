@@ -257,6 +257,8 @@ export function getDefaultTopicForView(view?: string, subView?: string): string 
       return "characters#overview";
     case "queue":
       return "troubleshooting-and-performance#task-queue";
+    case "feedback":
+      return "troubleshooting-and-performance#submitting-feedback";
     case "setup":
       return "getting-started#first-run-setup";
     case "about":

@@ -1,12 +1,16 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/social"
@@ -265,8 +269,8 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	app := &App{storer: mock}
 
 	defs := app.GetPrivacyDefinitions()
-	if len(defs) != 6 {
-		t.Fatalf("expected 6 definitions, got %d", len(defs))
+	if len(defs) != 7 {
+		t.Fatalf("expected 7 definitions, got %d", len(defs))
 	}
 
 	if !app.CheckPrivacyService("share_shortener") {
@@ -348,5 +352,102 @@ func TestCharacters_AppMethods(t *testing.T) {
 	status, err := app.GetCharacterShowcaseStatus()
 	if err != nil || !status.AdvisorInstalled || !status.CharactersModuleDetected || status.Capture.AddonCaptureMode != "login" {
 		t.Fatalf("unexpected GetCharacterShowcaseStatus: %+v err=%v", status, err)
+	}
+}
+
+func TestFeedback_DefaultsPreviewAndSubmit(t *testing.T) {
+	mock := &mockStore{
+		cfg: store.Config{
+			FeedbackEnabled:      true,
+			FeedbackMetadataMode: "version_only",
+			SocialHandle:         "vestige",
+		},
+	}
+
+	var received feedback.TicketRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Fatalf("decode failed: %v", err)
+		}
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(feedback.SubmitResponse{
+			IssueIID: 201,
+			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/201",
+			Title:    "[Bug Report] Update button frozen",
+		})
+	}))
+	defer server.Close()
+
+	fc := feedback.NewClient()
+	fc.SetBaseURL(server.URL)
+	fc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, mock, privacy.ServiceFeedback))
+
+	app := &App{
+		storer:    mock,
+		feedbackc: fc,
+	}
+
+	defaults, err := app.GetFeedbackDefaults()
+	if err != nil {
+		t.Fatalf("GetFeedbackDefaults failed: %v", err)
+	}
+	if defaults.AppVersion == "" || defaults.SubmittedAtISO == "" || defaults.SubmittedAtLocal == "" {
+		t.Fatalf("expected non-empty version and timestamps, got %+v", defaults)
+	}
+	if !defaults.IncludeVersionInfo || defaults.IncludeSystemInfo || defaults.IncludeDiagnostics {
+		t.Errorf("expected version_only defaults (true, false, false), got (%v, %v, %v)",
+			defaults.IncludeVersionInfo, defaults.IncludeSystemInfo, defaults.IncludeDiagnostics)
+	}
+	if defaults.ContactHandle != "vestige" {
+		t.Errorf("expected contact handle 'vestige', got %q", defaults.ContactHandle)
+	}
+
+	// Preview with system info disabled
+	preview, err := app.PreviewFeedbackTicket(feedback.TicketRequest{
+		Category:           feedback.CategoryBug,
+		Title:              "Update button frozen",
+		Description:        "Clicking update all addons hangs after 3rd download.",
+		IncludeVersionInfo: true,
+		IncludeSystemInfo:  false,
+		IncludeDiagnostics: false,
+	})
+	if err != nil {
+		t.Fatalf("PreviewFeedbackTicket failed: %v", err)
+	}
+	if preview.OS != "" || preview.Arch != "" {
+		t.Errorf("expected OS/Arch omitted in preview when IncludeSystemInfo=false, got %s/%s", preview.OS, preview.Arch)
+	}
+	if !strings.Contains(preview.FormattedMarkdown, defaults.AppVersion) {
+		t.Errorf("expected version %q in preview markdown", defaults.AppVersion)
+	}
+
+	// Submit succeeds when enabled
+	resp, err := app.SubmitFeedbackTicket(feedback.TicketRequest{
+		Category:           feedback.CategoryBug,
+		Title:              "Update button frozen",
+		Description:        "Clicking update all addons hangs after 3rd download.",
+		IncludeVersionInfo: true,
+		IncludeSystemInfo:  false,
+		IncludeDiagnostics: false,
+	})
+	if err != nil {
+		t.Fatalf("SubmitFeedbackTicket failed: %v", err)
+	}
+	if resp.IssueIID != 201 {
+		t.Errorf("expected IssueIID 201, got %d", resp.IssueIID)
+	}
+	if received.AppVersion == "" || received.OS != "" || received.Arch != "" {
+		t.Errorf("expected version included and OS/Arch stripped on submit, got %+v", received)
+	}
+
+	// Opt-out blocks submission
+	mock.cfg.FeedbackEnabled = false
+	_, err = app.SubmitFeedbackTicket(feedback.TicketRequest{
+		Category:    feedback.CategoryBug,
+		Title:       "Blocked request",
+		Description: "Should fail when feedback_enabled is false.",
+	})
+	if err == nil || !strings.Contains(err.Error(), "disabled in privacy settings") {
+		t.Errorf("expected privacy opt-out error, got %v", err)
 	}
 }

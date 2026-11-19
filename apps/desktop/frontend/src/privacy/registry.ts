@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   Users,
   CalendarClock,
+  MessageSquarePlus,
   LucideIcon,
 } from "lucide-react";
 
@@ -16,7 +17,8 @@ export type PrivacyServiceId =
   | "addon_updates"
   | "remote_media"
   | "social_sharing"
-  | "weekly_vendors";
+  | "weekly_vendors"
+  | "feedback";
 
 export interface PrivacyCategoryDefinition {
   id: PrivacyCategoryId;
@@ -170,6 +172,48 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     legacyBaseline: false,
   },
   {
+    id: "feedback",
+    configKey: "feedback_enabled",
+    category: "network",
+    defaultBool: true,
+    titleKey: "settings.privacy.feedbackTitle",
+    descKey: "settings.privacy.feedbackDesc",
+    defaultTitle: "In-App Feedback & Bug Ticket Submission",
+    defaultDesc:
+      "Allow submitting bug reports, issues, and feature suggestions directly from Mundus to the project issue tracker.",
+    icon: MessageSquarePlus,
+    endpoints: ["https://apps.bherville.com/mundus/api/v1/feedback"],
+    legacyBaseline: false,
+    subControl: {
+      id: "feedback_metadata_mode",
+      configKey: "feedback_metadata_mode",
+      title: "Default Local Metadata Included in Feedback",
+      description:
+        "Choose what local version and system information is pre-selected when creating a feedback ticket (can also be toggled per ticket).",
+      titleKey: "settings.privacy.feedbackMetadataModeTitle",
+      descKey: "settings.privacy.feedbackMetadataModeDesc",
+      type: "select",
+      options: [
+        {
+          label: "Version, Date/Time & OS/Arch (Recommended)",
+          value: "standard",
+          labelKey: "settings.privacy.feedbackMetadataStandard",
+        },
+        {
+          label: "Mundus Version & Date/Time Only (No OS/Hardware Info)",
+          value: "version_only",
+          labelKey: "settings.privacy.feedbackMetadataVersionOnly",
+        },
+        {
+          label: "None (Do Not Capture Local Info by Default)",
+          value: "none",
+          labelKey: "settings.privacy.feedbackMetadataNone",
+        },
+      ],
+      defaultValue: "standard",
+    },
+  },
+  {
     id: "remote_media",
     configKey: "load_remote_media",
     category: "media",
@@ -257,6 +301,8 @@ export interface PrivacyValues {
   auto_check_addon_updates: boolean;
   load_remote_media: boolean;
   weekly_vendors_enabled?: boolean;
+  feedback_enabled?: boolean;
+  feedback_metadata_mode?: string;
   social_enabled?: boolean;
   social_privacy_mode?: string;
   social_discoverability?: string;
@@ -271,6 +317,8 @@ export function extractPrivacyValues(config: any): PrivacyValues {
     auto_check_addon_updates: true,
     load_remote_media: true,
     weekly_vendors_enabled: true,
+    feedback_enabled: true,
+    feedback_metadata_mode: config?.feedback_metadata_mode || "standard",
     social_enabled: true,
     social_privacy_mode: config?.social_privacy_mode || "public",
     social_discoverability: config?.social_discoverability || config?.social_privacy_mode || "public",
