@@ -141,8 +141,8 @@ func TestCharactersCLI(t *testing.T) {
 	if err := runCharactersShow(mgr, "Lyra Storm", "companions"); err != nil {
 		t.Fatalf("runCharactersShow companions failed: %v", err)
 	}
-	if !strings.Contains(buf.String(), "Bastian Hallix") || !strings.Contains(buf.String(), "Active") || !strings.Contains(buf.String(), "Locked") {
-		t.Fatalf("expected companions output to contain active and locked rows, got:\n%s", buf.String())
+	if !strings.Contains(buf.String(), "Bastian Hallix") || !strings.Contains(buf.String(), "Active") || !strings.Contains(buf.String(), "Owned") || !strings.Contains(buf.String(), "Not Owned") {
+		t.Fatalf("expected companions output to contain Active, Owned, and Not Owned rows, got:\n%s", buf.String())
 	}
 
 	buf.Reset()
@@ -183,5 +183,132 @@ func TestCharactersCLI(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "emblem") {
 		t.Fatalf("expected emblem status, got:\n%s", buf.String())
+	}
+}
+
+func TestCharactersCLI_PerCharacterCompanionOwnership(t *testing.T) {
+	tmp := t.TempDir()
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	portraitsDir := filepath.Join(tmp, "portraits")
+	_ = os.MkdirAll(filepath.Join(addonsDir, "MundusAdvisor"), 0755)
+	_ = os.MkdirAll(svDir, 0755)
+
+	svLua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["inventory"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@CliTester"] = {
+						["collectibles"] = {
+							["9245"] = { ["id"] = 9245, ["name"] = "Bastian Hallix", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["9353"] = { ["id"] = 9353, ["name"] = "Mirri Elendis", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["9911"] = { ["id"] = 9911, ["name"] = "Ember", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["9912"] = { ["id"] = 9912, ["name"] = "Isobel Veloise", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["11113"] = { ["id"] = 11113, ["name"] = "Sharp-as-Night", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["11114"] = { ["id"] = 11114, ["name"] = "Azandar al-Cybiades", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["12172"] = { ["id"] = 12172, ["name"] = "Tanlorin", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["12173"] = { ["id"] = 12173, ["name"] = "Zerith-var", ["category"] = "Allies / Companions", ["unlocked"] = true },
+						},
+					},
+				},
+			},
+		},
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@CliTester"] = {
+						["companions"] = {
+							["5"] = { ["defId"] = 5, ["name"] = "Ember", ["level"] = 20, ["equipment"] = {
+								["4"] = { ["slot"] = 4, ["name"] = "Ember Staff", ["quality"] = 4, ["weaponType"] = 15 },
+							} },
+						},
+						["characters"] = {
+							["20202020"] = {
+								["id"] = "20202020",
+								["name"] = "Kylia Stomaire",
+								["level"] = 50,
+								["companions"] = {
+									["activeId"] = 6,
+									["activeName"] = "Isobel Veloise",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["name"] = "Bastian Hallix", ["unlocked"] = true, ["level"] = 18 },
+										["2"] = { ["defId"] = 2, ["name"] = "Mirri Elendis", ["unlocked"] = true, ["level"] = 15 },
+										["5"] = { ["defId"] = 5, ["name"] = "Ember", ["unlocked"] = false },
+										["6"] = { ["defId"] = 6, ["name"] = "Isobel Veloise", ["unlocked"] = true, ["isActive"] = true, ["level"] = 20 },
+										["8"] = { ["defId"] = 8, ["name"] = "Sharp-as-Night", ["unlocked"] = false },
+										["9"] = { ["defId"] = 9, ["name"] = "Azandar al-Cybiades", ["unlocked"] = false },
+										["12"] = { ["defId"] = 12, ["name"] = "Tanlorin", ["unlocked"] = false },
+										["13"] = { ["defId"] = 13, ["name"] = "Zerith-var", ["unlocked"] = false },
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(filepath.Join(svDir, "MundusAdvisor.lua"), []byte(svLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mgr, err := characters.NewManager(&cliCharStubStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts:           map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
+		},
+	}, portraitsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	origOut := OutWriter
+	origFmt := viper.GetString("output")
+	defer func() {
+		OutWriter = origOut
+		viper.Set("output", origFmt)
+	}()
+
+	var buf bytes.Buffer
+	OutWriter = &buf
+	viper.Set("output", "table")
+
+	if err := runCharactersShow(mgr, "Kylia Stomaire", "all"); err != nil {
+		t.Fatalf("runCharactersShow all failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "3 / 8 owned (5 not owned)") {
+		t.Fatalf("expected 3 / 8 owned (5 not owned) summary, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	if err := runCharactersShow(mgr, "Kylia Stomaire", "companions"); err != nil {
+		t.Fatalf("runCharactersShow companions failed: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "Isobel Veloise") || !strings.Contains(out, "Active") || !strings.Contains(out, "Owned") || !strings.Contains(out, "Not Owned") {
+		t.Fatalf("expected Active/Owned/Not Owned statuses, got:\n%s", out)
+	}
+	if strings.Contains(out, "Ember Staff") {
+		t.Fatalf("did not expect unowned Ember gear in CLI output")
+	}
+
+	buf.Reset()
+	viper.Set("output", "json")
+	if err := runCharactersShow(mgr, "Kylia Stomaire", "companions"); err != nil {
+		t.Fatalf("runCharactersShow companions json failed: %v", err)
+	}
+	var comps characters.CharacterCompanions
+	if err := json.Unmarshal(buf.Bytes(), &comps); err != nil {
+		t.Fatalf("invalid json companions output: %v", err)
+	}
+	if comps.UnlockedCount != 3 || comps.TotalCount != 8 {
+		t.Fatalf("expected 3/8 owned in JSON output, got %d/%d", comps.UnlockedCount, comps.TotalCount)
 	}
 }

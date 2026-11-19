@@ -15,6 +15,17 @@ import {
 } from "lucide-react";
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { usePrivacyService } from "../../privacy/usePrivacyService";
+import {
+  COMPANION_QUALITY_LEGEND,
+  NEUTRAL_GEAR_TAG_CLASS,
+  getGearQualityStyle,
+  getGearTypeWeightLabel,
+  resolveGearTypeWeightKey,
+  summarizeGearQualities,
+  summarizeGearTypeWeights,
+} from "./gearQuality";
+
+export { resolveGearTypeWeightKey };
 
 interface CompanionPaperDollProps {
   companion: charModels.CompanionStatus;
@@ -52,149 +63,6 @@ const COMPANION_TRAIT_DESCRIPTIONS: Record<string, string> = {
   Vigorous: "Increases companion Maximum Health",
 };
 
-interface GearStyle {
-  categoryLabel: string;
-  cardClass: string;
-  badgeClass: string;
-  accentTextClass: string;
-  dotClass: string;
-}
-
-export function resolveGearTypeWeightKey(
-  item?: charModels.EquippedItem,
-): "light" | "medium" | "heavy" | "jewelry" | "weapon" | "shield" | "unknown" {
-  if (!item) return "unknown";
-  const w = (item.weight || "").toLowerCase();
-  const t = (item.item_type || "").toLowerCase();
-  const s = (item.sub_type || "").toLowerCase();
-  const slot = (item.slot_key || "").toLowerCase();
-
-  if (t === "jewelry" || slot === "neck" || slot === "ring1" || slot === "ring2") {
-    return "jewelry";
-  }
-  if (t === "shield" || s.includes("shield")) {
-    return "shield";
-  }
-  if (w === "light" || s.includes("light")) return "light";
-  if (w === "medium" || s.includes("medium")) return "medium";
-  if (w === "heavy" || s.includes("heavy")) return "heavy";
-  if (
-    t === "weapon" ||
-    slot === "main_hand" ||
-    slot === "off_hand"
-  ) {
-    return "weapon";
-  }
-  return "unknown";
-}
-
-function getGearTypeWeightStyle(item?: charModels.EquippedItem): GearStyle {
-  const kind = resolveGearTypeWeightKey(item);
-  switch (kind) {
-    case "light":
-      return {
-        categoryLabel: "Light",
-        cardClass: "border-sky-400/80 bg-sky-950/25",
-        badgeClass: "bg-sky-500/20 text-sky-300 border-sky-500/40",
-        accentTextClass: "text-sky-300",
-        dotClass: "bg-sky-400",
-      };
-    case "medium":
-      return {
-        categoryLabel: "Medium",
-        cardClass: "border-emerald-400/80 bg-emerald-950/25",
-        badgeClass: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40",
-        accentTextClass: "text-emerald-300",
-        dotClass: "bg-emerald-400",
-      };
-    case "heavy":
-      return {
-        categoryLabel: "Heavy",
-        cardClass: "border-rose-400/80 bg-rose-950/25",
-        badgeClass: "bg-rose-500/20 text-rose-300 border-rose-500/40",
-        accentTextClass: "text-rose-300",
-        dotClass: "bg-rose-400",
-      };
-    case "jewelry":
-      return {
-        categoryLabel: item?.sub_type || "Jewelry",
-        cardClass: "border-violet-400/80 bg-violet-950/25",
-        badgeClass: "bg-violet-500/20 text-violet-300 border-violet-500/40",
-        accentTextClass: "text-violet-300",
-        dotClass: "bg-violet-400",
-      };
-    case "shield":
-      return {
-        categoryLabel: "Shield",
-        cardClass: "border-amber-400/80 bg-amber-950/25",
-        badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-        accentTextClass: "text-amber-300",
-        dotClass: "bg-amber-400",
-      };
-    case "weapon":
-      return {
-        categoryLabel: item?.sub_type || "Weapon",
-        cardClass: "border-amber-400/80 bg-amber-950/25",
-        badgeClass: "bg-amber-500/20 text-amber-300 border-amber-500/40",
-        accentTextClass: "text-amber-300",
-        dotClass: "bg-amber-400",
-      };
-    default:
-      return {
-        categoryLabel: item?.sub_type || item?.item_type || "Gear",
-        cardClass: "border-eso-charcoal bg-eso-navy/60",
-        badgeClass: "bg-eso-charcoal/80 text-eso-stone border-eso-charcoal",
-        accentTextClass: "text-eso-light",
-        dotClass: "bg-eso-stone",
-      };
-  }
-}
-
-function getQualityStyle(quality?: number): {
-  label: string;
-  textClass: string;
-  dotClass: string;
-  badgeClass: string;
-} {
-  switch (quality) {
-    case 5:
-      return {
-        label: "Legendary",
-        textClass: "text-amber-300",
-        dotClass: "bg-amber-400",
-        badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/35",
-      };
-    case 4:
-      return {
-        label: "Epic",
-        textClass: "text-purple-300",
-        dotClass: "bg-purple-400",
-        badgeClass: "bg-purple-500/15 text-purple-300 border-purple-500/35",
-      };
-    case 3:
-      return {
-        label: "Superior",
-        textClass: "text-sky-300",
-        dotClass: "bg-sky-400",
-        badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/35",
-      };
-    case 2:
-      return {
-        label: "Fine",
-        textClass: "text-emerald-300",
-        dotClass: "bg-emerald-400",
-        badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
-      };
-    default:
-      return {
-        label: "Normal",
-        textClass: "text-eso-stone",
-        dotClass: "bg-eso-stone",
-        badgeClass: "bg-eso-charcoal/80 text-eso-stone border-eso-charcoal",
-      };
-  }
-}
-
 const CompanionSlotRow: React.FC<{
   slotLabel: string;
   FallbackIcon: React.ComponentType<{ className?: string }>;
@@ -212,17 +80,19 @@ const CompanionSlotRow: React.FC<{
 }) => {
   const [imgErr, setImgErr] = useState(false);
   const showIcon = Boolean(allowRemoteMedia && item?.icon_url && !imgErr);
-  const style = getGearTypeWeightStyle(item);
-  const qualityStyle = getQualityStyle(item?.quality);
-  const qualityLabel = item?.quality_name || qualityStyle.label;
+  const qualityStyle = item
+    ? getGearQualityStyle(item.quality, item.quality_name)
+    : null;
+  const qualityLabel = item ? item.quality_name || qualityStyle?.label : "";
+  const typeWeightLabel = item ? getGearTypeWeightLabel(item) : "";
 
   return (
     <button
       type="button"
       onClick={onSelect}
       className={`w-full text-left p-2 rounded-lg border transition-all flex items-center gap-2.5 cursor-pointer ${
-        item
-          ? style.cardClass
+        qualityStyle
+          ? qualityStyle.cardClass
           : "border-eso-charcoal/70 bg-eso-navy/35 opacity-65"
       } ${selected ? "ring-2 ring-eso-gold" : "hover:border-eso-gold/50"}`}
     >
@@ -236,7 +106,7 @@ const CompanionSlotRow: React.FC<{
           />
         ) : (
           <FallbackIcon
-            className={`w-4 h-4 ${item ? style.accentTextClass : "text-eso-stone/60"}`}
+            className={`w-4 h-4 ${qualityStyle ? qualityStyle.textClass : "text-eso-stone/60"}`}
           />
         )}
       </div>
@@ -246,12 +116,12 @@ const CompanionSlotRow: React.FC<{
           <span className="text-[10px] uppercase tracking-wider text-eso-stone font-semibold">
             {slotLabel}
           </span>
-          {item && (
+          {item && qualityStyle && (
             <div className="flex items-center gap-1 shrink-0">
               {qualityLabel && (
                 <span
                   className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium border ${qualityStyle.badgeClass}`}
-                  title={`Quality: ${qualityLabel}`}
+                  title={`Quality: ${qualityLabel} (${qualityStyle.colorName})`}
                 >
                   <span
                     className={`w-1.5 h-1.5 rounded-full ${qualityStyle.dotClass}`}
@@ -259,11 +129,14 @@ const CompanionSlotRow: React.FC<{
                   {qualityLabel}
                 </span>
               )}
-              <span
-                className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border shrink-0 ${style.badgeClass}`}
-              >
-                {style.categoryLabel}
-              </span>
+              {typeWeightLabel && (
+                <span
+                  className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border shrink-0 ${NEUTRAL_GEAR_TAG_CLASS}`}
+                  title={`Type / Weight: ${typeWeightLabel}`}
+                >
+                  {typeWeightLabel}
+                </span>
+              )}
             </div>
           )}
         </div>
@@ -271,7 +144,7 @@ const CompanionSlotRow: React.FC<{
         <div className="flex items-center justify-between gap-2">
           <span
             className={`text-xs font-medium truncate ${
-              item ? style.accentTextClass : "text-eso-stone italic"
+              qualityStyle ? qualityStyle.textClass : "text-eso-stone italic"
             }`}
           >
             {item ? item.name : "Empty"}
@@ -305,26 +178,19 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
   }, [equipment]);
 
   const inspectedItem = selectedSlotKey ? bySlot[selectedSlotKey] : undefined;
+  const inspectedQualityStyle = inspectedItem
+    ? getGearQualityStyle(inspectedItem.quality, inspectedItem.quality_name)
+    : null;
 
-  const weightAndTypeCounts = useMemo(() => {
-    const counts: Record<
-      string,
-      { label: string; count: number; badgeClass: string }
-    > = {};
-    for (const item of equipment || []) {
-      const style = getGearTypeWeightStyle(item);
-      const key = style.categoryLabel;
-      if (!counts[key]) {
-        counts[key] = {
-          label: style.categoryLabel,
-          count: 0,
-          badgeClass: style.badgeClass,
-        };
-      }
-      counts[key].count += 1;
-    }
-    return Object.values(counts).sort((a, b) => b.count - a.count);
-  }, [equipment]);
+  const qualityCounts = useMemo(
+    () => summarizeGearQualities(equipment),
+    [equipment],
+  );
+
+  const weightAndTypeCounts = useMemo(
+    () => summarizeGearTypeWeights(equipment),
+    [equipment],
+  );
 
   const traitCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -342,32 +208,21 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Color Legend by Type & Weight */}
+      {/* Color Legend by Shared ESO Item Quality */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal text-[11px]">
         <span className="text-eso-stone font-semibold uppercase tracking-wider text-[10px]">
-          Gear Color Key (Type &amp; Weight):
+          Gear Color Key (Item Quality):
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border bg-sky-500/20 text-sky-300 border-sky-500/40">
-            <span className="w-2 h-2 rounded-full bg-sky-400" />
-            Light Armor
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border bg-emerald-500/20 text-emerald-300 border-emerald-500/40">
-            <span className="w-2 h-2 rounded-full bg-emerald-400" />
-            Medium Armor
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border bg-rose-500/20 text-rose-300 border-rose-500/40">
-            <span className="w-2 h-2 rounded-full bg-rose-400" />
-            Heavy Armor
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border bg-violet-500/20 text-violet-300 border-violet-500/40">
-            <span className="w-2 h-2 rounded-full bg-violet-400" />
-            Jewelry
-          </span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border bg-amber-500/20 text-amber-300 border-amber-500/40">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            Weapons &amp; Shield
-          </span>
+          {COMPANION_QUALITY_LEGEND.map((q) => (
+            <span
+              key={q.quality}
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border ${q.badgeClass}`}
+            >
+              <span className={`w-2 h-2 rounded-full ${q.dotClass}`} />
+              {q.label} ({q.colorName})
+            </span>
+          ))}
         </div>
       </div>
 
@@ -411,17 +266,17 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
               {companion.is_active ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-eso-gold/20 text-eso-gold border border-eso-gold/40">
                   <Sparkles className="w-3 h-3" />
-                  Active
+                  Active on {characterName}
                 </span>
               ) : companion.unlocked ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                   <CheckCircle2 className="w-3 h-3" />
-                  Unlocked
+                  Owned
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-eso-charcoal text-eso-stone border border-eso-charcoal">
                   <Lock className="w-3 h-3" />
-                  Locked
+                  Not Owned
                 </span>
               )}
             </div>
@@ -468,10 +323,31 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
             </div>
           </div>
 
+          {qualityCounts.length > 0 && (
+            <div className="w-full pt-2 border-t border-eso-charcoal/60 space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-eso-stone">
+                Quality Mix
+              </div>
+              <div className="flex flex-wrap justify-center gap-1.5">
+                {qualityCounts.map((entry) => (
+                  <span
+                    key={entry.style.quality}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] rounded border font-medium ${entry.style.badgeClass}`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${entry.style.dotClass}`}
+                    />
+                    {entry.style.label} ({entry.count})
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {weightAndTypeCounts.length > 0 && (
             <div className="w-full pt-2 border-t border-eso-charcoal/60 space-y-1.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-eso-stone">
-                Type &amp; Weight Mix
+                Type &amp; Weight Tags
               </div>
               <div className="flex flex-wrap justify-center gap-1.5">
                 {weightAndTypeCounts.map((entry) => (
@@ -506,9 +382,11 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
 
           {equipment.length === 0 && (
             <p className="text-xs text-eso-stone pt-2 border-t border-eso-charcoal/60">
-              {companion.is_active
-                ? `No worn companion gear recorded yet for ${companion.name} on ${characterName}. Run /reloadui in ESO (or click Scan & Save to Disk in Mundus Advisor settings).`
-                : `Summon ${companion.name} on ${characterName} and run /reloadui (or Scan & Save to Disk in Mundus Advisor) so ESO saves their gear and level.`}
+              {!companion.unlocked
+                ? `${companion.name} is not owned on ${characterName}. Complete their introduction quest on ${characterName} in ESO to unlock them.`
+                : companion.is_active
+                  ? `No worn companion gear recorded yet for ${companion.name} on ${characterName}. Run /reloadui in ESO (or click Scan & Save to Disk in Mundus Advisor settings).`
+                  : `Summon ${companion.name} on ${characterName} and run /reloadui (or Scan & Save to Disk in Mundus Advisor) so ESO saves their gear and level.`}
             </p>
           )}
         </div>
@@ -531,36 +409,28 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
         </div>
       </div>
 
-      {inspectedItem && (
+      {inspectedItem && inspectedQualityStyle && (
         <div className="p-4 rounded-xl bg-eso-navy/80 border border-eso-gold/30 flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs uppercase tracking-wider text-eso-stone">
                 {inspectedItem.slot_name}
               </span>
-              {inspectedItem.quality_name && (
-                <span
-                  className={`text-xs font-semibold ${getQualityStyle(inspectedItem.quality).textClass}`}
-                >
-                  {inspectedItem.quality_name}
-                </span>
-              )}
               <span
-                className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                  getGearTypeWeightStyle(inspectedItem).badgeClass
-                }`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${inspectedQualityStyle.badgeClass}`}
               >
-                {inspectedItem.sub_type ||
-                  inspectedItem.weight ||
-                  inspectedItem.item_type ||
-                  "Companion Gear"}
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${inspectedQualityStyle.dotClass}`}
+                />
+                {inspectedItem.quality_name || inspectedQualityStyle.label}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${NEUTRAL_GEAR_TAG_CLASS}`}
+              >
+                {getGearTypeWeightLabel(inspectedItem)}
               </span>
             </div>
-            <h5
-              className={`text-base font-bold ${
-                getGearTypeWeightStyle(inspectedItem).accentTextClass
-              }`}
-            >
+            <h5 className={`text-base font-bold ${inspectedQualityStyle.textClass}`}>
               {inspectedItem.name}
             </h5>
             <div className="flex flex-wrap gap-3 text-xs text-eso-stone">

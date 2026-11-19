@@ -83,12 +83,12 @@ const CompanionRosterCard: React.FC<{
           ) : companion.unlocked ? (
             <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
               <CheckCircle2 className="w-2.5 h-2.5" />
-              Has
+              Owned
             </span>
           ) : (
             <span className="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal">
               <Lock className="w-2.5 h-2.5" />
-              Missing
+              Not Owned
             </span>
           )}
         </div>
@@ -98,31 +98,43 @@ const CompanionRosterCard: React.FC<{
         </p>
 
         <div className="flex items-center gap-2 mt-1 text-[10px] text-eso-stone/90">
-          {companion.level ? (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-eso-charcoal/70 text-eso-light font-semibold">
-              <span>Lv {companion.level}</span>
-              {companion.level >= 20 && (
-                <span className="text-[9px] text-eso-gold font-bold uppercase">
-                  Max
+          {companion.unlocked ? (
+            <>
+              {companion.level ? (
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-eso-charcoal/70 text-eso-light font-semibold">
+                  <span>Lv {companion.level}</span>
+                  {companion.level >= 20 && (
+                    <span className="text-[9px] text-eso-gold font-bold uppercase">
+                      Max
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 rounded bg-eso-charcoal/50 text-eso-stone">
+                  Lv —
                 </span>
               )}
+              {companion.equipment && companion.equipment.length > 0 ? (
+                <span className="inline-flex items-center gap-1 text-eso-gold-dim">
+                  <Shield className="w-3 h-3" />
+                  {companion.equipment.length} gear
+                </span>
+              ) : null}
+            </>
+          ) : (
+            <span
+              className="text-eso-stone/75 truncate"
+              title={
+                companion.account_unlocked
+                  ? "Unlocked by another character on this account; quest not completed on this character"
+                  : "Not owned on this character"
+              }
+            >
+              {companion.account_unlocked
+                ? "Not owned on char · Unlocked elsewhere on account"
+                : "Not owned on this character"}
             </span>
-          ) : companion.unlocked || companion.account_unlocked ? (
-            <span className="px-1.5 py-0.5 rounded bg-eso-charcoal/50 text-eso-stone">
-              Lv —
-            </span>
-          ) : null}
-          {companion.equipment && companion.equipment.length > 0 ? (
-            <span className="inline-flex items-center gap-1 text-eso-gold-dim">
-              <Shield className="w-3 h-3" />
-              {companion.equipment.length} gear
-            </span>
-          ) : null}
-          {!companion.unlocked && companion.account_unlocked ? (
-            <span className="text-amber-300/80 truncate">
-              Unlocked on account (quest pending on char)
-            </span>
-          ) : null}
+          )}
         </div>
       </div>
     </button>
@@ -162,6 +174,11 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
     [roster],
   );
   const lockedList = useMemo(() => roster.filter((c) => !c.unlocked), [roster]);
+  const totalCount = companions?.total_count ?? roster.length;
+  const ownedCount =
+    roster.length > 0 ? unlockedList.length : (companions?.unlocked_count ?? 0);
+  const notOwnedCount = Math.max(0, totalCount - ownedCount);
+  const isScanned = Boolean(companions?.scanned || ownedCount > 0);
 
   const filteredRoster = useMemo(() => {
     switch (filter) {
@@ -188,7 +205,7 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
   }, [roster, companions?.active_name, companions?.active_slug]);
 
   const activeEquipment = useMemo(() => {
-    if (!selectedCompanion) return [];
+    if (!selectedCompanion || !selectedCompanion.unlocked) return [];
     if (
       selectedCompanion.equipment &&
       selectedCompanion.equipment.length > 0
@@ -249,14 +266,19 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-2 text-xs">
-          <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
-            Has {companions?.unlocked_count ?? unlockedList.length} /{" "}
-            {companions?.total_count ?? roster.length}
-          </span>
-          {lockedList.length > 0 && (
+          {!isScanned ? (
             <span className="px-2.5 py-1 rounded-full bg-eso-charcoal text-eso-stone border border-eso-charcoal font-medium">
-              Missing {lockedList.length}
+              Unscanned ({totalCount} in catalog)
             </span>
+          ) : (
+            <>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+                {ownedCount}/{totalCount} Owned
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-eso-charcoal text-eso-stone border border-eso-charcoal font-medium">
+                {notOwnedCount}/{totalCount} Not Owned
+              </span>
+            </>
           )}
         </div>
       </div>
@@ -296,14 +318,14 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
-              Companion Roster (Has vs. Does Not Have)
+              Companion Roster on {character.name} (Owned vs. Not Owned)
             </h4>
             <div className="flex items-center gap-1 bg-eso-navy/80 p-1 rounded-lg border border-eso-charcoal text-xs">
               {(
                 [
                   { id: "all", label: `All (${roster.length})` },
-                  { id: "unlocked", label: `Has (${unlockedList.length})` },
-                  { id: "locked", label: `Does Not Have (${lockedList.length})` },
+                  { id: "unlocked", label: `Owned (${unlockedList.length})` },
+                  { id: "locked", label: `Not Owned (${lockedList.length})` },
                 ] as const
               ).map((opt) => (
                 <button
@@ -325,6 +347,43 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
           {filteredRoster.length === 0 ? (
             <div className="p-4 rounded-xl border border-eso-charcoal text-center text-xs text-eso-stone">
               No companions match this filter.
+            </div>
+          ) : filter === "all" &&
+            unlockedList.length > 0 &&
+            lockedList.length > 0 ? (
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold text-emerald-300 uppercase tracking-wider">
+                  Owned on {character.name} ({unlockedList.length})
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {unlockedList.map((comp) => (
+                    <CompanionRosterCard
+                      key={comp.slug || comp.name}
+                      companion={comp}
+                      selected={selectedCompanion?.slug === comp.slug}
+                      onSelect={() => setSelectedSlug(comp.slug)}
+                      allowRemoteMedia={allowRemoteMedia}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="space-y-2">
+                <div className="text-[11px] font-semibold text-eso-stone uppercase tracking-wider">
+                  Not Owned on {character.name} ({lockedList.length})
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {lockedList.map((comp) => (
+                    <CompanionRosterCard
+                      key={comp.slug || comp.name}
+                      companion={comp}
+                      selected={selectedCompanion?.slug === comp.slug}
+                      onSelect={() => setSelectedSlug(comp.slug)}
+                      allowRemoteMedia={allowRemoteMedia}
+                    />
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -351,7 +410,11 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
                 Companion Gear Paper-Doll —{" "}
                 <span className="text-eso-gold">{selectedCompanion.name}</span>
               </h4>
-              {selectedCompanion.level ? (
+              {!selectedCompanion.unlocked ? (
+                <span className="px-2 py-0.5 rounded text-[11px] bg-eso-charcoal/50 text-eso-stone border border-eso-charcoal">
+                  Not Owned
+                </span>
+              ) : selectedCompanion.level ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-eso-charcoal/80 text-eso-light border border-eso-gold/30">
                   Lv {selectedCompanion.level} / 20
                   {selectedCompanion.level >= 20 && (

@@ -41,14 +41,14 @@ Each character card shows a data completeness badge:
 ## Companions & Companion Gear Paper-Doll {#companions}
 
 - **Active Companion Badge**: Once a character is scanned in-game with the latest **Mundus Advisor** Characters module, any currently summoned companion (along with their combat level) appears directly on their roster card, hero banner, and Overview tab.
-- **Companion Ownership Roster (Has vs. Does Not Have)**: The **Companions** tab displays all Elder Scrolls Online companions, their **Combat Level** (`Lv 1–20`), equipped gear count, and unlock status (`All`, `Has`, and `Does Not Have` filters).
+- **Per-Character Companion Ownership Roster (Owned vs. Not Owned)**: The **Companions** tab tracks which companions each individual character actually owns (`Owned`) versus those they have not yet unlocked (`Not Owned`), with `All`, `Owned`, and `Not Owned` filters. Account-wide collectibles unlocked by another character never falsely mark a companion as owned—or copy their gear and level—onto characters that have not completed that companion's quest, and unscanned characters remain labeled **Unscanned**.
 - **Saving In-Game Companion Scans**: ESO only writes `MundusAdvisor.lua` to disk when you run `/reloadui`, switch zones, or log out. In `Settings -> AddOns -> Mundus Advisor - Character Showcase`, you can click **Scan Character & Companion Now (`/mundusscan`)** for a quick chat summary or **Scan & Save to Disk (Reload UI)** to flush your companion's gear and level immediately. Mundus Desktop watches `MundusAdvisor.lua` and refreshes automatically once saved.
-- **Companion Gear Paper-Doll**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`), **Combat Level** progress (`Level X / 20` with `Max` badge at 20), **item quality badges** (`Normal`, `Fine`, `Superior`, `Epic`), explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), trait count summaries, and **color-coding by item type and armor weight**. Summoning a companion once updates their worn gear and highest level across every character on your account that has unlocked them:
-  - **Light Armor**: Sky Blue
-  - **Medium Armor**: Emerald Green
-  - **Heavy Armor**: Rose / Crimson
-  - **Jewelry**: Violet
-  - **Weapons & Shield**: Amber
+- **Companion Gear Paper-Doll & Shared ESO Quality Colors**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`), **Combat Level** progress (`Level X / 20` with `Max` badge at 20), explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), quality and trait summaries, and the same ESO item quality colors used on your character's Gear Paper-Doll:
+  - **Fine (Green)**: Emerald Green
+  - **Superior (Blue)**: Sky Blue
+  - **Epic (Purple)**: Purple
+  - **Legendary (Gold)**: Gold / Amber
+  Armor weight (**Light**, **Medium**, **Heavy**) and gear type (**Jewelry**, **Weapon**, **Shield**) are displayed independently as neutral tags so item quality colors always remain accurate. Summoning an owned companion once updates their worn gear and highest level across every character on your account that also owns that companion.
 
 ## Character Portraits & Auto-Capture {#portraits}
 

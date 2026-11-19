@@ -837,10 +837,186 @@ func TestParseSavedVars_AccountCompanionLevelAndNewerGearSync(t *testing.T) {
 		t.Fatalf("expected AltHero ActiveEquipment synced to quality 3, got %+v", altHero.Companions.ActiveEquipment)
 	}
 
-	// Account-unlocked Mirri (quest pending on AltHero) still inherits account-wide level & gear while remaining Unlocked=false.
+	// Account-unlocked Mirri (quest pending on AltHero) must remain Unlocked=false without inheriting another character's level or gear.
 	altMirri := findComp(altHero, "mirri-elendis")
-	if altMirri == nil || altMirri.Unlocked || !altMirri.AccountUnlocked || altMirri.Level != 18 || len(altMirri.Equipment) != 1 {
-		t.Fatalf("expected account-unlocked Mirri on AltHero to hydrate level=18 & gear while Unlocked=false, got %+v", altMirri)
+	if altMirri == nil || altMirri.Unlocked || !altMirri.AccountUnlocked || altMirri.Level != 0 || len(altMirri.Equipment) != 0 {
+		t.Fatalf("expected unowned Mirri on AltHero to stay Unlocked=false with no inherited level/gear, got %+v", altMirri)
+	}
+}
+
+func TestParseSavedVars_PerCharacterCompanionOwnershipIsolation(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	lua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["inventory"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@TestAcct"] = {
+						["collectibles"] = {
+							["9245"] = { ["id"] = 9245, ["name"] = "Bastian Hallix", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["9353"] = { ["id"] = 9353, ["name"] = "Mirri Elendis", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["9911"] = { ["id"] = 9911, ["name"] = "Ember", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["9912"] = { ["id"] = 9912, ["name"] = "Isobel Veloise", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["11113"] = { ["id"] = 11113, ["name"] = "Sharp-as-Night", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["11114"] = { ["id"] = 11114, ["name"] = "Azandar al-Cybiades", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["12172"] = { ["id"] = 12172, ["name"] = "Tanlorin", ["category"] = "Allies / Companions", ["unlocked"] = true },
+							["12173"] = { ["id"] = 12173, ["name"] = "Zerith-var", ["category"] = "Allies / Companions", ["unlocked"] = true },
+						},
+					},
+				},
+			},
+		},
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@TestAcct"] = {
+						["companions"] = {
+							["1"] = { ["defId"] = 1, ["collectibleId"] = 9245, ["name"] = "Bastian Hallix", ["level"] = 20, ["scannedAt"] = 2000, ["equipment"] = {
+								["2"] = { ["slot"] = 2, ["name"] = "Bastian Cuirass", ["quality"] = 4, ["armorType"] = 3 },
+							} },
+							["2"] = { ["defId"] = 2, ["collectibleId"] = 9353, ["name"] = "Mirri Elendis", ["level"] = 20, ["scannedAt"] = 2000, ["equipment"] = {
+								["4"] = { ["slot"] = 4, ["name"] = "Mirri Bow", ["quality"] = 3, ["weaponType"] = 8 },
+							} },
+							["5"] = { ["defId"] = 5, ["collectibleId"] = 9911, ["name"] = "Ember", ["level"] = 20, ["scannedAt"] = 2000, ["equipment"] = {
+								["4"] = { ["slot"] = 4, ["name"] = "Ember Staff", ["quality"] = 4, ["weaponType"] = 15 },
+							} },
+							["6"] = { ["defId"] = 6, ["collectibleId"] = 9912, ["name"] = "Isobel Veloise", ["level"] = 20, ["scannedAt"] = 2000, ["equipment"] = {
+								["0"] = { ["slot"] = 0, ["name"] = "Isobel Helm", ["quality"] = 4, ["armorType"] = 3 },
+							} },
+							["8"] = { ["defId"] = 8, ["collectibleId"] = 11113, ["name"] = "Sharp-as-Night", ["level"] = 20, ["scannedAt"] = 2000, ["equipment"] = {
+								["2"] = { ["slot"] = 2, ["name"] = "Sharp Jack", ["quality"] = 3, ["armorType"] = 2 },
+							} },
+							["9"] = { ["defId"] = 9, ["collectibleId"] = 11114, ["name"] = "Azandar al-Cybiades", ["level"] = 20, ["scannedAt"] = 2000, ["equipment"] = {
+								["2"] = { ["slot"] = 2, ["name"] = "Azandar Robe", ["quality"] = 2, ["armorType"] = 1 },
+							} },
+							["12"] = { ["defId"] = 12, ["collectibleId"] = 12172, ["name"] = "Tanlorin", ["level"] = 18, ["scannedAt"] = 2000, ["equipment"] = {
+								["2"] = { ["slot"] = 2, ["name"] = "Tanlorin Jerkin", ["quality"] = 3, ["armorType"] = 2 },
+							} },
+							["13"] = { ["defId"] = 13, ["collectibleId"] = 12173, ["name"] = "Zerith-var", ["level"] = 17, ["scannedAt"] = 2000, ["equipment"] = {
+								["2"] = { ["slot"] = 2, ["name"] = "Zerith Cuirass", ["quality"] = 4, ["armorType"] = 3 },
+							} },
+						},
+						["knownCharacters"] = {
+							["3003"] = { ["id"] = "3003", ["name"] = "UnscannedAlt", ["level"] = 10 },
+						},
+						["characters"] = {
+							["3001"] = {
+								["id"] = "3001",
+								["name"] = "Kylia Stomaire",
+								["level"] = 50,
+								["scannedAt"] = 1500,
+								["companions"] = {
+									["activeId"] = 6,
+									["activeName"] = "Isobel Veloise",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["name"] = "Bastian Hallix", ["unlocked"] = true },
+										["2"] = { ["defId"] = 2, ["name"] = "Mirri Elendis", ["unlocked"] = true },
+										["5"] = { ["defId"] = 5, ["name"] = "Ember", ["unlocked"] = false },
+										["6"] = { ["defId"] = 6, ["name"] = "Isobel Veloise", ["unlocked"] = true, ["isActive"] = true },
+										["8"] = { ["defId"] = 8, ["name"] = "Sharp-as-Night", ["unlocked"] = false },
+										["9"] = { ["defId"] = 9, ["name"] = "Azandar al-Cybiades", ["unlocked"] = false },
+										["12"] = { ["defId"] = 12, ["name"] = "Tanlorin", ["unlocked"] = false },
+										["13"] = { ["defId"] = 13, ["name"] = "Zerith-var", ["unlocked"] = false },
+									},
+								},
+							},
+							["3002"] = {
+								["id"] = "3002",
+								["name"] = "LegacyChar",
+								["level"] = 50,
+								["scannedAt"] = 1600,
+								["companions"] = {
+									["unlocked"] = {
+										["1"] = true,
+										["2"] = true,
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(lua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := NewParser()
+	parsed, err := p.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+
+	var kylia, legacy, unscanned *Character
+	for i := range parsed.Characters {
+		switch parsed.Characters[i].Name {
+		case "Kylia Stomaire":
+			kylia = &parsed.Characters[i]
+		case "LegacyChar":
+			legacy = &parsed.Characters[i]
+		case "UnscannedAlt":
+			unscanned = &parsed.Characters[i]
+		}
+	}
+	if kylia == nil || legacy == nil || unscanned == nil {
+		t.Fatalf("missing expected characters in %+v", parsed.Characters)
+	}
+
+	if !kylia.Companions.Scanned {
+		t.Fatalf("expected Kylia Stomaire companions to be Scanned=true")
+	}
+	if kylia.Companions.UnlockedCount != 3 || kylia.Companions.TotalCount != 8 {
+		t.Fatalf("expected Kylia Stomaire to have 3/8 companions owned, got %d/%d", kylia.Companions.UnlockedCount, kylia.Companions.TotalCount)
+	}
+	if kylia.Companions.ActiveName != "Isobel Veloise" {
+		t.Fatalf("expected Kylia active companion Isobel Veloise, got %q", kylia.Companions.ActiveName)
+	}
+
+	ownedExpected := map[string]bool{
+		"bastian-hallix": true,
+		"mirri-elendis":  true,
+		"isobel-veloise": true,
+	}
+	for _, comp := range kylia.Companions.Roster {
+		if ownedExpected[comp.Slug] {
+			if !comp.Unlocked {
+				t.Fatalf("expected %s to be Unlocked=true on Kylia, got %+v", comp.Name, comp)
+			}
+			if comp.Level != 20 || len(comp.Equipment) == 0 {
+				t.Fatalf("expected owned %s on Kylia to hydrate cached level & gear, got %+v", comp.Name, comp)
+			}
+			if comp.Slug == "isobel-veloise" && !comp.IsActive {
+				t.Fatalf("expected Isobel Veloise to be IsActive=true on Kylia")
+			}
+		} else {
+			if comp.Unlocked || comp.IsActive {
+				t.Fatalf("expected %s to be Unlocked=false and IsActive=false on Kylia, got %+v", comp.Name, comp)
+			}
+			if !comp.AccountUnlocked {
+				t.Fatalf("expected %s to retain AccountUnlocked=true informational flag, got %+v", comp.Name, comp)
+			}
+			if comp.Level != 0 || len(comp.Equipment) != 0 {
+				t.Fatalf("expected unowned %s on Kylia to have no inherited level/gear, got %+v", comp.Name, comp)
+			}
+		}
+	}
+
+	if !legacy.Companions.Scanned || legacy.Companions.UnlockedCount != 2 || legacy.Companions.TotalCount != 8 {
+		t.Fatalf("expected LegacyChar 2/8 unlocked, got scanned=%v %d/%d", legacy.Companions.Scanned, legacy.Companions.UnlockedCount, legacy.Companions.TotalCount)
+	}
+
+	if unscanned.Companions.Scanned || unscanned.Companions.UnlockedCount != 0 || unscanned.Companions.TotalCount != 8 {
+		t.Fatalf("expected UnscannedAlt Scanned=false and 0/8 unlocked, got scanned=%v %d/%d", unscanned.Companions.Scanned, unscanned.Companions.UnlockedCount, unscanned.Companions.TotalCount)
+	}
+	for _, comp := range unscanned.Companions.Roster {
+		if comp.Unlocked || comp.Level != 0 || len(comp.Equipment) != 0 {
+			t.Fatalf("expected UnscannedAlt companion %s to remain empty/unowned, got %+v", comp.Name, comp)
+		}
 	}
 }
 
