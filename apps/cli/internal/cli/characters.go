@@ -121,6 +121,27 @@ func runCharactersShow(mgr *characters.Manager, keyOrName, section string) error
 
 	switch strings.ToLower(strings.TrimSpace(section)) {
 	case "", "all":
+		companionsSummary := "Unscanned"
+		if c.Companions.Scanned || c.Companions.UnlockedCount > 0 {
+			owned := 0
+			for _, comp := range c.Companions.Roster {
+				if comp.Unlocked {
+					owned++
+				}
+			}
+			if len(c.Companions.Roster) == 0 {
+				owned = c.Companions.UnlockedCount
+			}
+			total := c.Companions.TotalCount
+			if total == 0 {
+				total = len(c.Companions.Roster)
+			}
+			notOwned := total - owned
+			if notOwned < 0 {
+				notOwned = 0
+			}
+			companionsSummary = fmt.Sprintf("%d / %d owned (%d not owned)", owned, total, notOwned)
+		}
 		headers := []string{"FIELD", "VALUE"}
 		rows := [][]string{
 			{"Key", c.Key},
@@ -133,7 +154,7 @@ func runCharactersShow(mgr *characters.Manager, keyOrName, section string) error
 			{"Level / CP", fmt.Sprintf("%d / CP %d", c.Level, c.ChampionPoints)},
 			{"Equipped Slots", fmt.Sprintf("%d", len(c.Equipment))},
 			{"Active Companion", emptyDash(c.Companions.ActiveName)},
-			{"Companions Unlocked", fmt.Sprintf("%d / %d", c.Companions.UnlockedCount, c.Companions.TotalCount)},
+			{"Companions", companionsSummary},
 			{"Portrait Source", c.Portrait.Source},
 			{"Data Level", c.DataLevel},
 		}
@@ -191,19 +212,21 @@ func runCharactersShow(mgr *characters.Manager, keyOrName, section string) error
 		headers := []string{"COMPANION", "STATUS", "CLASS", "CHAPTER", "LEVEL", "GEAR"}
 		rows := make([][]string, 0, len(c.Companions.Roster))
 		for _, comp := range c.Companions.Roster {
-			status := "Locked"
+			status := "Not Owned"
 			if comp.IsActive {
 				status = "Active"
 			} else if comp.Unlocked {
-				status = "Unlocked"
+				status = "Owned"
 			}
 			lvl := "-"
-			if comp.Level > 0 {
-				lvl = fmt.Sprintf("%d", comp.Level)
-			}
 			gear := "-"
-			if len(comp.Equipment) > 0 {
-				gear = fmt.Sprintf("%d", len(comp.Equipment))
+			if comp.Unlocked {
+				if comp.Level > 0 {
+					lvl = fmt.Sprintf("%d", comp.Level)
+				}
+				if len(comp.Equipment) > 0 {
+					gear = fmt.Sprintf("%d", len(comp.Equipment))
+				}
 			}
 			rows = append(rows, []string{
 				comp.Name,

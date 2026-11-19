@@ -105,6 +105,24 @@ export const CharactersView: React.FC = () => {
     );
   }, [filteredCharacters, selectedKey]);
 
+  const selectedCompanionOwnedCount = useMemo(() => {
+    const comps = selectedCharacter?.companions;
+    if (!comps) return 0;
+    if (comps.roster && comps.roster.length > 0) {
+      return comps.roster.filter((c) => c.unlocked).length;
+    }
+    return comps.unlocked_count || 0;
+  }, [selectedCharacter]);
+
+  const selectedCompanionTotalCount =
+    selectedCharacter?.companions?.total_count ??
+    selectedCharacter?.companions?.roster?.length ??
+    0;
+
+  const selectedCompanionsScanned = Boolean(
+    selectedCharacter?.companions?.scanned || selectedCompanionOwnedCount > 0,
+  );
+
   const handleInstallAdvisor = async () => {
     setInstallingAdvisor(true);
     try {
@@ -401,9 +419,11 @@ export const CharactersView: React.FC = () => {
                       { id: "appearance", label: "Appearance", Icon: Palette },
                       {
                         id: "companions",
-                        label: selectedCharacter.companions?.total_count
-                          ? `Companions (${selectedCharacter.companions.unlocked_count || 0}/${selectedCharacter.companions.total_count})`
-                          : "Companions",
+                        label:
+                          selectedCompanionsScanned &&
+                          selectedCompanionTotalCount > 0
+                            ? `Companions (${selectedCompanionOwnedCount}/${selectedCompanionTotalCount})`
+                            : "Companions",
                         Icon: Users,
                       },
                     ] as const
@@ -430,8 +450,7 @@ export const CharactersView: React.FC = () => {
                     <div className="space-y-6">
                       <StatsPanel character={selectedCharacter} />
                       {(selectedCharacter.companions?.active_name ||
-                        (selectedCharacter.companions?.unlocked_count ?? 0) >
-                          0) && (
+                        selectedCompanionsScanned) && (
                         <div className="p-4 rounded-xl bg-eso-charcoal/40 border border-eso-charcoal flex flex-wrap items-center justify-between gap-3">
                           <div className="flex items-center gap-3">
                             <div className="p-2 rounded-lg bg-eso-gold/15 text-eso-gold">
@@ -452,11 +471,11 @@ export const CharactersView: React.FC = () => {
                                 ) : (
                                   "No companion active at last scan"
                                 )}
-                                {selectedCharacter.companions?.total_count ? (
+                                {selectedCompanionsScanned &&
+                                selectedCompanionTotalCount > 0 ? (
                                   <span className="text-xs font-normal text-eso-stone ml-2">
-                                    ({selectedCharacter.companions.unlocked_count}{" "}
-                                    / {selectedCharacter.companions.total_count}{" "}
-                                    unlocked)
+                                    ({selectedCompanionOwnedCount} /{" "}
+                                    {selectedCompanionTotalCount} owned)
                                   </span>
                                 ) : null}
                               </div>

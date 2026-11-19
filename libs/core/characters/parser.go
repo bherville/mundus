@@ -183,12 +183,16 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 	}
 
 	// Collect any companion gear/level scanned on any character into the account-wide cache.
+	// Only unlocked or active companions on a character may contribute to the account cache.
 	for _, c := range byIdentity {
 		var charScannedAt int64
 		if !c.ScannedAt.IsZero() {
 			charScannedAt = c.ScannedAt.Unix()
 		}
 		for _, entry := range c.Companions.Roster {
+			if !entry.Unlocked && !entry.IsActive {
+				continue
+			}
 			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, entry, charScannedAt)
 		}
 		if len(c.Companions.ActiveEquipment) > 0 && (c.Companions.ActiveID > 0 || c.Companions.ActiveName != "") {
@@ -196,6 +200,8 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 			if !ok && c.Companions.ActiveSlug != "" {
 				resolved.Slug = c.Companions.ActiveSlug
 			}
+			resolved.Unlocked = true
+			resolved.IsActive = true
 			resolved.Equipment = c.Companions.ActiveEquipment
 			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, resolved, charScannedAt)
 		}
@@ -462,6 +468,9 @@ func parseCharactersModuleData(
 					continue
 				}
 				entryTbl := e.Value.Table()
+				if unlockedVal := entryTbl.Get("unlocked"); unlockedVal.Kind == esoparse.LuaBool && !unlockedVal.BoolVal {
+					continue
+				}
 				entry := parseCompanionEntry(e.Key.String(), entryTbl)
 				scannedAt, _ := entryTbl.GetInt("scannedAt")
 				mergeCompanionCacheEntry(accountCompanionCache, accountName, entry, scannedAt)
@@ -1089,7 +1098,7 @@ func finalizeCharacterCompanions(
 		}
 	}
 
-	// Hydrate account-wide companion gear & level for companions unlocked on this character or account.
+	// Hydrate account-wide companion gear & level ONLY for companions unlocked on this character.
 	var charScannedAt int64
 	if !c.ScannedAt.IsZero() {
 		charScannedAt = c.ScannedAt.Unix()
@@ -1098,7 +1107,11 @@ func finalizeCharacterCompanions(
 		if roster[i].Unlocked {
 			roster[i].AccountUnlocked = true
 		}
-		if !roster[i].Unlocked && !roster[i].AccountUnlocked {
+		if !roster[i].Unlocked {
+			// Companions not owned on this character must never inherit another character's gear, level, or rapport.
+			roster[i].Level = 0
+			roster[i].Rapport = 0
+			roster[i].Equipment = nil
 			continue
 		}
 		if cached, ok := acctCompCache[roster[i].Slug]; ok {

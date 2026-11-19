@@ -14,6 +14,7 @@ import {
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { usePrivacyService } from "../../privacy/usePrivacyService";
 import { CharacterPortrait } from "./CharacterPortrait";
+import { getGearQualityStyle } from "./gearQuality";
 
 interface PaperDollProps {
   character: charModels.Character;
@@ -46,40 +47,6 @@ const EXTRA_SLOTS = [
   { key: "backup_poison", label: "Backup Poison", Icon: FlaskConical },
 ];
 
-function getQualityBorder(quality?: number): string {
-  switch (quality) {
-    case 5:
-      return "border-amber-400/80 bg-amber-950/20";
-    case 4:
-      return "border-purple-400/80 bg-purple-950/20";
-    case 3:
-      return "border-sky-400/80 bg-sky-950/20";
-    case 2:
-      return "border-emerald-400/80 bg-emerald-950/20";
-    case 0:
-      return "border-stone-600 bg-stone-900/40";
-    default:
-      return "border-eso-charcoal bg-eso-navy/60";
-  }
-}
-
-function getQualityText(quality?: number): string {
-  switch (quality) {
-    case 5:
-      return "text-amber-300";
-    case 4:
-      return "text-purple-300";
-    case 3:
-      return "text-sky-300";
-    case 2:
-      return "text-emerald-300";
-    case 0:
-      return "text-stone-400";
-    default:
-      return "text-eso-light";
-  }
-}
-
 const EquipmentSlotRow: React.FC<{
   slotLabel: string;
   FallbackIcon: React.ComponentType<{ className?: string }>;
@@ -97,13 +64,14 @@ const EquipmentSlotRow: React.FC<{
 }) => {
   const [imgErr, setImgErr] = useState(false);
   const showIcon = Boolean(allowRemoteMedia && item?.icon_url && !imgErr);
+  const qualityStyle = item ? getGearQualityStyle(item.quality, item.quality_name) : null;
 
   return (
     <button
       type="button"
       onClick={onSelect}
       className={`w-full text-left p-2 rounded-lg border transition-all flex items-center gap-2.5 cursor-pointer ${
-        item ? getQualityBorder(item.quality) : "border-eso-charcoal/70 bg-eso-navy/35 opacity-65"
+        qualityStyle ? qualityStyle.cardClass : "border-eso-charcoal/70 bg-eso-navy/35 opacity-65"
       } ${selected ? "ring-2 ring-eso-gold" : "hover:border-eso-gold/50"}`}
     >
       <div className="w-9 h-9 rounded-md bg-eso-navy/90 border border-eso-charcoal flex items-center justify-center shrink-0 overflow-hidden">
@@ -116,7 +84,7 @@ const EquipmentSlotRow: React.FC<{
           />
         ) : (
           <FallbackIcon
-            className={`w-4 h-4 ${item ? getQualityText(item.quality) : "text-eso-stone/60"}`}
+            className={`w-4 h-4 ${qualityStyle ? qualityStyle.textClass : "text-eso-stone/60"}`}
           />
         )}
       </div>
@@ -134,7 +102,7 @@ const EquipmentSlotRow: React.FC<{
         </div>
         <div
           className={`text-xs font-medium truncate ${
-            item ? getQualityText(item.quality) : "text-eso-stone italic"
+            qualityStyle ? qualityStyle.textClass : "text-eso-stone italic"
           }`}
         >
           {item ? item.name : "Empty"}
@@ -265,12 +233,12 @@ export const PaperDoll: React.FC<PaperDollProps> = ({
                 {inspectedItem.slot_name}
               </span>
               {inspectedItem.quality_name && (
-                <span className={`text-xs font-semibold ${getQualityText(inspectedItem.quality)}`}>
+                <span className={`text-xs font-semibold ${getGearQualityStyle(inspectedItem.quality, inspectedItem.quality_name).textClass}`}>
                   {inspectedItem.quality_name}
                 </span>
               )}
             </div>
-            <h5 className={`text-base font-bold ${getQualityText(inspectedItem.quality)}`}>
+            <h5 className={`text-base font-bold ${getGearQualityStyle(inspectedItem.quality, inspectedItem.quality_name).textClass}`}>
               {inspectedItem.name}
             </h5>
             <div className="flex flex-wrap gap-3 text-xs text-eso-stone">
