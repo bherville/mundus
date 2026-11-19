@@ -2849,7 +2849,9 @@ describe("Mundus Worker Endpoints", () => {
       expect(body.issue_iid).toBe(121);
       expect(body.issue_url).toContain("/-/issues/121");
       expect(capturedUrl).toContain("/api/v4/projects/83372077/issues");
-      expect(capturedPayload.title).toBe("[Bug Report] Companion panel does not update");
+      expect(capturedPayload.title).toBe(
+        "[Bug Report] Companion panel does not update",
+      );
       expect(capturedPayload.labels).toContain("bug");
       expect(capturedPayload.labels).toContain("user-feedback");
       expect(capturedPayload.description).toContain("v0.65.3");
@@ -2886,7 +2888,8 @@ describe("Mundus Worker Endpoints", () => {
         body: JSON.stringify({
           category: "suggestion",
           title: "Add keyboard navigation to addon cards",
-          description: "Supporting arrow keys in the installed list would be great.",
+          description:
+            "Supporting arrow keys in the installed list would be great.",
           include_version_info: false,
           include_system_info: false,
           include_diagnostics: false,
@@ -2896,7 +2899,9 @@ describe("Mundus Worker Endpoints", () => {
       const res = await worker.fetch(req, feedbackEnv, {});
       expect(res.status).toBe(201);
       expect(capturedPayload.labels).toContain("feature");
-      expect(capturedPayload.description).toContain("Omitted by user privacy preference");
+      expect(capturedPayload.description).toContain(
+        "Omitted by user privacy preference",
+      );
       expect(capturedPayload.description).not.toContain("linux/amd64");
     });
 

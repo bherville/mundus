@@ -1541,7 +1541,10 @@ export default {
         return errorResponse("Invalid JSON body", 400, "INVALID_JSON");
       }
 
-      const categoryMap: Record<string, { label: string; gitlabLabel: string }> = {
+      const categoryMap: Record<
+        string,
+        { label: string; gitlabLabel: string }
+      > = {
         bug: { label: "Bug Report", gitlabLabel: "bug" },
         issue: { label: "Issue / Troubleshooting", gitlabLabel: "support" },
         suggestion: { label: "Feature Suggestion", gitlabLabel: "feature" },
@@ -1550,10 +1553,16 @@ export default {
       };
 
       const rawCategory =
-        typeof body.category === "string" ? body.category.trim().toLowerCase() : "";
+        typeof body.category === "string"
+          ? body.category.trim().toLowerCase()
+          : "";
       const categoryMeta = categoryMap[rawCategory];
       if (!categoryMeta) {
-        return errorResponse("Invalid feedback category", 400, "INVALID_CATEGORY");
+        return errorResponse(
+          "Invalid feedback category",
+          400,
+          "INVALID_CATEGORY",
+        );
       }
 
       const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -1627,14 +1636,19 @@ export default {
         `- **Category**: ${categoryMeta.label} (\`${rawCategory}\`)`,
       ];
 
-      if (includeVersionInfo && (appVersion || submittedAtIso || submittedAtLocal)) {
+      if (
+        includeVersionInfo &&
+        (appVersion || submittedAtIso || submittedAtLocal)
+      ) {
         if (appVersion) mdLines.push(`- **Mundus Version**: \`${appVersion}\``);
         if (submittedAtLocal)
           mdLines.push(`- **Date & Time (Local)**: \`${submittedAtLocal}\``);
         if (submittedAtIso)
           mdLines.push(`- **Date & Time (UTC)**: \`${submittedAtIso}\``);
       } else {
-        mdLines.push("- **Version & Timestamp**: *Omitted by user privacy preference*");
+        mdLines.push(
+          "- **Version & Timestamp**: *Omitted by user privacy preference*",
+        );
       }
 
       if (includeSystemInfo && (osName || archName)) {
@@ -1658,7 +1672,11 @@ export default {
         mdLines.push("", "### Expected Behavior", "", expected);
       }
 
-      if (includeDiagnostics && body.diagnostics && typeof body.diagnostics === "object") {
+      if (
+        includeDiagnostics &&
+        body.diagnostics &&
+        typeof body.diagnostics === "object"
+      ) {
         const d = body.diagnostics;
         mdLines.push(
           "",
