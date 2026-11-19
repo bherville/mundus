@@ -224,9 +224,6 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if config.WidgetLayouts == nil {
 		config.WidgetLayouts = make(map[string]WidgetSurfaceLayout)
 	}
-	if config.SetupComplete && len(config.AcknowledgedPrivacyServices) == 0 {
-		config.AcknowledgedPrivacyServices = privacy.LegacyBaselineMap()
-	}
 
 	// Restore map fields directly from the config file because Viper forcibly lowercases all map keys during Unmarshal.
 	if rawBytes, readErr := os.ReadFile(s.configPath); readErr == nil {

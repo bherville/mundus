@@ -46,6 +46,21 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = ({
     evaluateFlows,
   ]);
 
+  const unacknowledged =
+    activeFlowId === "privacy_consent" && config
+      ? getUnacknowledgedPrivacyServices(config)
+      : [];
+
+  useEffect(() => {
+    if (
+      activeFlowId === "privacy_consent" &&
+      config &&
+      unacknowledged.length === 0
+    ) {
+      void completeActiveFlow();
+    }
+  }, [activeFlowId, config, unacknowledged.length, completeActiveFlow]);
+
   if (!activeFlowId) return null;
 
   const flow = getFlowDefinition(activeFlowId);
@@ -69,9 +84,7 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = ({
 
   // Handle Privacy Review
   if (flow.id === "privacy_consent" && config) {
-    const unacknowledged = getUnacknowledgedPrivacyServices(config);
     if (unacknowledged.length === 0) {
-      completeActiveFlow();
       return null;
     }
 
@@ -80,6 +93,9 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = ({
         unacknowledgedServices={unacknowledged}
         onComplete={async () => {
           await completeActiveFlow();
+        }}
+        onDeferSession={async () => {
+          await dismissActiveFlow("session");
         }}
       />
     );
