@@ -60,7 +60,6 @@ export interface PrivacyServiceDefinition {
   endpoints: string[];
   subControl?: PrivacySubControl;
   subControls?: PrivacySubControl[];
-  legacyBaseline?: boolean;
 }
 
 export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
@@ -115,7 +114,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Create short https://apps.bherville.com/mundus/s/* links when sharing addons with others.",
     icon: Link2,
     endpoints: ["https://apps.bherville.com/mundus/s/*"],
-    legacyBaseline: true,
   },
   {
     id: "app_updates",
@@ -132,7 +130,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://gitlab.com/api/v4/projects/83372077/releases",
       "https://*.backblazeb2.com/*",
     ],
-    legacyBaseline: true,
   },
   {
     id: "addon_updates",
@@ -150,7 +147,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/catalog/*",
       "https://apps.bherville.com/mundus-addons/*",
     ],
-    legacyBaseline: true,
   },
   {
     id: "weekly_vendors",
@@ -169,7 +165,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://esohelper.com/*",
       "https://benevolentbowd.ca/*",
     ],
-    legacyBaseline: false,
   },
   {
     id: "feedback",
@@ -183,7 +178,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Allow submitting bug reports, issues, and feature suggestions directly from Mundus to the project issue tracker.",
     icon: MessageSquarePlus,
     endpoints: ["https://apps.bherville.com/mundus/api/v1/feedback"],
-    legacyBaseline: false,
     subControl: {
       id: "feedback_metadata_mode",
       configKey: "feedback_metadata_mode",
@@ -229,7 +223,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://*.mmoui.com/*",
       "https://eso-hub.com/storage/icons/*",
     ],
-    legacyBaseline: true,
   },
   {
     id: "social_sharing",
@@ -247,7 +240,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/api/v1/users/recover/*",
       "https://apps.bherville.com/mundus/api/v1/users/verify-email/*",
     ],
-    legacyBaseline: false,
     subControls: [
       {
       id: "social_discoverability",
@@ -343,20 +335,7 @@ export function extractPrivacyValues(config: any): PrivacyValues {
 export function getEffectiveAcknowledgedServices(
   config: any,
 ): Record<string, boolean> {
-  const ack = config?.acknowledged_privacy_services;
-  if (ack && Object.keys(ack).length > 0) {
-    return { ...ack };
-  }
-  if (config?.setup_complete) {
-    const baseline: Record<string, boolean> = {};
-    for (const svc of PRIVACY_SERVICES) {
-      if (svc.legacyBaseline) {
-        baseline[svc.id] = true;
-      }
-    }
-    return baseline;
-  }
-  return {};
+  return { ...(config?.acknowledged_privacy_services || {}) };
 }
 
 export function getUnacknowledgedPrivacyServices(

@@ -92,6 +92,7 @@ export default function App() {
   const hasCheckedUpdates = useRef(false);
   const onboardingRequested = useSocialStore((s) => s.onboardingRequested);
   const openHelpForView = useHelpStore((s) => s.openHelpForView);
+  const activeOnboardingFlowId = useOnboardingStore((s) => s.activeFlowId);
 
   // Global F1 or Ctrl+/ shortcut to open help drawer for current view
   useEffect(() => {
@@ -408,7 +409,8 @@ export default function App() {
             setAppUpdateDismissed(true);
             useSettingsStore
               .getState()
-              .updateConfig({ ignored_app_version: appUpdateInfo.version });
+              .updateConfig({ ignored_app_version: appUpdateInfo.version })
+              .catch(() => {});
           }}
         />
       )}
@@ -416,7 +418,7 @@ export default function App() {
         isOpen={isUpdatingApp}
         message={updateProgressMessage}
       />
-      {showConsentModal && (
+      {showConsentModal && !activeOnboardingFlowId && (
         <UpdateConsentModal
           onComplete={() => {
             setShowConsentModal(false);
@@ -456,7 +458,7 @@ export default function App() {
         onCancel={() => setImportWizardAddons(null)}
       />
       <WhatsNewModal
-        isOpen={showWhatsNewModal}
+        isOpen={showWhatsNewModal && !activeOnboardingFlowId && !showConsentModal}
         version={currentAppVersion || "latest"}
         sinceVersion={previousAppVersion}
         onClose={() => setShowWhatsNewModal(false)}

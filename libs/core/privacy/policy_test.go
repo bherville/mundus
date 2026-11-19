@@ -70,28 +70,19 @@ func TestRegistry_AllServicesAndDefaults(t *testing.T) {
 		t.Errorf("expected feedback_metadata_mode standard, got %s", v.GetString("feedback_metadata_mode"))
 	}
 
-	// Verify legacy baseline map and unacknowledged detection
-	baseline := privacy.LegacyBaselineMap()
-	if len(baseline) != 4 {
-		t.Fatalf("expected 4 legacy baseline services, got %d", len(baseline))
+	// Verify unacknowledged detection and AllAcknowledgedMap
+	partialAck := map[string]bool{
+		string(privacy.ServiceShareShortener): true,
+		string(privacy.ServiceAppUpdates):     true,
+		string(privacy.ServiceAddonUpdates):   true,
+		string(privacy.ServiceRemoteMedia):    true,
 	}
-	if !baseline[string(privacy.ServiceShareShortener)] || !baseline[string(privacy.ServiceAppUpdates)] ||
-		!baseline[string(privacy.ServiceAddonUpdates)] || !baseline[string(privacy.ServiceRemoteMedia)] {
-		t.Errorf("expected legacy baseline to contain shortener, updates, and remote media")
-	}
-	if baseline[string(privacy.ServiceSocialSharing)] {
-		t.Errorf("social_sharing should NOT be in legacy baseline")
-	}
-	if baseline[string(privacy.ServiceWeeklyVendors)] {
-		t.Errorf("weekly_vendors should NOT be in legacy baseline")
-	}
-	if baseline[string(privacy.ServiceFeedback)] {
-		t.Errorf("feedback should NOT be in legacy baseline")
-	}
-
-	unack := privacy.UnacknowledgedServices(baseline)
+	unack := privacy.UnacknowledgedServices(partialAck)
 	if len(unack) != 3 {
-		t.Errorf("expected 3 unacknowledged with baseline map (social_sharing, weekly_vendors, feedback), got %d: %+v", len(unack), unack)
+		t.Errorf("expected 3 unacknowledged with partial map (social_sharing, weekly_vendors, feedback), got %d: %+v", len(unack), unack)
+	}
+	if len(privacy.UnacknowledgedServices(nil)) != 7 {
+		t.Errorf("expected all 7 services unacknowledged when map is nil")
 	}
 
 	allAck := privacy.AllAcknowledgedMap()

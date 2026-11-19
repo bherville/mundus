@@ -47,6 +47,10 @@ interface SettingsState {
   setLastSeenAppVersion: (version: string) => Promise<void>;
 }
 
+let saveQueue: Promise<void> = Promise.resolve();
+let inFlightSaves = 0;
+let saveSeq = 0;
+
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   config: null,
   activeContextName: null,
@@ -55,10 +59,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   sessionSuppressedPrompts: {},
 
   fetchConfig: async () => {
+    const startSaveSeq = saveSeq;
     set({ isLoading: true, error: null });
     try {
       const config = await GetSettings();
       const activeCtx = await GetActiveContext();
+      if (inFlightSaves > 0 || saveSeq !== startSaveSeq) {
+        set({ activeContextName: activeCtx, isLoading: false });
+        return;
+      }
       set({ config, activeContextName: activeCtx, isLoading: false });
     } catch (err: any) {
       set({ error: err.message || String(err), isLoading: false });
@@ -66,33 +75,54 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   updateConfig: async (updates: Partial<store.Config>) => {
-    const currentConfig = get().config;
-    if (!currentConfig) return;
+    const run = saveQueue.then(async () => {
+      let currentConfig = get().config;
+      if (!currentConfig) {
+        await get().fetchConfig();
+        currentConfig = get().config;
+      }
+      if (!currentConfig) {
+        const message = "Settings could not be loaded.";
+        set({ error: message, isLoading: false });
+        throw new Error(message);
+      }
 
-    // Merge updates into a new config object
-    const newConfig = new store.Config({
-      ...currentConfig,
-      ...updates,
-      // Ensure api_keys is properly merged
-      api_keys: {
-        ...currentConfig.api_keys,
-        ...(updates.api_keys || {}),
-      },
-      suppressed_prompts: updates.suppressed_prompts !== undefined
-        ? updates.suppressed_prompts
-        : { ...(currentConfig.suppressed_prompts || {}) },
-      acknowledged_privacy_services: updates.acknowledged_privacy_services !== undefined
-        ? updates.acknowledged_privacy_services
-        : { ...(currentConfig.acknowledged_privacy_services || {}) },
+      // Merge updates into a new config object
+      const newConfig = new store.Config({
+        ...currentConfig,
+        ...updates,
+        // Ensure api_keys is properly merged
+        api_keys: {
+          ...currentConfig.api_keys,
+          ...(updates.api_keys || {}),
+        },
+        suppressed_prompts:
+          updates.suppressed_prompts !== undefined
+            ? updates.suppressed_prompts
+            : { ...(currentConfig.suppressed_prompts || {}) },
+        acknowledged_privacy_services:
+          updates.acknowledged_privacy_services !== undefined
+            ? updates.acknowledged_privacy_services
+            : { ...(currentConfig.acknowledged_privacy_services || {}) },
+      });
+
+      inFlightSaves += 1;
+      saveSeq += 1;
+      set({ isLoading: true, error: null });
+      try {
+        await SaveSettings(newConfig);
+        set({ config: newConfig, isLoading: false });
+      } catch (err: any) {
+        const message = err?.message || String(err);
+        set({ error: message, isLoading: false });
+        throw err instanceof Error ? err : new Error(message);
+      } finally {
+        inFlightSaves = Math.max(0, inFlightSaves - 1);
+      }
     });
 
-    set({ isLoading: true, error: null });
-    try {
-      await SaveSettings(newConfig);
-      set({ config: newConfig, isLoading: false });
-    } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
-    }
+    saveQueue = run.catch(() => {});
+    return run;
   },
 
   switchContext: async (name: string) => {
@@ -239,20 +269,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   resetAllSuppressedPrompts: async () => {
-    const currentConfig = get().config;
-    if (!currentConfig) return;
-    const newConfig = new store.Config({
-      ...currentConfig,
+    set({ sessionSuppressedPrompts: {} });
+    await get().updateConfig({
       suppressed_prompts: {},
       ignored_app_version: "",
     });
-    set({ isLoading: true, error: null, sessionSuppressedPrompts: {} });
-    try {
-      await SaveSettings(newConfig);
-      set({ config: newConfig, isLoading: false });
-    } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
-    }
   },
 
   setLastSeenAppVersion: async (version: string) => {
