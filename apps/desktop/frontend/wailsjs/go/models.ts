@@ -995,7 +995,11 @@ export namespace store {
     has_seen_dashboard?: boolean;
     weekly_vendors_enabled?: boolean;
     vendor_watchlist?: any[];
+    manual_owned_items?: string[];
     notified_vendor_rotations?: Record<string, string>;
+    custom_accounts?: domain.AccountScope[];
+    hidden_scopes?: string[];
+    profile_links?: Record<string, string>;
     completed_onboarding?: Record<string, string>;
     widget_layouts?: Record<string, WidgetSurfaceLayout>;
 
@@ -1066,6 +1070,15 @@ export namespace store {
       this.dashboard_cards = source["dashboard_cards"];
       this.has_seen_dashboard = source["has_seen_dashboard"];
       this.weekly_vendors_enabled = source["weekly_vendors_enabled"];
+      this.vendor_watchlist = source["vendor_watchlist"];
+      this.manual_owned_items = source["manual_owned_items"];
+      this.notified_vendor_rotations = source["notified_vendor_rotations"];
+      this.custom_accounts = this.convertValues(
+        source["custom_accounts"],
+        domain.AccountScope,
+      );
+      this.hidden_scopes = source["hidden_scopes"];
+      this.profile_links = source["profile_links"];
       this.completed_onboarding = source["completed_onboarding"];
       this.widget_layouts = source["widget_layouts"];
     }

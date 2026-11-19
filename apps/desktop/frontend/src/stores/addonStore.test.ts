@@ -1,12 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useAddonStore } from "./addonStore";
+import { useSettingsStore } from "./settingsStore";
 import {
   ListInstalledAddons,
   ListInstalledAddonsForScope,
   GetAddonScopes,
   SetAddonEnabledForScope,
+  SaveAccountScopes,
+  GetSettings,
+  GetActiveContext,
 } from "../../wailsjs/go/main/App";
-import { domain } from "../../wailsjs/go/models";
+import { domain, store } from "../../wailsjs/go/models";
 
 vi.mock("../../wailsjs/go/main/App", () => ({
   ListInstalledAddons: vi
@@ -17,6 +21,9 @@ vi.mock("../../wailsjs/go/main/App", () => ({
     .mockImplementation(async () => useAddonStore.getState().installed),
   GetAddonScopes: vi.fn().mockResolvedValue(null),
   SetAddonEnabledForScope: vi.fn().mockResolvedValue(undefined),
+  SaveAccountScopes: vi.fn().mockResolvedValue(undefined),
+  GetSettings: vi.fn().mockResolvedValue({}),
+  GetActiveContext: vi.fn().mockResolvedValue("Live"),
   GetConfig: vi.fn().mockResolvedValue({}),
   GetAutoDetectedPath: vi.fn().mockResolvedValue(""),
   CheckUpdates: vi.fn().mockResolvedValue([]),
@@ -161,5 +168,30 @@ describe("addonStore scoped functionality", () => {
     await expect(
       useAddonStore.getState().setAddonEnabled("BugCatcher", false),
     ).rejects.toThrow("Permission denied writing AddOnSettings.txt");
+  });
+
+  it("saveAccountScopes refreshes scopes and synchronizes settingsStore config", async () => {
+    const updatedConfig = store.Config.createFrom({
+      hidden_scopes: ["char:NA Megaserver-OldChar"],
+      custom_accounts: [],
+    });
+    vi.mocked(GetSettings).mockResolvedValueOnce(updatedConfig);
+    vi.mocked(GetActiveContext).mockResolvedValueOnce("Live");
+    vi.mocked(GetAddonScopes).mockResolvedValueOnce(
+      domain.AddonScopes.createFrom({ accounts: [], characters: [] }),
+    );
+
+    await useAddonStore
+      .getState()
+      .saveAccountScopes([], ["char:NA Megaserver-OldChar"]);
+
+    expect(SaveAccountScopes).toHaveBeenCalledWith(
+      [],
+      ["char:NA Megaserver-OldChar"],
+    );
+    expect(GetSettings).toHaveBeenCalled();
+    expect(useSettingsStore.getState().config?.hidden_scopes).toEqual([
+      "char:NA Megaserver-OldChar",
+    ]);
   });
 });

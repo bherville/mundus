@@ -251,11 +251,27 @@ func DiscoverScopes(addonPath string, savedVarsPath string) (domain.AddonScopes,
 	return scopes, nil
 }
 
+func normalizeScopeKey(s string) string {
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func isScopeKeyHidden(hiddenMap map[string]bool, key, name string) bool {
+	if k := normalizeScopeKey(key); k != "" && hiddenMap[k] {
+		return true
+	}
+	if n := normalizeScopeKey(name); n != "" && hiddenMap[n] {
+		return true
+	}
+	return false
+}
+
 // MergeScopes combines discovered scopes with user-defined custom accounts and applies hidden flags.
 func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountScope, hiddenScopes []string) domain.AddonScopes {
 	hiddenMap := make(map[string]bool)
 	for _, h := range hiddenScopes {
-		hiddenMap[h] = true
+		if norm := normalizeScopeKey(h); norm != "" {
+			hiddenMap[norm] = true
+		}
 	}
 
 	result := domain.AddonScopes{
@@ -267,13 +283,13 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 	for _, acc := range discovered.Accounts {
 		accCopy := acc
 		accCopy.IsCustom = false
-		accCopy.IsHidden = hiddenMap[accCopy.Key] || hiddenMap[accCopy.Name]
+		accCopy.IsHidden = isScopeKeyHidden(hiddenMap, accCopy.Key, accCopy.Name)
 
 		markedChars := make([]domain.CharacterScope, 0, len(accCopy.Characters))
 		for _, c := range accCopy.Characters {
 			cCopy := c
 			cCopy.IsCustom = false
-			cCopy.IsHidden = hiddenMap[cCopy.Key] || hiddenMap[cCopy.Name] || accCopy.IsHidden
+			cCopy.IsHidden = isScopeKeyHidden(hiddenMap, cCopy.Key, cCopy.Name) || accCopy.IsHidden
 			markedChars = append(markedChars, cCopy)
 		}
 		accCopy.Characters = markedChars
@@ -305,7 +321,7 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 					charCopy.Key = charKey
 					charCopy.AccountName = name
 					charCopy.IsCustom = true
-					charCopy.IsHidden = hiddenMap[charCopy.Key] || hiddenMap[charCopy.Name] || existing.IsHidden
+					charCopy.IsHidden = isScopeKeyHidden(hiddenMap, charCopy.Key, charCopy.Name) || existing.IsHidden
 					existing.Characters = append(existing.Characters, charCopy)
 					existingCharKeys[charKey] = true
 				}
@@ -315,7 +331,7 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 				Key:        key,
 				Name:       name,
 				IsCustom:   true,
-				IsHidden:   hiddenMap[key] || hiddenMap[name],
+				IsHidden:   isScopeKeyHidden(hiddenMap, key, name),
 				Characters: make([]domain.CharacterScope, 0),
 			}
 			for _, char := range cAcc.Characters {
@@ -327,7 +343,7 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 				charCopy.Key = charKey
 				charCopy.AccountName = name
 				charCopy.IsCustom = true
-				charCopy.IsHidden = hiddenMap[charCopy.Key] || hiddenMap[charCopy.Name] || accScope.IsHidden
+				charCopy.IsHidden = isScopeKeyHidden(hiddenMap, charCopy.Key, charCopy.Name) || accScope.IsHidden
 				accScope.Characters = append(accScope.Characters, charCopy)
 			}
 			accountMap[name] = &accScope
@@ -351,7 +367,7 @@ func MergeScopes(discovered domain.AddonScopes, customAccounts []domain.AccountS
 		if !charKeySeen[c.Key] {
 			cCopy := c
 			cCopy.IsCustom = false
-			cCopy.IsHidden = hiddenMap[cCopy.Key] || hiddenMap[cCopy.Name]
+			cCopy.IsHidden = isScopeKeyHidden(hiddenMap, cCopy.Key, cCopy.Name)
 			allChars = append(allChars, cCopy)
 			charKeySeen[c.Key] = true
 		}

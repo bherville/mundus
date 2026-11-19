@@ -20,6 +20,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useAddonStore } from "../stores/addonStore";
+import { useSettingsStore } from "../stores/settingsStore";
 import { domain } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "./help/HelpButton";
@@ -40,6 +41,7 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
   onClose,
 }) => {
   const { scopes, saveAccountScopes } = useAddonStore();
+  const configHiddenScopes = useSettingsStore((s) => s.config?.hidden_scopes);
 
   const [accounts, setAccounts] = useState<domain.AccountScope[]>([]);
   const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(new Set());
@@ -78,19 +80,38 @@ export const AccountManagerModal: React.FC<AccountManagerModalProps> = ({
       );
 
       const hidden = new Set<string>();
-      cloned.forEach((acc) => {
-        if (acc.is_hidden) hidden.add(acc.key);
-        (acc.characters || []).forEach((c: domain.CharacterScope) => {
-          if (c.is_hidden) hidden.add(c.key);
+      if (Array.isArray(configHiddenScopes)) {
+        // Initialize from persisted hidden_scopes so keys belonging to other contexts or
+        // unassigned scopes are preserved, and parent account hiding does not copy onto child keys.
+        const normToCanonicalKey = new Map<string, string>();
+        cloned.forEach((acc) => {
+          normToCanonicalKey.set(acc.key.trim().toLowerCase(), acc.key);
+          (acc.characters || []).forEach((c: domain.CharacterScope) => {
+            normToCanonicalKey.set(c.key.trim().toLowerCase(), c.key);
+          });
         });
-      });
+
+        configHiddenScopes.forEach((entry) => {
+          const trimmed = entry.trim();
+          if (!trimmed) return;
+          const canonical = normToCanonicalKey.get(trimmed.toLowerCase());
+          hidden.add(canonical || trimmed);
+        });
+      } else {
+        cloned.forEach((acc) => {
+          if (acc.is_hidden) hidden.add(acc.key);
+          (acc.characters || []).forEach((c: domain.CharacterScope) => {
+            if (!acc.is_hidden && c.is_hidden) hidden.add(c.key);
+          });
+        });
+      }
 
       setAccounts(cloned);
       setHiddenKeys(hidden);
       setShowAddAccount(false);
       setAddingCharAccount(null);
     }
-  }, [isOpen, scopes]);
+  }, [isOpen, scopes, configHiddenScopes]);
 
   const toggleAccountVisibility = (key: string) => {
     setHiddenKeys((prev) => {

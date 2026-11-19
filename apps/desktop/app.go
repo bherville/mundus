@@ -274,6 +274,20 @@ func (a *App) SaveSettings(cfg store.Config) error {
 	}
 
 	prevCfg, prevErr := a.storer.GetConfig()
+	if prevErr == nil {
+		// Preserve backend-managed fields modified via dedicated RPCs/CLI so
+		// stale frontend Config snapshots cannot clobber them on settings saves.
+		cfg.CustomAccounts = prevCfg.CustomAccounts
+		cfg.HiddenScopes = prevCfg.HiddenScopes
+		cfg.ProfileLinks = prevCfg.ProfileLinks
+		cfg.VendorWatchlist = prevCfg.VendorWatchlist
+		cfg.ManualOwnedItems = prevCfg.ManualOwnedItems
+		cfg.NotifiedVendorRotations = prevCfg.NotifiedVendorRotations
+		cfg.FollowedAuthors = prevCfg.FollowedAuthors
+		cfg.AuthorLinks = prevCfg.AuthorLinks
+		cfg.LastUpdateCheck = prevCfg.LastUpdateCheck
+	}
+
 	if err := a.storer.SaveConfig(cfg); err != nil {
 		return err
 	}

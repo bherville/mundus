@@ -876,3 +876,70 @@ func TestManager_SubProfilesAndInheritance(t *testing.T) {
 		t.Errorf("converted standalone profile lost loadout: %+v", convertedMap)
 	}
 }
+
+func TestMergeScopes_UnassignedHiddenAndCaseInsensitive(t *testing.T) {
+	discovered := domain.AddonScopes{
+		Accounts: []domain.AccountScope{
+			{
+				Key:  "account:@MainAccount",
+				Name: "@MainAccount",
+				Characters: []domain.CharacterScope{
+					{
+						Key:         "char:NA Megaserver-ActiveChar",
+						Server:      "NA Megaserver",
+						Name:        "ActiveChar",
+						AccountName: "@MainAccount",
+					},
+					{
+						Key:         "char:NA Megaserver-RetiredChar",
+						Server:      "NA Megaserver",
+						Name:        "RetiredChar",
+						AccountName: "@MainAccount",
+					},
+				},
+			},
+		},
+		Characters: []domain.CharacterScope{
+			{
+				Key:         "char:NA Megaserver-ActiveChar",
+				Server:      "NA Megaserver",
+				Name:        "ActiveChar",
+				AccountName: "@MainAccount",
+			},
+			{
+				Key:         "char:NA Megaserver-RetiredChar",
+				Server:      "NA Megaserver",
+				Name:        "RetiredChar",
+				AccountName: "@MainAccount",
+			},
+			{
+				Key:         "char:NA Megaserver-UnassignedChar",
+				Server:      "NA Megaserver",
+				Name:        "UnassignedChar",
+				AccountName: "",
+			},
+		},
+	}
+
+	hiddenScopes := []string{
+		"  char:na megaserver-retiredchar ",
+		"CHAR:NA MEGASERVER-UNASSIGNEDCHAR",
+	}
+
+	merged := MergeScopes(discovered, nil, hiddenScopes)
+
+	hiddenByKey := make(map[string]bool)
+	for _, c := range merged.Characters {
+		hiddenByKey[c.Key] = c.IsHidden
+	}
+
+	if hiddenByKey["char:NA Megaserver-ActiveChar"] {
+		t.Errorf("expected ActiveChar to remain visible")
+	}
+	if !hiddenByKey["char:NA Megaserver-RetiredChar"] {
+		t.Errorf("expected RetiredChar to be hidden across casing/whitespace")
+	}
+	if !hiddenByKey["char:NA Megaserver-UnassignedChar"] {
+		t.Errorf("expected UnassignedChar to be hidden across casing")
+	}
+}

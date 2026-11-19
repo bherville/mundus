@@ -277,3 +277,50 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 		t.Errorf("expected CheckService alias to return true for social_sharing")
 	}
 }
+
+func TestSaveSettings_PreservesBackendManagedScopeAndProfileFields(t *testing.T) {
+	mock := &mockStore{
+		cfg: store.Config{
+			Theme:              "dark",
+			LastSeenAppVersion: "0.60.0",
+			HiddenScopes: []string{
+				"char:NA Megaserver-OldChar1",
+				"char:NA Megaserver-OldChar2",
+			},
+			CustomAccounts: []domain.AccountScope{
+				{Key: "account:@Custom", Name: "@Custom", IsCustom: true},
+			},
+			ProfileLinks: map[string]string{
+				"char:NA Megaserver-Main": "profile-1",
+			},
+		},
+	}
+	app := &App{storer: mock}
+
+	// Simulate frontend SaveSettings (e.g., updating LastSeenAppVersion after an app update)
+	// sending empty/stale HiddenScopes, CustomAccounts, and ProfileLinks.
+	staleFrontendCfg := store.Config{
+		Theme:              "dark",
+		LastSeenAppVersion: "0.60.1",
+	}
+	if err := app.SaveSettings(staleFrontendCfg); err != nil {
+		t.Fatalf("SaveSettings failed: %v", err)
+	}
+
+	got, err := app.GetSettings()
+	if err != nil {
+		t.Fatalf("GetSettings failed: %v", err)
+	}
+	if got.LastSeenAppVersion != "0.60.1" {
+		t.Errorf("expected LastSeenAppVersion to update to 0.60.1, got %q", got.LastSeenAppVersion)
+	}
+	if len(got.HiddenScopes) != 2 || got.HiddenScopes[0] != "char:NA Megaserver-OldChar1" || got.HiddenScopes[1] != "char:NA Megaserver-OldChar2" {
+		t.Errorf("expected HiddenScopes to be preserved across SaveSettings, got %v", got.HiddenScopes)
+	}
+	if len(got.CustomAccounts) != 1 || got.CustomAccounts[0].Key != "account:@Custom" {
+		t.Errorf("expected CustomAccounts to be preserved across SaveSettings, got %+v", got.CustomAccounts)
+	}
+	if got.ProfileLinks["char:NA Megaserver-Main"] != "profile-1" {
+		t.Errorf("expected ProfileLinks to be preserved across SaveSettings, got %+v", got.ProfileLinks)
+	}
+}

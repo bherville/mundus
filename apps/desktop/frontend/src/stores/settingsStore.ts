@@ -84,6 +84,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       acknowledged_privacy_services: updates.acknowledged_privacy_services !== undefined
         ? updates.acknowledged_privacy_services
         : { ...(currentConfig.acknowledged_privacy_services || {}) },
+      hidden_scopes: updates.hidden_scopes !== undefined
+        ? updates.hidden_scopes
+        : [...(currentConfig.hidden_scopes || [])],
+      custom_accounts: updates.custom_accounts !== undefined
+        ? updates.custom_accounts
+        : [...(currentConfig.custom_accounts || [])],
+      profile_links: updates.profile_links !== undefined
+        ? updates.profile_links
+        : { ...(currentConfig.profile_links || {}) },
     });
 
     set({ isLoading: true, error: null });
@@ -239,20 +248,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   resetAllSuppressedPrompts: async () => {
-    const currentConfig = get().config;
-    if (!currentConfig) return;
-    const newConfig = new store.Config({
-      ...currentConfig,
+    set({ sessionSuppressedPrompts: {} });
+    await get().updateConfig({
       suppressed_prompts: {},
       ignored_app_version: "",
     });
-    set({ isLoading: true, error: null, sessionSuppressedPrompts: {} });
-    try {
-      await SaveSettings(newConfig);
-      set({ config: newConfig, isLoading: false });
-    } catch (err: any) {
-      set({ error: err.message || String(err), isLoading: false });
-    }
   },
 
   setLastSeenAppVersion: async (version: string) => {

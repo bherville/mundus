@@ -175,21 +175,21 @@ type HookCollision struct {
 
 // CharacterScope represents an individual character discovered in AddOnSettings or SavedVariables.
 type CharacterScope struct {
-	Key         string `json:"key"`          // Unique key used in UI, e.g. "char:NA Megaserver-Valmorian"
-	Server      string `json:"server"`       // e.g. "NA Megaserver", "EU Megaserver", "PTS"
-	Name        string `json:"name"`         // Character name
-	AccountName string `json:"account_name"` // e.g. "@AccountName"
-	IsCustom    bool   `json:"is_custom,omitempty"`
-	IsHidden    bool   `json:"is_hidden,omitempty"`
+	Key         string `json:"key" mapstructure:"key"`                   // Unique key used in UI, e.g. "char:NA Megaserver-Valmorian"
+	Server      string `json:"server" mapstructure:"server"`             // e.g. "NA Megaserver", "EU Megaserver", "PTS"
+	Name        string `json:"name" mapstructure:"name"`                 // Character name
+	AccountName string `json:"account_name" mapstructure:"account_name"` // e.g. "@AccountName"
+	IsCustom    bool   `json:"is_custom,omitempty" mapstructure:"is_custom"`
+	IsHidden    bool   `json:"is_hidden,omitempty" mapstructure:"is_hidden"`
 }
 
 // AccountScope represents an ESO account with associated characters.
 type AccountScope struct {
-	Key        string           `json:"key"`        // Unique key, e.g. "account:@AccountName"
-	Name       string           `json:"name"`       // "@AccountName"
-	Characters []CharacterScope `json:"characters"` // Characters belonging to this account
-	IsCustom   bool             `json:"is_custom,omitempty"`
-	IsHidden   bool             `json:"is_hidden,omitempty"`
+	Key        string           `json:"key" mapstructure:"key"`               // Unique key, e.g. "account:@AccountName"
+	Name       string           `json:"name" mapstructure:"name"`             // "@AccountName"
+	Characters []CharacterScope `json:"characters" mapstructure:"characters"` // Characters belonging to this account
+	IsCustom   bool             `json:"is_custom,omitempty" mapstructure:"is_custom"`
+	IsHidden   bool             `json:"is_hidden,omitempty" mapstructure:"is_hidden"`
 }
 
 // AddonScopes contains all discovered accounts and characters.

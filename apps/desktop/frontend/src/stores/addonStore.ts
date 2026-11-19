@@ -531,6 +531,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       await SaveAccountScopes(customAccounts, hiddenScopes);
       await get().fetchScopes();
       await get().fetchInstalled();
+      await useSettingsStore.getState().fetchConfig();
     } catch (err: any) {
       set({ error: err.message || String(err) });
       throw err;
