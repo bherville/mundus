@@ -10,6 +10,7 @@ import { profile } from "../models";
 import { share } from "../models";
 import { social } from "../models";
 import { characters } from "../models";
+import { feedback } from "../models";
 
 export function AnalyzeLoadImpact(): Promise<
   Record<string, domain.LoadMetrics>
@@ -385,3 +386,13 @@ export function GetCharacterPortrait(arg1: string): Promise<string>;
 export function MatchCharacterAutoCapture(): Promise<string>;
 
 export function ExportAdvisorVendorData(): Promise<string>;
+
+export function GetFeedbackDefaults(): Promise<feedback.DefaultsResponse>;
+
+export function PreviewFeedbackTicket(
+  arg1: feedback.TicketRequest,
+): Promise<feedback.TicketPreview>;
+
+export function SubmitFeedbackTicket(
+  arg1: feedback.TicketRequest,
+): Promise<feedback.SubmitResponse>;

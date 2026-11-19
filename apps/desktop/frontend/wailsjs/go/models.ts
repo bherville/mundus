@@ -999,6 +999,8 @@ export namespace store {
     notified_vendor_rotations?: Record<string, string>;
     completed_onboarding?: Record<string, string>;
     widget_layouts?: Record<string, WidgetSurfaceLayout>;
+    feedback_enabled?: boolean;
+    feedback_metadata_mode?: string;
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -1070,6 +1072,8 @@ export namespace store {
       this.advisor_data_export = source["advisor_data_export"];
       this.completed_onboarding = source["completed_onboarding"];
       this.widget_layouts = source["widget_layouts"];
+      this.feedback_enabled = source["feedback_enabled"];
+      this.feedback_metadata_mode = source["feedback_metadata_mode"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1560,6 +1564,201 @@ export namespace characters {
       this.saved_variables_found = source["saved_variables_found"];
       this.saved_variables_path = source["saved_variables_path"];
       this.capture = source["capture"];
+    }
+  }
+}
+
+export namespace feedback {
+  export class CategoryOption {
+    id: string;
+    label: string;
+    description: string;
+    gitlab_label: string;
+
+    static createFrom(source: any = {}) {
+      return new CategoryOption(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.label = source["label"];
+      this.description = source["description"];
+      this.gitlab_label = source["gitlab_label"];
+    }
+  }
+
+  export class DiagnosticsSummary {
+    total_installed: number;
+    total_enabled: number;
+    total_impact_score: number;
+    error_log_count: number;
+    hook_collision_count: number;
+    profiler_installed: boolean;
+    reporter_installed: boolean;
+    inspector_installed: boolean;
+    recent_errors?: string[];
+
+    static createFrom(source: any = {}) {
+      return new DiagnosticsSummary(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.total_installed = source["total_installed"];
+      this.total_enabled = source["total_enabled"];
+      this.total_impact_score = source["total_impact_score"];
+      this.error_log_count = source["error_log_count"];
+      this.hook_collision_count = source["hook_collision_count"];
+      this.profiler_installed = source["profiler_installed"];
+      this.reporter_installed = source["reporter_installed"];
+      this.inspector_installed = source["inspector_installed"];
+      this.recent_errors = source["recent_errors"];
+    }
+  }
+
+  export class TicketRequest {
+    category: string;
+    title: string;
+    description: string;
+    steps_to_reproduce?: string;
+    expected_behavior?: string;
+    contact_handle?: string;
+    include_version_info: boolean;
+    include_system_info: boolean;
+    include_diagnostics: boolean;
+    app_version?: string;
+    submitted_at_iso?: string;
+    submitted_at_local?: string;
+    os?: string;
+    arch?: string;
+    diagnostics?: DiagnosticsSummary;
+
+    static createFrom(source: any = {}) {
+      return new TicketRequest(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.category = source["category"];
+      this.title = source["title"];
+      this.description = source["description"];
+      this.steps_to_reproduce = source["steps_to_reproduce"];
+      this.expected_behavior = source["expected_behavior"];
+      this.contact_handle = source["contact_handle"];
+      this.include_version_info = source["include_version_info"];
+      this.include_system_info = source["include_system_info"];
+      this.include_diagnostics = source["include_diagnostics"];
+      this.app_version = source["app_version"];
+      this.submitted_at_iso = source["submitted_at_iso"];
+      this.submitted_at_local = source["submitted_at_local"];
+      this.os = source["os"];
+      this.arch = source["arch"];
+      this.diagnostics = source["diagnostics"];
+    }
+  }
+
+  export class CapturedFieldDisclosure {
+    key: string;
+    label: string;
+    value: string;
+    included: boolean;
+    category: string;
+
+    static createFrom(source: any = {}) {
+      return new CapturedFieldDisclosure(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.key = source["key"];
+      this.label = source["label"];
+      this.value = source["value"];
+      this.included = source["included"];
+      this.category = source["category"];
+    }
+  }
+
+  export class TicketPreview {
+    formatted_title: string;
+    formatted_markdown: string;
+    gitlab_new_issue_url: string;
+    labels: string[];
+    captured_fields: CapturedFieldDisclosure[];
+    app_version?: string;
+    submitted_at_iso?: string;
+    submitted_at_local?: string;
+    os?: string;
+    arch?: string;
+
+    static createFrom(source: any = {}) {
+      return new TicketPreview(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.formatted_title = source["formatted_title"];
+      this.formatted_markdown = source["formatted_markdown"];
+      this.gitlab_new_issue_url = source["gitlab_new_issue_url"];
+      this.labels = source["labels"];
+      this.captured_fields = source["captured_fields"];
+      this.app_version = source["app_version"];
+      this.submitted_at_iso = source["submitted_at_iso"];
+      this.submitted_at_local = source["submitted_at_local"];
+      this.os = source["os"];
+      this.arch = source["arch"];
+    }
+  }
+
+  export class SubmitResponse {
+    issue_iid: number;
+    issue_url: string;
+    title: string;
+
+    static createFrom(source: any = {}) {
+      return new SubmitResponse(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.issue_iid = source["issue_iid"];
+      this.issue_url = source["issue_url"];
+      this.title = source["title"];
+    }
+  }
+
+  export class DefaultsResponse {
+    app_version: string;
+    submitted_at_iso: string;
+    submitted_at_local: string;
+    os: string;
+    arch: string;
+    categories: CategoryOption[];
+    feedback_enabled: boolean;
+    feedback_metadata_mode: string;
+    include_version_info: boolean;
+    include_system_info: boolean;
+    include_diagnostics: boolean;
+    contact_handle?: string;
+
+    static createFrom(source: any = {}) {
+      return new DefaultsResponse(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.app_version = source["app_version"];
+      this.submitted_at_iso = source["submitted_at_iso"];
+      this.submitted_at_local = source["submitted_at_local"];
+      this.os = source["os"];
+      this.arch = source["arch"];
+      this.categories = source["categories"];
+      this.feedback_enabled = source["feedback_enabled"];
+      this.feedback_metadata_mode = source["feedback_metadata_mode"];
+      this.include_version_info = source["include_version_info"];
+      this.include_system_info = source["include_system_info"];
+      this.include_diagnostics = source["include_diagnostics"];
+      this.contact_handle = source["contact_handle"];
     }
   }
 }

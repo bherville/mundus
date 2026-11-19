@@ -31,6 +31,8 @@ interface Env {
   EMAIL_WEBHOOK_SECRET?: string;
   DORMANCY_WARN_DAYS?: string;
   DORMANCY_EXPIRE_DAYS?: string;
+  GITLAB_FEEDBACK_TOKEN?: string;
+  GITLAB_PROJECT_ID?: string;
 }
 
 // In-memory sliding window rate limiter with bounded capacity and TTL sweep
@@ -1520,6 +1522,233 @@ export default {
         ),
         200,
       );
+    }
+
+    // 1a. In-App Feedback Submission: POST feedback
+    if (path === "feedback" && request.method === "POST") {
+      if (!checkRateLimit(`feedback:${clientIP}`, 5, 3600)) {
+        return errorResponse(
+          "Too many feedback submissions. Please try again later.",
+          429,
+          "RATE_LIMITED",
+        );
+      }
+
+      let body: any;
+      try {
+        body = await request.json();
+      } catch {
+        return errorResponse("Invalid JSON body", 400, "INVALID_JSON");
+      }
+
+      const categoryMap: Record<
+        string,
+        { label: string; gitlabLabel: string }
+      > = {
+        bug: { label: "Bug Report", gitlabLabel: "bug" },
+        issue: { label: "Issue / Troubleshooting", gitlabLabel: "support" },
+        suggestion: { label: "Feature Suggestion", gitlabLabel: "feature" },
+        ui_ux: { label: "UI / UX Improvement", gitlabLabel: "enhancement" },
+        other: { label: "Other Feedback", gitlabLabel: "user-feedback" },
+      };
+
+      const rawCategory =
+        typeof body.category === "string"
+          ? body.category.trim().toLowerCase()
+          : "";
+      const categoryMeta = categoryMap[rawCategory];
+      if (!categoryMeta) {
+        return errorResponse(
+          "Invalid feedback category",
+          400,
+          "INVALID_CATEGORY",
+        );
+      }
+
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      if (title.length < 3 || title.length > 200) {
+        return errorResponse(
+          "Title must be between 3 and 200 characters",
+          400,
+          "INVALID_TITLE",
+        );
+      }
+
+      const description =
+        typeof body.description === "string" ? body.description.trim() : "";
+      if (description.length < 10 || description.length > 10000) {
+        return errorResponse(
+          "Description must be between 10 and 10000 characters",
+          400,
+          "INVALID_DESCRIPTION",
+        );
+      }
+
+      if (!env.GITLAB_FEEDBACK_TOKEN) {
+        return errorResponse(
+          "Direct feedback submission is not configured on this server. Please use the pre-filled GitLab link.",
+          503,
+          "FEEDBACK_RELAY_UNCONFIGURED",
+        );
+      }
+
+      const includeVersionInfo = body.include_version_info !== false;
+      const includeSystemInfo = body.include_system_info !== false;
+      const includeDiagnostics = body.include_diagnostics === true;
+
+      const appVersion =
+        includeVersionInfo && typeof body.app_version === "string"
+          ? body.app_version.trim().slice(0, 64)
+          : "";
+      const submittedAtLocal =
+        includeVersionInfo && typeof body.submitted_at_local === "string"
+          ? body.submitted_at_local.trim().slice(0, 80)
+          : "";
+      const submittedAtIso =
+        includeVersionInfo && typeof body.submitted_at_iso === "string"
+          ? body.submitted_at_iso.trim().slice(0, 80)
+          : "";
+      const osName =
+        includeSystemInfo && typeof body.os === "string"
+          ? body.os.trim().slice(0, 32)
+          : "";
+      const archName =
+        includeSystemInfo && typeof body.arch === "string"
+          ? body.arch.trim().slice(0, 32)
+          : "";
+
+      const steps =
+        typeof body.steps_to_reproduce === "string"
+          ? body.steps_to_reproduce.trim().slice(0, 4000)
+          : "";
+      const expected =
+        typeof body.expected_behavior === "string"
+          ? body.expected_behavior.trim().slice(0, 4000)
+          : "";
+      const contactHandle =
+        typeof body.contact_handle === "string"
+          ? body.contact_handle.trim().slice(0, 64)
+          : "";
+
+      const mdLines: string[] = [
+        "## Feedback Details",
+        "",
+        `- **Category**: ${categoryMeta.label} (\`${rawCategory}\`)`,
+      ];
+
+      if (
+        includeVersionInfo &&
+        (appVersion || submittedAtIso || submittedAtLocal)
+      ) {
+        if (appVersion) mdLines.push(`- **Mundus Version**: \`${appVersion}\``);
+        if (submittedAtLocal)
+          mdLines.push(`- **Date & Time (Local)**: \`${submittedAtLocal}\``);
+        if (submittedAtIso)
+          mdLines.push(`- **Date & Time (UTC)**: \`${submittedAtIso}\``);
+      } else {
+        mdLines.push(
+          "- **Version & Timestamp**: *Omitted by user privacy preference*",
+        );
+      }
+
+      if (includeSystemInfo && (osName || archName)) {
+        mdLines.push(
+          `- **Platform**: \`${[osName, archName].filter(Boolean).join("/")}\``,
+        );
+      } else {
+        mdLines.push("- **Platform**: *Omitted by user privacy preference*");
+      }
+
+      if (contactHandle) {
+        mdLines.push(`- **Contact / Handle**: \`${contactHandle}\``);
+      }
+
+      mdLines.push("", "### Description", "", description);
+
+      if (steps) {
+        mdLines.push("", "### Steps to Reproduce", "", steps);
+      }
+      if (expected) {
+        mdLines.push("", "### Expected Behavior", "", expected);
+      }
+
+      if (
+        includeDiagnostics &&
+        body.diagnostics &&
+        typeof body.diagnostics === "object"
+      ) {
+        const d = body.diagnostics;
+        mdLines.push(
+          "",
+          "### Diagnostic Summary (Redacted)",
+          "",
+          `- **Installed Addons**: ${Number(d.total_installed || 0)} (${Number(d.total_enabled || 0)} enabled)`,
+          `- **Total Load Impact Score**: ${Number(d.total_impact_score || 0)}`,
+          `- **Lua Error Logs**: ${Number(d.error_log_count || 0)} recorded`,
+          `- **Hook Collisions**: ${Number(d.hook_collision_count || 0)} recorded`,
+          `- **Companion Addons**: Profiler=${Boolean(d.profiler_installed)}, Reporter=${Boolean(d.reporter_installed)}, Inspector=${Boolean(d.inspector_installed)}`,
+        );
+        if (Array.isArray(d.recent_errors) && d.recent_errors.length > 0) {
+          mdLines.push("- **Recent Error Previews**:");
+          for (const errLine of d.recent_errors.slice(0, 3)) {
+            if (typeof errLine === "string" && errLine.trim()) {
+              mdLines.push(`  - \`${errLine.trim().slice(0, 220)}\``);
+            }
+          }
+        }
+      }
+
+      const labels = Array.from(
+        new Set(["user-feedback", categoryMeta.gitlabLabel]),
+      );
+      const formattedTitle = `[${categoryMeta.label}] ${title}`;
+      const projectId = env.GITLAB_PROJECT_ID || "83372077";
+      const fetchFn: typeof fetch = (env as any).FETCH || fetch;
+
+      try {
+        const glRes = await fetchFn(
+          `https://gitlab.com/api/v4/projects/${encodeURIComponent(projectId)}/issues`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "PRIVATE-TOKEN": env.GITLAB_FEEDBACK_TOKEN,
+            },
+            body: JSON.stringify({
+              title: formattedTitle,
+              description: mdLines.join("\n"),
+              labels: labels.join(","),
+            }),
+          },
+        );
+
+        if (!glRes.ok) {
+          const errText = await glRes.text().catch(() => "");
+          console.error("GitLab issue creation failed:", glRes.status, errText);
+          return errorResponse(
+            "Failed to create feedback ticket on GitLab. Please try opening the pre-filled GitLab link.",
+            502,
+            "GITLAB_UPSTREAM_ERROR",
+          );
+        }
+
+        const created: any = await glRes.json();
+        return jsonResponse(
+          {
+            issue_iid: created.iid,
+            issue_url: created.web_url,
+            title: created.title || formattedTitle,
+          },
+          201,
+        );
+      } catch (err: any) {
+        console.error("Feedback submission error:", err);
+        return errorResponse(
+          "Unable to reach GitLab issue tracker.",
+          502,
+          "GITLAB_NETWORK_ERROR",
+        );
+      }
     }
 
     // 1b. Mundus Admin Endpoints: /mundus/admin/api/*

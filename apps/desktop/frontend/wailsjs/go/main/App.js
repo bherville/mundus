@@ -556,3 +556,15 @@ export function GetCharacterPortrait(arg1) {
 export function MatchCharacterAutoCapture() {
   return window["go"]["main"]["App"]["MatchCharacterAutoCapture"]();
 }
+
+export function GetFeedbackDefaults() {
+  return window["go"]["main"]["App"]["GetFeedbackDefaults"]();
+}
+
+export function PreviewFeedbackTicket(arg1) {
+  return window["go"]["main"]["App"]["PreviewFeedbackTicket"](arg1);
+}
+
+export function SubmitFeedbackTicket(arg1) {
+  return window["go"]["main"]["App"]["SubmitFeedbackTicket"](arg1);
+}

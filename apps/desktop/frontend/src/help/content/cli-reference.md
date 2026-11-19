@@ -342,6 +342,69 @@ mundus-cli enable [addon_dir] [flags]
 | `--scope` | `-s` | "" | Scope (empty/global, account:<name>, char:<key>, or profile:<id>) |
 | `--sync-characters` | - | `true` | Sync to individual characters when enabling globally |
 
+## `mundus-cli feedback`
+
+Submit bug reports, issues, and feature suggestions with privacy controls
+
+Preview or submit feedback tickets directly from Mundus with automatic version/timestamp tagging and granular opt-out controls for local system metadata.
+
+```bash
+mundus-cli feedback
+```
+
+## `mundus-cli feedback categories`
+
+List available feedback ticket categories
+
+```bash
+mundus-cli feedback categories
+```
+
+## `mundus-cli feedback preview`
+
+Preview a formatted feedback ticket and captured metadata disclosure
+
+```bash
+mundus-cli feedback preview [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--category` | `-k` | `bug` | Feedback category (bug, issue, suggestion, ui_ux, other) |
+| `--contact` | - | "" | Optional @handle or contact note |
+| `--description` | `-d` | "" | Detailed description of the bug, issue, or suggestion |
+| `--expected` | - | "" | Expected behavior (optional) |
+| `--include-diagnostics` | - | `false` | Attach redacted addon counts and recent Lua error summary |
+| `--no-system-info` | - | `false` | Omit local operating system and CPU architecture |
+| `--no-version-info` | - | `false` | Omit Mundus version and submission timestamps |
+| `--steps` | - | "" | Steps to reproduce (optional) |
+| `--title` | `-t` | "" | Short summary title for the feedback ticket |
+
+## `mundus-cli feedback submit`
+
+Submit a feedback ticket to Mundus
+
+```bash
+mundus-cli feedback submit [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--category` | `-k` | `bug` | Feedback category (bug, issue, suggestion, ui_ux, other) |
+| `--contact` | - | "" | Optional @handle or contact note |
+| `--description` | `-d` | "" | Detailed description of the bug, issue, or suggestion |
+| `--expected` | - | "" | Expected behavior (optional) |
+| `--include-diagnostics` | - | `false` | Attach redacted addon counts and recent Lua error summary |
+| `--no-system-info` | - | `false` | Omit local operating system and CPU architecture |
+| `--no-version-info` | - | `false` | Omit Mundus version and submission timestamps |
+| `--open-url` | - | `false` | Print a pre-filled GitLab New Issue URL instead of submitting directly |
+| `--steps` | - | "" | Steps to reproduce (optional) |
+| `--title` | `-t` | "" | Short summary title for the feedback ticket |
+
 ## `mundus-cli import-link`
 
 Import addon(s) from a share link or mundus:// URI
