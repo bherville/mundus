@@ -222,6 +222,15 @@ func (m *AddonManager) SaveAccountScopes(customAccounts []domain.AccountScope, h
 	return m.storer.SaveConfig(cfg)
 }
 
+// SetScopeHidden marks an account or character scope as hidden (inactive) or visible (active).
+func (m *AddonManager) SetScopeHidden(scopeKey string, hidden bool) error {
+	if m.storer == nil {
+		return fmt.Errorf("storer not initialized")
+	}
+	pm := profile.NewManager(m.storer)
+	return pm.SetScopeHidden(scopeKey, hidden)
+}
+
 // GetProfileLinks returns character-to-profile link mappings.
 func (m *AddonManager) GetProfileLinks() (map[string]string, error) {
 	if m.storer == nil {
@@ -319,15 +328,8 @@ func (m *AddonManager) ListInstalledForScope(scope string) ([]domain.Addon, erro
 
 		var accountChars []string
 		if strings.HasPrefix(scope, "account:") {
-			scopes, _ := profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
-			accName := strings.TrimPrefix(scope, "account:")
-			for _, acc := range scopes.Accounts {
-				if strings.EqualFold(acc.Name, accName) {
-					for _, c := range acc.Characters {
-						accountChars = append(accountChars, c.Key)
-					}
-				}
-			}
+			scopes, _ := m.GetAddonScopes()
+			accountChars = profile.GetActiveAccountCharacterKeys(scopes, scope)
 		}
 
 		enabledMap, parseErr := profile.ParseAddOnSettingsScoped(settingsPath, scope, accountChars)
@@ -458,15 +460,8 @@ func (m *AddonManager) SetAddonEnabledForScope(folderName string, enabled bool, 
 
 	var accountChars []string
 	if strings.HasPrefix(scope, "account:") {
-		scopes, _ := profile.DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
-		accName := strings.TrimPrefix(scope, "account:")
-		for _, acc := range scopes.Accounts {
-			if strings.EqualFold(acc.Name, accName) {
-				for _, c := range acc.Characters {
-					accountChars = append(accountChars, c.Key)
-				}
-			}
-		}
+		scopes, _ := m.GetAddonScopes()
+		accountChars = profile.GetActiveAccountCharacterKeys(scopes, scope)
 	}
 
 	settingsPath := filepath.Join(filepath.Dir(cfg.AddonPath), "AddOnSettings.txt")

@@ -1,0 +1,44 @@
+# Keep existing Cloudflare Worker script name to preserve live routes, secrets,
+# D1 database bindings, and UserNotificationHub Durable Object storage without downtime.
+name = "mundus-social-worker"
+main = "src/index.ts"
+compatibility_date = "2024-04-03"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "apps.bherville.com/mundus/api/*", zone_name = "bherville.com" },
+  { pattern = "apps.bherville.com/mundus/vendors*", zone_name = "bherville.com" },
+  { pattern = "apps.bherville.com/mundus/admin*", zone_name = "bherville.com" },
+  { pattern = "apps.bherville.com/admin*", zone_name = "bherville.com" }
+]
+
+[triggers]
+crons = ["0 * * * *"] # Hourly vendor inventory sync and expired share/token cleanup
+
+[[d1_databases]]
+binding = "DB"
+database_name = "mundus-social-db"
+database_id = "3a659272-169c-471d-b131-6f192aab01cf"
+migrations_dir = "migrations"
+migrations_table = "d1_migrations"
+
+[durable_objects]
+bindings = [
+  { name = "NOTIFICATION_HUB", class_name = "UserNotificationHub" }
+]
+
+[vars]
+CF_ACCESS_TEAM_DOMAIN = "bherville.cloudflareaccess.com"
+CF_ACCESS_AUD = "57568be2b856d988c45db453c33734ac4e3517f6757cc0fb371ca6873d2bacd7"
+EMAIL_FROM = "Mundus Social <noreply@bherville.com>"
+DORMANCY_WARN_DAYS = "335"
+DORMANCY_EXPIRE_DAYS = "365"
+# Transactional Email delivery: configured via Cloudflare Worker secret:
+# wrangler secret put RESEND_API_KEY
+# Optional fallback webhook:
+# wrangler secret put EMAIL_WEBHOOK_URL
+# wrangler secret put EMAIL_WEBHOOK_SECRET
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["UserNotificationHub"]

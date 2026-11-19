@@ -994,6 +994,7 @@ export namespace store {
     dashboard_cards?: string[];
     has_seen_dashboard?: boolean;
     weekly_vendors_enabled?: boolean;
+    advisor_data_export?: boolean;
     vendor_watchlist?: any[];
     manual_owned_items?: string[];
     notified_vendor_rotations?: Record<string, string>;
@@ -1002,6 +1003,8 @@ export namespace store {
     profile_links?: Record<string, string>;
     completed_onboarding?: Record<string, string>;
     widget_layouts?: Record<string, WidgetSurfaceLayout>;
+    feedback_enabled?: boolean;
+    feedback_metadata_mode?: string;
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -1070,6 +1073,7 @@ export namespace store {
       this.dashboard_cards = source["dashboard_cards"];
       this.has_seen_dashboard = source["has_seen_dashboard"];
       this.weekly_vendors_enabled = source["weekly_vendors_enabled"];
+      this.advisor_data_export = source["advisor_data_export"];
       this.vendor_watchlist = source["vendor_watchlist"];
       this.manual_owned_items = source["manual_owned_items"];
       this.notified_vendor_rotations = source["notified_vendor_rotations"];
@@ -1081,6 +1085,8 @@ export namespace store {
       this.profile_links = source["profile_links"];
       this.completed_onboarding = source["completed_onboarding"];
       this.widget_layouts = source["widget_layouts"];
+      this.feedback_enabled = source["feedback_enabled"];
+      this.feedback_metadata_mode = source["feedback_metadata_mode"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -1222,6 +1228,550 @@ export namespace social {
       this.incoming_requests = source["incoming_requests"] || [];
       this.outgoing_requests = source["outgoing_requests"] || [];
       this.blocked_users = source["blocked_users"] || [];
+    }
+  }
+}
+
+export namespace characters {
+  export class NamedID {
+    id?: number;
+    name?: string;
+    slug?: string;
+
+    static createFrom(source: any = {}) {
+      return new NamedID(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.name = source["name"];
+      this.slug = source["slug"];
+    }
+  }
+
+  export class EquippedItem {
+    slot: number;
+    slot_key: string;
+    slot_name: string;
+    name: string;
+    link?: string;
+    item_id?: number;
+    quality: number;
+    quality_name?: string;
+    trait?: string;
+    set_name?: string;
+    weight?: string;
+    item_type?: string;
+    sub_type?: string;
+    level?: number;
+    cp?: number;
+    enchant?: string;
+    condition?: number;
+    icon?: string;
+    icon_url?: string;
+
+    static createFrom(source: any = {}) {
+      return new EquippedItem(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.slot = source["slot"];
+      this.slot_key = source["slot_key"];
+      this.slot_name = source["slot_name"];
+      this.name = source["name"];
+      this.link = source["link"];
+      this.item_id = source["item_id"];
+      this.quality = source["quality"];
+      this.quality_name = source["quality_name"];
+      this.trait = source["trait"];
+      this.set_name = source["set_name"];
+      this.weight = source["weight"];
+      this.item_type = source["item_type"];
+      this.sub_type = source["sub_type"];
+      this.level = source["level"];
+      this.cp = source["cp"];
+      this.enchant = source["enchant"];
+      this.condition = source["condition"];
+      this.icon = source["icon"];
+      this.icon_url = source["icon_url"];
+    }
+  }
+
+  export class CompanionStatus {
+    def_id?: number;
+    collectible_id?: number;
+    slug: string;
+    name: string;
+    title?: string;
+    class?: string;
+    chapter?: string;
+    unlocked: boolean;
+    account_unlocked?: boolean;
+    is_active: boolean;
+    level?: number;
+    rapport?: number;
+    icon?: string;
+    icon_url?: string;
+    equipment?: EquippedItem[];
+
+    static createFrom(source: any = {}) {
+      return new CompanionStatus(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.def_id = source["def_id"];
+      this.collectible_id = source["collectible_id"];
+      this.slug = source["slug"];
+      this.name = source["name"];
+      this.title = source["title"];
+      this.class = source["class"];
+      this.chapter = source["chapter"];
+      this.unlocked = source["unlocked"];
+      this.account_unlocked = source["account_unlocked"];
+      this.is_active = source["is_active"];
+      this.level = source["level"];
+      this.rapport = source["rapport"];
+      this.icon = source["icon"];
+      this.icon_url = source["icon_url"];
+      this.equipment = source["equipment"];
+    }
+  }
+
+  export class CharacterCompanions {
+    active_id?: number;
+    active_slug?: string;
+    active_name?: string;
+    scanned: boolean;
+    unlocked_count: number;
+    total_count: number;
+    roster?: CompanionStatus[];
+    active_equipment?: EquippedItem[];
+
+    static createFrom(source: any = {}) {
+      return new CharacterCompanions(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.active_id = source["active_id"];
+      this.active_slug = source["active_slug"];
+      this.active_name = source["active_name"];
+      this.scanned = source["scanned"];
+      this.unlocked_count = source["unlocked_count"];
+      this.total_count = source["total_count"];
+      this.roster = source["roster"];
+      this.active_equipment = source["active_equipment"];
+    }
+  }
+
+  export class CollectibleEntry {
+    category: string;
+    id?: number;
+    name: string;
+    icon?: string;
+    icon_url?: string;
+
+    static createFrom(source: any = {}) {
+      return new CollectibleEntry(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.category = source["category"];
+      this.id = source["id"];
+      this.name = source["name"];
+      this.icon = source["icon"];
+      this.icon_url = source["icon_url"];
+    }
+  }
+
+  export class OutfitInfo {
+    index: number;
+    name?: string;
+
+    static createFrom(source: any = {}) {
+      return new OutfitInfo(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.index = source["index"];
+      this.name = source["name"];
+    }
+  }
+
+  export class Appearance {
+    outfit?: OutfitInfo;
+    active?: Record<string, CollectibleEntry>;
+
+    static createFrom(source: any = {}) {
+      return new Appearance(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.outfit = source["outfit"];
+      this.active = source["active"];
+    }
+  }
+
+  export class PortraitRef {
+    source: string;
+    race_slug?: string;
+    gender?: string;
+    updated_at?: string;
+    data_url?: string;
+
+    static createFrom(source: any = {}) {
+      return new PortraitRef(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.source = source["source"];
+      this.race_slug = source["race_slug"];
+      this.gender = source["gender"];
+      this.updated_at = source["updated_at"];
+      this.data_url = source["data_url"];
+    }
+  }
+
+  export class Character {
+    key: string;
+    id?: string;
+    name: string;
+    account_name?: string;
+    server?: string;
+    zone?: string;
+    race: NamedID;
+    gender?: string;
+    alliance: NamedID;
+    class: NamedID;
+    level: number;
+    champion_points: number;
+    champion_earned?: number;
+    champion_spent?: number;
+    attributes?: Record<string, number>;
+    stats?: Record<string, number>;
+    equipment?: EquippedItem[];
+    appearance: Appearance;
+    companions?: CharacterCompanions;
+    portrait: PortraitRef;
+    scanned_at?: string;
+    data_level: string;
+
+    static createFrom(source: any = {}) {
+      return new Character(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.key = source["key"];
+      this.id = source["id"];
+      this.name = source["name"];
+      this.account_name = source["account_name"];
+      this.server = source["server"];
+      this.zone = source["zone"];
+      this.race = source["race"];
+      this.gender = source["gender"];
+      this.alliance = source["alliance"];
+      this.class = source["class"];
+      this.level = source["level"];
+      this.champion_points = source["champion_points"];
+      this.champion_earned = source["champion_earned"];
+      this.champion_spent = source["champion_spent"];
+      this.attributes = source["attributes"];
+      this.stats = source["stats"];
+      this.equipment = source["equipment"];
+      this.appearance = source["appearance"];
+      this.companions = source["companions"];
+      this.portrait = source["portrait"];
+      this.scanned_at = source["scanned_at"];
+      this.data_level = source["data_level"];
+    }
+  }
+
+  export class ScreenshotInfo {
+    name: string;
+    path: string;
+    mod_time: string;
+    size_bytes: number;
+
+    static createFrom(source: any = {}) {
+      return new ScreenshotInfo(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.name = source["name"];
+      this.path = source["path"];
+      this.mod_time = source["mod_time"];
+      this.size_bytes = source["size_bytes"];
+    }
+  }
+
+  export class CaptureMarker {
+    char_id: string;
+    char_name?: string;
+    account_name?: string;
+    requested_at: number;
+    mode?: string;
+    seq: number;
+
+    static createFrom(source: any = {}) {
+      return new CaptureMarker(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.char_id = source["char_id"];
+      this.char_name = source["char_name"];
+      this.account_name = source["account_name"];
+      this.requested_at = source["requested_at"];
+      this.mode = source["mode"];
+      this.seq = source["seq"];
+    }
+  }
+
+  export class CaptureStatus {
+    addon_capture_mode: string;
+    auto_portrait_enabled: boolean;
+    screenshots_dir?: string;
+    last_marker?: CaptureMarker;
+    last_matched_key?: string;
+    last_matched_at?: string;
+
+    static createFrom(source: any = {}) {
+      return new CaptureStatus(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon_capture_mode = source["addon_capture_mode"];
+      this.auto_portrait_enabled = source["auto_portrait_enabled"];
+      this.screenshots_dir = source["screenshots_dir"];
+      this.last_marker = source["last_marker"];
+      this.last_matched_key = source["last_matched_key"];
+      this.last_matched_at = source["last_matched_at"];
+    }
+  }
+
+  export class ShowcaseStatus {
+    advisor_installed: boolean;
+    characters_module_detected: boolean;
+    saved_variables_found: boolean;
+    saved_variables_path?: string;
+    capture: CaptureStatus;
+
+    static createFrom(source: any = {}) {
+      return new ShowcaseStatus(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.advisor_installed = source["advisor_installed"];
+      this.characters_module_detected = source["characters_module_detected"];
+      this.saved_variables_found = source["saved_variables_found"];
+      this.saved_variables_path = source["saved_variables_path"];
+      this.capture = source["capture"];
+    }
+  }
+}
+
+export namespace feedback {
+  export class CategoryOption {
+    id: string;
+    label: string;
+    description: string;
+    gitlab_label: string;
+
+    static createFrom(source: any = {}) {
+      return new CategoryOption(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.label = source["label"];
+      this.description = source["description"];
+      this.gitlab_label = source["gitlab_label"];
+    }
+  }
+
+  export class DiagnosticsSummary {
+    total_installed: number;
+    total_enabled: number;
+    total_impact_score: number;
+    error_log_count: number;
+    hook_collision_count: number;
+    profiler_installed: boolean;
+    reporter_installed: boolean;
+    inspector_installed: boolean;
+    recent_errors?: string[];
+
+    static createFrom(source: any = {}) {
+      return new DiagnosticsSummary(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.total_installed = source["total_installed"];
+      this.total_enabled = source["total_enabled"];
+      this.total_impact_score = source["total_impact_score"];
+      this.error_log_count = source["error_log_count"];
+      this.hook_collision_count = source["hook_collision_count"];
+      this.profiler_installed = source["profiler_installed"];
+      this.reporter_installed = source["reporter_installed"];
+      this.inspector_installed = source["inspector_installed"];
+      this.recent_errors = source["recent_errors"];
+    }
+  }
+
+  export class TicketRequest {
+    category: string;
+    title: string;
+    description: string;
+    steps_to_reproduce?: string;
+    expected_behavior?: string;
+    contact_handle?: string;
+    include_version_info: boolean;
+    include_system_info: boolean;
+    include_diagnostics: boolean;
+    app_version?: string;
+    submitted_at_iso?: string;
+    submitted_at_local?: string;
+    os?: string;
+    arch?: string;
+    diagnostics?: DiagnosticsSummary;
+
+    static createFrom(source: any = {}) {
+      return new TicketRequest(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.category = source["category"];
+      this.title = source["title"];
+      this.description = source["description"];
+      this.steps_to_reproduce = source["steps_to_reproduce"];
+      this.expected_behavior = source["expected_behavior"];
+      this.contact_handle = source["contact_handle"];
+      this.include_version_info = source["include_version_info"];
+      this.include_system_info = source["include_system_info"];
+      this.include_diagnostics = source["include_diagnostics"];
+      this.app_version = source["app_version"];
+      this.submitted_at_iso = source["submitted_at_iso"];
+      this.submitted_at_local = source["submitted_at_local"];
+      this.os = source["os"];
+      this.arch = source["arch"];
+      this.diagnostics = source["diagnostics"];
+    }
+  }
+
+  export class CapturedFieldDisclosure {
+    key: string;
+    label: string;
+    value: string;
+    included: boolean;
+    category: string;
+
+    static createFrom(source: any = {}) {
+      return new CapturedFieldDisclosure(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.key = source["key"];
+      this.label = source["label"];
+      this.value = source["value"];
+      this.included = source["included"];
+      this.category = source["category"];
+    }
+  }
+
+  export class TicketPreview {
+    formatted_title: string;
+    formatted_markdown: string;
+    gitlab_new_issue_url: string;
+    labels: string[];
+    captured_fields: CapturedFieldDisclosure[];
+    app_version?: string;
+    submitted_at_iso?: string;
+    submitted_at_local?: string;
+    os?: string;
+    arch?: string;
+
+    static createFrom(source: any = {}) {
+      return new TicketPreview(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.formatted_title = source["formatted_title"];
+      this.formatted_markdown = source["formatted_markdown"];
+      this.gitlab_new_issue_url = source["gitlab_new_issue_url"];
+      this.labels = source["labels"];
+      this.captured_fields = source["captured_fields"];
+      this.app_version = source["app_version"];
+      this.submitted_at_iso = source["submitted_at_iso"];
+      this.submitted_at_local = source["submitted_at_local"];
+      this.os = source["os"];
+      this.arch = source["arch"];
+    }
+  }
+
+  export class SubmitResponse {
+    issue_iid: number;
+    issue_url: string;
+    title: string;
+
+    static createFrom(source: any = {}) {
+      return new SubmitResponse(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.issue_iid = source["issue_iid"];
+      this.issue_url = source["issue_url"];
+      this.title = source["title"];
+    }
+  }
+
+  export class DefaultsResponse {
+    app_version: string;
+    submitted_at_iso: string;
+    submitted_at_local: string;
+    os: string;
+    arch: string;
+    categories: CategoryOption[];
+    feedback_enabled: boolean;
+    feedback_metadata_mode: string;
+    include_version_info: boolean;
+    include_system_info: boolean;
+    include_diagnostics: boolean;
+    contact_handle?: string;
+
+    static createFrom(source: any = {}) {
+      return new DefaultsResponse(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.app_version = source["app_version"];
+      this.submitted_at_iso = source["submitted_at_iso"];
+      this.submitted_at_local = source["submitted_at_local"];
+      this.os = source["os"];
+      this.arch = source["arch"];
+      this.categories = source["categories"];
+      this.feedback_enabled = source["feedback_enabled"];
+      this.feedback_metadata_mode = source["feedback_metadata_mode"];
+      this.include_version_info = source["include_version_info"];
+      this.include_system_info = source["include_system_info"];
+      this.include_diagnostics = source["include_diagnostics"];
+      this.contact_handle = source["contact_handle"];
     }
   }
 }

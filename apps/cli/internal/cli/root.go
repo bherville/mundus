@@ -52,6 +52,7 @@ func init() {
 	viper.BindPFlag("log-level", rootCmd.PersistentFlags().Lookup("log-level"))
 
 	rootCmd.AddCommand(VendorsCmd())
+	rootCmd.AddCommand(CharactersCmd())
 }
 
 func initConfig() {

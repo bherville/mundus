@@ -48,7 +48,16 @@ describe("AccountManagerModal", () => {
           ],
         }),
       ],
-      characters: [],
+      characters: [
+        domain.CharacterScope.createFrom({
+          key: "char:NA Megaserver-OrphanChar",
+          server: "NA Megaserver",
+          name: "OrphanChar",
+          account_name: "",
+          is_custom: false,
+          is_hidden: false,
+        }),
+      ],
     });
 
     useAddonStore.setState({
@@ -171,7 +180,7 @@ describe("AccountManagerModal", () => {
     render(<AccountManagerModal isOpen={true} onClose={onClose} />);
 
     // Hide Hero
-    const hideHeroBtn = screen.getByTitle("Hide Character from Dropdowns");
+    const hideHeroBtn = screen.getByRole("button", { name: "Hide Hero" });
     fireEvent.click(hideHeroBtn);
 
     // Unhide @CustomAcc
@@ -189,5 +198,27 @@ describe("AccountManagerModal", () => {
     expect(savedHidden).toContain("char:PTS-PtrOnlyChar");
     expect(savedHidden).not.toContain("account:@CustomAcc");
     expect(savedHidden).not.toContain("char:EU Megaserver-AltChar");
+  });
+
+  it("renders unassigned characters and allows filtering by Active and Hidden", () => {
+    render(<AccountManagerModal isOpen={true} onClose={vi.fn()} />);
+
+    expect(
+      screen.getByText("Unassigned Characters (AddOnSettings.txt)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("OrphanChar")).toBeInTheDocument();
+    expect(screen.getByText(/2 Active • 1 Hidden/)).toBeInTheDocument();
+
+    // Filter to Hidden only
+    fireEvent.click(screen.getByRole("button", { name: "hidden" }));
+    expect(screen.getByText("AltChar")).toBeInTheDocument();
+    expect(screen.queryByText("Hero")).not.toBeInTheDocument();
+    expect(screen.queryByText("OrphanChar")).not.toBeInTheDocument();
+
+    // Filter to Active only
+    fireEvent.click(screen.getByRole("button", { name: "active" }));
+    expect(screen.getByText("Hero")).toBeInTheDocument();
+    expect(screen.getByText("OrphanChar")).toBeInTheDocument();
+    expect(screen.queryByText("AltChar")).not.toBeInTheDocument();
   });
 });

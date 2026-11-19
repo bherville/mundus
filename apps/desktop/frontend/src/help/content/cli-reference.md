@@ -76,6 +76,96 @@ Restore a backup from a zip file
 mundus-cli backup restore [filename]
 ```
 
+## `mundus-cli characters`
+
+Inspect your ESO characters, stats, equipped gear, appearance, and portraits
+
+Inspect discovered Elder Scrolls Online characters and showcase snapshots
+exported by the Mundus Advisor Characters module, and manage local portraits
+from your ESO Screenshots directory or custom image files.
+
+**Aliases:** `character`, `char`, `chars`
+
+```bash
+mundus-cli characters
+```
+
+## `mundus-cli characters list`
+
+List all discovered and scanned characters
+
+```bash
+mundus-cli characters list [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--account` | - | "" | Filter characters by ESO account name (e.g. @Account) |
+
+## `mundus-cli characters portrait`
+
+Manage character portraits and inspect auto-capture status
+
+```bash
+mundus-cli characters portrait
+```
+
+## `mundus-cli characters portrait capture-status`
+
+Show Mundus Advisor portrait capture mode and matching status
+
+```bash
+mundus-cli characters portrait capture-status
+```
+
+## `mundus-cli characters portrait clear`
+
+Remove a custom or auto-captured portrait and restore the default bust
+
+```bash
+mundus-cli characters portrait clear <name-or-key>
+```
+
+## `mundus-cli characters portrait set`
+
+Set a custom portrait from a file path or ESO screenshot filename
+
+```bash
+mundus-cli characters portrait set <name-or-key> <file-or-screenshot>
+```
+
+## `mundus-cli characters portrait set-emblem`
+
+Use the non-bust class/alliance emblem icon instead of a portrait bust
+
+```bash
+mundus-cli characters portrait set-emblem <name-or-key>
+```
+
+## `mundus-cli characters screenshots`
+
+List available screenshots in your ESO Screenshots folder
+
+```bash
+mundus-cli characters screenshots
+```
+
+## `mundus-cli characters show`
+
+Show detailed character stats, equipped gear, appearance, or companions
+
+```bash
+mundus-cli characters show <name-or-key> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--section` | - | `all` | Section to display: all, stats, gear, appearance, companions, companion-gear |
+
 ## `mundus-cli context`
 
 Manage addon contexts
@@ -252,6 +342,69 @@ mundus-cli enable [addon_dir] [flags]
 | `--scope` | `-s` | "" | Scope (empty/global, account:<name>, char:<key>, or profile:<id>) |
 | `--sync-characters` | - | `true` | Sync to individual characters when enabling globally |
 
+## `mundus-cli feedback`
+
+Submit bug reports, issues, and feature suggestions with privacy controls
+
+Preview or submit feedback tickets directly from Mundus with automatic version/timestamp tagging and granular opt-out controls for local system metadata.
+
+```bash
+mundus-cli feedback
+```
+
+## `mundus-cli feedback categories`
+
+List available feedback ticket categories
+
+```bash
+mundus-cli feedback categories
+```
+
+## `mundus-cli feedback preview`
+
+Preview a formatted feedback ticket and captured metadata disclosure
+
+```bash
+mundus-cli feedback preview [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--category` | `-k` | `bug` | Feedback category (bug, issue, suggestion, ui_ux, other) |
+| `--contact` | - | "" | Optional @handle or contact note |
+| `--description` | `-d` | "" | Detailed description of the bug, issue, or suggestion |
+| `--expected` | - | "" | Expected behavior (optional) |
+| `--include-diagnostics` | - | `false` | Attach redacted addon counts and recent Lua error summary |
+| `--no-system-info` | - | `false` | Omit local operating system and CPU architecture |
+| `--no-version-info` | - | `false` | Omit Mundus version and submission timestamps |
+| `--steps` | - | "" | Steps to reproduce (optional) |
+| `--title` | `-t` | "" | Short summary title for the feedback ticket |
+
+## `mundus-cli feedback submit`
+
+Submit a feedback ticket to Mundus
+
+```bash
+mundus-cli feedback submit [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--category` | `-k` | `bug` | Feedback category (bug, issue, suggestion, ui_ux, other) |
+| `--contact` | - | "" | Optional @handle or contact note |
+| `--description` | `-d` | "" | Detailed description of the bug, issue, or suggestion |
+| `--expected` | - | "" | Expected behavior (optional) |
+| `--include-diagnostics` | - | `false` | Attach redacted addon counts and recent Lua error summary |
+| `--no-system-info` | - | `false` | Omit local operating system and CPU architecture |
+| `--no-version-info` | - | `false` | Omit Mundus version and submission timestamps |
+| `--open-url` | - | `false` | Print a pre-filled GitLab New Issue URL instead of submitting directly |
+| `--steps` | - | "" | Steps to reproduce (optional) |
+| `--title` | `-t` | "" | Short summary title for the feedback ticket |
+
 ## `mundus-cli import-link`
 
 Import addon(s) from a share link or mundus:// URI
@@ -337,6 +490,14 @@ Duplicate an existing profile
 mundus-cli profiles duplicate [id] [new-name]
 ```
 
+## `mundus-cli profiles hide-scope`
+
+Hide or disable an inactive character or account scope from dropdowns and profile counts
+
+```bash
+mundus-cli profiles hide-scope [scope-key]
+```
+
 ## `mundus-cli profiles link`
 
 Link a character to a profile
@@ -397,6 +558,28 @@ mundus-cli profiles save [name] [flags]
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--scope` | `-s` | `all` | Scope or profile to capture (all, default, char/account key, or profile:<id>) |
+
+## `mundus-cli profiles scopes`
+
+List discovered ESO account and character scopes with their active/hidden status
+
+```bash
+mundus-cli profiles scopes [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--active-only` | - | `false` | Only show active (non-hidden) scopes |
+
+## `mundus-cli profiles unhide-scope`
+
+Restore a previously hidden character or account scope to active status
+
+```bash
+mundus-cli profiles unhide-scope [scope-key]
+```
 
 ## `mundus-cli profiles unlink`
 
@@ -755,6 +938,24 @@ All network requests are governed by Mundus Privacy Controls (weekly_vendors).
 ```bash
 mundus-cli vendors
 ```
+
+## `mundus-cli vendors export-advisor`
+
+Export weekly vendor rotations to the Mundus Advisor addon
+
+Write the latest weekly vendor rotations to Mundus Advisor's local
+Data/WeeklyResetOverride.lua file inside the ESO AddOns folder.
+
+```bash
+mundus-cli vendors export-advisor [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--path` | - | "" | Override ESO AddOns directory path |
+| `--refresh` | - | `false` | Force a fresh fetch before exporting |
 
 ## `mundus-cli vendors history`
 

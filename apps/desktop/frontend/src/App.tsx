@@ -20,8 +20,10 @@ import { SetupWizardView } from "./views/SetupWizardView";
 import { QueueView } from "./views/QueueView";
 import { BackupsView } from "./views/BackupsView";
 import { ProfilesView } from "./views/ProfilesView";
+import { CharactersView } from "./views/CharactersView";
 import { AboutView } from "./views/AboutView";
 import { HelpView } from "./views/HelpView";
+import { FeedbackView } from "./views/FeedbackView";
 import { HelpDrawer } from "./components/help/HelpDrawer";
 import { useHelpStore } from "./stores/helpStore";
 import { useSettingsStore } from "./stores/settingsStore";
@@ -90,6 +92,7 @@ export default function App() {
   const hasCheckedUpdates = useRef(false);
   const onboardingRequested = useSocialStore((s) => s.onboardingRequested);
   const openHelpForView = useHelpStore((s) => s.openHelpForView);
+  const activeOnboardingFlowId = useOnboardingStore((s) => s.activeFlowId);
 
   // Global F1 or Ctrl+/ shortcut to open help drawer for current view
   useEffect(() => {
@@ -373,8 +376,12 @@ export default function App() {
         return <BackupsView />;
       case "profiles":
         return <ProfilesView />;
+      case "characters":
+        return <CharactersView />;
       case "about":
         return <AboutView />;
+      case "feedback":
+        return <FeedbackView />;
       case "help":
         return <HelpView subView={subView} />;
       case "settings":
@@ -402,7 +409,8 @@ export default function App() {
             setAppUpdateDismissed(true);
             useSettingsStore
               .getState()
-              .updateConfig({ ignored_app_version: appUpdateInfo.version });
+              .updateConfig({ ignored_app_version: appUpdateInfo.version })
+              .catch(() => {});
           }}
         />
       )}
@@ -410,7 +418,7 @@ export default function App() {
         isOpen={isUpdatingApp}
         message={updateProgressMessage}
       />
-      {showConsentModal && (
+      {showConsentModal && !activeOnboardingFlowId && (
         <UpdateConsentModal
           onComplete={() => {
             setShowConsentModal(false);
@@ -450,7 +458,7 @@ export default function App() {
         onCancel={() => setImportWizardAddons(null)}
       />
       <WhatsNewModal
-        isOpen={showWhatsNewModal}
+        isOpen={showWhatsNewModal && !activeOnboardingFlowId && !showConsentModal}
         version={currentAppVersion || "latest"}
         sinceVersion={previousAppVersion}
         onClose={() => setShowWhatsNewModal(false)}

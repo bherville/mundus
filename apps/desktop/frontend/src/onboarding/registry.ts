@@ -39,8 +39,10 @@ export const BUILTIN_FLOWS: OnboardingFlowDefinition[] = [
     badgeText: "Review",
     icon: Shield,
     dismissible: false,
+    suppressionKey: "privacy_consent",
     shouldTrigger: (ctx) =>
       Boolean(ctx.config?.setup_complete) &&
+      !ctx.isSessionPromptSuppressed("privacy_consent") &&
       getUnacknowledgedPrivacyServices(ctx.config).length > 0,
   },
 

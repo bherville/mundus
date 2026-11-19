@@ -2,9 +2,9 @@
 id: troubleshooting-and-performance
 title: "Troubleshooting & Performance"
 category: troubleshooting
-summary: "Load impact analysis, Lua error logs, hook collisions, and diagnostics."
-tags: [performance, impact, profiler, errors, reporter, inspector, hooks, diagnostics, queue]
-relatedViews: [performance, queue]
+summary: "Load impact analysis, Lua error logs, hook collisions, diagnostics, and feedback tickets."
+tags: [performance, impact, profiler, errors, reporter, inspector, hooks, diagnostics, queue, feedback, bugs, tickets, suggestions, privacy]
+relatedViews: [performance, queue, feedback]
 cliCommand: mundus-cli diagnostics export
 order: 80
 ---
@@ -71,3 +71,56 @@ The **Task Queue** view (`mundus://view/queue`):
 - Displays all running, queued, completed, and failed operations (downloads, update checks, imports, backups).
 - Click any task to inspect real-time console stdout/stderr logs.
 - Click **Cancel Task** on any running or queued operation to safely abort it without leaving corrupted files.
+
+## Submitting Feedback & Bug Tickets {#submitting-feedback}
+
+Mundus includes a built-in **Feedback & Bug Reports** screen (`mundus://view/feedback`), accessible from the left sidebar (**Feedback**), **About -> Submit Feedback**, or the **Help** header bar.
+
+### How It Works
+
+1. **Open the Feedback Screen**: Click **Feedback** in the left sidebar footer.
+2. **Review Captured Metadata & Privacy Controls**: Before you type anything, the **What Information Is Captured & Submitted** panel displays the exact local details prepared for your ticket and lets you toggle each group on or off.
+3. **Choose a Feedback Category**: Pick the category that best describes your ticket from the **Feedback Category** dropdown:
+
+| Category | When to Choose It | Applied Label |
+| :--- | :--- | :--- |
+| **Bug Report** | Something in Mundus is broken, crashing, or behaving unexpectedly | `bug` |
+| **Issue / Troubleshooting** | You need help with addon setup, scopes, backups, or configuration | `support` |
+| **Feature Suggestion** | You want to propose a new feature, integration, or workflow improvement | `feature` |
+| **UI / UX Improvement** | You have feedback on layout, readability, accessibility, or polish | `enhancement` |
+| **Other Feedback** | General comments, documentation feedback, or questions | `user-feedback` |
+
+4. **Write Your Summary & Details**: Fill in a brief **Summary / Title** and **Details** (plus optional **Steps to Reproduce** and **Expected Behavior** when reporting a bug or issue).
+5. **Preview & Submit**: Click **Preview Exact Submitted Ticket Payload** if you want to inspect the exact Markdown before sending, then choose how to submit:
+   - **Submit Feedback Ticket**: Sends your ticket directly from Mundus to the GitLab issue tracker and returns the new ticket number (`#IID`) and link.
+   - **Open Pre-Filled Ticket in GitLab**: Opens GitLab's New Issue page in your web browser with your title, category, version, timestamp, and description pre-filled so you can submit under your own GitLab account.
+   - **Copy Ticket Markdown**: Copies the formatted Markdown ticket to your clipboard.
+
+### Automatic Version, Date & Time Inclusion
+
+When enabled, Mundus automatically inserts:
+
+- **Current Mundus Version** (for example, `v0.65.3`)
+- **Submission Date & Time** (both your local time and UTC ISO-8601 timestamp)
+- **Platform** (`OS/Architecture`, such as `windows/amd64` or `linux/amd64`)
+
+This ensures maintainers and automated issue triage already have your Mundus version and timestamp upfront—so you don't get asked which version of Mundus you are using after submitting a ticket.
+
+### Controlling What Local Information Is Captured
+
+Every piece of captured local information is transparent and optional:
+
+- **Per-Ticket Checkboxes**: On the Feedback screen, you can independently uncheck **Include Mundus Version & Submission Date/Time**, **Include Local Platform Info (OS & Architecture)**, or **Attach Redacted Addon & Diagnostic Summary**. Unchecked items show a **Not Captured** badge and are omitted from both the preview and the submitted ticket—you can still submit your feedback without sharing local system details.
+- **Default Privacy Preferences (`Settings -> Privacy`)**: Under **In-App Feedback & Bug Ticket Submission**, you can disable direct network submission entirely (`feedback_enabled`) or set **Default Local Metadata Included in Feedback** to:
+  - **Version, Date/Time & OS/Arch (Recommended)**
+  - **Mundus Version & Date/Time Only (No OS/Hardware Info)**
+  - **None (Do Not Capture Local Info by Default)**
+- **Redacted Diagnostics**: When you opt in to attaching the diagnostic summary, Mundus sends only aggregate counts (installed/enabled addons, impact score, companion addon status, and up to 3 recent Lua error previews) with local usernames and home paths automatically redacted.
+
+### Submitting Feedback from the CLI
+
+You can also preview or submit feedback from a terminal with `mundus-cli`:
+
+- Preview with full disclosure: `mundus-cli feedback preview --category bug --title "Summary" --description "Details..."`
+- Submit without local OS or version info: `mundus-cli feedback submit --category suggestion --title "Idea" --description "Details..." --no-system-info --no-version-info`
+- List available categories: `mundus-cli feedback categories`

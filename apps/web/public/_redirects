@@ -1,3 +1,5 @@
 /mundus/admin/* /mundus/admin/index.html 200
 /admin/* /admin/index.html 200
+/mundus/vendors /mundus/vendors/index.html 200
+/mundus/vendors/* /mundus/vendors/index.html 200
 /addons/* /:splat 200

@@ -3,76 +3,49 @@ import {
   Layers,
   ShieldCheck,
   Terminal,
-  Compass,
+  CalendarClock,
   RefreshCw,
-  Cpu,
+  UserCheck,
 } from "lucide-react";
 import { Card } from "./UIComponents";
 
 export const FeaturesGrid: React.FC = () => {
   const features = [
     {
-      icon: (
-        <RefreshCw
-          className="w-6 h-6 text-gold"
-          style={{ color: "var(--gold)" }}
-        />
-      ),
+      icon: <RefreshCw className="w-6 h-6 text-amber-400" />,
       title: "One-Click Addon Management",
       description:
-        "Easily search, install, toggle, update, and remove ESO addons. Keep your setup perfectly synchronized with minimal effort.",
+        "Search, install, toggle, update, and remove ESO addons with automated dependency resolution and zero clutter.",
     },
     {
-      icon: (
-        <Layers
-          className="w-6 h-6 text-cyan"
-          style={{ color: "var(--cyan)" }}
-        />
-      ),
-      title: "Automated Dependency Resolution",
+      icon: <CalendarClock className="w-6 h-6 text-cyan-400" />,
+      title: "Weekly Vendor Rests Tracker",
       description:
-        "No more missing libraries. Mundus automatically traces required libraries, identifies duplicates, and resolves them with a single click.",
+        "Track The Golden, Dalvin Lindres, Luxury Furnisher, Filer Ool, Tel Var Merchant, and Chronicler Firandil with owned-item detection and debuts.",
     },
     {
-      icon: (
-        <Cpu className="w-6 h-6 text-gold" style={{ color: "var(--gold)" }} />
-      ),
-      title: "Native Wails & Go Backend",
+      icon: <UserCheck className="w-6 h-6 text-amber-400" />,
+      title: "Character Showcase & Portraits",
       description:
-        "Enjoy lightning-fast load times and low RAM usage. Wails and Go power a native experience on both Windows and Linux.",
+        "Inspect character attributes, gear paper-dolls, and active cosmetics out of game with layered screenshots and race/class portraits.",
     },
     {
-      icon: (
-        <Compass
-          className="w-6 h-6 text-cyan"
-          style={{ color: "var(--cyan)" }}
-        />
-      ),
-      title: "High-Speed Edge CDN",
+      icon: <Layers className="w-6 h-6 text-cyan-400" />,
+      title: "Load Profiling & Conflict Matrix",
       description:
-        "Mundus connects to our custom-built edge-cached Addons Registry catalog, guaranteeing fast download rates worldwide.",
+        "Pair with Mundus Profiler and Inspector to pinpoint slow addon boot times and UI hook conflicts before they break gameplay.",
     },
     {
-      icon: (
-        <Terminal
-          className="w-6 h-6 text-gold"
-          style={{ color: "var(--gold)" }}
-        />
-      ),
-      title: "Powerful CLI Utility",
+      icon: <Terminal className="w-6 h-6 text-amber-400" />,
+      title: "Full CLI Parity (mundus-cli)",
       description:
-        "Prefer the terminal? The repository includes a lightweight CLI companion (`mundus-cli`) to manage addons via headless servers or scripting.",
+        "Manage addons, backups, profiles, social shares, and weekly vendor watchlists directly from your terminal.",
     },
     {
-      icon: (
-        <ShieldCheck
-          className="w-6 h-6 text-cyan"
-          style={{ color: "var(--cyan)" }}
-        />
-      ),
-      title: "Backup & Share Profiles",
+      icon: <ShieldCheck className="w-6 h-6 text-cyan-400" />,
+      title: "Defense-in-Depth Privacy",
       description:
-        "Back up your installed addons configuration locally, or export them to easily restore your ESO settings on another system.",
+        "Every external service is individually gated at the HTTP transport level with full visibility and one-click opt-out.",
     },
   ];
 
@@ -81,57 +54,33 @@ export const FeaturesGrid: React.FC = () => {
       id="features"
       className="w-full py-12 md:py-16 px-4 flex flex-col gap-10"
     >
-      {/* Section Header */}
       <div className="text-center max-w-2xl mx-auto self-center flex flex-col items-center gap-3">
-        <h3
-          className="text-3xl font-extrabold text-center"
-          style={{
-            fontFamily: "var(--font-display)",
-            color: "var(--text-primary)",
-          }}
-        >
+        <span className="text-xs uppercase font-mono tracking-widest text-amber-400 font-semibold">
+          Core Capabilities
+        </span>
+        <h3 className="text-3xl sm:text-4xl font-extrabold text-neutral-100 text-center">
           Engineered for ESO Players
         </h3>
-        <p
-          className="text-sm text-secondary text-center"
-          style={{ color: "var(--text-secondary)", lineHeight: "1.6" }}
-        >
-          Avoid heavy, telemetry-filled corporate addon managers. Mundus is
-          open-source, advertisement-free, and optimized for speed and
-          simplicity.
+        <p className="text-sm sm:text-base text-neutral-400 text-center leading-relaxed">
+          Open-source, privacy-respecting, and crafted for speed across Windows
+          and Linux.
         </p>
       </div>
 
-      {/* Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {features.map((feature, idx) => (
           <Card
             key={idx}
             interactive
-            className="feature-card flex flex-col gap-3"
+            className="rounded-3xl p-7 sm:p-8 flex flex-col gap-3"
           >
-            <div
-              className="p-3 bg-white/5 w-fit rounded-xl"
-              style={{
-                backgroundColor: "rgba(255, 255, 255, 0.03)",
-                border: "1px solid rgba(255, 255, 255, 0.05)",
-              }}
-            >
+            <div className="p-3 bg-white/[0.04] border border-white/[0.08] w-fit rounded-xl">
               {feature.icon}
             </div>
-            <h4
-              className="text-lg font-bold"
-              style={{
-                fontFamily: "var(--font-display)",
-                color: "var(--text-primary)",
-              }}
-            >
+            <h4 className="text-lg font-bold text-neutral-100">
               {feature.title}
             </h4>
-            <p
-              className="text-sm text-secondary leading-relaxed"
-              style={{ color: "var(--text-secondary)" }}
-            >
+            <p className="text-sm text-neutral-400 leading-relaxed">
               {feature.description}
             </p>
           </Card>

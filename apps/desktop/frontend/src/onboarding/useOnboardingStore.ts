@@ -18,6 +18,57 @@ interface OnboardingStoreState {
   dismissActiveFlow: (mode?: "session" | "permanent") => Promise<void>;
 }
 
+let inFlightCompletion: { flowId: string; promise: Promise<void> } | null = null;
+
+function scheduleTourIfActive(
+  flowId: string,
+  tourSteps: OnboardingFlowDefinition["tourSteps"],
+  get: () => OnboardingStoreState,
+  set: (partial: Partial<OnboardingStoreState>) => void,
+) {
+  if (!tourSteps) return;
+  setTimeout(() => {
+    if (get().activeFlowId !== flowId) return;
+    const driver = runTour(tourSteps, {
+      onComplete: () => {
+        void get().completeActiveFlow();
+      },
+      onDestroyed: () => {
+        set({ activeTourDriver: null });
+      },
+    });
+    set({ activeTourDriver: driver });
+  }, 300);
+}
+
+function advanceQueue(
+  get: () => OnboardingStoreState,
+  set: (partial: Partial<OnboardingStoreState>) => void,
+) {
+  const { queuedFlowIds } = get();
+  if (queuedFlowIds.length > 0) {
+    const [nextFlowId, ...remaining] = queuedFlowIds;
+    set({
+      activeFlowId: nextFlowId,
+      activeStepIndex: 0,
+      queuedFlowIds: remaining,
+      activeTourDriver: null,
+    });
+
+    const nextFlow = getFlowDefinition(nextFlowId);
+    if (nextFlow?.mode === "tour" && nextFlow.tourSteps) {
+      scheduleTourIfActive(nextFlowId, nextFlow.tourSteps, get, set);
+    }
+  } else {
+    set({
+      activeFlowId: null,
+      activeStepIndex: 0,
+      queuedFlowIds: [],
+      activeTourDriver: null,
+    });
+  }
+}
+
 export const useOnboardingStore = create<OnboardingStoreState>((set, get) => ({
   activeFlowId: null,
   activeStepIndex: 0,
@@ -44,17 +95,7 @@ export const useOnboardingStore = create<OnboardingStoreState>((set, get) => ({
 
     // If it's a tour, launch it immediately
     if (first.mode === "tour" && first.tourSteps) {
-      setTimeout(() => {
-        const driver = runTour(first.tourSteps || [], {
-          onComplete: () => {
-            get().completeActiveFlow();
-          },
-          onDestroyed: () => {
-            set({ activeTourDriver: null });
-          },
-        });
-        set({ activeTourDriver: driver });
-      }, 300);
+      scheduleTourIfActive(first.id, first.tourSteps, get, set);
     }
   },
 
@@ -72,17 +113,7 @@ export const useOnboardingStore = create<OnboardingStoreState>((set, get) => ({
     });
 
     if (flow.mode === "tour" && flow.tourSteps) {
-      setTimeout(() => {
-        const driver = runTour(flow.tourSteps || [], {
-          onComplete: () => {
-            get().completeActiveFlow();
-          },
-          onDestroyed: () => {
-            set({ activeTourDriver: null });
-          },
-        });
-        set({ activeTourDriver: driver });
-      }, 300);
+      scheduleTourIfActive(flow.id, flow.tourSteps, get, set);
     }
   },
 
@@ -104,73 +135,66 @@ export const useOnboardingStore = create<OnboardingStoreState>((set, get) => ({
   },
 
   completeActiveFlow: async (patch?: Record<string, any>) => {
-    const { activeFlowId, queuedFlowIds, activeTourDriver } = get();
+    const { activeFlowId, activeTourDriver } = get();
     activeTourDriver?.destroy?.();
 
     if (!activeFlowId) return;
-    const flow = getFlowDefinition(activeFlowId);
-
-    const { config, updateConfig } = useSettingsStore.getState();
-    const completedOnboarding = {
-      ...(config?.completed_onboarding || {}),
-      [activeFlowId]: new Date().toISOString(),
-    };
-
-    const finalPatch: Record<string, any> = {
-      completed_onboarding: completedOnboarding,
-      ...(patch || {}),
-    };
-
-    if (config && flow?.markCompletedPatch) {
-      Object.assign(
-        finalPatch,
-        flow.markCompletedPatch({
-          config,
-          appVersion: "",
-          isPromptSuppressed: (k) => Boolean(config.suppressed_prompts?.[k]),
-          isSessionPromptSuppressed: () => false,
-        }),
-      );
+    if (inFlightCompletion && inFlightCompletion.flowId === activeFlowId) {
+      return inFlightCompletion.promise;
     }
 
-    await updateConfig(finalPatch);
+    const flowId = activeFlowId;
+    const run = (async () => {
+      const flow = getFlowDefinition(flowId);
+      const { config, updateConfig } = useSettingsStore.getState();
+      const completedOnboarding = {
+        ...(config?.completed_onboarding || {}),
+        [flowId]: new Date().toISOString(),
+      };
 
-    // Advance to next queued flow if any
-    if (queuedFlowIds.length > 0) {
-      const [nextFlowId, ...remaining] = queuedFlowIds;
-      set({
-        activeFlowId: nextFlowId,
-        activeStepIndex: 0,
-        queuedFlowIds: remaining,
-        activeTourDriver: null,
-      });
+      const finalPatch: Record<string, any> = {
+        completed_onboarding: completedOnboarding,
+        ...(patch || {}),
+      };
 
-      const nextFlow = getFlowDefinition(nextFlowId);
-      if (nextFlow?.mode === "tour" && nextFlow.tourSteps) {
-        setTimeout(() => {
-          const driver = runTour(nextFlow.tourSteps || [], {
-            onComplete: () => {
-              get().completeActiveFlow();
-            },
-            onDestroyed: () => {
-              set({ activeTourDriver: null });
-            },
-          });
-          set({ activeTourDriver: driver });
-        }, 300);
+      if (config && flow?.markCompletedPatch) {
+        Object.assign(
+          finalPatch,
+          flow.markCompletedPatch({
+            config,
+            appVersion: "",
+            isPromptSuppressed: (k) => Boolean(config.suppressed_prompts?.[k]),
+            isSessionPromptSuppressed: () => false,
+          }),
+        );
       }
-    } else {
-      set({
-        activeFlowId: null,
-        activeStepIndex: 0,
-        queuedFlowIds: [],
-        activeTourDriver: null,
-      });
+
+      try {
+        await updateConfig(finalPatch);
+      } catch (err) {
+        if (patch && Object.keys(patch).length > 0) {
+          throw err;
+        }
+        // Secondary completed_onboarding timestamp write failed; still advance if flow was already saved
+      }
+
+      if (get().activeFlowId === flowId) {
+        advanceQueue(get, set);
+      }
+    })();
+
+    inFlightCompletion = { flowId, promise: run };
+    try {
+      await run;
+    } finally {
+      if (inFlightCompletion?.promise === run) {
+        inFlightCompletion = null;
+      }
     }
   },
 
   dismissActiveFlow: async (mode: "session" | "permanent" = "session") => {
-    const { activeFlowId, queuedFlowIds, activeTourDriver } = get();
+    const { activeFlowId, activeTourDriver } = get();
     activeTourDriver?.destroy?.();
 
     if (!activeFlowId) return;
@@ -186,21 +210,6 @@ export const useOnboardingStore = create<OnboardingStoreState>((set, get) => ({
       setSessionPromptSuppressed(key, true);
     }
 
-    if (queuedFlowIds.length > 0) {
-      const [nextFlowId, ...remaining] = queuedFlowIds;
-      set({
-        activeFlowId: nextFlowId,
-        activeStepIndex: 0,
-        queuedFlowIds: remaining,
-        activeTourDriver: null,
-      });
-    } else {
-      set({
-        activeFlowId: null,
-        activeStepIndex: 0,
-        queuedFlowIds: [],
-        activeTourDriver: null,
-      });
-    }
+    advanceQueue(get, set);
   },
 }));

@@ -71,6 +71,7 @@ type Config struct {
 	DashboardCards              []string                `json:"dashboard_cards,omitempty" mapstructure:"dashboard_cards"`
 	HasSeenDashboard            bool                    `json:"has_seen_dashboard" mapstructure:"has_seen_dashboard"`
 	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
+	AdvisorDataExport           bool                    `json:"advisor_data_export" mapstructure:"advisor_data_export"`
 	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
 	ManualOwnedItems            []string                `json:"manual_owned_items,omitempty" mapstructure:"manual_owned_items"`
 	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`
@@ -92,6 +93,9 @@ type Config struct {
 	ProfileLinks             map[string]string              `json:"profile_links,omitempty" mapstructure:"profile_links"`
 	CompletedOnboarding      map[string]string              `json:"completed_onboarding,omitempty" mapstructure:"completed_onboarding"`
 	WidgetLayouts            map[string]WidgetSurfaceLayout `json:"widget_layouts,omitempty" mapstructure:"widget_layouts"`
+	CharactersAutoPortrait   bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
+	FeedbackEnabled          bool                           `json:"feedback_enabled" mapstructure:"feedback_enabled"`
+	FeedbackMetadataMode     string                         `json:"feedback_metadata_mode,omitempty" mapstructure:"feedback_metadata_mode"`
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.
@@ -137,6 +141,17 @@ func (c Config) GetSocialSharingPrivacy() string {
 	return "public"
 }
 
+// GetFeedbackMetadataMode returns the configured default feedback metadata mode
+// ("standard", "version_only", or "none"), defaulting to "standard".
+func (c Config) GetFeedbackMetadataMode() string {
+	switch c.FeedbackMetadataMode {
+	case "standard", "version_only", "none":
+		return c.FeedbackMetadataMode
+	default:
+		return privacy.DefaultFeedbackMetadataMode
+	}
+}
+
 // GetConfig retrieves the application configuration using Viper.
 func (s *LocalStore) GetConfig() (Config, error) {
 	viperMu.Lock()
@@ -153,6 +168,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				ActiveBackend:               "esoui",
 				DefaultStartPage:            "dashboard",
 				HasSeenDashboard:            false,
+				AdvisorDataExport:           true,
 				APIKeys:                     make(map[string]string),
 				Contexts:                    make(map[string]Context),
 				Version:                     "1.0",
@@ -161,10 +177,12 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				SocialPrivacyMode:           privacy.DefaultSocialPrivacyMode,
 				SocialDiscoverability:       privacy.DefaultSocialDiscoverability,
 				SocialSharingPrivacy:        privacy.DefaultSocialSharingPrivacy,
+				FeedbackMetadataMode:        privacy.DefaultFeedbackMetadataMode,
 				SuppressedPrompts:           make(map[string]bool),
 				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
 				CompletedOnboarding:         make(map[string]string),
 				WidgetLayouts:               make(map[string]WidgetSurfaceLayout),
+				CharactersAutoPortrait:      true,
 			}
 			privacy.ApplyStructDefaults(&defaultCfg)
 			return defaultCfg, nil
@@ -177,6 +195,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("locale", "en")
 	viper.SetDefault("default_start_page", "dashboard")
 	viper.SetDefault("has_seen_dashboard", false)
+	viper.SetDefault("characters_auto_portrait", true)
+	viper.SetDefault("advisor_data_export", true)
 	privacy.ApplyDefaults(nil)
 
 	var config Config
@@ -203,9 +223,6 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	}
 	if config.WidgetLayouts == nil {
 		config.WidgetLayouts = make(map[string]WidgetSurfaceLayout)
-	}
-	if config.SetupComplete && len(config.AcknowledgedPrivacyServices) == 0 {
-		config.AcknowledgedPrivacyServices = privacy.LegacyBaselineMap()
 	}
 
 	// Restore map fields directly from the config file because Viper forcibly lowercases all map keys during Unmarshal.

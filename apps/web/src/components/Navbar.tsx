@@ -1,73 +1,114 @@
-import React from "react";
-import { Github, ExternalLink } from "lucide-react";
+import React, { useState } from "react";
+import { Layers, Menu, X, ExternalLink } from "lucide-react";
+
+const NAV_LINKS = [
+  { label: "Overview", href: "https://apps.bherville.com/", active: false },
+  { label: "Mundus App", href: "#features", active: true },
+  {
+    label: "Weekly Vendors",
+    href: "https://apps.bherville.com/mundus/vendors/",
+    active: false,
+  },
+  {
+    label: "Mundus Addons",
+    href: "https://apps.bherville.com/mundus-addons",
+    active: false,
+  },
+  {
+    label: "Pelican Plugins",
+    href: "https://apps.bherville.com/pelican-plugins",
+    active: false,
+  },
+];
 
 export const Navbar: React.FC = () => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   return (
-    <header
-      className="glass sticky top-0 z-40 border-b border-white/[0.05]"
-      style={{ borderColor: "rgba(255, 255, 255, 0.05)" }}
-    >
-      <div className="site-container py-4 md:py-5 flex items-center justify-between">
-        {/* Brand Logo & Name */}
-        <div className="flex items-center gap-3">
-          <img
-            src="/appicon.png"
-            alt="Mundus Logo"
-            className="w-8 h-8 md:w-9 md:h-9 object-contain drop-shadow-[0_0_10px_rgba(212,175,55,0.3)]"
-          />
+    <header className="glass sticky top-0 z-50 border-b border-white/[0.08]">
+      <div className="site-container flex items-center justify-between py-4 sm:py-5">
+        <a
+          href="https://apps.bherville.com/"
+          className="flex items-center gap-3.5 group no-underline text-inherit"
+        >
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400/20 to-amber-600/10 border border-amber-400/30 flex items-center justify-center shadow-[0_0_20px_rgba(212,175,55,0.2)] group-hover:border-amber-400/60 transition-all">
+            <Layers className="w-5 h-5 text-amber-400" />
+          </div>
           <div>
-            <h1
-              className="text-xl font-bold tracking-tight"
-              style={{
-                fontFamily: "var(--font-display)",
-                color: "var(--text-primary)",
-              }}
-            >
-              MUNDUS
-            </h1>
-            <p
-              className="text-[10px] tracking-wider uppercase font-semibold"
-              style={{ color: "var(--gold)" }}
-            >
-              ESO Addon Manager
+            <div className="flex items-center gap-2">
+              <span className="font-extrabold text-lg sm:text-xl tracking-tight text-neutral-100 group-hover:text-amber-400 transition-colors">
+                BHERVILLE
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded font-mono bg-white/[0.08] text-neutral-300 font-semibold tracking-wider">
+                APPS
+              </span>
+            </div>
+            <p className="text-[11px] font-medium tracking-wide text-neutral-400">
+              apps.bherville.com
             </p>
           </div>
-        </div>
+        </a>
 
-        {/* Navigation Links */}
-        <nav className="hidden md:flex items-center gap-8">
-          <a
-            href="#features"
-            className="text-sm text-secondary hover:text-gold transition font-medium"
-            style={{ textDecoration: "none", color: "var(--text-secondary)" }}
-          >
-            Features
-          </a>
-          <a
-            href="https://apps.bherville.com/mundus-addons"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm text-secondary hover:text-gold transition font-medium flex items-center gap-1"
-            style={{ textDecoration: "none", color: "var(--text-secondary)" }}
-          >
-            <span>Addons Registry</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
+        <nav className="hidden lg:flex items-center gap-1.5 bg-white/[0.03] p-1.5 rounded-full border border-white/[0.06]">
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className={`px-4 py-2 rounded-full text-sm font-medium transition-all no-underline ${
+                link.active
+                  ? "bg-amber-400/15 text-amber-400 border border-amber-400/30 shadow-[0_0_15px_rgba(212,175,55,0.18)]"
+                  : "text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.04]"
+              }`}
+            >
+              <span>{link.label}</span>
+            </a>
+          ))}
         </nav>
 
-        {/* Action / Repo Link */}
-        <a
-          id="navbar-repo-link"
-          href="https://gitlab.com/bherville/mundus"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1.5 text-xs text-secondary hover:text-gold transition font-medium"
-          style={{ textDecoration: "none" }}
+        <div className="hidden sm:flex items-center gap-4">
+          <a
+            id="navbar-repo-link"
+            href="https://gitlab.com/bherville/mundus"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 text-xs sm:text-sm text-neutral-400 hover:text-amber-400 font-medium transition-colors no-underline px-3.5 py-2 rounded-xl hover:bg-white/[0.04]"
+          >
+            <span>GitLab</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          className="lg:hidden p-2 text-neutral-400 hover:text-white rounded-xl hover:bg-white/[0.06] transition-colors"
+          aria-label="Toggle Navigation Menu"
         >
-          <Github className="w-4 h-4" />
-          <span>GitLab Repository</span>
-        </a>
+          {mobileMenuOpen ? (
+            <X className="w-6 h-6" />
+          ) : (
+            <Menu className="w-6 h-6" />
+          )}
+        </button>
       </div>
+
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-t border-white/[0.08] bg-[#0f111a]/95 backdrop-blur-xl px-6 py-6 space-y-3">
+          {NAV_LINKS.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              className={`flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-colors no-underline ${
+                link.active
+                  ? "bg-amber-400/15 text-amber-400 border border-amber-400/30"
+                  : "text-neutral-300 hover:bg-white/[0.05]"
+              }`}
+            >
+              <span>{link.label}</span>
+            </a>
+          ))}
+        </div>
+      )}
     </header>
   );
 };

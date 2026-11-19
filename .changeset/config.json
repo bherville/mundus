@@ -9,8 +9,7 @@
       "desktop-backend",
       "cli",
       "core",
-      "tools",
-      "social-worker"
+      "tools"
     ]
   ],
   "linked": [],

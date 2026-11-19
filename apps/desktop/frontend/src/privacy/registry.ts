@@ -5,6 +5,7 @@ import {
   Image as ImageIcon,
   Users,
   CalendarClock,
+  MessageSquarePlus,
   LucideIcon,
 } from "lucide-react";
 
@@ -16,7 +17,8 @@ export type PrivacyServiceId =
   | "addon_updates"
   | "remote_media"
   | "social_sharing"
-  | "weekly_vendors";
+  | "weekly_vendors"
+  | "feedback";
 
 export interface PrivacyCategoryDefinition {
   id: PrivacyCategoryId;
@@ -58,7 +60,6 @@ export interface PrivacyServiceDefinition {
   endpoints: string[];
   subControl?: PrivacySubControl;
   subControls?: PrivacySubControl[];
-  legacyBaseline?: boolean;
 }
 
 export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
@@ -113,7 +114,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Create short https://apps.bherville.com/mundus/s/* links when sharing addons with others.",
     icon: Link2,
     endpoints: ["https://apps.bherville.com/mundus/s/*"],
-    legacyBaseline: true,
   },
   {
     id: "app_updates",
@@ -130,7 +130,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://gitlab.com/api/v4/projects/83372077/releases",
       "https://*.backblazeb2.com/*",
     ],
-    legacyBaseline: true,
   },
   {
     id: "addon_updates",
@@ -148,7 +147,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/catalog/*",
       "https://apps.bherville.com/mundus-addons/*",
     ],
-    legacyBaseline: true,
   },
   {
     id: "weekly_vendors",
@@ -167,7 +165,47 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://esohelper.com/*",
       "https://benevolentbowd.ca/*",
     ],
-    legacyBaseline: false,
+  },
+  {
+    id: "feedback",
+    configKey: "feedback_enabled",
+    category: "network",
+    defaultBool: true,
+    titleKey: "settings.privacy.feedbackTitle",
+    descKey: "settings.privacy.feedbackDesc",
+    defaultTitle: "In-App Feedback & Bug Ticket Submission",
+    defaultDesc:
+      "Allow submitting bug reports, issues, and feature suggestions directly from Mundus to the project issue tracker.",
+    icon: MessageSquarePlus,
+    endpoints: ["https://apps.bherville.com/mundus/api/v1/feedback"],
+    subControl: {
+      id: "feedback_metadata_mode",
+      configKey: "feedback_metadata_mode",
+      title: "Default Local Metadata Included in Feedback",
+      description:
+        "Choose what local version and system information is pre-selected when creating a feedback ticket (can also be toggled per ticket).",
+      titleKey: "settings.privacy.feedbackMetadataModeTitle",
+      descKey: "settings.privacy.feedbackMetadataModeDesc",
+      type: "select",
+      options: [
+        {
+          label: "Version, Date/Time & OS/Arch (Recommended)",
+          value: "standard",
+          labelKey: "settings.privacy.feedbackMetadataStandard",
+        },
+        {
+          label: "Mundus Version & Date/Time Only (No OS/Hardware Info)",
+          value: "version_only",
+          labelKey: "settings.privacy.feedbackMetadataVersionOnly",
+        },
+        {
+          label: "None (Do Not Capture Local Info by Default)",
+          value: "none",
+          labelKey: "settings.privacy.feedbackMetadataNone",
+        },
+      ],
+      defaultValue: "standard",
+    },
   },
   {
     id: "remote_media",
@@ -185,7 +223,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://*.mmoui.com/*",
       "https://eso-hub.com/storage/icons/*",
     ],
-    legacyBaseline: true,
   },
   {
     id: "social_sharing",
@@ -203,7 +240,6 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/api/v1/users/recover/*",
       "https://apps.bherville.com/mundus/api/v1/users/verify-email/*",
     ],
-    legacyBaseline: false,
     subControls: [
       {
       id: "social_discoverability",
@@ -257,6 +293,8 @@ export interface PrivacyValues {
   auto_check_addon_updates: boolean;
   load_remote_media: boolean;
   weekly_vendors_enabled?: boolean;
+  feedback_enabled?: boolean;
+  feedback_metadata_mode?: string;
   social_enabled?: boolean;
   social_privacy_mode?: string;
   social_discoverability?: string;
@@ -271,6 +309,8 @@ export function extractPrivacyValues(config: any): PrivacyValues {
     auto_check_addon_updates: true,
     load_remote_media: true,
     weekly_vendors_enabled: true,
+    feedback_enabled: true,
+    feedback_metadata_mode: config?.feedback_metadata_mode || "standard",
     social_enabled: true,
     social_privacy_mode: config?.social_privacy_mode || "public",
     social_discoverability: config?.social_discoverability || config?.social_privacy_mode || "public",
@@ -295,20 +335,7 @@ export function extractPrivacyValues(config: any): PrivacyValues {
 export function getEffectiveAcknowledgedServices(
   config: any,
 ): Record<string, boolean> {
-  const ack = config?.acknowledged_privacy_services;
-  if (ack && Object.keys(ack).length > 0) {
-    return { ...ack };
-  }
-  if (config?.setup_complete) {
-    const baseline: Record<string, boolean> = {};
-    for (const svc of PRIVACY_SERVICES) {
-      if (svc.legacyBaseline) {
-        baseline[svc.id] = true;
-      }
-    }
-    return baseline;
-  }
-  return {};
+  return { ...(config?.acknowledged_privacy_services || {}) };
 }
 
 export function getUnacknowledgedPrivacyServices(

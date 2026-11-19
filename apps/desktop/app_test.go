@@ -1,10 +1,16 @@
 package main
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/social"
@@ -263,8 +269,8 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	app := &App{storer: mock}
 
 	defs := app.GetPrivacyDefinitions()
-	if len(defs) != 6 {
-		t.Fatalf("expected 6 definitions, got %d", len(defs))
+	if len(defs) != 7 {
+		t.Fatalf("expected 7 definitions, got %d", len(defs))
 	}
 
 	if !app.CheckPrivacyService("share_shortener") {
@@ -322,5 +328,173 @@ func TestSaveSettings_PreservesBackendManagedScopeAndProfileFields(t *testing.T)
 	}
 	if got.ProfileLinks["char:NA Megaserver-Main"] != "profile-1" {
 		t.Errorf("expected ProfileLinks to be preserved across SaveSettings, got %+v", got.ProfileLinks)
+	}
+}
+
+func TestCharacters_AppMethods(t *testing.T) {
+	tmp := t.TempDir()
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	if err := os.MkdirAll(filepath.Join(addonsDir, "MundusAdvisor"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(liveDir, "AddOnSettings.txt"), []byte("#NA Megaserver-TestHero\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	svLua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["portraitCaptureMode"] = "login",
+				["accounts"] = {
+					["@Tester"] = {
+						["characters"] = {
+							["12345678"] = {
+								["id"] = "12345678",
+								["name"] = "TestHero",
+								["level"] = 50,
+								["race"] = { ["id"] = 4, ["name"] = "Dark Elf" },
+								["gender"] = 1,
+								["class"] = { ["id"] = 3, ["name"] = "Nightblade" },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(filepath.Join(svDir, "MundusAdvisor.lua"), []byte(svLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mock := &mockStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts:           map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
+		},
+	}
+	app := &App{storer: mock}
+
+	chars, err := app.GetCharacters()
+	if err != nil {
+		t.Fatalf("GetCharacters failed: %v", err)
+	}
+	if len(chars) != 1 || chars[0].Name != "TestHero" || chars[0].Race.Slug != "dunmer" {
+		t.Fatalf("unexpected GetCharacters result: %+v", chars)
+	}
+
+	got, err := app.GetCharacter(chars[0].Key)
+	if err != nil || got.Class.Name != "Nightblade" {
+		t.Fatalf("GetCharacter failed: %+v err=%v", got, err)
+	}
+
+	status, err := app.GetCharacterShowcaseStatus()
+	if err != nil || !status.AdvisorInstalled || !status.CharactersModuleDetected || status.Capture.AddonCaptureMode != "login" {
+		t.Fatalf("unexpected GetCharacterShowcaseStatus: %+v err=%v", status, err)
+	}
+}
+
+func TestFeedback_DefaultsPreviewAndSubmit(t *testing.T) {
+	mock := &mockStore{
+		cfg: store.Config{
+			FeedbackEnabled:      true,
+			FeedbackMetadataMode: "version_only",
+			SocialHandle:         "vestige",
+		},
+	}
+
+	var received feedback.TicketRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Fatalf("decode failed: %v", err)
+		}
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(feedback.SubmitResponse{
+			IssueIID: 201,
+			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/201",
+			Title:    "[Bug Report] Update button frozen",
+		})
+	}))
+	defer server.Close()
+
+	fc := feedback.NewClient()
+	fc.SetBaseURL(server.URL)
+	fc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, mock, privacy.ServiceFeedback))
+
+	app := &App{
+		storer:    mock,
+		feedbackc: fc,
+	}
+
+	defaults, err := app.GetFeedbackDefaults()
+	if err != nil {
+		t.Fatalf("GetFeedbackDefaults failed: %v", err)
+	}
+	if defaults.AppVersion == "" || defaults.SubmittedAtISO == "" || defaults.SubmittedAtLocal == "" {
+		t.Fatalf("expected non-empty version and timestamps, got %+v", defaults)
+	}
+	if !defaults.IncludeVersionInfo || defaults.IncludeSystemInfo || defaults.IncludeDiagnostics {
+		t.Errorf("expected version_only defaults (true, false, false), got (%v, %v, %v)",
+			defaults.IncludeVersionInfo, defaults.IncludeSystemInfo, defaults.IncludeDiagnostics)
+	}
+	if defaults.ContactHandle != "vestige" {
+		t.Errorf("expected contact handle 'vestige', got %q", defaults.ContactHandle)
+	}
+
+	// Preview with system info disabled
+	preview, err := app.PreviewFeedbackTicket(feedback.TicketRequest{
+		Category:           feedback.CategoryBug,
+		Title:              "Update button frozen",
+		Description:        "Clicking update all addons hangs after 3rd download.",
+		IncludeVersionInfo: true,
+		IncludeSystemInfo:  false,
+		IncludeDiagnostics: false,
+	})
+	if err != nil {
+		t.Fatalf("PreviewFeedbackTicket failed: %v", err)
+	}
+	if preview.OS != "" || preview.Arch != "" {
+		t.Errorf("expected OS/Arch omitted in preview when IncludeSystemInfo=false, got %s/%s", preview.OS, preview.Arch)
+	}
+	if !strings.Contains(preview.FormattedMarkdown, defaults.AppVersion) {
+		t.Errorf("expected version %q in preview markdown", defaults.AppVersion)
+	}
+
+	// Submit succeeds when enabled
+	resp, err := app.SubmitFeedbackTicket(feedback.TicketRequest{
+		Category:           feedback.CategoryBug,
+		Title:              "Update button frozen",
+		Description:        "Clicking update all addons hangs after 3rd download.",
+		IncludeVersionInfo: true,
+		IncludeSystemInfo:  false,
+		IncludeDiagnostics: false,
+	})
+	if err != nil {
+		t.Fatalf("SubmitFeedbackTicket failed: %v", err)
+	}
+	if resp.IssueIID != 201 {
+		t.Errorf("expected IssueIID 201, got %d", resp.IssueIID)
+	}
+	if received.AppVersion == "" || received.OS != "" || received.Arch != "" {
+		t.Errorf("expected version included and OS/Arch stripped on submit, got %+v", received)
+	}
+
+	// Opt-out blocks submission
+	mock.cfg.FeedbackEnabled = false
+	_, err = app.SubmitFeedbackTicket(feedback.TicketRequest{
+		Category:    feedback.CategoryBug,
+		Title:       "Blocked request",
+		Description: "Should fail when feedback_enabled is false.",
+	})
+	if err == nil || !strings.Contains(err.Error(), "disabled in privacy settings") {
+		t.Errorf("expected privacy opt-out error, got %v", err)
 	}
 }

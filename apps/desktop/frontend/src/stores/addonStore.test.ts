@@ -7,6 +7,8 @@ import {
   GetAddonScopes,
   SetAddonEnabledForScope,
   SaveAccountScopes,
+  SetScopeHidden,
+  ListProfiles,
   GetSettings,
   GetActiveContext,
 } from "../../wailsjs/go/main/App";
@@ -22,6 +24,9 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   GetAddonScopes: vi.fn().mockResolvedValue(null),
   SetAddonEnabledForScope: vi.fn().mockResolvedValue(undefined),
   SaveAccountScopes: vi.fn().mockResolvedValue(undefined),
+  SetScopeHidden: vi.fn().mockResolvedValue(undefined),
+  ListProfiles: vi.fn().mockResolvedValue([]),
+  GetProfileLinks: vi.fn().mockResolvedValue({}),
   GetSettings: vi.fn().mockResolvedValue({}),
   GetActiveContext: vi.fn().mockResolvedValue("Live"),
   GetConfig: vi.fn().mockResolvedValue({}),
@@ -193,5 +198,23 @@ describe("addonStore scoped functionality", () => {
     expect(useSettingsStore.getState().config?.hidden_scopes).toEqual([
       "char:NA Megaserver-OldChar",
     ]);
+  });
+
+  it("setScopeHidden hides scope, resets activeScope if hidden, and refreshes scopes and profiles", async () => {
+    useAddonStore.setState({
+      activeScope: "char:NA Megaserver-OldChar",
+    });
+
+    await useAddonStore
+      .getState()
+      .setScopeHidden("char:NA Megaserver-OldChar", true);
+
+    expect(SetScopeHidden).toHaveBeenCalledWith(
+      "char:NA Megaserver-OldChar",
+      true,
+    );
+    expect(useAddonStore.getState().activeScope).toBe("");
+    expect(GetAddonScopes).toHaveBeenCalled();
+    expect(ListProfiles).toHaveBeenCalled();
   });
 });
