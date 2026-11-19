@@ -5,6 +5,7 @@ import { CharactersView } from "./CharactersView";
 import { useCharacterStore } from "../stores/characterStore";
 import { useAddonStore } from "../stores/addonStore";
 import { useSettingsStore } from "../stores/settingsStore";
+import { EventsOn } from "../../wailsjs/runtime/runtime";
 import "../i18n/config";
 
 vi.mock("../../wailsjs/runtime/runtime", () => ({
@@ -373,5 +374,38 @@ describe("CharactersView", () => {
     expect(
       screen.getByText(/did not include companion data\. Update/i),
     ).toBeInTheDocument();
+  });
+
+  it("displays companion levels (including Max Lv 20) and gear quality badges on the paper-doll", () => {
+    render(<CharactersView />);
+    fireEvent.click(screen.getByRole("button", { name: /Companions \(2\/3\)/i }));
+
+    // Roster cards and paper-doll show levels
+    expect(screen.getAllByText(/Lv 20 \/ 20/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Level 20 \/ 20/i)).toBeInTheDocument();
+    expect(screen.getByText("Lv 12")).toBeInTheDocument();
+    expect(screen.getAllByText(/^Max$/i).length).toBeGreaterThanOrEqual(2);
+
+    // Quality labels appear directly on equipped companion slot rows
+    expect(screen.getAllByText("Epic").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText("Superior")).toBeInTheDocument();
+    expect(screen.getByText("Fine")).toBeInTheDocument();
+
+    // Selecting Bastian shows Lv 12 / 20 on the paper-doll
+    fireEvent.click(screen.getByText("Bastian Hallix").closest("button")!);
+    expect(screen.getByText(/Level 12 \/ 20/i)).toBeInTheDocument();
+  });
+
+  it("refreshes characters when characters-data-updated event is emitted", () => {
+    render(<CharactersView />);
+    expect(mockRefreshAll).toHaveBeenCalledTimes(1);
+
+    const calls = vi.mocked(EventsOn).mock.calls;
+    const dataUpdatedCall = calls.find(([ev]) => ev === "characters-data-updated");
+    expect(dataUpdatedCall).toBeDefined();
+    const handler = dataUpdatedCall![1] as () => void;
+    handler();
+
+    expect(mockRefreshAll).toHaveBeenCalledTimes(2);
   });
 });

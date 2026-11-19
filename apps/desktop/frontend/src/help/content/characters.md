@@ -40,9 +40,10 @@ Each character card shows a data completeness badge:
 
 ## Companions & Companion Gear Paper-Doll {#companions}
 
-- **Active Companion Badge**: Once a character is scanned in-game with the latest **Mundus Advisor** Characters module, any currently summoned companion appears directly on their roster card, hero banner, and Overview tab.
-- **Companion Ownership Roster (Has vs. Does Not Have)**: The **Companions** tab displays all Elder Scrolls Online companions and tracks which ones the selected character has unlocked versus which ones are still locked (`All`, `Has`, and `Does Not Have` filters).
-- **Companion Gear Paper-Doll**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`) with explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), trait count summaries, and **color-coding by item type and armor weight**. Summoning a companion once updates their worn gear and level across every character on your account that has unlocked them:
+- **Active Companion Badge**: Once a character is scanned in-game with the latest **Mundus Advisor** Characters module, any currently summoned companion (along with their combat level) appears directly on their roster card, hero banner, and Overview tab.
+- **Companion Ownership Roster (Has vs. Does Not Have)**: The **Companions** tab displays all Elder Scrolls Online companions, their **Combat Level** (`Lv 1–20`), equipped gear count, and unlock status (`All`, `Has`, and `Does Not Have` filters).
+- **Saving In-Game Companion Scans**: ESO only writes `MundusAdvisor.lua` to disk when you run `/reloadui`, switch zones, or log out. In `Settings -> AddOns -> Mundus Advisor - Character Showcase`, you can click **Scan Character & Companion Now (`/mundusscan`)** for a quick chat summary or **Scan & Save to Disk (Reload UI)** to flush your companion's gear and level immediately. Mundus Desktop watches `MundusAdvisor.lua` and refreshes automatically once saved.
+- **Companion Gear Paper-Doll**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`), **Combat Level** progress (`Level X / 20` with `Max` badge at 20), **item quality badges** (`Normal`, `Fine`, `Superior`, `Epic`), explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), trait count summaries, and **color-coding by item type and armor weight**. Summoning a companion once updates their worn gear and highest level across every character on your account that has unlocked them:
   - **Light Armor**: Sky Blue
   - **Medium Armor**: Emerald Green
   - **Heavy Armor**: Rose / Crimson

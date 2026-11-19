@@ -150,18 +150,48 @@ function getGearTypeWeightStyle(item?: charModels.EquippedItem): GearStyle {
   }
 }
 
-function getQualityDot(quality?: number): string {
+function getQualityStyle(quality?: number): {
+  label: string;
+  textClass: string;
+  dotClass: string;
+  badgeClass: string;
+} {
   switch (quality) {
     case 5:
-      return "text-amber-300";
+      return {
+        label: "Legendary",
+        textClass: "text-amber-300",
+        dotClass: "bg-amber-400",
+        badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/35",
+      };
     case 4:
-      return "text-purple-300";
+      return {
+        label: "Epic",
+        textClass: "text-purple-300",
+        dotClass: "bg-purple-400",
+        badgeClass: "bg-purple-500/15 text-purple-300 border-purple-500/35",
+      };
     case 3:
-      return "text-sky-300";
+      return {
+        label: "Superior",
+        textClass: "text-sky-300",
+        dotClass: "bg-sky-400",
+        badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/35",
+      };
     case 2:
-      return "text-emerald-300";
+      return {
+        label: "Fine",
+        textClass: "text-emerald-300",
+        dotClass: "bg-emerald-400",
+        badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
+      };
     default:
-      return "text-eso-stone";
+      return {
+        label: "Normal",
+        textClass: "text-eso-stone",
+        dotClass: "bg-eso-stone",
+        badgeClass: "bg-eso-charcoal/80 text-eso-stone border-eso-charcoal",
+      };
   }
 }
 
@@ -183,6 +213,8 @@ const CompanionSlotRow: React.FC<{
   const [imgErr, setImgErr] = useState(false);
   const showIcon = Boolean(allowRemoteMedia && item?.icon_url && !imgErr);
   const style = getGearTypeWeightStyle(item);
+  const qualityStyle = getQualityStyle(item?.quality);
+  const qualityLabel = item?.quality_name || qualityStyle.label;
 
   return (
     <button
@@ -215,11 +247,24 @@ const CompanionSlotRow: React.FC<{
             {slotLabel}
           </span>
           {item && (
-            <span
-              className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border shrink-0 ${style.badgeClass}`}
-            >
-              {style.categoryLabel}
-            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              {qualityLabel && (
+                <span
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-medium border ${qualityStyle.badgeClass}`}
+                  title={`Quality: ${qualityLabel}`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${qualityStyle.dotClass}`}
+                  />
+                  {qualityLabel}
+                </span>
+              )}
+              <span
+                className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border shrink-0 ${style.badgeClass}`}
+              >
+                {style.categoryLabel}
+              </span>
+            </div>
           )}
         </div>
 
@@ -385,20 +430,42 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
               {[companion.title, companion.chapter].filter(Boolean).join(" · ")}
             </p>
 
-            {(companion.level || companion.rapport) && (
-              <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-eso-light">
-                {companion.level ? (
-                  <span className="px-2 py-0.5 rounded bg-eso-charcoal/70 border border-eso-charcoal">
-                    Level {companion.level}
+            <div className="pt-2 space-y-1.5 w-full">
+              <div className="flex items-center justify-center gap-2 text-[11px]">
+                {companion.level && companion.level > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-eso-charcoal/80 border border-eso-gold/30 text-eso-light font-semibold">
+                    <span>Level {companion.level} / 20</span>
+                    {companion.level >= 20 && (
+                      <span className="px-1 py-0.2 rounded text-[9px] font-bold uppercase bg-eso-gold/25 text-eso-gold border border-eso-gold/40">
+                        Max
+                      </span>
+                    )}
                   </span>
-                ) : null}
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded bg-eso-charcoal/50 border border-eso-charcoal text-eso-stone">
+                    Level — / 20
+                  </span>
+                )}
                 {companion.rapport ? (
-                  <span className="px-2 py-0.5 rounded bg-eso-charcoal/70 border border-eso-charcoal">
+                  <span className="px-2 py-0.5 rounded bg-eso-charcoal/70 border border-eso-charcoal text-eso-light">
                     Rapport {companion.rapport.toLocaleString()}
                   </span>
                 ) : null}
               </div>
-            )}
+
+              {companion.level && companion.level > 0 ? (
+                <div className="w-40 mx-auto h-1.5 rounded-full bg-eso-charcoal overflow-hidden">
+                  <div
+                    className={`h-full rounded-full ${
+                      companion.level >= 20 ? "bg-eso-gold" : "bg-emerald-400"
+                    }`}
+                    style={{
+                      width: `${Math.min(100, Math.round((companion.level / 20) * 100))}%`,
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
           </div>
 
           {weightAndTypeCounts.length > 0 && (
@@ -440,8 +507,8 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
           {equipment.length === 0 && (
             <p className="text-xs text-eso-stone pt-2 border-t border-eso-charcoal/60">
               {companion.is_active
-                ? `No worn companion gear recorded yet for ${companion.name} on ${characterName}.`
-                : `Summon ${companion.name} on ${characterName} and reload/log in with Mundus Advisor to scan their worn gear.`}
+                ? `No worn companion gear recorded yet for ${companion.name} on ${characterName}. Run /reloadui in ESO (or click Scan & Save to Disk in Mundus Advisor settings).`
+                : `Summon ${companion.name} on ${characterName} and run /reloadui (or Scan & Save to Disk in Mundus Advisor) so ESO saves their gear and level.`}
             </p>
           )}
         </div>
@@ -473,7 +540,7 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
               </span>
               {inspectedItem.quality_name && (
                 <span
-                  className={`text-xs font-semibold ${getQualityDot(inspectedItem.quality)}`}
+                  className={`text-xs font-semibold ${getQualityStyle(inspectedItem.quality).textClass}`}
                 >
                   {inspectedItem.quality_name}
                 </span>
