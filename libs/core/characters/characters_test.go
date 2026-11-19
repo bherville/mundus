@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -713,5 +714,177 @@ func TestParseSavedVars_AccountCompanionGearSync(t *testing.T) {
 	altIsobel := findComp(altHero, "isobel-veloise")
 	if altIsobel == nil || altIsobel.Unlocked || len(altIsobel.Equipment) != 0 || altIsobel.Level != 0 {
 		t.Fatalf("expected locked Isobel on AltHero to stay empty, got %+v", altIsobel)
+	}
+}
+
+func TestParseSavedVars_AccountCompanionLevelAndNewerGearSync(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	lua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["inventory"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@TestAcct"] = {
+						["collectibles"] = {
+							["9353"] = { ["id"] = 9353, ["name"] = "Mirri Elendis", ["category"] = "Allies / Companions", ["unlocked"] = true },
+						},
+					},
+				},
+			},
+		},
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["accounts"] = {
+					["@TestAcct"] = {
+						["companions"] = {
+							["1"] = {
+								["defId"] = 1,
+								["collectibleId"] = 9245,
+								["name"] = "Bastian Hallix",
+								["level"] = 20,
+								["scannedAt"] = 2000,
+								["equipment"] = {
+									["0"] = { ["slot"] = 0, ["name"] = "Companion's Helm", ["quality"] = 3, ["trait"] = "Quickened", ["armorType"] = 2, ["itemType"] = 2, ["weaponType"] = 0 },
+									["2"] = { ["slot"] = 2, ["name"] = "Companion's Jack", ["quality"] = 3, ["trait"] = "Quickened", ["armorType"] = 2, ["itemType"] = 2, ["weaponType"] = 0 },
+								},
+							},
+						},
+						["characters"] = {
+							["1001"] = {
+								["id"] = "1001",
+								["name"] = "Layla Motierre",
+								["level"] = 50,
+								["scannedAt"] = 2000,
+								["companions"] = {
+									["activeId"] = 1,
+									["activeName"] = "Bastian Hallix",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["collectibleId"] = 9245, ["name"] = "Bastian Hallix", ["unlocked"] = true, ["isActive"] = true, ["level"] = 20, ["equipment"] = {
+											["0"] = { ["slot"] = 0, ["name"] = "Companion's Helm", ["quality"] = 3, ["trait"] = "Quickened", ["armorType"] = 2, ["itemType"] = 2, ["weaponType"] = 0 },
+											["2"] = { ["slot"] = 2, ["name"] = "Companion's Jack", ["quality"] = 3, ["trait"] = "Quickened", ["armorType"] = 2, ["itemType"] = 2, ["weaponType"] = 0 },
+										} },
+										["2"] = { ["defId"] = 2, ["collectibleId"] = 9353, ["name"] = "Mirri Elendis", ["unlocked"] = true, ["level"] = 18, ["equipment"] = {
+											["4"] = { ["slot"] = 4, ["name"] = "Companion's Bow", ["quality"] = 4, ["trait"] = "Aggressive", ["itemType"] = 1, ["weaponType"] = 8 },
+										} },
+									},
+								},
+							},
+							["1002"] = {
+								["id"] = "1002",
+								["name"] = "AltHero",
+								["level"] = 50,
+								["scannedAt"] = 1000,
+								["companions"] = {
+									["activeId"] = 1,
+									["activeName"] = "Bastian Hallix",
+									["roster"] = {
+										["1"] = { ["defId"] = 1, ["collectibleId"] = 9245, ["name"] = "Bastian Hallix", ["unlocked"] = true, ["isActive"] = true, ["level"] = 15, ["equipment"] = {
+											["0"] = { ["slot"] = 0, ["name"] = "Companion's Helm", ["quality"] = 2, ["trait"] = "Bolstered", ["armorType"] = 2, ["itemType"] = 2, ["weaponType"] = 0 },
+											["2"] = { ["slot"] = 2, ["name"] = "Companion's Jack", ["quality"] = 2, ["trait"] = "Bolstered", ["armorType"] = 2, ["itemType"] = 2, ["weaponType"] = 0 },
+										} },
+										["2"] = { ["defId"] = 2, ["collectibleId"] = 9353, ["name"] = "Mirri Elendis", ["unlocked"] = false },
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(lua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	p := NewParser()
+	parsed, err := p.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+
+	var altHero *Character
+	for i := range parsed.Characters {
+		if parsed.Characters[i].Name == "AltHero" {
+			altHero = &parsed.Characters[i]
+		}
+	}
+	if altHero == nil {
+		t.Fatalf("expected AltHero")
+	}
+
+	findComp := func(c *Character, slug string) *CompanionStatus {
+		for i := range c.Companions.Roster {
+			if c.Companions.Roster[i].Slug == slug {
+				return &c.Companions.Roster[i]
+			}
+		}
+		return nil
+	}
+
+	// Bastian leveled up to 20 and upgraded from Green (2) to Blue (3) on Layla at t=2000 -> AltHero at t=1000 must reflect both!
+	altBastian := findComp(altHero, "bastian-hallix")
+	if altBastian == nil || altBastian.Level != 20 {
+		t.Fatalf("expected AltHero Bastian leveled to 20, got %+v", altBastian)
+	}
+	if len(altBastian.Equipment) != 2 || altBastian.Equipment[0].Quality != 3 {
+		t.Fatalf("expected AltHero Bastian upgraded to Superior (quality 3) gear, got %+v", altBastian.Equipment)
+	}
+	if len(altHero.Companions.ActiveEquipment) != 2 || altHero.Companions.ActiveEquipment[0].Quality != 3 {
+		t.Fatalf("expected AltHero ActiveEquipment synced to quality 3, got %+v", altHero.Companions.ActiveEquipment)
+	}
+
+	// Account-unlocked Mirri (quest pending on AltHero) still inherits account-wide level & gear while remaining Unlocked=false.
+	altMirri := findComp(altHero, "mirri-elendis")
+	if altMirri == nil || altMirri.Unlocked || !altMirri.AccountUnlocked || altMirri.Level != 18 || len(altMirri.Equipment) != 1 {
+		t.Fatalf("expected account-unlocked Mirri on AltHero to hydrate level=18 & gear while Unlocked=false, got %+v", altMirri)
+	}
+}
+
+func TestSavedVarsWatcher_EmitsOnUpdate(t *testing.T) {
+	tmp := t.TempDir()
+	svDir := filepath.Join(tmp, "SavedVariables")
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	svPath := filepath.Join(svDir, "MundusAdvisor.lua")
+	if err := os.WriteFile(svPath, []byte(`MundusAdvisor_SavedVars = {}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	st := &stubStore{
+		cfg: store.Config{SavedVariablesPath: svDir},
+	}
+
+	mgr, err := NewManager(st, filepath.Join(tmp, "portraits"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	updated := make(chan struct{}, 4)
+	mgr.StartSavedVarsWatcher(ctx, func() {
+		select {
+		case updated <- struct{}{}:
+		default:
+		}
+	})
+
+	// Allow watcher goroutine to register fsnotify watch.
+	time.Sleep(100 * time.Millisecond)
+
+	if err := os.WriteFile(svPath, []byte(`MundusAdvisor_SavedVars = { ["version"] = 2 }`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case <-updated:
+	case <-time.After(3 * time.Second):
+		t.Fatal("expected StartSavedVarsWatcher to notify when MundusAdvisor.lua changes")
 	}
 }

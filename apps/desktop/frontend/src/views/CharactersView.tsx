@@ -56,12 +56,16 @@ export const CharactersView: React.FC = () => {
       EventsOn("character-portrait-updated", () => {
         useCharacterStore.getState().fetchCharacters();
       });
+      EventsOn("characters-data-updated", () => {
+        useCharacterStore.getState().refreshAll();
+      });
     } catch {
       // Running outside Wails runtime (e.g. unit tests)
     }
     return () => {
       try {
         EventsOff("character-portrait-updated");
+        EventsOff("characters-data-updated");
       } catch {
         // Ignore in non-Wails environment
       }

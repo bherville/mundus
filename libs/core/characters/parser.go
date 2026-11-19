@@ -138,7 +138,7 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 
 	byIdentity := make(map[string]*Character)
 	accountCompanionCollectibles := make(map[string]map[int]bool)
-	accountCompanionCache := make(map[string]map[string]CompanionStatus)
+	accountCompanionCache := make(map[string]map[string]cachedCompanionEntry)
 
 	var moduleContainers []*esoparse.LuaTable
 	for _, root := range tables {
@@ -184,8 +184,12 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 
 	// Collect any companion gear/level scanned on any character into the account-wide cache.
 	for _, c := range byIdentity {
+		var charScannedAt int64
+		if !c.ScannedAt.IsZero() {
+			charScannedAt = c.ScannedAt.Unix()
+		}
 		for _, entry := range c.Companions.Roster {
-			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, entry)
+			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, entry, charScannedAt)
 		}
 		if len(c.Companions.ActiveEquipment) > 0 && (c.Companions.ActiveID > 0 || c.Companions.ActiveName != "") {
 			resolved, ok := ResolveCompanion(c.Companions.ActiveID, 0, c.Companions.ActiveName)
@@ -193,7 +197,7 @@ func parseSavedVarsTables(tables map[string]*esoparse.LuaTable) ParsedSavedVars 
 				resolved.Slug = c.Companions.ActiveSlug
 			}
 			resolved.Equipment = c.Companions.ActiveEquipment
-			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, resolved)
+			mergeCompanionCacheEntry(accountCompanionCache, c.AccountName, resolved, charScannedAt)
 		}
 	}
 
@@ -439,7 +443,7 @@ func parseCharactersModuleData(
 	charData *esoparse.LuaTable,
 	byIdentity map[string]*Character,
 	accountCompanionCollectibles map[string]map[int]bool,
-	accountCompanionCache map[string]map[string]CompanionStatus,
+	accountCompanionCache map[string]map[string]cachedCompanionEntry,
 ) {
 	accountsTbl := charData.GetTable("accounts")
 	if accountsTbl == nil {
@@ -457,8 +461,10 @@ func parseCharactersModuleData(
 				if e.Value.Kind != esoparse.LuaTableKind {
 					continue
 				}
-				entry := parseCompanionEntry(e.Key.String(), e.Value.Table())
-				mergeCompanionCacheEntry(accountCompanionCache, accountName, entry)
+				entryTbl := e.Value.Table()
+				entry := parseCompanionEntry(e.Key.String(), entryTbl)
+				scannedAt, _ := entryTbl.GetInt("scannedAt")
+				mergeCompanionCacheEntry(accountCompanionCache, accountName, entry, scannedAt)
 			}
 		}
 		if knownTbl := acctTbl.GetTable("knownCharacters"); knownTbl != nil {
@@ -891,10 +897,16 @@ func parseCompanionEntry(rawKey string, tbl *esoparse.LuaTable) CompanionStatus 
 	return entry
 }
 
+type cachedCompanionEntry struct {
+	status    CompanionStatus
+	scannedAt int64
+}
+
 func mergeCompanionCacheEntry(
-	cache map[string]map[string]CompanionStatus,
+	cache map[string]map[string]cachedCompanionEntry,
 	accountName string,
 	entry CompanionStatus,
+	scannedAt int64,
 ) {
 	if cache == nil || (len(entry.Equipment) == 0 && entry.Level == 0) {
 		return
@@ -912,7 +924,7 @@ func mergeCompanionCacheEntry(
 	}
 	accLower := strings.ToLower(strings.TrimSpace(accountName))
 	if cache[accLower] == nil {
-		cache[accLower] = make(map[string]CompanionStatus)
+		cache[accLower] = make(map[string]cachedCompanionEntry)
 	}
 	cur, exists := cache[accLower][slug]
 	if !exists {
@@ -922,16 +934,27 @@ func mergeCompanionCacheEntry(
 			entry.Equipment = eqCopy
 		}
 		entry.Slug = slug
-		cache[accLower][slug] = entry
+		cache[accLower][slug] = cachedCompanionEntry{
+			status:    entry,
+			scannedAt: scannedAt,
+		}
 		return
 	}
-	if entry.Level > cur.Level {
-		cur.Level = entry.Level
+	if entry.Level > cur.status.Level {
+		cur.status.Level = entry.Level
 	}
-	if len(entry.Equipment) > len(cur.Equipment) {
-		eqCopy := make([]EquippedItem, len(entry.Equipment))
-		copy(eqCopy, entry.Equipment)
-		cur.Equipment = eqCopy
+	if len(entry.Equipment) > 0 {
+		replaceEquip := len(cur.status.Equipment) == 0 ||
+			scannedAt > cur.scannedAt ||
+			(scannedAt == cur.scannedAt && len(entry.Equipment) > len(cur.status.Equipment))
+		if replaceEquip {
+			eqCopy := make([]EquippedItem, len(entry.Equipment))
+			copy(eqCopy, entry.Equipment)
+			cur.status.Equipment = eqCopy
+		}
+	}
+	if scannedAt > cur.scannedAt {
+		cur.scannedAt = scannedAt
 	}
 	cache[accLower][slug] = cur
 }
@@ -939,7 +962,7 @@ func mergeCompanionCacheEntry(
 func finalizeCharacterCompanions(
 	c *Character,
 	acctCollectibles map[int]bool,
-	acctCompCache map[string]CompanionStatus,
+	acctCompCache map[string]cachedCompanionEntry,
 ) {
 	if c == nil {
 		return
@@ -1066,23 +1089,29 @@ func finalizeCharacterCompanions(
 		}
 	}
 
-	// Hydrate account-wide companion gear & level for companions unlocked on this character.
+	// Hydrate account-wide companion gear & level for companions unlocked on this character or account.
+	var charScannedAt int64
+	if !c.ScannedAt.IsZero() {
+		charScannedAt = c.ScannedAt.Unix()
+	}
 	for i := range roster {
-		if !roster[i].Unlocked {
+		if roster[i].Unlocked {
+			roster[i].AccountUnlocked = true
+		}
+		if !roster[i].Unlocked && !roster[i].AccountUnlocked {
 			continue
 		}
-		roster[i].AccountUnlocked = true
 		if cached, ok := acctCompCache[roster[i].Slug]; ok {
-			if len(roster[i].Equipment) == 0 && len(cached.Equipment) > 0 {
-				roster[i].Equipment = make([]EquippedItem, len(cached.Equipment))
-				copy(roster[i].Equipment, cached.Equipment)
+			if len(cached.status.Equipment) > 0 && (len(roster[i].Equipment) == 0 || cached.scannedAt > charScannedAt) {
+				roster[i].Equipment = make([]EquippedItem, len(cached.status.Equipment))
+				copy(roster[i].Equipment, cached.status.Equipment)
 			}
-			if roster[i].Level == 0 && cached.Level > 0 {
-				roster[i].Level = cached.Level
+			if cached.status.Level > roster[i].Level {
+				roster[i].Level = cached.status.Level
 			}
 		}
 	}
-	if activeIdx >= 0 && len(c.Companions.ActiveEquipment) == 0 && len(roster[activeIdx].Equipment) > 0 {
+	if activeIdx >= 0 && len(roster[activeIdx].Equipment) > 0 {
 		c.Companions.ActiveEquipment = make([]EquippedItem, len(roster[activeIdx].Equipment))
 		copy(c.Companions.ActiveEquipment, roster[activeIdx].Equipment)
 	}

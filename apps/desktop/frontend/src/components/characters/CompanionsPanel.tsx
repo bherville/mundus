@@ -99,8 +99,17 @@ const CompanionRosterCard: React.FC<{
 
         <div className="flex items-center gap-2 mt-1 text-[10px] text-eso-stone/90">
           {companion.level ? (
-            <span className="px-1.5 py-0.5 rounded bg-eso-charcoal/70 text-eso-light">
-              Lv {companion.level}
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-eso-charcoal/70 text-eso-light font-semibold">
+              <span>Lv {companion.level}</span>
+              {companion.level >= 20 && (
+                <span className="text-[9px] text-eso-gold font-bold uppercase">
+                  Max
+                </span>
+              )}
+            </span>
+          ) : companion.unlocked || companion.account_unlocked ? (
+            <span className="px-1.5 py-0.5 rounded bg-eso-charcoal/50 text-eso-stone">
+              Lv —
             </span>
           ) : null}
           {companion.equipment && companion.equipment.length > 0 ? (
@@ -165,6 +174,19 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
     }
   }, [filter, roster, unlockedList, lockedList]);
 
+  const activeCompanion = useMemo(() => {
+    if (!companions?.active_name && !companions?.active_slug) return null;
+    return (
+      roster.find(
+        (c) =>
+          c.is_active ||
+          (companions.active_slug && c.slug === companions.active_slug) ||
+          (companions.active_name &&
+            c.name.toLowerCase() === companions.active_name.toLowerCase()),
+      ) || null
+    );
+  }, [roster, companions?.active_name, companions?.active_slug]);
+
   const activeEquipment = useMemo(() => {
     if (!selectedCompanion) return [];
     if (
@@ -200,9 +222,23 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
               </span>
               <HelpButton topicId="characters#companions" />
             </div>
-            <div className="text-base font-bold text-eso-light mt-0.5">
+            <div className="text-base font-bold text-eso-light mt-0.5 flex flex-wrap items-center gap-2">
               {companions?.active_name ? (
-                <span className="text-eso-gold">{companions.active_name}</span>
+                <>
+                  <span className="text-eso-gold">
+                    {companions.active_name}
+                  </span>
+                  {activeCompanion?.level ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-eso-charcoal/80 text-eso-light border border-eso-gold/30">
+                      Lv {activeCompanion.level} / 20
+                      {activeCompanion.level >= 20 && (
+                        <span className="text-[9px] font-bold uppercase text-eso-gold">
+                          Max
+                        </span>
+                      )}
+                    </span>
+                  ) : null}
+                </>
               ) : (
                 <span className="text-eso-stone font-normal text-sm">
                   No companion currently summoned at last scan
@@ -235,15 +271,20 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
                 <strong className="text-amber-200">{character.name}</strong> did
                 not include companion data. Update{" "}
                 <strong className="text-amber-200">Mundus Advisor</strong> to
-                the latest version and log into{" "}
-                <strong className="text-amber-200">{character.name}</strong>{" "}
-                (summoning each companion once to scan their worn gear).
+                the latest version, summon each companion once, and run{" "}
+                <code className="text-amber-200">/reloadui</code> (or click{" "}
+                <strong className="text-amber-200">
+                  Scan &amp; Save to Disk
+                </strong>{" "}
+                in add-on settings) — Mundus Desktop updates automatically once
+                saved.
               </>
             ) : (
               <>
                 Companion roster &amp; gear details require an in-game scan on{" "}
                 <strong className="text-amber-200">{character.name}</strong>{" "}
-                with Mundus Advisor&apos;s Characters module enabled.
+                with Mundus Advisor&apos;s Characters module enabled (saved on{" "}
+                <code className="text-amber-200">/reloadui</code> or logout).
               </>
             )}
           </span>
@@ -304,11 +345,27 @@ export const CompanionsPanel: React.FC<CompanionsPanelProps> = ({
       {/* Companion Gear Paper-Doll */}
       {selectedCompanion && (
         <div className="pt-4 border-t border-eso-charcoal space-y-3">
-          <div className="flex items-center justify-between">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
-              Companion Gear Paper-Doll —{" "}
-              <span className="text-eso-gold">{selectedCompanion.name}</span>
-            </h4>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
+                Companion Gear Paper-Doll —{" "}
+                <span className="text-eso-gold">{selectedCompanion.name}</span>
+              </h4>
+              {selectedCompanion.level ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-eso-charcoal/80 text-eso-light border border-eso-gold/30">
+                  Lv {selectedCompanion.level} / 20
+                  {selectedCompanion.level >= 20 && (
+                    <span className="text-[9px] font-bold uppercase text-eso-gold">
+                      Max
+                    </span>
+                  )}
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded text-[11px] bg-eso-charcoal/50 text-eso-stone border border-eso-charcoal">
+                  Lv — / 20
+                </span>
+              )}
+            </div>
             <span className="text-xs text-eso-stone">
               {activeEquipment.length} / 12 slots equipped
             </span>

@@ -182,6 +182,9 @@ func (a *App) startup(ctx context.Context) {
 		charm.StartWatcher(ctx, func(charKey string) {
 			runtime.EventsEmit(ctx, "character-portrait-updated", charKey)
 		})
+		charm.StartSavedVarsWatcher(ctx, func() {
+			runtime.EventsEmit(ctx, "characters-data-updated", nil)
+		})
 	} else {
 		logger.Warnf("Failed to initialize character manager: %v", err)
 	}

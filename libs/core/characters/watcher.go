@@ -2,6 +2,7 @@ package characters
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -208,6 +209,109 @@ func (m *Manager) StartWatcher(ctx context.Context, onMatched func(charKey strin
 					return
 				}
 				logger.Debugf("Screenshot watcher error: %v", err)
+			}
+		}
+	}()
+}
+
+// StartSavedVarsWatcher watches the active ESO SavedVariables directory for changes to
+// MundusAdvisor.lua (with a periodic stat fallback) and invokes onUpdated whenever the file changes.
+func (m *Manager) StartSavedVarsWatcher(ctx context.Context, onUpdated func()) {
+	if onUpdated == nil {
+		return
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return
+	}
+	svPath := m.resolveSavedVarsFile(&cfg)
+	if svPath == "" {
+		return
+	}
+	svDir := filepath.Dir(svPath)
+	svBase := filepath.Base(svPath)
+
+	watcher, err := fsnotify.NewWatcher()
+	if err != nil {
+		logger.Warnf("SavedVariables watcher unavailable: %v", err)
+		return
+	}
+
+	go func() {
+		defer watcher.Close()
+
+		watchActive := false
+		if err := watcher.Add(svDir); err == nil {
+			watchActive = true
+		}
+
+		var lastMod int64
+		var lastSize int64
+		if info, statErr := os.Stat(svPath); statErr == nil {
+			lastMod = info.ModTime().UnixNano()
+			lastSize = info.Size()
+		}
+
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+
+		check := func() {
+			curCfg, cfgErr := m.storer.GetConfig()
+			if cfgErr == nil {
+				if nextPath := m.resolveSavedVarsFile(&curCfg); nextPath != "" && nextPath != svPath {
+					if watchActive {
+						_ = watcher.Remove(svDir)
+						watchActive = false
+					}
+					svPath = nextPath
+					svDir = filepath.Dir(svPath)
+					svBase = filepath.Base(svPath)
+					lastMod = 0
+					lastSize = 0
+					if err := watcher.Add(svDir); err == nil {
+						watchActive = true
+					}
+				}
+			}
+
+			info, statErr := os.Stat(svPath)
+			if statErr != nil {
+				return
+			}
+			mod := info.ModTime().UnixNano()
+			sz := info.Size()
+			if mod != lastMod || sz != lastSize {
+				lastMod = mod
+				lastSize = sz
+				onUpdated()
+			}
+		}
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case ev, ok := <-watcher.Events:
+				if !ok {
+					return
+				}
+				if ev.Op&(fsnotify.Create|fsnotify.Write|fsnotify.Rename) != 0 &&
+					strings.EqualFold(filepath.Base(ev.Name), svBase) {
+					time.Sleep(300 * time.Millisecond)
+					check()
+				}
+			case <-ticker.C:
+				if !watchActive {
+					if err := watcher.Add(svDir); err == nil {
+						watchActive = true
+					}
+				}
+				check()
+			case err, ok := <-watcher.Errors:
+				if !ok {
+					return
+				}
+				logger.Debugf("SavedVariables watcher error: %v", err)
 			}
 		}
 	}()
