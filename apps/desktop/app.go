@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	goruntime "runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -2801,12 +2800,17 @@ func (a *App) GetFeedbackDefaults() (feedback.DefaultsResponse, error) {
 		}
 	}
 	incVer, incSys, incDiag := feedback.MetadataFlagsForMode(mode)
+	hw := feedback.DetectHardwareInfo()
 	return feedback.DefaultsResponse{
 		AppVersion:           feedback.NormalizeVersion(a.GetVersion()),
 		SubmittedAtISO:       now.UTC().Format(time.RFC3339),
 		SubmittedAtLocal:     now.Format("2006-01-02 15:04:05 MST"),
-		OS:                   goruntime.GOOS,
-		Arch:                 goruntime.GOARCH,
+		OS:                   hw.OS,
+		Arch:                 hw.Arch,
+		OSVersion:            hw.OSVersion,
+		CPUModel:             hw.CPUModel,
+		CPUCores:             hw.CPUCores,
+		MemoryGB:             hw.MemoryGB,
 		Categories:           feedback.Categories(),
 		FeedbackEnabled:      enabled,
 		FeedbackMetadataMode: mode,
@@ -2832,6 +2836,7 @@ func (a *App) PreviewFeedbackTicket(req feedback.TicketRequest) (*feedback.Ticke
 }
 
 // SubmitFeedbackTicket validates, sanitizes per privacy preferences, and submits a feedback ticket.
+// Submission date and time are always captured fresh at the moment of submission when permitted.
 func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.SubmitResponse, error) {
 	if a.storer != nil {
 		cfg, err := a.storer.GetConfig()
@@ -2851,6 +2856,9 @@ func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.Submit
 		}
 	}
 
+	// Capture fresh submission timestamp when IncludeVersionInfo is enabled
+	req.SubmittedAtISO = ""
+	req.SubmittedAtLocal = ""
 	feedback.SanitizeAndPopulate(&req, a.GetVersion(), time.Now())
 
 	ctx := a.ctx

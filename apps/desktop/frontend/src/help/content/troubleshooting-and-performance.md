@@ -101,16 +101,16 @@ Mundus includes a built-in **Feedback & Bug Reports** screen (`mundus://view/fee
 When enabled, Mundus automatically inserts:
 
 - **Current Mundus Version** (for example, `v0.65.3`)
-- **Submission Date & Time** (both your local time and UTC ISO-8601 timestamp)
-- **Platform** (`OS/Architecture`, such as `windows/amd64` or `linux/amd64`)
+- **Submission Date & Time** (captured automatically at the exact moment you submit, in both your local timezone and UTC ISO-8601)
+- **Platform & Hardware Specs** (when permitted: OS/architecture, OS version/distro, CPU model and core count, total RAM, and display resolution/scaling—never machine names, serials, or personal identifiers)
 
-This ensures maintainers and automated issue triage already have your Mundus version and timestamp upfront—so you don't get asked which version of Mundus you are using after submitting a ticket.
+This ensures maintainers and automated issue triage already have your Mundus version and submission timestamp upfront—so you don't get asked which version of Mundus you are using after submitting a ticket.
 
 ### Controlling What Local Information Is Captured
 
 Every piece of captured local information is transparent and optional:
 
-- **Per-Ticket Checkboxes**: On the Feedback screen, you can independently uncheck **Include Mundus Version & Submission Date/Time**, **Include Local Platform Info (OS & Architecture)**, or **Attach Redacted Addon & Diagnostic Summary**. Unchecked items show a **Not Captured** badge and are omitted from both the preview and the submitted ticket—you can still submit your feedback without sharing local system details.
+- **Per-Ticket Checkboxes**: On the Feedback screen, you can independently uncheck **Include Mundus Version & Submission Date/Time**, **Include Local Platform & Hardware Info**, or **Attach Redacted Addon & Diagnostic Summary**. Unchecked items show a **Not Captured** badge and are omitted from both the preview and the submitted ticket—you can still submit your feedback without sharing local system details.
 - **Default Privacy Preferences (`Settings -> Privacy`)**: Under **In-App Feedback & Bug Ticket Submission**, you can disable direct network submission entirely (`feedback_enabled`) or set **Default Local Metadata Included in Feedback** to:
   - **Version, Date/Time & OS/Arch (Recommended)**
   - **Mundus Version & Date/Time Only (No OS/Hardware Info)**
