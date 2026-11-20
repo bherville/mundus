@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/esoparse"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -231,5 +232,132 @@ func TestGetRuntimePerformance_MissingFile(t *testing.T) {
 	}
 	if err := mgr.ClearRuntimePerformance(); err != nil {
 		t.Fatalf("ClearRuntimePerformance on missing file should not fail: %v", err)
+	}
+}
+
+func TestGetRuntimePerformance_StaticEventCorrelation(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonDir := filepath.Join(tmpDir, "AddOns")
+	svDir := filepath.Join(tmpDir, "SavedVariables")
+
+	lootDropDir := filepath.Join(addonDir, "LootDrop")
+	disabledDir := filepath.Join(addonDir, "DisabledLoot")
+	customEventDir := filepath.Join(addonDir, "CustomLoot")
+	profilerDir := filepath.Join(addonDir, "!MundusProfiler")
+	for _, d := range []string{filepath.Join(lootDropDir, "Core"), disabledDir, customEventDir, profilerDir, svDir} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Mark DisabledLoot disabled in AddOnSettings.txt so ListInstalled respects disabled state
+	if err := os.WriteFile(filepath.Join(tmpDir, "AddOnSettings.txt"), []byte(`SET AddonEnabled.2.1 "DisabledLoot" "0"`+"\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Enabled LootDrop registers EVENT_LOOT_RECEIVED
+	if err := os.WriteFile(filepath.Join(lootDropDir, "Core", "LootHandler.lua"), []byte(`
+EVENT_MANAGER:RegisterForEvent("LootDrop", EVENT_LOOT_RECEIVED, OnLoot)
+EVENT_MANAGER:RegisterForEvent("LootDrop", EVENT_OPEN_LOOT, OnOpen)
+`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// Disabled addon should be ignored
+	if err := os.WriteFile(filepath.Join(disabledDir, "Main.lua"), []byte(`EVENT_MANAGER:RegisterForEvent("DisabledLoot", EVENT_LOOT_RECEIVED, OnLoot)`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// Identifier boundary check: EVENT_LOOT_RECEIVED_CUSTOM must not match EVENT_LOOT_RECEIVED
+	if err := os.WriteFile(filepath.Join(customEventDir, "Main.lua"), []byte(`local EVENT_LOOT_RECEIVED_CUSTOM = 999`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	// !MundusProfiler itself must be skipped
+	if err := os.WriteFile(filepath.Join(profilerDir, "MundusProfiler.lua"), []byte(`local e = "EVENT_LOOT_RECEIVED"`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	profilerLua := `
+MundusProfiler_SavedVars = {
+    ["Runtime"] = {
+        ["Settings"] = { ["continuous"] = false, ["spikeThresholdMs"] = 50, ["maxStoredSpikes"] = 200, ["trendIntervalSec"] = 60 },
+        ["Addons"] = {
+            ["ESO Event"] = {
+                ["addon"] = "ESO Event",
+                ["totalMs"] = 0,
+                ["callCount"] = 1,
+                ["maxMs"] = 0,
+                ["spikeCount"] = 1,
+                ["lastSeenAt"] = 1700000100,
+                ["events"] = {
+                    ["EVENT_LOOT_RECEIVED"] = { ["eventName"] = "EVENT_LOOT_RECEIVED", ["sourceType"] = "event", ["totalMs"] = 0, ["callCount"] = 1, ["maxMs"] = 0, ["spikeCount"] = 1 },
+                },
+            },
+        },
+        ["Spikes"] = {
+            [1] = {
+                ["timestamp"] = 1700000100,
+                ["gameTimeMs"] = 5000,
+                ["frameMs"] = 480.0,
+                ["attributedMs"] = 0,
+                ["unattributedMs"] = 480.0,
+                ["gcDeltaKb"] = 0,
+                ["memoryKb"] = 4096.0,
+                ["zone"] = "Blackwood",
+                ["inCombat"] = false,
+                ["contributors"] = {
+                    [1] = { ["addon"] = "ESO Event", ["sourceType"] = "event", ["eventName"] = "EVENT_LOOT_RECEIVED", ["durationMs"] = 0, ["calls"] = 1 },
+                },
+            },
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(svDir, "!MundusProfiler.lua"), []byte(profilerLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	st := &MockLocalStorerForAutolink{
+		cfg: store.Config{
+			AddonPath:          addonDir,
+			SavedVariablesPath: svDir,
+		},
+		addons: []domain.Addon{
+			{
+				InstalledPath: lootDropDir,
+				IsEnabled:     true,
+				Metadata:      domain.AddonMetadata{ID: "loot-drop", Name: "Loot Drop"},
+			},
+			{
+				InstalledPath: disabledDir,
+				IsEnabled:     false,
+				Metadata:      domain.AddonMetadata{ID: "disabled-loot", Name: "Disabled Loot"},
+			},
+			{
+				InstalledPath: customEventDir,
+				IsEnabled:     true,
+				Metadata:      domain.AddonMetadata{ID: "custom-loot", Name: "Custom Loot"},
+			},
+			{
+				InstalledPath: profilerDir,
+				IsEnabled:     true,
+				Metadata:      domain.AddonMetadata{ID: "mundus:mundus-profiler", Name: "Mundus Profiler"},
+			},
+		},
+	}
+	mgr := New(nil, st)
+
+	perf, err := mgr.GetRuntimePerformance()
+	if err != nil {
+		t.Fatalf("GetRuntimePerformance failed: %v", err)
+	}
+
+	if perf.TopCulpritAddon != "Loot Drop" {
+		t.Errorf("expected TopCulpritAddon to promote suspected enabled addon 'Loot Drop', got %q", perf.TopCulpritAddon)
+	}
+	if len(perf.Spikes) != 1 || len(perf.Spikes[0].SuspectedAddons) != 1 {
+		t.Fatalf("expected 1 suspected addon on spike, got: %+v", perf.Spikes)
+	}
+	s := perf.Spikes[0].SuspectedAddons[0]
+	if s.Addon != "Loot Drop" || s.AddonFolder != "LootDrop" || s.SampleFile != "Core/LootHandler.lua" || s.MatchCount != 1 {
+		t.Errorf("unexpected suspect details: %+v", s)
 	}
 }

@@ -270,6 +270,13 @@ func (m *AddonManager) FormatDiagnosticsMarkdown(bundle *domain.DiagnosticsBundl
 						sb.WriteString(fmt.Sprintf("  - `%s`: `%.1f ms` (%s `%s`, x%d)\n", c.Addon, c.DurationMs, c.SourceType, c.EventName, c.Calls))
 					}
 				}
+				if len(sp.SuspectedAddons) > 0 {
+					var parts []string
+					for _, s := range sp.SuspectedAddons {
+						parts = append(parts, fmt.Sprintf("`%s` (%s in `%s`)", s.Addon, strings.Join(s.Events, ", "), s.SampleFile))
+					}
+					sb.WriteString(fmt.Sprintf("- **Suspected Enabled Addons (Static Event Match)**: %s\n", strings.Join(parts, ", ")))
+				}
 				sb.WriteString("\n")
 			}
 		}

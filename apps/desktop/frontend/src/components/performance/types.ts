@@ -46,6 +46,14 @@ export interface RuntimeSpikeContributor {
   calls: number;
 }
 
+export interface RuntimeEventSuspect {
+  addon: string;
+  addon_folder: string;
+  events: string[];
+  match_count: number;
+  sample_file?: string;
+}
+
 export interface RuntimeSpike {
   timestamp: number;
   game_time_ms: number;
@@ -57,6 +65,7 @@ export interface RuntimeSpike {
   zone: string;
   in_combat: boolean;
   contributors?: RuntimeSpikeContributor[];
+  suspected_addons?: RuntimeEventSuspect[];
 }
 
 export interface RuntimeTrendAddonSample {

@@ -50,7 +50,7 @@ In **Impact Analysis -> Runtime Monitor** (powered by `!MundusProfiler`), you ca
 1. Trigger the stutter in-game with monitoring active, then run **`/reloadui`** (or log out cleanly) so ESO flushes `!MundusProfiler.lua` to disk.
 2. Open **Performance & Diagnostics -> Runtime Monitor** in Mundus Desktop (or run `mundus-cli diagnostics runtime --view spikes --event LOOT`).
 3. Use the **Event filter** (e.g., `LOOT`, `OPEN_LOOT`, `COMBAT`) or **Combat Only** toggle in the **Frame Spike Inspector** to isolate matching freezes.
-4. Inspect the **Frame Time Attribution** bar to see how much of the stutter came from tracked addon Lua callbacks versus unattributed ESO engine work or Lua garbage collection sweeps (`GC Delta`), and check the **Contributing Addons & Triggering Events** table to disable or troubleshoot the culprit addon.
+4. Inspect the **Frame Time Attribution** bar to see how much of the stutter came from tracked callbacks versus unattributed ESO engine work or Lua garbage collection sweeps (`GC Delta`), and check **Suspected Enabled Addons Listening to Trigger Events**—Mundus scans your currently enabled addons' `.lua` files for listeners of the spike's triggering ESO event so you can spot and toggle suspect addons without risky in-game metatable hooks.
 5. View **Performance Trends Over Time** to monitor average/worst frame times, spike frequency, and Lua memory usage across play sessions.
 
 ## Companion Diagnostic Addons

@@ -121,6 +121,9 @@ export function RuntimeMonitorTab({
       for (const c of sp.contributors || []) {
         if (c.addon) set.add(c.addon);
       }
+      for (const s of sp.suspected_addons || []) {
+        if (s.addon) set.add(s.addon);
+      }
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [addonSummaries, spikes]);
@@ -136,8 +139,13 @@ export function RuntimeMonitorTab({
       if (hasMinMs && sp.frame_ms < minMsVal) return false;
 
       const contribs = sp.contributors || [];
+      const suspects = sp.suspected_addons || [];
       if (addonFilter !== "all") {
-        const hasAddon = contribs.some((c) => c.addon === addonFilter);
+        const hasAddon =
+          contribs.some((c) => c.addon === addonFilter) ||
+          suspects.some(
+            (s) => s.addon === addonFilter || s.addon_folder === addonFilter,
+          );
         if (!hasAddon) return false;
       }
 
@@ -155,7 +163,12 @@ export function RuntimeMonitorTab({
             c.addon.toLowerCase().includes(q) ||
             c.event_name.toLowerCase().includes(q),
         );
-        if (!zoneMatch && !contribMatch) return false;
+        const suspectMatch = suspects.some(
+          (s) =>
+            s.addon.toLowerCase().includes(q) ||
+            s.addon_folder.toLowerCase().includes(q),
+        );
+        if (!zoneMatch && !contribMatch && !suspectMatch) return false;
       }
 
       return true;
@@ -559,7 +572,16 @@ export function RuntimeMonitorTab({
                         </div>
 
                         <div className="text-xs font-bold text-eso-light truncate">
-                          {top ? top.addon : "Engine / Unattributed"}
+                          {top
+                            ? sp.suspected_addons &&
+                              sp.suspected_addons.length > 0 &&
+                              (top.addon === "ESO Event" ||
+                                top.addon === "CALLBACK_MANAGER" ||
+                                top.addon === "SHARED_INVENTORY" ||
+                                top.addon === "DeferredTask")
+                              ? `${sp.suspected_addons[0].addon}${sp.suspected_addons.length > 1 ? ` (+${sp.suspected_addons.length - 1})` : ""}`
+                              : top.addon
+                            : "Engine / Unattributed"}
                         </div>
                         <div className="text-[11px] text-eso-stone font-mono truncate mt-0.5">
                           {top ? top.event_name : sp.zone || "Unknown Zone"}
@@ -573,7 +595,10 @@ export function RuntimeMonitorTab({
                 <div className="flex-1 bg-eso-navy/10 overflow-hidden">
                   <SpikeDetailPanel
                     spike={selectedSpike}
+                    installedByFolder={installedByFolder}
+                    toggling={toggling}
                     onSelectAddon={handleSelectAddonFromDetail}
+                    onToggleAddon={onToggleAddon}
                   />
                 </div>
               </div>

@@ -262,18 +262,28 @@ type RuntimeSpikeContributor struct {
 	Calls      int     `json:"calls"`
 }
 
+// RuntimeEventSuspect represents an enabled addon whose Lua source registers or references a spike's triggering event.
+type RuntimeEventSuspect struct {
+	Addon       string   `json:"addon"`
+	AddonFolder string   `json:"addon_folder"`
+	Events      []string `json:"events"`
+	MatchCount  int      `json:"match_count"`
+	SampleFile  string   `json:"sample_file,omitempty"`
+}
+
 // RuntimeSpike captures a single frame stutter exceeding the configured threshold.
 type RuntimeSpike struct {
-	Timestamp      int64                     `json:"timestamp"`
-	GameTimeMs     int64                     `json:"game_time_ms"`
-	FrameMs        float64                   `json:"frame_ms"`
-	AttributedMs   float64                   `json:"attributed_ms"`
-	UnattributedMs float64                   `json:"unattributed_ms"`
-	GCDeltaKb      float64                   `json:"gc_delta_kb"`
-	MemoryKb       float64                   `json:"memory_kb"`
-	Zone           string                    `json:"zone"`
-	InCombat       bool                      `json:"in_combat"`
-	Contributors   []RuntimeSpikeContributor `json:"contributors,omitempty"`
+	Timestamp       int64                     `json:"timestamp"`
+	GameTimeMs      int64                     `json:"game_time_ms"`
+	FrameMs         float64                   `json:"frame_ms"`
+	AttributedMs    float64                   `json:"attributed_ms"`
+	UnattributedMs  float64                   `json:"unattributed_ms"`
+	GCDeltaKb       float64                   `json:"gc_delta_kb"`
+	MemoryKb        float64                   `json:"memory_kb"`
+	Zone            string                    `json:"zone"`
+	InCombat        bool                      `json:"in_combat"`
+	Contributors    []RuntimeSpikeContributor `json:"contributors,omitempty"`
+	SuspectedAddons []RuntimeEventSuspect     `json:"suspected_addons,omitempty"`
 }
 
 // RuntimeTrendAddonSample identifies a top addon within a trend bucket.

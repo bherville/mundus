@@ -650,6 +650,27 @@ export namespace domain {
     }
   }
 
+  export class RuntimeEventSuspect {
+    addon: string;
+    addon_folder: string;
+    events: string[];
+    match_count: number;
+    sample_file?: string;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeEventSuspect(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = source["addon"];
+      this.addon_folder = source["addon_folder"];
+      this.events = source["events"];
+      this.match_count = source["match_count"];
+      this.sample_file = source["sample_file"];
+    }
+  }
+
   export class RuntimeSpike {
     timestamp: number;
     game_time_ms: number;
@@ -661,6 +682,7 @@ export namespace domain {
     zone: string;
     in_combat: boolean;
     contributors?: RuntimeSpikeContributor[];
+    suspected_addons?: RuntimeEventSuspect[];
 
     static createFrom(source: any = {}) {
       return new RuntimeSpike(source);
@@ -678,6 +700,7 @@ export namespace domain {
       this.zone = source["zone"];
       this.in_combat = source["in_combat"];
       this.contributors = this.convertValues(source["contributors"], RuntimeSpikeContributor);
+      this.suspected_addons = this.convertValues(source["suspected_addons"], RuntimeEventSuspect);
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {

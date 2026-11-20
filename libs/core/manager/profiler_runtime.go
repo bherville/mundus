@@ -226,7 +226,226 @@ func (m *AddonManager) GetRuntimePerformance() (*domain.RuntimePerformanceData, 
 	if err != nil {
 		return nil, err
 	}
-	return mapParsedRuntimeToDomain(parsed), nil
+	out := mapParsedRuntimeToDomain(parsed)
+	if m.storer != nil && len(out.Spikes) > 0 {
+		if installed, listErr := m.ListInstalled(); listErr == nil && len(installed) > 0 {
+			correlateSpikeSuspects(installed, out)
+		}
+	}
+	return out, nil
+}
+
+func isIdentByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+func countIdentifierOccurrences(content, ident string) int {
+	if ident == "" || len(content) < len(ident) {
+		return 0
+	}
+	count := 0
+	offset := 0
+	for {
+		idx := strings.Index(content[offset:], ident)
+		if idx == -1 {
+			break
+		}
+		absIdx := offset + idx
+		leftOK := absIdx == 0 || !isIdentByte(content[absIdx-1])
+		rightPos := absIdx + len(ident)
+		rightOK := rightPos >= len(content) || !isIdentByte(content[rightPos])
+		if leftOK && rightOK {
+			count++
+		}
+		offset = absIdx + len(ident)
+	}
+	return count
+}
+
+func isSyntheticRuntimeSource(name string) bool {
+	switch name {
+	case "", "ESO Event", "CALLBACK_MANAGER", "SHARED_INVENTORY", "DeferredTask", "Unknown":
+		return true
+	default:
+		return false
+	}
+}
+
+func correlateSpikeSuspects(installed []domain.Addon, data *domain.RuntimePerformanceData) {
+	if data == nil || len(data.Spikes) == 0 {
+		return
+	}
+
+	targetEvents := make(map[string]bool)
+	for _, sp := range data.Spikes {
+		for _, c := range sp.Contributors {
+			ev := strings.TrimSpace(c.EventName)
+			if ev == "" || ev == "zo_callLater" || ev == "Unknown" || ev == "UnknownCallback" {
+				continue
+			}
+			targetEvents[ev] = true
+		}
+	}
+	if len(targetEvents) == 0 {
+		return
+	}
+
+	eventList := make([]string, 0, len(targetEvents))
+	for ev := range targetEvents {
+		eventList = append(eventList, ev)
+	}
+	sort.Strings(eventList)
+
+	type eventMatch struct {
+		count      int
+		sampleFile string
+	}
+	type addonScan struct {
+		name    string
+		folder  string
+		matches map[string]*eventMatch
+	}
+
+	var scanned []addonScan
+	for _, a := range installed {
+		if !a.IsEnabled || a.InstalledPath == "" {
+			continue
+		}
+		folder := filepath.Base(a.InstalledPath)
+		if strings.EqualFold(folder, "!MundusProfiler") || strings.EqualFold(folder, "MundusProfiler") ||
+			a.Metadata.ID == "mundus:mundus-profiler" || a.Metadata.ID == "mundus-profiler" {
+			continue
+		}
+		info, statErr := os.Stat(a.InstalledPath)
+		if statErr != nil || !info.IsDir() {
+			continue
+		}
+
+		displayName := strings.TrimSpace(a.Metadata.Name)
+		if displayName == "" {
+			displayName = folder
+		}
+
+		matches := make(map[string]*eventMatch)
+		_ = filepath.WalkDir(a.InstalledPath, func(path string, d os.DirEntry, walkErr error) error {
+			if walkErr != nil || d.IsDir() {
+				return nil
+			}
+			if !strings.HasSuffix(strings.ToLower(d.Name()), ".lua") {
+				return nil
+			}
+			fi, err := d.Info()
+			if err == nil && fi.Size() > 4*1024*1024 {
+				return nil
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				return nil
+			}
+			content := string(raw)
+			rel, relErr := filepath.Rel(a.InstalledPath, path)
+			if relErr != nil {
+				rel = d.Name()
+			}
+			rel = filepath.ToSlash(rel)
+
+			for _, ev := range eventList {
+				if cnt := countIdentifierOccurrences(content, ev); cnt > 0 {
+					m, ok := matches[ev]
+					if !ok {
+						m = &eventMatch{sampleFile: rel}
+						matches[ev] = m
+					}
+					m.count += cnt
+				}
+			}
+			return nil
+		})
+
+		if len(matches) > 0 {
+			scanned = append(scanned, addonScan{
+				name:    displayName,
+				folder:  folder,
+				matches: matches,
+			})
+		}
+	}
+
+	if len(scanned) == 0 {
+		return
+	}
+
+	globalSuspectScore := make(map[string]int)
+	for i := range data.Spikes {
+		sp := &data.Spikes[i]
+		spikeEventSet := make(map[string]bool)
+		var spikeEvents []string
+		for _, c := range sp.Contributors {
+			ev := strings.TrimSpace(c.EventName)
+			if targetEvents[ev] && !spikeEventSet[ev] {
+				spikeEventSet[ev] = true
+				spikeEvents = append(spikeEvents, ev)
+			}
+		}
+		if len(spikeEvents) == 0 {
+			continue
+		}
+
+		var suspects []domain.RuntimeEventSuspect
+		for _, sc := range scanned {
+			var matchedEvents []string
+			totalRefs := 0
+			sampleFile := ""
+			for _, ev := range spikeEvents {
+				if m, ok := sc.matches[ev]; ok {
+					matchedEvents = append(matchedEvents, ev)
+					totalRefs += m.count
+					if sampleFile == "" {
+						sampleFile = m.sampleFile
+					}
+				}
+			}
+			if len(matchedEvents) > 0 {
+				sort.Strings(matchedEvents)
+				suspects = append(suspects, domain.RuntimeEventSuspect{
+					Addon:       sc.name,
+					AddonFolder: sc.folder,
+					Events:      matchedEvents,
+					MatchCount:  totalRefs,
+					SampleFile:  sampleFile,
+				})
+				globalSuspectScore[sc.name] += len(matchedEvents)
+			}
+		}
+
+		sort.Slice(suspects, func(a, b int) bool {
+			if len(suspects[a].Events) != len(suspects[b].Events) {
+				return len(suspects[a].Events) > len(suspects[b].Events)
+			}
+			if suspects[a].MatchCount != suspects[b].MatchCount {
+				return suspects[a].MatchCount > suspects[b].MatchCount
+			}
+			return suspects[a].Addon < suspects[b].Addon
+		})
+		if len(suspects) > 15 {
+			suspects = suspects[:15]
+		}
+		sp.SuspectedAddons = suspects
+	}
+
+	if isSyntheticRuntimeSource(data.TopCulpritAddon) && len(globalSuspectScore) > 0 {
+		bestName := ""
+		bestScore := -1
+		for name, score := range globalSuspectScore {
+			if score > bestScore || (score == bestScore && name < bestName) {
+				bestScore = score
+				bestName = name
+			}
+		}
+		if bestName != "" {
+			data.TopCulpritAddon = bestName
+		}
+	}
 }
 
 // ClearRuntimePerformance clears recorded runtime spikes, addon aggregates, trends, and sessions

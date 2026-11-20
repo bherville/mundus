@@ -58,6 +58,15 @@ const sampleData: RuntimePerformanceData = {
           calls: 2,
         },
       ],
+      suspected_addons: [
+        {
+          addon: "LootDrop",
+          addon_folder: "LootDrop",
+          events: ["EVENT_LOOT_RECEIVED"],
+          match_count: 3,
+          sample_file: "Core/LootHandler.lua",
+        },
+      ],
     },
     {
       timestamp: 1700000100,
@@ -159,6 +168,8 @@ describe("RuntimeMonitorTab", () => {
     expect(screen.getAllByText("485.0 ms").length).toBeGreaterThan(0);
     expect(screen.getByText("Blackwood")).toBeInTheDocument();
     expect(screen.getByText("Lua GC Sweep")).toBeInTheDocument();
+    expect(screen.getByText(/Suspected Enabled Addons Listening to Trigger Events/i)).toBeInTheDocument();
+    expect(screen.getByText(/Core\/LootHandler\.lua/i)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Runtime performance trends chart" })).toBeInTheDocument();
 
     // Filter by LOOT event -> narrows from 2 spikes to 1 spike

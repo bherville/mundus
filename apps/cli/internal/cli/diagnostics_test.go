@@ -21,7 +21,7 @@ func TestCLI_DiagnosticsCommands(t *testing.T) {
 	os.MkdirAll(filepath.Join(addonDir, "TestAddon"), 0755)
 	os.MkdirAll(svDir, 0755)
 
-	os.WriteFile(filepath.Join(addonDir, "TestAddon", "TestAddon.lua"), []byte("local x = 1"), 0644)
+	os.WriteFile(filepath.Join(addonDir, "TestAddon", "TestAddon.lua"), []byte("EVENT_MANAGER:RegisterForEvent('TestAddon', EVENT_LOOT_RECEIVED, function() end)"), 0644)
 	os.WriteFile(filepath.Join(addonDir, "TestAddon", "TestAddon.txt"), []byte("## Title: TestAddon\n## Version: 1.0.0\n"), 0644)
 
 	// Save installed addon into store
@@ -137,6 +137,7 @@ MundusProfiler_SavedVars =
 	os.WriteFile(filepath.Join(svDir, "!MundusProfiler.lua"), []byte(mockProfiler), 0644)
 
 	viper.Reset()
+	_ = viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
 
 	buf := new(bytes.Buffer)
 	OutWriter = buf
@@ -189,8 +190,8 @@ MundusProfiler_SavedVars =
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("diagnostics runtime spikes json failed: %v", err)
 	}
-	if !strings.Contains(buf.String(), "EVENT_LOOT_RECEIVED") || !strings.Contains(buf.String(), "485") {
-		t.Errorf("expected spike JSON output, got: %s", buf.String())
+	if !strings.Contains(buf.String(), "EVENT_LOOT_RECEIVED") || !strings.Contains(buf.String(), "485") || !strings.Contains(buf.String(), "suspected_addons") {
+		t.Errorf("expected spike JSON output with suspected_addons, got: %s", buf.String())
 	}
 
 	buf.Reset()

@@ -1,10 +1,23 @@
 import React from "react";
-import { Swords, MapPin, Cpu, HardDrive, ExternalLink } from "lucide-react";
+import { Swords, MapPin, Cpu, HardDrive, ExternalLink, SearchCode } from "lucide-react";
+import { ToggleSwitch } from "../UIComponents";
 import { RuntimeSpike } from "./types";
+
+interface InstalledAddonLike {
+  installed_path: string;
+  is_enabled: boolean;
+  metadata: {
+    id: string;
+    name: string;
+  };
+}
 
 interface SpikeDetailPanelProps {
   spike: RuntimeSpike | null;
+  installedByFolder?: Map<string, InstalledAddonLike>;
+  toggling?: Record<string, boolean>;
   onSelectAddon?: (addonFolder: string) => void;
+  onToggleAddon?: (folderName: string, name: string, isEnabled: boolean) => void;
 }
 
 function formatDateTime(epochSec: number): string {
@@ -29,7 +42,10 @@ function formatMemory(kb: number): string {
 
 export function SpikeDetailPanel({
   spike,
+  installedByFolder,
+  toggling,
   onSelectAddon,
+  onToggleAddon,
 }: SpikeDetailPanelProps) {
   if (!spike) {
     return (
@@ -220,6 +236,85 @@ export function SpikeDetailPanel({
           </div>
         )}
       </div>
+
+      {/* Static Event Correlation: Suspected Enabled Addons */}
+      {spike.suspected_addons && spike.suspected_addons.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-eso-stone flex items-center gap-1.5">
+              <SearchCode className="w-3.5 h-3.5 text-eso-gold" />
+              Suspected Enabled Addons Listening to Trigger Events ({spike.suspected_addons.length})
+            </h4>
+          </div>
+          <div className="bg-eso-navy/30 border border-eso-charcoal rounded-lg divide-y divide-eso-charcoal/70">
+            {spike.suspected_addons.map((suspect) => {
+              const matched = installedByFolder?.get(
+                suspect.addon_folder.toLowerCase(),
+              );
+              const folder = matched
+                ? matched.installed_path.split(/[\\/]/).pop() ||
+                  suspect.addon_folder
+                : suspect.addon_folder;
+
+              return (
+                <div
+                  key={`${suspect.addon_folder}-${suspect.events.join(",")}`}
+                  className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-eso-navy/40"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {onSelectAddon ? (
+                        <button
+                          type="button"
+                          onClick={() => onSelectAddon(suspect.addon_folder)}
+                          className="font-bold text-eso-light hover:text-eso-gold inline-flex items-center gap-1 transition-colors"
+                        >
+                          <span>{suspect.addon}</span>
+                          <ExternalLink className="w-3 h-3 opacity-60" />
+                        </button>
+                      ) : (
+                        <span className="font-bold text-eso-light">
+                          {suspect.addon}
+                        </span>
+                      )}
+                      {suspect.events.map((ev) => (
+                        <span
+                          key={ev}
+                          className="px-1.5 py-0.5 rounded bg-eso-gold/10 text-eso-gold border border-eso-gold/25 font-mono text-[10px]"
+                        >
+                          {ev}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="text-[11px] text-eso-stone mt-0.5 font-mono truncate">
+                      {suspect.sample_file || suspect.addon_folder} •{" "}
+                      {suspect.match_count} source ref
+                      {suspect.match_count === 1 ? "" : "s"}
+                    </div>
+                  </div>
+
+                  {matched && onToggleAddon && (
+                    <div className="shrink-0">
+                      <ToggleSwitch
+                        isEnabled={matched.is_enabled}
+                        isToggling={!!toggling?.[folder]}
+                        onToggle={() =>
+                          onToggleAddon(
+                            folder,
+                            matched.metadata.name || folder,
+                            matched.is_enabled,
+                          )
+                        }
+                        title={`Toggle ${suspect.addon}`}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

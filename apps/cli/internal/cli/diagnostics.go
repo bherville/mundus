@@ -284,6 +284,15 @@ var diagnosticsRuntimeCmd = &cobra.Command{
 						}
 					}
 					if !matched {
+						for _, s := range sp.SuspectedAddons {
+							if strings.Contains(strings.ToLower(s.Addon), addonQ) ||
+								strings.Contains(strings.ToLower(s.AddonFolder), addonQ) {
+								matched = true
+								break
+							}
+						}
+					}
+					if !matched {
 						continue
 					}
 				}
@@ -328,6 +337,12 @@ var diagnosticsRuntimeCmd = &cobra.Command{
 				if len(sp.Contributors) > 0 {
 					culprit = sp.Contributors[0].Addon
 					trigger = sp.Contributors[0].EventName
+				}
+				if len(sp.SuspectedAddons) > 0 && (culprit == "Engine/GC" || culprit == "ESO Event" || culprit == "CALLBACK_MANAGER" || culprit == "SHARED_INVENTORY" || culprit == "DeferredTask") {
+					culprit = sp.SuspectedAddons[0].Addon
+					if len(sp.SuspectedAddons) > 1 {
+						culprit = fmt.Sprintf("%s (+%d)", culprit, len(sp.SuspectedAddons)-1)
+					}
 				}
 				zone := sp.Zone
 				if zone == "" {
