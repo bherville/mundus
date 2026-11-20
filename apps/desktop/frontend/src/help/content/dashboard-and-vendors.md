@@ -55,9 +55,9 @@ The Weekly Reset Tracker automatically surfaces rotation inventories, vendor loc
 
 | Vendor | Location | Reset Schedule | Currencies Accepted | Typical Stock |
 | :--- | :--- | :--- | :--- | :--- |
-| **Adhazabi Aba-daro** *(The Golden)* | Cyrodiil Alliance Border Gates | **Weekend:** Friday 00:00 UTC &ndash; Monday 12:00 UTC | Gold, Alliance Points (AP) | Gold Monster helms/shoulders, CP160 overland/dungeon jewelry |
-| **Dalvin Lindres** *(The Golden's Assistant)* | Cyrodiil Alliance Border Gates | **Weekend:** Friday 00:00 UTC &ndash; Monday 12:00 UTC | Gold, Alliance Points (AP) | Additional Cyrodiil PvP set jewelry during overflow rotations |
-| **Zanil Theran** *(Luxury Furnisher)* | Cicero's General Goods, Coldharbour | **Weekend:** Friday 00:00 UTC &ndash; Monday 12:00 UTC | Gold | Exclusive luxury furniture, statues, exotic flora |
+| **Adhazabi Aba-daro** *(The Golden)* | Cyrodiil Alliance Border Gates | **Weekend:** Saturday 00:00 UTC &ndash; Monday 12:00 UTC | Gold, Alliance Points (AP) | Gold Monster helms/shoulders, CP160 overland/dungeon jewelry |
+| **Dalvin Lindres** *(The Golden's Assistant)* | Cyrodiil Alliance Border Gates | **Weekend:** Saturday 00:00 UTC &ndash; Monday 12:00 UTC | Gold, Alliance Points (AP) | Additional Cyrodiil PvP set jewelry during overflow rotations |
+| **Zanil Theran** *(Luxury Furnisher)* | Cicero's Food & General Goods (Hollow City, Coldharbour) or Belkarth Festival Grounds (Craglorn) | **Weekend:** Saturday 00:00 UTC &ndash; Monday 12:00 UTC | Gold | Exclusive luxury furniture, statues, exotic flora |
 | **Filer Ool** | Infinite Archive Index, Apocrypha | **Weekly:** Tuesday 10:00 UTC | Archival Fortunes | Antiquity leads, class scripts, style pages, companion boxes |
 | **Tel Var Equipment Merchant** | Imperial City Sewer Bases | **Weekly:** Tuesday 10:00 UTC | Tel Var Stones | Imperial City monster gear lockboxes, powerful jewelry |
 | **Chronicler Firandil** *(Script Merchant)* | The Scholarium, Eyevea | **Weekly:** Tuesday 10:00 UTC | Gold | Scribing scripts (Focus, Signature, Affix) and Grimoires |

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { formatTimestamp } from "./date";
+import { formatTimestamp, formatUtcDate, formatUtcDateRange } from "./date";
 
 describe("formatTimestamp", () => {
   it("returns empty string for undefined, null, zero, or negative numbers", () => {
@@ -34,5 +34,21 @@ describe("formatTimestamp", () => {
     const formatted = formatTimestamp(timestampSec);
     expect(formatted).not.toContain("1970");
     expect(formatted).toContain("2026");
+  });
+});
+
+describe("formatUtcDate and formatUtcDateRange", () => {
+  it("formats midnight-UTC weekend timestamps without shifting backward", () => {
+    expect(formatUtcDate("2026-11-14T00:00:00Z", "en-US")).toBe("11/14/2026");
+    expect(
+      formatUtcDateRange("2026-11-14T00:00:00Z", "2026-11-16T12:00:00Z", "en-US"),
+    ).toBe("11/14/2026 – 11/16/2026");
+  });
+
+  it("handles empty or invalid inputs gracefully", () => {
+    expect(formatUtcDate(undefined)).toBe("");
+    expect(formatUtcDate(null)).toBe("");
+    expect(formatUtcDate("not-a-date")).toBe("");
+    expect(formatUtcDateRange("", "")).toBe("");
   });
 });

@@ -100,8 +100,9 @@ export const CANONICAL_VENDORS: VendorMetadata[] = [
     id: "luxury_furnisher",
     name: "Zanil Theran",
     title: "Luxury Furnisher",
-    location: "Cicero's Food & General Goods, Hollow City",
-    zone: "Coldharbour",
+    location:
+      "Cicero's Food & General Goods (Hollow City) / Belkarth Festival Grounds (Craglorn)",
+    zone: "Coldharbour / Craglorn",
     schedule: "weekend",
     currencies: ["gold"],
     description:
@@ -170,26 +171,26 @@ export function getScheduleStatus(
   now: Date = new Date(),
 ): ScheduleStatus {
   if (schedule === "weekend") {
-    const daysSinceFriday = (now.getUTCDay() - 5 + 7) % 7;
-    const fridayMidnight = Date.UTC(
+    const daysSinceSaturday = (now.getUTCDay() - 6 + 7) % 7;
+    const saturdayMidnight = Date.UTC(
       now.getUTCFullYear(),
       now.getUTCMonth(),
-      now.getUTCDate() - daysSinceFriday,
+      now.getUTCDate() - daysSinceSaturday,
       0,
       0,
       0,
     );
-    const mondayNoon = fridayMidnight + 3 * 86_400_000 + 12 * 3_600_000;
+    const mondayNoon = saturdayMidnight + 2 * 86_400_000 + 12 * 3_600_000;
     const nowMs = now.getTime();
-    if (nowMs >= fridayMidnight && nowMs < mondayNoon) {
+    if (nowMs >= saturdayMidnight && nowMs < mondayNoon) {
       return {
         isActive: true,
         formattedDuration: formatDuration(mondayNoon - nowMs),
         nextResetIso: new Date(mondayNoon).toISOString(),
       };
     }
-    const nextFriday = fridayMidnight + 7 * 86_400_000;
-    const target = nowMs < fridayMidnight ? fridayMidnight : nextFriday;
+    const nextSaturday = saturdayMidnight + 7 * 86_400_000;
+    const target = nowMs < saturdayMidnight ? saturdayMidnight : nextSaturday;
     return {
       isActive: false,
       formattedDuration: formatDuration(target - nowMs),

@@ -419,7 +419,7 @@ function computeIsoWeekId(date: Date): string {
 }
 
 /**
- * Computes the ISO week identifier and UTC weekend window (Friday 00:00Z -> Monday 12:00Z)
+ * Computes the ISO week identifier and UTC weekend window (Saturday 00:00Z -> Monday 12:00Z)
  * for the active or most recent weekend cycle containing `now`.
  */
 export function getWeekendRotationWindow(now: Date = new Date()): {
@@ -427,21 +427,21 @@ export function getWeekendRotationWindow(now: Date = new Date()): {
   startTime: string;
   endTime: string;
 } {
-  const daysSinceFriday = (now.getUTCDay() - 5 + 7) % 7;
-  const friday = new Date(
+  const daysSinceSaturday = (now.getUTCDay() - 6 + 7) % 7;
+  const saturday = new Date(
     Date.UTC(
       now.getUTCFullYear(),
       now.getUTCMonth(),
-      now.getUTCDate() - daysSinceFriday,
+      now.getUTCDate() - daysSinceSaturday,
     ),
   );
   const mondayEnd = new Date(
-    friday.getTime() + 3 * 86_400_000 + 12 * 3_600_000,
+    saturday.getTime() + 2 * 86_400_000 + 12 * 3_600_000,
   );
 
   return {
-    rotationId: computeIsoWeekId(friday),
-    startTime: friday.toISOString().replace(".000Z", "Z"),
+    rotationId: computeIsoWeekId(saturday),
+    startTime: saturday.toISOString().replace(".000Z", "Z"),
     endTime: mondayEnd.toISOString().replace(".000Z", "Z"),
   };
 }
@@ -690,6 +690,11 @@ export function parseVendorPageHtml(
 
     const sectionHtml = html.substring(startIndex, nextIndex);
 
+    const isWeekendVendor =
+      canonicalId === "golden_vendor" ||
+      canonicalId === "golden_assistant" ||
+      canonicalId === "luxury_furnisher";
+
     // Extract date range (e.g., 2026-11-14 - 2026-11-16)
     const dateMatch = sectionHtml.match(
       /(\d{4}-\d{2}-\d{2})\s*-\s*(\d{4}-\d{2}-\d{2})/,
@@ -698,8 +703,17 @@ export function parseVendorPageHtml(
     let endTime: string;
 
     if (dateMatch) {
-      startTime = `${dateMatch[1]}T00:00:00Z`;
-      endTime = `${dateMatch[2]}T23:59:59Z`;
+      if (isWeekendVendor) {
+        const parsedStart = new Date(`${dateMatch[1]}T00:00:00Z`);
+        if (parsedStart.getUTCDay() === 5) {
+          parsedStart.setUTCDate(parsedStart.getUTCDate() + 1);
+        }
+        startTime = parsedStart.toISOString().replace(".000Z", "Z");
+        endTime = `${dateMatch[2]}T12:00:00Z`;
+      } else {
+        startTime = `${dateMatch[1]}T00:00:00Z`;
+        endTime = `${dateMatch[2]}T23:59:59Z`;
+      }
     } else {
       const approxDate = new Date(Date.UTC(year, 0, 1 + (weekNum - 1) * 7));
       startTime = approxDate.toISOString();
