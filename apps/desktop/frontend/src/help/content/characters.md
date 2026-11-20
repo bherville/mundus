@@ -3,7 +3,7 @@ id: characters
 title: "Character Showcase"
 category: scopes-profiles
 summary: "Inspect your ESO characters, combat stats, equipped gear paper-doll, active cosmetics, and local portraits."
-tags: [characters, showcase, stats, equipment, gear, appearance, companions, portraits, screenshots, advisor]
+tags: [characters, showcase, stats, equipment, gear, appearance, companions, portraits, screenshots, advisor, roles, environment, auto-switch, dps, healer, tank, pve, pvp]
 relatedViews: [characters, dashboard, profiles]
 cliCommand: mundus-cli characters list
 order: 35
@@ -61,6 +61,14 @@ ESO provides no API to export 3D character models or slider values, so Mundus la
    - **Off**: Disables automatic capture.
 3. **Default Portrait**: Original race-and-gender illustrations (including unvisited alts on an account once Mundus Advisor has run on any character on that account), with a secondary **Use Class Emblem** option in the portrait picker if you prefer the non-bust class/alliance icon.
 
+## Roles, Environments & Auto-Switch Profiles {#roles-environments-and-auto-switch}
+
+Use the **Role** (`None`, `DPS`, `Healer`, `Tank`) and **Environment** (`None`, `PvE`, `PvP`) dropdown selectors on each character's profile header to label and organize your roster:
+
+- **Roster Filtering & Badges**: Assigned Role and Environment labels appear as compact badges on each character card in the left rail. Use the **All Roles** and **All Environments** filter dropdowns (including **Unassigned**) above the roster to narrow down your characters quickly.
+- **Optional Automatic Profile Switching (Off by Default)**: Click **Auto-Switch** in the Characters header to configure optional automatic addon profile switching. Automatic switching starts **disabled by default** so your addon setup is never unexpectedly modified.
+- **Precedence & Scoped Safety**: When enabled and mapped in the Auto-Switch settings modal, changing a character's Role or Environment resolves a saved Mundus addon profile in priority order (**Role + Environment** > **Role** > **Environment**) and applies it **strictly to that character's scope** (`char:...`). Other characters and account-wide defaults remain untouched, and selecting **None** never alters addons.
+
 ## Privacy & Local Storage {#privacy}
 
 - All character snapshots, screenshots, and stored portraits stay strictly on your machine.
@@ -69,8 +77,19 @@ ESO provides no API to export 3D character models or slider values, so Mundus la
 ## Command Line Parity {#cli}
 
 ```bash
-# List all characters
+# List all characters (or filter by Role / Environment)
 mundus-cli characters list
+mundus-cli characters list --role dps --environment pve
+mundus-cli characters list --role unassigned
+
+# Assign Role and Environment labels
+mundus-cli characters tag "Valmorian" --role healer --environment pve
+
+# Configure optional off-by-default Auto-Switch profile mappings
+mundus-cli characters auto-switch status
+mundus-cli characters auto-switch map "healer+pve" "Trial Healer"
+mundus-cli characters auto-switch enable
+mundus-cli characters auto-switch disable
 
 # Inspect a character's gear, stats, or companions
 mundus-cli characters show "Valmorian" --section gear

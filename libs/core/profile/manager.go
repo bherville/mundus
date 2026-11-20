@@ -392,14 +392,24 @@ func (m *Manager) DeleteProfile(id string) error {
 	sourcePath := filepath.Join(profilesDir, id+".txt")
 	os.Remove(sourcePath)
 
-	// Clean up any links pointing to id
+	// Clean up any links and character auto-switch mappings pointing to id
 	cfg, err := m.storer.GetConfig()
-	if err == nil && cfg.ProfileLinks != nil {
+	if err == nil {
 		modified := false
-		for k, v := range cfg.ProfileLinks {
-			if v == id {
-				delete(cfg.ProfileLinks, k)
-				modified = true
+		if cfg.ProfileLinks != nil {
+			for k, v := range cfg.ProfileLinks {
+				if v == id {
+					delete(cfg.ProfileLinks, k)
+					modified = true
+				}
+			}
+		}
+		if cfg.CharacterAutoSwitch.Mappings != nil {
+			for k, v := range cfg.CharacterAutoSwitch.Mappings {
+				if v == id {
+					delete(cfg.CharacterAutoSwitch.Mappings, k)
+					modified = true
+				}
 			}
 		}
 		if modified {

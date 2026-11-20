@@ -94,6 +94,8 @@ type Config struct {
 	CompletedOnboarding      map[string]string              `json:"completed_onboarding,omitempty" mapstructure:"completed_onboarding"`
 	WidgetLayouts            map[string]WidgetSurfaceLayout `json:"widget_layouts,omitempty" mapstructure:"widget_layouts"`
 	CharactersAutoPortrait   bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
+	CharacterTags            map[string]domain.CharacterTags `json:"character_tags,omitempty" mapstructure:"character_tags"`
+	CharacterAutoSwitch      domain.CharacterAutoSwitchConfig `json:"character_auto_switch" mapstructure:"character_auto_switch"`
 	FeedbackEnabled          bool                           `json:"feedback_enabled" mapstructure:"feedback_enabled"`
 	FeedbackMetadataMode     string                         `json:"feedback_metadata_mode,omitempty" mapstructure:"feedback_metadata_mode"`
 }
@@ -183,6 +185,11 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				CompletedOnboarding:         make(map[string]string),
 				WidgetLayouts:               make(map[string]WidgetSurfaceLayout),
 				CharactersAutoPortrait:      true,
+				CharacterTags:               make(map[string]domain.CharacterTags),
+				CharacterAutoSwitch: domain.CharacterAutoSwitchConfig{
+					Enabled:  false,
+					Mappings: make(map[string]string),
+				},
 			}
 			privacy.ApplyStructDefaults(&defaultCfg)
 			return defaultCfg, nil
@@ -224,13 +231,21 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if config.WidgetLayouts == nil {
 		config.WidgetLayouts = make(map[string]WidgetSurfaceLayout)
 	}
+	if config.CharacterTags == nil {
+		config.CharacterTags = make(map[string]domain.CharacterTags)
+	}
+	if config.CharacterAutoSwitch.Mappings == nil {
+		config.CharacterAutoSwitch.Mappings = make(map[string]string)
+	}
 
 	// Restore map fields directly from the config file because Viper forcibly lowercases all map keys during Unmarshal.
 	if rawBytes, readErr := os.ReadFile(s.configPath); readErr == nil {
 		var rawCfg struct {
-			ProfileLinks map[string]string  `json:"profile_links"`
-			Contexts     map[string]Context `json:"contexts"`
-			APIKeys      map[string]string  `json:"api_keys"`
+			ProfileLinks        map[string]string               `json:"profile_links"`
+			Contexts            map[string]Context              `json:"contexts"`
+			APIKeys             map[string]string               `json:"api_keys"`
+			CharacterTags       map[string]domain.CharacterTags `json:"character_tags"`
+			CharacterAutoSwitch domain.CharacterAutoSwitchConfig `json:"character_auto_switch"`
 		}
 		if jsonErr := json.Unmarshal(rawBytes, &rawCfg); jsonErr == nil {
 			if rawCfg.ProfileLinks != nil {
@@ -241,6 +256,12 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			}
 			if rawCfg.APIKeys != nil {
 				config.APIKeys = rawCfg.APIKeys
+			}
+			if rawCfg.CharacterTags != nil {
+				config.CharacterTags = rawCfg.CharacterTags
+			}
+			if rawCfg.CharacterAutoSwitch.Mappings != nil {
+				config.CharacterAutoSwitch.Mappings = rawCfg.CharacterAutoSwitch.Mappings
 			}
 		}
 	}

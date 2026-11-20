@@ -1218,3 +1218,47 @@ func TestConfig_AcknowledgedPrivacyServicesRoundTrip(t *testing.T) {
 	}
 }
 
+func TestConfig_CharacterTagsPreservesKeyCasing(t *testing.T) {
+	tmpDir := t.TempDir()
+	s := &LocalStore{configPath: filepath.Join(tmpDir, "config.json")}
+
+	cfg, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+	if cfg.CharacterAutoSwitch.Enabled {
+		t.Fatalf("expected CharacterAutoSwitch.Enabled to default to false")
+	}
+
+	charKey := "char:NA Megaserver-Valmorian"
+	cfg.CharacterTags[charKey] = domain.CharacterTags{
+		Role:        "dps",
+		Environment: "pve",
+	}
+	cfg.CharacterAutoSwitch = domain.CharacterAutoSwitchConfig{
+		Enabled: true,
+		Mappings: map[string]string{
+			"dps+pve": "profile-123",
+		},
+	}
+
+	if err := s.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	reloaded, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig reload failed: %v", err)
+	}
+	tags, ok := reloaded.CharacterTags[charKey]
+	if !ok {
+		t.Fatalf("expected mixed-case key %q in CharacterTags, got %+v", charKey, reloaded.CharacterTags)
+	}
+	if tags.Role != "dps" || tags.Environment != "pve" {
+		t.Fatalf("unexpected reloaded tags: %+v", tags)
+	}
+	if !reloaded.CharacterAutoSwitch.Enabled || reloaded.CharacterAutoSwitch.Mappings["dps+pve"] != "profile-123" {
+		t.Fatalf("unexpected reloaded CharacterAutoSwitch: %+v", reloaded.CharacterAutoSwitch)
+	}
+}
+

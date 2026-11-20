@@ -4,6 +4,19 @@ This document defines mandatory architectural and engineering standards for all 
 
 ---
 
+## 0. Issue Plan Discovery & Implementation Baseline
+
+Before planning or implementing work for any GitLab issue or work item:
+
+1. **Check for AI Bot Plan Attachments**:
+   - Inspect the target issue's description, comments/notes, and file uploads (e.g. via `glab issue view <id> --comments` and `glab api "projects/<project>/issues/<id>/notes"`) for our AI bot's implementation plan attachment (such as `PLAN-issue-<id>.md`).
+   - Download/read the attached raw Markdown plan file directly (e.g. via `glab api "projects/<project>/uploads/<hash>/PLAN-issue-<id>.md"`) rather than relying only on truncated comment previews.
+2. **Use the Plan as the Implementation Baseline**:
+   - Treat the attached plan as the base specification for architecture, affected files, core/desktop/CLI parity, tests, help documentation, and changesets.
+   - Verify all referenced files, symbols, and branch state against the latest `origin/main` codebase before editing, adapting only where needed to fit the current code or fill in truncated/missing details while preserving the plan's design and safety guarantees.
+
+---
+
 ## 1. Privacy Framework & Outbound Network Governance
 
 Mundus is built with a strict, defense-in-depth **Privacy Framework**. No feature may perform undocumented or unguarded external network requests.

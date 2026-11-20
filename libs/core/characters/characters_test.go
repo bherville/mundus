@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -1062,5 +1063,288 @@ func TestSavedVarsWatcher_EmitsOnUpdate(t *testing.T) {
 	case <-updated:
 	case <-time.After(3 * time.Second):
 		t.Fatal("expected StartSavedVarsWatcher to notify when MundusAdvisor.lua changes")
+	}
+}
+
+func setupTagTestEnv(t *testing.T) (string, string, *stubStore, *Manager) {
+	t.Helper()
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
+
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	if err := os.MkdirAll(addonsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	settingsPath := filepath.Join(liveDir, "AddOnSettings.txt")
+	initialSettings := strings.Join([]string{
+		"#Version 101038",
+		"#AddOnsEnabled 1",
+		"#Default",
+		"LibAddonMenu 1",
+		"CombatMetrics 0",
+		"PvPMeter 0",
+		"#NA Megaserver-Valmorian",
+		"CombatMetrics 0",
+		"PvPMeter 0",
+		"#NA Megaserver-OtherChar",
+		"CombatMetrics 1",
+		"PvPMeter 0",
+		"",
+	}, "\n")
+	if err := os.WriteFile(settingsPath, []byte(initialSettings), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	st := &stubStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts: map[string]store.Context{
+				"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir},
+			},
+		},
+	}
+
+	mgr, err := NewManager(st, filepath.Join(tmp, "portraits"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tmp, settingsPath, st, mgr
+}
+
+func createSavedTestProfile(t *testing.T, st store.LocalStorer, name string, addons map[string]bool) profile.Profile {
+	t.Helper()
+	pm := profile.NewManager(st)
+	if err := pm.SaveProfile(name); err != nil {
+		t.Fatalf("SaveProfile(%s) failed: %v", name, err)
+	}
+	profiles, err := pm.ListProfiles()
+	if err != nil {
+		t.Fatalf("ListProfiles failed: %v", err)
+	}
+	var created profile.Profile
+	for _, p := range profiles {
+		if p.Name == name {
+			created = p
+		}
+	}
+	if created.ID == "" {
+		t.Fatalf("expected created profile %q to have an ID", name)
+	}
+	for addonDir, enabled := range addons {
+		if err := pm.SetProfileAddonEnabled(created.ID, addonDir, enabled); err != nil {
+			t.Fatalf("SetProfileAddonEnabled(%s, %s) failed: %v", created.ID, addonDir, err)
+		}
+	}
+	return created
+}
+
+func TestNormalizeCharacterTagsAndMappingKeys(t *testing.T) {
+	if r, err := NormalizeRole(" DPS "); err != nil || r != RoleDPS {
+		t.Fatalf("expected dps, got %q err=%v", r, err)
+	}
+	if r, err := NormalizeRole("None"); err != nil || r != RoleNone {
+		t.Fatalf("expected empty role for None, got %q err=%v", r, err)
+	}
+	if _, err := NormalizeRole("bard"); err == nil {
+		t.Fatalf("expected error for invalid role")
+	}
+
+	if e, err := NormalizeEnvironment("PvP"); err != nil || e != EnvironmentPvP {
+		t.Fatalf("expected pve/pvp normalized, got %q err=%v", e, err)
+	}
+	if e, err := NormalizeEnvironment("unset"); err != nil || e != EnvironmentNone {
+		t.Fatalf("expected empty env for unset, got %q err=%v", e, err)
+	}
+	if _, err := NormalizeEnvironment("arena"); err == nil {
+		t.Fatalf("expected error for invalid environment")
+	}
+
+	if k, err := NormalizeAutoSwitchMappingKey("DPS|PvE"); err != nil || k != "dps+pve" {
+		t.Fatalf("expected dps+pve, got %q err=%v", k, err)
+	}
+	if k, err := NormalizeAutoSwitchMappingKey("ROLE:Healer"); err != nil || k != "role:healer" {
+		t.Fatalf("expected role:healer, got %q err=%v", k, err)
+	}
+	if k, err := NormalizeAutoSwitchMappingKey("env:pvp"); err != nil || k != "env:pvp" {
+		t.Fatalf("expected env:pvp, got %q err=%v", k, err)
+	}
+	if _, err := NormalizeAutoSwitchMappingKey("invalid+key"); err == nil {
+		t.Fatalf("expected error for invalid mapping key")
+	}
+}
+
+func TestCharacterTags_PersistenceAndOffByDefaultSafety(t *testing.T) {
+	_, settingsPath, st, mgr := setupTagTestEnv(t)
+	pDps := createSavedTestProfile(t, st, "DPS PvE", map[string]bool{
+		"CombatMetrics": true,
+		"PvPMeter":      false,
+	})
+
+	// Configure a mapping while Enabled remains false (off by default)
+	cfg, err := mgr.SetAutoSwitchConfig(domain.CharacterAutoSwitchConfig{
+		Enabled: false,
+		Mappings: map[string]string{
+			"dps+pve": pDps.ID,
+		},
+	})
+	if err != nil {
+		t.Fatalf("SetAutoSwitchConfig failed: %v", err)
+	}
+	if cfg.Enabled {
+		t.Fatalf("expected Enabled=false")
+	}
+
+	beforeBytes, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := mgr.SetCharacterTags("char:NA Megaserver-Valmorian", "DPS", "PvE")
+	if err != nil {
+		t.Fatalf("SetCharacterTags failed: %v", err)
+	}
+	if res.Character.Role != RoleDPS || res.Character.Environment != EnvironmentPvE {
+		t.Fatalf("unexpected updated character tags: %+v", res.Character)
+	}
+	if res.SwitchedProfileID != "" {
+		t.Fatalf("expected no profile switch when auto-switch is disabled, got %q", res.SwitchedProfileID)
+	}
+
+	afterBytes, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(beforeBytes) != string(afterBytes) {
+		t.Fatalf("expected AddOnSettings.txt to remain untouched when auto-switch is disabled")
+	}
+
+	// Verify List() hydrates persisted tags
+	chars, err := mgr.List()
+	if err != nil {
+		t.Fatalf("List failed: %v", err)
+	}
+	var valmorian *Character
+	for i := range chars {
+		if chars[i].Key == "char:NA Megaserver-Valmorian" {
+			valmorian = &chars[i]
+		}
+	}
+	if valmorian == nil || valmorian.Role != RoleDPS || valmorian.Environment != EnvironmentPvE {
+		t.Fatalf("expected List() to hydrate Role=dps, Environment=pve, got %+v", valmorian)
+	}
+
+	// Clearing both tags removes entry from config
+	res, err = mgr.SetCharacterTags("Valmorian", "none", "none")
+	if err != nil {
+		t.Fatalf("clearing tags failed: %v", err)
+	}
+	if res.Character.Role != "" || res.Character.Environment != "" {
+		t.Fatalf("expected cleared tags, got role=%q env=%q", res.Character.Role, res.Character.Environment)
+	}
+	if _, exists := st.cfg.CharacterTags["char:NA Megaserver-Valmorian"]; exists {
+		t.Fatalf("expected CharacterTags entry to be deleted when both tags are cleared")
+	}
+}
+
+func TestCharacterTags_AutoSwitchPrecedenceScopedAndMissingProfile(t *testing.T) {
+	_, settingsPath, st, mgr := setupTagTestEnv(t)
+
+	pCombo := createSavedTestProfile(t, st, "Healer PvP", map[string]bool{
+		"CombatMetrics": false,
+		"PvPMeter":      true,
+	})
+	pRole := createSavedTestProfile(t, st, "Healer Fallback", map[string]bool{
+		"CombatMetrics": true,
+		"PvPMeter":      false,
+	})
+	pEnv := createSavedTestProfile(t, st, "PvP Fallback", map[string]bool{
+		"CombatMetrics": false,
+		"PvPMeter":      true,
+	})
+
+	_, err := mgr.SetAutoSwitchConfig(domain.CharacterAutoSwitchConfig{
+		Enabled: true,
+		Mappings: map[string]string{
+			"healer+pvp": pCombo.ID,
+			"role:healer": pRole.ID,
+			"env:pvp":     pEnv.ID,
+			"tank+pve":    "missing-profile-id",
+		},
+	})
+	if err != nil {
+		t.Fatalf("SetAutoSwitchConfig failed: %v", err)
+	}
+
+	// 1. Combo precedence (healer+pvp beats role:healer and env:pvp) and strictly scoped to Valmorian
+	res, err := mgr.SetCharacterTags("Valmorian", "healer", "pvp")
+	if err != nil {
+		t.Fatalf("SetCharacterTags healer+pvp failed: %v", err)
+	}
+	if res.SwitchedProfileID != pCombo.ID || res.SwitchedProfileName != "Healer PvP" {
+		t.Fatalf("expected combo profile %s, got %+v", pCombo.ID, res)
+	}
+
+	valScope, err := profile.ParseAddOnSettingsScoped(settingsPath, "char:NA Megaserver-Valmorian", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if valScope["PvPMeter"] != true || valScope["CombatMetrics"] != false {
+		t.Fatalf("expected Valmorian scoped settings to reflect Healer PvP profile, got %+v", valScope)
+	}
+
+	otherScope, err := profile.ParseAddOnSettingsScoped(settingsPath, "char:NA Megaserver-OtherChar", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if otherScope["CombatMetrics"] != true || otherScope["PvPMeter"] != false {
+		t.Fatalf("expected OtherChar to remain untouched, got %+v", otherScope)
+	}
+
+	// 2. Role fallback (healer + pve -> role:healer)
+	res, err = mgr.SetCharacterTags("Valmorian", "healer", "pve")
+	if err != nil {
+		t.Fatalf("SetCharacterTags healer+pve failed: %v", err)
+	}
+	if res.SwitchedProfileID != pRole.ID {
+		t.Fatalf("expected role fallback profile %s, got %+v", pRole.ID, res)
+	}
+
+	// 3. Environment fallback (dps + pvp -> env:pvp)
+	res, err = mgr.SetCharacterTags("Valmorian", "dps", "pvp")
+	if err != nil {
+		t.Fatalf("SetCharacterTags dps+pvp failed: %v", err)
+	}
+	if res.SwitchedProfileID != pEnv.ID {
+		t.Fatalf("expected env fallback profile %s, got %+v", pEnv.ID, res)
+	}
+
+	// 4. Missing profile handling preserves tag save and reports non-fatal AutoSwitchError
+	res, err = mgr.SetCharacterTags("Valmorian", "tank", "pve")
+	if err != nil {
+		t.Fatalf("SetCharacterTags tank+pve should not return fatal error: %v", err)
+	}
+	if res.Character.Role != RoleTank || res.Character.Environment != EnvironmentPvE {
+		t.Fatalf("expected tags to persist despite missing profile, got %+v", res.Character)
+	}
+	if res.AutoSwitchSkipped != "missing_profile" || res.AutoSwitchError == "" {
+		t.Fatalf("expected missing_profile warning, got %+v", res)
+	}
+
+	// 5. Setting both to None never triggers profile switching
+	res, err = mgr.SetCharacterTags("Valmorian", "none", "none")
+	if err != nil {
+		t.Fatalf("SetCharacterTags none/none failed: %v", err)
+	}
+	if res.SwitchedProfileID != "" || res.AutoSwitchError != "" {
+		t.Fatalf("expected no switch when tags cleared, got %+v", res)
 	}
 }

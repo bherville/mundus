@@ -337,4 +337,17 @@ type VendorWatchItem struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// CharacterTags stores user-assigned Role and Environment labels for an ESO character.
+type CharacterTags struct {
+	Role        string `json:"role,omitempty" mapstructure:"role"`
+	Environment string `json:"environment,omitempty" mapstructure:"environment"`
+}
+
+// CharacterAutoSwitchConfig configures optional, off-by-default automatic addon profile
+// switching when a character's Role or Environment changes.
+type CharacterAutoSwitchConfig struct {
+	Enabled  bool              `json:"enabled" mapstructure:"enabled"`
+	Mappings map[string]string `json:"mappings,omitempty" mapstructure:"mappings"`
+}
+
 

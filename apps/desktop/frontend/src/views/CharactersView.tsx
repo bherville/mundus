@@ -14,9 +14,11 @@ import {
   Clock,
   MapPin,
   Users,
+  SlidersHorizontal,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "react-hot-toast";
+import { useTranslation } from "react-i18next";
 import { useCharacterStore } from "../stores/characterStore";
 import { useAddonStore } from "../stores/addonStore";
 import { CharacterCard } from "../components/characters/CharacterCard";
@@ -26,6 +28,11 @@ import { StatsPanel } from "../components/characters/StatsPanel";
 import { AppearancePanel } from "../components/characters/AppearancePanel";
 import { CompanionsPanel } from "../components/characters/CompanionsPanel";
 import { PortraitPickerModal } from "../components/characters/PortraitPickerModal";
+import { CharacterAutoSwitchModal } from "../components/characters/CharacterAutoSwitchModal";
+import {
+  ENVIRONMENT_OPTIONS,
+  ROLE_OPTIONS,
+} from "../components/characters/characterTags";
 import { HelpButton } from "../components/help/HelpButton";
 import { EmptyState, ErrorBox, LoadingView } from "../components/UIComponents";
 import { EventsOn, EventsOff } from "../../wailsjs/runtime/runtime";
@@ -33,14 +40,21 @@ import { EventsOn, EventsOff } from "../../wailsjs/runtime/runtime";
 type DetailTab = "overview" | "gear" | "stats" | "appearance" | "companions";
 
 export const CharactersView: React.FC = () => {
+  const { t } = useTranslation();
   const {
     characters,
     status,
     selectedKey,
+    autoSwitchConfig,
+    roleFilter,
+    environmentFilter,
     loading,
     error,
     refreshAll,
     selectCharacter,
+    setRoleFilter,
+    setEnvironmentFilter,
+    setCharacterTags,
   } = useCharacterStore();
   const { installAddon } = useAddonStore();
 
@@ -48,6 +62,7 @@ export const CharactersView: React.FC = () => {
   const [accountFilter, setAccountFilter] = useState<string>("all");
   const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [autoSwitchOpen, setAutoSwitchOpen] = useState(false);
   const [installingAdvisor, setInstallingAdvisor] = useState(false);
 
   useEffect(() => {
@@ -86,6 +101,18 @@ export const CharactersView: React.FC = () => {
       if (accountFilter !== "all" && c.account_name !== accountFilter) {
         return false;
       }
+      const charRole = (c.role || "").toLowerCase();
+      if (roleFilter === "unassigned") {
+        if (charRole !== "") return false;
+      } else if (roleFilter !== "all" && charRole !== roleFilter) {
+        return false;
+      }
+      const charEnv = (c.environment || "").toLowerCase();
+      if (environmentFilter === "unassigned") {
+        if (charEnv !== "") return false;
+      } else if (environmentFilter !== "all" && charEnv !== environmentFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         c.name.toLowerCase().includes(q) ||
@@ -95,7 +122,7 @@ export const CharactersView: React.FC = () => {
         (c.server || "").toLowerCase().includes(q)
       );
     });
-  }, [characters, searchQuery, accountFilter]);
+  }, [characters, searchQuery, accountFilter, roleFilter, environmentFilter]);
 
   const selectedCharacter = useMemo(() => {
     if (filteredCharacters.length === 0) return null;
@@ -167,7 +194,7 @@ export const CharactersView: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           {status?.characters_module_detected && (
             <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal/70 border border-eso-charcoal text-xs text-eso-stone">
               <Camera className="w-3.5 h-3.5 text-eso-gold" />
@@ -177,6 +204,29 @@ export const CharactersView: React.FC = () => {
               </strong>
             </span>
           )}
+          <button
+            type="button"
+            onClick={() => setAutoSwitchOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal/80 text-eso-light text-sm font-medium border border-eso-charcoal transition-colors cursor-pointer"
+          >
+            <SlidersHorizontal className="w-4 h-4 text-eso-gold" />
+            <span>
+              {t("characters.autoSwitch.button", {
+                defaultValue: "Auto-Switch",
+              })}
+            </span>
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
+                autoSwitchConfig?.enabled
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
+                  : "bg-eso-navy text-eso-stone border border-eso-charcoal"
+              }`}
+            >
+              {autoSwitchConfig?.enabled
+                ? t("characters.autoSwitch.statusOn", { defaultValue: "On" })
+                : t("characters.autoSwitch.statusOff", { defaultValue: "Off" })}
+            </span>
+          </button>
           <button
             type="button"
             onClick={() => refreshAll()}
@@ -276,12 +326,95 @@ export const CharactersView: React.FC = () => {
                   ))}
                 </select>
               )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  aria-label={t("characters.filters.roleAria", {
+                    defaultValue: "Filter by character role",
+                  })}
+                  className="px-2.5 py-2 rounded-lg bg-eso-navy border border-eso-charcoal text-xs text-eso-light focus:outline-none focus:border-eso-gold"
+                >
+                  <option value="all">
+                    {t("characters.filters.allRoles", {
+                      defaultValue: "All Roles",
+                    })}
+                  </option>
+                  <option value="dps">
+                    {t("characters.roles.dps", { defaultValue: "DPS" })}
+                  </option>
+                  <option value="healer">
+                    {t("characters.roles.healer", { defaultValue: "Healer" })}
+                  </option>
+                  <option value="tank">
+                    {t("characters.roles.tank", { defaultValue: "Tank" })}
+                  </option>
+                  <option value="unassigned">
+                    {t("characters.filters.unassigned", {
+                      defaultValue: "Unassigned",
+                    })}
+                  </option>
+                </select>
+
+                <select
+                  value={environmentFilter}
+                  onChange={(e) => setEnvironmentFilter(e.target.value)}
+                  aria-label={t("characters.filters.environmentAria", {
+                    defaultValue: "Filter by character environment",
+                  })}
+                  className="px-2.5 py-2 rounded-lg bg-eso-navy border border-eso-charcoal text-xs text-eso-light focus:outline-none focus:border-eso-gold"
+                >
+                  <option value="all">
+                    {t("characters.filters.allEnvironments", {
+                      defaultValue: "All Environments",
+                    })}
+                  </option>
+                  <option value="pve">
+                    {t("characters.environments.pve", { defaultValue: "PvE" })}
+                  </option>
+                  <option value="pvp">
+                    {t("characters.environments.pvp", { defaultValue: "PvP" })}
+                  </option>
+                  <option value="unassigned">
+                    {t("characters.filters.unassigned", {
+                      defaultValue: "Unassigned",
+                    })}
+                  </option>
+                </select>
+              </div>
             </div>
 
             <div className="space-y-2 max-h-[68vh] overflow-y-auto pr-1">
               {filteredCharacters.length === 0 ? (
-                <div className="p-4 rounded-xl border border-eso-charcoal text-center text-xs text-eso-stone">
-                  No characters match &quot;{searchQuery}&quot;.
+                <div className="p-4 rounded-xl border border-eso-charcoal text-center text-xs text-eso-stone space-y-2">
+                  <p>
+                    {searchQuery.trim()
+                      ? `No characters match "${searchQuery}".`
+                      : t("characters.filters.noMatches", {
+                          defaultValue:
+                            "No characters match the active filters.",
+                        })}
+                  </p>
+                  {(roleFilter !== "all" ||
+                    environmentFilter !== "all" ||
+                    accountFilter !== "all" ||
+                    searchQuery.trim() !== "") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setAccountFilter("all");
+                        setRoleFilter("all");
+                        setEnvironmentFilter("all");
+                      }}
+                      className="text-eso-gold hover:underline font-medium cursor-pointer"
+                    >
+                      {t("characters.filters.clearFilters", {
+                        defaultValue: "Clear filters",
+                      })}
+                    </button>
+                  )}
                 </div>
               ) : (
                 filteredCharacters.map((char) => (
@@ -378,7 +511,7 @@ export const CharactersView: React.FC = () => {
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
                       <button
                         type="button"
                         onClick={() => setPickerOpen(true)}
@@ -387,6 +520,66 @@ export const CharactersView: React.FC = () => {
                         <Camera className="w-3.5 h-3.5" />
                         <span>Change Portrait</span>
                       </button>
+
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-eso-charcoal/70 border border-eso-charcoal">
+                        <label
+                          htmlFor="character-role-select"
+                          className="text-[11px] font-semibold uppercase tracking-wider text-eso-stone"
+                        >
+                          {t("characters.roles.label", { defaultValue: "Role" })}
+                        </label>
+                        <select
+                          id="character-role-select"
+                          aria-label="Character Role"
+                          value={(selectedCharacter.role || "").toLowerCase()}
+                          onChange={(e) =>
+                            setCharacterTags(
+                              selectedCharacter.key,
+                              e.target.value,
+                              selectedCharacter.environment || "",
+                            )
+                          }
+                          className="bg-eso-navy border border-eso-charcoal rounded px-2 py-0.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold cursor-pointer"
+                        >
+                          {ROLE_OPTIONS.map((opt) => (
+                            <option key={opt.value || "none"} value={opt.value}>
+                              {t(opt.i18nKey, { defaultValue: opt.fallback })}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-eso-charcoal/70 border border-eso-charcoal">
+                        <label
+                          htmlFor="character-environment-select"
+                          className="text-[11px] font-semibold uppercase tracking-wider text-eso-stone"
+                        >
+                          {t("characters.environments.label", {
+                            defaultValue: "Environment",
+                          })}
+                        </label>
+                        <select
+                          id="character-environment-select"
+                          aria-label="Character Environment"
+                          value={(selectedCharacter.environment || "").toLowerCase()}
+                          onChange={(e) =>
+                            setCharacterTags(
+                              selectedCharacter.key,
+                              selectedCharacter.role || "",
+                              e.target.value,
+                            )
+                          }
+                          className="bg-eso-navy border border-eso-charcoal rounded px-2 py-0.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold cursor-pointer"
+                        >
+                          {ENVIRONMENT_OPTIONS.map((opt) => (
+                            <option key={opt.value || "none"} value={opt.value}>
+                              {t(opt.i18nKey, { defaultValue: opt.fallback })}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <HelpButton topicId="characters#roles-environments-and-auto-switch" />
 
                       {selectedCharacter.companions?.active_name && (
                         <button
@@ -586,6 +779,11 @@ export const CharactersView: React.FC = () => {
           onClose={() => setPickerOpen(false)}
         />
       )}
+
+      <CharacterAutoSwitchModal
+        isOpen={autoSwitchOpen}
+        onClose={() => setAutoSwitchOpen(false)}
+      />
     </div>
   );
 };

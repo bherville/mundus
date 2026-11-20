@@ -176,6 +176,7 @@ describe("CharactersView", () => {
   const mockRefreshAll = vi.fn().mockResolvedValue(undefined);
   const mockFetchScreenshots = vi.fn().mockResolvedValue(undefined);
   const mockInstallAddon = vi.fn().mockResolvedValue(undefined);
+  const mockSetCharacterTags = vi.fn().mockResolvedValue(null);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -208,11 +209,15 @@ describe("CharactersView", () => {
         } as any,
       ],
       selectedKey: sampleCharacter.key,
+      autoSwitchConfig: { enabled: false, mappings: {} },
+      roleFilter: "all",
+      environmentFilter: "all",
       loading: false,
       loadingScreenshots: false,
       error: null,
       refreshAll: mockRefreshAll,
       fetchScreenshots: mockFetchScreenshots,
+      setCharacterTags: mockSetCharacterTags,
     });
   });
 
@@ -481,5 +486,93 @@ describe("CharactersView", () => {
     handler();
 
     expect(mockRefreshAll).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows selecting Role and Environment dropdowns for a character", () => {
+    useCharacterStore.setState({
+      characters: [
+        {
+          ...sampleCharacter,
+          role: "dps",
+          environment: "pve",
+        } as any,
+      ],
+    });
+
+    render(<CharactersView />);
+
+    const roleSelect = screen.getByLabelText("Character Role") as HTMLSelectElement;
+    const envSelect = screen.getByLabelText("Character Environment") as HTMLSelectElement;
+    expect(roleSelect.value).toBe("dps");
+    expect(envSelect.value).toBe("pve");
+
+    fireEvent.change(roleSelect, { target: { value: "healer" } });
+    expect(mockSetCharacterTags).toHaveBeenCalledWith(
+      sampleCharacter.key,
+      "healer",
+      "pve",
+    );
+
+    fireEvent.change(envSelect, { target: { value: "pvp" } });
+    expect(mockSetCharacterTags).toHaveBeenCalledWith(
+      sampleCharacter.key,
+      "dps",
+      "pvp",
+    );
+  });
+
+  it("filters character roster by Role, Environment, and Unassigned", () => {
+    useCharacterStore.setState({
+      characters: [
+        {
+          ...sampleCharacter,
+          key: "char:NA-Valmorian",
+          name: "Valmorian",
+          role: "dps",
+          environment: "pve",
+        } as any,
+        {
+          ...sampleCharacter,
+          key: "char:NA-Lyra",
+          name: "Lyra",
+          role: "tank",
+          environment: "pvp",
+        } as any,
+        {
+          ...sampleCharacter,
+          key: "char:NA-Alt",
+          name: "UnassignedAlt",
+          role: "",
+          environment: "",
+        } as any,
+      ],
+      selectedKey: "char:NA-Valmorian",
+    });
+
+    render(<CharactersView />);
+
+    const roleFilterSelect = screen.getByLabelText("Filter by character role");
+    const envFilterSelect = screen.getByLabelText("Filter by character environment");
+
+    // Filter by Tank
+    fireEvent.change(roleFilterSelect, { target: { value: "tank" } });
+    expect(screen.getAllByText("Lyra").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("UnassignedAlt")).not.toBeInTheDocument();
+
+    // Filter by Unassigned role + Unassigned environment
+    fireEvent.change(roleFilterSelect, { target: { value: "unassigned" } });
+    fireEvent.change(envFilterSelect, { target: { value: "unassigned" } });
+    expect(screen.getAllByText("UnassignedAlt").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("Lyra")).not.toBeInTheDocument();
+  });
+
+  it("opens the Auto-Switch modal from the Characters header button", () => {
+    render(<CharactersView />);
+    fireEvent.click(screen.getByRole("button", { name: /Auto-Switch/i }));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /Automatic Profile Switching/i }),
+    ).toBeInTheDocument();
   });
 });

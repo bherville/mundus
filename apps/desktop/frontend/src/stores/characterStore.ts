@@ -8,8 +8,11 @@ import {
   ClearCharacterPortrait,
   SetCharacterEmblemPortrait,
   MatchCharacterAutoCapture,
+  SetCharacterTags,
+  GetCharacterAutoSwitchConfig,
+  SetCharacterAutoSwitchConfig,
 } from "../../wailsjs/go/main/App";
-import { characters as charModels } from "../../wailsjs/go/models";
+import { characters as charModels, domain } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
 
 interface CharacterState {
@@ -17,6 +20,9 @@ interface CharacterState {
   status: charModels.ShowcaseStatus | null;
   screenshots: charModels.ScreenshotInfo[];
   selectedKey: string | null;
+  autoSwitchConfig: domain.CharacterAutoSwitchConfig;
+  roleFilter: string;
+  environmentFilter: string;
   loading: boolean;
   loadingScreenshots: boolean;
   error: string | null;
@@ -24,8 +30,19 @@ interface CharacterState {
   fetchCharacters: () => Promise<void>;
   fetchStatus: () => Promise<void>;
   fetchScreenshots: () => Promise<void>;
+  fetchAutoSwitchConfig: () => Promise<void>;
   refreshAll: () => Promise<void>;
   selectCharacter: (key: string | null) => void;
+  setRoleFilter: (role: string) => void;
+  setEnvironmentFilter: (environment: string) => void;
+  setCharacterTags: (
+    key: string,
+    role: string,
+    environment: string,
+  ) => Promise<charModels.TagUpdateResult | null>;
+  saveAutoSwitchConfig: (
+    cfg: domain.CharacterAutoSwitchConfig,
+  ) => Promise<domain.CharacterAutoSwitchConfig>;
   setPortrait: (key: string, path: string) => Promise<boolean>;
   pickAndSetPortrait: (key: string) => Promise<boolean>;
   clearPortrait: (key: string) => Promise<boolean>;
@@ -38,6 +55,9 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   status: null,
   screenshots: [],
   selectedKey: null,
+  autoSwitchConfig: { enabled: false, mappings: {} },
+  roleFilter: "all",
+  environmentFilter: "all",
   loading: false,
   loadingScreenshots: false,
   error: null,
@@ -86,12 +106,91 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
     }
   },
 
+  fetchAutoSwitchConfig: async () => {
+    try {
+      const cfg = await GetCharacterAutoSwitchConfig();
+      set({
+        autoSwitchConfig: {
+          enabled: Boolean(cfg?.enabled),
+          mappings: cfg?.mappings || {},
+        },
+      });
+    } catch {
+      // Non-fatal: retain default off state
+    }
+  },
+
   refreshAll: async () => {
-    await Promise.all([get().matchAutoCapture(), get().fetchStatus()]);
+    await Promise.all([
+      get().matchAutoCapture(),
+      get().fetchStatus(),
+      get().fetchAutoSwitchConfig(),
+    ]);
     await get().fetchCharacters();
   },
 
   selectCharacter: (key) => set({ selectedKey: key }),
+
+  setRoleFilter: (roleFilter) => set({ roleFilter }),
+
+  setEnvironmentFilter: (environmentFilter) => set({ environmentFilter }),
+
+  setCharacterTags: async (key, role, environment) => {
+    try {
+      const res = await SetCharacterTags(key, role, environment);
+      if (res?.character) {
+        set((state) => ({
+          characters: state.characters.map((c) =>
+            c.key === res.character.key
+              ? {
+                  ...c,
+                  role: res.character.role,
+                  environment: res.character.environment,
+                }
+              : c,
+          ),
+        }));
+      }
+      const charName = res?.character?.name || key;
+      if (res?.auto_switch_error) {
+        toast.error(
+          `Updated ${charName} tags, but auto-switch skipped: ${res.auto_switch_error}`,
+        );
+      } else if (res?.switched_profile_name || res?.switched_profile_id) {
+        const profLabel =
+          res.switched_profile_name || res.switched_profile_id;
+        toast.success(
+          `Updated ${charName} and applied profile "${profLabel}"`,
+        );
+      } else {
+        toast.success(`Updated ${charName} tags`);
+      }
+      return res;
+    } catch (err: any) {
+      toast.error(
+        err?.message || String(err) || "Failed to update character tags",
+      );
+      return null;
+    }
+  },
+
+  saveAutoSwitchConfig: async (cfg) => {
+    try {
+      const saved = await SetCharacterAutoSwitchConfig(cfg);
+      const normalized: domain.CharacterAutoSwitchConfig = {
+        enabled: Boolean(saved?.enabled),
+        mappings: saved?.mappings || {},
+      };
+      set({ autoSwitchConfig: normalized });
+      toast.success("Auto-switch settings saved");
+      return normalized;
+    } catch (err: any) {
+      const msg =
+        err?.message || String(err) || "Failed to save auto-switch settings";
+      toast.error(msg);
+      throw new Error(msg);
+    }
+  },
 
   setPortrait: async (key, path) => {
     try {
