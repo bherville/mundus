@@ -1011,7 +1011,7 @@ Track Elder Scrolls Online weekly vendor reset schedules and rotating stock
 Track weekly rotating vendor inventories and reset schedules for:
   • Adhazabi Aba-daro (The Golden Vendor in Cyrodiil)
   • Dalvin Lindres (The Golden's Assistant in Cyrodiil)
-  • Zanil Theran (Luxury Furnisher in Coldharbour)
+  • Zanil Theran (Luxury Furnisher in Coldharbour / Craglorn)
   • Filer Ool (Infinite Archive in Apocrypha)
   • Tel Var Equipment Merchant (Imperial City Sewers)
   • Chronicler Firandil (Script Merchant in The Scholarium)

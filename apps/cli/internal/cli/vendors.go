@@ -18,7 +18,7 @@ func VendorsCmd() *cobra.Command {
 		Long: `Track weekly rotating vendor inventories and reset schedules for:
   • Adhazabi Aba-daro (The Golden Vendor in Cyrodiil)
   • Dalvin Lindres (The Golden's Assistant in Cyrodiil)
-  • Zanil Theran (Luxury Furnisher in Coldharbour)
+  • Zanil Theran (Luxury Furnisher in Coldharbour / Craglorn)
   • Filer Ool (Infinite Archive in Apocrypha)
   • Tel Var Equipment Merchant (Imperial City Sewers)
   • Chronicler Firandil (Script Merchant in The Scholarium)
@@ -263,7 +263,7 @@ func vendorsHistoryCmd() *cobra.Command {
 
 				rows = append(rows, []string{
 					rot.RotationID,
-					rot.StartTime.Format("2006-01-02"),
+					rot.StartTime.UTC().Format("2006-01-02"),
 					summary,
 				})
 

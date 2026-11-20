@@ -52,7 +52,7 @@ function makePvPRing(
 
 export function getBaselineVendorRotations(): VendorRotation[] {
   // Current active cycles (November 2026 / 2026-W46 - Whitestrake's Mayhem)
-  const weekendStart = "2026-11-13T00:00:00Z";
+  const weekendStart = "2026-11-14T00:00:00Z";
   const weekendEnd = "2026-11-16T12:00:00Z";
   const tuesdayStart = "2026-11-10T10:00:00Z";
   const tuesdayEnd = "2026-11-17T10:00:00Z";
@@ -570,7 +570,7 @@ export function getBaselineVendorHistory(vendorId: string): VendorRotation[] {
   const current = getBaselineVendorRotations().find(
     (r) => r.vendor_id === vendorId,
   );
-  const previousWeekendStart = "2026-11-06T00:00:00Z";
+  const previousWeekendStart = "2026-11-07T00:00:00Z";
   const previousWeekendEnd = "2026-11-09T12:00:00Z";
   const previousTuesdayStart = "2026-11-03T10:00:00Z";
   const previousTuesdayEnd = "2026-11-10T10:00:00Z";

@@ -5,6 +5,7 @@ import {
   fetchAndParseVendor,
   syncAllVendors,
   computeRotationAppearances,
+  getWeekendRotationWindow,
   VENDOR_URL_CONFIG,
 } from "./scraper";
 
@@ -149,7 +150,7 @@ describe("Dynamic Vendor Scraper", () => {
     expect(rot.vendor_id).toBe("golden_vendor");
     expect(rot.rotation_id).toBe("2026-W45");
     expect(rot.start_time).toBe("2026-11-07T00:00:00Z");
-    expect(rot.end_time).toBe("2026-11-09T23:59:59Z");
+    expect(rot.end_time).toBe("2026-11-09T12:00:00Z");
     expect(rot.items).toHaveLength(2);
 
     const zaan = rot.items[0];
@@ -702,5 +703,48 @@ describe("Dynamic Vendor Scraper", () => {
     expect(result.sourceResults).toHaveLength(2);
     expect(result.sourceResults[0].status).toBe("success");
     expect(result.sourceResults[1].status).toBe("skipped");
+  });
+
+  it("computes Saturday 00:00Z to Monday 12:00Z weekend rotation windows", () => {
+    // Saturday 00:00Z (arrival)
+    const satStart = getWeekendRotationWindow(new Date("2026-11-14T00:00:00Z"));
+    expect(satStart.rotationId).toBe("2026-W46");
+    expect(satStart.startTime).toBe("2026-11-14T00:00:00Z");
+    expect(satStart.endTime).toBe("2026-11-16T12:00:00Z");
+
+    // Monday 11:59Z (still active, keeps Saturday's ISO week W46)
+    const monMorning = getWeekendRotationWindow(
+      new Date("2026-11-16T11:59:59Z"),
+    );
+    expect(monMorning.rotationId).toBe("2026-W46");
+    expect(monMorning.startTime).toBe("2026-11-14T00:00:00Z");
+    expect(monMorning.endTime).toBe("2026-11-16T12:00:00Z");
+
+    // Friday 23:59Z (before Saturday arrival -> anchors to previous weekend)
+    const friNight = getWeekendRotationWindow(new Date("2026-11-13T23:59:59Z"));
+    expect(friNight.rotationId).toBe("2026-W45");
+    expect(friNight.startTime).toBe("2026-11-07T00:00:00Z");
+    expect(friNight.endTime).toBe("2026-11-09T12:00:00Z");
+  });
+
+  it("normalizes Friday-labeled weekend scraped dates to Saturday 00:00Z and Monday 12:00Z", () => {
+    const fridayLabeledHtml = `
+      <div>
+        <h2>Luxury Vendor - Week 46, 2026</h2>
+        <span>2026-11-13 - 2026-11-16</span>
+        <div class="flex items-center gap-4 p-4 bg-[#101010]">
+          <a href="/en/furniture/test" title="Test Furnishing">Test Furnishing</a>
+          <span>50,000 Gold</span>
+        </div>
+      </div>
+    `;
+    const rotations = parseVendorPageHtml(
+      fridayLabeledHtml,
+      "luxury_furnisher",
+      "https://eso-hub.com/en/luxury-furnisher",
+    );
+    expect(rotations).toHaveLength(1);
+    expect(rotations[0].start_time).toBe("2026-11-14T00:00:00Z");
+    expect(rotations[0].end_time).toBe("2026-11-16T12:00:00Z");
   });
 });

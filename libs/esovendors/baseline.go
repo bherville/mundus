@@ -34,7 +34,7 @@ func makePvPRing(id, name, setName, trait string, appearances int, lastSeen stri
 // GetBaselineRotations returns baseline rotation data for all 6 vendors.
 // Used when offline or as a fallback when the remote feed server has not yet published data.
 func GetBaselineRotations() []VendorRotation {
-	weekendStart := time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC)
+	weekendStart := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
 	weekendEnd := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
 	tuesdayStart := time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)
 	tuesdayEnd := time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC)
@@ -458,7 +458,7 @@ func GetBaselineHistory(id VendorID) []VendorRotation {
 		}
 	}
 
-	previousWeekendStart := time.Date(2026, 11, 6, 0, 0, 0, 0, time.UTC)
+	previousWeekendStart := time.Date(2026, 11, 7, 0, 0, 0, 0, time.UTC)
 	previousWeekendEnd := time.Date(2026, 11, 9, 12, 0, 0, 0, time.UTC)
 
 	res := []VendorRotation{}

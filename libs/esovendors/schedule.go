@@ -45,57 +45,51 @@ func StatusAt(id VendorID, now time.Time) VendorScheduleStatus {
 	return calculateTuesdayStatus(id, nowUTC)
 }
 
-// calculateWeekendStatus computes the weekend vendor schedule (Golden & Luxury):
-// Active: Friday 00:00 UTC to Monday 12:00 UTC (84 hours).
-// Inactive: Monday 12:00 UTC to Friday 00:00 UTC.
+// calculateWeekendStatus computes the weekend vendor schedule (Golden, Golden's Assistant, & Luxury):
+// Active: Saturday 00:00 UTC to Monday 12:00 UTC (60 hours).
+// Inactive: Monday 12:00 UTC to Saturday 00:00 UTC.
 func calculateWeekendStatus(id VendorID, nowUTC time.Time) VendorScheduleStatus {
-	// Find Friday 00:00 UTC of the current week cycle.
+	// Find Saturday 00:00 UTC of the current week cycle.
 	// In Go: Sunday = 0, Monday = 1, Tuesday = 2, Wednesday = 3, Thursday = 4, Friday = 5, Saturday = 6
 	weekday := nowUTC.Weekday()
 
-	// Calculate offset to the most recent Friday 00:00 UTC
-	var daysSinceFriday int
+	// Calculate offset to the most recent Saturday 00:00 UTC
+	var daysSinceSaturday int
 	switch weekday {
-	case time.Friday:
-		daysSinceFriday = 0
 	case time.Saturday:
-		daysSinceFriday = 1
+		daysSinceSaturday = 0
 	case time.Sunday:
-		daysSinceFriday = 2
+		daysSinceSaturday = 1
 	case time.Monday:
-		daysSinceFriday = 3
+		daysSinceSaturday = 2
 	case time.Tuesday:
-		daysSinceFriday = 4
+		daysSinceSaturday = 3
 	case time.Wednesday:
-		daysSinceFriday = 5
+		daysSinceSaturday = 4
 	case time.Thursday:
-		daysSinceFriday = 6
+		daysSinceSaturday = 5
+	case time.Friday:
+		daysSinceSaturday = 6
 	}
 
-	fridayMidnight := time.Date(nowUTC.Year(), nowUTC.Month(), nowUTC.Day()-daysSinceFriday, 0, 0, 0, 0, time.UTC)
-	mondayNoon := fridayMidnight.Add(3*24*time.Hour + 12*time.Hour) // Monday 12:00 UTC
+	saturdayMidnight := time.Date(nowUTC.Year(), nowUTC.Month(), nowUTC.Day()-daysSinceSaturday, 0, 0, 0, 0, time.UTC)
+	mondayNoon := saturdayMidnight.Add(2*24*time.Hour + 12*time.Hour) // Monday 12:00 UTC
 
 	var isActive bool
 	var cycleStart, cycleEnd, nextReset time.Time
 
-	if !nowUTC.Before(fridayMidnight) && nowUTC.Before(mondayNoon) {
+	if !nowUTC.Before(saturdayMidnight) && nowUTC.Before(mondayNoon) {
 		// Currently active!
 		isActive = true
-		cycleStart = fridayMidnight
+		cycleStart = saturdayMidnight
 		cycleEnd = mondayNoon
 		nextReset = mondayNoon
-	} else if nowUTC.Before(fridayMidnight) {
-		// Prior to Friday in the current week window
-		isActive = false
-		cycleStart = fridayMidnight.Add(-7 * 24 * time.Hour)
-		cycleEnd = fridayMidnight.Add(-7*24*time.Hour + 3*24*time.Hour + 12*time.Hour)
-		nextReset = fridayMidnight
 	} else {
-		// After Monday noon
+		// After Monday 12:00 UTC through Friday 23:59:59 UTC
 		isActive = false
-		cycleStart = fridayMidnight
+		cycleStart = saturdayMidnight
 		cycleEnd = mondayNoon
-		nextReset = fridayMidnight.Add(7 * 24 * time.Hour)
+		nextReset = saturdayMidnight.Add(7 * 24 * time.Hour)
 	}
 
 	remaining := nextReset.Sub(nowUTC)
