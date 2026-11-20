@@ -14,6 +14,7 @@ import { WidgetGrid } from "../widgets/WidgetGrid";
 import { WidgetCustomizer } from "../widgets/WidgetCustomizer";
 import { useWidgetStore } from "../widgets/useWidgetStore";
 import { useOnboardingStore } from "../onboarding/useOnboardingStore";
+import { AppContextMenu } from "../components/ContextMenu";
 
 export function BackupsView() {
   const {
@@ -49,7 +50,42 @@ export function BackupsView() {
   };
 
   return (
-    <div className="space-y-6 h-full flex flex-col w-full max-w-[1600px] mx-auto select-none">
+    <AppContextMenu
+      getSections={() => [
+        {
+          id: "backups-view-actions",
+          items: [
+            {
+              id: "backups-create",
+              label: "Create Backup",
+              icon: Plus,
+              disabled: isOperating,
+              onSelect: () => {
+                void createBackup();
+              },
+            },
+            {
+              id: "backups-refresh",
+              label: "Refresh Backups",
+              icon: RefreshCw,
+              disabled: isLoading || isOperating,
+              onSelect: () => {
+                void fetchBackups();
+              },
+            },
+            {
+              id: "backups-open-folder",
+              label: folderButtonText,
+              icon: FolderIcon,
+              onSelect: () => {
+                void openBackupFolder();
+              },
+            },
+          ],
+        },
+      ]}
+    >
+      <div className="space-y-6 h-full flex flex-col w-full max-w-[1600px] mx-auto select-none">
       <div
         data-tour="backups-header"
         className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
@@ -129,5 +165,6 @@ export function BackupsView() {
         />
       </div>
     </div>
+    </AppContextMenu>
   );
 }

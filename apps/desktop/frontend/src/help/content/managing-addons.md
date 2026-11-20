@@ -99,6 +99,15 @@ Share your addon setup across machines or with guildmates:
 
 To uninstall an addon:
 
-1. Click the trash can icon on the addon card.
+1. Click the trash can icon on the addon card (or right-click the addon card and choose **Uninstall...**).
 2. Choose whether to remove only the main addon folder or also remove its private sub-folders.
 3. To clean up leftover libraries that are no longer used by any installed addon, visit **Settings -> Advanced** (`mundus://view/settings/advanced`) and click **Clean Up Orphans**.
+
+## Right-Click Quick Actions {#context-menu}
+
+Right-click any addon card in **My Addons**, **Browse**, or the **Author Details** modal to open a quick context menu with relevant actions:
+
+- **Install / Update**: Quickly install available addons or apply pending updates.
+- **Enable / Disable**: Toggle an installed addon on or off without opening its details.
+- **Open Local Folder / View Website / View Author**: Jump straight to the addon's folder on disk, its web page, or its author's catalog.
+- **Share & Manage**: Copy a share link, share with a friend (when Social Sharing is enabled), ignore or re-enable updates, unlink, reinstall, or uninstall.

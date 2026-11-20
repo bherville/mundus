@@ -77,3 +77,10 @@ Mundus supports multiple game installations simultaneously (e.g., Live, PTS, EU,
 ## Exploring Your Character Showcase {#character-showcase}
 
 Once you have installed **Mundus Advisor** and logged into your Elder Scrolls Online characters, open the **Characters** page (`mundus://view/characters`) to browse their stats, equipped gear paper-doll, active cosmetics, and portraits. See [Character Showcase](characters#overview) for details.
+
+## Right-Click Context Menus {#context-menus}
+
+Mundus supports native-feeling right-click context menus throughout the desktop app:
+
+- **Text Editing & Clipboard**: Right-click any text input, search bar, selected text, or link to access **Cut**, **Copy**, **Paste**, **Select All**, and **Copy Link Address**.
+- **Contextual View Actions**: Right-click addon cards, profiles, backups, queue tasks, or sidebar navigation items for instant shortcuts tailored to that item.

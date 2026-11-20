@@ -21,6 +21,8 @@ import { QueueModal } from "./QueueModal";
 import { TaskStatusBadge } from "./TaskComponents";
 import { useTranslation } from "react-i18next";
 import { PrivacyGate } from "../privacy/PrivacyGate";
+import { useHelpStore } from "../stores/helpStore";
+import { AppContextMenu } from "./ContextMenu";
 
 interface SidebarProps {
   currentView: string;
@@ -82,32 +84,62 @@ export function Sidebar({
 
         <nav className="flex-1 px-4 space-y-2 mt-4">
           {navItems.map((item) => (
-            <button
+            <AppContextMenu
               key={item.id}
-              onClick={() => {
-                if (currentView === item.id) {
-                  document
-                    .getElementById("main-scroll-container")
-                    ?.scrollTo({ top: 0, behavior: "smooth" });
-                } else {
-                  onChangeView(item.id);
-                }
-              }}
-              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group
+              includeStandard={false}
+              sections={[
+                {
+                  id: `sidebar-nav-${item.id}`,
+                  items: [
+                    {
+                      id: `open-${item.id}`,
+                      label: t("contextMenu.openView", {
+                        view: item.label,
+                        defaultValue: `Open ${item.label}`,
+                      }),
+                      icon: item.icon,
+                      onSelect: () => onChangeView(item.id),
+                    },
+                    {
+                      id: `help-${item.id}`,
+                      label: t("contextMenu.openHelpForView", {
+                        view: item.label,
+                        defaultValue: `Open Help for ${item.label}`,
+                      }),
+                      icon: BookOpen,
+                      onSelect: () =>
+                        useHelpStore.getState().openHelpForView(item.id),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <button
+                onClick={() => {
+                  if (currentView === item.id) {
+                    document
+                      .getElementById("main-scroll-container")
+                      ?.scrollTo({ top: 0, behavior: "smooth" });
+                  } else {
+                    onChangeView(item.id);
+                  }
+                }}
+                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group
               ${
                 currentView === item.id
                   ? "bg-eso-charcoal text-eso-gold shadow-sm"
                   : "text-eso-light hover:bg-eso-charcoal/50 hover:text-eso-gold-dim"
               }`}
-            >
-              <item.icon className="w-5 h-5 opacity-80 group-hover:scale-110 transition-transform" />
-              <span className="font-medium">{item.label}</span>
-              {item.badge ? (
-                <span className="ml-auto bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full">
-                  {item.badge}
-                </span>
-              ) : null}
-            </button>
+              >
+                <item.icon className="w-5 h-5 opacity-80 group-hover:scale-110 transition-transform" />
+                <span className="font-medium">{item.label}</span>
+                {item.badge ? (
+                  <span className="ml-auto bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full">
+                    {item.badge}
+                  </span>
+                ) : null}
+              </button>
+            </AppContextMenu>
           ))}
         </nav>
 

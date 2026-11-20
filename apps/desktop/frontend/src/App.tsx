@@ -50,6 +50,7 @@ import { ShareWithUserModal } from "./components/social/ShareWithUserModal";
 import { SocialInboxDrawer } from "./components/social/SocialInboxDrawer";
 import { useSocialStore } from "./stores/socialStore";
 import { applyThemeToDOM, getThemeBase } from "./themes/engine";
+import { AppContextMenu } from "./components/ContextMenu";
 import i18n from "./i18n/config";
 
 export default function App() {
@@ -392,7 +393,8 @@ export default function App() {
   };
 
   return (
-    <>
+    <AppContextMenu includeStandard>
+      <div className="contents">
       {!appUpdateDismissed && appUpdateInfo && (
         <UpdateBanner
           updateInfo={appUpdateInfo}
@@ -487,6 +489,7 @@ export default function App() {
           },
         }}
       />
-    </>
+      </div>
+    </AppContextMenu>
   );
 }

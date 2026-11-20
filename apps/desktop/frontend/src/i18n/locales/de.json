@@ -255,5 +255,14 @@
       "tagsUpdatedToast": "Tags für {{name}} aktualisiert.",
       "missingProfileToast": "Tags für {{name}} aktualisiert, aber Auto-Wechsel übersprungen: {{error}}"
     }
+  },
+  "contextMenu": {
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einfügen",
+    "selectAll": "Alles auswählen",
+    "copyLinkAddress": "Link-Adresse kopieren",
+    "openView": "{{view}} öffnen",
+    "openHelpForView": "Hilfe für {{view}} öffnen"
   }
 }
