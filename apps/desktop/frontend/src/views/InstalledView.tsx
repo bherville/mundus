@@ -2,6 +2,9 @@ import React, { useEffect } from "react";
 import { LogInfo, LogError } from "../../wailsjs/runtime/runtime";
 import { useAddonStore } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
+import { useSettingsStore } from "../stores/settingsStore";
+import { isPrivacyServiceEnabled } from "../privacy/registry";
+import { AppContextMenu } from "../components/ContextMenu";
 import { PrivacyGate } from "../privacy/PrivacyGate";
 import { ScopeSelector } from "../components/ScopeSelector";
 import { AddonCard } from "../components/AddonCard";
@@ -79,6 +82,8 @@ export function InstalledView() {
     setActiveScope,
   } = useAddonStore();
   const { profiles } = useProfileStore();
+  const config = useSettingsStore((s) => s.config);
+  const addonUpdatesEnabled = isPrivacyServiceEnabled(config, "addon_updates");
   const [managingProfileLinks, setManagingProfileLinks] =
     React.useState<profile.Profile | null>(null);
 
@@ -422,7 +427,53 @@ export function InstalledView() {
 
   return (
     <>
-      <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
+      <AppContextMenu
+        getSections={() => [
+          {
+            id: "installed-view-actions",
+            items: [
+              ...(addonUpdatesEnabled
+                ? [
+                    {
+                      id: "installed-check-updates",
+                      label: "Check for Updates",
+                      icon: RefreshCw,
+                      disabled: isScanningUpdates,
+                      onSelect: () => checkUpdates(true),
+                    },
+                  ]
+                : []),
+              ...(updates && updates.length > 0
+                ? [
+                    {
+                      id: "installed-update-all",
+                      label: `Update All (${updates.length})`,
+                      icon: Download,
+                      onSelect: () => updateAll(),
+                    },
+                  ]
+                : []),
+              {
+                id: "installed-refresh",
+                label: "Refresh Addons",
+                icon: RefreshCw,
+                onSelect: () => fetchInstalled(),
+              },
+              ...(searchQuery
+                ? [
+                    {
+                      id: "installed-clear-search",
+                      label: "Clear Search",
+                      icon: X,
+                      onSelect: () => setSearchQuery(""),
+                    },
+                  ]
+                : []),
+            ],
+          },
+        ]}
+      >
+        <div className="space-y-6 w-full max-w-[1600px] mx-auto h-full flex flex-col pt-10">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 w-full min-w-0">
           <div className="flex-1 min-w-0 w-full flex items-center gap-4">
             <div className="min-w-0 w-full">
@@ -987,7 +1038,8 @@ export function InstalledView() {
           onClose={() => setManagingProfileLinks(null)}
           targetProfile={managingProfileLinks}
         />
-      </div>
+        </div>
+      </AppContextMenu>
     </>
   );
 }

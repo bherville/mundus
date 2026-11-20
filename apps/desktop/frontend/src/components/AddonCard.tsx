@@ -17,6 +17,10 @@ import { ActionMenu } from "./ActionMenu";
 import { ConfirmModal } from "./ConfirmModal";
 import { useAddonStore } from "../stores/addonStore";
 import { useSocialStore } from "../stores/socialStore";
+import { useSettingsStore } from "../stores/settingsStore";
+import { isPrivacyServiceEnabled } from "../privacy/registry";
+import { AppContextMenu } from "./ContextMenu";
+import { buildAddonContextMenuSections } from "../utils/addonContextMenu";
 import { GetAddonDetails, GetAddonShareLinks } from "../../wailsjs/go/main/App";
 import { toast } from "react-hot-toast";
 import {
@@ -89,11 +93,14 @@ export function AddonCard({
 
   const { openAuthorModal, isFollowingAuthor, selectedProvider } =
     useAddonStore();
+  const config = useSettingsStore((s) => s.config);
+  const socialSharingEnabled = isPrivacyServiceEnabled(config, "social_sharing");
   const tasks = useQueueStore((s) => s.tasks);
   const folderName = propFolderName || addon.id || addon.name || "";
   const queueStatus = getAddonQueueStatus(addon.id, folderName, tasks);
   const displayStatus =
     status === "upgrading" ? "upgrading" : queueStatus || status;
+  const isEnabled = propIsEnabled ?? true;
 
   React.useEffect(() => {
     if (!addon.description && addon.id) {
@@ -109,6 +116,106 @@ export function AddonCard({
 
   const displayDesc = addon.description || fetchedDesc || "";
 
+  const toggleEnabled = async () => {
+    if (isToggling) return;
+    setIsToggling(true);
+    const store = useAddonStore.getState();
+    const newStatus = !isEnabled;
+    try {
+      await store.setAddonEnabled(folderName, newStatus);
+      toast.success(
+        `${newStatus ? "Enabled" : "Disabled"} ${addon.name}. Type /reloadui in-game to apply.`,
+      );
+    } catch (err: any) {
+      toast.error(`Failed to toggle addon: ${err.message || err}`);
+    } finally {
+      setIsToggling(false);
+    }
+  };
+
+  const handleToggle = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    await toggleEnabled();
+  };
+
+  const handleShare = async () => {
+    if (!addon?.id) return;
+    try {
+      const links = await GetAddonShareLinks(addon.id);
+      await navigator.clipboard.writeText(links.web);
+      toast.success("Share link copied to clipboard!");
+    } catch (err: any) {
+      LogError(`Failed to generate share link: ${err}`);
+      toast.error(`Failed to share: ${err.message || String(err)}`);
+    }
+  };
+
+  const getContextSections = () =>
+    buildAddonContextMenuSections({
+      addon,
+      status,
+      displayStatus,
+      folderName,
+      isEnabled,
+      isToggling,
+      isInstalling,
+      socialSharingEnabled,
+      onViewDetails: onClick,
+      onInstall,
+      onUpdate,
+      onToggleEnabled: status !== "available" ? toggleEnabled : undefined,
+      onResolveConflict,
+      onOpenFolder:
+        status !== "available"
+          ? () => useAddonStore.getState().openLocalFolder(folderName)
+          : undefined,
+      onViewWebsite: addon.url
+        ? () => useAddonStore.getState().openBrowserURL(addon.url)
+        : undefined,
+      onViewAuthor: addon.author
+        ? () =>
+            openAuthorModal(
+              addon.author,
+              addon.provider_name || selectedProvider,
+            )
+        : undefined,
+      onShare: addon.id ? handleShare : undefined,
+      onShareWithUser: addon.id
+        ? () =>
+            useSocialStore.getState().openShareModal({
+              kind: "addon",
+              addonId: addon.id,
+              addonName: addon.name,
+            })
+        : undefined,
+      onToggleIgnore:
+        status !== "available" &&
+        status !== "Unmanaged" &&
+        status !== "Conflict" &&
+        onRemove
+          ? () =>
+              useAddonStore.getState().ignoreUpdate(addon.id, !addon.ignored)
+          : undefined,
+      onUnlink:
+        folderName && !folderName.startsWith("!Mundus")
+          ? () => useAddonStore.getState().unlinkAddon(folderName)
+          : undefined,
+      onReinstall:
+        status !== "available" &&
+        status !== "Unmanaged" &&
+        status !== "Conflict" &&
+        onRemove
+          ? () => setShowReinstallModal(true)
+          : undefined,
+      onUninstall:
+        status !== "available" &&
+        status !== "Unmanaged" &&
+        status !== "Conflict" &&
+        onRemove
+          ? () => useAddonStore.getState().openUninstallModal(addon, folderName)
+          : undefined,
+    });
+
   if (compact) {
     let compactCardStyle =
       "bg-eso-navy/50 border border-eso-charcoal rounded-lg p-3 transition-all duration-300 min-w-0 w-full";
@@ -118,6 +225,7 @@ export function AddonCard({
 
     return (
       <>
+        <AppContextMenu getSections={getContextSections}>
         <div className={compactCardStyle} onClick={onClick}>
           <div className="flex items-center justify-between gap-3 min-w-0 w-full">
             <div className="min-w-0 flex-1">
@@ -227,6 +335,7 @@ export function AddonCard({
             </div>
           </div>
         </div>
+        </AppContextMenu>
       </>
     );
   }
@@ -242,8 +351,6 @@ export function AddonCard({
     cardStyle += " cursor-pointer";
   }
 
-  const isEnabled = propIsEnabled ?? true;
-
   if (!isEnabled) {
     cardStyle += " opacity-60 hover:opacity-80";
   }
@@ -251,36 +358,6 @@ export function AddonCard({
   if (isToggling) {
     cardStyle += " opacity-40 pointer-events-none";
   }
-
-  const handleToggle = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (isToggling) return;
-    setIsToggling(true);
-    const store = useAddonStore.getState();
-    const newStatus = !isEnabled;
-    try {
-      await store.setAddonEnabled(folderName, newStatus);
-      toast.success(
-        `${newStatus ? "Enabled" : "Disabled"} ${addon.name}. Type /reloadui in-game to apply.`,
-      );
-    } catch (err: any) {
-      toast.error(`Failed to toggle addon: ${err.message || err}`);
-    } finally {
-      setIsToggling(false);
-    }
-  };
-
-  const handleShare = async () => {
-    if (!addon?.id) return;
-    try {
-      const links = await GetAddonShareLinks(addon.id);
-      await navigator.clipboard.writeText(links.web);
-      toast.success("Share link copied to clipboard!");
-    } catch (err: any) {
-      LogError(`Failed to generate share link: ${err}`);
-      toast.error(`Failed to share: ${err.message || String(err)}`);
-    }
-  };
 
   const handleDependencyClick = async (
     e: React.MouseEvent,
@@ -335,6 +412,7 @@ export function AddonCard({
   };
 
   return (
+    <AppContextMenu getSections={getContextSections}>
     <div className={cardStyle} onClick={onClick}>
       <div className="flex flex-col sm:flex-row justify-between items-start gap-4 min-w-0 w-full">
         <div className="flex-1 min-w-0 w-full">
@@ -699,5 +777,6 @@ export function AddonCard({
         </label>
       </ConfirmModal>
     </div>
+    </AppContextMenu>
   );
 }

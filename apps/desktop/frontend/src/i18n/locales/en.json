@@ -258,5 +258,14 @@
       "tagsUpdatedToast": "Updated {{name}} tags.",
       "missingProfileToast": "Updated {{name}} tags, but auto-switch skipped: {{error}}"
     }
+  },
+  "contextMenu": {
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select All",
+    "copyLinkAddress": "Copy Link Address",
+    "openView": "Open {{view}}",
+    "openHelpForView": "Open Help for {{view}}"
   }
 }

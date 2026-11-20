@@ -1,7 +1,10 @@
 import React, { useState } from "react";
-import { Database, Download, Trash2 } from "lucide-react";
+import { Copy, Database, Download, Trash2 } from "lucide-react";
 import { useBackupStore } from "../../stores/backupStore";
 import { ConfirmModal } from "../../components/ConfirmModal";
+import { AppContextMenu } from "../../components/ContextMenu";
+import { writeClipboardText } from "../../utils/clipboard";
+import { toast } from "react-hot-toast";
 import { WidgetRenderProps } from "../types";
 
 function formatBytes(bytes: number, decimals = 2) {
@@ -53,10 +56,48 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
           </thead>
           <tbody className="divide-y divide-eso-charcoal">
             {backups.map((b) => (
-              <tr
+              <AppContextMenu
                 key={b.filename}
-                className="hover:bg-eso-charcoal/30 transition-colors"
+                sections={[
+                  {
+                    id: "backup-row-actions",
+                    items: [
+                      {
+                        id: "backup-restore",
+                        label: "Restore Backup...",
+                        icon: Download,
+                        disabled: isOperating,
+                        onSelect: () => setShowRestoreModal(b.filename),
+                      },
+                      {
+                        id: "backup-copy-name",
+                        label: "Copy Backup Filename",
+                        icon: Copy,
+                        onSelect: async () => {
+                          const ok = await writeClipboardText(b.filename);
+                          if (ok) {
+                            toast.success(`Copied "${b.filename}"`);
+                          }
+                        },
+                      },
+                    ],
+                  },
+                  {
+                    id: "backup-row-danger",
+                    items: [
+                      {
+                        id: "backup-delete",
+                        label: "Delete Backup...",
+                        icon: Trash2,
+                        danger: true,
+                        disabled: isOperating,
+                        onSelect: () => setShowDeleteModal(b.filename),
+                      },
+                    ],
+                  },
+                ]}
               >
+                <tr className="hover:bg-eso-charcoal/30 transition-colors">
                 <td className="px-6 py-4 font-mono text-sm text-eso-light">
                   {b.filename}
                 </td>
@@ -87,6 +128,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                   </div>
                 </td>
               </tr>
+              </AppContextMenu>
             ))}
           </tbody>
         </table>

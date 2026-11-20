@@ -21,6 +21,7 @@ import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { AccountManagerModal } from "../components/AccountManagerModal";
 import { HelpButton } from "../components/help/HelpButton";
+import { AppContextMenu } from "../components/ContextMenu";
 import { LinkCharactersModal } from "../components/LinkCharactersModal";
 import { DuplicateProfileModal } from "../components/DuplicateProfileModal";
 import { RenameProfileModal } from "../components/RenameProfileModal";
@@ -349,8 +350,63 @@ export const ProfilesView: React.FC = () => {
                     ? profiles.find((pr) => pr.id === p.parent_id)
                     : null;
                   return (
-                    <div
+                    <AppContextMenu
                       key={p.id}
+                      sections={[
+                        {
+                          id: `profile-primary-${p.id}`,
+                          items: [
+                            {
+                              id: "profile-apply",
+                              label: "Apply Loadout",
+                              icon: Play,
+                              onSelect: () => handleOpenApply(p.id),
+                            },
+                            {
+                              id: "profile-rename",
+                              label: "Rename...",
+                              icon: Edit2,
+                              onSelect: () => setRenamingProfile(p),
+                            },
+                            {
+                              id: "profile-duplicate",
+                              label: "Duplicate...",
+                              icon: Copy,
+                              onSelect: () => setDuplicatingProfile(p),
+                            },
+                            ...(!isSub
+                              ? [
+                                  {
+                                    id: "profile-create-sub",
+                                    label: "Create Sub-Profile...",
+                                    icon: GitBranch,
+                                    onSelect: () => setSubProfileParent(p),
+                                  },
+                                ]
+                              : []),
+                            {
+                              id: "profile-link-characters",
+                              label: "Link Characters...",
+                              icon: Link2,
+                              onSelect: () => setManagingLinksProfile(p),
+                            },
+                          ],
+                        },
+                        {
+                          id: `profile-danger-${p.id}`,
+                          items: [
+                            {
+                              id: "profile-delete",
+                              label: "Delete Profile",
+                              icon: Trash2,
+                              danger: true,
+                              onSelect: () => setProfileToDelete(p.id),
+                            },
+                          ],
+                        },
+                      ]}
+                    >
+                    <div
                       className={`border rounded-xl overflow-hidden hover:border-eso-gold/30 transition-colors flex flex-col justify-between ${
                         isSub
                           ? "bg-purple-950/20 border-purple-500/30"
@@ -507,6 +563,7 @@ export const ProfilesView: React.FC = () => {
                         </div>
                       </div>
                     </div>
+                    </AppContextMenu>
                   );
                 })}
               </div>
