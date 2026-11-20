@@ -81,13 +81,62 @@ mundus-cli backup restore [filename]
 Inspect your ESO characters, stats, equipped gear, appearance, and portraits
 
 Inspect discovered Elder Scrolls Online characters and showcase snapshots
-exported by the Mundus Advisor Characters module, and manage local portraits
-from your ESO Screenshots directory or custom image files.
+exported by the Mundus Advisor Characters module, manage local portraits
+from your ESO Screenshots directory or custom image files, and organize
+characters by Role and Environment with optional profile auto-switching.
 
 **Aliases:** `character`, `char`, `chars`
 
 ```bash
 mundus-cli characters
+```
+
+## `mundus-cli characters auto-switch`
+
+Configure optional automatic profile switching on Role or Environment changes
+
+```bash
+mundus-cli characters auto-switch
+```
+
+## `mundus-cli characters auto-switch clear`
+
+Remove all auto-switch profile mappings
+
+```bash
+mundus-cli characters auto-switch clear
+```
+
+## `mundus-cli characters auto-switch disable`
+
+Disable automatic profile switching
+
+```bash
+mundus-cli characters auto-switch disable
+```
+
+## `mundus-cli characters auto-switch enable`
+
+Enable automatic character-scoped profile switching
+
+```bash
+mundus-cli characters auto-switch enable
+```
+
+## `mundus-cli characters auto-switch map`
+
+Map a Role+Environment, Role, or Environment key (e.g. dps+pve, role:dps, env:pvp) to a saved profile, or 'none' to clear
+
+```bash
+mundus-cli characters auto-switch map <key> <profile-id-or-name>
+```
+
+## `mundus-cli characters auto-switch status`
+
+Show current auto-switch enabled state and profile mappings
+
+```bash
+mundus-cli characters auto-switch status
 ```
 
 ## `mundus-cli characters list`
@@ -103,6 +152,8 @@ mundus-cli characters list [flags]
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--account` | - | "" | Filter characters by ESO account name (e.g. @Account) |
+| `--environment` | - | "" | Filter characters by environment (pve, pvp, unassigned) |
+| `--role` | - | "" | Filter characters by role (dps, healer, tank, unassigned) |
 
 ## `mundus-cli characters portrait`
 
@@ -165,6 +216,21 @@ mundus-cli characters show <name-or-key> [flags]
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--section` | - | `all` | Section to display: all, stats, gear, appearance, companions, companion-gear |
+
+## `mundus-cli characters tag`
+
+Set a character's Role (DPS, Healer, Tank) and Environment (PvE, PvP)
+
+```bash
+mundus-cli characters tag <name-or-key> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--environment` | - | "" | Character environment (none, pve, pvp) |
+| `--role` | - | "" | Character role (none, dps, healer, tank) |
 
 ## `mundus-cli context`
 

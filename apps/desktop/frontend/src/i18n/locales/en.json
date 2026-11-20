@@ -212,5 +212,51 @@
     "skipForNow": "Skip for Now",
     "claimAndJoin": "Claim Handle & Join",
     "successToast": "Welcome to Mundus Social, @{{handle}}!"
+  },
+  "characters": {
+    "roles": {
+      "label": "Role",
+      "none": "None",
+      "dps": "DPS",
+      "healer": "Healer",
+      "tank": "Tank"
+    },
+    "environments": {
+      "label": "Environment",
+      "none": "None",
+      "pve": "PvE",
+      "pvp": "PvP"
+    },
+    "filters": {
+      "allRoles": "All Roles",
+      "allEnvironments": "All Environments",
+      "unassigned": "Unassigned",
+      "roleAria": "Filter by character role",
+      "environmentAria": "Filter by character environment",
+      "clearFilters": "Clear filters",
+      "noMatches": "No characters match the active filters."
+    },
+    "autoSwitch": {
+      "button": "Auto-Switch",
+      "statusOn": "On",
+      "statusOff": "Off",
+      "title": "Automatic Profile Switching",
+      "subtitle": "Optionally apply saved addon profiles when a character's Role or Environment changes.",
+      "enableLabel": "Enable Automatic Profile Switching",
+      "enableDesc": "Off by default. When enabled, changing a character's Role or Environment applies the mapped saved profile strictly to that character's scope, leaving all other characters and unmapped selections untouched.",
+      "precedenceNote": "Precedence order: Role + Environment match > Role match > Environment match. Selecting None never modifies addons.",
+      "comboSectionTitle": "Role + Environment Combinations (Highest Priority)",
+      "roleSectionTitle": "Role Fallbacks",
+      "envSectionTitle": "Environment Fallbacks",
+      "noProfileOption": "None (Do not auto-switch)",
+      "noProfilesHint": "No saved addon profiles found yet. Create profiles in Addon Profiles first to map them here.",
+      "save": "Save Settings",
+      "saving": "Saving...",
+      "savedToast": "Auto-switch settings saved.",
+      "saveError": "Failed to save auto-switch settings",
+      "switchedToast": "Updated {{name}} and applied profile \"{{profile}}\".",
+      "tagsUpdatedToast": "Updated {{name}} tags.",
+      "missingProfileToast": "Updated {{name}} tags, but auto-switch skipped: {{error}}"
+    }
   }
 }

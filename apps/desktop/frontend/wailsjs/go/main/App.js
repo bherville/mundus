@@ -565,6 +565,18 @@ export function MatchCharacterAutoCapture() {
   return window["go"]["main"]["App"]["MatchCharacterAutoCapture"]();
 }
 
+export function SetCharacterTags(arg1, arg2, arg3) {
+  return window["go"]["main"]["App"]["SetCharacterTags"](arg1, arg2, arg3);
+}
+
+export function GetCharacterAutoSwitchConfig() {
+  return window["go"]["main"]["App"]["GetCharacterAutoSwitchConfig"]();
+}
+
+export function SetCharacterAutoSwitchConfig(arg1) {
+  return window["go"]["main"]["App"]["SetCharacterAutoSwitchConfig"](arg1);
+}
+
 export function GetFeedbackDefaults() {
   return window["go"]["main"]["App"]["GetFeedbackDefaults"]();
 }

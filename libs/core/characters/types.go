@@ -17,6 +17,21 @@ const (
 	PortraitSourceEmblem    = "emblem"
 )
 
+// Character Role constants (single-select, empty = None).
+const (
+	RoleNone   = ""
+	RoleDPS    = "dps"
+	RoleHealer = "healer"
+	RoleTank   = "tank"
+)
+
+// Character Environment constants (single-select, empty = None).
+const (
+	EnvironmentNone = ""
+	EnvironmentPvE  = "pve"
+	EnvironmentPvP  = "pvp"
+)
+
 // NamedID pairs a numeric ESO game ID with a display name and stable slug.
 type NamedID struct {
 	ID   int    `json:"id,omitempty"`
@@ -130,8 +145,20 @@ type Character struct {
 	Appearance     Appearance          `json:"appearance"`
 	Companions     CharacterCompanions `json:"companions"`
 	Portrait       PortraitRef         `json:"portrait"`
-	ScannedAt      time.Time      `json:"scanned_at,omitempty"`
-	DataLevel      string         `json:"data_level"`
+	Role           string              `json:"role,omitempty"`
+	Environment    string              `json:"environment,omitempty"`
+	ScannedAt      time.Time           `json:"scanned_at,omitempty"`
+	DataLevel      string              `json:"data_level"`
+}
+
+// TagUpdateResult describes the result of updating a character's Role and Environment tags,
+// including whether optional automatic profile switching applied a saved profile.
+type TagUpdateResult struct {
+	Character           Character `json:"character"`
+	SwitchedProfileID   string    `json:"switched_profile_id,omitempty"`
+	SwitchedProfileName string    `json:"switched_profile_name,omitempty"`
+	AutoSwitchSkipped   string    `json:"auto_switch_skipped,omitempty"`
+	AutoSwitchError     string    `json:"auto_switch_error,omitempty"`
 }
 
 // ScreenshotInfo describes a candidate screenshot file found in ESO's Screenshots directory.

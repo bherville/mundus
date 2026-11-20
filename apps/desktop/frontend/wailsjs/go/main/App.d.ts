@@ -389,6 +389,18 @@ export function GetCharacterPortrait(arg1: string): Promise<string>;
 
 export function MatchCharacterAutoCapture(): Promise<string>;
 
+export function SetCharacterTags(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+): Promise<characters.TagUpdateResult>;
+
+export function GetCharacterAutoSwitchConfig(): Promise<domain.CharacterAutoSwitchConfig>;
+
+export function SetCharacterAutoSwitchConfig(
+  arg1: domain.CharacterAutoSwitchConfig,
+): Promise<domain.CharacterAutoSwitchConfig>;
+
 export function ExportAdvisorVendorData(): Promise<string>;
 
 export function GetFeedbackDefaults(): Promise<feedback.DefaultsResponse>;

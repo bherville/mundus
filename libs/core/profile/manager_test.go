@@ -1067,3 +1067,54 @@ LibAddonMenu 1
 		t.Errorf("expected 2 linked characters after unhiding DeletedChar, got %+v", profs[0].LinkedCharacters)
 	}
 }
+
+func TestDeleteProfile_PrunesCharacterAutoSwitchMappings(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+	t.Setenv("USERPROFILE", tempDir)
+
+	addonsDir := filepath.Join(tempDir, "live", "AddOns")
+	_ = os.MkdirAll(addonsDir, 0755)
+	_ = os.WriteFile(filepath.Join(tempDir, "live", "AddOnSettings.txt"), []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\n"), 0644)
+
+	st := &mockStorer{
+		config: store.Config{
+			AddonPath: addonsDir,
+		},
+	}
+	m := NewManager(st)
+	if err := m.SaveProfile("PvE Profile"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SaveProfile("PvP Profile"); err != nil {
+		t.Fatal(err)
+	}
+	profs, err := m.ListProfiles()
+	if err != nil || len(profs) != 2 {
+		t.Fatalf("expected 2 profiles, got %d err=%v", len(profs), err)
+	}
+	p1, p2 := profs[0].ID, profs[1].ID
+
+	st.config.CharacterAutoSwitch = domain.CharacterAutoSwitchConfig{
+		Enabled: true,
+		Mappings: map[string]string{
+			"dps+pve":  p1,
+			"role:dps": p1,
+			"env:pvp":  p2,
+		},
+	}
+
+	if err := m.DeleteProfile(p1); err != nil {
+		t.Fatalf("DeleteProfile failed: %v", err)
+	}
+
+	if _, exists := st.config.CharacterAutoSwitch.Mappings["dps+pve"]; exists {
+		t.Errorf("expected dps+pve mapping to be pruned")
+	}
+	if _, exists := st.config.CharacterAutoSwitch.Mappings["role:dps"]; exists {
+		t.Errorf("expected role:dps mapping to be pruned")
+	}
+	if st.config.CharacterAutoSwitch.Mappings["env:pvp"] != p2 {
+		t.Errorf("expected env:pvp mapping to remain %s, got %+v", p2, st.config.CharacterAutoSwitch.Mappings)
+	}
+}

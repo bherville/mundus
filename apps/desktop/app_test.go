@@ -299,12 +299,19 @@ func TestSaveSettings_PreservesBackendManagedScopeAndProfileFields(t *testing.T)
 			ProfileLinks: map[string]string{
 				"char:NA Megaserver-Main": "profile-1",
 			},
+			CharacterTags: map[string]domain.CharacterTags{
+				"char:NA Megaserver-Main": {Role: "dps", Environment: "pve"},
+			},
+			CharacterAutoSwitch: domain.CharacterAutoSwitchConfig{
+				Enabled:  true,
+				Mappings: map[string]string{"dps+pve": "profile-1"},
+			},
 		},
 	}
 	app := &App{storer: mock}
 
 	// Simulate frontend SaveSettings (e.g., updating LastSeenAppVersion after an app update)
-	// sending empty/stale HiddenScopes, CustomAccounts, and ProfileLinks.
+	// sending empty/stale HiddenScopes, CustomAccounts, ProfileLinks, CharacterTags, and CharacterAutoSwitch.
 	staleFrontendCfg := store.Config{
 		Theme:              "dark",
 		LastSeenAppVersion: "0.60.1",
@@ -328,6 +335,12 @@ func TestSaveSettings_PreservesBackendManagedScopeAndProfileFields(t *testing.T)
 	}
 	if got.ProfileLinks["char:NA Megaserver-Main"] != "profile-1" {
 		t.Errorf("expected ProfileLinks to be preserved across SaveSettings, got %+v", got.ProfileLinks)
+	}
+	if got.CharacterTags["char:NA Megaserver-Main"].Role != "dps" || got.CharacterTags["char:NA Megaserver-Main"].Environment != "pve" {
+		t.Errorf("expected CharacterTags to be preserved across SaveSettings, got %+v", got.CharacterTags)
+	}
+	if !got.CharacterAutoSwitch.Enabled || got.CharacterAutoSwitch.Mappings["dps+pve"] != "profile-1" {
+		t.Errorf("expected CharacterAutoSwitch to be preserved across SaveSettings, got %+v", got.CharacterAutoSwitch)
 	}
 }
 
@@ -402,6 +415,24 @@ func TestCharacters_AppMethods(t *testing.T) {
 	status, err := app.GetCharacterShowcaseStatus()
 	if err != nil || !status.AdvisorInstalled || !status.CharactersModuleDetected || status.Capture.AddonCaptureMode != "login" {
 		t.Fatalf("unexpected GetCharacterShowcaseStatus: %+v err=%v", status, err)
+	}
+
+	autoCfg, err := app.GetCharacterAutoSwitchConfig()
+	if err != nil || autoCfg.Enabled {
+		t.Fatalf("expected auto-switch disabled by default, got %+v err=%v", autoCfg, err)
+	}
+
+	savedAutoCfg, err := app.SetCharacterAutoSwitchConfig(domain.CharacterAutoSwitchConfig{
+		Enabled:  false,
+		Mappings: map[string]string{"role:dps": "prof-1"},
+	})
+	if err != nil || savedAutoCfg.Mappings["role:dps"] != "prof-1" {
+		t.Fatalf("SetCharacterAutoSwitchConfig failed: %+v err=%v", savedAutoCfg, err)
+	}
+
+	tagRes, err := app.SetCharacterTags(chars[0].Key, "DPS", "PvE")
+	if err != nil || tagRes.Character.Role != "dps" || tagRes.Character.Environment != "pve" {
+		t.Fatalf("SetCharacterTags failed: %+v err=%v", tagRes, err)
 	}
 }
 

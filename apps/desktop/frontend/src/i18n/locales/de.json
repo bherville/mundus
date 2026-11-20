@@ -209,5 +209,51 @@
     "skipForNow": "Jetzt überspringen",
     "claimAndJoin": "Handle sichern & Beitreten",
     "successToast": "Willkommen bei Mundus Social, @{{handle}}!"
+  },
+  "characters": {
+    "roles": {
+      "label": "Rolle",
+      "none": "Keine",
+      "dps": "DPS",
+      "healer": "Heiler",
+      "tank": "Tank"
+    },
+    "environments": {
+      "label": "Umgebung",
+      "none": "Keine",
+      "pve": "PvE",
+      "pvp": "PvP"
+    },
+    "filters": {
+      "allRoles": "Alle Rollen",
+      "allEnvironments": "Alle Umgebungen",
+      "unassigned": "Nicht zugewiesen",
+      "roleAria": "Nach Charakterrolle filtern",
+      "environmentAria": "Nach Charakterumgebung filtern",
+      "clearFilters": "Filter zurücksetzen",
+      "noMatches": "Keine Charaktere entsprechen den aktiven Filtern."
+    },
+    "autoSwitch": {
+      "button": "Auto-Wechsel",
+      "statusOn": "Ein",
+      "statusOff": "Aus",
+      "title": "Automatischer Profilwechsel",
+      "subtitle": "Optional gespeicherte Addon-Profile anwenden, wenn sich Rolle oder Umgebung eines Charakters ändert.",
+      "enableLabel": "Automatischen Profilwechsel aktivieren",
+      "enableDesc": "Standardmäßig deaktiviert. Wenn aktiviert, wendet das Ändern von Rolle oder Umgebung das zugeordnete Profil ausschließlich auf diesen Charakter an, ohne andere Charaktere zu beeinflussen.",
+      "precedenceNote": "Priorität: Rolle + Umgebung > Rolle > Umgebung. Die Auswahl „Keine“ verändert niemals Addons.",
+      "comboSectionTitle": "Rolle + Umgebung Kombinationen (Höchste Priorität)",
+      "roleSectionTitle": "Rollen-Fallbacks",
+      "envSectionTitle": "Umgebungs-Fallbacks",
+      "noProfileOption": "Keines (Nicht automatisch wechseln)",
+      "noProfilesHint": "Noch keine gespeicherten Addon-Profile gefunden. Erstellen Sie zuerst Profile unter Addon-Profile.",
+      "save": "Einstellungen speichern",
+      "saving": "Speichern...",
+      "savedToast": "Auto-Wechsel-Einstellungen gespeichert.",
+      "saveError": "Auto-Wechsel-Einstellungen konnten nicht gespeichert werden",
+      "switchedToast": "{{name}} aktualisiert und Profil „{{profile}}“ angewendet.",
+      "tagsUpdatedToast": "Tags für {{name}} aktualisiert.",
+      "missingProfileToast": "Tags für {{name}} aktualisiert, aber Auto-Wechsel übersprungen: {{error}}"
+    }
   }
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/viper"
 	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -117,7 +118,7 @@ func TestCharactersCLI(t *testing.T) {
 	OutWriter = &buf
 	viper.Set("output", "json")
 
-	if err := runCharactersList(mgr, ""); err != nil {
+	if err := runCharactersList(mgr, "", "", ""); err != nil {
 		t.Fatalf("runCharactersList failed: %v", err)
 	}
 	var listed []characters.Character
@@ -310,5 +311,133 @@ func TestCharactersCLI_PerCharacterCompanionOwnership(t *testing.T) {
 	}
 	if comps.UnlockedCount != 3 || comps.TotalCount != 8 {
 		t.Fatalf("expected 3/8 owned in JSON output, got %d/%d", comps.UnlockedCount, comps.TotalCount)
+	}
+}
+
+func TestCharactersCLI_TagsFilteringAndAutoSwitch(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
+
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	portraitsDir := filepath.Join(tmp, "portraits")
+	_ = os.MkdirAll(addonsDir, 0755)
+	_ = os.MkdirAll(svDir, 0755)
+
+	settingsPath := filepath.Join(liveDir, "AddOnSettings.txt")
+	_ = os.WriteFile(settingsPath, []byte(strings.Join([]string{
+		"#Version 101038",
+		"#AddOnsEnabled 1",
+		"#Default",
+		"CombatMetrics 0",
+		"#NA Megaserver-Alpha",
+		"CombatMetrics 0",
+		"#NA Megaserver-Beta",
+		"CombatMetrics 0",
+		"",
+	}, "\n")), 0644)
+
+	st := &cliCharStubStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts: map[string]store.Context{
+				"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir},
+			},
+		},
+	}
+	mgr, err := characters.NewManager(st, portraitsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pm := profile.NewManager(st)
+	if err := pm.SaveProfile("DPS Raid"); err != nil {
+		t.Fatal(err)
+	}
+	profs, _ := pm.ListProfiles()
+	if err := pm.SetProfileAddonEnabled(profs[0].ID, "CombatMetrics", true); err != nil {
+		t.Fatal(err)
+	}
+
+	origOut := OutWriter
+	origFmt := viper.GetString("output")
+	defer func() {
+		OutWriter = origOut
+		viper.Set("output", origFmt)
+	}()
+
+	var buf bytes.Buffer
+	OutWriter = &buf
+	viper.Set("output", "table")
+
+	// Tag Alpha as DPS + PvE while auto-switch is off by default
+	if err := runCharactersTag(mgr, "Alpha", "dps", true, "pve", true); err != nil {
+		t.Fatalf("runCharactersTag failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "DPS") || !strings.Contains(buf.String(), "PvE") {
+		t.Fatalf("expected DPS and PvE in tag output, got:\n%s", buf.String())
+	}
+
+	// Filter list by --role dps and --role unassigned
+	buf.Reset()
+	viper.Set("output", "json")
+	if err := runCharactersList(mgr, "", "dps", ""); err != nil {
+		t.Fatalf("runCharactersList --role dps failed: %v", err)
+	}
+	var dpsChars []characters.Character
+	if err := json.Unmarshal(buf.Bytes(), &dpsChars); err != nil {
+		t.Fatal(err)
+	}
+	if len(dpsChars) != 1 || dpsChars[0].Name != "Alpha" {
+		t.Fatalf("expected only Alpha for --role dps, got %+v", dpsChars)
+	}
+
+	buf.Reset()
+	if err := runCharactersList(mgr, "", "unassigned", ""); err != nil {
+		t.Fatalf("runCharactersList --role unassigned failed: %v", err)
+	}
+	var unassigned []characters.Character
+	if err := json.Unmarshal(buf.Bytes(), &unassigned); err != nil {
+		t.Fatal(err)
+	}
+	if len(unassigned) != 1 || unassigned[0].Name != "Beta" {
+		t.Fatalf("expected only Beta for --role unassigned, got %+v", unassigned)
+	}
+
+	// Configure auto-switch mapping by profile name, enable, and tag Alpha -> Tank + PvP
+	buf.Reset()
+	viper.Set("output", "table")
+	if err := runCharactersAutoSwitchMap(mgr, pm, "tank+pvp", "DPS Raid"); err != nil {
+		t.Fatalf("runCharactersAutoSwitchMap failed: %v", err)
+	}
+	if err := runCharactersAutoSwitchToggle(mgr, true); err != nil {
+		t.Fatalf("runCharactersAutoSwitchToggle failed: %v", err)
+	}
+	buf.Reset()
+	if err := runCharactersAutoSwitchStatus(mgr, pm); err != nil {
+		t.Fatalf("runCharactersAutoSwitchStatus failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "tank+pvp") || !strings.Contains(buf.String(), "DPS Raid") {
+		t.Fatalf("expected mapping in auto-switch status, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	if err := runCharactersTag(mgr, "Alpha", "tank", true, "pvp", true); err != nil {
+		t.Fatalf("runCharactersTag with auto-switch failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "DPS Raid") {
+		t.Fatalf("expected auto-switched profile DPS Raid in tag output, got:\n%s", buf.String())
+	}
+
+	// Verify clear removes mappings
+	if err := runCharactersAutoSwitchClear(mgr); err != nil {
+		t.Fatalf("runCharactersAutoSwitchClear failed: %v", err)
+	}
+	cfg, _ := mgr.GetAutoSwitchConfig()
+	if len(cfg.Mappings) != 0 {
+		t.Fatalf("expected mappings cleared, got %+v", cfg.Mappings)
 	}
 }

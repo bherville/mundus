@@ -300,6 +300,8 @@ func (a *App) SaveSettings(cfg store.Config) error {
 		cfg.CustomAccounts = prevCfg.CustomAccounts
 		cfg.HiddenScopes = prevCfg.HiddenScopes
 		cfg.ProfileLinks = prevCfg.ProfileLinks
+		cfg.CharacterTags = prevCfg.CharacterTags
+		cfg.CharacterAutoSwitch = prevCfg.CharacterAutoSwitch
 		cfg.VendorWatchlist = prevCfg.VendorWatchlist
 		cfg.ManualOwnedItems = prevCfg.ManualOwnedItems
 		cfg.NotifiedVendorRotations = prevCfg.NotifiedVendorRotations
@@ -2803,6 +2805,34 @@ func (a *App) MatchCharacterAutoCapture() (string, error) {
 		return "", err
 	}
 	return charm.MatchAutoCapture(time.Now().UTC())
+}
+
+// SetCharacterTags updates Role and Environment labels for a character and triggers
+// optional scoped profile auto-switching when enabled and configured.
+func (a *App) SetCharacterTags(key, role, environment string) (characters.TagUpdateResult, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.TagUpdateResult{}, err
+	}
+	return charm.SetCharacterTags(key, role, environment)
+}
+
+// GetCharacterAutoSwitchConfig returns the optional automatic profile switching settings.
+func (a *App) GetCharacterAutoSwitchConfig() (domain.CharacterAutoSwitchConfig, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return domain.CharacterAutoSwitchConfig{}, err
+	}
+	return charm.GetAutoSwitchConfig()
+}
+
+// SetCharacterAutoSwitchConfig validates and persists the optional automatic profile switching settings.
+func (a *App) SetCharacterAutoSwitchConfig(cfg domain.CharacterAutoSwitchConfig) (domain.CharacterAutoSwitchConfig, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return domain.CharacterAutoSwitchConfig{}, err
+	}
+	return charm.SetAutoSwitchConfig(cfg)
 }
 
 func (a *App) getFeedbackClient() *feedback.Client {
