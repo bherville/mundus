@@ -90,6 +90,7 @@ export function InstalledView() {
   const tasks = useQueueStore((s) => s.tasks);
   const [showMenu, setShowMenu] = React.useState(false);
   const [showShareSubmenu, setShowShareSubmenu] = React.useState(false);
+  const [showExportSubmenu, setShowExportSubmenu] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState("");
   const [authorFilter, setAuthorFilter] = React.useState("");
   const [sourceFilter, setSourceFilter] = React.useState("");
@@ -156,7 +157,10 @@ export function InstalledView() {
           return prov === "mundus" || id.startsWith("mundus:");
         }
         if (sourceFilter === "esoui") {
-          return (prov === "esoui" || (id !== "" && !id.startsWith("mundus:"))) && a.status !== "Unmanaged";
+          return (
+            (prov === "esoui" || (id !== "" && !id.startsWith("mundus:"))) &&
+            a.status !== "Unmanaged"
+          );
         }
         if (sourceFilter === "unmanaged") {
           return a.status === "Unmanaged" || (!prov && !id);
@@ -466,7 +470,14 @@ export function InstalledView() {
 
             <div className="relative">
               <button
-                onClick={() => setShowMenu(!showMenu)}
+                onClick={() => {
+                  if (showMenu) {
+                    setShowShareSubmenu(false);
+                    setShowExportSubmenu(false);
+                  }
+                  setShowMenu(!showMenu);
+                }}
+                aria-label="More Actions"
                 className="flex items-center gap-2 px-3 py-2 bg-eso-charcoal text-eso-light rounded-lg hover:bg-eso-charcoal-light transition-colors shadow-sm h-full"
               >
                 <Menu className="w-5 h-5" />
@@ -511,29 +522,15 @@ export function InstalledView() {
                     Update Metadata
                   </button>
                   <div className="h-px bg-eso-charcoal-light/50 my-1"></div>
-                  <button
-                    onClick={() => {
-                      setShowMenu(false);
-                      handleExport("json");
-                    }}
-                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                  >
-                    <Download className="w-4 h-4 text-eso-stone" />
-                    Export as JSON
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowMenu(false);
-                      handleExport("csv");
-                    }}
-                    className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center gap-3"
-                  >
-                    <Download className="w-4 h-4 text-eso-stone" />
-                    Export as CSV
-                  </button>
                   <div>
                     <button
-                      onClick={() => setShowShareSubmenu(!showShareSubmenu)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowShareSubmenu((prev) => {
+                          if (prev) setShowExportSubmenu(false);
+                          return !prev;
+                        });
+                      }}
                       className="w-full text-left px-4 py-3 text-eso-light hover:bg-eso-charcoal-light transition-colors flex items-center justify-between"
                     >
                       <div className="flex items-center gap-3">
@@ -550,6 +547,7 @@ export function InstalledView() {
                           onClick={() => {
                             setShowMenu(false);
                             setShowShareSubmenu(false);
+                            setShowExportSubmenu(false);
                             handleShareList();
                           }}
                           className="w-full text-left py-2 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
@@ -562,6 +560,7 @@ export function InstalledView() {
                             onClick={() => {
                               setShowMenu(false);
                               setShowShareSubmenu(false);
+                              setShowExportSubmenu(false);
                               const ids = installed
                                 .map((a) => a.metadata?.id)
                                 .filter(Boolean);
@@ -577,6 +576,51 @@ export function InstalledView() {
                             Share with User...
                           </button>
                         </PrivacyGate>
+                        <div>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowExportSubmenu(!showExportSubmenu);
+                            }}
+                            className="w-full text-left py-2 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center justify-between"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Download className="w-3.5 h-3.5 text-eso-gold" />
+                              <span>Export</span>
+                            </div>
+                            <ChevronRight
+                              className={`w-3.5 h-3.5 text-eso-stone transition-transform duration-150 ${showExportSubmenu ? "rotate-90 text-eso-gold" : ""}`}
+                            />
+                          </button>
+                          {showExportSubmenu && (
+                            <div className="pl-5 pr-1 py-1 space-y-1 animate-fade-in">
+                              <button
+                                onClick={() => {
+                                  setShowMenu(false);
+                                  setShowShareSubmenu(false);
+                                  setShowExportSubmenu(false);
+                                  handleExport("json");
+                                }}
+                                className="w-full text-left py-1.5 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
+                              >
+                                <Download className="w-3.5 h-3.5 text-eso-stone" />
+                                Export as JSON
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setShowMenu(false);
+                                  setShowShareSubmenu(false);
+                                  setShowExportSubmenu(false);
+                                  handleExport("csv");
+                                }}
+                                className="w-full text-left py-1.5 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
+                              >
+                                <Download className="w-3.5 h-3.5 text-eso-stone" />
+                                Export as CSV
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -617,6 +661,7 @@ export function InstalledView() {
                   onClick={() => {
                     setShowMenu(false);
                     setShowShareSubmenu(false);
+                    setShowExportSubmenu(false);
                   }}
                 />
               )}
@@ -746,7 +791,9 @@ export function InstalledView() {
                 <option value="">All Sources</option>
                 <option value="esoui">ESOUI</option>
                 <option value="mundus">Mundus</option>
-                {unmanagedCount > 0 && <option value="unmanaged">Unmanaged</option>}
+                {unmanagedCount > 0 && (
+                  <option value="unmanaged">Unmanaged</option>
+                )}
               </select>
               <Filter className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
               <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">
