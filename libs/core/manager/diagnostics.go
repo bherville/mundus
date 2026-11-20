@@ -78,6 +78,12 @@ func (m *AddonManager) GenerateDiagnosticsBundle() (*domain.DiagnosticsBundle, e
 		hookCollisions = []domain.HookCollision{}
 	}
 
+	// 4. Runtime Performance
+	runtimePerf, err := m.GetRuntimePerformance()
+	if err != nil {
+		runtimePerf = nil
+	}
+
 	bundle := &domain.DiagnosticsBundle{
 		ExportedAt: time.Now().UTC(),
 		SystemInfo: domain.DiagnosticSystemInfo{
@@ -89,10 +95,11 @@ func (m *AddonManager) GenerateDiagnosticsBundle() (*domain.DiagnosticsBundle, e
 			ReporterInstalled:  reporterInstalled,
 			InspectorInstalled: inspectorInstalled,
 		},
-		TotalScore:     totalScore,
-		LoadMetrics:    loadMetrics,
-		ErrorLogs:      errorLogs,
-		HookCollisions: hookCollisions,
+		TotalScore:         totalScore,
+		LoadMetrics:        loadMetrics,
+		ErrorLogs:          errorLogs,
+		HookCollisions:     hookCollisions,
+		RuntimePerformance: runtimePerf,
 	}
 
 	return bundle, nil
@@ -197,6 +204,81 @@ func (m *AddonManager) FormatDiagnosticsMarkdown(bundle *domain.DiagnosticsBundl
 				sb.WriteString(fmt.Sprintf("    `%s`\n", caller.Line))
 			}
 			sb.WriteString("\n")
+		}
+	}
+
+	// Runtime Performance & Frame Spikes
+	sb.WriteString("## 4. Runtime Performance & Frame Spikes\n\n")
+	if bundle.RuntimePerformance == nil || (bundle.RuntimePerformance.TotalSpikes == 0 && len(bundle.RuntimePerformance.AddonSummaries) == 0 && len(bundle.RuntimePerformance.Trends) == 0) {
+		sb.WriteString("No runtime performance telemetry recorded.\n\n")
+	} else {
+		rp := bundle.RuntimePerformance
+		modeLabel := "Manual"
+		if rp.Settings.Continuous {
+			modeLabel = "Continuous"
+		}
+		sb.WriteString(fmt.Sprintf("- **Monitoring Mode**: %s (Threshold: %d ms)\n", modeLabel, rp.Settings.SpikeThresholdMs))
+		sb.WriteString(fmt.Sprintf("- **Total Spikes**: %d (Worst: %.1f ms)\n", rp.TotalSpikes, rp.WorstSpikeMs))
+		if rp.AvgFrameMs > 0 {
+			sb.WriteString(fmt.Sprintf("- **Average Frame Time**: %.1f ms (%.0f FPS)\n", rp.AvgFrameMs, 1000.0/rp.AvgFrameMs))
+		}
+		if rp.TopCulpritAddon != "" {
+			sb.WriteString(fmt.Sprintf("- **Top Suspected Addon**: `%s`\n", rp.TopCulpritAddon))
+		}
+		sb.WriteString("\n")
+
+		if len(rp.AddonSummaries) > 0 {
+			sb.WriteString("### Top Runtime Addons\n\n")
+			sb.WriteString("| Addon | Spikes | Max (ms) | Total (ms) | Avg (ms) | Calls | Top Event |\n")
+			sb.WriteString("|---|---|---|---|---|---|---|\n")
+			limit := len(rp.AddonSummaries)
+			if limit > 15 {
+				limit = 15
+			}
+			for _, a := range rp.AddonSummaries[:limit] {
+				topEv := a.TopEvent
+				if topEv == "" {
+					topEv = "-"
+				}
+				sb.WriteString(fmt.Sprintf("| `%s` | %d | %.1f | %.1f | %.2f | %d | `%s` |\n",
+					a.Addon, a.SpikeCount, a.MaxMs, a.TotalMs, a.AvgMs, a.CallCount, topEv))
+			}
+			sb.WriteString("\n")
+		}
+
+		if len(rp.Spikes) > 0 {
+			sb.WriteString("### Recent Frame Spikes\n\n")
+			limit := len(rp.Spikes)
+			if limit > 15 {
+				limit = 15
+			}
+			for i, sp := range rp.Spikes[:limit] {
+				tStr := time.Unix(sp.Timestamp, 0).UTC().Format("2006-01-02 15:04:05 UTC")
+				zone := sp.Zone
+				if zone == "" {
+					zone = "Unknown Zone"
+				}
+				combatTag := "Out of Combat"
+				if sp.InCombat {
+					combatTag = "In Combat"
+				}
+				sb.WriteString(fmt.Sprintf("#### Spike #%d: %.1f ms at %s (%s, %s)\n\n", i+1, sp.FrameMs, tStr, zone, combatTag))
+				sb.WriteString(fmt.Sprintf("- **Breakdown**: Attributed %.1f ms | Unattributed/Engine %.1f ms | GC Delta %.1f KB\n", sp.AttributedMs, sp.UnattributedMs, sp.GCDeltaKb))
+				if len(sp.Contributors) > 0 {
+					sb.WriteString("- **Contributors**:\n")
+					for _, c := range sp.Contributors {
+						sb.WriteString(fmt.Sprintf("  - `%s`: `%.1f ms` (%s `%s`, x%d)\n", c.Addon, c.DurationMs, c.SourceType, c.EventName, c.Calls))
+					}
+				}
+				if len(sp.SuspectedAddons) > 0 {
+					var parts []string
+					for _, s := range sp.SuspectedAddons {
+						parts = append(parts, fmt.Sprintf("`%s` (%s in `%s`)", s.Addon, strings.Join(s.Events, ", "), s.SampleFile))
+					}
+					sb.WriteString(fmt.Sprintf("- **Suspected Enabled Addons (Static Event Match)**: %s\n", strings.Join(parts, ", ")))
+				}
+				sb.WriteString("\n")
+			}
 		}
 	}
 

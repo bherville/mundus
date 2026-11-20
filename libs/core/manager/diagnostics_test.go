@@ -67,6 +67,47 @@ MundusInspector_SavedVars =
 `
 	os.WriteFile(filepath.Join(svDir, "!MundusInspector.lua"), []byte(mockInspector), 0644)
 
+	// Mock Profiler runtime telemetry
+	mockProfiler := `
+MundusProfiler_SavedVars =
+{
+    ["LastLoadTimes"] = { ["TestAddon"] = 25 },
+    ["Runtime"] = {
+        ["Settings"] = { ["continuous"] = true, ["spikeThresholdMs"] = 50, ["maxStoredSpikes"] = 200, ["trendIntervalSec"] = 60 },
+        ["Addons"] = {
+            ["TestAddon"] = {
+                ["addon"] = "TestAddon",
+                ["totalMs"] = 450.0,
+                ["callCount"] = 10,
+                ["maxMs"] = 400.0,
+                ["spikeCount"] = 1,
+                ["lastSeenAt"] = 171234570,
+                ["events"] = {
+                    ["EVENT_LOOT_RECEIVED"] = { ["eventName"] = "EVENT_LOOT_RECEIVED", ["sourceType"] = "event", ["totalMs"] = 450.0, ["callCount"] = 10, ["maxMs"] = 400.0, ["spikeCount"] = 1 },
+                },
+            },
+        },
+        ["Spikes"] = {
+            [1] = {
+                ["timestamp"] = 171234570,
+                ["gameTimeMs"] = 5000,
+                ["frameMs"] = 485.0,
+                ["attributedMs"] = 400.0,
+                ["unattributedMs"] = 85.0,
+                ["gcDeltaKb"] = -512.0,
+                ["memoryKb"] = 4096.0,
+                ["zone"] = "Glenumbra",
+                ["inCombat"] = true,
+                ["contributors"] = {
+                    [1] = { ["addon"] = "TestAddon", ["sourceType"] = "event", ["eventName"] = "EVENT_LOOT_RECEIVED", ["durationMs"] = 400.0, ["calls"] = 2 },
+                },
+            },
+        },
+    },
+}
+`
+	os.WriteFile(filepath.Join(svDir, "!MundusProfiler.lua"), []byte(mockProfiler), 0644)
+
 	st := &MockLocalStorerForAutolink{
 		cfg: store.Config{
 			AddonPath:          addonDir,
@@ -103,6 +144,9 @@ MundusInspector_SavedVars =
 	if len(bundle.HookCollisions) != 1 {
 		t.Fatalf("expected 1 hook collision, got %d", len(bundle.HookCollisions))
 	}
+	if bundle.RuntimePerformance == nil || bundle.RuntimePerformance.TotalSpikes != 1 {
+		t.Fatalf("expected 1 runtime spike in bundle, got %+v", bundle.RuntimePerformance)
+	}
 
 	// Test Markdown formatting
 	md := mgr.FormatDiagnosticsMarkdown(bundle)
@@ -114,6 +158,9 @@ MundusInspector_SavedVars =
 	}
 	if !strings.Contains(md, "ZO_Compass_Update") {
 		t.Errorf("missing hook target in markdown: %s", md)
+	}
+	if !strings.Contains(md, "## 4. Runtime Performance & Frame Spikes") || !strings.Contains(md, "EVENT_LOOT_RECEIVED") {
+		t.Errorf("missing runtime performance section in markdown: %s", md)
 	}
 
 	// Test JSON formatting

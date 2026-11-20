@@ -206,6 +206,205 @@ MundusProfiler_SavedVars =
 	}
 }
 
+func TestParseProfilerSavedVars_IgnoresRuntimeAndReadsLastLoadTimes(t *testing.T) {
+	tmpDir := t.TempDir()
+	profilerContent := `
+MundusProfiler_SavedVars =
+{
+    ["LastLoadTimes"] =
+    {
+        ["AddonA"] = 180,
+        ["!MundusProfiler"] = 12,
+    },
+    ["Runtime"] =
+    {
+        ["LastUpdated"] = 1700000100,
+        ["Settings"] = { ["continuous"] = true, ["spikeThresholdMs"] = 40 },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(tmpDir, "!MundusProfiler.lua"), []byte(profilerContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := ParseProfilerSavedVars(tmpDir)
+	if err != nil {
+		t.Fatalf("ParseProfilerSavedVars failed: %v", err)
+	}
+	if len(data) != 2 || data["AddonA"] != 180 || data["!MundusProfiler"] != 12 {
+		t.Errorf("unexpected load times: %+v", data)
+	}
+	if _, hasRuntime := data["Runtime"]; hasRuntime {
+		t.Errorf("Runtime subtable must not be included in load times map")
+	}
+}
+
+func TestParseProfilerRuntimeSavedVars_FullAndNestedAndLegacy(t *testing.T) {
+	// 1. Missing file returns default empty struct without error
+	missingDir := t.TempDir()
+	emptyRT, err := ParseProfilerRuntimeSavedVars(missingDir)
+	if err != nil {
+		t.Fatalf("expected nil error for missing file, got: %v", err)
+	}
+	if emptyRT.Settings.SpikeThresholdMs != 50 || len(emptyRT.Spikes) != 0 {
+		t.Errorf("unexpected defaults for missing file: %+v", emptyRT)
+	}
+
+	// 2. Legacy file without Runtime table returns empty struct without error
+	legacyDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(legacyDir, "!MundusProfiler.lua"), []byte(`MundusProfiler_SavedVars = { ["AddonA"] = 100 }`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	legacyRT, err := ParseProfilerRuntimeSavedVars(legacyDir)
+	if err != nil {
+		t.Fatalf("expected nil error for legacy file, got: %v", err)
+	}
+	if len(legacyRT.Spikes) != 0 || legacyRT.Settings.MaxStoredSpikes != 200 {
+		t.Errorf("unexpected legacy runtime result: %+v", legacyRT)
+	}
+
+	// 3. Full telemetry at top-level MundusProfiler_SavedVars["Runtime"]
+	fullDir := t.TempDir()
+	fullLua := `
+MundusProfiler_SavedVars =
+{
+    ["LastLoadTimes"] = { ["LootDrop"] = 42 },
+    ["Runtime"] =
+    {
+        ["LastUpdated"] = 1700000120,
+        ["Settings"] = {
+            ["continuous"] = true,
+            ["spikeThresholdMs"] = 40,
+            ["maxStoredSpikes"] = 150,
+            ["trendIntervalSec"] = 30,
+        },
+        ["Sessions"] = {
+            [1] = {
+                ["mode"] = "continuous",
+                ["startedAt"] = 1700000000,
+                ["endedAt"] = 1700000120,
+                ["spikeThresholdMs"] = 40,
+                ["totalFrames"] = 3600,
+                ["spikeFrames"] = 2,
+                ["avgFrameMs"] = 18.5,
+                ["maxFrameMs"] = 485.0,
+            },
+        },
+        ["Addons"] = {
+            ["LootDrop"] = {
+                ["addon"] = "LootDrop",
+                ["totalMs"] = 510.5,
+                ["callCount"] = 40,
+                ["maxMs"] = 420.0,
+                ["spikeCount"] = 2,
+                ["lastSeenAt"] = 1700000110,
+                ["events"] = {
+                    ["EVENT_LOOT_RECEIVED"] = {
+                        ["eventName"] = "EVENT_LOOT_RECEIVED",
+                        ["sourceType"] = "event",
+                        ["totalMs"] = 480.0,
+                        ["callCount"] = 10,
+                        ["maxMs"] = 420.0,
+                        ["spikeCount"] = 2,
+                    },
+                },
+            },
+        },
+        ["Spikes"] = {
+            [1] = {
+                ["timestamp"] = 1700000110,
+                ["gameTimeMs"] = 95000,
+                ["frameMs"] = 485.0,
+                ["attributedMs"] = 420.0,
+                ["unattributedMs"] = 65.0,
+                ["gcDeltaKb"] = -1024.5,
+                ["memoryKb"] = 8192.0,
+                ["zone"] = "Blackwood",
+                ["inCombat"] = true,
+                ["contributors"] = {
+                    [1] = {
+                        ["addon"] = "LootDrop",
+                        ["sourceType"] = "event",
+                        ["eventName"] = "EVENT_LOOT_RECEIVED",
+                        ["durationMs"] = 420.0,
+                        ["calls"] = 3,
+                    },
+                },
+            },
+        },
+        ["Trends"] = {
+            [1] = {
+                ["timestamp"] = 1700000060,
+                ["avgFrameMs"] = 18.5,
+                ["maxFrameMs"] = 485.0,
+                ["spikeCount"] = 2,
+                ["frameCount"] = 1800,
+                ["memoryKb"] = 8192.0,
+                ["topAddons"] = {
+                    [1] = {
+                        ["addon"] = "LootDrop",
+                        ["totalMs"] = 510.5,
+                        ["spikeCount"] = 2,
+                    },
+                },
+            },
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(fullDir, "!MundusProfiler.lua"), []byte(fullLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+	rt, err := ParseProfilerRuntimeSavedVars(fullDir)
+	if err != nil {
+		t.Fatalf("ParseProfilerRuntimeSavedVars failed: %v", err)
+	}
+	if !rt.Settings.Continuous || rt.Settings.SpikeThresholdMs != 40 || rt.Settings.MaxStoredSpikes != 150 || rt.Settings.TrendIntervalSec != 30 {
+		t.Errorf("unexpected settings: %+v", rt.Settings)
+	}
+	if len(rt.Sessions) != 1 || rt.Sessions[0].Mode != "continuous" || rt.Sessions[0].TotalFrames != 3600 {
+		t.Errorf("unexpected sessions: %+v", rt.Sessions)
+	}
+	if len(rt.Addons) != 1 || rt.Addons[0].Addon != "LootDrop" || len(rt.Addons[0].Events) != 1 {
+		t.Errorf("unexpected addons: %+v", rt.Addons)
+	}
+	if len(rt.Spikes) != 1 || rt.Spikes[0].FrameMs != 485.0 || rt.Spikes[0].GCDeltaKb != -1024.5 || !rt.Spikes[0].InCombat || len(rt.Spikes[0].Contributors) != 1 {
+		t.Errorf("unexpected spikes: %+v", rt.Spikes)
+	}
+	if len(rt.Trends) != 1 || rt.Trends[0].FrameCount != 1800 || len(rt.Trends[0].TopAddons) != 1 {
+		t.Errorf("unexpected trends: %+v", rt.Trends)
+	}
+
+	// 4. ZO_SavedVars nested layout
+	nestedDir := t.TempDir()
+	nestedLua := `
+MundusProfiler_SavedVars = {
+    ["Default"] = {
+        ["@TestAcct"] = {
+            ["$AccountWide"] = {
+                ["Runtime"] = {
+                    ["Settings"] = { ["continuous"] = true, ["spikeThresholdMs"] = 33 },
+                    ["Spikes"] = {
+                        [1] = { ["timestamp"] = 1700000200, ["frameMs"] = 75.0, ["zone"] = "Vvardenfell" },
+                    },
+                },
+            },
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(nestedDir, "!MundusProfiler.lua"), []byte(nestedLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+	nestedRT, err := ParseProfilerRuntimeSavedVars(nestedDir)
+	if err != nil {
+		t.Fatalf("ParseProfilerRuntimeSavedVars nested failed: %v", err)
+	}
+	if !nestedRT.Settings.Continuous || nestedRT.Settings.SpikeThresholdMs != 33 || len(nestedRT.Spikes) != 1 || nestedRT.Spikes[0].Zone != "Vvardenfell" {
+		t.Errorf("unexpected nested runtime data: %+v", nestedRT)
+	}
+}
+
 func TestExtractSuspectedAddon(t *testing.T) {
 	tests := []struct {
 		input    string

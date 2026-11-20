@@ -264,7 +264,7 @@ mundus-cli diagnostics clear [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--type` | `-t` | `all` | Telemetry to clear: 'errors', 'hooks', or 'all' |
+| `--type` | `-t` | `all` | Telemetry to clear: 'errors', 'hooks', 'runtime', or 'all' |
 
 ## `mundus-cli diagnostics errors`
 
@@ -311,6 +311,25 @@ Analyze load impact metrics for installed addons
 ```bash
 mundus-cli diagnostics load
 ```
+
+## `mundus-cli diagnostics runtime`
+
+Inspect runtime addon performance, frame spikes, and trends
+
+```bash
+mundus-cli diagnostics runtime [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--addon` | - | "" | Filter runtime output by addon name |
+| `--event` | - | "" | Filter frame spikes by triggering ESO event name |
+| `--limit` | - | `50` | Maximum number of rows to display |
+| `--min-ms` | - | `0` | Minimum frame spike duration in milliseconds |
+| `--sort` | - | "" | Sort order ('spikes', 'total', 'worst', or 'newest') |
+| `--view` | - | `summary` | Runtime telemetry view: 'summary', 'spikes', or 'trends' |
 
 ## `mundus-cli disable`
 

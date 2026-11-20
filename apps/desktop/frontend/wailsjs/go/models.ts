@@ -511,6 +511,326 @@ export namespace domain {
     }
   }
 
+  export class RuntimeProfilerSettings {
+    continuous: boolean;
+    spike_threshold_ms: number;
+    max_stored_spikes: number;
+    trend_interval_sec: number;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeProfilerSettings(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.continuous = source["continuous"];
+      this.spike_threshold_ms = source["spike_threshold_ms"];
+      this.max_stored_spikes = source["max_stored_spikes"];
+      this.trend_interval_sec = source["trend_interval_sec"];
+    }
+  }
+
+  export class RuntimeSessionInfo {
+    mode: string;
+    started_at: number;
+    ended_at: number;
+    spike_threshold_ms: number;
+    total_frames: number;
+    spike_frames: number;
+    avg_frame_ms: number;
+    max_frame_ms: number;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeSessionInfo(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.mode = source["mode"];
+      this.started_at = source["started_at"];
+      this.ended_at = source["ended_at"];
+      this.spike_threshold_ms = source["spike_threshold_ms"];
+      this.total_frames = source["total_frames"];
+      this.spike_frames = source["spike_frames"];
+      this.avg_frame_ms = source["avg_frame_ms"];
+      this.max_frame_ms = source["max_frame_ms"];
+    }
+  }
+
+  export class RuntimeEventMetric {
+    event_name: string;
+    source_type: string;
+    total_ms: number;
+    call_count: number;
+    avg_ms: number;
+    max_ms: number;
+    spike_count: number;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeEventMetric(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.event_name = source["event_name"];
+      this.source_type = source["source_type"];
+      this.total_ms = source["total_ms"];
+      this.call_count = source["call_count"];
+      this.avg_ms = source["avg_ms"];
+      this.max_ms = source["max_ms"];
+      this.spike_count = source["spike_count"];
+    }
+  }
+
+  export class RuntimeAddonSummary {
+    addon: string;
+    total_ms: number;
+    call_count: number;
+    avg_ms: number;
+    max_ms: number;
+    spike_count: number;
+    last_seen_at: number;
+    top_event?: string;
+    events?: RuntimeEventMetric[];
+
+    static createFrom(source: any = {}) {
+      return new RuntimeAddonSummary(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = source["addon"];
+      this.total_ms = source["total_ms"];
+      this.call_count = source["call_count"];
+      this.avg_ms = source["avg_ms"];
+      this.max_ms = source["max_ms"];
+      this.spike_count = source["spike_count"];
+      this.last_seen_at = source["last_seen_at"];
+      this.top_event = source["top_event"];
+      this.events = this.convertValues(source["events"], RuntimeEventMetric);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
+  export class RuntimeSpikeContributor {
+    addon: string;
+    source_type: string;
+    event_name: string;
+    duration_ms: number;
+    calls: number;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeSpikeContributor(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = source["addon"];
+      this.source_type = source["source_type"];
+      this.event_name = source["event_name"];
+      this.duration_ms = source["duration_ms"];
+      this.calls = source["calls"];
+    }
+  }
+
+  export class RuntimeEventSuspect {
+    addon: string;
+    addon_folder: string;
+    events: string[];
+    match_count: number;
+    sample_file?: string;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeEventSuspect(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = source["addon"];
+      this.addon_folder = source["addon_folder"];
+      this.events = source["events"];
+      this.match_count = source["match_count"];
+      this.sample_file = source["sample_file"];
+    }
+  }
+
+  export class RuntimeSpike {
+    timestamp: number;
+    game_time_ms: number;
+    frame_ms: number;
+    attributed_ms: number;
+    unattributed_ms: number;
+    gc_delta_kb: number;
+    memory_kb: number;
+    zone: string;
+    in_combat: boolean;
+    contributors?: RuntimeSpikeContributor[];
+    suspected_addons?: RuntimeEventSuspect[];
+
+    static createFrom(source: any = {}) {
+      return new RuntimeSpike(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.timestamp = source["timestamp"];
+      this.game_time_ms = source["game_time_ms"];
+      this.frame_ms = source["frame_ms"];
+      this.attributed_ms = source["attributed_ms"];
+      this.unattributed_ms = source["unattributed_ms"];
+      this.gc_delta_kb = source["gc_delta_kb"];
+      this.memory_kb = source["memory_kb"];
+      this.zone = source["zone"];
+      this.in_combat = source["in_combat"];
+      this.contributors = this.convertValues(source["contributors"], RuntimeSpikeContributor);
+      this.suspected_addons = this.convertValues(source["suspected_addons"], RuntimeEventSuspect);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
+  export class RuntimeTrendAddonSample {
+    addon: string;
+    total_ms: number;
+    spike_count: number;
+
+    static createFrom(source: any = {}) {
+      return new RuntimeTrendAddonSample(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.addon = source["addon"];
+      this.total_ms = source["total_ms"];
+      this.spike_count = source["spike_count"];
+    }
+  }
+
+  export class RuntimeTrendPoint {
+    timestamp: number;
+    avg_frame_ms: number;
+    max_frame_ms: number;
+    spike_count: number;
+    frame_count: number;
+    memory_kb: number;
+    top_addons?: RuntimeTrendAddonSample[];
+
+    static createFrom(source: any = {}) {
+      return new RuntimeTrendPoint(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.timestamp = source["timestamp"];
+      this.avg_frame_ms = source["avg_frame_ms"];
+      this.max_frame_ms = source["max_frame_ms"];
+      this.spike_count = source["spike_count"];
+      this.frame_count = source["frame_count"];
+      this.memory_kb = source["memory_kb"];
+      this.top_addons = this.convertValues(source["top_addons"], RuntimeTrendAddonSample);
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
+  export class RuntimePerformanceData {
+    settings: RuntimeProfilerSettings;
+    sessions?: RuntimeSessionInfo[];
+    addon_summaries?: RuntimeAddonSummary[];
+    spikes?: RuntimeSpike[];
+    trends?: RuntimeTrendPoint[];
+    total_spikes: number;
+    worst_spike_ms: number;
+    avg_frame_ms: number;
+    top_culprit_addon?: string;
+    last_updated: number;
+
+    static createFrom(source: any = {}) {
+      return new RuntimePerformanceData(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.settings = this.convertValues(source["settings"], RuntimeProfilerSettings);
+      this.sessions = this.convertValues(source["sessions"], RuntimeSessionInfo);
+      this.addon_summaries = this.convertValues(source["addon_summaries"], RuntimeAddonSummary);
+      this.spikes = this.convertValues(source["spikes"], RuntimeSpike);
+      this.trends = this.convertValues(source["trends"], RuntimeTrendPoint);
+      this.total_spikes = source["total_spikes"];
+      this.worst_spike_ms = source["worst_spike_ms"];
+      this.avg_frame_ms = source["avg_frame_ms"];
+      this.top_culprit_addon = source["top_culprit_addon"];
+      this.last_updated = source["last_updated"];
+    }
+
+    convertValues(a: any, classs: any, asMap: boolean = false): any {
+      if (!a) {
+        return a;
+      }
+      if (a.slice && a.map) {
+        return (a as any[]).map((elem) => this.convertValues(elem, classs));
+      } else if ("object" === typeof a) {
+        if (asMap) {
+          for (const key of Object.keys(a)) {
+            a[key] = new classs(a[key]);
+          }
+          return a;
+        }
+        return new classs(a);
+      }
+      return a;
+    }
+  }
+
   export class ProviderInfo {
     id: string;
     name: string;

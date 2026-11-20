@@ -29,6 +29,30 @@ In **Impact Analysis -> Load Impact**:
 - **Impact Level**: Calculates an overall impact score (`Minimal`, `Moderate`, `Heavy`) to highlight resource-intensive addons.
 - **Measured In-Game Startup**: When paired with the companion `MundusProfiler` addon, displays exact milliseconds taken to load each addon during the game's splash screen.
 
+## Runtime Performance Monitoring {#runtime-performance-monitoring}
+
+In **Impact Analysis -> Runtime Monitor** (powered by `!MundusProfiler`), you can diagnose intermittent gameplay stutters—such as half-second freezes when killing enemies, opening chests, or picking up loot—and track ongoing addon performance trends over time.
+
+### Recording Workflows in ESO
+
+1. **Manual Start / Stop**: Run `/mp start` in chat before testing (for example, before opening a chest or looting), then `/mp stop` when finished.
+2. **Continuous Background Monitoring**: Enable **Continuous Background Monitoring** in `Settings -> AddOns -> Mundus Profiler` (or run `/mp continuous on`) to record frame spikes automatically whenever you play.
+3. **Slash Commands**:
+   - `/mp` or `/mp ui`: Toggle the in-game Mundus Profiler window (with **Load Times**, **Runtime Summary**, and **Recent Spikes** tabs).
+   - `/mp start` / `/mp stop`: Start or stop a manual runtime monitoring session.
+   - `/mp status`: Print current recording mode, threshold, captured spikes, and top suspected addon to chat.
+   - `/mp continuous on|off`: Toggle automatic background monitoring on login/reload.
+   - `/mp threshold <ms>`: Set the minimum frame duration in milliseconds to log as a spike (16–500 ms, default `50`).
+   - `/mp clear`: Clear recorded runtime spikes, addon stats, and trends while keeping startup load times and settings.
+
+### Diagnosing Loot, Chest & Combat Stutters
+
+1. Trigger the stutter in-game with monitoring active, then run **`/reloadui`** (or log out cleanly) so ESO flushes `!MundusProfiler.lua` to disk.
+2. Open **Performance & Diagnostics -> Runtime Monitor** in Mundus Desktop (or run `mundus-cli diagnostics runtime --view spikes --event LOOT`).
+3. Use the **Event filter** (e.g., `LOOT`, `OPEN_LOOT`, `COMBAT`) or **Combat Only** toggle in the **Frame Spike Inspector** to isolate matching freezes.
+4. Inspect the **Frame Time Attribution** bar to see how much of the stutter came from tracked callbacks versus unattributed ESO engine work or Lua garbage collection sweeps (`GC Delta`), and check **Suspected Enabled Addons Listening to Trigger Events**—Mundus scans your currently enabled addons' `.lua` files for listeners of the spike's triggering ESO event so you can spot and toggle suspect addons without risky in-game metatable hooks.
+5. View **Performance Trends Over Time** to monitor average/worst frame times, spike frequency, and Lua memory usage across play sessions.
+
 ## Companion Diagnostic Addons
 
 Mundus includes three optional companion addons that integrate directly into the ESO client:
