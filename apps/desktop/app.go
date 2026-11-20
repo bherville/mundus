@@ -2,13 +2,17 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	goruntime "runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -27,6 +31,7 @@ import (
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/mcp"
 	"gitlab.com/bherville/mundus/libs/core/notify"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/profile"
@@ -55,6 +60,8 @@ type App struct {
 	socialc    *social.Client
 	socials    *social.StreamManager
 	vendorm    *vendors.Manager
+	mcpHTTP    *mcp.HTTPServer
+	mcpLastErr string
 	charm      *characters.Manager
 	feedbackc  *feedback.Client
 	initialURI string
@@ -223,12 +230,23 @@ func (a *App) startup(ctx context.Context) {
 		if privacy.IsEnabled(cfg, privacy.ServiceSocialSharing) && cfg.SocialToken != "" {
 			a.startSocialStream(cfg)
 		}
+
+		if cfg.MCPHTTPEnabled {
+			if cfg.MCPAuthToken == "" {
+				if tok, tokErr := generateMCPToken(); tokErr == nil {
+					cfg.MCPAuthToken = tok
+					_ = a.storer.SaveConfig(cfg)
+				}
+			}
+			a.syncMCPServer(cfg)
+		}
 	}
 	a.queuem.Start(ctx)
 }
 
 // beforeClose is called right before the window closes.
 func (a *App) beforeClose(ctx context.Context) bool {
+	a.stopMCPServer()
 	if a.socials != nil {
 		a.socials.Stop()
 	}
@@ -308,11 +326,26 @@ func (a *App) SaveSettings(cfg store.Config) error {
 		cfg.FollowedAuthors = prevCfg.FollowedAuthors
 		cfg.AuthorLinks = prevCfg.AuthorLinks
 		cfg.LastUpdateCheck = prevCfg.LastUpdateCheck
+
+		// Preserve backend-managed MCP Bearer token so stale frontend snapshots cannot wipe or overwrite it.
+		cfg.MCPAuthToken = prevCfg.MCPAuthToken
+	}
+	if cfg.MCPHTTPPort <= 0 {
+		cfg.MCPHTTPPort = 48321
+	}
+	if cfg.MCPHTTPEnabled && strings.TrimSpace(cfg.MCPAuthToken) == "" {
+		tok, err := generateMCPToken()
+		if err != nil {
+			return fmt.Errorf("failed to generate MCP auth token: %w", err)
+		}
+		cfg.MCPAuthToken = tok
 	}
 
 	if err := a.storer.SaveConfig(cfg); err != nil {
 		return err
 	}
+
+	a.syncMCPServer(cfg)
 
 	// Re-initialize provider and manager if not yet initialized or if catalog cache TTL changed
 	if a.getAddonManager() == nil || (prevErr == nil && prevCfg.CatalogCacheTTL != cfg.CatalogCacheTTL) {
@@ -1667,21 +1700,7 @@ func (a *App) GetDiagnosticsReport(format string) (string, error) {
 	if addonm == nil {
 		return "", fmt.Errorf("addon manager not initialized")
 	}
-
-	bundle, err := addonm.GenerateDiagnosticsBundle()
-	if err != nil {
-		return "", fmt.Errorf("failed to generate diagnostics bundle: %w", err)
-	}
-
-	if strings.ToLower(format) == "json" {
-		jsonData, err := addonm.FormatDiagnosticsJSON(bundle)
-		if err != nil {
-			return "", fmt.Errorf("failed to format json: %w", err)
-		}
-		return string(jsonData), nil
-	}
-
-	return addonm.FormatDiagnosticsMarkdown(bundle), nil
+	return addonm.GenerateDiagnosticsReport(format)
 }
 
 // SaveDiagnosticsReport opens a save file dialog and saves the diagnostic report.
@@ -2688,6 +2707,210 @@ func (a *App) ExportAdvisorVendorData() (string, error) {
 // CheckService is an alias for CheckPrivacyService.
 func (a *App) CheckService(serviceID string) bool {
 	return a.CheckPrivacyService(serviceID)
+}
+
+// MCPStatus describes the runtime status and configuration of the local MCP integration.
+type MCPStatus struct {
+	Running     bool   `json:"running"`
+	Endpoint    string `json:"endpoint"`
+	Port        int    `json:"port"`
+	AllowWrites bool   `json:"allow_writes"`
+	CLIPath     string `json:"cli_path"`
+	ToolCount   int    `json:"tool_count"`
+	LastError   string `json:"last_error"`
+}
+
+func generateMCPToken() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(buf), nil
+}
+
+func (a *App) buildMCPServer(allowWrites bool) *mcp.Server {
+	return mcp.NewServer(mcp.Dependencies{
+		Store:          a.storer,
+		AddonManager:   a.getAddonManager(),
+		ProfileManager: a.profilem,
+		BackupManager:  a.backupm,
+		VendorManager:  a.vendorm,
+		AppVersion:     a.GetVersion(),
+	}, mcp.Options{
+		AllowWrites: allowWrites,
+	})
+}
+
+func (a *App) stopMCPServer() {
+	a.mu.Lock()
+	srv := a.mcpHTTP
+	a.mcpHTTP = nil
+	a.mcpLastErr = ""
+	a.mu.Unlock()
+
+	if srv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(ctx)
+	}
+}
+
+func (a *App) syncMCPServer(cfg store.Config) {
+	a.stopMCPServer()
+
+	if !cfg.MCPHTTPEnabled {
+		return
+	}
+
+	port := cfg.MCPHTTPPort
+	if port <= 0 || port > 65535 {
+		port = 48321
+	}
+
+	token := strings.TrimSpace(cfg.MCPAuthToken)
+	if token == "" {
+		a.mu.Lock()
+		a.mcpLastErr = "MCP HTTP auth token is missing"
+		a.mu.Unlock()
+		return
+	}
+
+	mcpSrv := a.buildMCPServer(cfg.MCPAllowWrites)
+	httpSrv, err := mcp.NewHTTPServer(mcp.HTTPConfig{
+		Addr:   fmt.Sprintf("127.0.0.1:%d", port),
+		Token:  token,
+		Server: mcpSrv,
+	})
+	if err != nil {
+		logger.Errorf("Failed to initialize MCP HTTP server: %v", err)
+		a.mu.Lock()
+		a.mcpLastErr = err.Error()
+		a.mu.Unlock()
+		return
+	}
+
+	if err := httpSrv.Start(); err != nil {
+		logger.Errorf("Failed to start MCP HTTP server on 127.0.0.1:%d: %v", port, err)
+		a.mu.Lock()
+		a.mcpLastErr = err.Error()
+		a.mu.Unlock()
+		return
+	}
+
+	logger.Infof("Started local MCP HTTP server at %s (allow_writes=%v)", httpSrv.Endpoint(), cfg.MCPAllowWrites)
+	a.mu.Lock()
+	a.mcpHTTP = httpSrv
+	a.mcpLastErr = ""
+	a.mu.Unlock()
+}
+
+func (a *App) resolveMCPCLIPath() string {
+	exeName := "mundus-cli"
+	if goruntime.GOOS == "windows" {
+		exeName = "mundus-cli.exe"
+	}
+	if exePath, err := os.Executable(); err == nil && exePath != "" {
+		candidate := filepath.Join(filepath.Dir(exePath), exeName)
+		if info, statErr := os.Stat(candidate); statErr == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	if found, err := exec.LookPath(exeName); err == nil && found != "" {
+		return found
+	}
+	return "mundus-cli"
+}
+
+// GetMCPStatus returns the live runtime state of the local MCP HTTP server and stdio CLI metadata.
+func (a *App) GetMCPStatus() MCPStatus {
+	var cfg store.Config
+	if a.storer != nil {
+		if c, err := a.storer.GetConfig(); err == nil {
+			cfg = c
+		}
+	}
+
+	port := cfg.MCPHTTPPort
+	if port <= 0 {
+		port = 48321
+	}
+
+	a.mu.RLock()
+	httpSrv := a.mcpHTTP
+	lastErr := a.mcpLastErr
+	a.mu.RUnlock()
+
+	running := httpSrv != nil
+	endpoint := ""
+	if running {
+		endpoint = httpSrv.Endpoint()
+		if boundPort := httpSrv.Port(); boundPort > 0 {
+			port = boundPort
+		}
+	} else if cfg.MCPHTTPEnabled {
+		endpoint = fmt.Sprintf("http://127.0.0.1:%d/mcp", port)
+	}
+
+	toolCount := mcp.NewServer(mcp.Dependencies{}, mcp.Options{AllowWrites: cfg.MCPAllowWrites}).ToolCount()
+
+	return MCPStatus{
+		Running:     running,
+		Endpoint:    endpoint,
+		Port:        port,
+		AllowWrites: cfg.MCPAllowWrites,
+		CLIPath:     a.resolveMCPCLIPath(),
+		ToolCount:   toolCount,
+		LastError:   lastErr,
+	}
+}
+
+// GetMCPClientConfig returns a ready-to-paste JSON snippet for "claude", "gemini", or "http".
+func (a *App) GetMCPClientConfig(client string) (string, error) {
+	if a.storer == nil {
+		return "", fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return "", err
+	}
+
+	status := a.GetMCPStatus()
+	endpoint := status.Endpoint
+	if endpoint == "" {
+		endpoint = fmt.Sprintf("http://127.0.0.1:%d/mcp", status.Port)
+	}
+
+	return mcp.GenerateClientConfig(client, mcp.ConfigTemplateOptions{
+		CLIPath:     status.CLIPath,
+		Context:     a.storer.GetActiveContext(),
+		AllowWrites: cfg.MCPAllowWrites,
+		Endpoint:    endpoint,
+		Token:       cfg.MCPAuthToken,
+	})
+}
+
+// RegenerateMCPToken rotates the local MCP HTTP Bearer token, persists it, and restarts the server if enabled.
+func (a *App) RegenerateMCPToken() (string, error) {
+	if a.storer == nil {
+		return "", fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return "", err
+	}
+
+	tok, err := generateMCPToken()
+	if err != nil {
+		return "", err
+	}
+	cfg.MCPAuthToken = tok
+
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return "", err
+	}
+
+	a.syncMCPServer(cfg)
+	return tok, nil
 }
 
 func (a *App) getCharacterManager() (*characters.Manager, error) {

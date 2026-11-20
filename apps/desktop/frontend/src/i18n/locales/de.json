@@ -101,7 +101,37 @@
       "zeroTelemetryDesc": "Mundus enthält keinerlei Tracking, Analysen, Benutzerprofilierung oder Unternehmens-Telemetrie. Ihre Addon-Sammlung und Nutzungsgewohnheiten bleiben vollkommen privat."
     },
     "advanced": {
-      "title": "Erweitert"
+      "title": "Erweitert",
+      "mcp": {
+        "title": "KI / MCP-Integration",
+        "subtitle": "Verbinden Sie Claude, Gemini, ChatGPT oder andere MCP-Agenten (Model Context Protocol), um Addons, Lua-Fehler und Diagnosen zu prüfen.",
+        "statusRunning": "Aktiv auf 127.0.0.1:{{port}}",
+        "statusStopped": "HTTP gestoppt (stdio-CLI bereit)",
+        "statusError": "HTTP-Fehler",
+        "toolsAvailable": "{{count}} Werkzeuge verfügbar",
+        "httpEnableTitle": "Lokalen MCP-HTTP-Server aktivieren",
+        "httpEnableDesc": "Optionaler, ausschließlich lokaler (127.0.0.1) Streamable-HTTP-MCP-Endpunkt mit Bearer-Token-Schutz.",
+        "portTitle": "Lokaler HTTP-Port",
+        "portDesc": "Loopback-TCP-Port für den lokalen MCP-Endpunkt (Standard: 48321).",
+        "allowWritesTitle": "KI-Schreibaktionen erlauben",
+        "allowWritesDesc": "Erlaubt MCP-Clients, Addons zu aktivieren/deaktivieren, zu installieren oder zu aktualisieren, Backups zu erstellen und Profile anzuwenden.",
+        "allowWritesWarning": "Schreibmodus aktiviert: Verbundene KI-Agenten können Ihre AddOnSettings.txt ändern, Addons installieren oder aktualisieren und Profile anwenden. Der schreibgeschützte Modus wird empfohlen.",
+        "tokenTitle": "HTTP-Bearer-Token",
+        "tokenDesc": "Erforderlich im Authorization-Header bei Verbindungen über lokales Streamable HTTP.",
+        "tokenNotGenerated": "Aktivieren Sie den lokalen HTTP-Server oder klicken Sie auf Neu generieren, um ein Token zu erstellen.",
+        "showToken": "Token anzeigen",
+        "hideToken": "Token verbergen",
+        "copy": "Kopieren",
+        "copied": "Kopiert!",
+        "regenerate": "Neu generieren",
+        "tokenRegenerated": "MCP-Bearer-Token neu generiert.",
+        "quickSetupTitle": "Schnelleinrichtung für Clients",
+        "quickSetupDesc": "Kopieren Sie eine fertige Konfigurationsvorlage für Ihren KI-Client.",
+        "tabClaude": "Claude Desktop / Code",
+        "tabGemini": "Gemini CLI",
+        "tabHttp": "HTTP / ChatGPT",
+        "copySnippet": "Konfiguration kopieren"
+      }
     }
   },
   "common": {

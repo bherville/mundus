@@ -416,22 +416,10 @@ var diagnosticsExportCmd = &cobra.Command{
 		format, _ := cmd.Flags().GetString("format")
 		filePath, _ := cmd.Flags().GetString("file")
 
-		bundle, err := ctx.AddonManager.GenerateDiagnosticsBundle()
+		output, err := ctx.AddonManager.GenerateDiagnosticsReport(format)
 		if err != nil {
 			PrintError(err)
 			return
-		}
-
-		var output string
-		if strings.ToLower(format) == "json" {
-			data, err := ctx.AddonManager.FormatDiagnosticsJSON(bundle)
-			if err != nil {
-				PrintError(err)
-				return
-			}
-			output = string(data)
-		} else {
-			output = ctx.AddonManager.FormatDiagnosticsMarkdown(bundle)
 		}
 
 		if filePath != "" {

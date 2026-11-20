@@ -46,6 +46,14 @@ In **Settings -> Advanced** (`mundus://view/settings/advanced`):
 - **Concurrent Update Checks**: Maximum parallel update queries (default: 3).
 - **Update Check Delay**: Millisecond delay between spawned update checks to respect ESOUI rate limits.
 
+## AI / MCP Integration {#ai-mcp-integration}
+
+In **Settings -> Advanced -> AI / MCP Integration**, you can connect external AI agents (Claude, Gemini CLI, ChatGPT, Cursor) via the Model Context Protocol (MCP):
+
+- **Enable Local MCP HTTP Server**: Opt-in localhost-only (`127.0.0.1`) Streamable HTTP server protected by a `crypto/rand` Bearer token.
+- **Allow AI Write Actions**: Opt-in toggle permitting AI clients to enable/disable, install, or update addons, create backups, and apply profiles (disabled by default).
+- **Client Quick Setup**: Copy-ready configuration snippets for Claude Desktop/Code, Gemini CLI, and Streamable HTTP clients. See the full [AI Agent Integration (MCP)](ai-mcp-integration) guide for details.
+
 ## Orphaned Libraries
 
 Addons frequently require shared libraries. When you uninstall an addon, its dependencies may remain in your folders:

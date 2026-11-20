@@ -367,6 +367,12 @@ export function GetVendorItemDetails(arg1: string): Promise<any>;
 
 export function ToggleManualItemOwnership(arg1: string, arg2: boolean): Promise<void>;
 
+export function GetMCPStatus(): Promise<main.MCPStatus>;
+
+export function GetMCPClientConfig(arg1: string): Promise<string>;
+
+export function RegenerateMCPToken(): Promise<string>;
+
 export function GetCharacters(): Promise<Array<characters.Character>>;
 
 export function GetCharacter(arg1: string): Promise<characters.Character>;

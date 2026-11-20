@@ -39,6 +39,11 @@ func (i *ignoreErrorWriter) Write(p []byte) (int, error) {
 
 // InitLogger configures the global logrus logger
 func InitLogger(enabled bool, logPath, logFormat, logLevel string) error {
+	return InitLoggerWithWriter(enabled, os.Stdout, logPath, logFormat, logLevel)
+}
+
+// InitLoggerWithWriter configures the global logrus logger with a specific console writer (e.g. os.Stderr for stdio RPC).
+func InitLoggerWithWriter(enabled bool, consoleOut io.Writer, logPath, logFormat, logLevel string) error {
 	if !enabled {
 		logrus.SetOutput(io.Discard)
 		return nil
@@ -62,8 +67,10 @@ func InitLogger(enabled bool, logPath, logFormat, logLevel string) error {
 
 	var outputs []io.Writer
 
-	// Custom writer to ignore os.Stdout errors (crucial for Windows GUI apps)
-	outputs = append(outputs, &ignoreErrorWriter{w: os.Stdout})
+	if consoleOut != nil {
+		// Custom writer to ignore stdout/stderr errors (crucial for Windows GUI apps)
+		outputs = append(outputs, &ignoreErrorWriter{w: consoleOut})
+	}
 
 	// Add file output if logPath is provided
 	if logPath != "" {
@@ -77,9 +84,22 @@ func InitLogger(enabled bool, logPath, logFormat, logLevel string) error {
 		outputs = append(outputs, file)
 	}
 
-	logrus.SetOutput(io.MultiWriter(outputs...))
+	if len(outputs) == 0 {
+		logrus.SetOutput(io.Discard)
+	} else {
+		logrus.SetOutput(io.MultiWriter(outputs...))
+	}
 
 	return nil
+}
+
+// RedirectConsoleOutput replaces the logger's output writer (useful to protect stdio JSON-RPC streams).
+func RedirectConsoleOutput(w io.Writer) {
+	if w == nil {
+		logrus.SetOutput(io.Discard)
+		return
+	}
+	logrus.SetOutput(&ignoreErrorWriter{w: w})
 }
 
 // Log functions that expose the standard logrus methods for convenience

@@ -954,6 +954,30 @@ export namespace esoui {
 }
 
 export namespace main {
+  export class MCPStatus {
+    running: boolean;
+    endpoint: string;
+    port: number;
+    allow_writes: boolean;
+    cli_path: string;
+    tool_count: number;
+    last_error: string;
+
+    static createFrom(source: any = {}) {
+      return new MCPStatus(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.running = source["running"];
+      this.endpoint = source["endpoint"];
+      this.port = source["port"];
+      this.allow_writes = source["allow_writes"];
+      this.cli_path = source["cli_path"];
+      this.tool_count = source["tool_count"];
+      this.last_error = source["last_error"];
+    }
+  }
   export class PlatformUpdateInfo {
     filename: string;
     checksum: string;
@@ -1353,6 +1377,10 @@ export namespace store {
     profile_links?: Record<string, string>;
     completed_onboarding?: Record<string, string>;
     widget_layouts?: Record<string, WidgetSurfaceLayout>;
+    mcp_http_enabled?: boolean;
+    mcp_http_port?: number;
+    mcp_http_token?: string;
+    mcp_allow_writes?: boolean;
     character_tags?: Record<string, domain.CharacterTags>;
     character_auto_switch?: domain.CharacterAutoSwitchConfig;
     feedback_enabled?: boolean;
@@ -1437,6 +1465,10 @@ export namespace store {
       this.profile_links = source["profile_links"];
       this.completed_onboarding = source["completed_onboarding"];
       this.widget_layouts = source["widget_layouts"];
+      this.mcp_http_enabled = source["mcp_http_enabled"];
+      this.mcp_http_port = source["mcp_http_port"];
+      this.mcp_http_token = source["mcp_http_token"];
+      this.mcp_allow_writes = source["mcp_allow_writes"];
       this.character_tags = this.convertValues(
         source["character_tags"],
         domain.CharacterTags,
