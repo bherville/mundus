@@ -95,7 +95,37 @@
       "zeroTelemetryDesc": "Mundus contains zero tracking, analytics, user profiling, or corporate telemetry. Your addon collection and usage habits remain entirely private."
     },
     "advanced": {
-      "title": "Advanced"
+      "title": "Advanced",
+      "mcp": {
+        "title": "AI / MCP Integration",
+        "subtitle": "Connect Claude, Gemini, ChatGPT, or other Model Context Protocol (MCP) agents to inspect addons, Lua errors, and diagnostics.",
+        "statusRunning": "Running on 127.0.0.1:{{port}}",
+        "statusStopped": "HTTP Stopped (stdio CLI ready)",
+        "statusError": "HTTP Error",
+        "toolsAvailable": "{{count}} tools exposed",
+        "httpEnableTitle": "Enable Local MCP HTTP Server",
+        "httpEnableDesc": "Opt-in localhost-only (127.0.0.1) Streamable HTTP MCP endpoint secured by a Bearer token.",
+        "portTitle": "Local HTTP Port",
+        "portDesc": "Loopback TCP port for the local MCP endpoint (default: 48321).",
+        "allowWritesTitle": "Allow AI Write Actions",
+        "allowWritesDesc": "Permit MCP clients to enable/disable, install, or update addons, create backups, and apply profiles.",
+        "allowWritesWarning": "Write Mode Enabled: Connected AI agents can modify your AddOnSettings.txt, install or update addons, and apply profiles. Read-only mode is recommended unless actively troubleshooting.",
+        "tokenTitle": "HTTP Bearer Token",
+        "tokenDesc": "Required in the Authorization header when connecting over local Streamable HTTP.",
+        "tokenNotGenerated": "Enable the local HTTP server or click Regenerate to create a token.",
+        "showToken": "Show token",
+        "hideToken": "Hide token",
+        "copy": "Copy",
+        "copied": "Copied!",
+        "regenerate": "Regenerate",
+        "tokenRegenerated": "MCP Bearer token regenerated.",
+        "quickSetupTitle": "Client Quick Setup",
+        "quickSetupDesc": "Copy a ready-to-use configuration snippet for your AI host.",
+        "tabClaude": "Claude Desktop / Code",
+        "tabGemini": "Gemini CLI",
+        "tabHttp": "HTTP / ChatGPT",
+        "copySnippet": "Copy Config"
+      }
     }
   },
   "common": {

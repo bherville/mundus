@@ -508,3 +508,15 @@ export function GetVendorItemDetails(arg1) {
 export function ToggleManualItemOwnership(arg1, arg2) {
   return window["go"]["main"]["App"]["ToggleManualItemOwnership"](arg1, arg2);
 }
+
+export function GetMCPStatus() {
+  return window["go"]["main"]["App"]["GetMCPStatus"]();
+}
+
+export function GetMCPClientConfig(arg1) {
+  return window["go"]["main"]["App"]["GetMCPClientConfig"](arg1);
+}
+
+export function RegenerateMCPToken() {
+  return window["go"]["main"]["App"]["RegenerateMCPToken"]();
+}

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -275,5 +277,162 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	}
 	if !app.CheckService("social_sharing") {
 		t.Errorf("expected CheckService alias to return true for social_sharing")
+	}
+}
+
+func reserveEphemeralPort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("failed to reserve ephemeral port: %v", err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+	return port
+}
+
+func TestMCP_SaveSettingsLifecycleAndTokenPreservation(t *testing.T) {
+	port := reserveEphemeralPort(t)
+	mock := &mockStore{
+		cfg: store.Config{
+			MCPHTTPEnabled: false,
+			MCPHTTPPort:    port,
+		},
+	}
+	app := &App{storer: mock}
+	app.setAddonManager(manager.New(&mockProvider{}, mock))
+	t.Cleanup(app.stopMCPServer)
+
+	// 1. Enable MCP HTTP server -> auto-generates token & starts loopback HTTP server
+	cfg := mock.cfg
+	cfg.MCPHTTPEnabled = true
+	if err := app.SaveSettings(cfg); err != nil {
+		t.Fatalf("SaveSettings failed: %v", err)
+	}
+
+	status := app.GetMCPStatus()
+	if !status.Running {
+		t.Fatalf("expected MCP server to be running, lastError=%q", status.LastError)
+	}
+	if status.Port != port {
+		t.Errorf("expected port %d, got %d", port, status.Port)
+	}
+	firstToken := mock.cfg.MCPAuthToken
+	if len(firstToken) < 32 {
+		t.Fatalf("expected generated 32-byte hex token, got %q", firstToken)
+	}
+
+	// Verify /health responds 200 OK
+	resp, err := http.Get("http://127.0.0.1:" + strings.TrimPrefix(strings.TrimSuffix(status.Endpoint, "/mcp"), "http://127.0.0.1:") + "/health")
+	if err != nil {
+		t.Fatalf("GET /health failed: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("expected /health 200, got %d", resp.StatusCode)
+	}
+
+	// 2. Stale frontend SaveSettings with empty MCPAuthToken must NOT wipe backend token
+	staleCfg := cfg
+	staleCfg.MCPAuthToken = ""
+	staleCfg.MCPAllowWrites = true
+	if err := app.SaveSettings(staleCfg); err != nil {
+		t.Fatalf("SaveSettings with stale empty token failed: %v", err)
+	}
+	if mock.cfg.MCPAuthToken != firstToken {
+		t.Errorf("expected backend token %q to be preserved, got %q", firstToken, mock.cfg.MCPAuthToken)
+	}
+	if !app.GetMCPStatus().AllowWrites {
+		t.Errorf("expected AllowWrites to update to true")
+	}
+
+	// 3. Disabling MCPHTTPEnabled shuts down the listener immediately
+	disabledCfg := mock.cfg
+	disabledCfg.MCPHTTPEnabled = false
+	if err := app.SaveSettings(disabledCfg); err != nil {
+		t.Fatalf("SaveSettings disable failed: %v", err)
+	}
+	if app.GetMCPStatus().Running {
+		t.Errorf("expected MCP HTTP server to be stopped after disabling")
+	}
+}
+
+func TestMCP_RegenerateTokenAndClientConfig(t *testing.T) {
+	port := reserveEphemeralPort(t)
+	mock := &mockStore{
+		cfg: store.Config{
+			MCPHTTPEnabled: true,
+			MCPHTTPPort:    port,
+			MCPAuthToken:   "initial-token",
+			MCPAllowWrites: true,
+		},
+	}
+	app := &App{storer: mock}
+	app.setAddonManager(manager.New(&mockProvider{}, mock))
+	t.Cleanup(app.stopMCPServer)
+
+	newTok, err := app.RegenerateMCPToken()
+	if err != nil {
+		t.Fatalf("RegenerateMCPToken failed: %v", err)
+	}
+	if newTok == "" || newTok == "initial-token" {
+		t.Errorf("expected rotated token, got %q", newTok)
+	}
+	if !app.GetMCPStatus().Running {
+		t.Errorf("expected server to be running after RegenerateMCPToken")
+	}
+
+	httpCfg, err := app.GetMCPClientConfig("http")
+	if err != nil {
+		t.Fatalf("GetMCPClientConfig(http) failed: %v", err)
+	}
+	if !strings.Contains(httpCfg, newTok) {
+		t.Errorf("expected http client config to contain rotated token:\n%s", httpCfg)
+	}
+
+	claudeCfg, err := app.GetMCPClientConfig("claude")
+	if err != nil {
+		t.Fatalf("GetMCPClientConfig(claude) failed: %v", err)
+	}
+	if !strings.Contains(claudeCfg, `"--allow-writes"`) || !strings.Contains(claudeCfg, `"Live"`) {
+		t.Errorf("unexpected claude client config:\n%s", claudeCfg)
+	}
+}
+
+func TestMCP_PortConflictIsNonTrapping(t *testing.T) {
+	// Occupy a port to force a bind conflict
+	occupant, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("failed to open occupant listener: %v", err)
+	}
+	defer occupant.Close()
+	busyPort := occupant.Addr().(*net.TCPAddr).Port
+
+	mock := &mockStore{
+		cfg: store.Config{
+			MCPHTTPEnabled: false,
+			MCPHTTPPort:    busyPort,
+		},
+	}
+	app := &App{storer: mock}
+	app.setAddonManager(manager.New(&mockProvider{}, mock))
+	t.Cleanup(app.stopMCPServer)
+
+	cfg := mock.cfg
+	cfg.MCPHTTPEnabled = true
+	cfg.Theme = "dark"
+	if err := app.SaveSettings(cfg); err != nil {
+		t.Fatalf("SaveSettings should not fail on MCP port conflict: %v", err)
+	}
+	if mock.cfg.Theme != "dark" {
+		t.Errorf("expected other settings to persist even on MCP port conflict")
+	}
+
+	status := app.GetMCPStatus()
+	if status.Running {
+		t.Errorf("expected Running=false on port conflict")
+	}
+	if status.LastError == "" {
+		t.Errorf("expected non-empty LastError on port conflict")
 	}
 }

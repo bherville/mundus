@@ -208,6 +208,24 @@ func (m *AddonManager) FormatDiagnosticsJSON(bundle *domain.DiagnosticsBundle) (
 	return json.MarshalIndent(bundle, "", "  ")
 }
 
+// GenerateDiagnosticsReport builds and formats the canonical diagnostics report in "markdown" or "json".
+func (m *AddonManager) GenerateDiagnosticsReport(format string) (string, error) {
+	bundle, err := m.GenerateDiagnosticsBundle()
+	if err != nil {
+		return "", fmt.Errorf("failed to generate diagnostics bundle: %w", err)
+	}
+
+	if strings.ToLower(strings.TrimSpace(format)) == "json" {
+		jsonData, err := m.FormatDiagnosticsJSON(bundle)
+		if err != nil {
+			return "", fmt.Errorf("failed to format json: %w", err)
+		}
+		return string(jsonData), nil
+	}
+
+	return m.FormatDiagnosticsMarkdown(bundle), nil
+}
+
 // ClearErrorLogs truncates or empties the !MundusReporter.lua SavedVariables file.
 func (m *AddonManager) ClearErrorLogs() error {
 	cfg, err := m.storer.GetConfig()

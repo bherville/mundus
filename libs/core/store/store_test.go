@@ -1078,3 +1078,58 @@ func TestListInstalled_DetectsMundusAdvisorWithoutMundusJson(t *testing.T) {
 	}
 }
 
+func TestConfig_MCPDefaultsAndPersistence(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "config.json")
+	s := &LocalStore{
+		basePath:   tmpDir,
+		configPath: configPath,
+	}
+
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	cfg, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+	if cfg.MCPHTTPEnabled {
+		t.Errorf("expected default MCPHTTPEnabled=false, got true")
+	}
+	if cfg.MCPAllowWrites {
+		t.Errorf("expected default MCPAllowWrites=false, got true")
+	}
+	if cfg.MCPHTTPPort != 48321 {
+		t.Errorf("expected default MCPHTTPPort=48321, got %d", cfg.MCPHTTPPort)
+	}
+	if cfg.MCPAuthToken != "" {
+		t.Errorf("expected default MCPAuthToken='', got %q", cfg.MCPAuthToken)
+	}
+
+	cfg.MCPHTTPEnabled = true
+	cfg.MCPHTTPPort = 49123
+	cfg.MCPAuthToken = "secret-mcp-token-123"
+	cfg.MCPAllowWrites = true
+
+	if err := s.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	loaded, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig after SaveConfig failed: %v", err)
+	}
+	if !loaded.MCPHTTPEnabled {
+		t.Errorf("expected loaded MCPHTTPEnabled=true")
+	}
+	if loaded.MCPHTTPPort != 49123 {
+		t.Errorf("expected loaded MCPHTTPPort=49123, got %d", loaded.MCPHTTPPort)
+	}
+	if loaded.MCPAuthToken != "secret-mcp-token-123" {
+		t.Errorf("expected loaded MCPAuthToken='secret-mcp-token-123', got %q", loaded.MCPAuthToken)
+	}
+	if !loaded.MCPAllowWrites {
+		t.Errorf("expected loaded MCPAllowWrites=true")
+	}
+}
+

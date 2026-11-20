@@ -288,6 +288,71 @@ mundus-cli list [query] [flags]
 | :--- | :--- | :--- | :--- |
 | `--filter` | `-f` | "" | Filter installed addons by query or tags (e.g. 'is:lib', 'author:foo') |
 
+## `mundus-cli mcp`
+
+Model Context Protocol (MCP) server and AI agent integration
+
+Expose Mundus ESO addon inventory, Lua error logs, load impact metrics, hook collisions,
+profiles, and backups to AI agents (Claude, Gemini, ChatGPT, Cursor, VS Code) over MCP.
+
+By default, the MCP server runs in read-only mode over stdio with zero open network ports.
+
+```bash
+mundus-cli mcp
+```
+
+## `mundus-cli mcp config`
+
+Generate ready-to-paste MCP client configuration JSON
+
+```bash
+mundus-cli mcp config [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--allow-writes` | - | `false` | Include --allow-writes in generated stdio args |
+| `--client` | - | `claude` | Target MCP client ('claude', 'gemini', or 'http') |
+| `--listen` | - | "" | Override host:port endpoint for --client http |
+
+## `mundus-cli mcp serve`
+
+Start the Mundus MCP server (stdio or local loopback HTTP)
+
+Start a Model Context Protocol (MCP) JSON-RPC 2.0 server backed by Mundus.
+
+Use --transport stdio (default) for Claude Desktop, Claude Code, Gemini CLI, and Cursor.
+Use --transport http for opt-in localhost-only Streamable HTTP with Bearer authentication.
+
+```bash
+mundus-cli mcp serve [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--allow-writes` | - | `false` | Enable opt-in write tools (enable/disable/install/update/backup/apply profile) |
+| `--auth-token` | - | "" | Bearer token for --transport http (defaults to config token or generates an ephemeral token) |
+| `--listen` | - | `127.0.0.1:48321` | Loopback bind address when --transport http is used |
+| `--transport` | - | `stdio` | MCP transport mode ('stdio' or 'http') |
+
+## `mundus-cli mcp tools`
+
+List MCP tools exposed by Mundus
+
+```bash
+mundus-cli mcp tools [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--allow-writes` | - | `false` | Include opt-in write tools in the listing |
+
 ## `mundus-cli profiles`
 
 Manage addon profiles and character links

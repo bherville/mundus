@@ -2,7 +2,9 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
@@ -42,19 +44,42 @@ func init() {
 	rootCmd.PersistentFlags().String("log-format", "text", "Format of the logs: 'json' or 'text'")
 	rootCmd.PersistentFlags().String("log-level", "info", "Log level (debug, info, warn, error)")
 
-	viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
-	viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
-	viper.BindPFlag("context", rootCmd.PersistentFlags().Lookup("context"))
-
-	viper.BindPFlag("log", rootCmd.PersistentFlags().Lookup("log"))
-	viper.BindPFlag("log-path", rootCmd.PersistentFlags().Lookup("log-path"))
-	viper.BindPFlag("log-format", rootCmd.PersistentFlags().Lookup("log-format"))
-	viper.BindPFlag("log-level", rootCmd.PersistentFlags().Lookup("log-level"))
+	bindPersistentFlags()
 
 	rootCmd.AddCommand(VendorsCmd())
+	rootCmd.AddCommand(MCPCmd())
+}
+
+func bindPersistentFlags() {
+	_ = viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
+	_ = viper.BindPFlag("verbose", rootCmd.PersistentFlags().Lookup("verbose"))
+	_ = viper.BindPFlag("context", rootCmd.PersistentFlags().Lookup("context"))
+
+	_ = viper.BindPFlag("log", rootCmd.PersistentFlags().Lookup("log"))
+	_ = viper.BindPFlag("log-path", rootCmd.PersistentFlags().Lookup("log-path"))
+	_ = viper.BindPFlag("log-format", rootCmd.PersistentFlags().Lookup("log-format"))
+	_ = viper.BindPFlag("log-level", rootCmd.PersistentFlags().Lookup("log-level"))
+}
+
+func isStdioMCPArgs(args []string) bool {
+	hasMCP := false
+	hasServe := false
+	isHTTP := false
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "mcp" {
+			hasMCP = true
+		} else if arg == "serve" {
+			hasServe = true
+		} else if arg == "--transport=http" || (arg == "--transport" && i+1 < len(args) && strings.EqualFold(args[i+1], "http")) {
+			isHTTP = true
+		}
+	}
+	return hasMCP && hasServe && !isHTTP
 }
 
 func initConfig() {
+	bindPersistentFlags()
 	if err := store.InitViper(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize configuration: %v\n", err)
 	}
@@ -71,7 +96,12 @@ func initConfig() {
 		}
 	}
 
-	if err := logger.InitLogger(logEnabled, logPath, logFormat, logLevel); err != nil {
+	var consoleWriter io.Writer = os.Stdout
+	if isStdioMCPArgs(os.Args) {
+		consoleWriter = os.Stderr
+	}
+
+	if err := logger.InitLoggerWithWriter(logEnabled, consoleWriter, logPath, logFormat, logLevel); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to initialize logger: %v\n", err)
 	}
 

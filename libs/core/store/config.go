@@ -92,6 +92,10 @@ type Config struct {
 	ProfileLinks             map[string]string              `json:"profile_links,omitempty" mapstructure:"profile_links"`
 	CompletedOnboarding      map[string]string              `json:"completed_onboarding,omitempty" mapstructure:"completed_onboarding"`
 	WidgetLayouts            map[string]WidgetSurfaceLayout `json:"widget_layouts,omitempty" mapstructure:"widget_layouts"`
+	MCPHTTPEnabled           bool                           `json:"mcp_http_enabled" mapstructure:"mcp_http_enabled"`
+	MCPHTTPPort              int                            `json:"mcp_http_port" mapstructure:"mcp_http_port"`
+	MCPAuthToken             string                         `json:"mcp_http_token,omitempty" mapstructure:"mcp_http_token"`
+	MCPAllowWrites           bool                           `json:"mcp_allow_writes" mapstructure:"mcp_allow_writes"`
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.
@@ -165,6 +169,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
 				CompletedOnboarding:         make(map[string]string),
 				WidgetLayouts:               make(map[string]WidgetSurfaceLayout),
+				MCPHTTPPort:                 48321,
 			}
 			privacy.ApplyStructDefaults(&defaultCfg)
 			return defaultCfg, nil
@@ -177,6 +182,10 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("locale", "en")
 	viper.SetDefault("default_start_page", "dashboard")
 	viper.SetDefault("has_seen_dashboard", false)
+	viper.SetDefault("mcp_http_enabled", false)
+	viper.SetDefault("mcp_http_port", 48321)
+	viper.SetDefault("mcp_http_token", "")
+	viper.SetDefault("mcp_allow_writes", false)
 	privacy.ApplyDefaults(nil)
 
 	var config Config
@@ -272,6 +281,9 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	}
 	if config.CatalogCacheTTL <= 0 {
 		config.CatalogCacheTTL = 3600 // 1 hour by default
+	}
+	if config.MCPHTTPPort <= 0 {
+		config.MCPHTTPPort = 48321
 	}
 
 	// Populate deprecated fields with the active context for backwards compatibility
