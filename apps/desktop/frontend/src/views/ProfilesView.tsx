@@ -21,12 +21,17 @@ import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
 import { AccountManagerModal } from "../components/AccountManagerModal";
 import { HelpButton } from "../components/help/HelpButton";
+import { AppContextMenu } from "../components/ContextMenu";
 import { LinkCharactersModal } from "../components/LinkCharactersModal";
 import { DuplicateProfileModal } from "../components/DuplicateProfileModal";
 import { RenameProfileModal } from "../components/RenameProfileModal";
 import { CreateSubProfileModal } from "../components/CreateSubProfileModal";
 import { toast } from "react-hot-toast";
 import { ErrorBox, EmptyState, LoadingView } from "../components/UIComponents";
+import {
+  getCharacterCounts,
+  getHiddenCharacterKeySet,
+} from "../utils/scopeUtils";
 
 export const ProfilesView: React.FC = () => {
   const {
@@ -86,6 +91,11 @@ export const ProfilesView: React.FC = () => {
 
   const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
   const visibleCharacters = (scopes?.characters || []).filter((char) => !char.is_hidden);
+  const charCounts = React.useMemo(() => getCharacterCounts(scopes), [scopes]);
+  const hiddenCharKeys = React.useMemo(
+    () => getHiddenCharacterKeySet(scopes),
+    [scopes],
+  );
 
   useEffect(() => {
     fetchProfiles();
@@ -174,16 +184,33 @@ export const ProfilesView: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col h-screen overflow-hidden">
       <div className="p-8 border-b border-eso-charcoal bg-eso-navy/95 backdrop-blur-sm z-10 flex flex-col gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-eso-light mb-2 flex items-center gap-3">
-            <Layers className="w-8 h-8 text-eso-gold" />
-            <span>Addon Profiles</span>
-            <HelpButton topicId="scopes-and-profiles#role-profiles" />
-          </h1>
-          <p className="text-eso-stone">
-            Save your currently active addons as a loadout and easily switch
-            between them per account, per character, or globally.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold text-eso-light mb-2 flex items-center gap-3">
+              <Layers className="w-8 h-8 text-eso-gold" />
+              <span>Addon Profiles</span>
+              <HelpButton topicId="scopes-and-profiles#role-profiles" />
+            </h1>
+            <p className="text-eso-stone">
+              Save your currently active addons as a loadout and easily switch
+              between them per account, per character, or globally.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsAccountModalOpen(true)}
+            className="flex items-center gap-2 px-3.5 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light border border-eso-charcoal-light hover:border-eso-gold/40 text-eso-light rounded-lg transition-colors text-xs font-medium shrink-0"
+            title="Manage ESO accounts, characters, and hide inactive scopes"
+          >
+            <UserCog className="w-4 h-4 text-eso-gold" />
+            <span>Manage Characters & Scopes</span>
+            {charCounts.total > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-eso-navy text-[11px] text-eso-stone border border-eso-charcoal">
+                {charCounts.active} active
+                {charCounts.hidden > 0 ? ` • ${charCounts.hidden} hidden` : ""}
+              </span>
+            )}
+          </button>
         </div>
 
         <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 flex items-start gap-3">
@@ -323,8 +350,63 @@ export const ProfilesView: React.FC = () => {
                     ? profiles.find((pr) => pr.id === p.parent_id)
                     : null;
                   return (
-                    <div
+                    <AppContextMenu
                       key={p.id}
+                      sections={[
+                        {
+                          id: `profile-primary-${p.id}`,
+                          items: [
+                            {
+                              id: "profile-apply",
+                              label: "Apply Loadout",
+                              icon: Play,
+                              onSelect: () => handleOpenApply(p.id),
+                            },
+                            {
+                              id: "profile-rename",
+                              label: "Rename...",
+                              icon: Edit2,
+                              onSelect: () => setRenamingProfile(p),
+                            },
+                            {
+                              id: "profile-duplicate",
+                              label: "Duplicate...",
+                              icon: Copy,
+                              onSelect: () => setDuplicatingProfile(p),
+                            },
+                            ...(!isSub
+                              ? [
+                                  {
+                                    id: "profile-create-sub",
+                                    label: "Create Sub-Profile...",
+                                    icon: GitBranch,
+                                    onSelect: () => setSubProfileParent(p),
+                                  },
+                                ]
+                              : []),
+                            {
+                              id: "profile-link-characters",
+                              label: "Link Characters...",
+                              icon: Link2,
+                              onSelect: () => setManagingLinksProfile(p),
+                            },
+                          ],
+                        },
+                        {
+                          id: `profile-danger-${p.id}`,
+                          items: [
+                            {
+                              id: "profile-delete",
+                              label: "Delete Profile",
+                              icon: Trash2,
+                              danger: true,
+                              onSelect: () => setProfileToDelete(p.id),
+                            },
+                          ],
+                        },
+                      ]}
+                    >
+                    <div
                       className={`border rounded-xl overflow-hidden hover:border-eso-gold/30 transition-colors flex flex-col justify-between ${
                         isSub
                           ? "bg-purple-950/20 border-purple-500/30"
@@ -391,40 +473,47 @@ export const ProfilesView: React.FC = () => {
                           )}
                         </p>
 
-                        <div className="flex flex-wrap items-center gap-1.5 mt-3">
-                          {p.linked_characters && p.linked_characters.length > 0 ? (
-                            <>
-                              {p.linked_characters.slice(0, 3).map((ck) => {
-                                const raw = ck.replace(/^char:/, "");
-                                const dash = raw.indexOf("-");
-                                const displayName =
-                                  dash !== -1 ? raw.slice(dash + 1) : raw;
-                                return (
-                                  <span
-                                    key={ck}
-                                    title={ck}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30 truncate max-w-[130px]"
-                                  >
-                                    <Link2 className="w-3 h-3 shrink-0" />
-                                    <span className="truncate">{displayName}</span>
-                                  </span>
-                                );
-                              })}
-                              {p.linked_characters.length > 3 && (
-                                <span
-                                  className="text-[10px] text-purple-300/80 px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20"
-                                  title={p.linked_characters.slice(3).join(", ")}
-                                >
-                                  +{p.linked_characters.length - 3} more
+                        {(() => {
+                          const activeLinked = (p.linked_characters || []).filter(
+                            (ck) => !hiddenCharKeys.has(ck.toLowerCase()),
+                          );
+                          return (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-3">
+                              {activeLinked.length > 0 ? (
+                                <>
+                                  {activeLinked.slice(0, 3).map((ck) => {
+                                    const raw = ck.replace(/^char:/, "");
+                                    const dash = raw.indexOf("-");
+                                    const displayName =
+                                      dash !== -1 ? raw.slice(dash + 1) : raw;
+                                    return (
+                                      <span
+                                        key={ck}
+                                        title={ck}
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30 truncate max-w-[130px]"
+                                      >
+                                        <Link2 className="w-3 h-3 shrink-0" />
+                                        <span className="truncate">{displayName}</span>
+                                      </span>
+                                    );
+                                  })}
+                                  {activeLinked.length > 3 && (
+                                    <span
+                                      className="text-[10px] text-purple-300/80 px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20"
+                                      title={activeLinked.slice(3).join(", ")}
+                                    >
+                                      +{activeLinked.length - 3} more
+                                    </span>
+                                  )}
+                                </>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal-light">
+                                  No characters linked
                                 </span>
                               )}
-                            </>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal-light">
-                              No characters linked
-                            </span>
-                          )}
-                        </div>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div className="p-4 bg-eso-charcoal/20 flex flex-col gap-2.5">
@@ -474,6 +563,7 @@ export const ProfilesView: React.FC = () => {
                         </div>
                       </div>
                     </div>
+                    </AppContextMenu>
                   );
                 })}
               </div>

@@ -12,6 +12,7 @@ const (
 	ServiceRemoteMedia    ServiceID = "remote_media"
 	ServiceSocialSharing  ServiceID = "social_sharing"
 	ServiceWeeklyVendors  ServiceID = "weekly_vendors"
+	ServiceFeedback       ServiceID = "feedback"
 )
 
 // ServiceCategory groups related external services.
@@ -26,14 +27,13 @@ const (
 
 // ServiceDefinition provides declarative metadata for a privacy-controlled service.
 type ServiceDefinition struct {
-	ID             ServiceID       `json:"id"`
-	ConfigKey      string          `json:"config_key"`
-	Category       ServiceCategory `json:"category"`
-	DefaultBool    bool            `json:"default_bool"`
-	Endpoints      []string        `json:"endpoints"`
-	TitleKey       string          `json:"title_key"`
-	DescKey        string          `json:"desc_key"`
-	LegacyBaseline bool            `json:"legacy_baseline"`
+	ID          ServiceID       `json:"id"`
+	ConfigKey   string          `json:"config_key"`
+	Category    ServiceCategory `json:"category"`
+	DefaultBool bool            `json:"default_bool"`
+	Endpoints   []string        `json:"endpoints"`
+	TitleKey    string          `json:"title_key"`
+	DescKey     string          `json:"desc_key"`
 }
 
 const (
@@ -43,19 +43,20 @@ const (
 	DefaultSocialDiscoverability   = "public"
 	ConfigKeySocialSharingPrivacy  = "social_sharing_privacy"
 	DefaultSocialSharingPrivacy    = "public"
+	ConfigKeyFeedbackMetadataMode  = "feedback_metadata_mode"
+	DefaultFeedbackMetadataMode    = "standard"
 )
 
 // allRegisteredServices defines the canonical list of privacy-governed services.
 var allRegisteredServices = []ServiceDefinition{
 	{
-		ID:             ServiceShareShortener,
-		ConfigKey:      "share_shortener_enabled",
-		Category:       CategorySharing,
-		DefaultBool:    true,
-		Endpoints:      []string{"https://apps.bherville.com/mundus/s/*"},
-		TitleKey:       "settings.privacy.shortenerTitle",
-		DescKey:        "settings.privacy.shortenerDesc",
-		LegacyBaseline: true,
+		ID:          ServiceShareShortener,
+		ConfigKey:   "share_shortener_enabled",
+		Category:    CategorySharing,
+		DefaultBool: true,
+		Endpoints:   []string{"https://apps.bherville.com/mundus/s/*"},
+		TitleKey:    "settings.privacy.shortenerTitle",
+		DescKey:     "settings.privacy.shortenerDesc",
 	},
 	{
 		ID:          ServiceAppUpdates,
@@ -66,9 +67,8 @@ var allRegisteredServices = []ServiceDefinition{
 			"https://gitlab.com/api/v4/projects/83372077/releases",
 			"https://*.backblazeb2.com/*",
 		},
-		TitleKey:       "settings.privacy.appUpdatesTitle",
-		DescKey:        "settings.privacy.appUpdatesDesc",
-		LegacyBaseline: true,
+		TitleKey: "settings.privacy.appUpdatesTitle",
+		DescKey:  "settings.privacy.appUpdatesDesc",
 	},
 	{
 		ID:          ServiceAddonUpdates,
@@ -80,9 +80,8 @@ var allRegisteredServices = []ServiceDefinition{
 			"https://apps.bherville.com/mundus/catalog/*",
 			"https://apps.bherville.com/mundus-addons/*",
 		},
-		TitleKey:       "settings.privacy.addonUpdatesTitle",
-		DescKey:        "settings.privacy.addonUpdatesDesc",
-		LegacyBaseline: true,
+		TitleKey: "settings.privacy.addonUpdatesTitle",
+		DescKey:  "settings.privacy.addonUpdatesDesc",
 	},
 	{
 		ID:          ServiceRemoteMedia,
@@ -94,9 +93,8 @@ var allRegisteredServices = []ServiceDefinition{
 			"https://*.mmoui.com/*",
 			"https://eso-hub.com/storage/icons/*",
 		},
-		TitleKey:       "settings.privacy.remoteMediaTitle",
-		DescKey:        "settings.privacy.remoteMediaDesc",
-		LegacyBaseline: true,
+		TitleKey: "settings.privacy.remoteMediaTitle",
+		DescKey:  "settings.privacy.remoteMediaDesc",
 	},
 	{
 		ID:          ServiceSocialSharing,
@@ -108,9 +106,8 @@ var allRegisteredServices = []ServiceDefinition{
 			"https://apps.bherville.com/mundus/api/v1/users/recover/*",
 			"https://apps.bherville.com/mundus/api/v1/users/verify-email/*",
 		},
-		TitleKey:       "settings.privacy.socialSharingTitle",
-		DescKey:        "settings.privacy.socialSharingDesc",
-		LegacyBaseline: false,
+		TitleKey: "settings.privacy.socialSharingTitle",
+		DescKey:  "settings.privacy.socialSharingDesc",
 	},
 	{
 		ID:          ServiceWeeklyVendors,
@@ -123,9 +120,19 @@ var allRegisteredServices = []ServiceDefinition{
 			"https://esohelper.com/*",
 			"https://benevolentbowd.ca/*",
 		},
-		TitleKey:       "settings.privacy.weeklyVendorsTitle",
-		DescKey:        "settings.privacy.weeklyVendorsDesc",
-		LegacyBaseline: false,
+		TitleKey: "settings.privacy.weeklyVendorsTitle",
+		DescKey:  "settings.privacy.weeklyVendorsDesc",
+	},
+	{
+		ID:          ServiceFeedback,
+		ConfigKey:   "feedback_enabled",
+		Category:    CategoryNetwork,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://apps.bherville.com/mundus/api/v1/feedback",
+		},
+		TitleKey: "settings.privacy.feedbackTitle",
+		DescKey:  "settings.privacy.feedbackDesc",
 	},
 }
 
@@ -134,17 +141,6 @@ func AllServices() []ServiceDefinition {
 	services := make([]ServiceDefinition, len(allRegisteredServices))
 	copy(services, allRegisteredServices)
 	return services
-}
-
-// LegacyBaselineMap returns a map of service IDs that were part of the initial legacy privacy baseline.
-func LegacyBaselineMap() map[string]bool {
-	m := make(map[string]bool)
-	for _, s := range allRegisteredServices {
-		if s.LegacyBaseline {
-			m[string(s.ID)] = true
-		}
-	}
-	return m
 }
 
 // AllAcknowledgedMap returns a map of all registered service IDs marked as acknowledged.
@@ -186,6 +182,7 @@ func ApplyDefaults(v *viper.Viper) {
 		viper.SetDefault(ConfigKeySocialPrivacyMode, DefaultSocialPrivacyMode)
 		viper.SetDefault(ConfigKeySocialDiscoverability, DefaultSocialDiscoverability)
 		viper.SetDefault(ConfigKeySocialSharingPrivacy, DefaultSocialSharingPrivacy)
+		viper.SetDefault(ConfigKeyFeedbackMetadataMode, DefaultFeedbackMetadataMode)
 		return
 	}
 
@@ -195,4 +192,5 @@ func ApplyDefaults(v *viper.Viper) {
 	v.SetDefault(ConfigKeySocialPrivacyMode, DefaultSocialPrivacyMode)
 	v.SetDefault(ConfigKeySocialDiscoverability, DefaultSocialDiscoverability)
 	v.SetDefault(ConfigKeySocialSharingPrivacy, DefaultSocialSharingPrivacy)
+	v.SetDefault(ConfigKeyFeedbackMetadataMode, DefaultFeedbackMetadataMode)
 }

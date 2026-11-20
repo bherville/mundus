@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,25 +13,94 @@ import (
 )
 
 func TestSchedule_WeekendStatus(t *testing.T) {
-	// Friday 10:00 UTC -> Golden Vendor active
-	fridayActive := time.Date(2026, 11, 13, 10, 0, 0, 0, time.UTC)
-	status := esovendors.StatusAt(esovendors.VendorGolden, fridayActive)
-
-	if !status.IsActive {
-		t.Errorf("expected Golden Vendor to be active on Friday 10:00 UTC")
-	}
-	if status.Remaining <= 0 {
-		t.Errorf("expected positive remaining duration, got %v", status.Remaining)
+	weekendVendors := []esovendors.VendorID{
+		esovendors.VendorGolden,
+		esovendors.VendorGoldenAssistant,
+		esovendors.VendorLuxury,
 	}
 
-	// Monday 15:00 UTC -> Golden Vendor departed (inactive)
-	mondayDeparted := time.Date(2026, 11, 16, 15, 0, 0, 0, time.UTC)
-	statusInactive := esovendors.StatusAt(esovendors.VendorGolden, mondayDeparted)
-	if statusInactive.IsActive {
-		t.Errorf("expected Golden Vendor to be inactive on Monday 15:00 UTC")
+	for _, id := range weekendVendors {
+		// Friday 10:00 UTC -> inactive
+		fridayMorning := time.Date(2026, 11, 13, 10, 0, 0, 0, time.UTC)
+		statusFri := esovendors.StatusAt(id, fridayMorning)
+		if statusFri.IsActive {
+			t.Errorf("%s: expected inactive on Friday 10:00 UTC", id)
+		}
+		expectedSatStart := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
+		if !statusFri.NextResetTime.Equal(expectedSatStart) {
+			t.Errorf("%s: expected NextResetTime %v on Friday 10:00 UTC, got %v", id, expectedSatStart, statusFri.NextResetTime)
+		}
+
+		// Friday 23:59:59 UTC -> still inactive (1s before arrival)
+		fridayJustBefore := time.Date(2026, 11, 13, 23, 59, 59, 0, time.UTC)
+		statusFriEnd := esovendors.StatusAt(id, fridayJustBefore)
+		if statusFriEnd.IsActive {
+			t.Errorf("%s: expected inactive on Friday 23:59:59 UTC", id)
+		}
+		if statusFriEnd.Remaining != time.Second {
+			t.Errorf("%s: expected 1s remaining until arrival, got %v", id, statusFriEnd.Remaining)
+		}
+
+		// Saturday 00:00:00 UTC -> active (60h cycle)
+		saturdayStart := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
+		statusSat := esovendors.StatusAt(id, saturdayStart)
+		if !statusSat.IsActive {
+			t.Errorf("%s: expected active at Saturday 00:00:00 UTC", id)
+		}
+		if statusSat.Remaining != 60*time.Hour {
+			t.Errorf("%s: expected 60h remaining at Saturday 00:00:00 UTC, got %v", id, statusSat.Remaining)
+		}
+		expectedMonEnd := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
+		if !statusSat.CurrentCycleEnd.Equal(expectedMonEnd) {
+			t.Errorf("%s: expected CurrentCycleEnd %v, got %v", id, expectedMonEnd, statusSat.CurrentCycleEnd)
+		}
+
+		// Monday 11:59:59 UTC -> still active (1s before departure)
+		mondayJustBefore := time.Date(2026, 11, 16, 11, 59, 59, 0, time.UTC)
+		statusMonActive := esovendors.StatusAt(id, mondayJustBefore)
+		if !statusMonActive.IsActive {
+			t.Errorf("%s: expected active at Monday 11:59:59 UTC", id)
+		}
+		if statusMonActive.Remaining != time.Second {
+			t.Errorf("%s: expected 1s remaining at Monday 11:59:59 UTC, got %v", id, statusMonActive.Remaining)
+		}
+
+		// Monday 12:00:00 UTC -> departed (inactive, 4d 12h until Saturday 00:00 UTC)
+		mondayNoon := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
+		statusMonDeparted := esovendors.StatusAt(id, mondayNoon)
+		if statusMonDeparted.IsActive {
+			t.Errorf("%s: expected inactive at Monday 12:00:00 UTC", id)
+		}
+		if statusMonDeparted.NextResetTime.Weekday() != time.Saturday {
+			t.Errorf("%s: expected next reset to be Saturday, got %v", id, statusMonDeparted.NextResetTime.Weekday())
+		}
+		if statusMonDeparted.Remaining != 108*time.Hour {
+			t.Errorf("%s: expected 108h (4d 12h) remaining at Monday 12:00:00 UTC, got %v", id, statusMonDeparted.Remaining)
+		}
 	}
-	if statusInactive.NextResetTime.Weekday() != time.Friday {
-		t.Errorf("expected next reset to be Friday, got %v", statusInactive.NextResetTime.Weekday())
+}
+
+func TestMetadata_LuxuryFurnisherAndBaseline(t *testing.T) {
+	meta := esovendors.GetMetadata(esovendors.VendorLuxury)
+	if !strings.Contains(meta.Location, "Hollow City") || !strings.Contains(meta.Location, "Belkarth Festival Grounds") {
+		t.Errorf("expected Luxury Furnisher location to include Hollow City and Belkarth Festival Grounds, got %q", meta.Location)
+	}
+	if !strings.Contains(meta.Zone, "Coldharbour") || !strings.Contains(meta.Zone, "Craglorn") {
+		t.Errorf("expected Luxury Furnisher zone to include Coldharbour and Craglorn, got %q", meta.Zone)
+	}
+
+	for _, rot := range esovendors.GetBaselineRotations() {
+		if rot.VendorID == esovendors.VendorGolden || rot.VendorID == esovendors.VendorGoldenAssistant || rot.VendorID == esovendors.VendorLuxury {
+			if rot.StartTime.UTC().Weekday() != time.Saturday || rot.StartTime.UTC().Hour() != 0 {
+				t.Errorf("%s baseline start_time expected Saturday 00:00 UTC, got %v", rot.VendorID, rot.StartTime)
+			}
+			if rot.EndTime.UTC().Weekday() != time.Monday || rot.EndTime.UTC().Hour() != 12 {
+				t.Errorf("%s baseline end_time expected Monday 12:00 UTC, got %v", rot.VendorID, rot.EndTime)
+			}
+			if rot.EndTime.Sub(rot.StartTime) != 60*time.Hour {
+				t.Errorf("%s baseline duration expected 60h, got %v", rot.VendorID, rot.EndTime.Sub(rot.StartTime))
+			}
+		}
 	}
 }
 

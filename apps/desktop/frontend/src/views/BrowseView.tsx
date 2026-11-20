@@ -8,7 +8,10 @@ import {
   ChevronDown,
   Grid,
   Heart,
+  RefreshCw,
+  X,
 } from "lucide-react";
+import { AppContextMenu } from "../components/ContextMenu";
 import { ErrorBox } from "../components/UIComponents";
 import { AddonUrlInput } from "../components/AddonUrlInput";
 import { AddonCard } from "../components/AddonCard";
@@ -240,7 +243,37 @@ export function BrowseView() {
   }, [sortedAddons, visibleCount]);
 
   return (
-    <div className="space-y-6 w-full max-w-[1600px] mx-auto pt-10 px-4">
+    <AppContextMenu
+      getSections={() => [
+        {
+          id: "browse-view-actions",
+          items: [
+            {
+              id: "browse-refresh-catalog",
+              label: "Refresh Catalog",
+              icon: RefreshCw,
+              onSelect: () => {
+                void fetchCatalog(searchQuery);
+              },
+            },
+            ...(searchQuery || selectedCategory
+              ? [
+                  {
+                    id: "browse-clear-filters",
+                    label: "Clear Search / Filters",
+                    icon: X,
+                    onSelect: () => {
+                      setSearchQuery("");
+                      setSelectedCategory("");
+                    },
+                  },
+                ]
+              : []),
+          ],
+        },
+      ]}
+    >
+      <div className="space-y-6 w-full max-w-[1600px] mx-auto pt-10 px-4">
       <div>
         <h1 className="text-3xl font-display text-eso-light mb-2 flex items-center gap-3">
           <Compass className="w-8 h-8 text-eso-gold" />
@@ -491,5 +524,6 @@ export function BrowseView() {
         )}
       </div>
     </div>
+    </AppContextMenu>
   );
 }

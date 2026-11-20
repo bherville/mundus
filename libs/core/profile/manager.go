@@ -6,10 +6,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -93,19 +95,98 @@ func (m *Manager) ListProfiles() ([]Profile, error) {
 
 	cfg, _ := m.storer.GetConfig()
 	if cfg.ProfileLinks != nil {
+		hiddenChars := m.buildHiddenCharacterLookup(cfg)
 		for i := range profiles {
 			pID := profiles[i].ID
 			var linked []string
 			for charKey, targetID := range cfg.ProfileLinks {
-				if targetID == pID {
+				if targetID == pID && !m.isCharacterHidden(charKey, cfg, hiddenChars) {
 					linked = append(linked, charKey)
 				}
 			}
+			sort.Strings(linked)
 			profiles[i].LinkedCharacters = linked
 		}
 	}
 
 	return profiles, nil
+}
+
+// GetMergedScopes discovers ESO accounts and characters and merges custom accounts and hidden scope flags.
+func (m *Manager) GetMergedScopes() (domain.AddonScopes, error) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return domain.AddonScopes{}, err
+	}
+	discovered, err := DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+	if err != nil {
+		return domain.AddonScopes{}, err
+	}
+	return MergeScopes(discovered, cfg.CustomAccounts, cfg.HiddenScopes), nil
+}
+
+// SetScopeHidden marks an account or character scope as hidden (inactive) or visible (active) in config.
+func (m *Manager) SetScopeHidden(scopeKey string, hidden bool) error {
+	trimmed := strings.TrimSpace(scopeKey)
+	if trimmed == "" {
+		return fmt.Errorf("scope key cannot be empty")
+	}
+
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+
+	var updated []string
+	alreadyPresent := false
+	stripped := strings.TrimPrefix(strings.TrimPrefix(trimmed, "char:"), "account:")
+	for _, existing := range cfg.HiddenScopes {
+		exTrimmed := strings.TrimSpace(existing)
+		exStripped := strings.TrimPrefix(strings.TrimPrefix(exTrimmed, "char:"), "account:")
+		matches := strings.EqualFold(exTrimmed, trimmed) || (!hidden && strings.EqualFold(exStripped, stripped))
+		if matches {
+			if hidden && !alreadyPresent {
+				updated = append(updated, existing)
+				alreadyPresent = true
+			}
+			continue
+		}
+		updated = append(updated, existing)
+	}
+
+	if hidden && !alreadyPresent {
+		updated = append(updated, trimmed)
+	}
+
+	cfg.HiddenScopes = updated
+	return m.storer.SaveConfig(cfg)
+}
+
+func (m *Manager) buildHiddenCharacterLookup(cfg store.Config) map[string]bool {
+	hiddenChars := make(map[string]bool)
+	if len(cfg.HiddenScopes) == 0 {
+		return hiddenChars
+	}
+	discovered, err := DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+	if err == nil {
+		merged := MergeScopes(discovered, cfg.CustomAccounts, cfg.HiddenScopes)
+		for _, c := range merged.Characters {
+			if c.IsHidden {
+				hiddenChars[strings.ToLower(c.Key)] = true
+			}
+		}
+	}
+	return hiddenChars
+}
+
+func (m *Manager) isCharacterHidden(charKey string, cfg store.Config, hiddenChars map[string]bool) bool {
+	if len(cfg.HiddenScopes) == 0 {
+		return false
+	}
+	if hiddenChars[strings.ToLower(charKey)] {
+		return true
+	}
+	return IsScopeHidden(charKey, "", cfg.HiddenScopes)
 }
 
 func (m *Manager) SaveProfile(name string) error {
@@ -151,18 +232,10 @@ func (m *Manager) SaveProfileWithScope(name string, scope string) error {
 		}
 	} else {
 		// Scoped capture: parse effective map for that scope and save as a clean loadout
-		cfg, _ := m.storer.GetConfig()
-		scopes, _ := DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
 		var accountChars []string
 		if strings.HasPrefix(scope, "account:") {
-			accName := strings.TrimPrefix(scope, "account:")
-			for _, acc := range scopes.Accounts {
-				if strings.EqualFold(acc.Name, accName) {
-					for _, c := range acc.Characters {
-						accountChars = append(accountChars, c.Key)
-					}
-				}
-			}
+			scopes, _ := m.GetMergedScopes()
+			accountChars = GetActiveAccountCharacterKeys(scopes, scope)
 		}
 
 		enabledMap, parseErr := ParseAddOnSettingsScoped(targetFile, scope, accountChars)
@@ -256,18 +329,10 @@ func (m *Manager) ApplyProfileWithScope(id string, targetScope string, syncChara
 		return os.WriteFile(targetFile, []byte(sb.String()), 0644)
 	}
 
-	cfg, _ := m.storer.GetConfig()
-	scopes, _ := DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
 	var accountChars []string
 	if strings.HasPrefix(targetScope, "account:") {
-		accName := strings.TrimPrefix(targetScope, "account:")
-		for _, acc := range scopes.Accounts {
-			if strings.EqualFold(acc.Name, accName) {
-				for _, c := range acc.Characters {
-					accountChars = append(accountChars, c.Key)
-				}
-			}
-		}
+		scopes, _ := m.GetMergedScopes()
+		accountChars = GetActiveAccountCharacterKeys(scopes, targetScope)
 	}
 
 	for addon, enabled := range sourceMap {
@@ -327,14 +392,24 @@ func (m *Manager) DeleteProfile(id string) error {
 	sourcePath := filepath.Join(profilesDir, id+".txt")
 	os.Remove(sourcePath)
 
-	// Clean up any links pointing to id
+	// Clean up any links and character auto-switch mappings pointing to id
 	cfg, err := m.storer.GetConfig()
-	if err == nil && cfg.ProfileLinks != nil {
+	if err == nil {
 		modified := false
-		for k, v := range cfg.ProfileLinks {
-			if v == id {
-				delete(cfg.ProfileLinks, k)
-				modified = true
+		if cfg.ProfileLinks != nil {
+			for k, v := range cfg.ProfileLinks {
+				if v == id {
+					delete(cfg.ProfileLinks, k)
+					modified = true
+				}
+			}
+		}
+		if cfg.CharacterAutoSwitch.Mappings != nil {
+			for k, v := range cfg.CharacterAutoSwitch.Mappings {
+				if v == id {
+					delete(cfg.CharacterAutoSwitch.Mappings, k)
+					modified = true
+				}
 			}
 		}
 		if modified {
@@ -751,8 +826,9 @@ func (m *Manager) SyncProfileToLinkedCharacters(profileID string) error {
 	if err != nil {
 		return err
 	}
+	hiddenChars := m.buildHiddenCharacterLookup(cfg)
 	for charKey, pID := range cfg.ProfileLinks {
-		if pID == profileID {
+		if pID == profileID && !m.isCharacterHidden(charKey, cfg, hiddenChars) {
 			_ = m.ApplyProfileWithScope(profileID, charKey, false)
 		}
 	}
@@ -763,7 +839,7 @@ func (m *Manager) SyncProfileToLinkedCharacters(profileID string) error {
 		for _, p := range profiles {
 			if p.ParentID == profileID {
 				for charKey, pID := range cfg.ProfileLinks {
-					if pID == p.ID {
+					if pID == p.ID && !m.isCharacterHidden(charKey, cfg, hiddenChars) {
 						_ = m.ApplyProfileWithScope(p.ID, charKey, false)
 					}
 				}
@@ -782,21 +858,15 @@ func (m *Manager) CopyScopeSettings(sourceScope string, targetScope string, sync
 	}
 
 	cfg, _ := m.storer.GetConfig()
-	scopes, _ := DiscoverScopes(cfg.AddonPath, cfg.SavedVariablesPath)
+	scopes, _ := m.GetMergedScopes()
 	var sourceAccountChars []string
 	var targetAccountChars []string
 
-	for _, acc := range scopes.Accounts {
-		if strings.EqualFold(acc.Key, sourceScope) {
-			for _, c := range acc.Characters {
-				sourceAccountChars = append(sourceAccountChars, c.Key)
-			}
-		}
-		if strings.EqualFold(acc.Key, targetScope) {
-			for _, c := range acc.Characters {
-				targetAccountChars = append(targetAccountChars, c.Key)
-			}
-		}
+	if strings.HasPrefix(sourceScope, "account:") {
+		sourceAccountChars = GetActiveAccountCharacterKeys(scopes, sourceScope)
+	}
+	if strings.HasPrefix(targetScope, "account:") {
+		targetAccountChars = GetActiveAccountCharacterKeys(scopes, targetScope)
 	}
 
 	var sourceMap map[string]bool

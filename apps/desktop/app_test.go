@@ -1,12 +1,17 @@
 package main
 
 import (
+	"encoding/json"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/social"
@@ -265,8 +270,8 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	app := &App{storer: mock}
 
 	defs := app.GetPrivacyDefinitions()
-	if len(defs) != 6 {
-		t.Fatalf("expected 6 definitions, got %d", len(defs))
+	if len(defs) != 7 {
+		t.Fatalf("expected 7 definitions, got %d", len(defs))
 	}
 
 	if !app.CheckPrivacyService("share_shortener") {
@@ -434,5 +439,340 @@ func TestMCP_PortConflictIsNonTrapping(t *testing.T) {
 	}
 	if status.LastError == "" {
 		t.Errorf("expected non-empty LastError on port conflict")
+	}
+}
+
+func TestSaveSettings_PreservesBackendManagedScopeAndProfileFields(t *testing.T) {
+	mock := &mockStore{
+		cfg: store.Config{
+			Theme:              "dark",
+			LastSeenAppVersion: "0.60.0",
+			HiddenScopes: []string{
+				"char:NA Megaserver-OldChar1",
+				"char:NA Megaserver-OldChar2",
+			},
+			CustomAccounts: []domain.AccountScope{
+				{Key: "account:@Custom", Name: "@Custom", IsCustom: true},
+			},
+			ProfileLinks: map[string]string{
+				"char:NA Megaserver-Main": "profile-1",
+			},
+			CharacterTags: map[string]domain.CharacterTags{
+				"char:NA Megaserver-Main": {Role: "dps", Environment: "pve"},
+			},
+			CharacterAutoSwitch: domain.CharacterAutoSwitchConfig{
+				Enabled:  true,
+				Mappings: map[string]string{"dps+pve": "profile-1"},
+			},
+		},
+	}
+	app := &App{storer: mock}
+
+	// Simulate frontend SaveSettings (e.g., updating LastSeenAppVersion after an app update)
+	// sending empty/stale HiddenScopes, CustomAccounts, ProfileLinks, CharacterTags, and CharacterAutoSwitch.
+	staleFrontendCfg := store.Config{
+		Theme:              "dark",
+		LastSeenAppVersion: "0.60.1",
+	}
+	if err := app.SaveSettings(staleFrontendCfg); err != nil {
+		t.Fatalf("SaveSettings failed: %v", err)
+	}
+
+	got, err := app.GetSettings()
+	if err != nil {
+		t.Fatalf("GetSettings failed: %v", err)
+	}
+	if got.LastSeenAppVersion != "0.60.1" {
+		t.Errorf("expected LastSeenAppVersion to update to 0.60.1, got %q", got.LastSeenAppVersion)
+	}
+	if len(got.HiddenScopes) != 2 || got.HiddenScopes[0] != "char:NA Megaserver-OldChar1" || got.HiddenScopes[1] != "char:NA Megaserver-OldChar2" {
+		t.Errorf("expected HiddenScopes to be preserved across SaveSettings, got %v", got.HiddenScopes)
+	}
+	if len(got.CustomAccounts) != 1 || got.CustomAccounts[0].Key != "account:@Custom" {
+		t.Errorf("expected CustomAccounts to be preserved across SaveSettings, got %+v", got.CustomAccounts)
+	}
+	if got.ProfileLinks["char:NA Megaserver-Main"] != "profile-1" {
+		t.Errorf("expected ProfileLinks to be preserved across SaveSettings, got %+v", got.ProfileLinks)
+	}
+	if got.CharacterTags["char:NA Megaserver-Main"].Role != "dps" || got.CharacterTags["char:NA Megaserver-Main"].Environment != "pve" {
+		t.Errorf("expected CharacterTags to be preserved across SaveSettings, got %+v", got.CharacterTags)
+	}
+	if !got.CharacterAutoSwitch.Enabled || got.CharacterAutoSwitch.Mappings["dps+pve"] != "profile-1" {
+		t.Errorf("expected CharacterAutoSwitch to be preserved across SaveSettings, got %+v", got.CharacterAutoSwitch)
+	}
+}
+
+func TestCharacters_AppMethods(t *testing.T) {
+	tmp := t.TempDir()
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	if err := os.MkdirAll(filepath.Join(addonsDir, "MundusAdvisor"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(liveDir, "AddOnSettings.txt"), []byte("#NA Megaserver-TestHero\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	svLua := `MundusAdvisor_SavedVars = {
+	["modules"] = {
+		["characters"] = {
+			["enabled"] = true,
+			["data"] = {
+				["portraitCaptureMode"] = "login",
+				["accounts"] = {
+					["@Tester"] = {
+						["characters"] = {
+							["12345678"] = {
+								["id"] = "12345678",
+								["name"] = "TestHero",
+								["level"] = 50,
+								["race"] = { ["id"] = 4, ["name"] = "Dark Elf" },
+								["gender"] = 1,
+								["class"] = { ["id"] = 3, ["name"] = "Nightblade" },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(filepath.Join(svDir, "MundusAdvisor.lua"), []byte(svLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mock := &mockStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts:           map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
+		},
+	}
+	app := &App{
+		storer: mock,
+		addonm: manager.New(&mockProvider{}, mock),
+	}
+
+	chars, err := app.GetCharacters()
+	if err != nil {
+		t.Fatalf("GetCharacters failed: %v", err)
+	}
+	if len(chars) != 1 || chars[0].Name != "TestHero" || chars[0].Race.Slug != "dunmer" {
+		t.Fatalf("unexpected GetCharacters result: %+v", chars)
+	}
+
+	got, err := app.GetCharacter(chars[0].Key)
+	if err != nil || got.Class.Name != "Nightblade" {
+		t.Fatalf("GetCharacter failed: %+v err=%v", got, err)
+	}
+
+	status, err := app.GetCharacterShowcaseStatus()
+	if err != nil || !status.AdvisorInstalled || !status.CharactersModuleDetected || status.Capture.AddonCaptureMode != "login" {
+		t.Fatalf("unexpected GetCharacterShowcaseStatus: %+v err=%v", status, err)
+	}
+
+	autoCfg, err := app.GetCharacterAutoSwitchConfig()
+	if err != nil || autoCfg.Enabled {
+		t.Fatalf("expected auto-switch disabled by default, got %+v err=%v", autoCfg, err)
+	}
+
+	savedAutoCfg, err := app.SetCharacterAutoSwitchConfig(domain.CharacterAutoSwitchConfig{
+		Enabled:  false,
+		Mappings: map[string]string{"role:dps": "prof-1"},
+	})
+	if err != nil || savedAutoCfg.Mappings["role:dps"] != "prof-1" {
+		t.Fatalf("SetCharacterAutoSwitchConfig failed: %+v err=%v", savedAutoCfg, err)
+	}
+
+	tagRes, err := app.SetCharacterTags(chars[0].Key, "DPS", "PvE")
+	if err != nil || tagRes.Character.Role != "dps" || tagRes.Character.Environment != "pve" {
+		t.Fatalf("SetCharacterTags failed: %+v err=%v", tagRes, err)
+	}
+}
+
+func TestFeedback_DefaultsPreviewAndSubmit(t *testing.T) {
+	mock := &mockStore{
+		cfg: store.Config{
+			FeedbackEnabled:      true,
+			FeedbackMetadataMode: "version_only",
+			SocialHandle:         "vestige",
+		},
+	}
+
+	var received feedback.TicketRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
+			t.Fatalf("decode failed: %v", err)
+		}
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(feedback.SubmitResponse{
+			IssueIID: 201,
+			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/201",
+			Title:    "[Bug Report] Update button frozen",
+		})
+	}))
+	defer server.Close()
+
+	fc := feedback.NewClient()
+	fc.SetBaseURL(server.URL)
+	fc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, mock, privacy.ServiceFeedback))
+
+	app := &App{
+		storer:    mock,
+		feedbackc: fc,
+	}
+
+	defaults, err := app.GetFeedbackDefaults()
+	if err != nil {
+		t.Fatalf("GetFeedbackDefaults failed: %v", err)
+	}
+	if defaults.AppVersion == "" || defaults.SubmittedAtISO == "" || defaults.SubmittedAtLocal == "" {
+		t.Fatalf("expected non-empty version and timestamps, got %+v", defaults)
+	}
+	if !defaults.IncludeVersionInfo || defaults.IncludeSystemInfo || defaults.IncludeDiagnostics {
+		t.Errorf("expected version_only defaults (true, false, false), got (%v, %v, %v)",
+			defaults.IncludeVersionInfo, defaults.IncludeSystemInfo, defaults.IncludeDiagnostics)
+	}
+	if defaults.ContactHandle != "vestige" {
+		t.Errorf("expected contact handle 'vestige', got %q", defaults.ContactHandle)
+	}
+
+	// Preview with system info disabled
+	preview, err := app.PreviewFeedbackTicket(feedback.TicketRequest{
+		Category:           feedback.CategoryBug,
+		Title:              "Update button frozen",
+		Description:        "Clicking update all addons hangs after 3rd download.",
+		IncludeVersionInfo: true,
+		IncludeSystemInfo:  false,
+		IncludeDiagnostics: false,
+	})
+	if err != nil {
+		t.Fatalf("PreviewFeedbackTicket failed: %v", err)
+	}
+	if preview.OS != "" || preview.Arch != "" {
+		t.Errorf("expected OS/Arch omitted in preview when IncludeSystemInfo=false, got %s/%s", preview.OS, preview.Arch)
+	}
+	if !strings.Contains(preview.FormattedMarkdown, defaults.AppVersion) {
+		t.Errorf("expected version %q in preview markdown", defaults.AppVersion)
+	}
+
+	// Submit succeeds when enabled
+	resp, err := app.SubmitFeedbackTicket(feedback.TicketRequest{
+		Category:           feedback.CategoryBug,
+		Title:              "Update button frozen",
+		Description:        "Clicking update all addons hangs after 3rd download.",
+		IncludeVersionInfo: true,
+		IncludeSystemInfo:  false,
+		IncludeDiagnostics: false,
+	})
+	if err != nil {
+		t.Fatalf("SubmitFeedbackTicket failed: %v", err)
+	}
+	if resp.IssueIID != 201 {
+		t.Errorf("expected IssueIID 201, got %d", resp.IssueIID)
+	}
+	if received.AppVersion == "" || received.OS != "" || received.Arch != "" {
+		t.Errorf("expected version included and OS/Arch stripped on submit, got %+v", received)
+	}
+
+	// Opt-out blocks submission
+	mock.cfg.FeedbackEnabled = false
+	_, err = app.SubmitFeedbackTicket(feedback.TicketRequest{
+		Category:    feedback.CategoryBug,
+		Title:       "Blocked request",
+		Description: "Should fail when feedback_enabled is false.",
+	})
+	if err == nil || !strings.Contains(err.Error(), "disabled in privacy settings") {
+		t.Errorf("expected privacy opt-out error, got %v", err)
+	}
+}
+
+func TestApp_RuntimePerformanceRPCs(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonsDir := filepath.Join(tmpDir, "AddOns")
+	svDir := filepath.Join(tmpDir, "SavedVariables")
+	if err := os.MkdirAll(addonsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	profilerLua := `
+MundusProfiler_SavedVars = {
+    ["LastLoadTimes"] = { ["LootDrop"] = 55 },
+    ["Runtime"] = {
+        ["Settings"] = { ["continuous"] = true, ["spikeThresholdMs"] = 45, ["maxStoredSpikes"] = 200, ["trendIntervalSec"] = 60 },
+        ["Addons"] = {
+            ["LootDrop"] = {
+                ["addon"] = "LootDrop",
+                ["totalMs"] = 320.0,
+                ["callCount"] = 8,
+                ["maxMs"] = 260.0,
+                ["spikeCount"] = 1,
+                ["lastSeenAt"] = 1700000100,
+                ["events"] = {
+                    ["EVENT_LOOT_RECEIVED"] = { ["eventName"] = "EVENT_LOOT_RECEIVED", ["sourceType"] = "event", ["totalMs"] = 320.0, ["callCount"] = 8, ["maxMs"] = 260.0, ["spikeCount"] = 1 },
+                },
+            },
+        },
+        ["Spikes"] = {
+            [1] = {
+                ["timestamp"] = 1700000100,
+                ["gameTimeMs"] = 4200,
+                ["frameMs"] = 310.0,
+                ["attributedMs"] = 260.0,
+                ["unattributedMs"] = 50.0,
+                ["gcDeltaKb"] = 128.0,
+                ["memoryKb"] = 4096.0,
+                ["zone"] = "Auridon",
+                ["inCombat"] = false,
+                ["contributors"] = {
+                    [1] = { ["addon"] = "LootDrop", ["sourceType"] = "event", ["eventName"] = "EVENT_LOOT_RECEIVED", ["durationMs"] = 260.0, ["calls"] = 1 },
+                },
+            },
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(svDir, "!MundusProfiler.lua"), []byte(profilerLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mock := &mockStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts:           map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
+		},
+	}
+	app := &App{
+		storer: mock,
+		addonm: manager.New(&mockProvider{}, mock),
+	}
+
+	perf, err := app.GetRuntimePerformance()
+	if err != nil {
+		t.Fatalf("GetRuntimePerformance failed: %v", err)
+	}
+	if perf.TotalSpikes != 1 || perf.WorstSpikeMs != 310.0 || perf.TopCulpritAddon != "LootDrop" {
+		t.Fatalf("unexpected GetRuntimePerformance result: %+v", perf)
+	}
+
+	if err := app.ClearRuntimePerformance(); err != nil {
+		t.Fatalf("ClearRuntimePerformance failed: %v", err)
+	}
+
+	after, err := app.GetRuntimePerformance()
+	if err != nil {
+		t.Fatalf("GetRuntimePerformance after clear failed: %v", err)
+	}
+	if after.TotalSpikes != 0 || !after.Settings.Continuous || after.Settings.SpikeThresholdMs != 45 {
+		t.Fatalf("expected cleared runtime data with preserved settings, got %+v", after)
 	}
 }

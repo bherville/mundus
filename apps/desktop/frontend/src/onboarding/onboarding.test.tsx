@@ -210,4 +210,162 @@ describe("Onboarding Framework", () => {
       expect(driverInstance).toBeDefined();
     });
   });
+
+  describe("OnboardingHost Privacy Consent Lifecycle", () => {
+    it("renders PrivacyFeatureModal for unacknowledged feedback service and dismisses cleanly on save", async () => {
+      const initialConfig: any = {
+        setup_complete: true,
+        has_seen_dashboard: true,
+        acknowledged_privacy_services: {
+          share_shortener: true,
+          app_updates: true,
+          addon_updates: true,
+          remote_media: true,
+          social_sharing: true,
+          weekly_vendors: true,
+        },
+        social_handle: "dragonborn",
+        social_token: "tok",
+        completed_onboarding: {},
+        suppressed_prompts: {},
+      };
+
+      let currentConfig = { ...initialConfig };
+      const updateConfigImpl = vi.fn().mockImplementation(async (updates: any) => {
+        currentConfig = { ...currentConfig, ...updates };
+        (useSettingsStore as any).mockReturnValue({
+          config: currentConfig,
+          isPromptSuppressed: vi.fn().mockReturnValue(false),
+          isSessionPromptSuppressed: vi.fn().mockReturnValue(false),
+          updateConfig: updateConfigImpl,
+        });
+      });
+
+      (useSettingsStore as any).mockReturnValue({
+        config: currentConfig,
+        isPromptSuppressed: vi.fn().mockReturnValue(false),
+        isSessionPromptSuppressed: vi.fn().mockReturnValue(false),
+        updateConfig: updateConfigImpl,
+      });
+      (useSettingsStore as any).getState = vi.fn().mockImplementation(() => ({
+        config: currentConfig,
+        isPromptSuppressed: vi.fn().mockReturnValue(false),
+        isSessionPromptSuppressed: vi.fn().mockReturnValue(false),
+        updateConfig: updateConfigImpl,
+        setPromptSuppressed: mockSetPromptSuppressed,
+        setSessionPromptSuppressed: mockSetSessionPromptSuppressed,
+      }));
+
+      const { rerender } = render(<OnboardingHost appVersion="0.66.0" />);
+
+      await waitFor(() => {
+        expect(
+          screen.getByText("New Connected Features & Privacy Review"),
+        ).toBeInTheDocument();
+      });
+      expect(
+        screen.getByText("In-App Feedback & Bug Ticket Submission"),
+      ).toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /save privacy preferences/i }),
+      );
+
+      await waitFor(() => {
+        expect(useOnboardingStore.getState().activeFlowId).toBeNull();
+      });
+
+      rerender(<OnboardingHost appVersion="0.66.0" />);
+
+      expect(
+        screen.queryByText("New Connected Features & Privacy Review"),
+      ).not.toBeInTheDocument();
+      expect(currentConfig.acknowledged_privacy_services.feedback).toBe(true);
+    });
+
+    it("suppresses privacy_consent for the session when user defers after save failure", async () => {
+      const initialConfig: any = {
+        setup_complete: true,
+        has_seen_dashboard: true,
+        acknowledged_privacy_services: {
+          share_shortener: true,
+          app_updates: true,
+          addon_updates: true,
+          remote_media: true,
+          social_sharing: true,
+          weekly_vendors: true,
+        },
+        social_handle: "dragonborn",
+        social_token: "tok",
+        completed_onboarding: {},
+        suppressed_prompts: {},
+      };
+
+      const sessionSuppressed: Record<string, boolean> = {};
+      const failingUpdateConfig = vi
+        .fn()
+        .mockRejectedValue(new Error("SaveSettings failed"));
+      const isSessionSuppressed = (k: string) => Boolean(sessionSuppressed[k]);
+      const setSessionSuppressed = vi
+        .fn()
+        .mockImplementation((k: string, v: boolean) => {
+          sessionSuppressed[k] = v;
+        });
+
+      (useSettingsStore as any).mockReturnValue({
+        config: initialConfig,
+        isPromptSuppressed: vi.fn().mockReturnValue(false),
+        isSessionPromptSuppressed: isSessionSuppressed,
+        updateConfig: failingUpdateConfig,
+      });
+      (useSettingsStore as any).getState = vi.fn().mockReturnValue({
+        config: initialConfig,
+        isPromptSuppressed: vi.fn().mockReturnValue(false),
+        isSessionPromptSuppressed: isSessionSuppressed,
+        updateConfig: failingUpdateConfig,
+        setPromptSuppressed: mockSetPromptSuppressed,
+        setSessionPromptSuppressed: setSessionSuppressed,
+      });
+
+      const { rerender } = render(<OnboardingHost appVersion="0.66.0" />);
+
+      await waitFor(() => {
+        expect(
+          screen.getByText("New Connected Features & Privacy Review"),
+        ).toBeInTheDocument();
+      });
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /save privacy preferences/i }),
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toHaveTextContent("SaveSettings failed");
+      });
+      expect(useOnboardingStore.getState().activeFlowId).toBe("privacy_consent");
+
+      fireEvent.click(
+        screen.getByRole("button", { name: /continue for this session/i }),
+      );
+
+      await waitFor(() => {
+        expect(useOnboardingStore.getState().activeFlowId).toBeNull();
+      });
+      expect(setSessionSuppressed).toHaveBeenCalledWith("privacy_consent", true);
+
+      rerender(<OnboardingHost appVersion="0.66.0" />);
+      expect(
+        screen.queryByText("New Connected Features & Privacy Review"),
+      ).not.toBeInTheDocument();
+
+      // Re-evaluating in the same session does not re-open
+      useOnboardingStore.getState().evaluateFlows({
+        config: initialConfig,
+        appVersion: "0.66.0",
+        isPromptSuppressed: () => false,
+        isSessionPromptSuppressed: isSessionSuppressed,
+      });
+      expect(useOnboardingStore.getState().activeFlowId).toBeNull();
+    });
+  });
 });

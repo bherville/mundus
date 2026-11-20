@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   Tag,
   Hash,
+  MessageSquarePlus,
 } from "lucide-react";
 import {
   getAllHelpArticles,
@@ -109,25 +110,41 @@ export function HelpView({ subView, onNavigateView }: HelpViewProps) {
           </p>
         </div>
 
-        {/* Search input with quick tags */}
-        <div className="w-full md:w-96 relative">
-          <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-eso-stone" />
-          <input
-            type="text"
-            placeholder="Search guides (e.g. tag:profiles, backups)..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-9 py-2 bg-eso-charcoal/40 border border-eso-charcoal rounded-xl text-sm text-eso-light placeholder-eso-stone/60 focus:outline-none focus:border-eso-gold"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-2.5 text-eso-stone hover:text-eso-light"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+        {/* Search input with quick tags & feedback action */}
+        <div className="flex items-center gap-3 w-full md:w-auto">
+          <div className="w-full md:w-96 relative">
+            <Search className="absolute left-3.5 top-2.5 w-4 h-4 text-eso-stone" />
+            <input
+              type="text"
+              placeholder="Search guides (e.g. tag:profiles, backups)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-9 py-2 bg-eso-charcoal/40 border border-eso-charcoal rounded-xl text-sm text-eso-light placeholder-eso-stone/60 focus:outline-none focus:border-eso-gold"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery("")}
+                className="absolute right-3 top-2.5 text-eso-stone hover:text-eso-light"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (onNavigateView) {
+                onNavigateView("feedback");
+              } else {
+                window.location.hash = "#/feedback";
+              }
+            }}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-eso-charcoal hover:bg-eso-charcoal-light border border-eso-charcoal-light/40 hover:border-eso-gold/50 text-xs font-semibold text-eso-light transition-colors shrink-0 cursor-pointer"
+          >
+            <MessageSquarePlus className="w-4 h-4 text-eso-gold" />
+            <span>Submit Feedback</span>
+          </button>
         </div>
       </div>
 

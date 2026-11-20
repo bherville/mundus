@@ -1,0 +1,14 @@
+{
+  "name": "mundus-worker",
+  "version": "0.63.2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply mundus-social-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply mundus-social-db --remote",
+    "db:migrate:list": "wrangler d1 migrations list mundus-social-db --local",
+    "test": "../../apps/desktop/frontend/node_modules/.bin/vitest run"
+  }
+}

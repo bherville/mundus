@@ -84,6 +84,8 @@ func InitViper() error {
 	viper.SetDefault("queue_concurrent_update_checks", 3)
 	viper.SetDefault("queue_concurrent_auto_links", 3)
 	viper.SetDefault("queue_update_check_delay_ms", 1000)
+	viper.SetDefault("characters_auto_portrait", true)
+	viper.SetDefault("advisor_data_export", true)
 	privacy.ApplyDefaults(nil)
 
 	// Attempt to read the existing config file

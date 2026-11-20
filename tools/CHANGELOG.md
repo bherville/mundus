@@ -1,5 +1,55 @@
 # mundus-tools
 
+## 0.69.0
+
+## 0.68.2
+
+## 0.68.1
+
+## 0.68.0
+
+## 0.67.0
+
+## 0.66.2
+
+## 0.66.1
+
+## 0.66.0
+
+## 0.65.3
+
+## 0.65.2
+
+## 0.65.1
+
+## 0.65.0
+
+## 0.64.0
+
+## 0.63.0
+
+## 0.62.4
+
+### Patch Changes
+
+### Improvements
+
+- **CI & Build Pipeline Efficiency**: Scoped CI test, build, and deployment jobs to only affected projects using the Nx dependency graph, decoupled backend worker versioning from desktop releases, and sped up local pre-commit checks.
+
+## 0.62.3
+
+## 0.62.2
+
+## 0.62.1
+
+## 0.62.0
+
+## 0.61.2
+
+## 0.61.1
+
+## 0.61.0
+
 ## 0.60.1
 
 ## 0.60.0

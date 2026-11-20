@@ -1,0 +1,106 @@
+---
+id: characters
+title: "Character Showcase"
+category: scopes-profiles
+summary: "Inspect your ESO characters, combat stats, equipped gear paper-doll, active cosmetics, and local portraits."
+tags: [characters, showcase, stats, equipment, gear, appearance, companions, portraits, screenshots, advisor, roles, environment, auto-switch, dps, healer, tank, pve, pvp]
+relatedViews: [characters, dashboard, profiles]
+cliCommand: mundus-cli characters list
+order: 35
+---
+
+# Character Showcase
+
+The **Characters** view (`mundus://view/characters`) gives you an out-of-game showcase of every character across your Elder Scrolls Online accounts, including their attributes, combat stats, equipped gear paper-doll, active cosmetics, and portraits.
+
+## Overview {#overview}
+
+Elder Scrolls Online does not write character stats, equipped gear, or appearance details to disk on its own. Mundus combines:
+
+- **Local character discovery** from `AddOnSettings.txt` and `ZO_Ingame.lua` (giving basic names, accounts, and servers even before scanning).
+- **Mundus Advisor snapshots** from `SavedVariables/MundusAdvisor.lua`, captured automatically in-game by the **Characters** module of Mundus Advisor.
+- **Local portraits** stored inside your Mundus config directory (`character-portraits`).
+
+Each character card shows a data completeness badge:
+- **Full**: Captured by Mundus Advisor's Characters module (stats, attributes, gear, and cosmetics).
+- **Basic**: Discovered from Mundus Advisor's Inventory module (`knownCharacters` and worn items).
+- **Scope Only**: Discovered only from `AddOnSettings.txt`; log into the character in ESO to populate full details.
+
+## Enabling the Advisor Characters Module {#advisor-module}
+
+1. Install **Mundus Advisor** from the Browse view or click **Install Mundus Advisor** on the Characters page banner.
+2. Log into Elder Scrolls Online and verify **Mundus Advisor** and its **Characters** module are enabled under `Settings -> AddOns -> Mundus Advisor`.
+3. Log into each character you want to showcase. Snapshots update automatically on login, gear changes, level/CP gains, and logout.
+
+## Stats, Gear Paper-Doll & Appearance {#stats-and-gear}
+
+- **Overview & Stats**: Displays spent attribute points (Magicka, Health, Stamina), resources and recoveries, offensive power/critical/penetration, and defensive resistances.
+- **Gear Paper-Doll**: Arranges equipped armor, jewelry, and primary/backup weapons by slot with item quality borders and active set piece counts. Click any slot to inspect its trait, enchantment, and level/CP.
+- **Appearance**: Lists your character's active Outfit slot and equipped cosmetic collectibles (costume, hat, hair, skin, markings, polymorph, mount, and non-combat pet).
+
+## Companions & Companion Gear Paper-Doll {#companions}
+
+- **Active Companion Badge**: Once a character is scanned in-game with the latest **Mundus Advisor** Characters module, any currently summoned companion (along with their combat level) appears directly on their roster card, hero banner, and Overview tab.
+- **Per-Character Companion Ownership Roster (Owned vs. Not Owned)**: The **Companions** tab tracks which companions each individual character actually owns (`Owned`) versus those they have not yet unlocked (`Not Owned`), with `All`, `Owned`, and `Not Owned` filters. Account-wide collectibles unlocked by another character never falsely mark a companion as owned—or copy their gear and level—onto characters that have not completed that companion's quest, and unscanned characters remain labeled **Unscanned**.
+- **Saving In-Game Companion Scans**: ESO only writes `MundusAdvisor.lua` to disk when you run `/reloadui`, switch zones, or log out. In `Settings -> AddOns -> Mundus Advisor - Character Showcase`, you can click **Scan Character & Companion Now (`/mundusscan`)** for a quick chat summary or **Scan & Save to Disk (Reload UI)** to flush your companion's gear and level immediately. Mundus Desktop watches `MundusAdvisor.lua` and refreshes automatically once saved.
+- **Companion Gear Paper-Doll & Shared ESO Quality Colors**: Displays all 12 companion equipment slots (`Head`, `Shoulders`, `Chest`, `Hands`, `Waist`, `Legs`, `Feet`, `Necklace`, `Ring 1`, `Ring 2`, `Main Hand`, `Off Hand`), **Combat Level** progress (`Level X / 20` with `Max` badge at 20), explicit **trait labels** (`Quickened`, `Vigorous`, `Bolstered`, etc.), quality and trait summaries, and the same ESO item quality colors used on your character's Gear Paper-Doll:
+  - **Fine (Green)**: Emerald Green
+  - **Superior (Blue)**: Sky Blue
+  - **Epic (Purple)**: Purple
+  - **Legendary (Gold)**: Gold / Amber
+  Armor weight (**Light**, **Medium**, **Heavy**) and gear type (**Jewelry**, **Weapon**, **Shield**) are displayed independently as neutral tags so item quality colors always remain accurate. Summoning an owned companion once updates their worn gear and highest level across every character on your account that also owns that companion.
+
+## Character Portraits & Auto-Capture {#portraits}
+
+ESO provides no API to export 3D character models or slider values, so Mundus layers portraits in priority order:
+
+1. **Manual Portrait**: Any image you choose from your ESO `Screenshots` folder or browse from disk. Manual portraits are never overwritten by automatic captures.
+2. **Auto-Captured Screenshot**: Captured in-game via Mundus Advisor according to your chosen **Portrait Capture Mode** in the addon's settings:
+   - **Hotkey (Default)**: Bind a key in ESO's Controls menu to frame your character cleanly, hide the HUD briefly, take a screenshot, and hand it off to Mundus automatically.
+   - **Automatic on Login**: Captures once per day per character after loading completes (skipping combat, mounts, and open menus).
+   - **Off**: Disables automatic capture.
+3. **Default Portrait**: Original race-and-gender illustrations (including unvisited alts on an account once Mundus Advisor has run on any character on that account), with a secondary **Use Class Emblem** option in the portrait picker if you prefer the non-bust class/alliance icon.
+
+## Roles, Environments & Auto-Switch Profiles {#roles-environments-and-auto-switch}
+
+Use the **Role** (`None`, `DPS`, `Healer`, `Tank`) and **Environment** (`None`, `PvE`, `PvP`) dropdown selectors on each character's profile header to label and organize your roster:
+
+- **Roster Filtering & Badges**: Assigned Role and Environment labels appear as compact badges on each character card in the left rail. Use the **All Roles** and **All Environments** filter dropdowns (including **Unassigned**) above the roster to narrow down your characters quickly.
+- **Optional Automatic Profile Switching (Off by Default)**: Click **Auto-Switch** in the Characters header to configure optional automatic addon profile switching. Automatic switching starts **disabled by default** so your addon setup is never unexpectedly modified.
+- **Precedence & Scoped Safety**: When enabled and mapped in the Auto-Switch settings modal, changing a character's Role or Environment resolves a saved Mundus addon profile in priority order (**Role + Environment** > **Role** > **Environment**) and applies it **strictly to that character's scope** (`char:...`). Other characters and account-wide defaults remain untouched, and selecting **None** never alters addons.
+
+## Privacy & Local Storage {#privacy}
+
+- All character snapshots, screenshots, and stored portraits stay strictly on your machine.
+- Optional gear and collectible item icons load from `eso-hub.com` only when **Load Remote Addon Media** (`remote_media`) is enabled in **Settings -> Privacy**. When disabled, Mundus displays local slot silhouettes with zero outbound requests.
+
+## Command Line Parity {#cli}
+
+```bash
+# List all characters (or filter by Role / Environment)
+mundus-cli characters list
+mundus-cli characters list --role dps --environment pve
+mundus-cli characters list --role unassigned
+
+# Assign Role and Environment labels
+mundus-cli characters tag "Valmorian" --role healer --environment pve
+
+# Configure optional off-by-default Auto-Switch profile mappings
+mundus-cli characters auto-switch status
+mundus-cli characters auto-switch map "healer+pve" "Trial Healer"
+mundus-cli characters auto-switch enable
+mundus-cli characters auto-switch disable
+
+# Inspect a character's gear, stats, or companions
+mundus-cli characters show "Valmorian" --section gear
+mundus-cli characters show "Valmorian" --section stats
+mundus-cli characters show "Valmorian" --section companions
+mundus-cli characters show "Valmorian" --section companion-gear
+
+# Manage portraits from the CLI
+mundus-cli characters screenshots
+mundus-cli characters portrait set "Valmorian" "Screenshot_20261115.png"
+mundus-cli characters portrait set-emblem "Valmorian"
+mundus-cli characters portrait capture-status
+mundus-cli characters portrait clear "Valmorian"
+```

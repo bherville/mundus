@@ -191,6 +191,37 @@ export function GeneralSettings() {
                 />
               </button>
             </div>
+
+            <div className="flex justify-between items-center border-t border-eso-charcoal/30 pt-4">
+              <span className="text-sm text-eso-stone">
+                <span className="inline-flex items-center gap-1.5">
+                  <strong>Mundus Advisor Local Data Sync</strong>
+                  <HelpButton topicId="dashboard-and-vendors#in-game-tracker-mundus-advisor" />
+                </span>
+                <br />
+                Write cached weekly vendor rotations to the Mundus Advisor addon folder so in-game data stays fresh without relaunching.
+              </span>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={Boolean(config.advisor_data_export ?? true)}
+                onClick={async () => {
+                  const nextVal = !(config.advisor_data_export ?? true);
+                  await updateConfig({ advisor_data_export: nextVal });
+                  toast.success(nextVal ? "Mundus Advisor data sync enabled" : "Mundus Advisor data sync disabled");
+                }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                  (config.advisor_data_export ?? true) ? "bg-eso-gold" : "bg-eso-charcoal"
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    (config.advisor_data_export ?? true) ? "translate-x-6" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 

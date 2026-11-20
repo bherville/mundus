@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useVendorStore, VendorViewItem, VendorCardData } from "../../stores/vendorStore";
+import { formatUtcDateRange } from "../../utils/date";
 import { HelpButton } from "../help/HelpButton";
 import { VendorItemCard } from "./VendorItemCard";
 
@@ -634,8 +635,11 @@ function ArchiveVendorCard({
             <div key={rot.rotation_id} className="space-y-2">
               <div className="flex justify-between items-center text-xs bg-eso-charcoal/40 px-3 py-1.5 rounded-lg border border-eso-charcoal/50">
                 <span className="font-semibold text-eso-gold">Rotation {rot.rotation_id}</span>
-                <span className="text-eso-stone font-mono">
-                  {new Date(rot.start_time).toLocaleDateString()} – {new Date(rot.end_time).toLocaleDateString()}
+                <span
+                  className="text-eso-stone font-mono"
+                  title={`Local time: ${new Date(rot.start_time).toLocaleString()} – ${new Date(rot.end_time).toLocaleString()}`}
+                >
+                  {formatUtcDateRange(rot.start_time, rot.end_time)}
                 </span>
               </div>
 

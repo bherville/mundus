@@ -19,10 +19,13 @@ import {
   FileText,
   FileDown,
   ArrowUpDown,
+  Gauge,
 } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { ToggleSwitch } from "../components/UIComponents";
 import { HelpButton } from "../components/help/HelpButton";
+import { RuntimeMonitorTab } from "../components/performance/RuntimeMonitorTab";
+import { RuntimePerformanceData } from "../components/performance/types";
 
 interface LoadMetrics {
   folder_size_bytes: number;
@@ -86,10 +89,10 @@ export function PerformanceView() {
     setActiveAddonDetails,
   } = useAddonStore();
 
-  // Tabs state: load (Load Impact), errors (Error Logs), hooks (Hook Conflicts)
-  const [activeTab, setActiveTab] = useState<"load" | "errors" | "hooks">(
-    "load",
-  );
+  // Tabs state: load (Load Impact), runtime (Runtime Monitor), errors (Error Logs), hooks (Hook Conflicts)
+  const [activeTab, setActiveTab] = useState<
+    "load" | "runtime" | "errors" | "hooks"
+  >("load");
 
   // Load Impact state
   const [metricsMap, setMetricsMap] = useState<Record<
@@ -99,6 +102,14 @@ export function PerformanceView() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<Record<string, boolean>>({});
+
+  // Runtime Monitor state
+  const [runtimeData, setRuntimeData] = useState<RuntimePerformanceData | null>(
+    null,
+  );
+  const [isLoadingRuntime, setIsLoadingRuntime] = useState(false);
+  const [runtimeError, setRuntimeError] = useState<string | null>(null);
+  const [isClearingRuntime, setIsClearingRuntime] = useState(false);
 
   // Error Logs state
   const [errorLogs, setErrorLogs] = useState<ErrorLogEntry[]>([]);
@@ -145,12 +156,57 @@ export function PerformanceView() {
   useEffect(() => {
     if (activeTab === "load" && !metricsMap && !isAnalyzing) {
       analyze();
+    } else if (activeTab === "runtime") {
+      fetchRuntimePerformance();
     } else if (activeTab === "errors" && isReporterInstalled) {
       fetchErrorLogs();
     } else if (activeTab === "hooks" && isInspectorInstalled) {
       fetchHookCollisions();
     }
   }, [activeTab]);
+
+  const fetchRuntimePerformance = async () => {
+    setIsLoadingRuntime(true);
+    setRuntimeError(null);
+    try {
+      // @ts-ignore
+      if (window.go?.main?.App?.GetRuntimePerformance) {
+        // @ts-ignore
+        const res = await window.go.main.App.GetRuntimePerformance();
+        setRuntimeData(res || null);
+      } else {
+        setRuntimeData(null);
+      }
+    } catch (err: any) {
+      setRuntimeError(err.toString());
+    } finally {
+      setIsLoadingRuntime(false);
+    }
+  };
+
+  const handleClearRuntimePerformance = async () => {
+    if (
+      !window.confirm(
+        "Are you sure you want to clear runtime performance spikes, trends, and addon statistics? Startup load times and profiler settings will be preserved.",
+      )
+    ) {
+      return;
+    }
+    setIsClearingRuntime(true);
+    try {
+      // @ts-ignore
+      if (window.go?.main?.App?.ClearRuntimePerformance) {
+        // @ts-ignore
+        await window.go.main.App.ClearRuntimePerformance();
+      }
+      await fetchRuntimePerformance();
+      toast.success("Runtime performance telemetry cleared.");
+    } catch (err: any) {
+      toast.error("Failed to clear runtime data: " + (err.message || err));
+    } finally {
+      setIsClearingRuntime(false);
+    }
+  };
 
   const analyze = async () => {
     setIsAnalyzing(true);
@@ -381,6 +437,7 @@ export function PerformanceView() {
           load_metrics: metricsMap,
           error_logs: errorLogs,
           hook_collisions: hookCollisions,
+          runtime_performance: runtimeData,
         },
         null,
         2,
@@ -606,6 +663,17 @@ export function PerformanceView() {
               Load Impact
             </button>
             <button
+              onClick={() => setActiveTab("runtime")}
+              className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
+                activeTab === "runtime"
+                  ? "bg-eso-charcoal text-eso-gold"
+                  : "text-eso-stone hover:text-eso-light"
+              }`}
+            >
+              <Gauge className="w-4 h-4" />
+              Runtime Monitor
+            </button>
+            <button
               onClick={() => setActiveTab("errors")}
               className={`flex items-center gap-2 px-4 py-2 rounded-md font-bold text-sm transition-all ${
                 activeTab === "errors"
@@ -828,6 +896,28 @@ export function PerformanceView() {
               </div>
             ) : null}
           </>
+        )}
+
+        {/* ==================== RUNTIME MONITOR TAB ==================== */}
+        {activeTab === "runtime" && (
+          <RuntimeMonitorTab
+            data={runtimeData}
+            isLoading={isLoadingRuntime}
+            error={runtimeError}
+            isClearing={isClearingRuntime}
+            isProfilerInstalled={isProfilerInstalled}
+            hasProfilerUpdate={!!profilerUpdate}
+            isInstallingProfiler={isInstallingProfiler}
+            installedAddons={installed}
+            toggling={toggling}
+            onInstallProfiler={() =>
+              handleInstallAddon("mundus:mundus-profiler", "Mundus Profiler")
+            }
+            onRefresh={fetchRuntimePerformance}
+            onClear={handleClearRuntimePerformance}
+            onToggleAddon={handleToggle}
+            onOpenAddonDetails={(addon) => setActiveAddonDetails(addon as any)}
+          />
         )}
 
         {/* ==================== ERROR LOGS TAB ==================== */}

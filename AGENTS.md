@@ -4,6 +4,19 @@ This document defines mandatory architectural and engineering standards for all 
 
 ---
 
+## 0. Issue Plan Discovery & Implementation Baseline
+
+Before planning or implementing work for any GitLab issue or work item:
+
+1. **Check for AI Bot Plan Attachments**:
+   - Inspect the target issue's description, comments/notes, and file uploads (e.g. via `glab issue view <id> --comments` and `glab api "projects/<project>/issues/<id>/notes"`) for our AI bot's implementation plan attachment (such as `PLAN-issue-<id>.md`).
+   - Download/read the attached raw Markdown plan file directly (e.g. via `glab api "projects/<project>/uploads/<hash>/PLAN-issue-<id>.md"`) rather than relying only on truncated comment previews.
+2. **Use the Plan as the Implementation Baseline**:
+   - Treat the attached plan as the base specification for architecture, affected files, core/desktop/CLI parity, tests, help documentation, and changesets.
+   - Verify all referenced files, symbols, and branch state against the latest `origin/main` codebase before editing, adapting only where needed to fit the current code or fill in truncated/missing details while preserving the plan's design and safety guarantees.
+
+---
+
 ## 1. Privacy Framework & Outbound Network Governance
 
 Mundus is built with a strict, defense-in-depth **Privacy Framework**. No feature may perform undocumented or unguarded external network requests.
@@ -37,13 +50,18 @@ Whenever a new feature is introduced that involves external communication, user 
 
 1. **Settings & Onboarding Visibility**:
    - Expose clear toggle controls and endpoint disclosures in [`PrivacyControls.tsx`](apps/desktop/frontend/src/components/privacy/PrivacyControls.tsx) (used in both the first-run Onboarding Wizard and `Settings -> Privacy`).
-2. **Upgrade Consent for New Services (`LegacyBaseline: false`)**:
-   - Any new privacy-governed service added after the initial baseline must set `LegacyBaseline: false` in `registry.go` and `registry.ts`.
-   - This ensures existing users upgrading Mundus are presented with the [`PrivacyFeatureModal`](apps/desktop/frontend/src/components/privacy/PrivacyFeatureModal.tsx) (`UnacknowledgedServices`) to review and opt in or out of the new capability.
+2. **Upgrade Consent for New Services**:
+   - Every privacy-governed service registered in `registry.go` and `registry.ts` is automatically tracked in `acknowledged_privacy_services`; any service ID not yet acknowledged by an upgrading user triggers [`PrivacyFeatureModal`](apps/desktop/frontend/src/components/privacy/PrivacyFeatureModal.tsx) (`UnacknowledgedServices`) so they can review and opt in or out before using it.
+   - Whenever adding a new service (especially with `subControl` or `subControls`), verify that `PrivacyFeatureModal`, `settingsStore`, and `OnboardingHost` persist every service toggle and sub-control key, keep the footer action reachable on small/scaled viewports (`min-h-0` on scrollable flex containers), and remain testable across save-success and save-failure paths.
 3. **Granular Safety & Interpersonal Controls**:
    - If a feature involves user-to-user interaction or discoverability (such as Social Sharing), always provide granular user controls:
      - **Visibility Modes**: Allow users to control their discoverability (e.g., `public`, `friends_only`, `private`).
      - **Abuse Mitigation**: Expose block/unblock capabilities at every interaction point (e.g., incoming requests, shared item notifications, and a dedicated Blocked Users management list in Settings and drawers).
+4. **Startup Modals, Overlay Stacking & Non-Trapping Persistence**:
+   - **Never mount competing blocking overlays concurrently**: Route startup/upgrade modals through [`OnboardingHost.tsx`](apps/desktop/frontend/src/onboarding/OnboardingHost.tsx) and gate [`WhatsNewModal`](apps/desktop/frontend/src/components/WhatsNewModal.tsx) / standalone prompts in [`App.tsx`](apps/desktop/frontend/src/App.tsx) so they only open when no onboarding flow is active (`!activeOnboardingFlowId`).
+   - **Avoid Headless UI `<Dialog>` `inert` deadlocks**: Headless UI `<Dialog>` portals to `document.body` and marks `#root` `inert`. Never leave a non-`<Dialog>` `#root` overlay (such as `PrivacyFeatureModal`, `HelpDrawer`, or `StartPagePromptModal`) active at the same time as an open `<Dialog>`.
+   - **Never swallow save errors or trap users**: Blocking modals must never call `onComplete()` or show success toasts if `settingsStore.updateConfig()` fails. Always propagate or surface persistence errors inline with Retry and a privacy-safe session-only defer fallback (using session prompt suppression, never faking persistent acknowledgment).
+   - **Serialize config saves & protect against focus-refresh races**: Use `settingsStore.updateConfig()` (which serializes writes and guards `fetchConfig()` against clobbering in-flight saves) and never invoke async flow completions directly inside a React render body.
 
 ---
 
@@ -83,9 +101,10 @@ Before considering any feature or bugfix complete:
 
 - [ ] **Privacy Check**: Are all new external endpoints registered in `libs/core/privacy/registry.go` and `apps/desktop/frontend/src/privacy/registry.ts`, and guarded by `privacy.NewGuardedTransport`?
 - [ ] **User Control Check**: Can the user configure, opt out of, or restrict the feature in `Settings -> Privacy` (`PrivacyControls.tsx`)?
+- [ ] **Startup Modal & Non-Trapping Check**: If adding a new privacy service or startup/upgrade modal, is it sequenced cleanly via `OnboardingHost` / `!activeOnboardingFlowId` (no concurrent `<Dialog>` `inert` conflicts with `#root` overlays), with `min-h-0` scrollability and save-error recovery?
 - [ ] **CLI Parity Check**: Does `apps/cli` expose equivalent subcommands/flags for the new capability, backed by `libs/core`?
 - [ ] **Help & Documentation Check**: Are user guides in `apps/desktop/frontend/src/help/content/` updated for new/modified features, contextual `<HelpButton topicId="..." />` triggers added where appropriate, and `pnpm sync:help` re-run if CLI, Privacy, or Search definitions changed?
-- [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/social-worker`)?
+- [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/mundus-worker`)?
 - [ ] **Changeset & Release Notes Check**: Is a `.changeset/<name>.md` file included with user-facing, categorized descriptions (`### Features`, `### Improvements`, `### Fixes`) following Section 6?
 - [ ] **Merge Request Description Check**: Does the MR include a clear, structured description following Section 7 (never an empty `--fill` description)?
 

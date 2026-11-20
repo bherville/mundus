@@ -876,3 +876,245 @@ func TestManager_SubProfilesAndInheritance(t *testing.T) {
 		t.Errorf("converted standalone profile lost loadout: %+v", convertedMap)
 	}
 }
+
+func TestMergeScopes_UnassignedHiddenAndCaseInsensitive(t *testing.T) {
+	discovered := domain.AddonScopes{
+		Accounts: []domain.AccountScope{
+			{
+				Key:  "account:@MainAccount",
+				Name: "@MainAccount",
+				Characters: []domain.CharacterScope{
+					{
+						Key:         "char:NA Megaserver-ActiveChar",
+						Server:      "NA Megaserver",
+						Name:        "ActiveChar",
+						AccountName: "@MainAccount",
+					},
+					{
+						Key:         "char:NA Megaserver-RetiredChar",
+						Server:      "NA Megaserver",
+						Name:        "RetiredChar",
+						AccountName: "@MainAccount",
+					},
+				},
+			},
+		},
+		Characters: []domain.CharacterScope{
+			{
+				Key:         "char:NA Megaserver-ActiveChar",
+				Server:      "NA Megaserver",
+				Name:        "ActiveChar",
+				AccountName: "@MainAccount",
+			},
+			{
+				Key:         "char:NA Megaserver-RetiredChar",
+				Server:      "NA Megaserver",
+				Name:        "RetiredChar",
+				AccountName: "@MainAccount",
+			},
+			{
+				Key:         "char:NA Megaserver-UnassignedChar",
+				Server:      "NA Megaserver",
+				Name:        "UnassignedChar",
+				AccountName: "",
+			},
+		},
+	}
+
+	hiddenScopes := []string{
+		"  char:na megaserver-retiredchar ",
+		"CHAR:NA MEGASERVER-UNASSIGNEDCHAR",
+	}
+
+	merged := MergeScopes(discovered, nil, hiddenScopes)
+
+	hiddenByKey := make(map[string]bool)
+	for _, c := range merged.Characters {
+		hiddenByKey[c.Key] = c.IsHidden
+	}
+
+	if hiddenByKey["char:NA Megaserver-ActiveChar"] {
+		t.Errorf("expected ActiveChar to remain visible")
+	}
+	if !hiddenByKey["char:NA Megaserver-RetiredChar"] {
+		t.Errorf("expected RetiredChar to be hidden across casing/whitespace")
+	}
+	if !hiddenByKey["char:NA Megaserver-UnassignedChar"] {
+		t.Errorf("expected UnassignedChar to be hidden across casing")
+	}
+}
+
+func TestManager_HideAndDisableScopes(t *testing.T) {
+	tempHome := t.TempDir()
+	t.Setenv("HOME", tempHome)
+	t.Setenv("USERPROFILE", tempHome)
+
+	esoDir := filepath.Join(tempHome, "Documents", "Elder Scrolls Online", "live")
+	addonDir := filepath.Join(esoDir, "AddOns")
+	savedVarsDir := filepath.Join(esoDir, "SavedVariables")
+	os.MkdirAll(addonDir, 0755)
+	os.MkdirAll(savedVarsDir, 0755)
+
+	settingsPath := filepath.Join(esoDir, "AddOnSettings.txt")
+	os.WriteFile(settingsPath, []byte(`#Version 101038
+#AddOnsEnabled 1
+#Default
+LibAddonMenu 1
+
+#NA Megaserver-ActiveChar
+LibAddonMenu 1
+
+#NA Megaserver-DeletedChar
+LibAddonMenu 1
+
+#EU Megaserver-OrphanChar
+LibAddonMenu 1
+`), 0644)
+
+	zoContent := `ZO_Ingame_SavedVariables =
+{
+    ["Default"] =
+    {
+        ["@AccountOne"] =
+        {
+            ["$LastCharacterName"] = "ActiveChar",
+            ["ActiveChar"] = { ["$lastPlayed"] = 1723250630 },
+            ["DeletedChar"] = { ["$lastPlayed"] = 1600000000 },
+        },
+        ["@AccountTwo"] =
+        {
+            ["$LastCharacterName"] = "OtherChar",
+            ["OtherChar"] = { ["$lastPlayed"] = 1723250630 },
+        },
+    },
+}
+`
+	os.WriteFile(filepath.Join(savedVarsDir, "ZO_Ingame.lua"), []byte(zoContent), 0644)
+
+	storer := &mockStorer{
+		config: store.Config{
+			AddonPath:          addonDir,
+			SavedVariablesPath: savedVarsDir,
+			ProfileLinks:       make(map[string]string),
+		},
+	}
+	m := NewManager(storer)
+
+	// Create a profile and link ActiveChar, DeletedChar, and OrphanChar
+	if err := m.SaveProfileWithScope("Main Profile", ""); err != nil {
+		t.Fatalf("SaveProfileWithScope failed: %v", err)
+	}
+	profs, _ := m.ListProfiles()
+	pID := profs[0].ID
+
+	if err := m.SetProfileLinkedCharacters(pID, []string{
+		"char:NA Megaserver-ActiveChar",
+		"char:NA Megaserver-DeletedChar",
+		"char:EU Megaserver-OrphanChar",
+	}); err != nil {
+		t.Fatalf("SetProfileLinkedCharacters failed: %v", err)
+	}
+
+	profs, _ = m.ListProfiles()
+	if len(profs[0].LinkedCharacters) != 3 {
+		t.Fatalf("expected 3 linked characters before hiding, got %d", len(profs[0].LinkedCharacters))
+	}
+
+	// Hide DeletedChar and OrphanChar (case-insensitively)
+	if err := m.SetScopeHidden("char:na megaserver-deletedchar", true); err != nil {
+		t.Fatalf("SetScopeHidden failed: %v", err)
+	}
+	if err := m.SetScopeHidden("char:EU Megaserver-OrphanChar", true); err != nil {
+		t.Fatalf("SetScopeHidden failed: %v", err)
+	}
+
+	// Verify ListProfiles excludes hidden characters from LinkedCharacters
+	profs, _ = m.ListProfiles()
+	if len(profs[0].LinkedCharacters) != 1 || profs[0].LinkedCharacters[0] != "char:NA Megaserver-ActiveChar" {
+		t.Errorf("expected only ActiveChar in LinkedCharacters after hiding, got %+v", profs[0].LinkedCharacters)
+	}
+
+	// Verify GetMergedScopes marks both account-bound and unassigned characters as hidden
+	scopes, err := m.GetMergedScopes()
+	if err != nil {
+		t.Fatalf("GetMergedScopes failed: %v", err)
+	}
+	hiddenFound := map[string]bool{}
+	for _, c := range scopes.Characters {
+		if c.IsHidden {
+			hiddenFound[c.Key] = true
+		}
+	}
+	if !hiddenFound["char:NA Megaserver-DeletedChar"] || !hiddenFound["char:EU Megaserver-OrphanChar"] {
+		t.Errorf("expected DeletedChar and OrphanChar to be marked IsHidden, got %+v", hiddenFound)
+	}
+	if hiddenFound["char:NA Megaserver-ActiveChar"] {
+		t.Errorf("ActiveChar should not be hidden")
+	}
+
+	// Verify active account character keys excludes hidden character
+	activeKeys := GetActiveAccountCharacterKeys(scopes, "account:@AccountOne")
+	if len(activeKeys) != 1 || activeKeys[0] != "char:NA Megaserver-ActiveChar" {
+		t.Errorf("expected only ActiveChar in active account keys, got %+v", activeKeys)
+	}
+
+	// Unhide DeletedChar and verify it reappears
+	if err := m.SetScopeHidden("char:NA Megaserver-DeletedChar", false); err != nil {
+		t.Fatalf("SetScopeHidden(false) failed: %v", err)
+	}
+	profs, _ = m.ListProfiles()
+	if len(profs[0].LinkedCharacters) != 2 {
+		t.Errorf("expected 2 linked characters after unhiding DeletedChar, got %+v", profs[0].LinkedCharacters)
+	}
+}
+
+func TestDeleteProfile_PrunesCharacterAutoSwitchMappings(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+	t.Setenv("USERPROFILE", tempDir)
+
+	addonsDir := filepath.Join(tempDir, "live", "AddOns")
+	_ = os.MkdirAll(addonsDir, 0755)
+	_ = os.WriteFile(filepath.Join(tempDir, "live", "AddOnSettings.txt"), []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\n"), 0644)
+
+	st := &mockStorer{
+		config: store.Config{
+			AddonPath: addonsDir,
+		},
+	}
+	m := NewManager(st)
+	if err := m.SaveProfile("PvE Profile"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SaveProfile("PvP Profile"); err != nil {
+		t.Fatal(err)
+	}
+	profs, err := m.ListProfiles()
+	if err != nil || len(profs) != 2 {
+		t.Fatalf("expected 2 profiles, got %d err=%v", len(profs), err)
+	}
+	p1, p2 := profs[0].ID, profs[1].ID
+
+	st.config.CharacterAutoSwitch = domain.CharacterAutoSwitchConfig{
+		Enabled: true,
+		Mappings: map[string]string{
+			"dps+pve":  p1,
+			"role:dps": p1,
+			"env:pvp":  p2,
+		},
+	}
+
+	if err := m.DeleteProfile(p1); err != nil {
+		t.Fatalf("DeleteProfile failed: %v", err)
+	}
+
+	if _, exists := st.config.CharacterAutoSwitch.Mappings["dps+pve"]; exists {
+		t.Errorf("expected dps+pve mapping to be pruned")
+	}
+	if _, exists := st.config.CharacterAutoSwitch.Mappings["role:dps"]; exists {
+		t.Errorf("expected role:dps mapping to be pruned")
+	}
+	if st.config.CharacterAutoSwitch.Mappings["env:pvp"] != p2 {
+		t.Errorf("expected env:pvp mapping to remain %s, got %+v", p2, st.config.CharacterAutoSwitch.Mappings)
+	}
+}

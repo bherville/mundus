@@ -52,6 +52,55 @@ beforeEach(() => {
         SaveDiagnosticsReport: vi.fn().mockResolvedValue("/path/to/report.md"),
         ClearErrorLogs: vi.fn().mockResolvedValue(undefined),
         ClearHookCollisions: vi.fn().mockResolvedValue(undefined),
+        GetRuntimePerformance: vi.fn().mockResolvedValue({
+          settings: {
+            continuous: true,
+            spike_threshold_ms: 50,
+            max_stored_spikes: 200,
+            trend_interval_sec: 60,
+          },
+          total_spikes: 1,
+          worst_spike_ms: 420,
+          avg_frame_ms: 18.5,
+          top_culprit_addon: "TestAddon",
+          last_updated: 1712345678,
+          addon_summaries: [
+            {
+              addon: "TestAddon",
+              total_ms: 420,
+              call_count: 4,
+              avg_ms: 105,
+              max_ms: 400,
+              spike_count: 1,
+              last_seen_at: 1712345678,
+              top_event: "EVENT_LOOT_RECEIVED",
+            },
+          ],
+          spikes: [
+            {
+              timestamp: 1712345678,
+              game_time_ms: 5000,
+              frame_ms: 420,
+              attributed_ms: 400,
+              unattributed_ms: 20,
+              gc_delta_kb: 100,
+              memory_kb: 4096,
+              zone: "Glenumbra",
+              in_combat: false,
+              contributors: [
+                {
+                  addon: "TestAddon",
+                  source_type: "event",
+                  event_name: "EVENT_LOOT_RECEIVED",
+                  duration_ms: 400,
+                  calls: 1,
+                },
+              ],
+            },
+          ],
+          trends: [],
+        }),
+        ClearRuntimePerformance: vi.fn().mockResolvedValue(undefined),
       },
     },
   };
@@ -158,5 +207,26 @@ describe("PerformanceView", () => {
 
     expect(screen.getByText("Copy Hooks")).toBeInTheDocument();
     expect(screen.getByText("Clear Hooks")).toBeInTheDocument();
+  });
+
+  it("switches to Runtime Monitor tab, loads runtime data, and clears runtime telemetry", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<PerformanceView />);
+
+    const runtimeTabBtn = screen.getByText("Runtime Monitor");
+    fireEvent.click(runtimeTabBtn);
+
+    await waitFor(() => {
+      // @ts-ignore
+      expect(window.go.main.App.GetRuntimePerformance).toHaveBeenCalled();
+      expect(screen.getAllByText("420.0 ms").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("EVENT_LOOT_RECEIVED").length).toBeGreaterThan(0);
+    });
+
+    fireEvent.click(screen.getByText("Clear Runtime Data"));
+    await waitFor(() => {
+      // @ts-ignore
+      expect(window.go.main.App.ClearRuntimePerformance).toHaveBeenCalled();
+    });
   });
 });

@@ -5,7 +5,9 @@
     "impactAnalysis": "Leistungsanalyse",
     "backups": "Backups",
     "profiles": "Addon-Profile",
+    "characters": "Charaktere",
     "taskQueue": "Task Queue",
+    "feedback": "Feedback",
     "help": "Hilfe & Anleitungen",
     "settings": "Einstellungen",
     "about": "Über"
@@ -69,6 +71,13 @@
       "mediaDesc": "Kontrollieren Sie das Laden von Inhalten und Bildern von Drittanbietern beim Durchsuchen von Addons.",
       "remoteMediaTitle": "Externe Addon-Medien laden",
       "remoteMediaDesc": "Lädt Screenshots und Vorschaubilder vom MMOUI CDN. Wenn deaktiviert, werden lokale Platzhaltersymbole angezeigt, um Ihre IP-Adresse vor Drittanbietern zu schützen.",
+      "feedbackTitle": "In-App-Feedback & Fehlerberichte",
+      "feedbackDesc": "Ermöglicht das direkte Einreichen von Fehlerberichten, Problemen und Funktionsvorschlägen aus Mundus heraus.",
+      "feedbackMetadataModeTitle": "Standardmäßige lokale Metadaten im Feedback",
+      "feedbackMetadataModeDesc": "Wählen Sie aus, welche lokalen Versions- und Systeminformationen beim Erstellen eines Feedback-Tickets vorausgewählt werden (auch pro Ticket anpassbar).",
+      "feedbackMetadataStandard": "Version, Datum/Uhrzeit & OS/Arch (Empfohlen)",
+      "feedbackMetadataVersionOnly": "Nur Mundus-Version & Datum/Uhrzeit (Keine OS-Infos)",
+      "feedbackMetadataNone": "Keine (Standardmäßig keine lokalen Infos erfassen)",
       "socialCategoryTitle": "Soziales Teilen & In-App-Entdeckung",
       "socialCategoryDesc": "Steuern Sie Ihre Auffindbarkeit in der App und wer Addons mit Ihnen teilen kann.",
       "socialSharingTitle": "In-App-Addon-Teilen aktivieren",
@@ -230,5 +239,60 @@
     "skipForNow": "Jetzt überspringen",
     "claimAndJoin": "Handle sichern & Beitreten",
     "successToast": "Willkommen bei Mundus Social, @{{handle}}!"
+  },
+  "characters": {
+    "roles": {
+      "label": "Rolle",
+      "none": "Keine",
+      "dps": "DPS",
+      "healer": "Heiler",
+      "tank": "Tank"
+    },
+    "environments": {
+      "label": "Umgebung",
+      "none": "Keine",
+      "pve": "PvE",
+      "pvp": "PvP"
+    },
+    "filters": {
+      "allRoles": "Alle Rollen",
+      "allEnvironments": "Alle Umgebungen",
+      "unassigned": "Nicht zugewiesen",
+      "roleAria": "Nach Charakterrolle filtern",
+      "environmentAria": "Nach Charakterumgebung filtern",
+      "clearFilters": "Filter zurücksetzen",
+      "noMatches": "Keine Charaktere entsprechen den aktiven Filtern."
+    },
+    "autoSwitch": {
+      "button": "Auto-Wechsel",
+      "statusOn": "Ein",
+      "statusOff": "Aus",
+      "title": "Automatischer Profilwechsel",
+      "subtitle": "Optional gespeicherte Addon-Profile anwenden, wenn sich Rolle oder Umgebung eines Charakters ändert.",
+      "enableLabel": "Automatischen Profilwechsel aktivieren",
+      "enableDesc": "Standardmäßig deaktiviert. Wenn aktiviert, wendet das Ändern von Rolle oder Umgebung das zugeordnete Profil ausschließlich auf diesen Charakter an, ohne andere Charaktere zu beeinflussen.",
+      "precedenceNote": "Priorität: Rolle + Umgebung > Rolle > Umgebung. Die Auswahl „Keine“ verändert niemals Addons.",
+      "comboSectionTitle": "Rolle + Umgebung Kombinationen (Höchste Priorität)",
+      "roleSectionTitle": "Rollen-Fallbacks",
+      "envSectionTitle": "Umgebungs-Fallbacks",
+      "noProfileOption": "Keines (Nicht automatisch wechseln)",
+      "noProfilesHint": "Noch keine gespeicherten Addon-Profile gefunden. Erstellen Sie zuerst Profile unter Addon-Profile.",
+      "save": "Einstellungen speichern",
+      "saving": "Speichern...",
+      "savedToast": "Auto-Wechsel-Einstellungen gespeichert.",
+      "saveError": "Auto-Wechsel-Einstellungen konnten nicht gespeichert werden",
+      "switchedToast": "{{name}} aktualisiert und Profil „{{profile}}“ angewendet.",
+      "tagsUpdatedToast": "Tags für {{name}} aktualisiert.",
+      "missingProfileToast": "Tags für {{name}} aktualisiert, aber Auto-Wechsel übersprungen: {{error}}"
+    }
+  },
+  "contextMenu": {
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einfügen",
+    "selectAll": "Alles auswählen",
+    "copyLinkAddress": "Link-Adresse kopieren",
+    "openView": "{{view}} öffnen",
+    "openHelpForView": "Hilfe für {{view}} öffnen"
   }
 }

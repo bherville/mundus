@@ -88,6 +88,7 @@ Nested content.
     expect(getDefaultTopicForView("backups")).toBe("backups-and-cloud#creating-and-restoring");
     expect(getDefaultTopicForView("profiles")).toBe("scopes-and-profiles#role-profiles");
     expect(getDefaultTopicForView("queue")).toBe("troubleshooting-and-performance#task-queue");
+    expect(getDefaultTopicForView("feedback")).toBe("troubleshooting-and-performance#submitting-feedback");
     expect(getDefaultTopicForView("performance")).toBe("troubleshooting-and-performance#load-impact");
     expect(getDefaultTopicForView("settings", "privacy")).toBe("privacy-and-security#service-registry");
     expect(getDefaultTopicForView("settings", "appearance")).toBe("settings-and-configuration#appearance");

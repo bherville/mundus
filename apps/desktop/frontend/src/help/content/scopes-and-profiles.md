@@ -37,11 +37,12 @@ Instead of manually toggling dozens of addons when creating an alternate charact
 
 ## Account Management
 
-Mundus discovers accounts and characters by reading `ZO_Ingame.lua` and `AddOnSettings.txt`:
+ESO does not delete character sections from `AddOnSettings.txt` or `ZO_Ingame.lua` when you delete a character in-game. Mundus discovers all recorded accounts and characters and lets you hide inactive scopes cleanly:
 
-1. Click the user/group icon in the **Scope Selector** to open the **Account & Character Manager**.
-2. **Hide Inactive Characters**: Click the eye icon next to deleted or retired characters to keep your dropdown uncluttered.
-3. **Manual Entry**: If a character does not appear automatically (e.g., fresh install), click **Add Account / Character** to register their name and server.
+1. Open **Manage Characters & Scopes** from **Addon Profiles** (`mundus://view/profiles`) or click **Manage Accounts & Scopes...** in the **Scope Selector** dropdown.
+2. **Hide Inactive or Deleted Characters**: Click the eye icon next to any deleted or retired character (including unassigned legacy entries from `AddOnSettings.txt`) to hide its scope. Hidden characters are excluded from dropdowns, **Select All** linking, and active profile character counts without modifying your game files.
+3. **Filter & Restore**: Use the **All / Active / Hidden** filter buttons to inspect hidden characters and restore them at any time.
+4. **Manual Entry**: If a character does not appear automatically (e.g., fresh install), click **Add Account** or **Add Character** to register their name and server.
 
 ## Managing Addon Profiles {#role-profiles}
 
@@ -77,12 +78,23 @@ mundus-cli profiles apply "PvP-Stamina" --target "char:NA Megaserver-PlayerOne"
 Mundus allows you to link characters directly to an Addon Profile:
 
 1. In **Addon Profiles**, click **Manage Linked Characters** on a profile card.
-2. Select which characters should automatically inherit this loadout. Use the **Select All** / **Deselect All** button per account for quick multi-character assignment.
-3. When you update the profile, all linked characters remain in sync.
+2. Select which active characters should automatically inherit this loadout. Use the **Select All** / **Deselect All** button per account for quick multi-character assignment.
+3. **Hide Inactive Characters Inline**: Click the eye icon on any character row right inside the linking dialog (or in the **Scope Selector** dropdown) to immediately hide a deleted character and exclude it from your linked character count. Toggle **Show Hidden** to view and restore hidden characters.
+4. When you update the profile, all active linked characters remain in sync.
 
-CLI equivalent:
+CLI equivalents:
 ```bash
+# Link a character to a profile
 mundus-cli profiles link --profile "Healer" --character "char:NA Megaserver-MyTemplar"
+
+# List discovered account and character scopes (with Active/Hidden status)
+mundus-cli profiles scopes
+
+# Hide an inactive or deleted character scope
+mundus-cli profiles hide-scope "char:NA Megaserver-DeletedAlt"
+
+# Restore a hidden character scope
+mundus-cli profiles unhide-scope "char:NA Megaserver-DeletedAlt"
 ```
 
 ## Sub-Profiles & Inheritance {#sub-profiles}
@@ -102,3 +114,7 @@ mundus-cli profiles create-sub "<parent-id>" "Arcanist Healer"
 # Reset an addon override in a sub-profile, restoring inheritance from parent
 mundus-cli profiles reset-override "<sub-profile-id>" "CruxTracker"
 ```
+
+## Character Showcase Integration {#character-showcase}
+
+Each character discovered in `AddOnSettings.txt` or `MundusAdvisor.lua` also appears in the **Characters** showcase view (`mundus://view/characters`). Characters hidden via **Manage Accounts & Characters** are automatically hidden from both Addon Profiles and the Character Showcase.

@@ -2,11 +2,18 @@
   "name": "core",
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "projectType": "library",
+  "implicitDependencies": ["esovendors"],
   "tags": ["scope:core", "type:lib", "platform:go", "language:go"],
   "sourceRoot": "libs/core",
   "targets": {
     "test": {
       "executor": "nx:run-commands",
+      "inputs": [
+        "versionless",
+        "^versionless",
+        "goShared",
+        "{workspaceRoot}/apps/desktop/frontend/src/privacy/registry.ts"
+      ],
       "outputs": ["{projectRoot}/report.xml"],
       "options": {
         "cwd": "libs/core",
@@ -15,6 +22,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": ["versionless", "^versionless", "goShared"],
       "options": {
         "cwd": "libs/core",
         "command": "go vet ./..."

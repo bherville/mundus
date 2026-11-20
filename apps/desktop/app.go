@@ -24,8 +24,10 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/export"
+	"gitlab.com/bherville/mundus/libs/core/feedback"
 	importaddon "gitlab.com/bherville/mundus/libs/core/import"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/manager"
@@ -60,6 +62,8 @@ type App struct {
 	vendorm    *vendors.Manager
 	mcpHTTP    *mcp.HTTPServer
 	mcpLastErr string
+	charm      *characters.Manager
+	feedbackc  *feedback.Client
 	initialURI string
 }
 
@@ -179,6 +183,22 @@ func (a *App) startup(ctx context.Context) {
 	// Initialize profile manager
 	a.profilem = profile.NewManager(a.storer)
 	a.vendorm = vendors.NewManager(a.storer)
+	a.feedbackc = feedback.NewClient()
+	a.feedbackc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceFeedback))
+
+	if charm, err := characters.NewManager(a.storer, ""); err == nil {
+		a.mu.Lock()
+		a.charm = charm
+		a.mu.Unlock()
+		charm.StartWatcher(ctx, func(charKey string) {
+			runtime.EventsEmit(ctx, "character-portrait-updated", charKey)
+		})
+		charm.StartSavedVarsWatcher(ctx, func() {
+			runtime.EventsEmit(ctx, "characters-data-updated", nil)
+		})
+	} else {
+		logger.Warnf("Failed to initialize character manager: %v", err)
+	}
 
 	// Initialize queue manager
 	a.queuem = queue.NewManager()
@@ -293,6 +313,20 @@ func (a *App) SaveSettings(cfg store.Config) error {
 
 	prevCfg, prevErr := a.storer.GetConfig()
 	if prevErr == nil {
+		// Preserve backend-managed fields modified via dedicated RPCs/CLI so
+		// stale frontend Config snapshots cannot clobber them on settings saves.
+		cfg.CustomAccounts = prevCfg.CustomAccounts
+		cfg.HiddenScopes = prevCfg.HiddenScopes
+		cfg.ProfileLinks = prevCfg.ProfileLinks
+		cfg.CharacterTags = prevCfg.CharacterTags
+		cfg.CharacterAutoSwitch = prevCfg.CharacterAutoSwitch
+		cfg.VendorWatchlist = prevCfg.VendorWatchlist
+		cfg.ManualOwnedItems = prevCfg.ManualOwnedItems
+		cfg.NotifiedVendorRotations = prevCfg.NotifiedVendorRotations
+		cfg.FollowedAuthors = prevCfg.FollowedAuthors
+		cfg.AuthorLinks = prevCfg.AuthorLinks
+		cfg.LastUpdateCheck = prevCfg.LastUpdateCheck
+
 		// Preserve backend-managed MCP Bearer token so stale frontend snapshots cannot wipe or overwrite it.
 		cfg.MCPAuthToken = prevCfg.MCPAuthToken
 	}
@@ -850,6 +884,15 @@ func (a *App) SaveAccountScopes(customAccounts []domain.AccountScope, hiddenScop
 		return fmt.Errorf("addon manager not initialized")
 	}
 	return addonm.SaveAccountScopes(customAccounts, hiddenScopes)
+}
+
+// SetScopeHidden marks an account or character scope as hidden (inactive) or visible (active).
+func (a *App) SetScopeHidden(scopeKey string, hidden bool) error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.SetScopeHidden(scopeKey, hidden)
 }
 
 // GetAddonDetails fetches the addon metadata and parses its ZIP to get its dependencies by ID or URL.
@@ -1642,6 +1685,15 @@ func (a *App) GetHookCollisions() ([]domain.HookCollision, error) {
 	return addonm.GetHookCollisions()
 }
 
+// GetRuntimePerformance retrieves recorded runtime performance and frame-spike telemetry from !MundusProfiler.lua.
+func (a *App) GetRuntimePerformance() (*domain.RuntimePerformanceData, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetRuntimePerformance()
+}
+
 // GetDiagnosticsReport generates a diagnostic report in the requested format ("markdown" or "json").
 func (a *App) GetDiagnosticsReport(format string) (string, error) {
 	addonm := a.getAddonManager()
@@ -1712,6 +1764,15 @@ func (a *App) ClearHookCollisions() error {
 		return fmt.Errorf("addon manager not initialized")
 	}
 	return addonm.ClearHookCollisions()
+}
+
+// ClearRuntimePerformance clears recorded runtime telemetry from !MundusProfiler.lua while preserving load times and settings.
+func (a *App) ClearRuntimePerformance() error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.ClearRuntimePerformance()
 }
 
 // QueueReinstall adds a reinstall task to the background queue.
@@ -2625,6 +2686,23 @@ func (a *App) ToggleManualItemOwnership(itemName string, owned bool) error {
 	return a.vendorm.ToggleManualItemOwnership(itemName, owned)
 }
 
+// ExportAdvisorVendorData exports the latest weekly vendor snapshot into Mundus Advisor's
+// Data/WeeklyResetOverride.lua file inside the configured ESO AddOns directory.
+func (a *App) ExportAdvisorVendorData() (string, error) {
+	if a.vendorm == nil {
+		if a.storer != nil {
+			a.vendorm = vendors.NewManager(a.storer)
+		} else {
+			return "", fmt.Errorf("storage not initialized")
+		}
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.vendorm.ExportAdvisorData(ctx, "", false)
+}
+
 
 // CheckService is an alias for CheckPrivacyService.
 func (a *App) CheckService(serviceID string) bool {
@@ -2833,4 +2911,244 @@ func (a *App) RegenerateMCPToken() (string, error) {
 
 	a.syncMCPServer(cfg)
 	return tok, nil
+}
+
+func (a *App) getCharacterManager() (*characters.Manager, error) {
+	a.mu.RLock()
+	charm := a.charm
+	a.mu.RUnlock()
+	if charm != nil {
+		return charm, nil
+	}
+	if a.storer == nil {
+		return nil, fmt.Errorf("storage not initialized")
+	}
+	charm, err := characters.NewManager(a.storer, "")
+	if err != nil {
+		return nil, err
+	}
+	a.mu.Lock()
+	a.charm = charm
+	a.mu.Unlock()
+	return charm, nil
+}
+
+// GetCharacters returns all discovered and scanned characters for the Character Showcase.
+func (a *App) GetCharacters() ([]characters.Character, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return nil, err
+	}
+	return charm.List()
+}
+
+// GetCharacter returns detailed data for a single character by key or name.
+func (a *App) GetCharacter(key string) (*characters.Character, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return nil, err
+	}
+	return charm.Get(key)
+}
+
+// GetCharacterShowcaseStatus reports Mundus Advisor readiness and portrait capture settings.
+func (a *App) GetCharacterShowcaseStatus() (characters.ShowcaseStatus, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.ShowcaseStatus{}, err
+	}
+	return charm.GetShowcaseStatus()
+}
+
+// ListCharacterScreenshots returns image files from the active ESO Screenshots directory.
+func (a *App) ListCharacterScreenshots() ([]characters.ScreenshotInfo, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return nil, err
+	}
+	return charm.ListScreenshots()
+}
+
+// PickCharacterPortraitFile opens a native file dialog to pick a custom portrait image.
+func (a *App) PickCharacterPortraitFile() (string, error) {
+	if a.ctx == nil {
+		return "", fmt.Errorf("window context not initialized")
+	}
+	return runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Select Character Portrait",
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "Image Files (*.png, *.jpg, *.jpeg)",
+				Pattern:     "*.png;*.jpg;*.jpeg",
+			},
+		},
+	})
+}
+
+// SetCharacterPortrait imports and stores a portrait image for the given character.
+func (a *App) SetCharacterPortrait(key string, path string) (characters.PortraitRef, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.PortraitRef{}, err
+	}
+	return charm.SetPortrait(key, path)
+}
+
+// ClearCharacterPortrait removes any custom or auto-captured portrait for the given character.
+func (a *App) ClearCharacterPortrait(key string) error {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return err
+	}
+	return charm.ClearPortrait(key)
+}
+
+// SetCharacterEmblemPortrait switches the given character to the non-bust class/alliance emblem.
+func (a *App) SetCharacterEmblemPortrait(key string) (characters.PortraitRef, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.PortraitRef{}, err
+	}
+	return charm.SetEmblemPortrait(key)
+}
+
+// GetCharacterPortrait returns the stored portrait data URL for a character, if any.
+func (a *App) GetCharacterPortrait(key string) (string, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return "", err
+	}
+	return charm.GetPortraitDataURL(key)
+}
+
+// MatchCharacterAutoCapture checks for a recent Advisor capture marker and matches it to a screenshot.
+func (a *App) MatchCharacterAutoCapture() (string, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return "", err
+	}
+	return charm.MatchAutoCapture(time.Now().UTC())
+}
+
+// SetCharacterTags updates Role and Environment labels for a character and triggers
+// optional scoped profile auto-switching when enabled and configured.
+func (a *App) SetCharacterTags(key, role, environment string) (characters.TagUpdateResult, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return characters.TagUpdateResult{}, err
+	}
+	return charm.SetCharacterTags(key, role, environment)
+}
+
+// GetCharacterAutoSwitchConfig returns the optional automatic profile switching settings.
+func (a *App) GetCharacterAutoSwitchConfig() (domain.CharacterAutoSwitchConfig, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return domain.CharacterAutoSwitchConfig{}, err
+	}
+	return charm.GetAutoSwitchConfig()
+}
+
+// SetCharacterAutoSwitchConfig validates and persists the optional automatic profile switching settings.
+func (a *App) SetCharacterAutoSwitchConfig(cfg domain.CharacterAutoSwitchConfig) (domain.CharacterAutoSwitchConfig, error) {
+	charm, err := a.getCharacterManager()
+	if err != nil {
+		return domain.CharacterAutoSwitchConfig{}, err
+	}
+	return charm.SetAutoSwitchConfig(cfg)
+}
+
+func (a *App) getFeedbackClient() *feedback.Client {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.feedbackc == nil {
+		a.feedbackc = feedback.NewClient()
+		if a.storer != nil {
+			a.feedbackc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceFeedback))
+		}
+	}
+	return a.feedbackc
+}
+
+// GetFeedbackDefaults returns current Mundus version, timestamps, platform info,
+// feedback categories, and initial capture toggles derived from user privacy settings.
+func (a *App) GetFeedbackDefaults() (feedback.DefaultsResponse, error) {
+	now := time.Now()
+	mode := privacy.DefaultFeedbackMetadataMode
+	enabled := true
+	handle := ""
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			mode = cfg.GetFeedbackMetadataMode()
+			enabled = privacy.IsEnabled(cfg, privacy.ServiceFeedback)
+			handle = cfg.SocialHandle
+		}
+	}
+	incVer, incSys, incDiag := feedback.MetadataFlagsForMode(mode)
+	hw := feedback.DetectHardwareInfo()
+	return feedback.DefaultsResponse{
+		AppVersion:           feedback.NormalizeVersion(a.GetVersion()),
+		SubmittedAtISO:       now.UTC().Format(time.RFC3339),
+		SubmittedAtLocal:     now.Format("2006-01-02 15:04:05 MST"),
+		OS:                   hw.OS,
+		Arch:                 hw.Arch,
+		OSVersion:            hw.OSVersion,
+		CPUModel:             hw.CPUModel,
+		CPUCores:             hw.CPUCores,
+		MemoryGB:             hw.MemoryGB,
+		Categories:           feedback.Categories(),
+		FeedbackEnabled:      enabled,
+		FeedbackMetadataMode: mode,
+		IncludeVersionInfo:   incVer,
+		IncludeSystemInfo:    incSys,
+		IncludeDiagnostics:   incDiag,
+		ContactHandle:        handle,
+	}, nil
+}
+
+// PreviewFeedbackTicket builds a live Markdown ticket preview, pre-filled GitLab URL,
+// and transparent CapturedFields disclosure strictly honoring the user's capture toggles.
+func (a *App) PreviewFeedbackTicket(req feedback.TicketRequest) (*feedback.TicketPreview, error) {
+	if req.IncludeDiagnostics && req.Diagnostics == nil {
+		if addonm := a.getAddonManager(); addonm != nil {
+			if bundle, err := addonm.GenerateDiagnosticsBundle(); err == nil {
+				req.Diagnostics = feedback.SummarizeDiagnostics(bundle)
+			}
+		}
+	}
+	preview := feedback.BuildPreview(req, a.GetVersion(), time.Now())
+	return &preview, nil
+}
+
+// SubmitFeedbackTicket validates, sanitizes per privacy preferences, and submits a feedback ticket.
+// Submission date and time are always captured fresh at the moment of submission when permitted.
+func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.SubmitResponse, error) {
+	if a.storer != nil {
+		cfg, err := a.storer.GetConfig()
+		if err != nil {
+			return nil, fmt.Errorf("failed to read configuration: %w", err)
+		}
+		if err := privacy.RequireEnabled(cfg, privacy.ServiceFeedback); err != nil {
+			return nil, err
+		}
+	}
+
+	if req.IncludeDiagnostics && req.Diagnostics == nil {
+		if addonm := a.getAddonManager(); addonm != nil {
+			if bundle, err := addonm.GenerateDiagnosticsBundle(); err == nil {
+				req.Diagnostics = feedback.SummarizeDiagnostics(bundle)
+			}
+		}
+	}
+
+	// Capture fresh submission timestamp when IncludeVersionInfo is enabled
+	req.SubmittedAtISO = ""
+	req.SubmittedAtLocal = ""
+	feedback.SanitizeAndPopulate(&req, a.GetVersion(), time.Now())
+
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.getFeedbackClient().Submit(ctx, req)
 }

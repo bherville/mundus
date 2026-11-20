@@ -71,7 +71,6 @@
     },
     "package": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build", "cli:build"],
       "outputs": [
         "{projectRoot}/build/bin/mundus-linux-*",
         "{projectRoot}/build/bin/mundus-cli-linux-*",
@@ -81,14 +80,14 @@
       ],
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "bash tools/package-linux.sh"
+        "command": "bash tools/build-linux.sh"
       },
       "configurations": {
         "linux-amd64": {
-          "command": "ARCH=amd64 bash tools/package-linux.sh"
+          "command": "ARCH=amd64 bash tools/build-linux.sh"
         },
         "linux-arm64": {
-          "command": "ARCH=arm64 bash tools/package-linux.sh"
+          "command": "ARCH=arm64 bash tools/build-linux.sh"
         },
         "windows-amd64": {
           "outputs": [
@@ -96,7 +95,7 @@
             "{projectRoot}/build/bin/mundus-cli-windows-amd64.exe*",
             "{projectRoot}/build/bin/MundusSetup.exe*"
           ],
-          "command": "bash tools/package-windows.sh"
+          "command": "bash tools/build-windows.sh"
         }
       }
     },
@@ -110,6 +109,7 @@
     },
     "test": {
       "executor": "nx:run-commands",
+      "inputs": ["versionless", "^versionless", "goShared"],
       "outputs": ["{projectRoot}/report.xml"],
       "options": {
         "cwd": "apps/desktop",
@@ -119,6 +119,7 @@
     },
     "lint": {
       "executor": "nx:run-commands",
+      "inputs": ["versionless", "^versionless", "goShared"],
       "options": {
         "cwd": "apps/desktop",
         "command": "go vet ./..."

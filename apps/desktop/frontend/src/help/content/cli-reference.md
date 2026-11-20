@@ -76,6 +76,162 @@ Restore a backup from a zip file
 mundus-cli backup restore [filename]
 ```
 
+## `mundus-cli characters`
+
+Inspect your ESO characters, stats, equipped gear, appearance, and portraits
+
+Inspect discovered Elder Scrolls Online characters and showcase snapshots
+exported by the Mundus Advisor Characters module, manage local portraits
+from your ESO Screenshots directory or custom image files, and organize
+characters by Role and Environment with optional profile auto-switching.
+
+**Aliases:** `character`, `char`, `chars`
+
+```bash
+mundus-cli characters
+```
+
+## `mundus-cli characters auto-switch`
+
+Configure optional automatic profile switching on Role or Environment changes
+
+```bash
+mundus-cli characters auto-switch
+```
+
+## `mundus-cli characters auto-switch clear`
+
+Remove all auto-switch profile mappings
+
+```bash
+mundus-cli characters auto-switch clear
+```
+
+## `mundus-cli characters auto-switch disable`
+
+Disable automatic profile switching
+
+```bash
+mundus-cli characters auto-switch disable
+```
+
+## `mundus-cli characters auto-switch enable`
+
+Enable automatic character-scoped profile switching
+
+```bash
+mundus-cli characters auto-switch enable
+```
+
+## `mundus-cli characters auto-switch map`
+
+Map a Role+Environment, Role, or Environment key (e.g. dps+pve, role:dps, env:pvp) to a saved profile, or 'none' to clear
+
+```bash
+mundus-cli characters auto-switch map <key> <profile-id-or-name>
+```
+
+## `mundus-cli characters auto-switch status`
+
+Show current auto-switch enabled state and profile mappings
+
+```bash
+mundus-cli characters auto-switch status
+```
+
+## `mundus-cli characters list`
+
+List all discovered and scanned characters
+
+```bash
+mundus-cli characters list [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--account` | - | "" | Filter characters by ESO account name (e.g. @Account) |
+| `--environment` | - | "" | Filter characters by environment (pve, pvp, unassigned) |
+| `--role` | - | "" | Filter characters by role (dps, healer, tank, unassigned) |
+
+## `mundus-cli characters portrait`
+
+Manage character portraits and inspect auto-capture status
+
+```bash
+mundus-cli characters portrait
+```
+
+## `mundus-cli characters portrait capture-status`
+
+Show Mundus Advisor portrait capture mode and matching status
+
+```bash
+mundus-cli characters portrait capture-status
+```
+
+## `mundus-cli characters portrait clear`
+
+Remove a custom or auto-captured portrait and restore the default bust
+
+```bash
+mundus-cli characters portrait clear <name-or-key>
+```
+
+## `mundus-cli characters portrait set`
+
+Set a custom portrait from a file path or ESO screenshot filename
+
+```bash
+mundus-cli characters portrait set <name-or-key> <file-or-screenshot>
+```
+
+## `mundus-cli characters portrait set-emblem`
+
+Use the non-bust class/alliance emblem icon instead of a portrait bust
+
+```bash
+mundus-cli characters portrait set-emblem <name-or-key>
+```
+
+## `mundus-cli characters screenshots`
+
+List available screenshots in your ESO Screenshots folder
+
+```bash
+mundus-cli characters screenshots
+```
+
+## `mundus-cli characters show`
+
+Show detailed character stats, equipped gear, appearance, or companions
+
+```bash
+mundus-cli characters show <name-or-key> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--section` | - | `all` | Section to display: all, stats, gear, appearance, companions, companion-gear |
+
+## `mundus-cli characters tag`
+
+Set a character's Role (DPS, Healer, Tank) and Environment (PvE, PvP)
+
+```bash
+mundus-cli characters tag <name-or-key> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--environment` | - | "" | Character environment (none, pve, pvp) |
+| `--role` | - | "" | Character role (none, dps, healer, tank) |
+
 ## `mundus-cli context`
 
 Manage addon contexts
@@ -174,7 +330,7 @@ mundus-cli diagnostics clear [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--type` | `-t` | `all` | Telemetry to clear: 'errors', 'hooks', or 'all' |
+| `--type` | `-t` | `all` | Telemetry to clear: 'errors', 'hooks', 'runtime', or 'all' |
 
 ## `mundus-cli diagnostics errors`
 
@@ -222,6 +378,25 @@ Analyze load impact metrics for installed addons
 mundus-cli diagnostics load
 ```
 
+## `mundus-cli diagnostics runtime`
+
+Inspect runtime addon performance, frame spikes, and trends
+
+```bash
+mundus-cli diagnostics runtime [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--addon` | - | "" | Filter runtime output by addon name |
+| `--event` | - | "" | Filter frame spikes by triggering ESO event name |
+| `--limit` | - | `50` | Maximum number of rows to display |
+| `--min-ms` | - | `0` | Minimum frame spike duration in milliseconds |
+| `--sort` | - | "" | Sort order ('spikes', 'total', 'worst', or 'newest') |
+| `--view` | - | `summary` | Runtime telemetry view: 'summary', 'spikes', or 'trends' |
+
 ## `mundus-cli disable`
 
 Disable an addon globally or for a specific scope/profile
@@ -251,6 +426,69 @@ mundus-cli enable [addon_dir] [flags]
 | :--- | :--- | :--- | :--- |
 | `--scope` | `-s` | "" | Scope (empty/global, account:<name>, char:<key>, or profile:<id>) |
 | `--sync-characters` | - | `true` | Sync to individual characters when enabling globally |
+
+## `mundus-cli feedback`
+
+Submit bug reports, issues, and feature suggestions with privacy controls
+
+Preview or submit feedback tickets directly from Mundus with automatic version/timestamp tagging and granular opt-out controls for local system metadata.
+
+```bash
+mundus-cli feedback
+```
+
+## `mundus-cli feedback categories`
+
+List available feedback ticket categories
+
+```bash
+mundus-cli feedback categories
+```
+
+## `mundus-cli feedback preview`
+
+Preview a formatted feedback ticket and captured metadata disclosure
+
+```bash
+mundus-cli feedback preview [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--category` | `-k` | `bug` | Feedback category (bug, issue, suggestion, ui_ux, other) |
+| `--contact` | - | "" | Optional @handle or contact note |
+| `--description` | `-d` | "" | Detailed description of the bug, issue, or suggestion |
+| `--expected` | - | "" | Expected behavior (optional) |
+| `--include-diagnostics` | - | `false` | Attach redacted addon counts and recent Lua error summary |
+| `--no-system-info` | - | `false` | Omit local operating system and CPU architecture |
+| `--no-version-info` | - | `false` | Omit Mundus version and submission timestamps |
+| `--steps` | - | "" | Steps to reproduce (optional) |
+| `--title` | `-t` | "" | Short summary title for the feedback ticket |
+
+## `mundus-cli feedback submit`
+
+Submit a feedback ticket to Mundus
+
+```bash
+mundus-cli feedback submit [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--category` | `-k` | `bug` | Feedback category (bug, issue, suggestion, ui_ux, other) |
+| `--contact` | - | "" | Optional @handle or contact note |
+| `--description` | `-d` | "" | Detailed description of the bug, issue, or suggestion |
+| `--expected` | - | "" | Expected behavior (optional) |
+| `--include-diagnostics` | - | `false` | Attach redacted addon counts and recent Lua error summary |
+| `--no-system-info` | - | `false` | Omit local operating system and CPU architecture |
+| `--no-version-info` | - | `false` | Omit Mundus version and submission timestamps |
+| `--open-url` | - | `false` | Print a pre-filled GitLab New Issue URL instead of submitting directly |
+| `--steps` | - | "" | Steps to reproduce (optional) |
+| `--title` | `-t` | "" | Short summary title for the feedback ticket |
 
 ## `mundus-cli import-link`
 
@@ -402,6 +640,14 @@ Duplicate an existing profile
 mundus-cli profiles duplicate [id] [new-name]
 ```
 
+## `mundus-cli profiles hide-scope`
+
+Hide or disable an inactive character or account scope from dropdowns and profile counts
+
+```bash
+mundus-cli profiles hide-scope [scope-key]
+```
+
 ## `mundus-cli profiles link`
 
 Link a character to a profile
@@ -462,6 +708,28 @@ mundus-cli profiles save [name] [flags]
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--scope` | `-s` | `all` | Scope or profile to capture (all, default, char/account key, or profile:<id>) |
+
+## `mundus-cli profiles scopes`
+
+List discovered ESO account and character scopes with their active/hidden status
+
+```bash
+mundus-cli profiles scopes [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--active-only` | - | `false` | Only show active (non-hidden) scopes |
+
+## `mundus-cli profiles unhide-scope`
+
+Restore a previously hidden character or account scope to active status
+
+```bash
+mundus-cli profiles unhide-scope [scope-key]
+```
 
 ## `mundus-cli profiles unlink`
 
@@ -808,7 +1076,7 @@ Track Elder Scrolls Online weekly vendor reset schedules and rotating stock
 Track weekly rotating vendor inventories and reset schedules for:
   • Adhazabi Aba-daro (The Golden Vendor in Cyrodiil)
   • Dalvin Lindres (The Golden's Assistant in Cyrodiil)
-  • Zanil Theran (Luxury Furnisher in Coldharbour)
+  • Zanil Theran (Luxury Furnisher in Coldharbour / Craglorn)
   • Filer Ool (Infinite Archive in Apocrypha)
   • Tel Var Equipment Merchant (Imperial City Sewers)
   • Chronicler Firandil (Script Merchant in The Scholarium)
@@ -820,6 +1088,156 @@ All network requests are governed by Mundus Privacy Controls (weekly_vendors).
 ```bash
 mundus-cli vendors
 ```
+
+## `mundus-cli vendors export-advisor`
+
+Export weekly vendor rotations to the Mundus Advisor addon
+
+Write the latest weekly vendor rotations to Mundus Advisor's local
+Data/WeeklyResetOverride.lua file inside the ESO AddOns folder.
+
+```bash
+mundus-cli vendors export-advisor [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--path` | - | "" | Override ESO AddOns directory path |
+| `--refresh` | - | `false` | Force a fresh fetch before exporting |
+
+## `mundus-cli vendors history`
+
+View historical inventory rotations for a vendor
+
+```bash
+mundus-cli vendors history <vendor-id> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--page` | `-p` | `1` | Page number |
+
+## `mundus-cli vendors list`
+
+List current items for rotating weekly vendors
+
+```bash
+mundus-cli vendors list [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--currency` | `-C` | "" | Filter by currency (gold, alliance_points, tel_var, archival_fortunes) |
+| `--query` | `-q` | "" | Search item name or set name |
+| `--refresh` | `-r` | `false` | Bypass local cache and query remote vendor endpoint |
+| `--unowned-only` | `-u` | `false` | Filter to unowned items only |
+| `--vendor` | `-V` | "" | Filter by vendor ID (golden_vendor, golden_assistant, luxury_furnisher, filer_ool, tel_var_merchant, script_vendor) |
+
+## `mundus-cli vendors own`
+
+Mark an item or set as manually owned
+
+```bash
+mundus-cli vendors own <item-name>
+```
+
+## `mundus-cli vendors status`
+
+Show vendor active state and reset countdowns (works offline)
+
+```bash
+mundus-cli vendors status
+```
+
+## `mundus-cli vendors unown`
+
+Remove an item from manually marked owned list
+
+```bash
+mundus-cli vendors unown <item-name>
+```
+
+## `mundus-cli vendors watch`
+
+Manage items on your weekly vendor watchlist
+
+```bash
+mundus-cli vendors watch
+```
+
+## `mundus-cli vendors watch add`
+
+Add an item name or set pattern to the watchlist
+
+```bash
+mundus-cli vendors watch add <pattern> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--vendor` | `-V` | "" | Limit watchlist alert to specific vendor ID |
+
+## `mundus-cli vendors watch list`
+
+List all items on your weekly vendor watchlist
+
+```bash
+mundus-cli vendors watch list
+```
+
+## `mundus-cli vendors watch remove`
+
+Remove an item from the watchlist
+
+```bash
+mundus-cli vendors watch remove <id-or-pattern>
+```
+
+## `mundus-cli vendors`
+
+Track Elder Scrolls Online weekly vendor reset schedules and rotating stock
+
+Track weekly rotating vendor inventories and reset schedules for:
+  • Adhazabi Aba-daro (The Golden Vendor in Cyrodiil)
+  • Dalvin Lindres (The Golden's Assistant in Cyrodiil)
+  • Zanil Theran (Luxury Furnisher in Coldharbour / Craglorn)
+  • Filer Ool (Infinite Archive in Apocrypha)
+  • Tel Var Equipment Merchant (Imperial City Sewers)
+  • Chronicler Firandil (Script Merchant in The Scholarium)
+
+All network requests are governed by Mundus Privacy Controls (weekly_vendors).
+
+**Aliases:** `vendor`, `reset`, `resets`
+
+```bash
+mundus-cli vendors
+```
+
+## `mundus-cli vendors export-advisor`
+
+Export weekly vendor rotations to the Mundus Advisor addon
+
+Write the latest weekly vendor rotations to Mundus Advisor's local
+Data/WeeklyResetOverride.lua file inside the ESO AddOns folder.
+
+```bash
+mundus-cli vendors export-advisor [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--path` | - | "" | Override ESO AddOns directory path |
+| `--refresh` | - | `false` | Force a fresh fetch before exporting |
 
 ## `mundus-cli vendors history`
 

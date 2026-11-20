@@ -71,6 +71,7 @@ type Config struct {
 	DashboardCards              []string                `json:"dashboard_cards,omitempty" mapstructure:"dashboard_cards"`
 	HasSeenDashboard            bool                    `json:"has_seen_dashboard" mapstructure:"has_seen_dashboard"`
 	WeeklyVendorsEnabled        bool                    `json:"weekly_vendors_enabled" mapstructure:"weekly_vendors_enabled"`
+	AdvisorDataExport           bool                    `json:"advisor_data_export" mapstructure:"advisor_data_export"`
 	VendorWatchlist             []domain.VendorWatchItem `json:"vendor_watchlist,omitempty" mapstructure:"vendor_watchlist"`
 	ManualOwnedItems            []string                `json:"manual_owned_items,omitempty" mapstructure:"manual_owned_items"`
 	NotifiedVendorRotations     map[string]string       `json:"notified_vendor_rotations,omitempty" mapstructure:"notified_vendor_rotations"`
@@ -96,6 +97,11 @@ type Config struct {
 	MCPHTTPPort              int                            `json:"mcp_http_port" mapstructure:"mcp_http_port"`
 	MCPAuthToken             string                         `json:"mcp_http_token,omitempty" mapstructure:"mcp_http_token"`
 	MCPAllowWrites           bool                           `json:"mcp_allow_writes" mapstructure:"mcp_allow_writes"`
+	CharactersAutoPortrait   bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
+	CharacterTags            map[string]domain.CharacterTags `json:"character_tags,omitempty" mapstructure:"character_tags"`
+	CharacterAutoSwitch      domain.CharacterAutoSwitchConfig `json:"character_auto_switch" mapstructure:"character_auto_switch"`
+	FeedbackEnabled          bool                           `json:"feedback_enabled" mapstructure:"feedback_enabled"`
+	FeedbackMetadataMode     string                         `json:"feedback_metadata_mode,omitempty" mapstructure:"feedback_metadata_mode"`
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.
@@ -141,6 +147,17 @@ func (c Config) GetSocialSharingPrivacy() string {
 	return "public"
 }
 
+// GetFeedbackMetadataMode returns the configured default feedback metadata mode
+// ("standard", "version_only", or "none"), defaulting to "standard".
+func (c Config) GetFeedbackMetadataMode() string {
+	switch c.FeedbackMetadataMode {
+	case "standard", "version_only", "none":
+		return c.FeedbackMetadataMode
+	default:
+		return privacy.DefaultFeedbackMetadataMode
+	}
+}
+
 // GetConfig retrieves the application configuration using Viper.
 func (s *LocalStore) GetConfig() (Config, error) {
 	viperMu.Lock()
@@ -157,6 +174,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				ActiveBackend:               "esoui",
 				DefaultStartPage:            "dashboard",
 				HasSeenDashboard:            false,
+				AdvisorDataExport:           true,
 				APIKeys:                     make(map[string]string),
 				Contexts:                    make(map[string]Context),
 				Version:                     "1.0",
@@ -165,11 +183,18 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				SocialPrivacyMode:           privacy.DefaultSocialPrivacyMode,
 				SocialDiscoverability:       privacy.DefaultSocialDiscoverability,
 				SocialSharingPrivacy:        privacy.DefaultSocialSharingPrivacy,
+				FeedbackMetadataMode:        privacy.DefaultFeedbackMetadataMode,
 				SuppressedPrompts:           make(map[string]bool),
 				AcknowledgedPrivacyServices: privacy.AllAcknowledgedMap(),
 				CompletedOnboarding:         make(map[string]string),
 				WidgetLayouts:               make(map[string]WidgetSurfaceLayout),
 				MCPHTTPPort:                 48321,
+				CharactersAutoPortrait:      true,
+				CharacterTags:               make(map[string]domain.CharacterTags),
+				CharacterAutoSwitch: domain.CharacterAutoSwitchConfig{
+					Enabled:  false,
+					Mappings: make(map[string]string),
+				},
 			}
 			privacy.ApplyStructDefaults(&defaultCfg)
 			return defaultCfg, nil
@@ -186,6 +211,8 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	viper.SetDefault("mcp_http_port", 48321)
 	viper.SetDefault("mcp_http_token", "")
 	viper.SetDefault("mcp_allow_writes", false)
+	viper.SetDefault("characters_auto_portrait", true)
+	viper.SetDefault("advisor_data_export", true)
 	privacy.ApplyDefaults(nil)
 
 	var config Config
@@ -213,16 +240,21 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if config.WidgetLayouts == nil {
 		config.WidgetLayouts = make(map[string]WidgetSurfaceLayout)
 	}
-	if config.SetupComplete && len(config.AcknowledgedPrivacyServices) == 0 {
-		config.AcknowledgedPrivacyServices = privacy.LegacyBaselineMap()
+	if config.CharacterTags == nil {
+		config.CharacterTags = make(map[string]domain.CharacterTags)
+	}
+	if config.CharacterAutoSwitch.Mappings == nil {
+		config.CharacterAutoSwitch.Mappings = make(map[string]string)
 	}
 
 	// Restore map fields directly from the config file because Viper forcibly lowercases all map keys during Unmarshal.
 	if rawBytes, readErr := os.ReadFile(s.configPath); readErr == nil {
 		var rawCfg struct {
-			ProfileLinks map[string]string  `json:"profile_links"`
-			Contexts     map[string]Context `json:"contexts"`
-			APIKeys      map[string]string  `json:"api_keys"`
+			ProfileLinks        map[string]string               `json:"profile_links"`
+			Contexts            map[string]Context              `json:"contexts"`
+			APIKeys             map[string]string               `json:"api_keys"`
+			CharacterTags       map[string]domain.CharacterTags `json:"character_tags"`
+			CharacterAutoSwitch domain.CharacterAutoSwitchConfig `json:"character_auto_switch"`
 		}
 		if jsonErr := json.Unmarshal(rawBytes, &rawCfg); jsonErr == nil {
 			if rawCfg.ProfileLinks != nil {
@@ -233,6 +265,12 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			}
 			if rawCfg.APIKeys != nil {
 				config.APIKeys = rawCfg.APIKeys
+			}
+			if rawCfg.CharacterTags != nil {
+				config.CharacterTags = rawCfg.CharacterTags
+			}
+			if rawCfg.CharacterAutoSwitch.Mappings != nil {
+				config.CharacterAutoSwitch.Mappings = rawCfg.CharacterAutoSwitch.Mappings
 			}
 		}
 	}

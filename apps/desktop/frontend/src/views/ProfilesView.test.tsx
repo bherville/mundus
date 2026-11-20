@@ -123,4 +123,33 @@ describe("ProfilesView", () => {
     expect(screen.getByText("Base Profile (1 sub-profile)")).toBeInTheDocument();
     expect(screen.getAllByTitle("Create Sub-Profile extending this profile")).toHaveLength(2);
   });
+
+  it("shows active and hidden character counts on Manage Characters & Scopes button and excludes hidden characters from badges", () => {
+    useAddonStore.setState({
+      scopes: domain.AddonScopes.createFrom({
+        accounts: [],
+        characters: [
+          {
+            key: "char:NA Megaserver-WarriorOne",
+            server: "NA Megaserver",
+            name: "WarriorOne",
+            is_hidden: false,
+          },
+          {
+            key: "char:NA Megaserver-WarriorTwo",
+            server: "NA Megaserver",
+            name: "WarriorTwo",
+            is_hidden: true,
+          },
+        ],
+      }),
+    });
+
+    render(<ProfilesView />);
+
+    expect(screen.getByText("Manage Characters & Scopes")).toBeInTheDocument();
+    expect(screen.getByText("1 active • 1 hidden")).toBeInTheDocument();
+    expect(screen.getByText("WarriorOne")).toBeInTheDocument();
+    expect(screen.queryByText("WarriorTwo")).not.toBeInTheDocument();
+  });
 });

@@ -47,6 +47,8 @@ func init() {
 	bindPersistentFlags()
 
 	rootCmd.AddCommand(VendorsCmd())
+	rootCmd.AddCommand(VendorsCmd())
+	rootCmd.AddCommand(CharactersCmd())
 	rootCmd.AddCommand(MCPCmd())
 }
 

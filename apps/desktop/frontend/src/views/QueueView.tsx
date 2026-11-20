@@ -1,13 +1,16 @@
 import React from "react";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
 import { useAddonStore } from "../stores/addonStore";
-import { Activity, Terminal, RefreshCw } from "lucide-react";
+import { Activity, Copy, Terminal, RefreshCw, XCircle } from "lucide-react";
 import {
   TaskStatusBadge,
   TaskCancelButton,
   TaskLogs,
 } from "../components/TaskComponents";
 import { HelpButton } from "../components/help/HelpButton";
+import { AppContextMenu } from "../components/ContextMenu";
+import { writeClipboardText } from "../utils/clipboard";
+import { toast } from "react-hot-toast";
 
 export function QueueView() {
   const { tasks, cancelTask } = useQueueStore();
@@ -63,8 +66,41 @@ export function QueueView() {
                 </h3>
                 <div className="space-y-2">
                   {activeTasks.map((task) => (
-                    <div
+                    <AppContextMenu
                       key={task.id}
+                      sections={[
+                        {
+                          id: `queue-active-${task.id}`,
+                          items: [
+                            {
+                              id: "queue-view-details",
+                              label: "View Task Details",
+                              icon: Terminal,
+                              onSelect: () => setSelectedTaskId(task.id),
+                            },
+                            {
+                              id: "queue-copy-name",
+                              label: "Copy Task Name",
+                              icon: Copy,
+                              onSelect: async () => {
+                                const ok = await writeClipboardText(task.name);
+                                if (ok) toast.success("Task name copied");
+                              },
+                            },
+                            {
+                              id: "queue-cancel-task",
+                              label: "Cancel Task",
+                              icon: XCircle,
+                              danger: true,
+                              onSelect: () => {
+                                void cancelTask(task.id);
+                              },
+                            },
+                          ],
+                        },
+                      ]}
+                    >
+                    <div
                       onClick={() => setSelectedTaskId(task.id)}
                       className={`p-4 rounded-lg cursor-pointer transition-all border relative overflow-hidden
                         ${
@@ -101,6 +137,7 @@ export function QueueView() {
                         {task.progress}
                       </div>
                     </div>
+                    </AppContextMenu>
                   ))}
                 </div>
               </div>
@@ -113,8 +150,49 @@ export function QueueView() {
                 </h3>
                 <div className="space-y-2">
                   {historyTasks.map((task) => (
-                    <div
+                    <AppContextMenu
                       key={task.id}
+                      sections={[
+                        {
+                          id: `queue-history-${task.id}`,
+                          items: [
+                            {
+                              id: "queue-view-details",
+                              label: "View Task Details",
+                              icon: Terminal,
+                              onSelect: () => setSelectedTaskId(task.id),
+                            },
+                            {
+                              id: "queue-copy-name",
+                              label: "Copy Task Name",
+                              icon: Copy,
+                              onSelect: async () => {
+                                const ok = await writeClipboardText(task.name);
+                                if (ok) toast.success("Task name copied");
+                              },
+                            },
+                            ...(task.error
+                              ? [
+                                  {
+                                    id: "queue-copy-error",
+                                    label: "Copy Error Details",
+                                    icon: Copy,
+                                    onSelect: async () => {
+                                      const ok = await writeClipboardText(
+                                        task.error || "",
+                                      );
+                                      if (ok) {
+                                        toast.success("Error details copied");
+                                      }
+                                    },
+                                  },
+                                ]
+                              : []),
+                          ],
+                        },
+                      ]}
+                    >
+                    <div
                       onClick={() => setSelectedTaskId(task.id)}
                       className={`p-4 rounded-lg cursor-pointer transition-colors border opacity-75 hover:opacity-100
                         ${
@@ -143,6 +221,7 @@ export function QueueView() {
                         {task.progress}
                       </div>
                     </div>
+                    </AppContextMenu>
                   ))}
                 </div>
               </div>

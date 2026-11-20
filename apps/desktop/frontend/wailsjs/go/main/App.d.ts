@@ -9,6 +9,8 @@ import { esoui } from "../models";
 import { profile } from "../models";
 import { share } from "../models";
 import { social } from "../models";
+import { characters } from "../models";
+import { feedback } from "../models";
 
 export function AnalyzeLoadImpact(): Promise<
   Record<string, domain.LoadMetrics>
@@ -75,11 +77,15 @@ export function ClearErrorLogs(): Promise<void>;
 
 export function ClearHookCollisions(): Promise<void>;
 
+export function ClearRuntimePerformance(): Promise<void>;
+
 export function GetErrorLogs(): Promise<Array<domain.ErrorLogEntry>>;
 
 export function GetFollowedAuthors(): Promise<Array<domain.FollowedAuthor>>;
 
 export function GetHookCollisions(): Promise<Array<domain.HookCollision>>;
+
+export function GetRuntimePerformance(): Promise<domain.RuntimePerformanceData>;
 
 export function GetInitialURI(): Promise<string>;
 
@@ -148,6 +154,8 @@ export function SaveAccountScopes(
   arg1: Array<domain.AccountScope>,
   arg2: Array<string>,
 ): Promise<void>;
+
+export function SetScopeHidden(arg1: string, arg2: boolean): Promise<void>;
 
 export function DuplicateProfile(
   arg1: string,
@@ -364,3 +372,49 @@ export function GetMCPStatus(): Promise<main.MCPStatus>;
 export function GetMCPClientConfig(arg1: string): Promise<string>;
 
 export function RegenerateMCPToken(): Promise<string>;
+
+export function GetCharacters(): Promise<Array<characters.Character>>;
+
+export function GetCharacter(arg1: string): Promise<characters.Character>;
+
+export function GetCharacterShowcaseStatus(): Promise<characters.ShowcaseStatus>;
+
+export function ListCharacterScreenshots(): Promise<Array<characters.ScreenshotInfo>>;
+
+export function PickCharacterPortraitFile(): Promise<string>;
+
+export function SetCharacterPortrait(
+  arg1: string,
+  arg2: string,
+): Promise<characters.PortraitRef>;
+
+export function ClearCharacterPortrait(arg1: string): Promise<void>;
+export function SetCharacterEmblemPortrait(arg1: string): Promise<characters.PortraitRef>;
+
+export function GetCharacterPortrait(arg1: string): Promise<string>;
+
+export function MatchCharacterAutoCapture(): Promise<string>;
+
+export function SetCharacterTags(
+  arg1: string,
+  arg2: string,
+  arg3: string,
+): Promise<characters.TagUpdateResult>;
+
+export function GetCharacterAutoSwitchConfig(): Promise<domain.CharacterAutoSwitchConfig>;
+
+export function SetCharacterAutoSwitchConfig(
+  arg1: domain.CharacterAutoSwitchConfig,
+): Promise<domain.CharacterAutoSwitchConfig>;
+
+export function ExportAdvisorVendorData(): Promise<string>;
+
+export function GetFeedbackDefaults(): Promise<feedback.DefaultsResponse>;
+
+export function PreviewFeedbackTicket(
+  arg1: feedback.TicketRequest,
+): Promise<feedback.TicketPreview>;
+
+export function SubmitFeedbackTicket(
+  arg1: feedback.TicketRequest,
+): Promise<feedback.SubmitResponse>;

@@ -98,6 +98,10 @@ export function ClearHookCollisions() {
   return window["go"]["main"]["App"]["ClearHookCollisions"]();
 }
 
+export function ClearRuntimePerformance() {
+  return window["go"]["main"]["App"]["ClearRuntimePerformance"]();
+}
+
 export function GetErrorLogs() {
   return window["go"]["main"]["App"]["GetErrorLogs"]();
 }
@@ -108,6 +112,10 @@ export function GetFollowedAuthors() {
 
 export function GetHookCollisions() {
   return window["go"]["main"]["App"]["GetHookCollisions"]();
+}
+
+export function GetRuntimePerformance() {
+  return window["go"]["main"]["App"]["GetRuntimePerformance"]();
 }
 
 export function GetInitialURI() {
@@ -200,6 +208,10 @@ export function CopyScopeSettings(arg1, arg2, arg3) {
 
 export function SaveAccountScopes(arg1, arg2) {
   return window["go"]["main"]["App"]["SaveAccountScopes"](arg1, arg2);
+}
+
+export function SetScopeHidden(arg1, arg2) {
+  return window["go"]["main"]["App"]["SetScopeHidden"](arg1, arg2);
 }
 
 export function DuplicateProfile(arg1, arg2) {
@@ -505,6 +517,10 @@ export function GetVendorItemDetails(arg1) {
   return window["go"]["main"]["App"]["GetVendorItemDetails"](arg1);
 }
 
+export function ExportAdvisorVendorData() {
+  return window["go"]["main"]["App"]["ExportAdvisorVendorData"]();
+}
+
 export function ToggleManualItemOwnership(arg1, arg2) {
   return window["go"]["main"]["App"]["ToggleManualItemOwnership"](arg1, arg2);
 }
@@ -519,4 +535,68 @@ export function GetMCPClientConfig(arg1) {
 
 export function RegenerateMCPToken() {
   return window["go"]["main"]["App"]["RegenerateMCPToken"]();
+}
+
+export function GetCharacters() {
+  return window["go"]["main"]["App"]["GetCharacters"]();
+}
+
+export function GetCharacter(arg1) {
+  return window["go"]["main"]["App"]["GetCharacter"](arg1);
+}
+
+export function GetCharacterShowcaseStatus() {
+  return window["go"]["main"]["App"]["GetCharacterShowcaseStatus"]();
+}
+
+export function ListCharacterScreenshots() {
+  return window["go"]["main"]["App"]["ListCharacterScreenshots"]();
+}
+
+export function PickCharacterPortraitFile() {
+  return window["go"]["main"]["App"]["PickCharacterPortraitFile"]();
+}
+
+export function SetCharacterPortrait(arg1, arg2) {
+  return window["go"]["main"]["App"]["SetCharacterPortrait"](arg1, arg2);
+}
+
+export function ClearCharacterPortrait(arg1) {
+  return window["go"]["main"]["App"]["ClearCharacterPortrait"](arg1);
+}
+
+export function SetCharacterEmblemPortrait(arg1) {
+  return window["go"]["main"]["App"]["SetCharacterEmblemPortrait"](arg1);
+}
+
+export function GetCharacterPortrait(arg1) {
+  return window["go"]["main"]["App"]["GetCharacterPortrait"](arg1);
+}
+
+export function MatchCharacterAutoCapture() {
+  return window["go"]["main"]["App"]["MatchCharacterAutoCapture"]();
+}
+
+export function SetCharacterTags(arg1, arg2, arg3) {
+  return window["go"]["main"]["App"]["SetCharacterTags"](arg1, arg2, arg3);
+}
+
+export function GetCharacterAutoSwitchConfig() {
+  return window["go"]["main"]["App"]["GetCharacterAutoSwitchConfig"]();
+}
+
+export function SetCharacterAutoSwitchConfig(arg1) {
+  return window["go"]["main"]["App"]["SetCharacterAutoSwitchConfig"](arg1);
+}
+
+export function GetFeedbackDefaults() {
+  return window["go"]["main"]["App"]["GetFeedbackDefaults"]();
+}
+
+export function PreviewFeedbackTicket(arg1) {
+  return window["go"]["main"]["App"]["PreviewFeedbackTicket"](arg1);
+}
+
+export function SubmitFeedbackTicket(arg1) {
+  return window["go"]["main"]["App"]["SubmitFeedbackTicket"](arg1);
 }
