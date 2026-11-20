@@ -3,7 +3,8 @@ id: managing-addons
 title: "Managing Addons"
 category: addons
 summary: "Browsing catalogs, dependencies, updates, conflicts, and linking."
-tags: [addons, browse, install, updates, dependencies, conflicts, esoui, catalog]
+tags:
+  [addons, browse, install, updates, dependencies, conflicts, esoui, catalog]
 relatedViews: [installed, browse]
 cliCommand: mundus-cli install <id-or-url>
 order: 20
@@ -33,6 +34,7 @@ Open the **Browse** view (`mundus://view/browse`) to explore online addons:
 - **Install from URL or ID**: Paste an ESOUI URL (e.g. `https://www.esoui.com/downloads/info1234-Name.html`) or ID directly into the search bar to install.
 
 CLI equivalent:
+
 ```bash
 mundus-cli install 1234
 ```
@@ -55,6 +57,7 @@ When you manually drop files into your `AddOns` folder or migrate from another m
   - From the CLI: Run `mundus-cli unlink <folder-or-id>`.
 
 CLI equivalent:
+
 ```bash
 # Unlink a mistakenly linked addon
 mundus-cli unlink MyAddonFolder
@@ -69,6 +72,7 @@ Mundus can automatically scan for addon updates on launch or on demand:
 - **Pinning / Ignoring Updates**: If a new version introduces an issue, open the **Addon Details Modal** and choose "Ignore Updates" to pin the current version.
 
 CLI equivalent:
+
 ```bash
 # Check for updates without installing
 mundus-cli update --dry-run
@@ -87,7 +91,7 @@ In the **Addon Details Modal** or **Author Details Modal**, click **Follow Autho
 
 Share your addon setup across machines or with guildmates:
 
-- **Export**: Click the menu in **My Addons** and select **Export Addons** to save a JSON manifest of your installed addons.
+- **Export**: Click the menu in **My Addons**, open **Share Addon List -> Export**, and choose **Export as JSON** or **Export as CSV** to save a manifest of your installed addons.
 - **Import Wizard**: Select **Import Addons** and upload a manifest. The **Import Wizard** previews all items and lets you select which addons and libraries to install.
 - **One-Click Share Links**: You can also share and open `mundus://addon/<id>` and `mundus://list/<ids>` URLs directly.
 
