@@ -209,14 +209,114 @@ type DiagnosticSystemInfo struct {
 	InspectorInstalled bool   `json:"inspector_installed"`
 }
 
+// RuntimeProfilerSettings holds user-configured !MundusProfiler runtime monitoring preferences.
+type RuntimeProfilerSettings struct {
+	Continuous       bool  `json:"continuous"`
+	SpikeThresholdMs int64 `json:"spike_threshold_ms"`
+	MaxStoredSpikes  int   `json:"max_stored_spikes"`
+	TrendIntervalSec int   `json:"trend_interval_sec"`
+}
+
+// RuntimeSessionInfo summarizes a single runtime monitoring session.
+type RuntimeSessionInfo struct {
+	Mode             string  `json:"mode"`
+	StartedAt        int64   `json:"started_at"`
+	EndedAt          int64   `json:"ended_at"`
+	SpikeThresholdMs int64   `json:"spike_threshold_ms"`
+	TotalFrames      int64   `json:"total_frames"`
+	SpikeFrames      int64   `json:"spike_frames"`
+	AvgFrameMs       float64 `json:"avg_frame_ms"`
+	MaxFrameMs       float64 `json:"max_frame_ms"`
+}
+
+// RuntimeEventMetric aggregates execution timings for a single event/callback within an addon.
+type RuntimeEventMetric struct {
+	EventName  string  `json:"event_name"`
+	SourceType string  `json:"source_type"`
+	TotalMs    float64 `json:"total_ms"`
+	CallCount  int64   `json:"call_count"`
+	AvgMs      float64 `json:"avg_ms"`
+	MaxMs      float64 `json:"max_ms"`
+	SpikeCount int     `json:"spike_count"`
+}
+
+// RuntimeAddonSummary aggregates ongoing runtime performance metrics for one addon.
+type RuntimeAddonSummary struct {
+	Addon      string               `json:"addon"`
+	TotalMs    float64              `json:"total_ms"`
+	CallCount  int64                `json:"call_count"`
+	AvgMs      float64              `json:"avg_ms"`
+	MaxMs      float64              `json:"max_ms"`
+	SpikeCount int                  `json:"spike_count"`
+	LastSeenAt int64                `json:"last_seen_at"`
+	TopEvent   string               `json:"top_event,omitempty"`
+	Events     []RuntimeEventMetric `json:"events,omitempty"`
+}
+
+// RuntimeSpikeContributor represents an addon event/callback slice captured during a frame spike.
+type RuntimeSpikeContributor struct {
+	Addon      string  `json:"addon"`
+	SourceType string  `json:"source_type"`
+	EventName  string  `json:"event_name"`
+	DurationMs float64 `json:"duration_ms"`
+	Calls      int     `json:"calls"`
+}
+
+// RuntimeSpike captures a single frame stutter exceeding the configured threshold.
+type RuntimeSpike struct {
+	Timestamp      int64                     `json:"timestamp"`
+	GameTimeMs     int64                     `json:"game_time_ms"`
+	FrameMs        float64                   `json:"frame_ms"`
+	AttributedMs   float64                   `json:"attributed_ms"`
+	UnattributedMs float64                   `json:"unattributed_ms"`
+	GCDeltaKb      float64                   `json:"gc_delta_kb"`
+	MemoryKb       float64                   `json:"memory_kb"`
+	Zone           string                    `json:"zone"`
+	InCombat       bool                      `json:"in_combat"`
+	Contributors   []RuntimeSpikeContributor `json:"contributors,omitempty"`
+}
+
+// RuntimeTrendAddonSample identifies a top addon within a trend bucket.
+type RuntimeTrendAddonSample struct {
+	Addon      string  `json:"addon"`
+	TotalMs    float64 `json:"total_ms"`
+	SpikeCount int     `json:"spike_count"`
+}
+
+// RuntimeTrendPoint represents one rolling time-bucket sample of runtime performance.
+type RuntimeTrendPoint struct {
+	Timestamp  int64                     `json:"timestamp"`
+	AvgFrameMs float64                   `json:"avg_frame_ms"`
+	MaxFrameMs float64                   `json:"max_frame_ms"`
+	SpikeCount int                       `json:"spike_count"`
+	FrameCount int                       `json:"frame_count"`
+	MemoryKb   float64                   `json:"memory_kb"`
+	TopAddons  []RuntimeTrendAddonSample `json:"top_addons,omitempty"`
+}
+
+// RuntimePerformanceData contains aggregated !MundusProfiler runtime performance telemetry.
+type RuntimePerformanceData struct {
+	Settings        RuntimeProfilerSettings `json:"settings"`
+	Sessions        []RuntimeSessionInfo    `json:"sessions,omitempty"`
+	AddonSummaries  []RuntimeAddonSummary   `json:"addon_summaries,omitempty"`
+	Spikes          []RuntimeSpike          `json:"spikes,omitempty"`
+	Trends          []RuntimeTrendPoint     `json:"trends,omitempty"`
+	TotalSpikes     int                     `json:"total_spikes"`
+	WorstSpikeMs    float64                 `json:"worst_spike_ms"`
+	AvgFrameMs      float64                 `json:"avg_frame_ms"`
+	TopCulpritAddon string                  `json:"top_culprit_addon,omitempty"`
+	LastUpdated     int64                   `json:"last_updated"`
+}
+
 // DiagnosticsBundle contains telemetry from all performance and diagnostic tabs.
 type DiagnosticsBundle struct {
-	ExportedAt     time.Time              `json:"exported_at"`
-	SystemInfo     DiagnosticSystemInfo   `json:"system_info"`
-	TotalScore     int                    `json:"total_impact_score"`
-	LoadMetrics    map[string]LoadMetrics `json:"load_metrics,omitempty"`
-	ErrorLogs      []ErrorLogEntry        `json:"error_logs,omitempty"`
-	HookCollisions []HookCollision        `json:"hook_collisions,omitempty"`
+	ExportedAt         time.Time               `json:"exported_at"`
+	SystemInfo         DiagnosticSystemInfo    `json:"system_info"`
+	TotalScore         int                     `json:"total_impact_score"`
+	LoadMetrics        map[string]LoadMetrics  `json:"load_metrics,omitempty"`
+	ErrorLogs          []ErrorLogEntry         `json:"error_logs,omitempty"`
+	HookCollisions     []HookCollision         `json:"hook_collisions,omitempty"`
+	RuntimePerformance *RuntimePerformanceData `json:"runtime_performance,omitempty"`
 }
 
 // VendorWatchItem represents a user watchlist entry for rotating vendor inventory.

@@ -82,6 +82,60 @@ MundusInspector_SavedVars =
 `
 	os.WriteFile(filepath.Join(svDir, "!MundusInspector.lua"), []byte(mockInspector), 0644)
 
+	// Mock Profiler Runtime
+	mockProfiler := `
+MundusProfiler_SavedVars =
+{
+    ["LastLoadTimes"] = { ["TestAddon"] = 30 },
+    ["Runtime"] = {
+        ["Settings"] = { ["continuous"] = true, ["spikeThresholdMs"] = 50, ["maxStoredSpikes"] = 200, ["trendIntervalSec"] = 60 },
+        ["Addons"] = {
+            ["TestAddon"] = {
+                ["addon"] = "TestAddon",
+                ["totalMs"] = 480.0,
+                ["callCount"] = 12,
+                ["maxMs"] = 410.0,
+                ["spikeCount"] = 1,
+                ["lastSeenAt"] = 171234570,
+                ["events"] = {
+                    ["EVENT_LOOT_RECEIVED"] = { ["eventName"] = "EVENT_LOOT_RECEIVED", ["sourceType"] = "event", ["totalMs"] = 480.0, ["callCount"] = 12, ["maxMs"] = 410.0, ["spikeCount"] = 1 },
+                },
+            },
+        },
+        ["Spikes"] = {
+            [1] = {
+                ["timestamp"] = 171234570,
+                ["gameTimeMs"] = 5000,
+                ["frameMs"] = 485.0,
+                ["attributedMs"] = 410.0,
+                ["unattributedMs"] = 75.0,
+                ["gcDeltaKb"] = -512.0,
+                ["memoryKb"] = 4096.0,
+                ["zone"] = "Deshaan",
+                ["inCombat"] = true,
+                ["contributors"] = {
+                    [1] = { ["addon"] = "TestAddon", ["sourceType"] = "event", ["eventName"] = "EVENT_LOOT_RECEIVED", ["durationMs"] = 410.0, ["calls"] = 2 },
+                },
+            },
+        },
+        ["Trends"] = {
+            [1] = {
+                ["timestamp"] = 171234560,
+                ["avgFrameMs"] = 19.5,
+                ["maxFrameMs"] = 485.0,
+                ["spikeCount"] = 1,
+                ["frameCount"] = 1800,
+                ["memoryKb"] = 4096.0,
+                ["topAddons"] = {
+                    [1] = { ["addon"] = "TestAddon", ["totalMs"] = 480.0, ["spikeCount"] = 1 },
+                },
+            },
+        },
+    },
+}
+`
+	os.WriteFile(filepath.Join(svDir, "!MundusProfiler.lua"), []byte(mockProfiler), 0644)
+
 	viper.Reset()
 
 	buf := new(bytes.Buffer)
@@ -120,17 +174,64 @@ MundusInspector_SavedVars =
 		t.Errorf("expected ZO_Compass_Update in diagnostics hooks output, got: %s", buf.String())
 	}
 
-	// 4. diagnostics export
+	// 4. diagnostics runtime (summary, spikes filtered by event, trends)
+	buf.Reset()
+	rootCmd.SetArgs([]string{"diagnostics", "runtime"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("diagnostics runtime summary failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "TestAddon") || !strings.Contains(buf.String(), "EVENT_LOOT_RECEIVED") {
+		t.Errorf("expected TestAddon & EVENT_LOOT_RECEIVED in diagnostics runtime output, got: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"diagnostics", "runtime", "--view", "spikes", "--event", "LOOT", "--output", "json"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("diagnostics runtime spikes json failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "EVENT_LOOT_RECEIVED") || !strings.Contains(buf.String(), "485") {
+		t.Errorf("expected spike JSON output, got: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"diagnostics", "runtime", "--view", "trends", "--output", "table"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("diagnostics runtime trends failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "19.5") || !strings.Contains(buf.String(), "TestAddon") {
+		t.Errorf("expected trend row in diagnostics runtime trends output, got: %s", buf.String())
+	}
+
+	// 5. diagnostics export
 	buf.Reset()
 	rootCmd.SetArgs([]string{"diagnostics", "export", "--format", "markdown"})
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("diagnostics export failed: %v", err)
 	}
-	if !strings.Contains(buf.String(), "# Mundus Performance & Diagnostics Report") {
-		t.Errorf("expected markdown report header, got: %s", buf.String())
+	if !strings.Contains(buf.String(), "# Mundus Performance & Diagnostics Report") || !strings.Contains(buf.String(), "## 4. Runtime Performance & Frame Spikes") {
+		t.Errorf("expected markdown report headers, got: %s", buf.String())
 	}
 
-	// 5. diagnostics clear
+	// 6. diagnostics clear --type runtime (preserves startup load times & settings)
+	buf.Reset()
+	rootCmd.SetArgs([]string{"diagnostics", "clear", "--type", "runtime"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("diagnostics clear --type runtime failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Runtime performance telemetry successfully cleared") {
+		t.Errorf("expected runtime cleared message, got: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"diagnostics", "runtime", "--view", "spikes"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("diagnostics runtime spikes after clear failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "No matching frame spikes recorded") {
+		t.Errorf("expected no spikes message after clear, got: %s", buf.String())
+	}
+
+	// 7. diagnostics clear --type all
 	buf.Reset()
 	rootCmd.SetArgs([]string{"diagnostics", "clear", "--type", "all"})
 	if err := rootCmd.Execute(); err != nil {
@@ -149,4 +250,6 @@ MundusInspector_SavedVars =
 	if !strings.Contains(buf.String(), "No runtime errors recorded") {
 		t.Errorf("expected no errors message, got: %s", buf.String())
 	}
+	// Reset global output flag after json test
+	_ = rootCmd.PersistentFlags().Set("output", "table")
 }

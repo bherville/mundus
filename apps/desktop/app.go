@@ -1650,6 +1650,15 @@ func (a *App) GetHookCollisions() ([]domain.HookCollision, error) {
 	return addonm.GetHookCollisions()
 }
 
+// GetRuntimePerformance retrieves recorded runtime performance and frame-spike telemetry from !MundusProfiler.lua.
+func (a *App) GetRuntimePerformance() (*domain.RuntimePerformanceData, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.GetRuntimePerformance()
+}
+
 // GetDiagnosticsReport generates a diagnostic report in the requested format ("markdown" or "json").
 func (a *App) GetDiagnosticsReport(format string) (string, error) {
 	addonm := a.getAddonManager()
@@ -1734,6 +1743,15 @@ func (a *App) ClearHookCollisions() error {
 		return fmt.Errorf("addon manager not initialized")
 	}
 	return addonm.ClearHookCollisions()
+}
+
+// ClearRuntimePerformance clears recorded runtime telemetry from !MundusProfiler.lua while preserving load times and settings.
+func (a *App) ClearRuntimePerformance() error {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.ClearRuntimePerformance()
 }
 
 // QueueReinstall adds a reinstall task to the background queue.

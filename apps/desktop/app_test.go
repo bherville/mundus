@@ -381,7 +381,10 @@ func TestCharacters_AppMethods(t *testing.T) {
 			Contexts:           map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
 		},
 	}
-	app := &App{storer: mock}
+	app := &App{
+		storer: mock,
+		addonm: manager.New(&mockProvider{}, mock),
+	}
 
 	chars, err := app.GetCharacters()
 	if err != nil {
@@ -496,5 +499,91 @@ func TestFeedback_DefaultsPreviewAndSubmit(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "disabled in privacy settings") {
 		t.Errorf("expected privacy opt-out error, got %v", err)
+	}
+}
+
+func TestApp_RuntimePerformanceRPCs(t *testing.T) {
+	tmpDir := t.TempDir()
+	addonsDir := filepath.Join(tmpDir, "AddOns")
+	svDir := filepath.Join(tmpDir, "SavedVariables")
+	if err := os.MkdirAll(addonsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	profilerLua := `
+MundusProfiler_SavedVars = {
+    ["LastLoadTimes"] = { ["LootDrop"] = 55 },
+    ["Runtime"] = {
+        ["Settings"] = { ["continuous"] = true, ["spikeThresholdMs"] = 45, ["maxStoredSpikes"] = 200, ["trendIntervalSec"] = 60 },
+        ["Addons"] = {
+            ["LootDrop"] = {
+                ["addon"] = "LootDrop",
+                ["totalMs"] = 320.0,
+                ["callCount"] = 8,
+                ["maxMs"] = 260.0,
+                ["spikeCount"] = 1,
+                ["lastSeenAt"] = 1700000100,
+                ["events"] = {
+                    ["EVENT_LOOT_RECEIVED"] = { ["eventName"] = "EVENT_LOOT_RECEIVED", ["sourceType"] = "event", ["totalMs"] = 320.0, ["callCount"] = 8, ["maxMs"] = 260.0, ["spikeCount"] = 1 },
+                },
+            },
+        },
+        ["Spikes"] = {
+            [1] = {
+                ["timestamp"] = 1700000100,
+                ["gameTimeMs"] = 4200,
+                ["frameMs"] = 310.0,
+                ["attributedMs"] = 260.0,
+                ["unattributedMs"] = 50.0,
+                ["gcDeltaKb"] = 128.0,
+                ["memoryKb"] = 4096.0,
+                ["zone"] = "Auridon",
+                ["inCombat"] = false,
+                ["contributors"] = {
+                    [1] = { ["addon"] = "LootDrop", ["sourceType"] = "event", ["eventName"] = "EVENT_LOOT_RECEIVED", ["durationMs"] = 260.0, ["calls"] = 1 },
+                },
+            },
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(svDir, "!MundusProfiler.lua"), []byte(profilerLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mock := &mockStore{
+		cfg: store.Config{
+			AddonPath:          addonsDir,
+			SavedVariablesPath: svDir,
+			DefaultContext:     "Live",
+			Contexts:           map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir, SavedVariablesPath: svDir}},
+		},
+	}
+	app := &App{
+		storer: mock,
+		addonm: manager.New(&mockProvider{}, mock),
+	}
+
+	perf, err := app.GetRuntimePerformance()
+	if err != nil {
+		t.Fatalf("GetRuntimePerformance failed: %v", err)
+	}
+	if perf.TotalSpikes != 1 || perf.WorstSpikeMs != 310.0 || perf.TopCulpritAddon != "LootDrop" {
+		t.Fatalf("unexpected GetRuntimePerformance result: %+v", perf)
+	}
+
+	if err := app.ClearRuntimePerformance(); err != nil {
+		t.Fatalf("ClearRuntimePerformance failed: %v", err)
+	}
+
+	after, err := app.GetRuntimePerformance()
+	if err != nil {
+		t.Fatalf("GetRuntimePerformance after clear failed: %v", err)
+	}
+	if after.TotalSpikes != 0 || !after.Settings.Continuous || after.Settings.SpikeThresholdMs != 45 {
+		t.Fatalf("expected cleared runtime data with preserved settings, got %+v", after)
 	}
 }

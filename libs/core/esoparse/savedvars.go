@@ -313,9 +313,388 @@ func ParseProfilerSavedVars(svPath string) (map[string]int64, error) {
 	for _, root := range tables {
 		for _, entry := range root.Entries {
 			addon := entry.Key.String()
+			if addon == "Runtime" {
+				continue
+			}
+			if addon == "LastLoadTimes" && entry.Value.Kind == LuaTableKind {
+				for _, loadEntry := range entry.Value.Table().Entries {
+					if loadEntry.Value.Kind == LuaNumber {
+						result[loadEntry.Key.String()] = loadEntry.Value.IntVal
+					}
+				}
+				continue
+			}
 			if entry.Value.Kind == LuaNumber {
 				result[addon] = entry.Value.IntVal
 			}
+		}
+	}
+
+	return result, nil
+}
+
+// ProfilerRuntimeSettings represents parsed !MundusProfiler runtime settings.
+type ProfilerRuntimeSettings struct {
+	Continuous       bool
+	SpikeThresholdMs int64
+	MaxStoredSpikes  int
+	TrendIntervalSec int
+}
+
+// ProfilerRuntimeSession represents a parsed monitoring session summary.
+type ProfilerRuntimeSession struct {
+	Mode             string
+	StartedAt        int64
+	EndedAt          int64
+	SpikeThresholdMs int64
+	TotalFrames      int64
+	SpikeFrames      int64
+	AvgFrameMs       float64
+	MaxFrameMs       float64
+}
+
+// ProfilerRuntimeEventMetric represents parsed per-event addon timings.
+type ProfilerRuntimeEventMetric struct {
+	EventName  string
+	SourceType string
+	TotalMs    float64
+	CallCount  int64
+	MaxMs      float64
+	SpikeCount int
+}
+
+// ProfilerRuntimeAddonSummary represents parsed runtime metrics for a single addon.
+type ProfilerRuntimeAddonSummary struct {
+	Addon      string
+	TotalMs    float64
+	CallCount  int64
+	MaxMs      float64
+	SpikeCount int
+	LastSeenAt int64
+	Events     []ProfilerRuntimeEventMetric
+}
+
+// ProfilerRuntimeSpikeContributor represents a parsed spike contributor slice.
+type ProfilerRuntimeSpikeContributor struct {
+	Addon      string
+	SourceType string
+	EventName  string
+	DurationMs float64
+	Calls      int
+}
+
+// ProfilerRuntimeSpike represents a parsed frame spike record.
+type ProfilerRuntimeSpike struct {
+	Timestamp      int64
+	GameTimeMs     int64
+	FrameMs        float64
+	AttributedMs   float64
+	UnattributedMs float64
+	GCDeltaKb      float64
+	MemoryKb       float64
+	Zone           string
+	InCombat       bool
+	Contributors   []ProfilerRuntimeSpikeContributor
+}
+
+// ProfilerRuntimeTrendAddon represents a top addon inside a trend bucket.
+type ProfilerRuntimeTrendAddon struct {
+	Addon      string
+	TotalMs    float64
+	SpikeCount int
+}
+
+// ProfilerRuntimeTrendPoint represents a parsed rolling trend bucket.
+type ProfilerRuntimeTrendPoint struct {
+	Timestamp  int64
+	AvgFrameMs float64
+	MaxFrameMs float64
+	SpikeCount int
+	FrameCount int
+	MemoryKb   float64
+	TopAddons  []ProfilerRuntimeTrendAddon
+}
+
+// ProfilerRuntimeData holds all parsed runtime telemetry from !MundusProfiler.lua.
+type ProfilerRuntimeData struct {
+	Settings    ProfilerRuntimeSettings
+	Sessions    []ProfilerRuntimeSession
+	Addons      []ProfilerRuntimeAddonSummary
+	Spikes      []ProfilerRuntimeSpike
+	Trends      []ProfilerRuntimeTrendPoint
+	LastUpdated int64
+}
+
+func defaultProfilerRuntimeSettings() ProfilerRuntimeSettings {
+	return ProfilerRuntimeSettings{
+		Continuous:       false,
+		SpikeThresholdMs: 50,
+		MaxStoredSpikes:  200,
+		TrendIntervalSec: 60,
+	}
+}
+
+func findProfilerRuntimeTable(tables map[string]*LuaTable) *LuaTable {
+	var root *LuaTable
+	if tbl, ok := tables["MundusProfiler_SavedVars"]; ok {
+		root = tbl
+	} else {
+		for _, tbl := range tables {
+			root = tbl
+			break
+		}
+	}
+	if root == nil {
+		return nil
+	}
+
+	if rt := root.GetTable("Runtime"); rt != nil {
+		return rt
+	}
+
+	// Support ZO_SavedVars nested layout: Default -> @Account -> $AccountWide (or character) -> Runtime
+	if defaultTbl := root.GetTable("Default"); defaultTbl != nil {
+		for _, accEntry := range defaultTbl.Entries {
+			accTbl := accEntry.Value.Table()
+			if accTbl == nil {
+				continue
+			}
+			if acctWide := accTbl.GetTable("$AccountWide"); acctWide != nil {
+				if rt := acctWide.GetTable("Runtime"); rt != nil {
+					return rt
+				}
+			}
+			for _, scopeEntry := range accTbl.Entries {
+				if scopeTbl := scopeEntry.Value.Table(); scopeTbl != nil {
+					if rt := scopeTbl.GetTable("Runtime"); rt != nil {
+						return rt
+					}
+				}
+			}
+		}
+	}
+
+	return nil
+}
+
+// ParseProfilerRuntimeSavedVars parses !MundusProfiler.lua and extracts runtime performance telemetry.
+func ParseProfilerRuntimeSavedVars(svPath string) (*ProfilerRuntimeData, error) {
+	result := &ProfilerRuntimeData{
+		Settings: defaultProfilerRuntimeSettings(),
+	}
+
+	filePath := filepath.Join(svPath, "!MundusProfiler.lua")
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		return result, nil
+	}
+
+	tables, err := ParseSavedVariablesFile(filePath)
+	if err != nil {
+		return nil, err
+	}
+
+	rt := findProfilerRuntimeTable(tables)
+	if rt == nil {
+		return result, nil
+	}
+
+	if lastUpdated, ok := rt.GetInt("LastUpdated"); ok {
+		result.LastUpdated = lastUpdated
+	}
+
+	if settingsTbl := rt.GetTable("Settings"); settingsTbl != nil {
+		if cont, ok := settingsTbl.GetBool("continuous"); ok {
+			result.Settings.Continuous = cont
+		}
+		if thresh, ok := settingsTbl.GetInt("spikeThresholdMs"); ok && thresh > 0 {
+			result.Settings.SpikeThresholdMs = thresh
+		}
+		if maxSpikes, ok := settingsTbl.GetInt("maxStoredSpikes"); ok && maxSpikes > 0 {
+			result.Settings.MaxStoredSpikes = int(maxSpikes)
+		}
+		if interval, ok := settingsTbl.GetInt("trendIntervalSec"); ok && interval > 0 {
+			result.Settings.TrendIntervalSec = int(interval)
+		}
+	}
+
+	if sessionsTbl := rt.GetTable("Sessions"); sessionsTbl != nil {
+		for _, entry := range sessionsTbl.Entries {
+			sTbl := entry.Value.Table()
+			if sTbl == nil {
+				continue
+			}
+			mode, _ := sTbl.GetString("mode")
+			startedAt, _ := sTbl.GetInt("startedAt")
+			endedAt, _ := sTbl.GetInt("endedAt")
+			thresh, _ := sTbl.GetInt("spikeThresholdMs")
+			totalFrames, _ := sTbl.GetInt("totalFrames")
+			spikeFrames, _ := sTbl.GetInt("spikeFrames")
+			avgFrameMs, _ := sTbl.GetFloat("avgFrameMs")
+			maxFrameMs, _ := sTbl.GetFloat("maxFrameMs")
+
+			result.Sessions = append(result.Sessions, ProfilerRuntimeSession{
+				Mode:             mode,
+				StartedAt:        startedAt,
+				EndedAt:          endedAt,
+				SpikeThresholdMs: thresh,
+				TotalFrames:      totalFrames,
+				SpikeFrames:      spikeFrames,
+				AvgFrameMs:       avgFrameMs,
+				MaxFrameMs:       maxFrameMs,
+			})
+		}
+	}
+
+	if addonsTbl := rt.GetTable("Addons"); addonsTbl != nil {
+		for _, entry := range addonsTbl.Entries {
+			aTbl := entry.Value.Table()
+			if aTbl == nil {
+				continue
+			}
+			addonName, ok := aTbl.GetString("addon")
+			if !ok || addonName == "" {
+				addonName = entry.Key.String()
+			}
+			totalMs, _ := aTbl.GetFloat("totalMs")
+			callCount, _ := aTbl.GetInt("callCount")
+			maxMs, _ := aTbl.GetFloat("maxMs")
+			spikeCount, _ := aTbl.GetInt("spikeCount")
+			lastSeenAt, _ := aTbl.GetInt("lastSeenAt")
+
+			var events []ProfilerRuntimeEventMetric
+			if eventsTbl := aTbl.GetTable("events"); eventsTbl != nil {
+				for _, evEntry := range eventsTbl.Entries {
+					evTbl := evEntry.Value.Table()
+					if evTbl == nil {
+						continue
+					}
+					evName, ok := evTbl.GetString("eventName")
+					if !ok || evName == "" {
+						evName = evEntry.Key.String()
+					}
+					srcType, _ := evTbl.GetString("sourceType")
+					evTotalMs, _ := evTbl.GetFloat("totalMs")
+					evCalls, _ := evTbl.GetInt("callCount")
+					evMaxMs, _ := evTbl.GetFloat("maxMs")
+					evSpikes, _ := evTbl.GetInt("spikeCount")
+
+					events = append(events, ProfilerRuntimeEventMetric{
+						EventName:  evName,
+						SourceType: srcType,
+						TotalMs:    evTotalMs,
+						CallCount:  evCalls,
+						MaxMs:      evMaxMs,
+						SpikeCount: int(evSpikes),
+					})
+				}
+			}
+
+			result.Addons = append(result.Addons, ProfilerRuntimeAddonSummary{
+				Addon:      addonName,
+				TotalMs:    totalMs,
+				CallCount:  callCount,
+				MaxMs:      maxMs,
+				SpikeCount: int(spikeCount),
+				LastSeenAt: lastSeenAt,
+				Events:     events,
+			})
+		}
+	}
+
+	if spikesTbl := rt.GetTable("Spikes"); spikesTbl != nil {
+		for _, entry := range spikesTbl.Entries {
+			spTbl := entry.Value.Table()
+			if spTbl == nil {
+				continue
+			}
+			ts, _ := spTbl.GetInt("timestamp")
+			gameMs, _ := spTbl.GetInt("gameTimeMs")
+			frameMs, _ := spTbl.GetFloat("frameMs")
+			attribMs, _ := spTbl.GetFloat("attributedMs")
+			unattribMs, _ := spTbl.GetFloat("unattributedMs")
+			gcDelta, _ := spTbl.GetFloat("gcDeltaKb")
+			memKb, _ := spTbl.GetFloat("memoryKb")
+			zone, _ := spTbl.GetString("zone")
+			inCombat, _ := spTbl.GetBool("inCombat")
+
+			var contributors []ProfilerRuntimeSpikeContributor
+			if contribTbl := spTbl.GetTable("contributors"); contribTbl != nil {
+				for _, cEntry := range contribTbl.Entries {
+					cTbl := cEntry.Value.Table()
+					if cTbl == nil {
+						continue
+					}
+					cAddon, _ := cTbl.GetString("addon")
+					cSrc, _ := cTbl.GetString("sourceType")
+					cEv, _ := cTbl.GetString("eventName")
+					cDur, _ := cTbl.GetFloat("durationMs")
+					cCalls, _ := cTbl.GetInt("calls")
+
+					contributors = append(contributors, ProfilerRuntimeSpikeContributor{
+						Addon:      cAddon,
+						SourceType: cSrc,
+						EventName:  cEv,
+						DurationMs: cDur,
+						Calls:      int(cCalls),
+					})
+				}
+			}
+
+			result.Spikes = append(result.Spikes, ProfilerRuntimeSpike{
+				Timestamp:      ts,
+				GameTimeMs:     gameMs,
+				FrameMs:        frameMs,
+				AttributedMs:   attribMs,
+				UnattributedMs: unattribMs,
+				GCDeltaKb:      gcDelta,
+				MemoryKb:       memKb,
+				Zone:           zone,
+				InCombat:       inCombat,
+				Contributors:   contributors,
+			})
+		}
+	}
+
+	if trendsTbl := rt.GetTable("Trends"); trendsTbl != nil {
+		for _, entry := range trendsTbl.Entries {
+			tTbl := entry.Value.Table()
+			if tTbl == nil {
+				continue
+			}
+			ts, _ := tTbl.GetInt("timestamp")
+			avgMs, _ := tTbl.GetFloat("avgFrameMs")
+			maxMs, _ := tTbl.GetFloat("maxFrameMs")
+			spikes, _ := tTbl.GetInt("spikeCount")
+			frames, _ := tTbl.GetInt("frameCount")
+			memKb, _ := tTbl.GetFloat("memoryKb")
+
+			var topAddons []ProfilerRuntimeTrendAddon
+			if topTbl := tTbl.GetTable("topAddons"); topTbl != nil {
+				for _, taEntry := range topTbl.Entries {
+					taTbl := taEntry.Value.Table()
+					if taTbl == nil {
+						continue
+					}
+					taAddon, _ := taTbl.GetString("addon")
+					taMs, _ := taTbl.GetFloat("totalMs")
+					taSpikes, _ := taTbl.GetInt("spikeCount")
+					topAddons = append(topAddons, ProfilerRuntimeTrendAddon{
+						Addon:      taAddon,
+						TotalMs:    taMs,
+						SpikeCount: int(taSpikes),
+					})
+				}
+			}
+
+			result.Trends = append(result.Trends, ProfilerRuntimeTrendPoint{
+				Timestamp:  ts,
+				AvgFrameMs: avgMs,
+				MaxFrameMs: maxMs,
+				SpikeCount: int(spikes),
+				FrameCount: int(frames),
+				MemoryKb:   memKb,
+				TopAddons:  topAddons,
+			})
 		}
 	}
 

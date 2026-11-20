@@ -98,6 +98,10 @@ export function ClearHookCollisions() {
   return window["go"]["main"]["App"]["ClearHookCollisions"]();
 }
 
+export function ClearRuntimePerformance() {
+  return window["go"]["main"]["App"]["ClearRuntimePerformance"]();
+}
+
 export function GetErrorLogs() {
   return window["go"]["main"]["App"]["GetErrorLogs"]();
 }
@@ -108,6 +112,10 @@ export function GetFollowedAuthors() {
 
 export function GetHookCollisions() {
   return window["go"]["main"]["App"]["GetHookCollisions"]();
+}
+
+export function GetRuntimePerformance() {
+  return window["go"]["main"]["App"]["GetRuntimePerformance"]();
 }
 
 export function GetInitialURI() {

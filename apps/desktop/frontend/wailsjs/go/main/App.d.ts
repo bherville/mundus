@@ -77,11 +77,15 @@ export function ClearErrorLogs(): Promise<void>;
 
 export function ClearHookCollisions(): Promise<void>;
 
+export function ClearRuntimePerformance(): Promise<void>;
+
 export function GetErrorLogs(): Promise<Array<domain.ErrorLogEntry>>;
 
 export function GetFollowedAuthors(): Promise<Array<domain.FollowedAuthor>>;
 
 export function GetHookCollisions(): Promise<Array<domain.HookCollision>>;
+
+export function GetRuntimePerformance(): Promise<domain.RuntimePerformanceData>;
 
 export function GetInitialURI(): Promise<string>;
 
