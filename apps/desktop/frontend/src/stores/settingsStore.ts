@@ -104,6 +104,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           updates.acknowledged_privacy_services !== undefined
             ? updates.acknowledged_privacy_services
             : { ...(currentConfig.acknowledged_privacy_services || {}) },
+        hidden_scopes:
+          updates.hidden_scopes !== undefined
+            ? updates.hidden_scopes
+            : [...(currentConfig.hidden_scopes || [])],
+        custom_accounts:
+          updates.custom_accounts !== undefined
+            ? updates.custom_accounts
+            : [...(currentConfig.custom_accounts || [])],
+        profile_links:
+          updates.profile_links !== undefined
+            ? updates.profile_links
+            : { ...(currentConfig.profile_links || {}) },
       });
 
       inFlightSaves += 1;

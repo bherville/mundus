@@ -1078,6 +1078,91 @@ func TestListInstalled_DetectsMundusAdvisorWithoutMundusJson(t *testing.T) {
 	}
 }
 
+func TestLocalStore_HiddenScopesAndCustomAccountsPersistence(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "config.json")
+
+	viper.Reset()
+	s1 := &LocalStore{configPath: configPath}
+
+	cfg, err := s1.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+
+	cfg.HiddenScopes = []string{
+		"char:NA Megaserver-RetiredOne",
+		"char:NA Megaserver-RetiredTwo",
+		"account:@OldAcc",
+	}
+	cfg.CustomAccounts = []domain.AccountScope{
+		{
+			Key:      "account:@CustomAcc",
+			Name:     "@CustomAcc",
+			IsCustom: true,
+			IsHidden: true,
+			Characters: []domain.CharacterScope{
+				{
+					Key:         "char:EU Megaserver-CustomChar",
+					Server:      "EU Megaserver",
+					Name:        "CustomChar",
+					AccountName: "@CustomAcc",
+					IsCustom:    true,
+					IsHidden:    false,
+				},
+			},
+		},
+	}
+
+	if err := s1.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	// Simulate full app restart with a fresh LocalStore and reset Viper state
+	viper.Reset()
+	s2 := &LocalStore{configPath: configPath}
+	reloaded, err := s2.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig after restart failed: %v", err)
+	}
+
+	if !reflect.DeepEqual(reloaded.HiddenScopes, cfg.HiddenScopes) {
+		t.Fatalf("HiddenScopes mismatch after restart: got %v, want %v", reloaded.HiddenScopes, cfg.HiddenScopes)
+	}
+	if len(reloaded.CustomAccounts) != 1 ||
+		!reloaded.CustomAccounts[0].IsCustom ||
+		!reloaded.CustomAccounts[0].IsHidden ||
+		len(reloaded.CustomAccounts[0].Characters) != 1 ||
+		reloaded.CustomAccounts[0].Characters[0].AccountName != "@CustomAcc" ||
+		!reloaded.CustomAccounts[0].Characters[0].IsCustom {
+		t.Fatalf("CustomAccounts did not round-trip accurately: %+v", reloaded.CustomAccounts)
+	}
+
+	// Clear hidden scopes and verify both immediate GetConfig and fresh store reload reflect empty slice
+	reloaded.HiddenScopes = []string{}
+	if err := s2.SaveConfig(reloaded); err != nil {
+		t.Fatalf("SaveConfig clearing HiddenScopes failed: %v", err)
+	}
+
+	immediate, err := s2.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig after clearing failed: %v", err)
+	}
+	if len(immediate.HiddenScopes) != 0 {
+		t.Fatalf("Expected empty HiddenScopes immediately after clear, got %v", immediate.HiddenScopes)
+	}
+
+	viper.Reset()
+	s3 := &LocalStore{configPath: configPath}
+	afterClearRestart, err := s3.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig after restart following clear failed: %v", err)
+	}
+	if len(afterClearRestart.HiddenScopes) != 0 {
+		t.Fatalf("Expected empty HiddenScopes after restart following clear, got %v", afterClearRestart.HiddenScopes)
+	}
+}
+
 func TestConfig_AcknowledgedPrivacyServicesRoundTrip(t *testing.T) {
 	tmpDir := t.TempDir()
 	s := &LocalStore{configPath: filepath.Join(tmpDir, "config.json")}

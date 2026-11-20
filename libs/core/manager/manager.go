@@ -204,8 +204,21 @@ func (m *AddonManager) SaveAccountScopes(customAccounts []domain.AccountScope, h
 	if err != nil {
 		return err
 	}
+	cleanedHidden := make([]string, 0, len(hiddenScopes))
+	seenHidden := make(map[string]bool)
+	for _, h := range hiddenScopes {
+		trimmed := strings.TrimSpace(h)
+		if trimmed == "" {
+			continue
+		}
+		norm := strings.ToLower(trimmed)
+		if !seenHidden[norm] {
+			seenHidden[norm] = true
+			cleanedHidden = append(cleanedHidden, trimmed)
+		}
+	}
 	cfg.CustomAccounts = customAccounts
-	cfg.HiddenScopes = hiddenScopes
+	cfg.HiddenScopes = cleanedHidden
 	return m.storer.SaveConfig(cfg)
 }
 

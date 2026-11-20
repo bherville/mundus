@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useSettingsStore } from "./settingsStore";
-import { store } from "../../wailsjs/go/models";
+import { domain, store } from "../../wailsjs/go/models";
 import {
   GetSettings,
   SaveSettings,
@@ -23,21 +23,74 @@ vi.mock("../../wailsjs/go/main/App", () => ({
 describe("settingsStore", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    const initialConfig = new store.Config({
+      setup_complete: true,
+      theme: "dark",
+      last_seen_app_version: "0.60.0",
+      hidden_scopes: [
+        "char:NA Megaserver-OldChar1",
+        "char:NA Megaserver-OldChar2",
+      ],
+      custom_accounts: [
+        domain.AccountScope.createFrom({
+          key: "account:@Custom",
+          name: "@Custom",
+          is_custom: true,
+          is_hidden: false,
+          characters: [],
+        }),
+      ],
+      profile_links: {
+        "char:NA Megaserver-Main": "profile-1",
+      },
+      acknowledged_privacy_services: {
+        share_shortener: true,
+        app_updates: true,
+      },
+      api_keys: {},
+      suppressed_prompts: { whats_new: false },
+    });
+
+    vi.mocked(GetSettings).mockResolvedValue(initialConfig);
+    vi.mocked(GetActiveContext).mockResolvedValue("Live");
+    (SaveSettings as any).mockResolvedValue(undefined);
+
     useSettingsStore.setState({
-      config: new store.Config({
-        setup_complete: true,
-        acknowledged_privacy_services: {
-          share_shortener: true,
-          app_updates: true,
-        },
-        api_keys: {},
-        suppressed_prompts: {},
-      }),
+      config: initialConfig,
       activeContextName: "Live",
       isLoading: false,
       error: null,
       sessionSuppressedPrompts: {},
     });
+  });
+
+  it("preserves hidden_scopes, custom_accounts, and profile_links when setLastSeenAppVersion runs after an app update", async () => {
+    await useSettingsStore.getState().setLastSeenAppVersion("0.60.1");
+
+    expect(SaveSettings).toHaveBeenCalledTimes(1);
+    const savedArg = (SaveSettings as any).mock.calls[0][0];
+    expect(savedArg.last_seen_app_version).toBe("0.60.1");
+    expect(savedArg.hidden_scopes).toEqual([
+      "char:NA Megaserver-OldChar1",
+      "char:NA Megaserver-OldChar2",
+    ]);
+    expect(savedArg.custom_accounts).toHaveLength(1);
+    expect(savedArg.custom_accounts?.[0].key).toBe("account:@Custom");
+    expect(savedArg.profile_links).toEqual({
+      "char:NA Megaserver-Main": "profile-1",
+    });
+  });
+
+  it("preserves hidden_scopes when resetAllSuppressedPrompts runs", async () => {
+    await useSettingsStore.getState().resetAllSuppressedPrompts();
+
+    expect(SaveSettings).toHaveBeenCalledTimes(1);
+    const savedArg = (SaveSettings as any).mock.calls[0][0];
+    expect(savedArg.suppressed_prompts).toEqual({});
+    expect(savedArg.hidden_scopes).toEqual([
+      "char:NA Megaserver-OldChar1",
+      "char:NA Megaserver-OldChar2",
+    ]);
   });
 
   it("merges acknowledged_privacy_services and persists config via SaveSettings", async () => {

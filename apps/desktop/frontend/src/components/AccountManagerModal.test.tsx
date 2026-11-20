@@ -3,7 +3,8 @@ import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { AccountManagerModal } from "./AccountManagerModal";
 import { useAddonStore } from "../stores/addonStore";
-import { domain } from "../../wailsjs/go/models";
+import { useSettingsStore } from "../stores/settingsStore";
+import { domain, store } from "../../wailsjs/go/models";
 
 describe("AccountManagerModal", () => {
   const mockSaveAccountScopes = vi.fn().mockResolvedValue(undefined);
@@ -63,6 +64,7 @@ describe("AccountManagerModal", () => {
       scopes: mockScopes,
       saveAccountScopes: mockSaveAccountScopes,
     });
+    useSettingsStore.setState({ config: null });
   });
 
   it("renders modal with accounts and characters when open", () => {
@@ -165,6 +167,37 @@ describe("AccountManagerModal", () => {
     });
 
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("preserves external/other-context hidden_scopes and keeps parent account hiding separate from child characters", async () => {
+    useSettingsStore.setState({
+      config: store.Config.createFrom({
+        hidden_scopes: ["account:@CustomAcc", "char:PTS-PtrOnlyChar"],
+      }),
+    });
+
+    const onClose = vi.fn();
+    render(<AccountManagerModal isOpen={true} onClose={onClose} />);
+
+    // Hide Hero
+    const hideHeroBtn = screen.getByRole("button", { name: "Hide Hero" });
+    fireEvent.click(hideHeroBtn);
+
+    // Unhide @CustomAcc
+    const unhideCustomBtn = screen.getByTitle("Unhide Account");
+    fireEvent.click(unhideCustomBtn);
+
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(mockSaveAccountScopes).toHaveBeenCalled();
+    });
+
+    const savedHidden = mockSaveAccountScopes.mock.calls[0][1] as string[];
+    expect(savedHidden).toContain("char:NA Megaserver-Hero");
+    expect(savedHidden).toContain("char:PTS-PtrOnlyChar");
+    expect(savedHidden).not.toContain("account:@CustomAcc");
+    expect(savedHidden).not.toContain("char:EU Megaserver-AltChar");
   });
 
   it("renders unassigned characters and allows filtering by Active and Hidden", () => {

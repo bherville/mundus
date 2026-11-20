@@ -550,6 +550,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       await Promise.all([
         get().fetchInstalled(),
         useProfileStore.getState().fetchProfiles(),
+        useSettingsStore.getState().fetchConfig(),
       ]);
     } catch (err: any) {
       set({ error: err.message || String(err) });
@@ -570,6 +571,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         get().fetchScopes(),
         get().fetchInstalled(),
         useProfileStore.getState().fetchProfiles(),
+        useSettingsStore.getState().fetchConfig(),
       ]);
     } catch (err: any) {
       set({ error: err.message || String(err) });

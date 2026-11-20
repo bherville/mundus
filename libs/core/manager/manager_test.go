@@ -50,6 +50,7 @@ type MockStore struct {
 	installed      []domain.Addon
 	installedCount int
 	updatedAddons  []domain.Addon
+	cfg            store.Config
 }
 
 func (m *MockStore) ListInstalled() ([]domain.Addon, error) { return m.installed, nil }
@@ -57,9 +58,12 @@ func (m *MockStore) Install(meta domain.AddonMetadata, bytes []byte) error {
 	m.installedCount++
 	return nil
 }
-func (m *MockStore) Remove(id string) error { return nil }
-func (m *MockStore) GetConfig() (store.Config, error) { return store.Config{}, nil }
-func (m *MockStore) SaveConfig(cfg store.Config) error { return nil }
+func (m *MockStore) Remove(id string) error           { return nil }
+func (m *MockStore) GetConfig() (store.Config, error) { return m.cfg, nil }
+func (m *MockStore) SaveConfig(cfg store.Config) error {
+	m.cfg = cfg
+	return nil
+}
 func (m *MockStore) UpdateAddonMetadata(addon domain.Addon) error {
 	m.updatedAddons = append(m.updatedAddons, addon)
 	return nil
@@ -286,6 +290,43 @@ func TestGetAuthorAddons_FallbackCrossProvider(t *testing.T) {
 	}
 	if addons[0].Author != "Bherville" {
 		t.Errorf("Expected author Bherville, got %s", addons[0].Author)
+	}
+}
+
+func TestSaveAccountScopes_NormalizesAndPersistsHiddenScopes(t *testing.T) {
+	st := &MockStore{
+		cfg: store.Config{
+			Theme: "dark",
+		},
+	}
+	mgr := manager.New(&MockProvider{}, st)
+
+	custom := []domain.AccountScope{
+		{Key: "account:@Custom", Name: "@Custom", IsCustom: true},
+	}
+	hidden := []string{
+		"  char:NA Megaserver-Char1 ",
+		"",
+		"CHAR:NA MEGASERVER-CHAR1",
+		"char:NA Megaserver-Char2",
+	}
+
+	if err := mgr.SaveAccountScopes(custom, hidden); err != nil {
+		t.Fatalf("SaveAccountScopes failed: %v", err)
+	}
+
+	gotCustom, gotHidden, err := mgr.GetAccountScopesConfig()
+	if err != nil {
+		t.Fatalf("GetAccountScopesConfig failed: %v", err)
+	}
+	if len(gotCustom) != 1 || gotCustom[0].Name != "@Custom" {
+		t.Fatalf("unexpected custom accounts: %+v", gotCustom)
+	}
+	if len(gotHidden) != 2 || gotHidden[0] != "char:NA Megaserver-Char1" || gotHidden[1] != "char:NA Megaserver-Char2" {
+		t.Fatalf("expected trimmed & deduplicated hidden scopes, got %v", gotHidden)
+	}
+	if st.cfg.Theme != "dark" {
+		t.Errorf("expected unrelated config fields to be preserved, got theme %q", st.cfg.Theme)
 	}
 }
 
