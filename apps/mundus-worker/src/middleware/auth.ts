@@ -84,9 +84,7 @@ export async function ensureSocialUserForAuthUser(
 
   let candidateHandle = baseHandle;
   for (let attempt = 0; attempt < 5; attempt++) {
-    const taken = await env.DB.prepare(
-      "SELECT id FROM users WHERE handle = ?",
-    )
+    const taken = await env.DB.prepare("SELECT id FROM users WHERE handle = ?")
       .bind(candidateHandle)
       .first();
     if (!taken) break;

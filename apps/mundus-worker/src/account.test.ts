@@ -43,7 +43,10 @@ class AccountMockD1 {
   async execute(sql: string, params: any[]) {
     const s = sql.trim();
 
-    if (s.startsWith("SELECT") && s.includes("FROM users WHERE auth_user_id = ?")) {
+    if (
+      s.startsWith("SELECT") &&
+      s.includes("FROM users WHERE auth_user_id = ?")
+    ) {
       return {
         results: this.tables.users.filter((u) => u.auth_user_id === params[0]),
       };
@@ -53,7 +56,10 @@ class AccountMockD1 {
         results: this.tables.users.filter((u) => u.id === params[0]),
       };
     }
-    if (s.startsWith("SELECT") && s.includes("FROM users WHERE token_hash = ?")) {
+    if (
+      s.startsWith("SELECT") &&
+      s.includes("FROM users WHERE token_hash = ?")
+    ) {
       return {
         results: this.tables.users.filter((u) => u.token_hash === params[0]),
       };
@@ -66,7 +72,8 @@ class AccountMockD1 {
     if (s.startsWith("SELECT") && s.includes("FROM users WHERE handle = ?")) {
       return {
         results: this.tables.users.filter(
-          (u) => String(u.handle).toLowerCase() === String(params[0]).toLowerCase(),
+          (u) =>
+            String(u.handle).toLowerCase() === String(params[0]).toLowerCase(),
         ),
       };
     }
@@ -100,7 +107,11 @@ class AccountMockD1 {
       });
       return { success: true };
     }
-    if (s.startsWith("UPDATE users SET auth_user_id = ?, updated_at = ? WHERE id = ?")) {
+    if (
+      s.startsWith(
+        "UPDATE users SET auth_user_id = ?, updated_at = ? WHERE id = ?",
+      )
+    ) {
       const [auth_user_id, updated_at, id] = params;
       const u = this.tables.users.find((x) => x.id === id);
       if (u) {
@@ -200,7 +211,11 @@ describe("Mundus Account & Better Auth Integration", () => {
     email?: string;
     name?: string;
     token?: string;
-    providers?: Array<{ providerId: string; accountId: string; scope?: string }>;
+    providers?: Array<{
+      providerId: string;
+      accountId: string;
+      scope?: string;
+    }>;
   }) {
     const authUserId = opts?.userId || "ba_user_1";
     const token = opts?.token || "ba_session_token_123";
@@ -228,7 +243,11 @@ describe("Mundus Account & Better Auth Integration", () => {
     });
 
     const providers = opts?.providers || [
-      { providerId: "google", accountId: "g-111", scope: "openid email profile" },
+      {
+        providerId: "google",
+        accountId: "g-111",
+        scope: "openid email profile",
+      },
     ];
     for (const p of providers) {
       memDb.ba_account.push({
@@ -552,6 +571,8 @@ describe("Mundus Account & Better Auth Integration", () => {
     );
     expect(intentRes.status).toBe(200);
     const intentData: any = await intentRes.json();
-    expect(intentData.url).toContain("/mundus/api/v1/account/desktop-link?intent=");
+    expect(intentData.url).toContain(
+      "/mundus/api/v1/account/desktop-link?intent=",
+    );
   });
 });

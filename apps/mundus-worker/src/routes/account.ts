@@ -168,8 +168,7 @@ export function createAccountRouter() {
     }
 
     const baseURL = (
-      c.env.BETTER_AUTH_URL ||
-      new URL(c.req.url).origin
+      c.env.BETTER_AUTH_URL || new URL(c.req.url).origin
     ).replace(/\/+$/, "");
     const callbackURL = `${baseURL}/mundus/api/v1/account/desktop-callback?redirect_uri=${encodeURIComponent(redirectUri)}&state=${encodeURIComponent(state)}`;
 
@@ -256,8 +255,7 @@ export function createAccountRouter() {
       .run();
 
     const baseURL = (
-      c.env.BETTER_AUTH_URL ||
-      new URL(c.req.url).origin
+      c.env.BETTER_AUTH_URL || new URL(c.req.url).origin
     ).replace(/\/+$/, "");
 
     return c.json({
@@ -289,8 +287,7 @@ export function createAccountRouter() {
 
     const intent = JSON.parse(row.value);
     const baseURL = (
-      c.env.BETTER_AUTH_URL ||
-      new URL(c.req.url).origin
+      c.env.BETTER_AUTH_URL || new URL(c.req.url).origin
     ).replace(/\/+$/, "");
     const callbackURL = `${baseURL}/mundus/api/v1/account/desktop-callback?redirect_uri=${encodeURIComponent(intent.redirectUri)}&state=${encodeURIComponent(intent.state)}&linked=1`;
 
@@ -320,10 +317,7 @@ export function createAccountRouter() {
       forwardSetCookies(res.headers, headers);
       return new Response(null, { status: 302, headers });
     } catch (err: any) {
-      return c.json(
-        { error: err?.message || "Failed to link provider" },
-        500,
-      );
+      return c.json({ error: err?.message || "Failed to link provider" }, 500);
     }
   });
 

@@ -2268,15 +2268,6 @@ export namespace feedback {
       this.categories = source["categories"];
       this.feedback_enabled = source["feedback_enabled"];
       this.feedback_metadata_mode = source["feedback_metadata_mode"];
-      this.mundus_account_enabled = source["mundus_account_enabled"];
-      this.account_user_id = source["account_user_id"];
-      this.account_auth_user_id = source["account_auth_user_id"];
-      this.account_handle = source["account_handle"];
-      this.account_display_name = source["account_display_name"];
-      this.account_email = source["account_email"];
-      this.account_email_verified = source["account_email_verified"];
-      this.account_session_token = source["account_session_token"];
-      this.account_linked_providers = source["account_linked_providers"];
       this.include_version_info = source["include_version_info"];
       this.include_system_info = source["include_system_info"];
       this.include_diagnostics = source["include_diagnostics"];
