@@ -2,7 +2,7 @@
 # D1 database bindings, and UserNotificationHub Durable Object storage without downtime.
 name = "mundus-social-worker"
 main = "src/index.ts"
-compatibility_date = "2024-04-03"
+compatibility_date = "2025-04-01"
 compatibility_flags = ["nodejs_compat"]
 
 routes = [
@@ -33,6 +33,13 @@ CF_ACCESS_AUD = "57568be2b856d988c45db453c33734ac4e3517f6757cc0fb371ca6873d2bacd
 EMAIL_FROM = "Mundus Social <noreply@bherville.com>"
 DORMANCY_WARN_DAYS = "335"
 DORMANCY_EXPIRE_DAYS = "365"
+BETTER_AUTH_URL = "https://apps.bherville.com"
+# Mundus Account (Better Auth) secrets:
+# wrangler secret put BETTER_AUTH_SECRET
+# wrangler secret put GOOGLE_CLIENT_ID
+# wrangler secret put GOOGLE_CLIENT_SECRET
+# wrangler secret put GITLAB_CLIENT_ID
+# wrangler secret put GITLAB_CLIENT_SECRET
 # Transactional Email delivery: configured via Cloudflare Worker secret:
 # wrangler secret put RESEND_API_KEY
 # Optional fallback webhook:

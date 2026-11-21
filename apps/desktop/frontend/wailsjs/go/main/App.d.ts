@@ -11,6 +11,7 @@ import { share } from "../models";
 import { social } from "../models";
 import { characters } from "../models";
 import { feedback } from "../models";
+import { account } from "../models";
 
 export function AnalyzeLoadImpact(): Promise<
   Record<string, domain.LoadMetrics>
@@ -418,3 +419,15 @@ export function PreviewFeedbackTicket(
 export function SubmitFeedbackTicket(
   arg1: feedback.TicketRequest,
 ): Promise<feedback.SubmitResponse>;
+
+export function StartAccountLogin(arg1: string): Promise<account.AccountSession>;
+
+export function StartProviderLink(arg1: string): Promise<account.AccountSession>;
+
+export function SignOutAccount(): Promise<void>;
+
+export function GetAccountStatus(): Promise<account.AccountSession | null>;
+
+export function LinkLegacySocialHandle(): Promise<account.LinkLegacyResponse>;
+
+export function UnlinkAccountProvider(arg1: string): Promise<account.AccountSession>;

@@ -30,6 +30,71 @@ The following flags apply to all `mundus-cli` commands:
 | `--log-format` | | `text` | Format of logs (`text` or `json`) |
 | `--log-level` | | `info` | Log level (`debug`, `info`, `warn`, `error`) |
 
+## `mundus-cli account`
+
+Manage your Mundus Account and linked identity providers
+
+Sign in to your Mundus Account with Google or GitLab, link an existing social @handle, and manage linked sign-in providers.
+
+```bash
+mundus-cli account
+```
+
+## `mundus-cli account link`
+
+Link an additional sign-in provider (Google or GitLab) to your Mundus Account
+
+```bash
+mundus-cli account link [google|gitlab]
+```
+
+## `mundus-cli account link-handle`
+
+Link your existing legacy social @handle onto your Mundus Account
+
+```bash
+mundus-cli account link-handle
+```
+
+## `mundus-cli account login`
+
+Sign in to your Mundus Account via browser or device code
+
+```bash
+mundus-cli account login [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--device` | - | `false` | Use device authorization code flow (for headless terminals) |
+| `--provider` | - | `google` | Identity provider for browser sign-in (google, gitlab) |
+
+## `mundus-cli account logout`
+
+Sign out of your Mundus Account on this device
+
+```bash
+mundus-cli account logout
+```
+
+## `mundus-cli account status`
+
+Show current Mundus Account sign-in status and linked providers
+
+```bash
+mundus-cli account status
+```
+
+## `mundus-cli account unlink`
+
+Unlink a secondary sign-in provider from your Mundus Account
+
+```bash
+mundus-cli account unlink [google|gitlab]
+```
+
 ## `mundus-cli autolink`
 
 Auto-link unmanaged addons

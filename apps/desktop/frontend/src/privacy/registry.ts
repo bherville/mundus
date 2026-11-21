@@ -6,10 +6,16 @@ import {
   Users,
   CalendarClock,
   MessageSquarePlus,
+  UserCheck,
   LucideIcon,
 } from "lucide-react";
 
-export type PrivacyCategoryId = "sharing" | "network" | "media" | "social";
+export type PrivacyCategoryId =
+  | "sharing"
+  | "network"
+  | "media"
+  | "social"
+  | "account";
 
 export type PrivacyServiceId =
   | "share_shortener"
@@ -18,7 +24,8 @@ export type PrivacyServiceId =
   | "remote_media"
   | "social_sharing"
   | "weekly_vendors"
-  | "feedback";
+  | "feedback"
+  | "mundus_account";
 
 export interface PrivacyCategoryDefinition {
   id: PrivacyCategoryId;
@@ -98,6 +105,15 @@ export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
     defaultDesc:
       "Control your in-app discoverability and who can share addons with you.",
     icon: Users,
+  },
+  {
+    id: "account",
+    titleKey: "settings.privacy.accountCategoryTitle",
+    descKey: "settings.privacy.accountCategoryDesc",
+    defaultTitle: "Mundus Account & Cloud Identity",
+    defaultDesc:
+      "Control authentication with third-party sign-in providers (Google, GitLab) for Mundus Cloud features.",
+    icon: UserCheck,
   },
 ];
 
@@ -285,6 +301,22 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       },
     ],
   },
+  {
+    id: "mundus_account",
+    configKey: "mundus_account_enabled",
+    category: "account",
+    defaultBool: true,
+    titleKey: "settings.privacy.mundusAccountTitle",
+    descKey: "settings.privacy.mundusAccountDesc",
+    defaultTitle: "Enable Mundus Account Sign-In",
+    defaultDesc:
+      "Allow signing in and linking Google or GitLab identities with Mundus via apps.bherville.com.",
+    icon: UserCheck,
+    endpoints: [
+      "https://apps.bherville.com/mundus/api/auth/*",
+      "https://apps.bherville.com/mundus/api/v1/account/*",
+    ],
+  },
 ];
 
 export interface PrivacyValues {
@@ -299,6 +331,7 @@ export interface PrivacyValues {
   social_privacy_mode?: string;
   social_discoverability?: string;
   social_sharing_privacy?: string;
+  mundus_account_enabled?: boolean;
   [key: string]: any;
 }
 
@@ -315,6 +348,7 @@ export function extractPrivacyValues(config: any): PrivacyValues {
     social_privacy_mode: config?.social_privacy_mode || "public",
     social_discoverability: config?.social_discoverability || config?.social_privacy_mode || "public",
     social_sharing_privacy: config?.social_sharing_privacy || config?.social_privacy_mode || "public",
+    mundus_account_enabled: true,
   };
 
   for (const svc of PRIVACY_SERVICES) {

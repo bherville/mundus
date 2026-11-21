@@ -13,10 +13,12 @@ import {
   BookOpen,
   UserRound,
   MessageSquarePlus,
+  UserCheck,
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
 import { useSocialStore } from "../stores/socialStore";
+import { useAccountStore } from "../stores/accountStore";
 import { QueueModal } from "./QueueModal";
 import { TaskStatusBadge } from "./TaskComponents";
 import { useTranslation } from "react-i18next";
@@ -40,6 +42,11 @@ export function Sidebar({
   );
   const { t } = useTranslation();
   const { notifications, incomingRequests, setInboxOpen } = useSocialStore();
+  const accountSession = useAccountStore((s) => s.session);
+  const configAccountHandle = useSettingsStore(
+    (s) => s.config?.account_handle,
+  );
+  const activeAccountHandle = accountSession?.handle || configAccountHandle;
   const hasProfileResetNotice = useSettingsStore((s) =>
     Boolean(s.config?.social_profile_reset_notice),
   );
@@ -148,6 +155,32 @@ export function Sidebar({
         </div>
 
         <div className="p-4 mb-4 border-t border-eso-charcoal space-y-1">
+          <PrivacyGate service="mundus_account">
+            <button
+              onClick={() => {
+                window.location.hash = "#/settings/account";
+              }}
+              className="w-full flex items-center justify-between px-4 py-2 rounded-lg transition-colors text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
+              title={
+                activeAccountHandle
+                  ? `Mundus Account: @${activeAccountHandle}`
+                  : "Sign in to Mundus Account"
+              }
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <UserCheck className="w-4 h-4 text-eso-gold shrink-0" />
+                <span className="text-xs font-medium truncate">
+                  {activeAccountHandle
+                    ? `@${activeAccountHandle}`
+                    : t("nav.signInAccount", "Mundus Account")}
+                </span>
+              </div>
+              {activeAccountHandle && (
+                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+              )}
+            </button>
+          </PrivacyGate>
+
           <PrivacyGate service="social_sharing">
             <button
               onClick={() => setInboxOpen(true)}

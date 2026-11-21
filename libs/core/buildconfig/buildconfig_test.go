@@ -132,6 +132,34 @@ func TestGetSocialBaseURL(t *testing.T) {
 	}
 }
 
+func TestGetAccountBaseURL(t *testing.T) {
+	oldAcc := os.Getenv("MUNDUS_ACCOUNT_URL")
+	oldSoc := os.Getenv("MUNDUS_SOCIAL_URL")
+	defer func() {
+		if oldAcc != "" {
+			os.Setenv("MUNDUS_ACCOUNT_URL", oldAcc)
+		} else {
+			os.Unsetenv("MUNDUS_ACCOUNT_URL")
+		}
+		if oldSoc != "" {
+			os.Setenv("MUNDUS_SOCIAL_URL", oldSoc)
+		} else {
+			os.Unsetenv("MUNDUS_SOCIAL_URL")
+		}
+	}()
+	os.Unsetenv("MUNDUS_ACCOUNT_URL")
+	os.Unsetenv("MUNDUS_SOCIAL_URL")
+
+	if url := GetAccountBaseURL(); url != "https://apps.bherville.com/mundus" {
+		t.Errorf("Expected default account URL to be https://apps.bherville.com/mundus, got %s", url)
+	}
+
+	os.Setenv("MUNDUS_ACCOUNT_URL", "https://custom.bherville.com/account")
+	if url := GetAccountBaseURL(); url != "https://custom.bherville.com/account" {
+		t.Errorf("Expected custom account URL, got %s", url)
+	}
+}
+
 func TestGetShortenEndpoint(t *testing.T) {
 	oldEnv := os.Getenv("MUNDUS_SHORTEN_ENDPOINT")
 	oldShare := os.Getenv("MUNDUS_SHARE_URL")

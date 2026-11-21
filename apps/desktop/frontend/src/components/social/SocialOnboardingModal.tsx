@@ -15,6 +15,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
+import { useAccountStore } from "../../stores/accountStore";
+import { isPrivacyServiceEnabled } from "../../privacy/registry";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "../help/HelpButton";
 
@@ -64,6 +66,17 @@ export function SocialOnboardingModal({
 
   const [neverShowAgain, setNeverShowAgain] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isAccountEnabled = isPrivacyServiceEnabled(config, "mundus_account");
+  const { signIn: signInAccount, isSigningIn: isSigningInAccount } =
+    useAccountStore();
+
+  const handleAccountSignIn = async (provider: "google" | "gitlab") => {
+    const sess = await signInAccount(provider);
+    if (sess) {
+      await fetchConfig();
+      onClose();
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -269,6 +282,43 @@ export function SocialOnboardingModal({
         ) : (
           <>
             {/* Mode Switcher Tabs */}
+            {isAccountEnabled && (
+              <div className="px-6 pt-4 pb-2 border-b border-eso-charcoal/70 bg-eso-navy/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="text-xs">
+                  <p className="font-semibold text-eso-light">
+                    {t(
+                      "socialOnboarding.accountBannerTitle",
+                      "Sign in with Mundus Account",
+                    )}
+                  </p>
+                  <p className="text-eso-stone">
+                    {t(
+                      "socialOnboarding.accountBannerDesc",
+                      "Use Google or GitLab instead of managing a separate handle.",
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={isSigningInAccount}
+                    onClick={() => handleAccountSignIn("google")}
+                    className="px-3 py-1.5 rounded-lg bg-eso-gold text-eso-navy text-xs font-bold hover:bg-yellow-500 transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    Google
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSigningInAccount}
+                    onClick={() => handleAccountSignIn("gitlab")}
+                    className="px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    GitLab
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex border-b border-eso-charcoal bg-eso-charcoal/30">
               <button
                 type="button"

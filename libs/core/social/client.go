@@ -22,6 +22,7 @@ type Client struct {
 	httpClient     *http.Client
 	baseURL        string
 	token          string
+	tokenProvider  func() string
 	onUnauthorized func()
 }
 
@@ -45,6 +46,21 @@ func (c *Client) SetOnUnauthorized(fn func()) {
 // SetToken updates the client's bearer token.
 func (c *Client) SetToken(token string) {
 	c.token = token
+}
+
+// SetTokenProvider registers a dynamic token resolver (e.g., Mundus Account session token).
+// When it returns a non-empty token, it takes precedence over the legacy static token.
+func (c *Client) SetTokenProvider(fn func() string) {
+	c.tokenProvider = fn
+}
+
+func (c *Client) activeToken() string {
+	if c.tokenProvider != nil {
+		if tok := c.tokenProvider(); tok != "" {
+			return tok
+		}
+	}
+	return c.token
 }
 
 // SetBaseURL overrides the base URL (useful for testing).
@@ -110,8 +126,8 @@ func (c *Client) newRequest(method, endpoint string, body interface{}) (*http.Re
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.activeToken(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 
 	return req, nil

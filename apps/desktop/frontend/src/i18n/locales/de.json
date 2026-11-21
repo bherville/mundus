@@ -10,7 +10,8 @@
     "feedback": "Feedback",
     "help": "Hilfe & Anleitungen",
     "settings": "Einstellungen",
-    "about": "Über"
+    "about": "Über",
+    "signInAccount": "Mundus-Konto"
   },
   "help": {
     "title": "Hilfe & Benutzerhandbuch",
@@ -54,6 +55,29 @@
     "backups": {
       "title": "Backups & Cloud"
     },
+    "account": {
+      "title": "Mundus-Konto",
+      "subtitle": "Melde dich mit Google oder GitLab an, um dein @handle zu vereinheitlichen und Cloud-Funktionen zu nutzen.",
+      "signInTitle": "Bei Mundus anmelden",
+      "signInDesc": "Mundus speichert keine Passwörter. Melde dich über deinen Browser mit Google oder schreibgeschützter GitLab-Verifizierung an.",
+      "signInGoogle": "Mit Google anmelden",
+      "signInGitLab": "Mit GitLab anmelden",
+      "signOut": "Abmelden",
+      "verified": "Verifiziert",
+      "legacyLinkTitle": "Bestehendes Social-Handle verknüpfen",
+      "legacyLinkDesc": "Bestehendes Social-Handle @{{handle}} gefunden. Verknüpfe es, um Freunde, Blockierungen und den Posteingang zu behalten.",
+      "linkHandleBtn": "@{{handle}} verknüpfen",
+      "linkedProvidersTitle": "Verknüpfte Anmeldeanbieter",
+      "linkedProvidersDesc": "Verknüpfe Google und GitLab, um dich mit beiden Konten anzumelden.",
+      "linked": "Verknüpft",
+      "link": "{{provider}} verknüpfen",
+      "linking": "Wird verknüpft...",
+      "unlink": "Trennen",
+      "cannotUnlinkLast": "Verknüpfe zuerst einen weiteren Anbieter, bevor du deine letzte Anmeldemethode trennst.",
+      "privacyDisabledTitle": "Mundus-Konto ist in den Datenschutzeinstellungen deaktiviert",
+      "privacyDisabledDesc": "Aktiviere die Mundus-Konto-Anmeldung unter Datenschutz & Netzwerk, um Google- oder GitLab-Konten zu verbinden.",
+      "openPrivacySettings": "Datenschutzeinstellungen öffnen"
+    },
     "privacy": {
       "title": "Datenschutz & Netzwerk",
       "subtitle": "Verwalten Sie externen Netzwerkzugriff, Cloud-Dienste und Offline-Fallbacks.",
@@ -93,6 +117,10 @@
       "socialPrivacyPublic": "Öffentlich (Jeder)",
       "socialPrivacyFriends": "Nur Freunde",
       "socialPrivacyPrivate": "Privat (Versteckt)",
+      "accountCategoryTitle": "Mundus-Konto & Cloud-Identität",
+      "accountCategoryDesc": "Steuern Sie die Anmeldung über Drittanbieter (Google, GitLab) für Mundus-Cloud-Funktionen.",
+      "mundusAccountTitle": "Mundus-Konto-Anmeldung aktivieren",
+      "mundusAccountDesc": "Ermöglicht die Anmeldung und Verknüpfung von Google- oder GitLab-Konten über apps.bherville.com.",
       "disclosureTitle": "Datenschutz & Datenoffenlegung",
       "disclosureDesc": "Unsere Datenschutzverpflichtungen und lokalen Datenspeicherungsgarantien.",
       "localCompanionTitle": "100% Lokaler Begleiter-Speicher",

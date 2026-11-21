@@ -17,6 +17,7 @@ describe("PrivacyControls", () => {
     feedback_metadata_mode: "standard",
     social_enabled: true,
     social_privacy_mode: "public",
+    mundus_account_enabled: true,
   };
 
   it("renders all privacy sections and disclosure cards", () => {
@@ -71,7 +72,7 @@ describe("PrivacyControls", () => {
     );
 
     const switches = screen.getAllByRole("switch");
-    expect(switches.length).toBe(7);
+    expect(switches.length).toBe(8);
 
     // Toggle shortener
     fireEvent.click(switches[0]);
@@ -103,6 +104,10 @@ describe("PrivacyControls", () => {
     // Toggle social
     fireEvent.click(switches[6]);
     expect(handleChange).toHaveBeenCalledWith("social_enabled", false);
+
+    // Toggle mundus account
+    fireEvent.click(switches[7]);
+    expect(handleChange).toHaveBeenCalledWith("mundus_account_enabled", false);
   });
 
   it("renders properly with disabled states", () => {
@@ -116,6 +121,7 @@ describe("PrivacyControls", () => {
       feedback_metadata_mode: "none",
       social_enabled: false,
       social_privacy_mode: "private",
+      mundus_account_enabled: false,
     };
 
     render(

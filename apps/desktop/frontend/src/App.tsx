@@ -49,6 +49,7 @@ import { useOnboardingStore } from "./onboarding/useOnboardingStore";
 import { ShareWithUserModal } from "./components/social/ShareWithUserModal";
 import { SocialInboxDrawer } from "./components/social/SocialInboxDrawer";
 import { useSocialStore } from "./stores/socialStore";
+import { useAccountStore } from "./stores/accountStore";
 import { applyThemeToDOM, getThemeBase } from "./themes/engine";
 import { AppContextMenu } from "./components/ContextMenu";
 import i18n from "./i18n/config";
@@ -256,13 +257,37 @@ export default function App() {
 
   useEffect(() => {
     const isSocialEnabled = isPrivacyServiceEnabled(config, "social_sharing");
-    if (!config || !isSocialEnabled || !config.social_token) return;
+    const isAccountEnabled = isPrivacyServiceEnabled(config, "mundus_account");
+    const hasSocialAuth = Boolean(
+      config?.social_token || (isAccountEnabled && config?.account_session_token),
+    );
+    if (!config || !isSocialEnabled || !hasSocialAuth) return;
 
     const cleanup = useSocialStore.getState().initSocialListener();
     return () => {
       cleanup?.();
     };
-  }, [config?.social_token, config?.social_enabled]);
+  }, [
+    config?.social_token,
+    config?.social_enabled,
+    config?.account_session_token,
+    config?.mundus_account_enabled,
+  ]);
+
+  useEffect(() => {
+    if (!config) return;
+    if (!isPrivacyServiceEnabled(config, "mundus_account")) {
+      useAccountStore.getState().reset();
+      return;
+    }
+    const cleanup = useAccountStore.getState().initAccountListener();
+    if (config.account_session_token) {
+      void useAccountStore.getState().fetchStatus();
+    }
+    return () => {
+      cleanup?.();
+    };
+  }, [config?.mundus_account_enabled, config?.account_session_token]);
 
   const runUpdateChecks = useCallback(() => {
     const currentConfig = useSettingsStore.getState().config;

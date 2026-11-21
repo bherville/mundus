@@ -600,3 +600,27 @@ export function PreviewFeedbackTicket(arg1) {
 export function SubmitFeedbackTicket(arg1) {
   return window["go"]["main"]["App"]["SubmitFeedbackTicket"](arg1);
 }
+
+export function StartAccountLogin(arg1) {
+  return window["go"]["main"]["App"]["StartAccountLogin"](arg1);
+}
+
+export function StartProviderLink(arg1) {
+  return window["go"]["main"]["App"]["StartProviderLink"](arg1);
+}
+
+export function SignOutAccount() {
+  return window["go"]["main"]["App"]["SignOutAccount"]();
+}
+
+export function GetAccountStatus() {
+  return window["go"]["main"]["App"]["GetAccountStatus"]();
+}
+
+export function LinkLegacySocialHandle() {
+  return window["go"]["main"]["App"]["LinkLegacySocialHandle"]();
+}
+
+export function UnlinkAccountProvider(arg1) {
+  return window["go"]["main"]["App"]["UnlinkAccountProvider"](arg1);
+}

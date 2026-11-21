@@ -20,6 +20,10 @@ In **Settings -> Appearance** (`mundus://view/settings/appearance`):
 - **Themes**: Choose between System Default, Dark ESO Navy, High-Contrast Gold, or Light mode.
 - **Language**: Switch display language between **English** and **Deutsch** (German).
 
+## Mundus Account {#mundus-account}
+
+In **Settings -> Mundus Account** (`mundus://view/settings/account`), you can sign in with Google or read-only GitLab, link an existing social `@handle`, and manage connected sign-in providers. See the full [Mundus Account & Linked Providers](mundus-account) guide.
+
 ## Automation and Prompts
 
 In **Settings -> General** (`mundus://view/settings/general`):
