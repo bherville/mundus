@@ -29,6 +29,8 @@ To send and receive addons directly inside Mundus, claim a public `@handle`:
 2. Enter your desired `@handle` (e.g. `@tamriel_healer`) and Public Display Name.
 3. Optional **Discovery Email**: Provide an email address if you want friends to discover you via email lookup.
 
+You can also sign in with a **Mundus Account** (Google or GitLab) and link an existing `@handle` in **Settings -> Mundus Account**. See [Mundus Account & Linked Providers](mundus-account#legacy-handle-migration).
+
 ## Account Recovery & Portable Keys
 
 Mundus accounts are non-custodial and secure:

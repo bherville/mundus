@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/viper"
 
+	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/backup"
 	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/feedback"
@@ -30,6 +31,7 @@ type Context struct {
 	ProfileManager   *profile.Manager
 	CharacterManager *characters.Manager
 	Store            store.LocalStorer
+	AccountClient    *account.Client
 	SocialClient     *social.Client
 	VendorManager    *vendors.Manager
 	FeedbackClient   *feedback.Client
@@ -64,7 +66,32 @@ func InitContext() (*Context, error) {
 	profilem := profile.NewManager(localStorage)
 
 	cfg, _ := localStorage.GetConfig()
+	accountc := account.NewClient(cfg.AccountSessionToken)
+	accountc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, localStorage, privacy.ServiceMundusAccount))
+	accountc.SetOnUnauthorized(func() {
+		if c, err := localStorage.GetConfig(); err == nil {
+			c.AccountUserID = ""
+			c.AccountAuthUserID = ""
+			c.AccountHandle = ""
+			c.AccountDisplayName = ""
+			c.AccountEmail = ""
+			c.AccountEmailVerified = false
+			c.AccountSessionToken = ""
+			c.AccountLinkedProviders = nil
+			_ = localStorage.SaveConfig(c)
+		}
+	})
+
 	socialc := social.NewClient(cfg.SocialToken)
+	socialc.SetTokenProvider(func() string {
+		if c, err := localStorage.GetConfig(); err == nil {
+			if c.AccountSessionToken != "" && privacy.IsEnabled(c, privacy.ServiceMundusAccount) {
+				return c.AccountSessionToken
+			}
+			return c.SocialToken
+		}
+		return cfg.SocialToken
+	})
 	socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, localStorage, privacy.ServiceSocialSharing))
 	socialc.SetOnUnauthorized(func() {
 		if c, err := localStorage.GetConfig(); err == nil {
@@ -86,6 +113,7 @@ func InitContext() (*Context, error) {
 		ProfileManager:   profilem,
 		CharacterManager: charm,
 		Store:            localStorage,
+		AccountClient:    accountc,
 		SocialClient:     socialc,
 		VendorManager:    vendors.NewManager(localStorage),
 		FeedbackClient:   feedbackc,

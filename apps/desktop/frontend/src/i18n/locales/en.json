@@ -11,7 +11,8 @@
     "feedback": "Feedback",
     "help": "Help & Guides",
     "settings": "Settings",
-    "about": "About"
+    "about": "About",
+    "signInAccount": "Mundus Account"
   },
   "help": {
     "title": "Help & User Guides",
@@ -55,6 +56,29 @@
     "backups": {
       "title": "Backups & Cloud"
     },
+    "account": {
+      "title": "Mundus Account",
+      "subtitle": "Sign in with Google or GitLab to unify your social @handle and unlock Mundus Cloud features.",
+      "signInTitle": "Sign in to Mundus",
+      "signInDesc": "Mundus never stores passwords. Sign in via your browser using Google or read-only GitLab verification.",
+      "signInGoogle": "Sign in with Google",
+      "signInGitLab": "Sign in with GitLab",
+      "signOut": "Sign Out",
+      "verified": "Verified",
+      "legacyLinkTitle": "Link Existing Social Handle",
+      "legacyLinkDesc": "Found existing social handle @{{handle}}. Link it to preserve your friends, blocks, and inbox history.",
+      "linkHandleBtn": "Link @{{handle}}",
+      "linkedProvidersTitle": "Linked Sign-In Providers",
+      "linkedProvidersDesc": "Link Google and GitLab together to sign in with either account.",
+      "linked": "Linked",
+      "link": "Link {{provider}}",
+      "linking": "Linking...",
+      "unlink": "Unlink",
+      "cannotUnlinkLast": "Link another provider before unlinking your last sign-in method.",
+      "privacyDisabledTitle": "Mundus Account is disabled in Privacy Settings",
+      "privacyDisabledDesc": "Enable Mundus Account Sign-In in Privacy & Network settings to connect Google or GitLab accounts.",
+      "openPrivacySettings": "Open Privacy Settings"
+    },
     "privacy": {
       "title": "Privacy & Network",
       "subtitle": "Manage external network access, cloud services, and offline fallbacks.",
@@ -96,6 +120,10 @@
       "socialPrivacyPublic": "Public (Everyone)",
       "socialPrivacyFriends": "Friends Only",
       "socialPrivacyPrivate": "Private (Hidden)",
+      "accountCategoryTitle": "Mundus Account & Cloud Identity",
+      "accountCategoryDesc": "Control authentication with third-party sign-in providers (Google, GitLab) for Mundus Cloud features.",
+      "mundusAccountTitle": "Enable Mundus Account Sign-In",
+      "mundusAccountDesc": "Allow signing in and linking Google or GitLab identities with Mundus via apps.bherville.com.",
       "disclosureTitle": "Privacy & Data Disclosure",
       "disclosureDesc": "Our privacy commitments and local data storage guarantees.",
       "localCompanionTitle": "100% Local Companion Storage",

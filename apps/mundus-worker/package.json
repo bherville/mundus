@@ -10,5 +10,11 @@
     "db:migrate:remote": "wrangler d1 migrations apply mundus-social-db --remote",
     "db:migrate:list": "wrangler d1 migrations list mundus-social-db --local",
     "test": "../../apps/desktop/frontend/node_modules/.bin/vitest run"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.27",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.19",
+    "zod": "^4.6.7"
   }
 }

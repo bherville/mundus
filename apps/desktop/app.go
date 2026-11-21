@@ -23,6 +23,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/backup"
 	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -56,8 +57,10 @@ type App struct {
 	backupm    *backup.Manager
 	profilem   *profile.Manager
 	storer     store.LocalStorer
-	queuem     *queue.Manager
-	socialc    *social.Client
+	queuem      *queue.Manager
+	accountc    *account.Client
+	openURLFunc func(string) error
+	socialc     *social.Client
 	socials    *social.StreamManager
 	vendorm    *vendors.Manager
 	mcpHTTP    *mcp.HTTPServer
@@ -221,13 +224,19 @@ func (a *App) startup(ctx context.Context) {
 	if cfg, err := a.storer.GetConfig(); err == nil {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
 
+		// Initialize Mundus Account client
+		a.accountc = account.NewClient(cfg.AccountSessionToken)
+		a.accountc.SetOnUnauthorized(a.handleAccountSessionRevoked)
+		a.accountc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceMundusAccount))
+
 		// Initialize Social client & real-time notification stream if configured
 		a.socialc = social.NewClient(cfg.SocialToken)
+		a.socialc.SetTokenProvider(a.resolveSocialToken)
 		a.socialc.SetOnUnauthorized(a.handleSocialAccountRevoked)
 		if a.storer != nil {
 			a.socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceSocialSharing))
 		}
-		if privacy.IsEnabled(cfg, privacy.ServiceSocialSharing) && cfg.SocialToken != "" {
+		if privacy.IsEnabled(cfg, privacy.ServiceSocialSharing) && a.resolveSocialToken() != "" {
 			a.startSocialStream(cfg)
 		}
 
@@ -413,15 +422,27 @@ func (a *App) onPrivacyServiceDisabled(id privacy.ServiceID, cfg store.Config) {
 			a.socials = nil
 		}
 		a.mu.Unlock()
+	case privacy.ServiceMundusAccount:
+		a.mu.Lock()
+		if a.accountc != nil {
+			a.accountc.SetToken("")
+		}
+		a.mu.Unlock()
 	}
 }
 
 func (a *App) onPrivacyServiceEnabled(id privacy.ServiceID, cfg store.Config) {
 	switch id {
 	case privacy.ServiceSocialSharing:
-		if cfg.SocialToken != "" {
+		if a.resolveSocialToken() != "" {
 			a.startSocialStream(cfg)
 		}
+	case privacy.ServiceMundusAccount:
+		a.mu.Lock()
+		if a.accountc != nil && cfg.AccountSessionToken != "" {
+			a.accountc.SetToken(cfg.AccountSessionToken)
+		}
+		a.mu.Unlock()
 	}
 }
 
@@ -490,12 +511,19 @@ func (a *App) handleSocialAccountRevoked() {
 }
 
 func (a *App) startSocialStream(cfg store.Config) {
+	token := cfg.SocialToken
+	if token == "" && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) {
+		token = cfg.AccountSessionToken
+	}
+	if token == "" {
+		return
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.socials != nil {
 		a.socials.Stop()
 	}
-	a.socials = social.NewStreamManager(cfg.SocialToken, a.handleSocialStreamEvent)
+	a.socials = social.NewStreamManager(token, a.handleSocialStreamEvent)
 	a.socials.Start()
 }
 
@@ -2223,6 +2251,20 @@ func (a *App) LinkAuthors(alias string, authors []domain.FollowedAuthor) error {
 
 // === Social Layer Wails Methods ===
 
+func (a *App) resolveSocialToken() string {
+	if a.storer == nil {
+		return ""
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return ""
+	}
+	if cfg.AccountSessionToken != "" && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) {
+		return cfg.AccountSessionToken
+	}
+	return cfg.SocialToken
+}
+
 func (a *App) getSocialClient() *social.Client {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -2234,6 +2276,7 @@ func (a *App) getSocialClient() *social.Client {
 	}
 	if a.socialc == nil {
 		a.socialc = social.NewClient(token)
+		a.socialc.SetTokenProvider(a.resolveSocialToken)
 		a.socialc.SetOnUnauthorized(a.handleSocialAccountRevoked)
 		if a.storer != nil {
 			a.socialc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceSocialSharing))
@@ -2255,7 +2298,7 @@ func (a *App) requireSocialEnabled() (store.Config, error) {
 	if err := privacy.RequireEnabled(cfg, privacy.ServiceSocialSharing); err != nil {
 		return cfg, fmt.Errorf("social sharing is disabled in privacy settings: %w", err)
 	}
-	if cfg.SocialToken == "" {
+	if cfg.SocialToken == "" && !(cfg.AccountSessionToken != "" && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount)) {
 		return cfg, fmt.Errorf("social token not configured")
 	}
 	return cfg, nil
@@ -3151,4 +3194,253 @@ func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.Submit
 		ctx = context.Background()
 	}
 	return a.getFeedbackClient().Submit(ctx, req)
+}
+
+// === Mundus Account Wails Methods ===
+
+func (a *App) getAccountClient() *account.Client {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var token string
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			token = cfg.AccountSessionToken
+		}
+	}
+	if a.accountc == nil {
+		a.accountc = account.NewClient(token)
+		a.accountc.SetOnUnauthorized(a.handleAccountSessionRevoked)
+		if a.storer != nil {
+			a.accountc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceMundusAccount))
+		}
+	} else {
+		a.accountc.SetToken(token)
+	}
+	return a.accountc
+}
+
+func (a *App) getOpenURLFunc() func(string) error {
+	a.mu.RLock()
+	fn := a.openURLFunc
+	a.mu.RUnlock()
+	if fn != nil {
+		return fn
+	}
+	return browser.OpenURL
+}
+
+func (a *App) handleAccountSessionRevoked() {
+	if a.storer != nil {
+		if cfg, err := a.storer.GetConfig(); err == nil {
+			cfg.AccountUserID = ""
+			cfg.AccountAuthUserID = ""
+			cfg.AccountHandle = ""
+			cfg.AccountDisplayName = ""
+			cfg.AccountEmail = ""
+			cfg.AccountEmailVerified = false
+			cfg.AccountSessionToken = ""
+			cfg.AccountLinkedProviders = nil
+			_ = a.storer.SaveConfig(cfg)
+		}
+	}
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "account-updated", nil)
+	}
+}
+
+func (a *App) applyAccountSessionToConfig(sess *account.AccountSession, token string) {
+	if a.storer == nil || sess == nil {
+		return
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return
+	}
+	cfg.AccountUserID = sess.UserID
+	cfg.AccountAuthUserID = sess.AuthUserID
+	cfg.AccountHandle = sess.Handle
+	cfg.AccountDisplayName = sess.DisplayName
+	cfg.AccountEmail = sess.Email
+	cfg.AccountEmailVerified = sess.EmailVerified
+	if token != "" {
+		cfg.AccountSessionToken = token
+	}
+	providers := make([]store.AccountLinkedProvider, 0, len(sess.LinkedProviders))
+	for _, p := range sess.LinkedProviders {
+		providers = append(providers, store.AccountLinkedProvider{
+			Provider:  p.Provider,
+			AccountID: p.AccountID,
+			Scopes:    p.Scopes,
+			LinkedAt:  p.LinkedAt,
+		})
+	}
+	cfg.AccountLinkedProviders = providers
+
+	// Keep social metadata aligned when account owns a handle
+	if sess.Handle != "" {
+		cfg.SocialUserID = sess.UserID
+		cfg.SocialHandle = sess.Handle
+		cfg.SocialDisplayName = sess.DisplayName
+		if sess.Email != "" {
+			cfg.SocialEmail = sess.Email
+			cfg.SocialEmailVerified = sess.EmailVerified
+		}
+	}
+	_ = a.storer.SaveConfig(cfg)
+
+	if privacy.IsEnabled(cfg, privacy.ServiceSocialSharing) && a.resolveSocialToken() != "" {
+		a.startSocialStream(cfg)
+	}
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "account-updated", sess)
+	}
+}
+
+func (a *App) requireAccountEnabled() (store.Config, error) {
+	if a.storer == nil {
+		return store.Config{}, fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return store.Config{}, err
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceMundusAccount); err != nil {
+		return cfg, fmt.Errorf("mundus account is disabled in privacy settings: %w", err)
+	}
+	return cfg, nil
+}
+
+// StartAccountLogin opens the system browser for Google or GitLab sign-in and stores the Mundus Account session.
+func (a *App) StartAccountLogin(provider string) (*account.AccountSession, error) {
+	if _, err := a.requireAccountEnabled(); err != nil {
+		return nil, err
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	c := a.getAccountClient()
+	res, err := account.LoginWithBrowser(ctx, c, provider, a.getOpenURLFunc())
+	if err != nil {
+		return nil, err
+	}
+	c.SetToken(res.Token)
+	a.applyAccountSessionToConfig(&res.Account, res.Token)
+	return &res.Account, nil
+}
+
+// StartProviderLink opens the browser to link an additional OAuth provider onto the active Mundus Account.
+func (a *App) StartProviderLink(provider string) (*account.AccountSession, error) {
+	cfg, err := a.requireAccountEnabled()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AccountSessionToken == "" {
+		return nil, fmt.Errorf("sign in with a Mundus Account first")
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	c := a.getAccountClient()
+	res, err := account.LinkProviderWithBrowser(ctx, c, provider, a.getOpenURLFunc())
+	if err != nil {
+		return nil, err
+	}
+	a.applyAccountSessionToConfig(&res.Account, res.Token)
+	return &res.Account, nil
+}
+
+// GetAccountStatus returns the current Mundus Account session (or nil if signed out).
+func (a *App) GetAccountStatus() (*account.AccountSession, error) {
+	cfg, err := a.requireAccountEnabled()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AccountSessionToken == "" {
+		return nil, nil
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	c := a.getAccountClient()
+	sess, err := c.GetSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a.applyAccountSessionToConfig(sess, "")
+	return sess, nil
+}
+
+// LinkLegacySocialHandle links the user's existing legacy social @handle token onto their Mundus Account.
+func (a *App) LinkLegacySocialHandle() (*account.LinkLegacyResponse, error) {
+	cfg, err := a.requireAccountEnabled()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AccountSessionToken == "" {
+		return nil, fmt.Errorf("sign in with a Mundus Account first")
+	}
+	if cfg.SocialToken == "" {
+		return nil, fmt.Errorf("no legacy social handle token found to link")
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	c := a.getAccountClient()
+	res, err := c.LinkLegacyHandle(ctx, cfg.SocialToken)
+	if err != nil {
+		return nil, err
+	}
+	if sess, err := c.GetSession(ctx); err == nil {
+		a.applyAccountSessionToConfig(sess, "")
+	}
+	return res, nil
+}
+
+// UnlinkAccountProvider unlinks a secondary OAuth provider from the signed-in Mundus Account.
+func (a *App) UnlinkAccountProvider(provider string) (*account.AccountSession, error) {
+	cfg, err := a.requireAccountEnabled()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AccountSessionToken == "" {
+		return nil, fmt.Errorf("sign in with a Mundus Account first")
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	c := a.getAccountClient()
+	if err := c.UnlinkIdentity(ctx, provider); err != nil {
+		return nil, err
+	}
+	sess, err := c.GetSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a.applyAccountSessionToConfig(sess, "")
+	return sess, nil
+}
+
+// SignOutAccount revokes the Mundus Account session and clears local account credentials.
+func (a *App) SignOutAccount() error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.AccountSessionToken != "" && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) {
+		ctx := a.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		_ = a.getAccountClient().SignOut(ctx)
+	}
+	a.handleAccountSessionRevoked()
+	return nil
 }

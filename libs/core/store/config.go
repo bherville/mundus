@@ -102,6 +102,23 @@ type Config struct {
 	CharacterAutoSwitch      domain.CharacterAutoSwitchConfig `json:"character_auto_switch" mapstructure:"character_auto_switch"`
 	FeedbackEnabled          bool                           `json:"feedback_enabled" mapstructure:"feedback_enabled"`
 	FeedbackMetadataMode     string                         `json:"feedback_metadata_mode,omitempty" mapstructure:"feedback_metadata_mode"`
+	MundusAccountEnabled     bool                           `json:"mundus_account_enabled" mapstructure:"mundus_account_enabled"`
+	AccountUserID            string                         `json:"account_user_id,omitempty" mapstructure:"account_user_id"`
+	AccountAuthUserID        string                         `json:"account_auth_user_id,omitempty" mapstructure:"account_auth_user_id"`
+	AccountHandle            string                         `json:"account_handle,omitempty" mapstructure:"account_handle"`
+	AccountDisplayName       string                         `json:"account_display_name,omitempty" mapstructure:"account_display_name"`
+	AccountEmail             string                         `json:"account_email,omitempty" mapstructure:"account_email"`
+	AccountEmailVerified     bool                           `json:"account_email_verified,omitempty" mapstructure:"account_email_verified"`
+	AccountSessionToken      string                         `json:"account_session_token,omitempty" mapstructure:"account_session_token"`
+	AccountLinkedProviders   []AccountLinkedProvider        `json:"account_linked_providers,omitempty" mapstructure:"account_linked_providers"`
+}
+
+// AccountLinkedProvider stores cached metadata for a third-party identity linked to the user's Mundus Account.
+type AccountLinkedProvider struct {
+	Provider  string   `json:"provider" mapstructure:"provider"`
+	AccountID string   `json:"account_id" mapstructure:"account_id"`
+	Scopes    []string `json:"scopes,omitempty" mapstructure:"scopes"`
+	LinkedAt  string   `json:"linked_at,omitempty" mapstructure:"linked_at"`
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.

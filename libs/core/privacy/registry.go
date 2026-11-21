@@ -13,6 +13,7 @@ const (
 	ServiceSocialSharing  ServiceID = "social_sharing"
 	ServiceWeeklyVendors  ServiceID = "weekly_vendors"
 	ServiceFeedback       ServiceID = "feedback"
+	ServiceMundusAccount  ServiceID = "mundus_account"
 )
 
 // ServiceCategory groups related external services.
@@ -23,6 +24,7 @@ const (
 	CategoryNetwork ServiceCategory = "network"
 	CategoryMedia   ServiceCategory = "media"
 	CategorySocial  ServiceCategory = "social"
+	CategoryAccount ServiceCategory = "account"
 )
 
 // ServiceDefinition provides declarative metadata for a privacy-controlled service.
@@ -133,6 +135,18 @@ var allRegisteredServices = []ServiceDefinition{
 		},
 		TitleKey: "settings.privacy.feedbackTitle",
 		DescKey:  "settings.privacy.feedbackDesc",
+	},
+	{
+		ID:          ServiceMundusAccount,
+		ConfigKey:   "mundus_account_enabled",
+		Category:    CategoryAccount,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://apps.bherville.com/mundus/api/auth/*",
+			"https://apps.bherville.com/mundus/api/v1/account/*",
+		},
+		TitleKey: "settings.privacy.mundusAccountTitle",
+		DescKey:  "settings.privacy.mundusAccountDesc",
 	},
 }
 

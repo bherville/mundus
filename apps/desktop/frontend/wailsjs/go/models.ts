@@ -1314,6 +1314,24 @@ export namespace store {
       this.saved_variables_path = source["saved_variables_path"];
     }
   }
+  export class AccountLinkedProvider {
+    provider: string;
+    account_id: string;
+    scopes?: string[];
+    linked_at?: string;
+
+    static createFrom(source: any = {}) {
+      return new AccountLinkedProvider(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.provider = source["provider"];
+      this.account_id = source["account_id"];
+      this.scopes = source["scopes"] || [];
+      this.linked_at = source["linked_at"];
+    }
+  }
   export class Config {
     addon_path: string;
     saved_variables_path: string;
@@ -1385,6 +1403,15 @@ export namespace store {
     character_auto_switch?: domain.CharacterAutoSwitchConfig;
     feedback_enabled?: boolean;
     feedback_metadata_mode?: string;
+    mundus_account_enabled?: boolean;
+    account_user_id?: string;
+    account_auth_user_id?: string;
+    account_handle?: string;
+    account_display_name?: string;
+    account_email?: string;
+    account_email_verified?: boolean;
+    account_session_token?: string;
+    account_linked_providers?: AccountLinkedProvider[];
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -1480,6 +1507,15 @@ export namespace store {
       );
       this.feedback_enabled = source["feedback_enabled"];
       this.feedback_metadata_mode = source["feedback_metadata_mode"];
+      this.mundus_account_enabled = source["mundus_account_enabled"];
+      this.account_user_id = source["account_user_id"];
+      this.account_auth_user_id = source["account_auth_user_id"];
+      this.account_handle = source["account_handle"];
+      this.account_display_name = source["account_display_name"];
+      this.account_email = source["account_email"];
+      this.account_email_verified = source["account_email_verified"];
+      this.account_session_token = source["account_session_token"];
+      this.account_linked_providers = source["account_linked_providers"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -2232,10 +2268,90 @@ export namespace feedback {
       this.categories = source["categories"];
       this.feedback_enabled = source["feedback_enabled"];
       this.feedback_metadata_mode = source["feedback_metadata_mode"];
+      this.mundus_account_enabled = source["mundus_account_enabled"];
+      this.account_user_id = source["account_user_id"];
+      this.account_auth_user_id = source["account_auth_user_id"];
+      this.account_handle = source["account_handle"];
+      this.account_display_name = source["account_display_name"];
+      this.account_email = source["account_email"];
+      this.account_email_verified = source["account_email_verified"];
+      this.account_session_token = source["account_session_token"];
+      this.account_linked_providers = source["account_linked_providers"];
       this.include_version_info = source["include_version_info"];
       this.include_system_info = source["include_system_info"];
       this.include_diagnostics = source["include_diagnostics"];
       this.contact_handle = source["contact_handle"];
+    }
+  }
+}
+
+export namespace account {
+  export class LinkedProvider {
+    provider: string;
+    account_id: string;
+    scopes: string[];
+    linked_at: string;
+
+    static createFrom(source: any = {}) {
+      return new LinkedProvider(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.provider = source["provider"];
+      this.account_id = source["account_id"];
+      this.scopes = source["scopes"] || [];
+      this.linked_at = source["linked_at"];
+    }
+  }
+
+  export class AccountSession {
+    user_id: string;
+    auth_user_id: string;
+    handle: string;
+    display_name: string;
+    email: string;
+    email_verified: boolean;
+    image: string;
+    auth_method: string;
+    linked_providers: LinkedProvider[];
+
+    static createFrom(source: any = {}) {
+      return new AccountSession(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.user_id = source["user_id"];
+      this.auth_user_id = source["auth_user_id"];
+      this.handle = source["handle"];
+      this.display_name = source["display_name"];
+      this.email = source["email"];
+      this.email_verified = source["email_verified"];
+      this.image = source["image"];
+      this.auth_method = source["auth_method"];
+      this.linked_providers = (source["linked_providers"] || []).map(
+        (p: any) => new LinkedProvider(p),
+      );
+    }
+  }
+
+  export class LinkLegacyResponse {
+    success: boolean;
+    user_id: string;
+    handle: string;
+    display_name: string;
+
+    static createFrom(source: any = {}) {
+      return new LinkLegacyResponse(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.success = source["success"];
+      this.user_id = source["user_id"];
+      this.handle = source["handle"];
+      this.display_name = source["display_name"];
     }
   }
 }

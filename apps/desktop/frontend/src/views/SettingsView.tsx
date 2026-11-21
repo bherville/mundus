@@ -8,11 +8,13 @@ import {
   Cloud,
   Shield,
   AlertTriangle,
+  UserCheck,
 } from "lucide-react";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { AppearanceSettings } from "./settings/AppearanceSettings";
 import { DirectorySettings } from "./settings/DirectorySettings";
 import { BackupSettings } from "./settings/BackupSettings";
+import { AccountSettings } from "./settings/AccountSettings";
 import { PrivacySettings } from "./settings/PrivacySettings";
 import { AdvancedSettings } from "./settings/AdvancedSettings";
 import { useTranslation } from "react-i18next";
@@ -74,6 +76,12 @@ export function SettingsView({ subView }: SettingsViewProps) {
       keywords: ["backup", "cloud", "sync", "google drive", "s3"],
     },
     {
+      id: "account",
+      label: t("settings.account.title", "Mundus Account"),
+      icon: UserCheck,
+      keywords: ["account", "login", "sign in", "google", "gitlab", "handle", "identity"],
+    },
+    {
       id: "privacy",
       label: t("settings.privacy.title"),
       icon: Shield,
@@ -121,6 +129,8 @@ export function SettingsView({ subView }: SettingsViewProps) {
         return <DirectorySettings />;
       case "backups":
         return <BackupSettings />;
+      case "account":
+        return <AccountSettings />;
       case "privacy":
         return <PrivacySettings />;
       case "advanced":

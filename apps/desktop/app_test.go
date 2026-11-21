@@ -5,11 +5,13 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
@@ -270,8 +272,8 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	app := &App{storer: mock}
 
 	defs := app.GetPrivacyDefinitions()
-	if len(defs) != 7 {
-		t.Fatalf("expected 7 definitions, got %d", len(defs))
+	if len(defs) != 8 {
+		t.Fatalf("expected 8 definitions, got %d", len(defs))
 	}
 
 	if !app.CheckPrivacyService("share_shortener") {
@@ -774,5 +776,114 @@ MundusProfiler_SavedVars = {
 	}
 	if after.TotalSpikes != 0 || !after.Settings.Continuous || after.Settings.SpikeThresholdMs != 45 {
 		t.Fatalf("expected cleared runtime data with preserved settings, got %+v", after)
+	}
+}
+
+func TestApp_MundusAccountLifecycleAndPrivacy(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/account/desktop-exchange":
+			_ = json.NewEncoder(w).Encode(account.DesktopExchangeResponse{
+				Token: "acct-token-1",
+				Account: account.AccountSession{
+					UserID:      "u-acc-1",
+					AuthUserID:  "ba-acc-1",
+					Handle:      "cyrodiil_warden",
+					DisplayName: "Cyrodiil Warden",
+					Email:       "warden@example.com",
+					AuthMethod:  "better_auth",
+					LinkedProviders: []account.LinkedProvider{
+						{Provider: "google", AccountID: "g-1", Scopes: []string{"email"}},
+					},
+				},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/account/session":
+			_ = json.NewEncoder(w).Encode(account.AccountSession{
+				UserID:      "u-legacy-1",
+				AuthUserID:  "ba-acc-1",
+				Handle:      "legacy_warden",
+				DisplayName: "Legacy Warden",
+				Email:       "warden@example.com",
+				AuthMethod:  "better_auth",
+				LinkedProviders: []account.LinkedProvider{
+					{Provider: "google", AccountID: "g-1", Scopes: []string{"email"}},
+				},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/account/link-legacy":
+			_ = json.NewEncoder(w).Encode(account.LinkLegacyResponse{
+				Success:     true,
+				UserID:      "u-legacy-1",
+				Handle:      "legacy_warden",
+				DisplayName: "Legacy Warden",
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/api/auth/sign-out":
+			w.WriteHeader(http.StatusOK)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ts.Close()
+
+	mock := &mockStore{
+		cfg: store.Config{
+			MundusAccountEnabled: false,
+			SocialToken:          "legacy-social-tok",
+		},
+	}
+
+	app := &App{
+		storer: mock,
+	}
+	app.accountc = account.NewClient("")
+	app.accountc.SetBaseURL(ts.URL)
+	app.accountc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, mock, privacy.ServiceMundusAccount))
+	app.openURLFunc = func(startURL string) error {
+		parsed, err := url.Parse(startURL)
+		if err != nil {
+			return err
+		}
+		cb := parsed.Query().Get("redirect_uri") + "?code=ok-code&state=" + url.QueryEscape(parsed.Query().Get("state"))
+		go func() {
+			resp, err := (&http.Client{}).Get(cb)
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+		}()
+		return nil
+	}
+
+	// 1. Disabled in Privacy Settings -> blocked
+	if _, err := app.GetAccountStatus(); err == nil {
+		t.Fatal("expected GetAccountStatus to fail when mundus_account is disabled")
+	}
+	if _, err := app.StartAccountLogin("google"); err == nil {
+		t.Fatal("expected StartAccountLogin to fail when mundus_account is disabled")
+	}
+
+	// 2. Enable in Privacy Settings -> login succeeds and persists config
+	mock.cfg.MundusAccountEnabled = true
+	sess, err := app.StartAccountLogin("google")
+	if err != nil {
+		t.Fatalf("StartAccountLogin failed: %v", err)
+	}
+	if sess.Handle != "cyrodiil_warden" || mock.cfg.AccountSessionToken != "acct-token-1" {
+		t.Fatalf("unexpected login result: sess=%+v cfgToken=%q", sess, mock.cfg.AccountSessionToken)
+	}
+
+	// 3. Link legacy handle updates config handle
+	linkRes, err := app.LinkLegacySocialHandle()
+	if err != nil {
+		t.Fatalf("LinkLegacySocialHandle failed: %v", err)
+	}
+	if linkRes.Handle != "legacy_warden" || mock.cfg.AccountHandle != "legacy_warden" || mock.cfg.SocialHandle != "legacy_warden" {
+		t.Fatalf("unexpected legacy link state: linkRes=%+v cfg=%+v", linkRes, mock.cfg)
+	}
+
+	// 4. SignOut clears local account state
+	if err := app.SignOutAccount(); err != nil {
+		t.Fatalf("SignOutAccount failed: %v", err)
+	}
+	if mock.cfg.AccountSessionToken != "" || mock.cfg.AccountHandle != "" {
+		t.Fatalf("expected account credentials cleared after SignOutAccount, got %+v", mock.cfg)
 	}
 }

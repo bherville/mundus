@@ -1,4 +1,10 @@
+import { Hono } from "hono";
+import { cors } from "hono/cors";
 import { UserNotificationHub } from "./hub";
+import { createAuth } from "./auth";
+import { resolveAuthContext } from "./middleware/auth";
+import { createAccountRouter } from "./routes/account";
+import type { Env } from "./types";
 import {
   sendTransactionalEmail,
   buildRecoveryEmail,
@@ -19,21 +25,48 @@ import { handleVendorAdminRequest, isPurgeHoldActive } from "./adminVendors";
 
 export { UserNotificationHub };
 
-interface Env {
-  DB: any;
-  NOTIFICATION_HUB: any;
-  ADMIN_API_TOKEN?: string;
-  CF_ACCESS_TEAM_DOMAIN?: string;
-  CF_ACCESS_AUD?: string;
-  RESEND_API_KEY?: string;
-  EMAIL_FROM?: string;
-  EMAIL_WEBHOOK_URL?: string;
-  EMAIL_WEBHOOK_SECRET?: string;
-  DORMANCY_WARN_DAYS?: string;
-  DORMANCY_EXPIRE_DAYS?: string;
-  GITLAB_FEEDBACK_TOKEN?: string;
-  GITLAB_PROJECT_ID?: string;
-}
+const honoApp = new Hono<{ Bindings: Env }>();
+
+honoApp.use(
+  "*",
+  cors({
+    origin: (origin) => {
+      if (
+        origin === "https://apps.bherville.com" ||
+        origin.startsWith("http://localhost:") ||
+        origin.startsWith("http://127.0.0.1:")
+      ) {
+        return origin;
+      }
+      return "https://apps.bherville.com";
+    },
+    allowHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Mundus-Client",
+      "X-Admin-Token",
+    ],
+    allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    credentials: true,
+    maxAge: 86400,
+  }),
+);
+
+// Better Auth endpoints (/mundus/api/auth/* and /api/auth/* alias)
+honoApp.all("/mundus/api/auth/*", (c) => {
+  return createAuth(c.env).handler(c.req.raw);
+});
+honoApp.all("/api/auth/*", (c) => {
+  const url = new URL(c.req.url);
+  url.pathname = url.pathname.replace(/^\/api\/auth/, "/mundus/api/auth");
+  const rewritten = new Request(url.toString(), c.req.raw);
+  return createAuth(c.env).handler(rewritten);
+});
+
+// Modular Account & Cloud Feature routers
+const accountRouter = createAccountRouter();
+honoApp.route("/mundus/api/v1/account", accountRouter);
+honoApp.route("/api/v1/account", accountRouter);
 
 // In-memory sliding window rate limiter with bounded capacity and TTL sweep
 const MAX_RATE_LIMIT_ENTRIES = 1000;
@@ -554,6 +587,16 @@ export default {
     }
 
     const url = new URL(request.url);
+
+    // Delegate Better Auth & modular Account/Cloud Hono routes
+    if (
+      url.pathname.startsWith("/mundus/api/auth/") ||
+      url.pathname.startsWith("/api/auth/") ||
+      url.pathname.startsWith("/mundus/api/v1/account") ||
+      url.pathname.startsWith("/api/v1/account")
+    ) {
+      return honoApp.fetch(request, env, ctx);
+    }
 
     // Admin Web Console Routing: Proxy /mundus/admin* and /admin* to Cloudflare Pages
     if (
@@ -2439,18 +2482,25 @@ export default {
       return jsonResponse({ error: "Admin endpoint not found: " + path }, 404);
     }
 
-    // Authenticate all remaining endpoints via Bearer token
+    // Authenticate all remaining endpoints via unified auth (Better Auth session/bearer OR legacy social Bearer token)
     const authHeader = request.headers.get("Authorization");
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    const cookieHeader = request.headers.get("Cookie");
+    if (
+      (!authHeader || !authHeader.startsWith("Bearer ")) &&
+      (!cookieHeader || !cookieHeader.includes("better-auth"))
+    ) {
       return jsonResponse({ error: "Unauthorized: Missing Bearer token" }, 401);
     }
-    const token = authHeader.slice("Bearer ".length).trim();
-    const tokenHash = await hashToken(token);
+
+    const authCtx = await resolveAuthContext(request, env);
+    if (!authCtx) {
+      return jsonResponse({ error: "Unauthorized: Invalid token" }, 401);
+    }
 
     const currentUser: any = await env.DB.prepare(
-      "SELECT id, handle, display_name, email, email_verified, privacy_mode, discoverability_mode, sharing_mode, last_active_at, created_at, updated_at FROM users WHERE token_hash = ?",
+      "SELECT id, handle, display_name, email, email_verified, privacy_mode, discoverability_mode, sharing_mode, last_active_at, created_at, updated_at FROM users WHERE id = ?",
     )
-      .bind(tokenHash)
+      .bind(authCtx.userId)
       .first();
 
     if (!currentUser) {

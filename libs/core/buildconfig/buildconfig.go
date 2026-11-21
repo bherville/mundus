@@ -84,6 +84,14 @@ func GetSocialBaseURL() string {
 	return CloudflareSocialURL
 }
 
+// GetAccountBaseURL returns the configured Mundus Account API base URL based on environment.
+func GetAccountBaseURL() string {
+	if envURL := os.Getenv("MUNDUS_ACCOUNT_URL"); envURL != "" {
+		return envURL
+	}
+	return GetSocialBaseURL()
+}
+
 // GetLegacyAddonsURL returns the legacy addon registry URL for fallback checks.
 func GetLegacyAddonsURL() string {
 	return LegacyAddonsURL

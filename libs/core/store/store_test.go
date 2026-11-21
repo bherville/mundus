@@ -1179,39 +1179,40 @@ func TestConfig_AcknowledgedPrivacyServicesRoundTrip(t *testing.T) {
 		"remote_media":    true,
 		"weekly_vendors":  true,
 		"social_sharing":  true,
+		"feedback":        true,
 	}
 	if err := s.SaveConfig(cfg); err != nil {
 		t.Fatalf("SaveConfig initial failed: %v", err)
 	}
 
-	// Simulate acknowledging newly added feedback service
+	// Simulate acknowledging newly added mundus_account service
 	loaded, err := s.GetConfig()
 	if err != nil {
 		t.Fatalf("GetConfig after initial save failed: %v", err)
 	}
-	if unack := privacy.UnacknowledgedServices(loaded.AcknowledgedPrivacyServices); len(unack) != 1 || unack[0].ID != privacy.ServiceFeedback {
-		t.Fatalf("Expected only feedback unacknowledged, got %+v", unack)
+	if unack := privacy.UnacknowledgedServices(loaded.AcknowledgedPrivacyServices); len(unack) != 1 || unack[0].ID != privacy.ServiceMundusAccount {
+		t.Fatalf("Expected only mundus_account unacknowledged, got %+v", unack)
 	}
 
-	loaded.AcknowledgedPrivacyServices[string(privacy.ServiceFeedback)] = true
-	loaded.FeedbackEnabled = false
+	loaded.AcknowledgedPrivacyServices[string(privacy.ServiceMundusAccount)] = true
+	loaded.MundusAccountEnabled = false
 	loaded.FeedbackMetadataMode = "version_only"
 	if err := s.SaveConfig(loaded); err != nil {
-		t.Fatalf("SaveConfig after feedback acknowledgment failed: %v", err)
+		t.Fatalf("SaveConfig after mundus_account acknowledgment failed: %v", err)
 	}
 
 	reloaded, err := s.GetConfig()
 	if err != nil {
 		t.Fatalf("GetConfig reload failed: %v", err)
 	}
-	if !reloaded.AcknowledgedPrivacyServices[string(privacy.ServiceFeedback)] {
-		t.Fatalf("Expected feedback to remain acknowledged after reload")
+	if !reloaded.AcknowledgedPrivacyServices[string(privacy.ServiceMundusAccount)] {
+		t.Fatalf("Expected mundus_account to remain acknowledged after reload")
 	}
 	if unack := privacy.UnacknowledgedServices(reloaded.AcknowledgedPrivacyServices); len(unack) != 0 {
 		t.Fatalf("Expected 0 unacknowledged services after reload, got %+v", unack)
 	}
-	if reloaded.FeedbackEnabled {
-		t.Errorf("Expected FeedbackEnabled = false after reload, got true")
+	if reloaded.MundusAccountEnabled {
+		t.Errorf("Expected MundusAccountEnabled = false after reload, got true")
 	}
 	if reloaded.FeedbackMetadataMode != "version_only" {
 		t.Errorf("Expected FeedbackMetadataMode = version_only, got %q", reloaded.FeedbackMetadataMode)
