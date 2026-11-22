@@ -23,6 +23,7 @@ type ManifestInfo struct {
 	DependsOn      string
 	SavedVariables string
 	Description    string
+	IsLibrary      bool
 }
 
 // ParseManifest reads an ESO Addon manifest file and extracts its metadata.
@@ -51,5 +52,6 @@ func ParseManifestFromReader(r io.Reader) (ManifestInfo, error) {
 		DependsOn:      domain.CleanString(m.DependsOn),
 		SavedVariables: domain.CleanString(m.SavedVariables),
 		Description:    domain.CleanString(m.Description),
+		IsLibrary:      m.IsLibrary,
 	}, nil
 }

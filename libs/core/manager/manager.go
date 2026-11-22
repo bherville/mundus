@@ -17,6 +17,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/provider"
 	"gitlab.com/bherville/mundus/libs/core/search"
 	"gitlab.com/bherville/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/tags"
 )
 
 // AddonManager is the single public API for addon operations.
@@ -368,7 +369,200 @@ func (m *AddonManager) ListInstalledForScope(scope string) ([]domain.Addon, erro
 		}
 	}
 
+	// Attach source-derived tags and user-assigned tags
+	for i := range addons {
+		folderName := filepath.Base(addons[i].InstalledPath)
+		addons[i].SourceTags = tags.ComputeAddonSourceTags(
+			addons[i].Metadata.Category,
+			addons[i].IsLibrary,
+			addons[i].Metadata.Tags,
+		)
+		if err == nil && len(cfg.AddonTags) > 0 {
+			if rawUser := lookupAddonTags(cfg.AddonTags, folderName); len(rawUser) > 0 {
+				addons[i].Tags = tags.NormalizeTagsLossy(rawUser)
+			}
+		}
+	}
+
 	return addons, nil
+}
+
+// AddonTagUpdateResult summarizes an addon tag mutation and any profile addon tag rules impacted by the change.
+type AddonTagUpdateResult struct {
+	AddonFolder      string   `json:"addon_folder"`
+	Tags             []string `json:"tags"`
+	SourceTags       []string `json:"source_tags,omitempty"`
+	AffectedProfiles []string `json:"affected_profiles,omitempty"`
+	SyncedProfiles   []string `json:"synced_profiles,omitempty"`
+}
+
+func lookupAddonTags(m map[string][]string, folderName string) []string {
+	if len(m) == 0 {
+		return nil
+	}
+	if direct, ok := m[folderName]; ok {
+		return direct
+	}
+	for k, v := range m {
+		if strings.EqualFold(k, folderName) {
+			return v
+		}
+	}
+	return nil
+}
+
+// SetAddonTags validates, normalizes, and persists user-assigned tags for an installed addon
+// (matched by folder name, metadata ID, or display name). When syncAffectedProfiles is true,
+// any profile whose AddonTagRules match the old or new tags is synced to its linked characters.
+func (m *AddonManager) SetAddonTags(addonKeyOrFolder string, rawTags []string, syncAffectedProfiles bool) (AddonTagUpdateResult, error) {
+	normalized, err := tags.NormalizeTags(rawTags)
+	if err != nil {
+		return AddonTagUpdateResult{}, err
+	}
+
+	installed, err := m.ListInstalled()
+	if err != nil {
+		return AddonTagUpdateResult{}, err
+	}
+
+	needle := strings.TrimSpace(addonKeyOrFolder)
+	var target *domain.Addon
+	var targetFolder string
+	for i := range installed {
+		fn := filepath.Base(installed[i].InstalledPath)
+		if strings.EqualFold(fn, needle) ||
+			(installed[i].Metadata.ID != "" && strings.EqualFold(installed[i].Metadata.ID, needle)) {
+			target = &installed[i]
+			targetFolder = fn
+			break
+		}
+	}
+	if target == nil {
+		for i := range installed {
+			if strings.EqualFold(installed[i].Metadata.Name, needle) {
+				target = &installed[i]
+				targetFolder = filepath.Base(installed[i].InstalledPath)
+				break
+			}
+		}
+	}
+	if target == nil || targetFolder == "" {
+		return AddonTagUpdateResult{}, fmt.Errorf("installed addon %q not found", addonKeyOrFolder)
+	}
+
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return AddonTagUpdateResult{}, err
+	}
+	if cfg.AddonTags == nil {
+		cfg.AddonTags = make(map[string][]string)
+	}
+
+	oldEffective := tags.MergeTags(target.SourceTags, target.Tags)
+
+	for k := range cfg.AddonTags {
+		if strings.EqualFold(k, targetFolder) && k != targetFolder {
+			delete(cfg.AddonTags, k)
+		}
+	}
+	if len(normalized) == 0 {
+		delete(cfg.AddonTags, targetFolder)
+	} else {
+		cfg.AddonTags[targetFolder] = normalized
+	}
+
+	if err := m.storer.SaveConfig(cfg); err != nil {
+		return AddonTagUpdateResult{}, err
+	}
+
+	newEffective := tags.MergeTags(target.SourceTags, normalized)
+
+	res := AddonTagUpdateResult{
+		AddonFolder: targetFolder,
+		Tags:        normalized,
+		SourceTags:  target.SourceTags,
+	}
+
+	pm := profile.NewManager(m.storer)
+	if profiles, pErr := pm.ListProfiles(); pErr == nil {
+		for _, p := range profiles {
+			if len(p.AddonTagRules) == 0 {
+				continue
+			}
+			impacted := false
+			for _, rule := range p.AddonTagRules {
+				if tags.MatchesTagRule(oldEffective, rule.Tags, rule.MatchMode) ||
+					tags.MatchesTagRule(newEffective, rule.Tags, rule.MatchMode) {
+					impacted = true
+					break
+				}
+			}
+			if impacted {
+				res.AffectedProfiles = append(res.AffectedProfiles, p.ID)
+				if syncAffectedProfiles {
+					if syncErr := pm.SyncProfileToLinkedCharacters(p.ID); syncErr == nil {
+						res.SyncedProfiles = append(res.SyncedProfiles, p.ID)
+					}
+				}
+			}
+		}
+	}
+
+	return res, nil
+}
+
+// ListAllAddonTags returns sorted unique canonical user+source tags across all installed addons.
+func (m *AddonManager) ListAllAddonTags() ([]string, error) {
+	installed, err := m.ListInstalled()
+	if err != nil {
+		return nil, err
+	}
+	var groups [][]string
+	for _, a := range installed {
+		if len(a.Tags) > 0 {
+			groups = append(groups, a.Tags)
+		}
+		if len(a.SourceTags) > 0 {
+			groups = append(groups, a.SourceTags)
+		}
+	}
+	merged := tags.MergeTags(groups...)
+	if merged == nil {
+		return []string{}, nil
+	}
+	return merged, nil
+}
+
+// SetAddonsEnabledByTagForScope bulk enables or disables all installed addons matching rawTag
+// (either user-assigned or source-derived) for the target scope, returning affected addon folder names.
+func (m *AddonManager) SetAddonsEnabledByTagForScope(rawTag string, enabled bool, scope string, syncCharacters bool) ([]string, error) {
+	normTag, err := tags.NormalizeTag(rawTag)
+	if err != nil {
+		return nil, err
+	}
+
+	installed, err := m.ListInstalledForScope(scope)
+	if err != nil {
+		return nil, err
+	}
+
+	var matchedFolders []string
+	for _, a := range installed {
+		eff := tags.MergeTags(a.SourceTags, a.Tags)
+		if !tags.MatchesTagRule(eff, []string{normTag}, tags.MatchModeAll) {
+			continue
+		}
+		folder := filepath.Base(a.InstalledPath)
+		if folder == "" || folder == "." {
+			continue
+		}
+		if err := m.SetAddonEnabledForScope(folder, enabled, scope, syncCharacters); err != nil {
+			return matchedFolders, err
+		}
+		matchedFolders = append(matchedFolders, folder)
+	}
+
+	return matchedFolders, nil
 }
 
 // SearchInstalled filters installed addons using structured tag queries and fuzzy matching.

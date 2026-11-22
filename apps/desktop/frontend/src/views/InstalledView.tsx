@@ -12,6 +12,7 @@ import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
 import { DependencyResolver } from "../components/DependencyResolver";
 import { LinkingWizardModal } from "../components/LinkingWizardModal";
 import { LinkCharactersModal } from "../components/LinkCharactersModal";
+import { ProfileAddonRulesModal } from "../components/ProfileAddonRulesModal";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import { HelpButton } from "../components/help/HelpButton";
 import {
@@ -34,13 +35,22 @@ import {
   Layers,
   Link2,
   GitBranch,
+  Tag,
+  Sparkles,
+  CheckCircle2,
+  Ban,
 } from "lucide-react";
 import { LoadingView, ErrorBox, EmptyState } from "../components/UIComponents";
 import {
   QueueAutoLink,
   GetInstalledShareLinks,
+  GetProfileAddonDetails,
 } from "../../wailsjs/go/main/App";
 import { domain, profile } from "../../wailsjs/go/models";
+import {
+  computeAddonSourceTags,
+  mergeEffectiveTags,
+} from "../components/tags/tagUtils";
 import { toast } from "react-hot-toast";
 import { useSocialStore } from "../stores/socialStore";
 import {
@@ -80,12 +90,18 @@ export function InstalledView() {
     openShareLink,
     activeScope,
     setActiveScope,
+    setAddonsEnabledByTag,
   } = useAddonStore();
   const { profiles } = useProfileStore();
   const config = useSettingsStore((s) => s.config);
   const addonUpdatesEnabled = isPrivacyServiceEnabled(config, "addon_updates");
   const [managingProfileLinks, setManagingProfileLinks] =
     React.useState<profile.Profile | null>(null);
+  const [managingProfileRules, setManagingProfileRules] =
+    React.useState<profile.Profile | null>(null);
+  const [profileAddonDetails, setProfileAddonDetails] = React.useState<
+    Record<string, profile.ProfileAddonDetail>
+  >({});
 
   const activeProfile = React.useMemo(() => {
     if (!activeScope || !activeScope.startsWith("profile:")) return null;
@@ -99,6 +115,8 @@ export function InstalledView() {
   const [categoryFilter, setCategoryFilter] = React.useState("");
   const [authorFilter, setAuthorFilter] = React.useState("");
   const [sourceFilter, setSourceFilter] = React.useState("");
+  const [tagFilter, setTagFilter] = React.useState("");
+  const [isBulkTagging, setIsBulkTagging] = React.useState(false);
   const [sortOption, setSortOption] = React.useState("needs-attention");
 
   useEffect(() => {
@@ -106,9 +124,33 @@ export function InstalledView() {
     fetchDependencyGraph();
   }, [fetchInstalled, fetchDependencyGraph]);
 
-  const { categories, authors } = React.useMemo(() => {
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeProfile) {
+      setProfileAddonDetails({});
+      return;
+    }
+    GetProfileAddonDetails(activeProfile.id)
+      .then((details) => {
+        if (cancelled || !Array.isArray(details)) return;
+        const map: Record<string, profile.ProfileAddonDetail> = {};
+        for (const d of details) {
+          if (d.addon_dir) map[d.addon_dir.toLowerCase()] = d;
+        }
+        setProfileAddonDetails(map);
+      })
+      .catch(() => {
+        if (!cancelled) setProfileAddonDetails({});
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProfile, installed]);
+
+  const { categories, authors, allTags } = React.useMemo(() => {
     const cats = new Set<string>();
     const auths = new Set<string>();
+    const tagSet = new Set<string>();
     installed.forEach((a) => {
       if (a.metadata?.category) {
         cats.add(a.metadata.category);
@@ -121,10 +163,17 @@ export function InstalledView() {
           .filter(Boolean);
         authorList.forEach((auth) => auths.add(auth));
       }
+      const eff = mergeEffectiveTags(
+        a.tags,
+        a.source_tags,
+        computeAddonSourceTags(a.metadata?.category, a.is_library, a.metadata?.tags),
+      );
+      eff.forEach((t) => tagSet.add(t));
     });
     return {
       categories: Array.from(cats).sort(),
       authors: Array.from(auths).sort(),
+      allTags: Array.from(tagSet).sort(),
     };
   }, [installed]);
 
@@ -172,6 +221,25 @@ export function InstalledView() {
         }
         return true;
       });
+    }
+
+    if (tagFilter) {
+      if (tagFilter === "__untagged__") {
+        result = result.filter((a) => !a.tags || a.tags.length === 0);
+      } else {
+        result = result.filter((a) => {
+          const eff = mergeEffectiveTags(
+            a.tags,
+            a.source_tags,
+            computeAddonSourceTags(
+              a.metadata?.category,
+              a.is_library,
+              a.metadata?.tags,
+            ),
+          );
+          return eff.includes(tagFilter);
+        });
+      }
     }
 
     // When free-text search is active in default "needs-attention" sort, preserve Fuse relevance ranking
@@ -272,6 +340,7 @@ export function InstalledView() {
     categoryFilter,
     authorFilter,
     sourceFilter,
+    tagFilter,
     sortOption,
     updates,
     installedNamesAndFolders,
@@ -285,6 +354,7 @@ export function InstalledView() {
     categoryFilter !== "" ||
     authorFilter !== "" ||
     sourceFilter !== "" ||
+    tagFilter !== "" ||
     sortOption !== "needs-attention";
 
   const clearFilters = () => {
@@ -292,7 +362,20 @@ export function InstalledView() {
     setCategoryFilter("");
     setAuthorFilter("");
     setSourceFilter("");
+    setTagFilter("");
     setSortOption("needs-attention");
+  };
+
+  const handleBulkToggleTag = async (enabled: boolean) => {
+    if (!tagFilter || tagFilter === "__untagged__") return;
+    setIsBulkTagging(true);
+    try {
+      await setAddonsEnabledByTag(tagFilter, enabled);
+    } catch (err: any) {
+      toast.error(`Bulk tag update failed: ${err.message || err}`);
+    } finally {
+      setIsBulkTagging(false);
+    }
   };
 
   const allMissingDeps = React.useMemo(() => {
@@ -760,7 +843,20 @@ export function InstalledView() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+              <button
+                type="button"
+                onClick={() => setManagingProfileRules(activeProfile)}
+                className="px-3 py-1.5 text-xs font-medium text-purple-200 hover:text-eso-light bg-purple-900/50 hover:bg-purple-900 border border-purple-500/40 rounded-lg transition-colors flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Addon Rules
+                {(activeProfile.addon_tag_rules || []).length > 0 && (
+                  <span className="px-1.5 py-0.2 rounded bg-purple-500/30 text-[10px] font-bold">
+                    {activeProfile.addon_tag_rules!.length}
+                  </span>
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setManagingProfileLinks(activeProfile)}
@@ -852,6 +948,27 @@ export function InstalledView() {
               </div>
             </div>
 
+            <div className="relative min-w-[140px] flex-1">
+              <select
+                aria-label="Filter by Tag"
+                value={tagFilter}
+                onChange={(e) => setTagFilter(e.target.value)}
+                className="w-full appearance-none pl-10 pr-8 py-2 bg-eso-charcoal text-eso-light rounded-lg border border-transparent focus:border-eso-gold outline-none transition-colors cursor-pointer truncate"
+              >
+                <option value="">All Tags</option>
+                <option value="__untagged__">Untagged (Custom)</option>
+                {allTags.map((tag) => (
+                  <option key={tag} value={tag}>
+                    {tag}
+                  </option>
+                ))}
+              </select>
+              <Tag className="w-4 h-4 absolute left-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none" />
+              <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-eso-stone pointer-events-none text-xs">
+                ▼
+              </div>
+            </div>
+
             <div className="relative min-w-[160px] flex-1">
               <select
                 value={sortOption}
@@ -874,6 +991,39 @@ export function InstalledView() {
             </div>
           </div>
         </div>
+
+        {tagFilter && tagFilter !== "__untagged__" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-eso-charcoal/60 border border-eso-charcoal-light rounded-xl px-4 py-2.5 text-sm">
+            <div className="flex items-center gap-2 text-eso-light">
+              <Tag className="w-4 h-4 text-eso-gold" />
+              <span>
+                Bulk actions for tag{" "}
+                <strong className="text-eso-gold">{tagFilter}</strong> (
+                {filteredAndSorted.length} shown)
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isBulkTagging || filteredAndSorted.length === 0}
+                onClick={() => handleBulkToggleTag(true)}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Enable Tagged
+              </button>
+              <button
+                type="button"
+                disabled={isBulkTagging || filteredAndSorted.length === 0}
+                onClick={() => handleBulkToggleTag(false)}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Ban className="w-3.5 h-3.5" />
+                Disable Tagged
+              </button>
+            </div>
+          </div>
+        )}
 
         {hasActiveFilters && (
           <div className="flex justify-between items-center text-sm px-2 -mt-2">
@@ -944,6 +1094,17 @@ export function InstalledView() {
               }
 
               const addonData = addon.metadata || ({} as domain.AddonMetadata);
+              const detail = folderName
+                ? profileAddonDetails[folderName.toLowerCase()]
+                : undefined;
+              const derivedSourceTags =
+                addon.source_tags && addon.source_tags.length > 0
+                  ? addon.source_tags
+                  : computeAddonSourceTags(
+                      addonData.category,
+                      addon.is_library,
+                      addonData.tags,
+                    );
 
               return (
                 <div
@@ -962,6 +1123,17 @@ export function InstalledView() {
                     status={displayStatus}
                     folderName={folderName}
                     isEnabled={(addon as any).is_enabled ?? true}
+                    tags={addon.tags || []}
+                    sourceTags={derivedSourceTags}
+                    onTagClick={(clickedTag) => setTagFilter(clickedTag)}
+                    ruleBadge={
+                      detail?.tag_rule_controlled
+                        ? {
+                            action: detail.matched_rule_action || "enable",
+                            tags: detail.matched_rule_tags || [],
+                          }
+                        : null
+                    }
                     isInstalling={
                       isInstalling[addon.metadata?.id || folderName]
                     }
@@ -1037,6 +1209,14 @@ export function InstalledView() {
           isOpen={!!managingProfileLinks}
           onClose={() => setManagingProfileLinks(null)}
           targetProfile={managingProfileLinks}
+        />
+        <ProfileAddonRulesModal
+          isOpen={!!managingProfileRules}
+          onClose={() => {
+            setManagingProfileRules(null);
+            fetchInstalled();
+          }}
+          targetProfile={managingProfileRules}
         />
         </div>
       </AppContextMenu>

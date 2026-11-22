@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -1208,12 +1209,15 @@ func TestCharacterTags_PersistenceAndOffByDefaultSafety(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	res, err := mgr.SetCharacterTags("char:NA Megaserver-Valmorian", "DPS", "PvE")
+	res, err := mgr.SetCharacterTags("char:NA Megaserver-Valmorian", []string{"role: DPS", "env:PvE", "trial-ready"})
 	if err != nil {
 		t.Fatalf("SetCharacterTags failed: %v", err)
 	}
 	if res.Character.Role != RoleDPS || res.Character.Environment != EnvironmentPvE {
-		t.Fatalf("unexpected updated character tags: %+v", res.Character)
+		t.Fatalf("unexpected updated character derived role/env: %+v", res.Character)
+	}
+	if !reflect.DeepEqual(res.Character.Tags, []string{"role:dps", "environment:pve", "trial-ready"}) {
+		t.Fatalf("unexpected updated character tags: %v", res.Character.Tags)
 	}
 	if res.SwitchedProfileID != "" {
 		t.Fatalf("expected no profile switch when auto-switch is disabled, got %q", res.SwitchedProfileID)
@@ -1238,20 +1242,59 @@ func TestCharacterTags_PersistenceAndOffByDefaultSafety(t *testing.T) {
 			valmorian = &chars[i]
 		}
 	}
-	if valmorian == nil || valmorian.Role != RoleDPS || valmorian.Environment != EnvironmentPvE {
-		t.Fatalf("expected List() to hydrate Role=dps, Environment=pve, got %+v", valmorian)
+	if valmorian == nil || valmorian.Role != RoleDPS || valmorian.Environment != EnvironmentPvE ||
+		!reflect.DeepEqual(valmorian.Tags, []string{"role:dps", "environment:pve", "trial-ready"}) {
+		t.Fatalf("expected List() to hydrate Tags + Role=dps, Environment=pve, got %+v", valmorian)
 	}
 
-	// Clearing both tags removes entry from config
-	res, err = mgr.SetCharacterTags("Valmorian", "none", "none")
+	// Clearing tags removes entry from config
+	res, err = mgr.SetCharacterTags("Valmorian", nil)
 	if err != nil {
 		t.Fatalf("clearing tags failed: %v", err)
 	}
-	if res.Character.Role != "" || res.Character.Environment != "" {
-		t.Fatalf("expected cleared tags, got role=%q env=%q", res.Character.Role, res.Character.Environment)
+	if res.Character.Role != "" || res.Character.Environment != "" || len(res.Character.Tags) != 0 {
+		t.Fatalf("expected cleared tags, got tags=%v role=%q env=%q", res.Character.Tags, res.Character.Role, res.Character.Environment)
 	}
 	if _, exists := st.cfg.CharacterTags["char:NA Megaserver-Valmorian"]; exists {
-		t.Fatalf("expected CharacterTags entry to be deleted when both tags are cleared")
+		t.Fatalf("expected CharacterTags entry to be deleted when tags are cleared")
+	}
+}
+
+func TestCharacterTags_LegacyMigrationWithoutResurrection(t *testing.T) {
+	_, _, st, mgr := setupTagTestEnv(t)
+	st.cfg.CharacterTags = map[string]domain.CharacterTags{
+		"char:NA Megaserver-Valmorian": {
+			Role:        "tank",
+			Environment: "pve",
+		},
+	}
+
+	chars, err := mgr.List()
+	if err != nil {
+		t.Fatalf("List failed: %v", err)
+	}
+	var valmorian *Character
+	for i := range chars {
+		if chars[i].Key == "char:NA Megaserver-Valmorian" {
+			valmorian = &chars[i]
+		}
+	}
+	if valmorian == nil || !reflect.DeepEqual(valmorian.Tags, []string{"role:tank", "environment:pve"}) {
+		t.Fatalf("expected legacy role/env migrated on load, got %+v", valmorian)
+	}
+
+	// Remove role:tank, keeping only environment:pve
+	if _, err := mgr.SetCharacterTags(valmorian.Key, []string{"environment:pve"}); err != nil {
+		t.Fatalf("SetCharacterTags failed: %v", err)
+	}
+
+	// Reloading must NOT resurrect role:tank
+	reloaded, err := mgr.Get(valmorian.Key)
+	if err != nil {
+		t.Fatalf("Get after update failed: %v", err)
+	}
+	if !reflect.DeepEqual(reloaded.Tags, []string{"environment:pve"}) || reloaded.Role != "" || reloaded.Environment != EnvironmentPvE {
+		t.Fatalf("expected role:tank to stay removed, got tags=%v role=%q env=%q", reloaded.Tags, reloaded.Role, reloaded.Environment)
 	}
 }
 
@@ -1274,7 +1317,7 @@ func TestCharacterTags_AutoSwitchPrecedenceScopedAndMissingProfile(t *testing.T)
 	_, err := mgr.SetAutoSwitchConfig(domain.CharacterAutoSwitchConfig{
 		Enabled: true,
 		Mappings: map[string]string{
-			"healer+pvp": pCombo.ID,
+			"healer+pvp":  pCombo.ID,
 			"role:healer": pRole.ID,
 			"env:pvp":     pEnv.ID,
 			"tank+pve":    "missing-profile-id",
@@ -1284,8 +1327,8 @@ func TestCharacterTags_AutoSwitchPrecedenceScopedAndMissingProfile(t *testing.T)
 		t.Fatalf("SetAutoSwitchConfig failed: %v", err)
 	}
 
-	// 1. Combo precedence (healer+pvp beats role:healer and env:pvp) and strictly scoped to Valmorian
-	res, err := mgr.SetCharacterTags("Valmorian", "healer", "pvp")
+	// 1. Specificity precedence (role:healer + environment:pvp beats single-tag rules) and strictly scoped to Valmorian
+	res, err := mgr.SetCharacterTags("Valmorian", []string{"role:healer", "environment:pvp"})
 	if err != nil {
 		t.Fatalf("SetCharacterTags healer+pvp failed: %v", err)
 	}
@@ -1310,7 +1353,7 @@ func TestCharacterTags_AutoSwitchPrecedenceScopedAndMissingProfile(t *testing.T)
 	}
 
 	// 2. Role fallback (healer + pve -> role:healer)
-	res, err = mgr.SetCharacterTags("Valmorian", "healer", "pve")
+	res, err = mgr.SetCharacterTags("Valmorian", []string{"role:healer", "environment:pve"})
 	if err != nil {
 		t.Fatalf("SetCharacterTags healer+pve failed: %v", err)
 	}
@@ -1319,7 +1362,7 @@ func TestCharacterTags_AutoSwitchPrecedenceScopedAndMissingProfile(t *testing.T)
 	}
 
 	// 3. Environment fallback (dps + pvp -> env:pvp)
-	res, err = mgr.SetCharacterTags("Valmorian", "dps", "pvp")
+	res, err = mgr.SetCharacterTags("Valmorian", []string{"role:dps", "environment:pvp"})
 	if err != nil {
 		t.Fatalf("SetCharacterTags dps+pvp failed: %v", err)
 	}
@@ -1327,22 +1370,27 @@ func TestCharacterTags_AutoSwitchPrecedenceScopedAndMissingProfile(t *testing.T)
 		t.Fatalf("expected env fallback profile %s, got %+v", pEnv.ID, res)
 	}
 
-	// 4. Missing profile handling preserves tag save and reports non-fatal AutoSwitchError
-	res, err = mgr.SetCharacterTags("Valmorian", "tank", "pve")
+	// 4. Manual link precedence prevents auto-switch from overriding manually pinned profile
+	pManual := createSavedTestProfile(t, st, "Manual Pin", map[string]bool{
+		"CombatMetrics": true,
+		"PvPMeter":      true,
+	})
+	st.cfg.ProfileLinks = map[string]string{
+		"char:NA Megaserver-Valmorian": pManual.ID,
+	}
+	res, err = mgr.SetCharacterTags("Valmorian", []string{"role:healer", "environment:pvp"})
 	if err != nil {
-		t.Fatalf("SetCharacterTags tank+pve should not return fatal error: %v", err)
+		t.Fatalf("SetCharacterTags with manual link failed: %v", err)
 	}
-	if res.Character.Role != RoleTank || res.Character.Environment != EnvironmentPvE {
-		t.Fatalf("expected tags to persist despite missing profile, got %+v", res.Character)
+	if res.LinkSource != "manual" || res.MatchedProfileID != pManual.ID || res.AutoSwitchSkipped != "manual_link" {
+		t.Fatalf("expected manual link to take precedence and skip auto-switch, got %+v", res)
 	}
-	if res.AutoSwitchSkipped != "missing_profile" || res.AutoSwitchError == "" {
-		t.Fatalf("expected missing_profile warning, got %+v", res)
-	}
+	st.cfg.ProfileLinks = nil
 
-	// 5. Setting both to None never triggers profile switching
-	res, err = mgr.SetCharacterTags("Valmorian", "none", "none")
+	// 5. Clearing tags never triggers profile switching
+	res, err = mgr.SetCharacterTags("Valmorian", nil)
 	if err != nil {
-		t.Fatalf("SetCharacterTags none/none failed: %v", err)
+		t.Fatalf("SetCharacterTags clear failed: %v", err)
 	}
 	if res.SwitchedProfileID != "" || res.AutoSwitchError != "" {
 		t.Fatalf("expected no switch when tags cleared, got %+v", res)

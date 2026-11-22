@@ -23,10 +23,12 @@ import {
   Send,
   Copy,
   Unlink,
+  Tag,
 } from "lucide-react";
 import { Menu, MenuButton, MenuItems, MenuItem } from "@headlessui/react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useAddonStore } from "../stores/addonStore";
+import { useProfileStore } from "../stores/profileStore";
 import { useSocialStore } from "../stores/socialStore";
 import { useHelpStore } from "../stores/helpStore";
 import { domain } from "../../wailsjs/go/models";
@@ -39,6 +41,14 @@ import { PrivacyGate } from "../privacy/PrivacyGate";
 import { usePrivacyService } from "../privacy/usePrivacyService";
 import { AddonScreenshotGallery } from "./AddonScreenshotGallery";
 import { HelpButton } from "./help/HelpButton";
+import { TagInput } from "./tags/TagInput";
+import { TagPill } from "./tags/TagPill";
+import {
+  ADDON_TAG_PRESETS,
+  computeAddonSourceTags,
+  matchesTagRule,
+  mergeEffectiveTags,
+} from "./tags/tagUtils";
 import {
   parseChangelogVersions,
   ChangelogEntry,
@@ -131,8 +141,11 @@ export function AddonDetailsModal() {
     selectedProvider,
     uninstallModal,
     depModal,
+    activeScope,
+    setAddonTags,
   } = useAddonStore();
 
+  const profiles = useProfileStore((state) => state.profiles);
   const shareModalTarget = useSocialStore((state) => state.shareModalTarget);
   const isHelpDrawerOpen = useHelpStore((state) => state.isDrawerOpen);
 
@@ -158,6 +171,7 @@ export function AddonDetailsModal() {
   const [isLocalDetailsExpanded, setIsLocalDetailsExpanded] = useState(false);
   const [isRequiredByExpanded, setIsRequiredByExpanded] = useState(false);
   const [isDependenciesExpanded, setIsDependenciesExpanded] = useState(false);
+  const [isSavingTags, setIsSavingTags] = useState(false);
   const [fetchedScreenshots, setFetchedScreenshots] = useState<
     domain.AddonScreenshot[]
   >([]);
@@ -271,6 +285,59 @@ export function AddonDetailsModal() {
     ? localInfo.installed_path.split(/[\\/]/).pop() || ""
     : addon.name || addon.id || "";
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
+  const userTags = localInfo?.tags || [];
+  const sourceTags =
+    localInfo?.source_tags && localInfo.source_tags.length > 0
+      ? localInfo.source_tags
+      : computeAddonSourceTags(addon.category, localInfo?.is_library, addon.tags);
+  const effectiveTags = mergeEffectiveTags(userTags, sourceTags);
+
+  const allAddonTags = Array.from(
+    new Set(
+      installed.flatMap((a) => [
+        ...(a.tags || []),
+        ...(a.source_tags || []),
+      ]),
+    ),
+  ).sort();
+
+  const activeProfile =
+    activeScope && activeScope.startsWith("profile:")
+      ? profiles.find((p) => p.id === activeScope.replace("profile:", "")) || null
+      : null;
+
+  const matchedRuleSummaries = profiles
+    .filter((p) => Array.isArray(p.addon_tag_rules) && p.addon_tag_rules.length > 0)
+    .map((p) => {
+      let lastMatched: { action: string; tags: string[] } | null = null;
+      for (const rule of p.addon_tag_rules || []) {
+        if (matchesTagRule(effectiveTags, rule.tags, rule.match_mode || "all")) {
+          lastMatched = { action: rule.action, tags: rule.tags || [] };
+        }
+      }
+      return lastMatched ? { profile: p, rule: lastMatched } : null;
+    })
+    .filter((item): item is { profile: (typeof profiles)[number]; rule: { action: string; tags: string[] } } =>
+      Boolean(item),
+    );
+
+  const handleTagsChange = async (nextTags: string[]) => {
+    const addonKey = folderName || addon.id || addon.name;
+    if (!addonKey) return;
+    setIsSavingTags(true);
+    try {
+      const res = await setAddonTags(addonKey, nextTags, false);
+      if (res?.affected_profiles && res.affected_profiles.length > 0) {
+        toast.success(
+          `Updated tags (${res.affected_profiles.length} profile${res.affected_profiles.length === 1 ? "" : "s"} match rules — sync profiles to apply to characters)`,
+        );
+      }
+    } catch (err: any) {
+      toast.error(`Failed to update tags: ${err.message || err}`);
+    } finally {
+      setIsSavingTags(false);
+    }
+  };
   const screenshots =
     fetchedScreenshots.length > 0
       ? fetchedScreenshots
@@ -621,6 +688,96 @@ export function AddonDetailsModal() {
               )}
             </div>
           </div>
+
+          {/* Addon Tags */}
+          {(localInfo || sourceTags.length > 0) && (
+            <section className="bg-eso-navy/25 p-4 rounded-xl border border-eso-charcoal-light space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Tag className="w-4 h-4 text-eso-gold" />
+                  <h3 className="text-sm font-semibold text-eso-light">
+                    Tags
+                  </h3>
+                  <HelpButton
+                    topicId="managing-addons#addon-tags"
+                    title="Addon Tags Guide"
+                  />
+                </div>
+                {isSavingTags && (
+                  <span className="text-xs text-eso-stone flex items-center gap-1">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Saving...
+                  </span>
+                )}
+              </div>
+
+              {sourceTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-eso-stone mr-1">
+                    Source metadata:
+                  </span>
+                  {sourceTags.map((tag) => (
+                    <TagPill
+                      key={`src-${tag}`}
+                      tag={tag}
+                      variant="source"
+                      size="sm"
+                      onClick={(clickedTag) => {
+                        setSearchQuery(`tag:${clickedTag}`);
+                        handleClose();
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {localInfo && (
+                <div className="space-y-1.5">
+                  <label className="text-[11px] text-eso-stone block">
+                    Your custom tags (press Enter or select a preset):
+                  </label>
+                  <TagInput
+                    tags={userTags}
+                    onChange={handleTagsChange}
+                    presets={[...ADDON_TAG_PRESETS]}
+                    existingTags={allAddonTags}
+                    placeholder="Add custom tag (e.g. essential, role:tank, environment:pvp)..."
+                    disabled={isSavingTags}
+                  />
+                </div>
+              )}
+
+              {matchedRuleSummaries.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-eso-stone">
+                  <span className="font-medium text-eso-light/80">
+                    Profile rules:
+                  </span>
+                  {matchedRuleSummaries.map(({ profile: p, rule }) => (
+                    <span
+                      key={p.id}
+                      className={`px-2 py-0.5 rounded border text-[11px] ${
+                        activeProfile?.id === p.id
+                          ? "bg-purple-500/20 text-purple-200 border-purple-500/40"
+                          : "bg-eso-charcoal text-eso-stone border-eso-charcoal-light"
+                      }`}
+                    >
+                      {p.name}:{" "}
+                      <strong
+                        className={
+                          rule.action === "enable"
+                            ? "text-emerald-300"
+                            : "text-amber-300"
+                        }
+                      >
+                        {rule.action}
+                      </strong>{" "}
+                      ({rule.tags.join(", ")})
+                    </span>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           <AddonScreenshotGallery
             screenshots={screenshots}

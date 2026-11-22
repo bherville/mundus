@@ -346,6 +346,7 @@ func (a *App) SaveSettings(cfg store.Config) error {
 		cfg.HiddenScopes = prevCfg.HiddenScopes
 		cfg.ProfileLinks = prevCfg.ProfileLinks
 		cfg.CharacterTags = prevCfg.CharacterTags
+		cfg.AddonTags = prevCfg.AddonTags
 		cfg.CharacterAutoSwitch = prevCfg.CharacterAutoSwitch
 		cfg.VendorWatchlist = prevCfg.VendorWatchlist
 		cfg.ManualOwnedItems = prevCfg.ManualOwnedItems
@@ -1020,6 +1021,76 @@ func (a *App) SetProfileLinkedCharacters(profileID string, charKeys []string) er
 		return fmt.Errorf("profile manager not initialized")
 	}
 	return a.profilem.SetProfileLinkedCharacters(profileID, charKeys)
+}
+
+// SetProfileAutoLinkTags configures the character tag rule on a profile.
+func (a *App) SetProfileAutoLinkTags(profileID string, tags []string, matchMode string, applyNow bool) (profile.Profile, error) {
+	if a.profilem == nil {
+		return profile.Profile{}, fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.SetProfileAutoLinkTags(profileID, tags, matchMode, applyNow)
+}
+
+// GetEffectiveProfileLinks returns effective character-to-profile links combining manual links and tag rules.
+func (a *App) GetEffectiveProfileLinks() (map[string]profile.EffectiveCharacterLink, error) {
+	if a.profilem == nil {
+		return nil, fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.ResolveEffectiveLinks()
+}
+
+// GetCharacterEffectiveLink returns the effective profile link for a single character, if any.
+func (a *App) GetCharacterEffectiveLink(charKey string) (profile.EffectiveCharacterLink, error) {
+	if a.profilem == nil {
+		return profile.EffectiveCharacterLink{}, fmt.Errorf("profile manager not initialized")
+	}
+	links, err := a.profilem.ResolveEffectiveLinks()
+	if err != nil {
+		return profile.EffectiveCharacterLink{}, err
+	}
+	if link, ok := links[charKey]; ok {
+		return link, nil
+	}
+	for k, link := range links {
+		if strings.EqualFold(k, charKey) {
+			return link, nil
+		}
+	}
+	return profile.EffectiveCharacterLink{}, nil
+}
+
+// SetProfileAddonTagRules configures ordered addon tag rules on a profile.
+func (a *App) SetProfileAddonTagRules(profileID string, rules []profile.AddonTagRule, syncLinked bool) (profile.Profile, error) {
+	if a.profilem == nil {
+		return profile.Profile{}, fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.SetProfileAddonTagRules(profileID, rules, syncLinked)
+}
+
+// SyncProfileToLinkedCharacters syncs a profile's effective loadout to all manually and tag-linked characters.
+func (a *App) SyncProfileToLinkedCharacters(profileID string) error {
+	if a.profilem == nil {
+		return fmt.Errorf("profile manager not initialized")
+	}
+	return a.profilem.SyncProfileToLinkedCharacters(profileID)
+}
+
+// SetAddonTags updates user-assigned tags for an installed addon and optionally syncs affected profiles.
+func (a *App) SetAddonTags(addonKey string, tags []string, syncAffectedProfiles bool) (manager.AddonTagUpdateResult, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return manager.AddonTagUpdateResult{}, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.SetAddonTags(addonKey, tags, syncAffectedProfiles)
+}
+
+// SetAddonsEnabledByTagForScope bulk enables or disables all installed addons matching tag in the target scope.
+func (a *App) SetAddonsEnabledByTagForScope(tag string, enabled bool, scope string, syncCharacters bool) ([]string, error) {
+	addonm := a.getAddonManager()
+	if addonm == nil {
+		return nil, fmt.Errorf("addon manager not initialized")
+	}
+	return addonm.SetAddonsEnabledByTagForScope(tag, enabled, scope, syncCharacters)
 }
 
 // CopyScopeSettings duplicates addon enabled/disabled states between any two scopes.
@@ -3363,14 +3434,14 @@ func (a *App) MatchCharacterAutoCapture() (string, error) {
 	return charm.MatchAutoCapture(time.Now().UTC())
 }
 
-// SetCharacterTags updates Role and Environment labels for a character and triggers
-// optional scoped profile auto-switching when enabled and configured.
-func (a *App) SetCharacterTags(key, role, environment string) (characters.TagUpdateResult, error) {
+// SetCharacterTags updates tags for a character and triggers
+// optional scoped profile auto-switching when enabled and tag-linked.
+func (a *App) SetCharacterTags(key string, tags []string) (characters.TagUpdateResult, error) {
 	charm, err := a.getCharacterManager()
 	if err != nil {
 		return characters.TagUpdateResult{}, err
 	}
-	return charm.SetCharacterTags(key, role, environment)
+	return charm.SetCharacterTags(key, tags)
 }
 
 // GetCharacterAutoSwitchConfig returns the optional automatic profile switching settings.

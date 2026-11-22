@@ -30,6 +30,7 @@ import {
 import { formatTimestamp } from "../utils/date";
 import { ToggleSwitch, ProviderBadge } from "./UIComponents";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
+import { TagPill } from "./tags/TagPill";
 
 function cleanDescription(desc: string): string {
   if (!desc) return "";
@@ -67,6 +68,10 @@ interface AddonCardProps {
   onResolveConflict?: () => void;
   onClick?: () => void;
   compact?: boolean;
+  tags?: string[];
+  sourceTags?: string[];
+  onTagClick?: (tag: string) => void;
+  ruleBadge?: { action: string; tags: string[] } | null;
 }
 
 export function AddonCard({
@@ -83,6 +88,10 @@ export function AddonCard({
   onResolveConflict,
   onClick,
   compact,
+  tags = [],
+  sourceTags = [],
+  onTagClick,
+  ruleBadge = null,
 }: AddonCardProps) {
   const [showReinstallModal, setShowReinstallModal] = useState(false);
   const [reinstallRemoveVars, setReinstallRemoveVars] = useState(false);
@@ -496,6 +505,60 @@ export function AddonCard({
           >
             {cleanDescription(displayDesc) || "No description available."}
           </p>
+
+          {(tags.length > 0 || sourceTags.length > 0 || ruleBadge) && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {(() => {
+                const userSet = new Set(tags);
+                const ordered: Array<{ tag: string; variant: "user" | "source" }> = [
+                  ...tags.map((tag) => ({ tag, variant: "user" as const })),
+                  ...sourceTags
+                    .filter((t) => !userSet.has(t))
+                    .map((tag) => ({ tag, variant: "source" as const })),
+                ];
+                const visible = ordered.slice(0, 3);
+                const extraCount = ordered.length - visible.length;
+                return (
+                  <>
+                    {visible.map(({ tag, variant }) => (
+                      <TagPill
+                        key={`${variant}-${tag}`}
+                        tag={tag}
+                        variant={variant}
+                        size="sm"
+                        onClick={onTagClick}
+                      />
+                    ))}
+                    {extraCount > 0 && (
+                      <span
+                        className="px-1.5 py-0.5 text-[10px] font-medium rounded-full bg-eso-charcoal text-eso-stone border border-eso-charcoal-light"
+                        title={ordered
+                          .slice(3)
+                          .map((item) => item.tag)
+                          .join(", ")}
+                      >
+                        +{extraCount}
+                      </span>
+                    )}
+                    {ruleBadge && (
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-medium rounded-full border ${
+                          ruleBadge.action === "disable"
+                            ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                            : "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                        }`}
+                        title={`Matched profile rule: ${ruleBadge.tags.join(", ")}`}
+                      >
+                        {ruleBadge.action === "disable"
+                          ? "Disabled by rule"
+                          : "Enabled by rule"}
+                      </span>
+                    )}
+                  </>
+                );
+              })()}
+            </div>
+          )}
 
           {/* Dependency Visualization */}
           {(() => {

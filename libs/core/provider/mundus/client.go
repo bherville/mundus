@@ -19,14 +19,15 @@ const (
 )
 
 type RegistryAddon struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	Author        string `json:"author"`
-	Description   string `json:"description"`
-	Category      string `json:"category"`
-	LatestVersion string `json:"latest_version"`
-	LastUpdated   int64  `json:"last_updated"`
-	ManifestURL   string `json:"manifest_url"`
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	Author        string   `json:"author"`
+	Description   string   `json:"description"`
+	Category      string   `json:"category"`
+	Tags          []string `json:"tags,omitempty"`
+	LatestVersion string   `json:"latest_version"`
+	LastUpdated   int64    `json:"last_updated"`
+	ManifestURL   string   `json:"manifest_url"`
 }
 
 type RegistryIndex struct {
@@ -50,6 +51,7 @@ type RegistryAddonManifest struct {
 	Author        string                `json:"author"`
 	Description   string                `json:"description"`
 	Category      string                `json:"category"`
+	Tags          []string              `json:"tags,omitempty"`
 	LatestVersion string                `json:"latest_version"`
 	UpdatedAt     int64                 `json:"updated_at"`
 	Versions      []RegistryVersionInfo `json:"versions"`

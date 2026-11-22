@@ -73,28 +73,41 @@ mundus-cli profiles rename "PvP-Trial" "PvP-Stamina"
 mundus-cli profiles apply "PvP-Stamina" --target "char:NA Megaserver-PlayerOne"
 ```
 
-## Character Linking {#character-linking}
+## Character Linking & Tag Auto-Linking {#character-linking}
 
-Mundus allows you to link characters directly to an Addon Profile:
+Mundus allows you to link characters manually or automatically by character tag to an Addon Profile:
 
 1. In **Addon Profiles**, click **Manage Linked Characters** on a profile card.
-2. Select which active characters should automatically inherit this loadout. Use the **Select All** / **Deselect All** button per account for quick multi-character assignment.
-3. **Hide Inactive Characters Inline**: Click the eye icon on any character row right inside the linking dialog (or in the **Scope Selector** dropdown) to immediately hide a deleted character and exclude it from your linked character count. Toggle **Show Hidden** to view and restore hidden characters.
-4. When you update the profile, all active linked characters remain in sync.
+2. **Manual Character Links**: Select which active characters should always follow this loadout. Manual links always take precedence over tag-based auto-linking.
+3. **Auto-Link by Character Tags**: Add one or more character tags (`Match ALL` or `Match ANY`) so newly created or updated characters matching those tags resolve to this profile automatically. Preview matched characters inline before saving, and optionally apply the profile to newly auto-linked characters immediately.
+4. **Hide Inactive Characters Inline**: Click the eye icon on any character row right inside the linking dialog (or in the **Scope Selector** dropdown) to immediately hide a deleted character and exclude it from your linked character count. Toggle **Show Hidden** to view and restore hidden characters.
+5. When you update or sync the profile, all active linked characters receive your changes cleanly.
 
 CLI equivalents:
 ```bash
-# Link a character to a profile
+# Link a character manually to a profile
 mundus-cli profiles link --profile "Healer" --character "char:NA Megaserver-MyTemplar"
+
+# Configure tag-based auto-linking on a profile
+mundus-cli profiles link-tags "Trial Healer" --tags "role:healer,environment:pve" --match all
 
 # List discovered account and character scopes (with Active/Hidden status)
 mundus-cli profiles scopes
+```
 
-# Hide an inactive or deleted character scope
-mundus-cli profiles hide-scope "char:NA Megaserver-DeletedAlt"
+## Dynamic Addon Tag Rules {#addon-tag-rules}
 
-# Restore a hidden character scope
-mundus-cli profiles unhide-scope "char:NA Megaserver-DeletedAlt"
+Profiles can include ordered **Addon Tag Rules** that automatically enable or disable addons matching either user tags or read-only source metadata tags:
+
+1. Click **Addon Tag Rules** on any profile card in **Addon Profiles** (or click **Addon Rules** inside the active profile banner in **My Addons**).
+2. Add rules specifying whether to **Enable** or **Disable** matching addons using **Match ALL tags** or **Match ANY tag**.
+3. Reorder rules top-to-bottom—rules are evaluated after explicit addon toggles and sub-profile overrides, and later rules override earlier ones.
+4. Review the **Live Rule Preview** before saving, and optionally check **Sync updated rules to all linked characters now** to write changes immediately to `AddOnSettings.txt`.
+
+CLI equivalent:
+```bash
+# Set ordered addon tag rules on a profile
+mundus-cli profiles addon-rules "PvP Stamina" --rule "enable:any:environment:pvp" --rule "disable:all:heavy" --sync
 ```
 
 ## Sub-Profiles & Inheritance {#sub-profiles}

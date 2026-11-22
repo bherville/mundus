@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 	"gitlab.com/bherville/mundus/libs/core/characters"
 	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/tags"
 )
 
 // CharactersCmd creates the `characters` command suite.
@@ -20,7 +21,7 @@ func CharactersCmd() *cobra.Command {
 		Long: `Inspect discovered Elder Scrolls Online characters and showcase snapshots
 exported by the Mundus Advisor Characters module, manage local portraits
 from your ESO Screenshots directory or custom image files, and organize
-characters by Role and Environment with optional profile auto-switching.`,
+characters with flexible tags and automatic addon profile linking.`,
 	}
 
 	cmd.AddCommand(charactersListCmd())
@@ -37,6 +38,8 @@ func charactersListCmd() *cobra.Command {
 	var accountFilter string
 	var roleFilter string
 	var envFilter string
+	var tagFilters []string
+	var untaggedOnly bool
 
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -46,13 +49,15 @@ func charactersListCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runCharactersList(cliCtx.CharacterManager, accountFilter, roleFilter, envFilter)
+			return runCharactersList(cliCtx.CharacterManager, accountFilter, roleFilter, envFilter, tagFilters, untaggedOnly)
 		},
 	}
 
 	cmd.Flags().StringVar(&accountFilter, "account", "", "Filter characters by ESO account name (e.g. @Account)")
-	cmd.Flags().StringVar(&roleFilter, "role", "", "Filter characters by role (dps, healer, tank, unassigned)")
-	cmd.Flags().StringVar(&envFilter, "environment", "", "Filter characters by environment (pve, pvp, unassigned)")
+	cmd.Flags().StringArrayVar(&tagFilters, "tag", nil, "Filter characters having this tag (repeatable, AND filter)")
+	cmd.Flags().BoolVar(&untaggedOnly, "untagged", false, "Only show characters with no tags")
+	cmd.Flags().StringVar(&roleFilter, "role", "", "Shorthand filter by role (dps, healer, tank, unassigned)")
+	cmd.Flags().StringVar(&envFilter, "environment", "", "Shorthand filter by environment (pve, pvp, unassigned)")
 	return cmd
 }
 
@@ -70,13 +75,18 @@ func normalizeFilterValue(raw string, isRole bool) (string, error) {
 	return characters.NormalizeEnvironment(trimmed)
 }
 
-func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFilter string) error {
+func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFilter string, tagFilters []string, untaggedOnly bool) error {
 	normRoleFilter, err := normalizeFilterValue(roleFilter, true)
 	if err != nil {
 		PrintError(err)
 		return err
 	}
 	normEnvFilter, err := normalizeFilterValue(envFilter, false)
+	if err != nil {
+		PrintError(err)
+		return err
+	}
+	normRequiredTags, err := tags.NormalizeTags(tagFilters)
 	if err != nil {
 		PrintError(err)
 		return err
@@ -93,6 +103,12 @@ func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFi
 		if accountFilter != "" && !strings.EqualFold(c.AccountName, accountFilter) {
 			continue
 		}
+		if untaggedOnly && len(c.Tags) > 0 {
+			continue
+		}
+		if len(normRequiredTags) > 0 && !tags.MatchesTagRule(c.Tags, normRequiredTags, tags.MatchModeAll) {
+			continue
+		}
 		if normRoleFilter == "unassigned" && c.Role != "" {
 			continue
 		} else if normRoleFilter != "" && normRoleFilter != "unassigned" && !strings.EqualFold(c.Role, normRoleFilter) {
@@ -107,7 +123,7 @@ func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFi
 		filtered = append(filtered, c)
 	}
 
-	headers := []string{"NAME", "ACCOUNT", "CLASS", "RACE", "LEVEL", "CP", "ROLE", "ENV", "COMPANION", "DATA", "PORTRAIT"}
+	headers := []string{"NAME", "ACCOUNT", "CLASS", "RACE", "LEVEL", "CP", "TAGS", "COMPANION", "DATA", "PORTRAIT"}
 	rows := make([][]string, 0, len(filtered))
 	for _, c := range filtered {
 		lvl := "-"
@@ -118,6 +134,10 @@ func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFi
 		if c.ChampionPoints > 0 {
 			cp = fmt.Sprintf("%d", c.ChampionPoints)
 		}
+		tagCol := "-"
+		if len(c.Tags) > 0 {
+			tagCol = strings.Join(c.Tags, ", ")
+		}
 		rows = append(rows, []string{
 			c.Name,
 			emptyDash(c.AccountName),
@@ -125,8 +145,7 @@ func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFi
 			emptyDash(c.Race.Name),
 			lvl,
 			cp,
-			formatRoleLabel(c.Role),
-			formatEnvLabel(c.Environment),
+			tagCol,
 			emptyDash(c.Companions.ActiveName),
 			c.DataLevel,
 			c.Portrait.Source,
@@ -506,18 +525,23 @@ func formatEnvLabel(env string) string {
 }
 
 func charactersTagCmd() *cobra.Command {
+	var addTags []string
+	var removeTags []string
+	var setTags string
+	var clearTags bool
 	var role string
 	var env string
 
 	cmd := &cobra.Command{
 		Use:   "tag <name-or-key>",
-		Short: "Set a character's Role (DPS, Healer, Tank) and Environment (PvE, PvP)",
+		Short: "Add, remove, set, or clear character tags (supports key:value like role:tank and freeform tags)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			setChanged := cmd.Flags().Changed("set")
 			roleSet := cmd.Flags().Changed("role")
 			envSet := cmd.Flags().Changed("environment")
-			if !roleSet && !envSet {
-				err := fmt.Errorf("specify at least one of --role or --environment")
+			if len(addTags) == 0 && len(removeTags) == 0 && !setChanged && !clearTags && !roleSet && !envSet {
+				err := fmt.Errorf("specify --add, --remove, --set, --clear, --role, or --environment")
 				PrintError(err)
 				return err
 			}
@@ -525,31 +549,131 @@ func charactersTagCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runCharactersTag(cliCtx.CharacterManager, args[0], role, roleSet, env, envSet)
+			return runCharactersTag(cliCtx.CharacterManager, args[0], addTags, removeTags, setTags, setChanged, clearTags, role, roleSet, env, envSet)
 		},
 	}
 
-	cmd.Flags().StringVar(&role, "role", "", "Character role (none, dps, healer, tank)")
-	cmd.Flags().StringVar(&env, "environment", "", "Character environment (none, pve, pvp)")
+	cmd.Flags().StringArrayVar(&addTags, "add", nil, "Tag to add to the character (repeatable)")
+	cmd.Flags().StringArrayVar(&removeTags, "remove", nil, "Tag to remove from the character (repeatable)")
+	cmd.Flags().StringVar(&setTags, "set", "", "Replace character tags with a comma-separated list")
+	cmd.Flags().BoolVar(&clearTags, "clear", false, "Clear all tags on the character")
+	cmd.Flags().StringVar(&role, "role", "", "Shorthand alias to set/clear role:<value> (none, dps, healer, tank)")
+	cmd.Flags().StringVar(&env, "environment", "", "Shorthand alias to set/clear environment:<value> (none, pve, pvp)")
 	return cmd
 }
 
-func runCharactersTag(mgr *characters.Manager, keyOrName, role string, roleSet bool, env string, envSet bool) error {
+func splitCommaTags(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			out = append(out, trimmed)
+		}
+	}
+	return out
+}
+
+func applyTagMutations(existing []string, addTags, removeTags []string, setRaw string, setChanged, clearTags bool) ([]string, error) {
+	if clearTags {
+		return []string{}, nil
+	}
+
+	current := append([]string(nil), existing...)
+	if setChanged {
+		current = splitCommaTags(setRaw)
+	}
+
+	if len(removeTags) > 0 {
+		normRem, err := tags.NormalizeTags(removeTags)
+		if err != nil {
+			return nil, err
+		}
+		remSet := make(map[string]struct{}, len(normRem))
+		for _, t := range normRem {
+			remSet[t] = struct{}{}
+		}
+		kept := current[:0]
+		for _, t := range current {
+			if norm, err := tags.NormalizeTag(t); err == nil {
+				if _, drop := remSet[norm]; drop {
+					continue
+				}
+			}
+			kept = append(kept, t)
+		}
+		current = kept
+	}
+
+	if len(addTags) > 0 {
+		current = append(current, addTags...)
+	}
+
+	return tags.NormalizeTags(current)
+}
+
+func runCharactersTag(
+	mgr *characters.Manager,
+	keyOrName string,
+	addTags []string,
+	removeTags []string,
+	setRaw string,
+	setChanged bool,
+	clearTags bool,
+	role string,
+	roleSet bool,
+	env string,
+	envSet bool,
+) error {
 	existing, err := mgr.Get(keyOrName)
 	if err != nil {
 		PrintError(err)
 		return err
 	}
-	targetRole := existing.Role
-	if roleSet {
-		targetRole = role
-	}
-	targetEnv := existing.Environment
-	if envSet {
-		targetEnv = env
+
+	nextTags, err := applyTagMutations(existing.Tags, addTags, removeTags, setRaw, setChanged, clearTags)
+	if err != nil {
+		PrintError(err)
+		return err
 	}
 
-	res, err := mgr.SetCharacterTags(existing.Key, targetRole, targetEnv)
+	if roleSet {
+		normRole, rErr := characters.NormalizeRole(role)
+		if rErr != nil {
+			PrintError(rErr)
+			return rErr
+		}
+		filtered := make([]string, 0, len(nextTags))
+		for _, t := range nextTags {
+			if ns, _ := tags.ParseTag(t); ns == "role" {
+				continue
+			}
+			filtered = append(filtered, t)
+		}
+		if normRole != characters.RoleNone {
+			filtered = append(filtered, "role:"+normRole)
+		}
+		nextTags = filtered
+	}
+
+	if envSet {
+		normEnv, eErr := characters.NormalizeEnvironment(env)
+		if eErr != nil {
+			PrintError(eErr)
+			return eErr
+		}
+		filtered := make([]string, 0, len(nextTags))
+		for _, t := range nextTags {
+			if ns, _ := tags.ParseTag(t); ns == "environment" {
+				continue
+			}
+			filtered = append(filtered, t)
+		}
+		if normEnv != characters.EnvironmentNone {
+			filtered = append(filtered, "environment:"+normEnv)
+		}
+		nextTags = filtered
+	}
+
+	res, err := mgr.SetCharacterTags(existing.Key, nextTags)
 	if err != nil {
 		PrintError(err)
 		return err
@@ -560,6 +684,16 @@ func runCharactersTag(mgr *characters.Manager, keyOrName, role string, roleSet b
 		fmt.Fprintf(ErrWriter, "Warning: %s\n", res.AutoSwitchError)
 	}
 
+	tagSummary := "-"
+	if len(res.Character.Tags) > 0 {
+		tagSummary = strings.Join(res.Character.Tags, ", ")
+	}
+	linked := "-"
+	if res.MatchedProfileName != "" {
+		linked = fmt.Sprintf("%s (%s)", res.MatchedProfileName, res.LinkSource)
+	} else if res.MatchedProfileID != "" {
+		linked = res.MatchedProfileID
+	}
 	switched := "-"
 	if res.SwitchedProfileName != "" {
 		switched = res.SwitchedProfileName
@@ -567,11 +701,11 @@ func runCharactersTag(mgr *characters.Manager, keyOrName, role string, roleSet b
 		switched = res.SwitchedProfileID
 	}
 
-	headers := []string{"CHARACTER", "ROLE", "ENVIRONMENT", "AUTO-SWITCHED PROFILE"}
+	headers := []string{"CHARACTER", "TAGS", "LINKED PROFILE", "AUTO-SWITCHED PROFILE"}
 	rows := [][]string{{
 		res.Character.Name,
-		formatRoleLabel(res.Character.Role),
-		formatEnvLabel(res.Character.Environment),
+		tagSummary,
+		linked,
 		switched,
 	}}
 	return Print(res, headers, rows)
@@ -580,12 +714,12 @@ func runCharactersTag(mgr *characters.Manager, keyOrName, role string, roleSet b
 func charactersAutoSwitchCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "auto-switch",
-		Short: "Configure optional automatic profile switching on Role or Environment changes",
+		Short: "Configure optional automatic profile switching when character tags change",
 	}
 
 	cmd.AddCommand(&cobra.Command{
 		Use:   "status",
-		Short: "Show current auto-switch enabled state and profile mappings",
+		Short: "Show current auto-switch enabled state and profile tag auto-link rules",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cliCtx, err := InitContext()
 			if err != nil {
@@ -620,8 +754,8 @@ func charactersAutoSwitchCmd() *cobra.Command {
 	})
 
 	cmd.AddCommand(&cobra.Command{
-		Use:   "map <key> <profile-id-or-name>",
-		Short: "Map a Role+Environment, Role, or Environment key (e.g. dps+pve, role:dps, env:pvp) to a saved profile, or 'none' to clear",
+		Use:   "map <tags-or-legacy-key> <profile-id-or-name>",
+		Short: "Assign character tag rule(s) (e.g. role:dps,environment:pve or dps+pve) onto a saved profile, or 'none' to clear",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cliCtx, err := InitContext()
@@ -634,13 +768,13 @@ func charactersAutoSwitchCmd() *cobra.Command {
 
 	cmd.AddCommand(&cobra.Command{
 		Use:   "clear",
-		Short: "Remove all auto-switch profile mappings",
+		Short: "Remove all profile tag auto-link rules and legacy mappings",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cliCtx, err := InitContext()
 			if err != nil {
 				return err
 			}
-			return runCharactersAutoSwitchClear(cliCtx.CharacterManager)
+			return runCharactersAutoSwitchClear(cliCtx.CharacterManager, cliCtx.ProfileManager)
 		},
 	})
 
@@ -654,34 +788,36 @@ func runCharactersAutoSwitchStatus(mgr *characters.Manager, pm *profile.Manager)
 		return err
 	}
 
-	profileNames := make(map[string]string)
+	var profs []profile.Profile
 	if pm != nil {
-		if profs, pErr := pm.ListProfiles(); pErr == nil {
-			for _, p := range profs {
-				profileNames[p.ID] = p.Name
-			}
-		}
+		profs, _ = pm.ListProfiles()
 	}
 
-	headers := []string{"KEY", "PROFILE ID", "PROFILE NAME", "ENABLED"}
+	headers := []string{"PROFILE ID", "PROFILE NAME", "AUTO-LINK TAGS", "MATCH MODE", "ENABLED"}
 	var rows [][]string
-	keys := make([]string, 0, len(cfg.Mappings))
-	for k := range cfg.Mappings {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		id := cfg.Mappings[k]
-		name := profileNames[id]
-		if name == "" {
-			name = "(missing)"
+	for _, p := range profs {
+		if len(p.AutoLinkTags) == 0 {
+			continue
 		}
-		rows = append(rows, []string{k, id, name, fmt.Sprintf("%v", cfg.Enabled)})
+		mode := p.AutoLinkMatchMode
+		if mode == "" {
+			mode = tags.MatchModeAll
+		}
+		rows = append(rows, []string{
+			p.ID,
+			p.Name,
+			strings.Join(p.AutoLinkTags, ", "),
+			mode,
+			fmt.Sprintf("%v", cfg.Enabled),
+		})
 	}
 	if len(rows) == 0 {
-		rows = append(rows, []string{"-", "-", "-", fmt.Sprintf("%v", cfg.Enabled)})
+		rows = append(rows, []string{"-", "-", "-", "-", fmt.Sprintf("%v", cfg.Enabled)})
 	}
-	return Print(cfg, headers, rows)
+	return Print(map[string]any{
+		"enabled":  cfg.Enabled,
+		"profiles": profs,
+	}, headers, rows)
 }
 
 func runCharactersAutoSwitchToggle(mgr *characters.Manager, enabled bool) error {
@@ -696,71 +832,87 @@ func runCharactersAutoSwitchToggle(mgr *characters.Manager, enabled bool) error 
 		PrintError(err)
 		return err
 	}
-	return Print(saved, []string{"ENABLED", "MAPPINGS"}, [][]string{{
+	return Print(saved, []string{"ENABLED"}, [][]string{{
 		fmt.Sprintf("%v", saved.Enabled),
-		fmt.Sprintf("%d", len(saved.Mappings)),
 	}})
 }
 
 func runCharactersAutoSwitchMap(mgr *characters.Manager, pm *profile.Manager, rawKey, profileTarget string) error {
-	normKey, err := characters.NormalizeAutoSwitchMappingKey(rawKey)
-	if err != nil {
+	if pm == nil {
+		err := fmt.Errorf("profile manager not initialized")
 		PrintError(err)
 		return err
 	}
 
-	cfg, err := mgr.GetAutoSwitchConfig()
-	if err != nil {
-		PrintError(err)
-		return err
+	var parsedTags []string
+	if legacyTags, ok := tags.MigrateLegacyAutoSwitchKey(rawKey); ok {
+		parsedTags = legacyTags
+	} else {
+		var err error
+		parsedTags, err = tags.NormalizeTags(splitCommaTags(rawKey))
+		if err != nil {
+			PrintError(err)
+			return err
+		}
 	}
-	if cfg.Mappings == nil {
-		cfg.Mappings = make(map[string]string)
+
+	profs, pErr := pm.ListProfiles()
+	if pErr != nil {
+		PrintError(pErr)
+		return pErr
 	}
 
 	trimmedTarget := strings.TrimSpace(profileTarget)
 	lowerTarget := strings.ToLower(trimmedTarget)
 	if lowerTarget == "" || lowerTarget == "none" || lowerTarget == "-" {
-		delete(cfg.Mappings, normKey)
-	} else {
-		resolvedID := trimmedTarget
-		if pm != nil {
-			profs, pErr := pm.ListProfiles()
-			if pErr != nil {
-				PrintError(pErr)
-				return pErr
-			}
-			found := false
-			for _, p := range profs {
-				if p.ID == trimmedTarget || strings.EqualFold(p.Name, trimmedTarget) {
-					resolvedID = p.ID
-					found = true
-					break
-				}
-			}
-			if !found {
-				notFoundErr := fmt.Errorf("profile %q not found", profileTarget)
-				PrintError(notFoundErr)
-				return notFoundErr
+		for _, p := range profs {
+			if len(p.AutoLinkTags) > 0 && tags.MatchesTagRule(p.AutoLinkTags, parsedTags, tags.MatchModeAll) {
+				_, _ = pm.SetProfileAutoLinkTags(p.ID, nil, tags.MatchModeAll, false)
 			}
 		}
-		cfg.Mappings[normKey] = resolvedID
+		return Print(map[string]any{"cleared": parsedTags}, []string{"TAGS", "PROFILE"}, [][]string{{
+			strings.Join(parsedTags, ", "),
+			"-",
+		}})
 	}
 
-	saved, err := mgr.SetAutoSwitchConfig(cfg)
+	var targetProf *profile.Profile
+	for i := range profs {
+		if profs[i].ID == trimmedTarget || strings.EqualFold(profs[i].Name, trimmedTarget) {
+			targetProf = &profs[i]
+			break
+		}
+	}
+	if targetProf == nil {
+		notFoundErr := fmt.Errorf("profile %q not found", profileTarget)
+		PrintError(notFoundErr)
+		return notFoundErr
+	}
+
+	updated, err := pm.SetProfileAutoLinkTags(targetProf.ID, parsedTags, tags.MatchModeAll, false)
 	if err != nil {
 		PrintError(err)
 		return err
 	}
-	mappedVal := emptyDash(saved.Mappings[normKey])
-	return Print(saved, []string{"KEY", "PROFILE ID", "ENABLED"}, [][]string{{
-		normKey,
-		mappedVal,
-		fmt.Sprintf("%v", saved.Enabled),
+	cfg, _ := mgr.GetAutoSwitchConfig()
+	return Print(updated, []string{"TAGS", "PROFILE ID", "PROFILE NAME", "ENABLED"}, [][]string{{
+		strings.Join(updated.AutoLinkTags, ", "),
+		updated.ID,
+		updated.Name,
+		fmt.Sprintf("%v", cfg.Enabled),
 	}})
 }
 
-func runCharactersAutoSwitchClear(mgr *characters.Manager) error {
+func runCharactersAutoSwitchClear(mgr *characters.Manager, pm *profile.Manager) error {
+	if pm != nil {
+		if profs, err := pm.ListProfiles(); err == nil {
+			for _, p := range profs {
+				if len(p.AutoLinkTags) > 0 {
+					_, _ = pm.SetProfileAutoLinkTags(p.ID, nil, tags.MatchModeAll, false)
+				}
+			}
+		}
+	}
 	cfg, err := mgr.GetAutoSwitchConfig()
 	if err != nil {
 		PrintError(err)

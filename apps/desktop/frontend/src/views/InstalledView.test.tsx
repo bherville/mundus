@@ -17,6 +17,7 @@ vi.mock("../../wailsjs/runtime/runtime", () => ({
 vi.mock("../../wailsjs/go/main/App", () => ({
   QueueAutoLink: vi.fn(),
   GetInstalledShareLinks: vi.fn(),
+  GetProfileAddonDetails: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("react-hot-toast", () => ({
@@ -35,7 +36,12 @@ vi.mock("../components/ScopeSelector", () => ({
 }));
 
 vi.mock("../components/AddonCard", () => ({
-  AddonCard: () => <div data-testid="addon-card" />,
+  AddonCard: ({ addon, tags, sourceTags }: any) => (
+    <div data-testid="addon-card">
+      <span>{addon?.name}</span>
+      <span>{[...(tags || []), ...(sourceTags || [])].join(",")}</span>
+    </div>
+  ),
 }));
 
 vi.mock("../components/DependencyResolver", () => ({
@@ -48,6 +54,10 @@ vi.mock("../components/LinkingWizardModal", () => ({
 
 vi.mock("../components/LinkCharactersModal", () => ({
   LinkCharactersModal: () => null,
+}));
+
+vi.mock("../components/ProfileAddonRulesModal", () => ({
+  ProfileAddonRulesModal: () => null,
 }));
 
 vi.mock("../components/AutocompleteSearch", () => ({
@@ -107,6 +117,7 @@ describe("InstalledView action menu export consolidation", () => {
       openShareLink: vi.fn(),
       activeScope: "all",
       setActiveScope: vi.fn(),
+      setAddonsEnabledByTag: vi.fn().mockResolvedValue([]),
       scopes: domain.AddonScopes.createFrom({ accounts: [], characters: [] }),
     } as any);
 
@@ -218,5 +229,44 @@ describe("InstalledView action menu export consolidation", () => {
     expect(screen.getByText("Share Addon List")).toBeInTheDocument();
     expect(screen.queryByText("Export")).not.toBeInTheDocument();
     expect(screen.queryByText("Export as JSON")).not.toBeInTheDocument();
+  });
+
+  it("filters installed addons by user/source tag and triggers bulk tag enable/disable", async () => {
+    const mockBulkToggle = vi.fn().mockResolvedValue(["RaidAddon"]);
+    useAddonStore.setState({
+      installed: [
+        {
+          installed_path: "/AddOns/RaidAddon",
+          metadata: { id: "1", name: "Raid Addon", author: "A", category: "Combat" },
+          status: "installed",
+          tags: ["essential", "environment:pve"],
+          source_tags: ["category:combat"],
+        } as any,
+        {
+          installed_path: "/AddOns/MapAddon",
+          metadata: { id: "2", name: "Map Addon", author: "B", category: "Map Pins" },
+          status: "installed",
+          tags: [],
+          source_tags: ["category:map-pins"],
+        } as any,
+      ],
+      setAddonsEnabledByTag: mockBulkToggle,
+    } as any);
+
+    render(<InstalledView />);
+    const tagSelect = screen.getByLabelText("Filter by Tag");
+    fireEvent.change(tagSelect, { target: { value: "environment:pve" } });
+
+    expect(screen.getByText("Raid Addon")).toBeInTheDocument();
+    expect(screen.queryByText("Map Addon")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Disable Tagged/i }));
+    await waitFor(() => {
+      expect(mockBulkToggle).toHaveBeenCalledWith("environment:pve", false);
+    });
+
+    fireEvent.change(tagSelect, { target: { value: "__untagged__" } });
+    expect(screen.getByText("Map Addon")).toBeInTheDocument();
+    expect(screen.queryByText("Raid Addon")).not.toBeInTheDocument();
   });
 });

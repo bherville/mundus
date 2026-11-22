@@ -56,6 +56,7 @@ type AddonMetadata struct {
 	LastUpdated    int64             `json:"last_updated,omitempty"`
 	ProviderName   string            `json:"provider_name,omitempty"`
 	InstallDate    int64             `json:"install_date,omitempty"`
+	Tags           []string          `json:"tags,omitempty"`
 	Screenshots    []AddonScreenshot `json:"screenshots,omitempty"`
 }
 
@@ -100,7 +101,10 @@ type Addon struct {
 	Status        AddonStatus   `json:"status"`
 	InstalledPath string        `json:"installed_path"`
 	IsEnabled     bool          `json:"is_enabled"`
+	IsLibrary     bool          `json:"is_library,omitempty"`
 	ManifestName  string        `json:"manifest_name,omitempty"`
+	Tags          []string      `json:"tags,omitempty"`
+	SourceTags    []string      `json:"source_tags,omitempty"`
 	LoadMetrics   *LoadMetrics  `json:"load_metrics,omitempty"`
 }
 
@@ -337,17 +341,20 @@ type VendorWatchItem struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// CharacterTags stores user-assigned Role and Environment labels for an ESO character.
+// CharacterTags stores user-assigned tags (and legacy Role/Environment fields for migration) for an ESO character.
 type CharacterTags struct {
-	Role        string `json:"role,omitempty" mapstructure:"role"`
-	Environment string `json:"environment,omitempty" mapstructure:"environment"`
+	Tags         []string `json:"tags,omitempty" mapstructure:"tags"`
+	TagsMigrated bool     `json:"tags_migrated,omitempty" mapstructure:"tags_migrated"`
+	Role         string   `json:"role,omitempty" mapstructure:"role"`
+	Environment  string   `json:"environment,omitempty" mapstructure:"environment"`
 }
 
 // CharacterAutoSwitchConfig configures optional, off-by-default automatic addon profile
-// switching when a character's Role or Environment changes.
+// switching when a character's tags change.
 type CharacterAutoSwitchConfig struct {
-	Enabled  bool              `json:"enabled" mapstructure:"enabled"`
-	Mappings map[string]string `json:"mappings,omitempty" mapstructure:"mappings"`
+	Enabled               bool              `json:"enabled" mapstructure:"enabled"`
+	Mappings              map[string]string `json:"mappings,omitempty" mapstructure:"mappings"`
+	MigratedToProfileTags bool              `json:"migrated_to_profile_tags,omitempty" mapstructure:"migrated_to_profile_tags"`
 }
 
 

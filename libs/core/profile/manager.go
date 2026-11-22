@@ -14,22 +14,46 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/tags"
 )
 
+type AddonTagRule struct {
+	ID        string   `json:"id,omitempty"`
+	Tags      []string `json:"tags"`
+	MatchMode string   `json:"match_mode,omitempty"` // "all" (default) | "any"
+	Action    string   `json:"action"`               // "enable" | "disable"
+}
+
+type EffectiveCharacterLink struct {
+	CharacterKey        string   `json:"character_key"`
+	ProfileID           string   `json:"profile_id"`
+	ProfileName         string   `json:"profile_name,omitempty"`
+	Source              string   `json:"source"` // "manual" | "tag"
+	MatchedTags         []string `json:"matched_tags,omitempty"`
+	ConflictingProfiles []string `json:"conflicting_profiles,omitempty"`
+}
+
 type Profile struct {
-	ID               string    `json:"id"`
-	Name             string    `json:"name"`
-	CreatedAt        time.Time `json:"created_at"`
-	SourceScope      string    `json:"source_scope,omitempty"` // "all", "global", "account:...", "char:..."
-	ParentID         string    `json:"parent_id,omitempty"`    // ID of parent profile if this is a sub-profile
-	LinkedCharacters []string  `json:"linked_characters,omitempty"`
+	ID                string         `json:"id"`
+	Name              string         `json:"name"`
+	CreatedAt         time.Time      `json:"created_at"`
+	SourceScope       string         `json:"source_scope,omitempty"` // "all", "global", "account:...", "char:..."
+	ParentID          string         `json:"parent_id,omitempty"`    // ID of parent profile if this is a sub-profile
+	LinkedCharacters  []string       `json:"linked_characters,omitempty"`
+	AutoLinkedChars   []string       `json:"auto_linked_characters,omitempty"`
+	AutoLinkTags      []string       `json:"auto_link_tags,omitempty"`
+	AutoLinkMatchMode string         `json:"auto_link_match_mode,omitempty"` // "all" (default) | "any"
+	AddonTagRules     []AddonTagRule `json:"addon_tag_rules,omitempty"`
 }
 
 type ProfileAddonDetail struct {
-	AddonDir   string `json:"addon_dir"`
-	Enabled    bool   `json:"enabled"`
-	Inherited  bool   `json:"inherited"`
-	Overridden bool   `json:"overridden"`
+	AddonDir          string   `json:"addon_dir"`
+	Enabled           bool     `json:"enabled"`
+	Inherited         bool     `json:"inherited"`
+	Overridden        bool     `json:"overridden"`
+	TagRuleControlled bool     `json:"tag_rule_controlled,omitempty"`
+	MatchedRuleAction string   `json:"matched_rule_action,omitempty"`
+	MatchedRuleTags   []string `json:"matched_rule_tags,omitempty"`
 }
 
 type Manager struct {
@@ -74,7 +98,7 @@ func (m *Manager) getTargetFile() (string, error) {
 	return filepath.Join(parentDir, "AddOnSettings.txt"), nil
 }
 
-func (m *Manager) ListProfiles() ([]Profile, error) {
+func (m *Manager) loadManifestProfiles() ([]Profile, error) {
 	manifestPath, err := m.getManifestPath()
 	if err != nil {
 		return nil, err
@@ -92,12 +116,46 @@ func (m *Manager) ListProfiles() ([]Profile, error) {
 	if err := json.Unmarshal(data, &profiles); err != nil {
 		return nil, err
 	}
+	return profiles, nil
+}
 
-	cfg, _ := m.storer.GetConfig()
-	if cfg.ProfileLinks != nil {
-		hiddenChars := m.buildHiddenCharacterLookup(cfg)
-		for i := range profiles {
-			pID := profiles[i].ID
+func (m *Manager) ListProfiles() ([]Profile, error) {
+	profiles, err := m.loadManifestProfiles()
+	if err != nil {
+		return nil, err
+	}
+
+	cfg, cfgErr := m.storer.GetConfig()
+	if cfgErr == nil {
+		if profChanged, cfgChanged := migrateLegacyAutoSwitchMappingsLocked(profiles, &cfg); profChanged || cfgChanged {
+			if profChanged {
+				_ = m.saveManifest(profiles)
+			}
+			if cfgChanged {
+				_ = m.storer.SaveConfig(cfg)
+			}
+		}
+	}
+
+	hiddenChars := m.buildHiddenCharacterLookup(cfg)
+	effectiveLinks := m.resolveEffectiveLinksWith(profiles, cfg, hiddenChars)
+
+	autoLinkedByProfile := make(map[string][]string)
+	for _, link := range effectiveLinks {
+		if link.Source == "tag" {
+			autoLinkedByProfile[link.ProfileID] = append(autoLinkedByProfile[link.ProfileID], link.CharacterKey)
+		}
+	}
+	for pID := range autoLinkedByProfile {
+		sort.Strings(autoLinkedByProfile[pID])
+	}
+
+	for i := range profiles {
+		pID := profiles[i].ID
+		if len(profiles[i].AutoLinkTags) > 0 && profiles[i].AutoLinkMatchMode == "" {
+			profiles[i].AutoLinkMatchMode = tags.MatchModeAll
+		}
+		if cfg.ProfileLinks != nil {
 			var linked []string
 			for charKey, targetID := range cfg.ProfileLinks {
 				if targetID == pID && !m.isCharacterHidden(charKey, cfg, hiddenChars) {
@@ -106,6 +164,11 @@ func (m *Manager) ListProfiles() ([]Profile, error) {
 			}
 			sort.Strings(linked)
 			profiles[i].LinkedCharacters = linked
+		}
+		if autoLinked := autoLinkedByProfile[pID]; len(autoLinked) > 0 {
+			profiles[i].AutoLinkedChars = autoLinked
+		} else {
+			profiles[i].AutoLinkedChars = nil
 		}
 	}
 
@@ -259,7 +322,7 @@ func (m *Manager) SaveProfileWithScope(name string, scope string) error {
 
 	logger.Debugf("Saved profile file to %s", destPath)
 
-	profiles, err := m.ListProfiles()
+	profiles, err := m.loadManifestProfiles()
 	if err != nil {
 		return err
 	}
@@ -302,7 +365,7 @@ func (m *Manager) ApplyProfileWithScope(id string, targetScope string, syncChara
 
 	// If targetScope is empty or "all", apply whole file
 	if targetScope == "" || targetScope == "all" {
-		profiles, _ := m.ListProfiles()
+		profiles, _ := m.loadManifestProfiles()
 		var current *Profile
 		for i := range profiles {
 			if profiles[i].ID == id {
@@ -310,7 +373,7 @@ func (m *Manager) ApplyProfileWithScope(id string, targetScope string, syncChara
 				break
 			}
 		}
-		if current == nil || current.ParentID == "" {
+		if current == nil || (current.ParentID == "" && len(current.AddonTagRules) == 0) {
 			if err := copyFile(sourcePath, targetFile); err != nil {
 				return fmt.Errorf("failed to apply profile: %w", err)
 			}
@@ -348,7 +411,7 @@ func (m *Manager) ApplyProfileWithScope(id string, targetScope string, syncChara
 }
 
 func (m *Manager) DeleteProfile(id string) error {
-	profiles, err := m.ListProfiles()
+	profiles, err := m.loadManifestProfiles()
 	if err != nil {
 		return err
 	}
@@ -431,7 +494,7 @@ func (m *Manager) GetProfileAddonMap(id string) (map[string]bool, error) {
 		return nil, fmt.Errorf("profile data not found")
 	}
 
-	profiles, err := m.ListProfiles()
+	profiles, err := m.loadManifestProfiles()
 	if err != nil {
 		return nil, err
 	}
@@ -443,6 +506,7 @@ func (m *Manager) GetProfileAddonMap(id string) (map[string]bool, error) {
 		}
 	}
 
+	var result map[string]bool
 	if current != nil && current.ParentID != "" {
 		parentMap, err := m.GetProfileAddonMap(current.ParentID)
 		if err != nil {
@@ -453,17 +517,28 @@ func (m *Manager) GetProfileAddonMap(id string) (map[string]bool, error) {
 		if err != nil {
 			return nil, err
 		}
-		result := make(map[string]bool, len(parentMap)+len(childOverrides))
+		result = make(map[string]bool, len(parentMap)+len(childOverrides))
 		for k, v := range parentMap {
 			result[k] = v
 		}
 		for k, v := range childOverrides {
 			result[k] = v
 		}
-		return result, nil
+	} else {
+		parsed, err := ParseAddOnSettings(sourcePath)
+		if err != nil {
+			return nil, err
+		}
+		result = parsed
 	}
 
-	return ParseAddOnSettings(sourcePath)
+	if current != nil && len(current.AddonTagRules) > 0 {
+		installed, _ := m.storer.ListInstalled()
+		cfg, _ := m.storer.GetConfig()
+		m.applyAddonTagRulesToMap(result, current.AddonTagRules, installed, cfg.AddonTags)
+	}
+
+	return result, nil
 }
 
 // SetProfileAddonEnabled updates an addon's state in a profile loadout and syncs to linked characters.
@@ -502,7 +577,7 @@ func (m *Manager) DuplicateProfile(sourceID string, newName string) (Profile, er
 		return Profile{}, fmt.Errorf("profile name cannot be empty")
 	}
 
-	profiles, err := m.ListProfiles()
+	profiles, err := m.loadManifestProfiles()
 	if err != nil {
 		return Profile{}, err
 	}
@@ -533,12 +608,26 @@ func (m *Manager) DuplicateProfile(sourceID string, newName string) (Profile, er
 		return Profile{}, fmt.Errorf("failed to copy profile loadout: %w", err)
 	}
 
+	var copiedRules []AddonTagRule
+	if len(source.AddonTagRules) > 0 {
+		copiedRules = make([]AddonTagRule, len(source.AddonTagRules))
+		for i, r := range source.AddonTagRules {
+			copiedRules[i] = AddonTagRule{
+				ID:        r.ID,
+				Tags:      append([]string(nil), r.Tags...),
+				MatchMode: r.MatchMode,
+				Action:    r.Action,
+			}
+		}
+	}
+
 	newProfile := Profile{
-		ID:          newID,
-		Name:        trimmed,
-		CreatedAt:   time.Now(),
-		ParentID:    source.ParentID,
-		SourceScope: source.SourceScope,
+		ID:            newID,
+		Name:          trimmed,
+		CreatedAt:     time.Now(),
+		ParentID:      source.ParentID,
+		SourceScope:   source.SourceScope,
+		AddonTagRules: copiedRules,
 	}
 
 	updated := append(profiles, newProfile)
@@ -558,7 +647,7 @@ func (m *Manager) CreateSubProfile(parentID string, name string) (Profile, error
 		return Profile{}, fmt.Errorf("profile name cannot be empty")
 	}
 
-	profiles, err := m.ListProfiles()
+	profiles, err := m.loadManifestProfiles()
 	if err != nil {
 		return Profile{}, err
 	}
@@ -620,7 +709,7 @@ func (m *Manager) GetProfileAddonDetails(id string) ([]ProfileAddonDetail, error
 		return nil, fmt.Errorf("profile data not found")
 	}
 
-	profiles, err := m.ListProfiles()
+	profiles, err := m.loadManifestProfiles()
 	if err != nil {
 		return nil, err
 	}
@@ -637,6 +726,7 @@ func (m *Manager) GetProfileAddonDetails(id string) ([]ProfileAddonDetail, error
 		return nil, err
 	}
 
+	var details []ProfileAddonDetail
 	if current != nil && current.ParentID != "" {
 		parentMap, _ := m.GetProfileAddonMap(current.ParentID)
 		if parentMap == nil {
@@ -651,7 +741,7 @@ func (m *Manager) GetProfileAddonDetails(id string) ([]ProfileAddonDetail, error
 			allKeys[k] = true
 		}
 
-		details := make([]ProfileAddonDetail, 0, len(allKeys))
+		details = make([]ProfileAddonDetail, 0, len(allKeys))
 		for k := range allKeys {
 			childVal, isOverridden := childOverrides[k]
 			parentVal, inParent := parentMap[k]
@@ -672,18 +762,24 @@ func (m *Manager) GetProfileAddonDetails(id string) ([]ProfileAddonDetail, error
 				})
 			}
 		}
-		return details, nil
+	} else {
+		details = make([]ProfileAddonDetail, 0, len(childOverrides))
+		for k, v := range childOverrides {
+			details = append(details, ProfileAddonDetail{
+				AddonDir:   k,
+				Enabled:    v,
+				Inherited:  false,
+				Overridden: false,
+			})
+		}
 	}
 
-	details := make([]ProfileAddonDetail, 0, len(childOverrides))
-	for k, v := range childOverrides {
-		details = append(details, ProfileAddonDetail{
-			AddonDir:   k,
-			Enabled:    v,
-			Inherited:  false,
-			Overridden: false,
-		})
+	if current != nil && len(current.AddonTagRules) > 0 {
+		installed, _ := m.storer.ListInstalled()
+		cfg, _ := m.storer.GetConfig()
+		details = m.applyAddonTagRulesToDetails(details, current.AddonTagRules, installed, cfg.AddonTags)
 	}
+
 	return details, nil
 }
 
@@ -712,7 +808,7 @@ func (m *Manager) RenameProfile(id string, newName string) error {
 		return fmt.Errorf("profile name cannot be empty")
 	}
 
-	profiles, err := m.ListProfiles()
+	profiles, err := m.loadManifestProfiles()
 	if err != nil {
 		return err
 	}
@@ -820,34 +916,504 @@ func (m *Manager) SetProfileLinkedCharacters(profileID string, charKeys []string
 	return nil
 }
 
-// SyncProfileToLinkedCharacters updates all characters linked to profileID and its sub-profiles in AddOnSettings.txt.
+// SyncProfileToLinkedCharacters updates all characters linked (manually or via tags) to profileID and its sub-profiles in AddOnSettings.txt.
 func (m *Manager) SyncProfileToLinkedCharacters(profileID string) error {
 	cfg, err := m.storer.GetConfig()
 	if err != nil {
 		return err
 	}
+	profiles, err := m.loadManifestProfiles()
+	if err != nil {
+		return err
+	}
+
 	hiddenChars := m.buildHiddenCharacterLookup(cfg)
-	for charKey, pID := range cfg.ProfileLinks {
-		if pID == profileID && !m.isCharacterHidden(charKey, cfg, hiddenChars) {
-			_ = m.ApplyProfileWithScope(profileID, charKey, false)
+	effectiveLinks := m.resolveEffectiveLinksWith(profiles, cfg, hiddenChars)
+
+	for _, link := range effectiveLinks {
+		if link.ProfileID == profileID && !m.isCharacterHidden(link.CharacterKey, cfg, hiddenChars) {
+			_ = m.ApplyProfileWithScope(profileID, link.CharacterKey, false)
 		}
 	}
 
 	// Cascade sync to any child sub-profiles that extend profileID
-	profiles, err := m.ListProfiles()
-	if err == nil {
-		for _, p := range profiles {
-			if p.ParentID == profileID {
-				for charKey, pID := range cfg.ProfileLinks {
-					if pID == p.ID && !m.isCharacterHidden(charKey, cfg, hiddenChars) {
-						_ = m.ApplyProfileWithScope(p.ID, charKey, false)
-					}
+	for _, p := range profiles {
+		if p.ParentID == profileID {
+			for _, link := range effectiveLinks {
+				if link.ProfileID == p.ID && !m.isCharacterHidden(link.CharacterKey, cfg, hiddenChars) {
+					_ = m.ApplyProfileWithScope(p.ID, link.CharacterKey, false)
 				}
 			}
 		}
 	}
 
 	return nil
+}
+
+// EffectiveCharacterTags returns normalized tags for a CharacterTags record,
+// incorporating legacy Role/Environment values if not yet migrated.
+func EffectiveCharacterTags(entry domain.CharacterTags) []string {
+	if !entry.TagsMigrated && len(entry.Tags) == 0 && (entry.Role != "" || entry.Environment != "") {
+		return tags.MigrateLegacyRoleEnv(entry.Role, entry.Environment, nil)
+	}
+	return tags.NormalizeTagsLossy(entry.Tags)
+}
+
+// SetProfileAutoLinkTags configures the character tag rule on a profile.
+// When applyNow is true, the profile is immediately applied to all matched auto-linked characters.
+func (m *Manager) SetProfileAutoLinkTags(profileID string, rawTags []string, matchMode string, applyNow bool) (Profile, error) {
+	normTags, err := tags.NormalizeTags(rawTags)
+	if err != nil {
+		return Profile{}, err
+	}
+	normMode, err := tags.NormalizeMatchMode(matchMode)
+	if err != nil {
+		return Profile{}, err
+	}
+
+	profiles, err := m.loadManifestProfiles()
+	if err != nil {
+		return Profile{}, err
+	}
+
+	found := false
+	for i := range profiles {
+		if profiles[i].ID == profileID {
+			profiles[i].AutoLinkTags = normTags
+			if len(normTags) > 0 {
+				profiles[i].AutoLinkMatchMode = normMode
+			} else {
+				profiles[i].AutoLinkMatchMode = ""
+			}
+			found = true
+			break
+		}
+	}
+	if !found {
+		return Profile{}, fmt.Errorf("profile not found: %s", profileID)
+	}
+
+	if err := m.saveManifest(profiles); err != nil {
+		return Profile{}, err
+	}
+
+	updatedList, err := m.ListProfiles()
+	if err != nil {
+		return Profile{}, err
+	}
+	var updated Profile
+	for _, p := range updatedList {
+		if p.ID == profileID {
+			updated = p
+			break
+		}
+	}
+
+	if applyNow {
+		for _, charKey := range updated.AutoLinkedChars {
+			_ = m.ApplyProfileWithScope(profileID, charKey, false)
+		}
+	}
+
+	return updated, nil
+}
+
+// SetProfileAddonTagRules validates and persists ordered addon tag rules on a profile.
+// When syncLinked is true, all manually and tag-linked characters are updated immediately.
+func (m *Manager) SetProfileAddonTagRules(profileID string, rules []AddonTagRule, syncLinked bool) (Profile, error) {
+	cleanRules := make([]AddonTagRule, 0, len(rules))
+	for i, r := range rules {
+		action, err := tags.NormalizeRuleAction(r.Action)
+		if err != nil {
+			return Profile{}, fmt.Errorf("rule %d: %w", i+1, err)
+		}
+		mode, err := tags.NormalizeMatchMode(r.MatchMode)
+		if err != nil {
+			return Profile{}, fmt.Errorf("rule %d: %w", i+1, err)
+		}
+		normTags, err := tags.NormalizeTags(r.Tags)
+		if err != nil {
+			return Profile{}, fmt.Errorf("rule %d: %w", i+1, err)
+		}
+		if len(normTags) == 0 {
+			return Profile{}, fmt.Errorf("rule %d: at least one tag is required", i+1)
+		}
+		id := strings.TrimSpace(r.ID)
+		if id == "" {
+			id = uuid.New().String()
+		}
+		cleanRules = append(cleanRules, AddonTagRule{
+			ID:        id,
+			Tags:      normTags,
+			MatchMode: mode,
+			Action:    action,
+		})
+	}
+
+	profiles, err := m.loadManifestProfiles()
+	if err != nil {
+		return Profile{}, err
+	}
+
+	found := false
+	for i := range profiles {
+		if profiles[i].ID == profileID {
+			profiles[i].AddonTagRules = cleanRules
+			found = true
+			break
+		}
+	}
+	if !found {
+		return Profile{}, fmt.Errorf("profile not found: %s", profileID)
+	}
+
+	if err := m.saveManifest(profiles); err != nil {
+		return Profile{}, err
+	}
+
+	if syncLinked {
+		_ = m.SyncProfileToLinkedCharacters(profileID)
+	}
+
+	updatedList, err := m.ListProfiles()
+	if err != nil {
+		return Profile{}, err
+	}
+	for _, p := range updatedList {
+		if p.ID == profileID {
+			return p, nil
+		}
+	}
+	return Profile{}, fmt.Errorf("profile not found after update: %s", profileID)
+}
+
+// ResolveEffectiveLinks resolves each active character's effective profile link,
+// honoring manual links over tag-based auto-links and breaking tag ties deterministically.
+func (m *Manager) ResolveEffectiveLinks() (map[string]EffectiveCharacterLink, error) {
+	profiles, err := m.loadManifestProfiles()
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	if profChanged, cfgChanged := migrateLegacyAutoSwitchMappingsLocked(profiles, &cfg); profChanged || cfgChanged {
+		if profChanged {
+			_ = m.saveManifest(profiles)
+		}
+		if cfgChanged {
+			_ = m.storer.SaveConfig(cfg)
+		}
+	}
+
+	hiddenChars := m.buildHiddenCharacterLookup(cfg)
+	return m.resolveEffectiveLinksWith(profiles, cfg, hiddenChars), nil
+}
+
+// MigrateLegacyAutoSwitchMappings converts legacy CharacterAutoSwitchConfig.Mappings
+// into profile AutoLinkTags once on upgrade.
+func (m *Manager) MigrateLegacyAutoSwitchMappings() error {
+	profiles, err := m.loadManifestProfiles()
+	if err != nil {
+		return err
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	profChanged, cfgChanged := migrateLegacyAutoSwitchMappingsLocked(profiles, &cfg)
+	if profChanged {
+		if err := m.saveManifest(profiles); err != nil {
+			return err
+		}
+	}
+	if cfgChanged {
+		if err := m.storer.SaveConfig(cfg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func migrateLegacyAutoSwitchMappingsLocked(profiles []Profile, cfg *store.Config) (profChanged bool, cfgChanged bool) {
+	if cfg == nil || cfg.CharacterAutoSwitch.MigratedToProfileTags || len(cfg.CharacterAutoSwitch.Mappings) == 0 {
+		return false, false
+	}
+
+	profileIdxByID := make(map[string]int, len(profiles))
+	for i := range profiles {
+		profileIdxByID[profiles[i].ID] = i
+	}
+
+	grouped := make(map[string][][]string)
+	for rawKey, rawPID := range cfg.CharacterAutoSwitch.Mappings {
+		pID := strings.TrimSpace(rawPID)
+		if pID == "" {
+			continue
+		}
+		if _, exists := profileIdxByID[pID]; !exists {
+			continue
+		}
+		parsedTags, ok := tags.MigrateLegacyAutoSwitchKey(rawKey)
+		if !ok || len(parsedTags) == 0 {
+			continue
+		}
+		grouped[pID] = append(grouped[pID], parsedTags)
+	}
+
+	for pID, tagSets := range grouped {
+		idx := profileIdxByID[pID]
+		if len(profiles[idx].AutoLinkTags) > 0 {
+			continue
+		}
+		if len(tagSets) == 1 {
+			profiles[idx].AutoLinkTags = tagSets[0]
+			profiles[idx].AutoLinkMatchMode = tags.MatchModeAll
+		} else {
+			profiles[idx].AutoLinkTags = tags.MergeTags(tagSets...)
+			profiles[idx].AutoLinkMatchMode = tags.MatchModeAny
+		}
+		profChanged = true
+	}
+
+	cfg.CharacterAutoSwitch.Mappings = make(map[string]string)
+	cfg.CharacterAutoSwitch.MigratedToProfileTags = true
+	cfgChanged = true
+	return profChanged, cfgChanged
+}
+
+func (m *Manager) resolveEffectiveLinksWith(profiles []Profile, cfg store.Config, hiddenChars map[string]bool) map[string]EffectiveCharacterLink {
+	result := make(map[string]EffectiveCharacterLink)
+	if len(profiles) == 0 {
+		return result
+	}
+
+	profileByID := make(map[string]Profile, len(profiles))
+	for _, p := range profiles {
+		profileByID[p.ID] = p
+	}
+
+	// Collect canonical character keys from scopes, manual links, and character tags.
+	canonicalKeys := make(map[string]string)
+	registerKey := func(k string) {
+		trimmed := strings.TrimSpace(k)
+		if trimmed == "" || m.isCharacterHidden(trimmed, cfg, hiddenChars) {
+			return
+		}
+		lower := strings.ToLower(trimmed)
+		if _, exists := canonicalKeys[lower]; !exists {
+			canonicalKeys[lower] = trimmed
+		}
+	}
+
+	if scopes, err := m.GetMergedScopes(); err == nil {
+		for _, c := range scopes.Characters {
+			if !c.IsHidden {
+				registerKey(c.Key)
+			}
+		}
+	}
+	for k := range cfg.ProfileLinks {
+		registerKey(k)
+	}
+	for k := range cfg.CharacterTags {
+		registerKey(k)
+	}
+
+	// Build case-insensitive lookup for CharacterTags and ProfileLinks
+	charTagsLookup := make(map[string][]string, len(cfg.CharacterTags))
+	for k, v := range cfg.CharacterTags {
+		eff := EffectiveCharacterTags(v)
+		if len(eff) > 0 {
+			charTagsLookup[strings.ToLower(k)] = eff
+		}
+	}
+	manualLinksLookup := make(map[string]string, len(cfg.ProfileLinks))
+	for k, pID := range cfg.ProfileLinks {
+		manualLinksLookup[strings.ToLower(k)] = pID
+	}
+
+	type tagCandidate struct {
+		profile   Profile
+		mode      string
+		matchCnt  int
+		matched   []string
+	}
+
+	for lowerKey, canonicalKey := range canonicalKeys {
+		// 1. Manual link takes highest precedence
+		if pID, hasManual := manualLinksLookup[lowerKey]; hasManual && pID != "" {
+			if prof, exists := profileByID[pID]; exists {
+				result[canonicalKey] = EffectiveCharacterLink{
+					CharacterKey: canonicalKey,
+					ProfileID:    prof.ID,
+					ProfileName:  prof.Name,
+					Source:       "manual",
+				}
+				continue
+			}
+		}
+
+		// 2. Tag-based auto-linking
+		charTags := charTagsLookup[lowerKey]
+		if len(charTags) == 0 {
+			continue
+		}
+
+		var candidates []tagCandidate
+		for _, p := range profiles {
+			if len(p.AutoLinkTags) == 0 {
+				continue
+			}
+			mode := p.AutoLinkMatchMode
+			if mode == "" {
+				mode = tags.MatchModeAll
+			}
+			if !tags.MatchesTagRule(charTags, p.AutoLinkTags, mode) {
+				continue
+			}
+			var matched []string
+			for _, rt := range p.AutoLinkTags {
+				if norm, err := tags.NormalizeTag(rt); err == nil {
+					if tags.MatchesTagRule(charTags, []string{norm}, tags.MatchModeAll) {
+						matched = append(matched, norm)
+					}
+				}
+			}
+			candidates = append(candidates, tagCandidate{
+				profile:  p,
+				mode:     mode,
+				matchCnt: tags.CountMatchedTags(charTags, p.AutoLinkTags),
+				matched:  matched,
+			})
+		}
+
+		if len(candidates) == 0 {
+			continue
+		}
+
+		sort.Slice(candidates, func(i, j int) bool {
+			if candidates[i].matchCnt != candidates[j].matchCnt {
+				return candidates[i].matchCnt > candidates[j].matchCnt
+			}
+			if candidates[i].mode != candidates[j].mode {
+				return candidates[i].mode == tags.MatchModeAll
+			}
+			return candidates[i].profile.ID < candidates[j].profile.ID
+		})
+
+		winner := candidates[0]
+		var conflicts []string
+		for _, c := range candidates[1:] {
+			conflicts = append(conflicts, c.profile.ID)
+		}
+
+		result[canonicalKey] = EffectiveCharacterLink{
+			CharacterKey:        canonicalKey,
+			ProfileID:           winner.profile.ID,
+			ProfileName:         winner.profile.Name,
+			Source:              "tag",
+			MatchedTags:         winner.matched,
+			ConflictingProfiles: conflicts,
+		}
+	}
+
+	return result
+}
+
+func lookupAddonUserTags(cfgAddonTags map[string][]string, folderName string) []string {
+	if len(cfgAddonTags) == 0 {
+		return nil
+	}
+	if direct, ok := cfgAddonTags[folderName]; ok {
+		return direct
+	}
+	for k, v := range cfgAddonTags {
+		if strings.EqualFold(k, folderName) {
+			return v
+		}
+	}
+	return nil
+}
+
+func effectiveAddonTags(addon domain.Addon, cfgAddonTags map[string][]string) []string {
+	folderName := filepath.Base(addon.InstalledPath)
+	sourceTags := tags.ComputeAddonSourceTags(addon.Metadata.Category, addon.IsLibrary, addon.Metadata.Tags)
+	userTags := lookupAddonUserTags(cfgAddonTags, folderName)
+	return tags.MergeTags(sourceTags, userTags)
+}
+
+func (m *Manager) applyAddonTagRulesToMap(addonMap map[string]bool, rules []AddonTagRule, installed []domain.Addon, cfgAddonTags map[string][]string) {
+	if len(rules) == 0 || len(installed) == 0 {
+		return
+	}
+	for _, addon := range installed {
+		folderName := filepath.Base(addon.InstalledPath)
+		if folderName == "" || folderName == "." {
+			continue
+		}
+		effTags := effectiveAddonTags(addon, cfgAddonTags)
+		if len(effTags) == 0 {
+			continue
+		}
+		for _, rule := range rules {
+			if tags.MatchesTagRule(effTags, rule.Tags, rule.MatchMode) {
+				addonMap[folderName] = (rule.Action == tags.RuleActionEnable)
+			}
+		}
+	}
+}
+
+func (m *Manager) applyAddonTagRulesToDetails(details []ProfileAddonDetail, rules []AddonTagRule, installed []domain.Addon, cfgAddonTags map[string][]string) []ProfileAddonDetail {
+	if len(rules) == 0 || len(installed) == 0 {
+		return details
+	}
+	idxByDir := make(map[string]int, len(details))
+	for i, d := range details {
+		idxByDir[strings.ToLower(d.AddonDir)] = i
+	}
+
+	for _, addon := range installed {
+		folderName := filepath.Base(addon.InstalledPath)
+		if folderName == "" || folderName == "." {
+			continue
+		}
+		effTags := effectiveAddonTags(addon, cfgAddonTags)
+		if len(effTags) == 0 {
+			continue
+		}
+
+		var lastRule *AddonTagRule
+		for i := range rules {
+			if tags.MatchesTagRule(effTags, rules[i].Tags, rules[i].MatchMode) {
+				lastRule = &rules[i]
+			}
+		}
+		if lastRule == nil {
+			continue
+		}
+
+		enabled := lastRule.Action == tags.RuleActionEnable
+		lowerDir := strings.ToLower(folderName)
+		if idx, exists := idxByDir[lowerDir]; exists {
+			details[idx].Enabled = enabled
+			details[idx].TagRuleControlled = true
+			details[idx].MatchedRuleAction = lastRule.Action
+			details[idx].MatchedRuleTags = append([]string(nil), lastRule.Tags...)
+		} else {
+			idxByDir[lowerDir] = len(details)
+			details = append(details, ProfileAddonDetail{
+				AddonDir:          folderName,
+				Enabled:           enabled,
+				TagRuleControlled: true,
+				MatchedRuleAction: lastRule.Action,
+				MatchedRuleTags:   append([]string(nil), lastRule.Tags...),
+			})
+		}
+	}
+
+	return details
 }
 
 // CopyScopeSettings duplicates the addon enabled/disabled states from sourceScope to targetScope.

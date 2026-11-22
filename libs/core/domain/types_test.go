@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+)
 
 func TestCleanString(t *testing.T) {
 	tests := []struct {
@@ -95,5 +99,59 @@ func TestNormalizeDependencyName(t *testing.T) {
 				t.Errorf("NormalizeDependencyName(%q) = %q, expected %q", tc.input, actual, tc.expected)
 			}
 		})
+	}
+}
+
+func TestCharacterAndAddonTagsJSONRoundTrip(t *testing.T) {
+	// Legacy format backward compatibility
+	legacyRaw := `{"role":"dps","environment":"pve"}`
+	var legacy CharacterTags
+	if err := json.Unmarshal([]byte(legacyRaw), &legacy); err != nil {
+		t.Fatalf("unmarshal legacy CharacterTags: %v", err)
+	}
+	if legacy.Role != "dps" || legacy.Environment != "pve" || legacy.TagsMigrated {
+		t.Fatalf("unexpected legacy decode: %+v", legacy)
+	}
+
+	// Modern format round-trip
+	modern := CharacterTags{
+		Tags:         []string{"role:tank", "environment:pve", "trial-ready"},
+		TagsMigrated: true,
+	}
+	b, err := json.Marshal(modern)
+	if err != nil {
+		t.Fatalf("marshal modern CharacterTags: %v", err)
+	}
+	var decoded CharacterTags
+	if err := json.Unmarshal(b, &decoded); err != nil {
+		t.Fatalf("unmarshal modern CharacterTags: %v", err)
+	}
+	if !decoded.TagsMigrated || !reflect.DeepEqual(decoded.Tags, modern.Tags) {
+		t.Fatalf("modern round-trip mismatch: got %+v, want %+v", decoded, modern)
+	}
+
+	addon := Addon{
+		Metadata: AddonMetadata{
+			ID:   "mundus:profiler",
+			Name: "Mundus Profiler",
+			Tags: []string{"diagnostics", "performance"},
+		},
+		IsLibrary:  true,
+		Tags:       []string{"essential"},
+		SourceTags: []string{"category:utility", "type:library"},
+	}
+	ab, err := json.Marshal(addon)
+	if err != nil {
+		t.Fatalf("marshal Addon: %v", err)
+	}
+	var decodedAddon Addon
+	if err := json.Unmarshal(ab, &decodedAddon); err != nil {
+		t.Fatalf("unmarshal Addon: %v", err)
+	}
+	if !decodedAddon.IsLibrary ||
+		!reflect.DeepEqual(decodedAddon.Tags, addon.Tags) ||
+		!reflect.DeepEqual(decodedAddon.SourceTags, addon.SourceTags) ||
+		!reflect.DeepEqual(decodedAddon.Metadata.Tags, addon.Metadata.Tags) {
+		t.Fatalf("addon round-trip mismatch: got %+v, want %+v", decodedAddon, addon)
 	}
 }

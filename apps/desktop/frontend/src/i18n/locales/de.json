@@ -288,26 +288,29 @@
     "claimAndJoin": "Handle sichern & Beitreten",
     "successToast": "Willkommen bei Mundus Social, @{{handle}}!"
   },
+  "tags": {
+    "inputAriaLabel": "Tag hinzufügen",
+    "placeholder": "Tag hinzufügen (z. B. role:tank, essential)...",
+    "addMorePlaceholder": "Tag hinzufügen...",
+    "createOption": "„{{tag}}“ hinzufügen",
+    "kindCustom": "Benutzerdefiniert",
+    "kindSuggested": "Vorschlag",
+    "kindExisting": "Vorhanden",
+    "maxLimitReached": "Maximal {{count}} Tags erlaubt"
+  },
   "characters": {
-    "roles": {
-      "label": "Rolle",
-      "none": "Keine",
-      "dps": "DPS",
-      "healer": "Heiler",
-      "tank": "Tank"
-    },
-    "environments": {
-      "label": "Umgebung",
-      "none": "Keine",
-      "pve": "PvE",
-      "pvp": "PvP"
+    "tags": {
+      "ariaLabel": "Charakter-Tags",
+      "placeholder": "Tag hinzufügen (role:tank, environment:pve)...",
+      "autoLinkedLabel": "Automatisch per Tag verknüpft",
+      "manualLinkedLabel": "Manuell verknüpft",
+      "autoLinkedTooltip": "Automatisch über Tags verknüpft: {{tags}}",
+      "manualLinkedTooltip": "Manuell mit diesem Profil verknüpft"
     },
     "filters": {
-      "allRoles": "Alle Rollen",
-      "allEnvironments": "Alle Umgebungen",
-      "unassigned": "Nicht zugewiesen",
-      "roleAria": "Nach Charakterrolle filtern",
-      "environmentAria": "Nach Charakterumgebung filtern",
+      "allTags": "Alle Tags",
+      "untagged": "Ohne Tags",
+      "tagAria": "Nach Charakter-Tag filtern",
       "clearFilters": "Filter zurücksetzen",
       "noMatches": "Keine Charaktere entsprechen den aktiven Filtern."
     },
@@ -316,15 +319,14 @@
       "statusOn": "Ein",
       "statusOff": "Aus",
       "title": "Automatischer Profilwechsel",
-      "subtitle": "Optional gespeicherte Addon-Profile anwenden, wenn sich Rolle oder Umgebung eines Charakters ändert.",
+      "subtitle": "Wendet automatisch das tag-verknüpfte Addon-Profil eines Charakters an, wenn sich seine Tags ändern.",
       "enableLabel": "Automatischen Profilwechsel aktivieren",
-      "enableDesc": "Standardmäßig deaktiviert. Wenn aktiviert, wendet das Ändern von Rolle oder Umgebung das zugeordnete Profil ausschließlich auf diesen Charakter an, ohne andere Charaktere zu beeinflussen.",
-      "precedenceNote": "Priorität: Rolle + Umgebung > Rolle > Umgebung. Die Auswahl „Keine“ verändert niemals Addons.",
-      "comboSectionTitle": "Rolle + Umgebung Kombinationen (Höchste Priorität)",
-      "roleSectionTitle": "Rollen-Fallbacks",
-      "envSectionTitle": "Umgebungs-Fallbacks",
-      "noProfileOption": "Keines (Nicht automatisch wechseln)",
+      "enableDesc": "Standardmäßig deaktiviert. Wenn aktiviert, wendet das Ändern von Charakter-Tags das passende Profil ausschließlich auf diesen Charakter an, ohne manuell verknüpfte Charaktere zu überschreiben.",
+      "precedenceNote": "Priorität: Manuelle Verknüpfung > Meiste passende Tags > ALLE vor BELIEBIGE. Das Entfernen aller Tags verändert niemals AddOnSettings.txt.",
+      "profileRulesTitle": "Profil-Tag-Regeln",
+      "rulePlaceholder": "Charakter-Tags für Auto-Verknüpfung zuweisen (z. B. role:tank, environment:pve)...",
       "noProfilesHint": "Noch keine gespeicherten Addon-Profile gefunden. Erstellen Sie zuerst Profile unter Addon-Profile.",
+      "saveButton": "Einstellungen speichern",
       "save": "Einstellungen speichern",
       "saving": "Speichern...",
       "savedToast": "Auto-Wechsel-Einstellungen gespeichert.",
@@ -332,6 +334,43 @@
       "switchedToast": "{{name}} aktualisiert und Profil „{{profile}}“ angewendet.",
       "tagsUpdatedToast": "Tags für {{name}} aktualisiert.",
       "missingProfileToast": "Tags für {{name}} aktualisiert, aber Auto-Wechsel übersprungen: {{error}}"
+    }
+  },
+  "addons": {
+    "tags": {
+      "label": "Tags",
+      "ariaLabel": "Addon-Tags",
+      "placeholder": "Tag hinzufügen (essential, environment:pvp)...",
+      "sourceLabel": "Aus Metadaten",
+      "allTags": "Alle Tags",
+      "untagged": "Ohne Tags",
+      "filterAria": "Nach Addon-Tag filtern",
+      "enableTagged": "Mit Tag aktivieren ({{count}})",
+      "disableTagged": "Mit Tag deaktivieren ({{count}})"
+    }
+  },
+  "profiles": {
+    "autoLink": {
+      "title": "Auto-Verknüpfung per Charakter-Tags",
+      "description": "Verknüpft automatisch Charaktere, deren Tags dieser Regel entsprechen (manuelle Verknüpfungen haben Vorrang).",
+      "matchAll": "ALLE Tags erfüllen",
+      "matchAny": "BELIEBIGEN Tag erfüllen",
+      "applyOnSave": "Profil beim Speichern auf neu verknüpfte Charaktere anwenden",
+      "autoBadge": "Auto-verknüpft",
+      "manualBadge": "Manuell",
+      "conflictBadge": "Passt auch zu: {{profiles}}"
+    },
+    "addonRules": {
+      "title": "Profil-Addon-Tag-Regeln",
+      "subtitle": "Aktiviert oder deaktiviert installierte Addons automatisch anhand von Tags, wenn dieses Profil ausgewertet oder angewendet wird.",
+      "addRule": "Regel hinzufügen",
+      "enable": "Aktivieren",
+      "disable": "Deaktivieren",
+      "matchAll": "ALLE erfüllen",
+      "matchAny": "BELIEBIGEN erfüllen",
+      "syncOnSave": "Aktualisierte Regeln jetzt auf verknüpfte Charaktere anwenden",
+      "previewTitle": "Live-Addon-Vorschau",
+      "noRules": "Noch keine Addon-Tag-Regeln konfiguriert. Fügen Sie eine Regel hinzu, um Addons nach Tags zu steuern."
     }
   },
   "contextMenu": {

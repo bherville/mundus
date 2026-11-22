@@ -5,6 +5,7 @@ import Fuse from "fuse.js";
 import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
 import { splitTokens } from "../utils/searchQuery";
+import { computeAddonSourceTags, mergeEffectiveTags } from "./tags/tagUtils";
 
 interface AutocompleteSearchProps {
   searchQuery: string;
@@ -100,6 +101,27 @@ export function AutocompleteSearch({
         value: "source:mundus",
         label: "source:mundus",
         description: "Show Mundus addons only",
+      },
+      {
+        id: "syn-tag",
+        type: "syntax",
+        value: "tag:",
+        label: "tag:",
+        description: "Filter by user or source tag",
+      },
+      {
+        id: "syn-has-tags",
+        type: "syntax",
+        value: "has:tags",
+        label: "has:tags",
+        description: "Addons with custom tags",
+      },
+      {
+        id: "syn-tag-none",
+        type: "syntax",
+        value: "tag:none",
+        label: "tag:none",
+        description: "Addons without custom tags",
       },
     ];
 
@@ -234,6 +256,43 @@ export function AutocompleteSearch({
       });
     }
 
+    // 5. Addon Tags (user + source tags)
+    const tagCounts = new Map<string, number>();
+    installed.forEach((a) => {
+      const eff = mergeEffectiveTags(
+        a.tags,
+        a.source_tags,
+        computeAddonSourceTags(a.metadata?.category, a.is_library, a.metadata?.tags),
+      );
+      eff.forEach((t) => {
+        tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+      });
+    });
+
+    const tagQueryMatch = q.match(/^(?:tag|t):(.*)$/);
+    const tagFilterStr = tagQueryMatch ? tagQueryMatch[1].trim() : q;
+    const tagCandidates = Array.from(tagCounts.entries()).map(([tagName, count]) => ({
+      name: tagName,
+      count,
+    }));
+
+    if (tagCandidates.length > 0 && (tagQueryMatch || tagFilterStr.length >= 2)) {
+      const matchedTags =
+        tagFilterStr === ""
+          ? tagCandidates.sort((a, b) => b.count - a.count).slice(0, 8).map((item) => ({ item }))
+          : new Fuse(tagCandidates, { keys: ["name"], threshold: 0.35 }).search(tagFilterStr);
+
+      matchedTags.forEach((m) => {
+        result.push({
+          id: `tag-${m.item.name}`,
+          type: "syntax",
+          value: prefixStr + `tag:${m.item.name}`,
+          label: `tag:${m.item.name}`,
+          description: `${m.item.count} addon${m.item.count > 1 ? "s" : ""}`,
+        });
+      });
+    }
+
     // Priority Sort: Syntax first, then Addons, then Libraries
     const typeOrder = { syntax: 1, addon: 2, library: 3 };
     result.sort((a, b) => typeOrder[a.type] - typeOrder[b.type]);
@@ -310,6 +369,13 @@ export function AutocompleteSearch({
                     </li>
                     <li>
                       <code className="text-eso-stone">source:&lt;source&gt;</code> (e.g. source:esoui, source:mundus)
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">tag:&lt;tag&gt;</code> (e.g. tag:essential, tag:role:tank)
+                    </li>
+                    <li>
+                      <code className="text-eso-stone">has:tags</code> or{" "}
+                      <code className="text-eso-stone">tag:none</code>
                     </li>
                   </ul>
                 </Popover.Panel>
