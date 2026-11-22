@@ -1379,27 +1379,52 @@ export default {
         .bind(activeCode.id)
         .run();
 
-      // Generate new bearer token and rotate token_hash
+      // Generate new bearer token
       const tokenBytes = new Uint8Array(32);
       crypto.getRandomValues(tokenBytes);
       const token = Array.from(tokenBytes)
         .map((b) => b.toString(16).padStart(2, "0"))
         .join("");
       const tokenHash = await hashToken(token);
+      const rotateMasterKey = body.rotate_master_key === true;
+      const deviceLabel =
+        typeof body.device_label === "string" && body.device_label.trim()
+          ? body.device_label.trim().slice(0, 64)
+          : "device";
 
-      await env.DB.prepare(
-        "UPDATE users SET token_hash = ?, email_verified = 1, last_active_at = ?, dormancy_warned_at = NULL, updated_at = ? WHERE id = ?",
-      )
-        .bind(tokenHash, now, now, user.id)
-        .run();
+      if (rotateMasterKey) {
+        await env.DB.prepare(
+          "UPDATE users SET token_hash = ?, email_verified = 1, last_active_at = ?, dormancy_warned_at = NULL, updated_at = ? WHERE id = ?",
+        )
+          .bind(tokenHash, now, now, user.id)
+          .run();
 
-      // Revoke any existing NotificationHub sessions
-      if (env.NOTIFICATION_HUB) {
         try {
-          const doId = env.NOTIFICATION_HUB.idFromName(user.id);
-          const hub = env.NOTIFICATION_HUB.get(doId);
-          await hub.fetch("http://internal/revoke", { method: "POST" });
+          await env.DB.prepare("DELETE FROM user_sessions WHERE user_id = ?")
+            .bind(user.id)
+            .run();
         } catch {}
+
+        // Revoke any existing NotificationHub sessions
+        if (env.NOTIFICATION_HUB) {
+          try {
+            const doId = env.NOTIFICATION_HUB.idFromName(user.id);
+            const hub = env.NOTIFICATION_HUB.get(doId);
+            await hub.fetch("http://internal/revoke", { method: "POST" });
+          } catch {}
+        }
+      } else {
+        await env.DB.prepare(
+          "UPDATE users SET email_verified = 1, last_active_at = ?, dormancy_warned_at = NULL, updated_at = ? WHERE id = ?",
+        )
+          .bind(now, now, user.id)
+          .run();
+
+        await env.DB.prepare(
+          "INSERT INTO user_sessions (token_hash, user_id, device_label, created_at, last_active_at) VALUES (?, ?, ?, ?, ?)",
+        )
+          .bind(tokenHash, user.id, deviceLabel, now, now)
+          .run();
       }
 
       const updatedUser: any = await env.DB.prepare(
@@ -2798,6 +2823,64 @@ export default {
             "Your social profile and all associated data have been permanently deleted.",
         });
       }
+    }
+
+    // 2a-1. Device Session Sign-Out: POST users/me/logout
+    if (path === "users/me/logout" && request.method === "POST") {
+      const authHdr = request.headers.get("Authorization") || "";
+      if (authHdr.startsWith("Bearer ")) {
+        const callerToken = authHdr.slice("Bearer ".length).trim();
+        if (callerToken) {
+          const callerHash = await hashToken(callerToken);
+          try {
+            await env.DB.prepare(
+              "DELETE FROM user_sessions WHERE token_hash = ? AND user_id = ?",
+            )
+              .bind(callerHash, currentUser.id)
+              .run();
+          } catch {}
+        }
+      }
+      return jsonResponse({ success: true });
+    }
+
+    // 2a-2. Master Key Rotation: POST users/me/rotate-token
+    if (path === "users/me/rotate-token" && request.method === "POST") {
+      const tokenBytes = new Uint8Array(32);
+      crypto.getRandomValues(tokenBytes);
+      const newToken = Array.from(tokenBytes)
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const newTokenHash = await hashToken(newToken);
+      const rotateNow = Date.now();
+
+      await env.DB.prepare(
+        "UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?",
+      )
+        .bind(newTokenHash, rotateNow, currentUser.id)
+        .run();
+
+      try {
+        await env.DB.prepare("DELETE FROM user_sessions WHERE user_id = ?")
+          .bind(currentUser.id)
+          .run();
+      } catch {}
+
+      if (env.NOTIFICATION_HUB) {
+        try {
+          const doId = env.NOTIFICATION_HUB.idFromName(currentUser.id);
+          const hub = env.NOTIFICATION_HUB.get(doId);
+          await hub.fetch("http://internal/revoke", { method: "POST" });
+        } catch {}
+      }
+
+      return jsonResponse({
+        user: {
+          ...currentUser,
+          updated_at: rotateNow,
+        },
+        token: newToken,
+      });
     }
 
     // 2b. Request Email Verification: POST users/verify-email/request

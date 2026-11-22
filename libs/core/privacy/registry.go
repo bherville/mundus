@@ -14,6 +14,7 @@ const (
 	ServiceWeeklyVendors  ServiceID = "weekly_vendors"
 	ServiceFeedback       ServiceID = "feedback"
 	ServiceMundusAccount  ServiceID = "mundus_account"
+	ServiceCloudBackups   ServiceID = "cloud_backups"
 )
 
 // ServiceCategory groups related external services.
@@ -147,6 +148,20 @@ var allRegisteredServices = []ServiceDefinition{
 		},
 		TitleKey: "settings.privacy.mundusAccountTitle",
 		DescKey:  "settings.privacy.mundusAccountDesc",
+	},
+	{
+		ID:          ServiceCloudBackups,
+		ConfigKey:   "cloud_backups_enabled",
+		Category:    CategorySharing,
+		DefaultBool: true,
+		Endpoints: []string{
+			"https://www.googleapis.com/drive/v3/*",
+			"https://www.googleapis.com/upload/drive/v3/*",
+			"https://oauth2.googleapis.com/*",
+			"https://accounts.google.com/o/oauth2/*",
+		},
+		TitleKey: "settings.privacy.cloudBackupsTitle",
+		DescKey:  "settings.privacy.cloudBackupsDesc",
 	},
 }
 

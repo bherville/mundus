@@ -35,8 +35,8 @@ type testConfig struct {
 
 func TestRegistry_AllServicesAndDefaults(t *testing.T) {
 	services := privacy.AllServices()
-	if len(services) != 8 {
-		t.Fatalf("expected 8 registered services, got %d", len(services))
+	if len(services) != 9 {
+		t.Fatalf("expected 9 registered services, got %d", len(services))
 	}
 
 	for _, s := range services {
@@ -78,16 +78,16 @@ func TestRegistry_AllServicesAndDefaults(t *testing.T) {
 		string(privacy.ServiceRemoteMedia):    true,
 	}
 	unack := privacy.UnacknowledgedServices(partialAck)
-	if len(unack) != 4 {
-		t.Errorf("expected 4 unacknowledged with partial map (social_sharing, weekly_vendors, feedback, mundus_account), got %d: %+v", len(unack), unack)
+	if len(unack) != 5 {
+		t.Errorf("expected 5 unacknowledged with partial map (social_sharing, weekly_vendors, feedback, mundus_account, cloud_backups), got %d: %+v", len(unack), unack)
 	}
-	if len(privacy.UnacknowledgedServices(nil)) != 8 {
-		t.Errorf("expected all 8 services unacknowledged when map is nil")
+	if len(privacy.UnacknowledgedServices(nil)) != 9 {
+		t.Errorf("expected all 9 services unacknowledged when map is nil")
 	}
 
 	allAck := privacy.AllAcknowledgedMap()
-	if len(allAck) != 8 {
-		t.Errorf("expected 8 acknowledged in AllAcknowledgedMap, got %d", len(allAck))
+	if len(allAck) != 9 {
+		t.Errorf("expected 9 acknowledged in AllAcknowledgedMap, got %d", len(allAck))
 	}
 	if len(privacy.UnacknowledgedServices(allAck)) != 0 {
 		t.Errorf("expected 0 unacknowledged when all are acknowledged")

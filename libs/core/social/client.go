@@ -463,3 +463,28 @@ func (c *Client) ConfirmEmailVerification(code string) error {
 	}
 	return c.doRequest(req, nil)
 }
+
+// Logout revokes the current device session on the social backend.
+func (c *Client) Logout() error {
+	req, err := c.newRequest(http.MethodPost, "users/me/logout", map[string]interface{}{})
+	if err != nil {
+		return err
+	}
+	return c.doRequest(req, nil)
+}
+
+// RotateToken rotates the master bearer token for the authenticated user and invalidates all device sessions.
+func (c *Client) RotateToken() (*RegisterProfileResponse, error) {
+	req, err := c.newRequest(http.MethodPost, "users/me/rotate-token", map[string]interface{}{})
+	if err != nil {
+		return nil, err
+	}
+	var res RegisterProfileResponse
+	if err := c.doRequest(req, &res); err != nil {
+		return nil, err
+	}
+	if res.Token != "" {
+		c.token = res.Token
+	}
+	return &res, nil
+}

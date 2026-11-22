@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 	"path/filepath"
 	"strings"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -23,6 +25,11 @@ type S3Storage struct {
 
 // NewS3Storage creates a new S3Storage using the provided config.
 func NewS3Storage(ctx context.Context, cfg store.S3Config, prefix string) (*S3Storage, error) {
+	return NewS3StorageWithStorer(ctx, cfg, prefix, nil)
+}
+
+// NewS3StorageWithStorer creates a new S3Storage whose HTTP transport is guarded by privacy.ServiceCloudBackups.
+func NewS3StorageWithStorer(ctx context.Context, cfg store.S3Config, prefix string, storer store.LocalStorer) (*S3Storage, error) {
 	if cfg.Bucket == "" {
 		return nil, fmt.Errorf("S3 bucket not configured")
 	}
@@ -43,11 +50,18 @@ func NewS3Storage(ctx context.Context, cfg store.S3Config, prefix string) (*S3St
 		return aws.Endpoint{}, &aws.EndpointNotFoundError{}
 	})
 
-	awsCfg, err := config.LoadDefaultConfig(ctx,
+	loadOpts := []func(*config.LoadOptions) error{
 		config.WithRegion(cfg.Region),
 		config.WithEndpointResolverWithOptions(customResolver),
 		config.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, "")),
-	)
+	}
+	if storer != nil {
+		loadOpts = append(loadOpts, config.WithHTTPClient(&http.Client{
+			Transport: privacy.NewGuardedTransport(http.DefaultTransport, storerPrivacyChecker{storer: storer}, privacy.ServiceCloudBackups),
+		}))
+	}
+
+	awsCfg, err := config.LoadDefaultConfig(ctx, loadOpts...)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load AWS config: %w", err)
 	}

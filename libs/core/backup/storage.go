@@ -8,11 +8,16 @@ import (
 	"time"
 )
 
-// BackupMeta contains metadata about a backup.
+// BackupMeta contains metadata about a backup or sync revision.
 type BackupMeta struct {
-	Filename  string    `json:"filename"`
-	Size      int64     `json:"size"`
-	CreatedAt time.Time `json:"created_at"`
+	Filename         string    `json:"filename"`
+	Size             int64     `json:"size"`
+	CreatedAt        time.Time `json:"created_at"`
+	Location         string    `json:"location,omitempty"`          // "local", "cloud", "synced"
+	Encrypted        bool      `json:"encrypted"`
+	IncludedSections []string  `json:"included_sections,omitempty"`
+	DeviceName       string    `json:"device_name,omitempty"`
+	Revision         int64     `json:"revision,omitempty"`
 }
 
 // Storage defines the interface for a backup storage backend.

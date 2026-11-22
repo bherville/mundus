@@ -82,15 +82,7 @@ export const BUILTIN_FLOWS: OnboardingFlowDefinition[] = [
     dismissible: true,
     suppressionKey: "social_onboarding",
     helpTopicId: "social-and-sharing#overview",
-    shouldTrigger: (ctx) => {
-      if (!ctx.config?.setup_complete) return false;
-      const isSocialEnabled = isPrivacyServiceEnabled(ctx.config, "social_sharing");
-      const hasHandle = Boolean(ctx.config?.social_handle && ctx.config?.social_token);
-      const isSuppressed =
-        ctx.isPromptSuppressed("social_onboarding") ||
-        ctx.isSessionPromptSuppressed("social_onboarding");
-      return isSocialEnabled && !hasHandle && !isSuppressed;
-    },
+    shouldTrigger: () => false,
   },
 
   // 5. Update Check Consent Modal

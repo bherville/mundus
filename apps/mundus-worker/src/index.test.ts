@@ -35,6 +35,7 @@ class MockD1PreparedStatement {
 class MockD1Database {
   tables: Record<string, any[]> = {
     users: [],
+    user_sessions: [],
     friendships: [],
     blocks: [],
     shares: [],
@@ -388,6 +389,95 @@ class MockD1Database {
     if (s.includes("FROM users WHERE token_hash = ?")) {
       const user = this.tables.users.find((u) => u.token_hash === params[0]);
       return { results: user ? [user] : [] };
+    }
+
+    if (
+      s.includes(
+        "FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+      )
+    ) {
+      const sess = this.tables.user_sessions.find(
+        (row) => row.token_hash === params[0],
+      );
+      if (!sess) return { results: [] };
+      const user = this.tables.users.find((u) => u.id === sess.user_id);
+      return { results: user ? [user] : [] };
+    }
+
+    if (s.startsWith("INSERT INTO user_sessions")) {
+      const [token_hash, user_id, device_label, created_at, last_active_at] =
+        params;
+      this.tables.user_sessions.push({
+        token_hash,
+        user_id,
+        device_label,
+        created_at,
+        last_active_at,
+      });
+      return { success: true };
+    }
+
+    if (
+      s.startsWith(
+        "UPDATE user_sessions SET last_active_at = ? WHERE token_hash = ?",
+      )
+    ) {
+      const [last_active_at, token_hash] = params;
+      const sess = this.tables.user_sessions.find(
+        (row) => row.token_hash === token_hash,
+      );
+      if (sess) sess.last_active_at = last_active_at;
+      return { success: true };
+    }
+
+    if (
+      s.startsWith(
+        "DELETE FROM user_sessions WHERE token_hash = ? AND user_id = ?",
+      )
+    ) {
+      const [token_hash, user_id] = params;
+      this.tables.user_sessions = this.tables.user_sessions.filter(
+        (row) => !(row.token_hash === token_hash && row.user_id === user_id),
+      );
+      return { success: true };
+    }
+
+    if (s.startsWith("DELETE FROM user_sessions WHERE user_id = ?")) {
+      const [user_id] = params;
+      this.tables.user_sessions = this.tables.user_sessions.filter(
+        (row) => row.user_id !== user_id,
+      );
+      return { success: true };
+    }
+
+    if (
+      s.startsWith(
+        "UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?",
+      )
+    ) {
+      const [token_hash, updated_at, id] = params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.token_hash = token_hash;
+        user.updated_at = updated_at;
+      }
+      return { success: true };
+    }
+
+    if (
+      s.startsWith(
+        "UPDATE users SET email_verified = 1, last_active_at = ?, dormancy_warned_at = NULL, updated_at = ? WHERE id = ?",
+      )
+    ) {
+      const [last_active_at, updated_at, id] = params;
+      const user = this.tables.users.find((u) => u.id === id);
+      if (user) {
+        user.email_verified = 1;
+        user.last_active_at = last_active_at;
+        user.dormancy_warned_at = null;
+        user.updated_at = updated_at;
+      }
+      return { success: true };
     }
 
     if (
@@ -2184,7 +2274,7 @@ describe("Mundus Worker Endpoints", () => {
       );
       expect(recoverRow).toBeUndefined();
 
-      // Old token should be revoked (401)
+      // Original master token on Machine #1 should STILL work (multi-device session!)
       const oldAuthRes = await worker.fetch(
         new Request("http://localhost/mundus/api/v1/users/me", {
           headers: { Authorization: `Bearer ${oldToken}` },
@@ -2192,9 +2282,9 @@ describe("Mundus Worker Endpoints", () => {
         testEnv,
         {},
       );
-      expect(oldAuthRes.status).toBe(401);
+      expect(oldAuthRes.status).toBe(200);
 
-      // New token should be authorized (200)
+      // New session token on Machine #2 should be authorized (200)
       const newAuthRes = await worker.fetch(
         new Request("http://localhost/mundus/api/v1/users/me", {
           headers: { Authorization: `Bearer ${verData.token}` },
@@ -2203,6 +2293,67 @@ describe("Mundus Worker Endpoints", () => {
         {},
       );
       expect(newAuthRes.status).toBe(200);
+
+      // Logging out Machine #2 revokes only Machine #2's session token
+      const logoutRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${verData.token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(logoutRes.status).toBe(200);
+
+      const postLogoutSessionRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${verData.token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(postLogoutSessionRes.status).toBe(401);
+
+      const postLogoutMasterRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${oldToken}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(postLogoutMasterRes.status).toBe(200);
+
+      // Rotating master key via POST /users/me/rotate-token revokes oldToken
+      const rotateRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me/rotate-token", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${oldToken}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(rotateRes.status).toBe(200);
+      const rotateData: any = await rotateRes.json();
+      expect(rotateData.token).toBeDefined();
+      expect(rotateData.token).not.toBe(oldToken);
+
+      const postRotateOldRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${oldToken}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(postRotateOldRes.status).toBe(401);
+
+      const postRotateNewRes = await worker.fetch(
+        new Request("http://localhost/mundus/api/v1/users/me", {
+          headers: { Authorization: `Bearer ${rotateData.token}` },
+        }),
+        testEnv,
+        {},
+      );
+      expect(postRotateNewRes.status).toBe(200);
     });
 
     it("rejects invalid recovery codes, increments attempts, and locks out after 5 failures", async () => {

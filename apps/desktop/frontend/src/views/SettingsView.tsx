@@ -8,13 +8,11 @@ import {
   Cloud,
   Shield,
   AlertTriangle,
-  UserCheck,
 } from "lucide-react";
 import { GeneralSettings } from "./settings/GeneralSettings";
 import { AppearanceSettings } from "./settings/AppearanceSettings";
 import { DirectorySettings } from "./settings/DirectorySettings";
-import { BackupSettings } from "./settings/BackupSettings";
-import { AccountSettings } from "./settings/AccountSettings";
+import { AccountCloudSettings } from "./settings/AccountCloudSettings";
 import { PrivacySettings } from "./settings/PrivacySettings";
 import { AdvancedSettings } from "./settings/AdvancedSettings";
 import { useTranslation } from "react-i18next";
@@ -70,16 +68,26 @@ export function SettingsView({ subView }: SettingsViewProps) {
       keywords: ["addon", "path", "folder", "savedvariables", "eso"],
     },
     {
-      id: "backups",
-      label: t("settings.backups.title"),
-      icon: Cloud,
-      keywords: ["backup", "cloud", "sync", "google drive", "s3"],
-    },
-    {
       id: "account",
-      label: t("settings.account.title", "Mundus Account"),
-      icon: UserCheck,
-      keywords: ["account", "login", "sign in", "google", "gitlab", "handle", "identity"],
+      label: t("settings.accountCloud.navTitle", "Account & Sync"),
+      icon: Cloud,
+      keywords: [
+        "account",
+        "login",
+        "sign in",
+        "google",
+        "gitlab",
+        "handle",
+        "identity",
+        "backup",
+        "cloud",
+        "sync",
+        "google drive",
+        "s3",
+        "encryption",
+        "vault",
+        "passphrase",
+      ],
     },
     {
       id: "privacy",
@@ -117,7 +125,9 @@ export function SettingsView({ subView }: SettingsViewProps) {
     return fuse.search(q).map((res) => res.item);
   }, [searchQuery, navItems]);
 
-  const activeTabId = subView || "general";
+  const rawTabId = subView || "general";
+  const activeTabId =
+    rawTabId === "backups" || rawTabId === "sync" ? "account" : rawTabId;
 
   const renderContent = () => {
     switch (activeTabId) {
@@ -127,10 +137,8 @@ export function SettingsView({ subView }: SettingsViewProps) {
         return <AppearanceSettings />;
       case "directories":
         return <DirectorySettings />;
-      case "backups":
-        return <BackupSettings />;
       case "account":
-        return <AccountSettings />;
+        return <AccountCloudSettings />;
       case "privacy":
         return <PrivacySettings />;
       case "advanced":

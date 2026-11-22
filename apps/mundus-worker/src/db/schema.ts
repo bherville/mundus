@@ -68,3 +68,11 @@ export const ba_device_code = sqliteTable("ba_device_code", {
   clientId: text("clientId"),
   scope: text("scope"),
 });
+
+export const user_sessions = sqliteTable("user_sessions", {
+  token_hash: text("token_hash").primaryKey(),
+  user_id: text("user_id").notNull(),
+  device_label: text("device_label"),
+  created_at: integer("created_at").notNull(),
+  last_active_at: integer("last_active_at").notNull(),
+});

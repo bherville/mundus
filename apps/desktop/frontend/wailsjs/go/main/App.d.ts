@@ -433,3 +433,19 @@ export function GetAccountStatus(): Promise<account.AccountSession | null>;
 export function LinkLegacySocialHandle(): Promise<account.LinkLegacyResponse>;
 
 export function UnlinkAccountProvider(arg1: string): Promise<account.AccountSession>;
+
+export function GetSyncStatus(): Promise<backup.SyncStatus>;
+
+export function QueueSyncNow(arg1: string): Promise<void>;
+
+export function DisconnectGDrive(): Promise<void>;
+
+export function SetupBackupEncryption(arg1: string): Promise<string>;
+
+export function DisableBackupEncryption(): Promise<void>;
+
+export function UnlockBackupEncryption(arg1: string): Promise<void>;
+
+export function LogoutSocialProfile(): Promise<void>;
+
+export function RotateSocialRecoveryKey(): Promise<string>;

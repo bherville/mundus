@@ -7,6 +7,8 @@ import {
   VerifySocialAccountRecovery,
   ImportSocialRecoveryKey,
   ExportSocialRecoveryKey,
+  LogoutSocialProfile,
+  RotateSocialRecoveryKey,
   RequestSocialEmailVerification,
   ConfirmSocialEmailVerification,
   RefreshSocialProfile,
@@ -88,6 +90,8 @@ interface SocialState {
   ) => Promise<social.UserProfile>;
   importRecoveryKey: (recoveryKey: string) => Promise<social.UserProfile>;
   exportRecoveryKey: () => Promise<string>;
+  logoutProfile: () => Promise<void>;
+  rotateRecoveryKey: () => Promise<string>;
   requestEmailVerification: () => Promise<void>;
   confirmEmailVerification: (code: string) => Promise<void>;
   refreshProfile: () => Promise<social.UserProfile | null>;
@@ -436,6 +440,28 @@ export const useSocialStore = create<SocialState>((set, get) => ({
 
   exportRecoveryKey: async () => {
     return await ExportSocialRecoveryKey();
+  },
+
+  logoutProfile: async () => {
+    set({ isLoading: true });
+    try {
+      await LogoutSocialProfile();
+      set({
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: [],
+        blockedUsers: [],
+        notifications: [],
+        isLoading: false,
+      });
+    } catch (err: any) {
+      set({ isLoading: false });
+      throw err;
+    }
+  },
+
+  rotateRecoveryKey: async () => {
+    return await RotateSocialRecoveryKey();
   },
 
   requestEmailVerification: async () => {

@@ -7,6 +7,7 @@ import {
   CalendarClock,
   MessageSquarePlus,
   UserCheck,
+  Cloud,
   LucideIcon,
 } from "lucide-react";
 
@@ -25,7 +26,8 @@ export type PrivacyServiceId =
   | "social_sharing"
   | "weekly_vendors"
   | "feedback"
-  | "mundus_account";
+  | "mundus_account"
+  | "cloud_backups";
 
 export interface PrivacyCategoryDefinition {
   id: PrivacyCategoryId;
@@ -317,6 +319,24 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/api/v1/account/*",
     ],
   },
+  {
+    id: "cloud_backups",
+    configKey: "cloud_backups_enabled",
+    category: "sharing",
+    defaultBool: true,
+    titleKey: "settings.privacy.cloudBackupsTitle",
+    descKey: "settings.privacy.cloudBackupsDesc",
+    defaultTitle: "Enable Cloud Sync & Backups",
+    defaultDesc:
+      "Allow Mundus to synchronize your settings, addons, and SavedVariables with your connected Google Drive or S3 bucket.",
+    icon: Cloud,
+    endpoints: [
+      "https://www.googleapis.com/drive/v3/*",
+      "https://www.googleapis.com/upload/drive/v3/*",
+      "https://oauth2.googleapis.com/*",
+      "https://accounts.google.com/o/oauth2/*",
+    ],
+  },
 ];
 
 export interface PrivacyValues {
@@ -332,6 +352,7 @@ export interface PrivacyValues {
   social_discoverability?: string;
   social_sharing_privacy?: string;
   mundus_account_enabled?: boolean;
+  cloud_backups_enabled?: boolean;
   [key: string]: any;
 }
 
@@ -349,6 +370,7 @@ export function extractPrivacyValues(config: any): PrivacyValues {
     social_discoverability: config?.social_discoverability || config?.social_privacy_mode || "public",
     social_sharing_privacy: config?.social_sharing_privacy || config?.social_privacy_mode || "public",
     mundus_account_enabled: true,
+    cloud_backups_enabled: true,
   };
 
   for (const svc of PRIVACY_SERVICES) {

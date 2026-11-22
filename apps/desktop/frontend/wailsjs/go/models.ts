@@ -4,6 +4,11 @@ export namespace backup {
     size: number;
     // Go type: time
     created_at: any;
+    location?: string;
+    encrypted: boolean;
+    included_sections?: string[];
+    device_name?: string;
+    revision?: number;
 
     static createFrom(source: any = {}) {
       return new BackupMeta(source);
@@ -14,6 +19,11 @@ export namespace backup {
       this.filename = source["filename"];
       this.size = source["size"];
       this.created_at = this.convertValues(source["created_at"], null);
+      this.location = source["location"];
+      this.encrypted = source["encrypted"];
+      this.included_sections = source["included_sections"];
+      this.device_name = source["device_name"];
+      this.revision = source["revision"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -32,6 +42,58 @@ export namespace backup {
         return new classs(a);
       }
       return a;
+    }
+  }
+
+  export class SyncStatus {
+    state: string;
+    local_revision: number;
+    remote_revision: number;
+    last_synced_at?: string;
+    remote_device_name?: string;
+    remote_updated_at?: string;
+    cloud_provider: string;
+    encrypted: boolean;
+    vault_unlocked: boolean;
+    included_sections: string[];
+
+    static createFrom(source: any = {}) {
+      return new SyncStatus(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.state = source["state"];
+      this.local_revision = source["local_revision"];
+      this.remote_revision = source["remote_revision"];
+      this.last_synced_at = source["last_synced_at"];
+      this.remote_device_name = source["remote_device_name"];
+      this.remote_updated_at = source["remote_updated_at"];
+      this.cloud_provider = source["cloud_provider"];
+      this.encrypted = source["encrypted"];
+      this.vault_unlocked = source["vault_unlocked"];
+      this.included_sections = source["included_sections"];
+    }
+  }
+
+  export class SyncResult {
+    action: string;
+    revision: number;
+    snapshot_name?: string;
+    missing_addon_ids?: string[];
+    status?: SyncStatus;
+
+    static createFrom(source: any = {}) {
+      return new SyncResult(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.action = source["action"];
+      this.revision = source["revision"];
+      this.snapshot_name = source["snapshot_name"];
+      this.missing_addon_ids = source["missing_addon_ids"];
+      this.status = source["status"] ? new SyncStatus(source["status"]) : undefined;
     }
   }
 }
@@ -1414,6 +1476,22 @@ export namespace store {
     account_email_verified?: boolean;
     account_session_token?: string;
     account_linked_providers?: AccountLinkedProvider[];
+    cloud_backups_enabled?: boolean;
+    auto_sync_enabled?: boolean;
+    sync_retention_count?: number;
+    sync_device_id?: string;
+    sync_device_name?: string;
+    last_synced_revision?: Record<string, number>;
+    last_synced_hash?: Record<string, string>;
+    last_synced_at?: Record<string, string>;
+    backup_include_saved_variables?: boolean;
+    backup_include_addon_list?: boolean;
+    backup_include_profiles?: boolean;
+    backup_include_preferences?: boolean;
+    backup_include_social_identity?: boolean;
+    backup_encryption_enabled?: boolean;
+    backup_vault_key?: string;
+    backup_envelope_header?: string;
 
     static createFrom(source: any = {}) {
       return new Config(source);
@@ -1518,6 +1596,22 @@ export namespace store {
       this.account_email_verified = source["account_email_verified"];
       this.account_session_token = source["account_session_token"];
       this.account_linked_providers = source["account_linked_providers"];
+      this.cloud_backups_enabled = source["cloud_backups_enabled"];
+      this.auto_sync_enabled = source["auto_sync_enabled"];
+      this.sync_retention_count = source["sync_retention_count"];
+      this.sync_device_id = source["sync_device_id"];
+      this.sync_device_name = source["sync_device_name"];
+      this.last_synced_revision = source["last_synced_revision"];
+      this.last_synced_hash = source["last_synced_hash"];
+      this.last_synced_at = source["last_synced_at"];
+      this.backup_include_saved_variables = source["backup_include_saved_variables"];
+      this.backup_include_addon_list = source["backup_include_addon_list"];
+      this.backup_include_profiles = source["backup_include_profiles"];
+      this.backup_include_preferences = source["backup_include_preferences"];
+      this.backup_include_social_identity = source["backup_include_social_identity"];
+      this.backup_encryption_enabled = source["backup_encryption_enabled"];
+      this.backup_vault_key = source["backup_vault_key"];
+      this.backup_envelope_header = source["backup_envelope_header"];
     }
 
     convertValues(a: any, classs: any, asMap: boolean = false): any {

@@ -17,8 +17,11 @@ vi.mock("driver.js", () => {
 
 describe("BackupsView", () => {
   const mockFetchBackups = vi.fn();
+  const mockFetchSyncStatus = vi.fn().mockResolvedValue(null);
+  const mockSyncNow = vi.fn().mockResolvedValue(undefined);
   const mockCreateBackup = vi.fn().mockResolvedValue(undefined);
   const mockOpenBackupFolder = vi.fn().mockResolvedValue(undefined);
+  const mockUnlockEncryption = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -26,6 +29,7 @@ describe("BackupsView", () => {
     useSettingsStore.setState({
       config: {
         setup_complete: true,
+        cloud_backups_enabled: true,
         cloud_provider: "local",
         cloud_backup_prefix: "ESO_Backups",
         widget_layouts: {},
@@ -39,24 +43,33 @@ describe("BackupsView", () => {
           filename: "SavedVariables-2026-11-14.zip",
           created_at: 1731580800,
           size: 2048576,
+          location: "both",
+          encrypted: true,
         } as any,
       ],
+      syncStatus: null,
       isLoading: false,
       isOperating: false,
+      isSyncing: false,
       fetchBackups: mockFetchBackups,
+      fetchSyncStatus: mockFetchSyncStatus,
+      syncNow: mockSyncNow,
       createBackup: mockCreateBackup,
       openBackupFolder: mockOpenBackupFolder,
+      unlockEncryption: mockUnlockEncryption,
     });
   });
 
-  it("renders data management header and backup widgets", () => {
+  it("renders Cloud Sync & Version History header and backup widgets", () => {
     render(<BackupsView />);
 
-    expect(screen.getByText("Data Management")).toBeInTheDocument();
+    expect(screen.getByText("Cloud Sync & Version History")).toBeInTheDocument();
     expect(screen.getByText("Cloud Sync Provider")).toBeInTheDocument();
-    expect(screen.getByText("Storage & Retention")).toBeInTheDocument();
-    expect(screen.getByText("Filename")).toBeInTheDocument();
+    expect(screen.getByText(/Storage & Retention/)).toBeInTheDocument();
+    expect(screen.getByText("Snapshot")).toBeInTheDocument();
     expect(screen.getByText("SavedVariables-2026-11-14.zip")).toBeInTheDocument();
+    expect(screen.getByText("Encrypted")).toBeInTheDocument();
+    expect(mockFetchSyncStatus).toHaveBeenCalled();
   });
 
   it("toggles widget customizer drawer when Customize button is clicked", () => {
@@ -77,5 +90,90 @@ describe("BackupsView", () => {
     fireEvent.click(tourBtn);
 
     expect(triggerSpy).toHaveBeenCalledWith("backups_tour");
+  });
+
+  it("renders conflict resolution banner and triggers Pull or Push", async () => {
+    useSettingsStore.setState({
+      config: {
+        setup_complete: true,
+        cloud_backups_enabled: true,
+        cloud_provider: "gdrive",
+        widget_layouts: {},
+      } as any,
+    });
+    useBackupStore.setState({
+      syncStatus: {
+        state: "conflict",
+        local_revision: 3,
+        remote_revision: 5,
+        remote_device_name: "Gaming-Laptop",
+        cloud_provider: "gdrive",
+        encrypted: false,
+        vault_unlocked: false,
+        included_sections: ["saved_variables"],
+      } as any,
+    });
+
+    render(<BackupsView />);
+
+    expect(screen.getByText("Cloud Sync Conflict Detected")).toBeInTheDocument();
+    expect(screen.getByText(/Gaming-Laptop/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /pull cloud version/i }));
+    expect(mockSyncNow).toHaveBeenCalledWith("pull");
+
+    fireEvent.click(screen.getByRole("button", { name: /push local version/i }));
+    expect(mockSyncNow).toHaveBeenCalledWith("push");
+  });
+
+  it("renders vault unlock banner when sync state is encrypted_locked", async () => {
+    useBackupStore.setState({
+      syncStatus: {
+        state: "encrypted_locked",
+        local_revision: 0,
+        remote_revision: 2,
+        cloud_provider: "gdrive",
+        encrypted: true,
+        vault_unlocked: false,
+        included_sections: [],
+      } as any,
+    });
+
+    render(<BackupsView />);
+
+    expect(
+      screen.getByText("Zero-Knowledge Cloud Vault Locked"),
+    ).toBeInTheDocument();
+
+    fireEvent.change(
+      screen.getByPlaceholderText("Passphrase or mundus-key-v1:..."),
+      { target: { value: "my-secret-passphrase" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: /unlock vault/i }));
+
+    await waitFor(() => {
+      expect(mockUnlockEncryption).toHaveBeenCalledWith("my-secret-passphrase");
+    });
+  });
+
+  it("displays privacy opt-out notice when cloud_backups is disabled while keeping local checkpoints", () => {
+    useSettingsStore.setState({
+      config: {
+        setup_complete: true,
+        cloud_backups_enabled: false,
+        cloud_provider: "gdrive",
+        widget_layouts: {},
+      } as any,
+    });
+
+    render(<BackupsView />);
+
+    expect(
+      screen.getByText("Remote Cloud Sync is Paused by Privacy Settings"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Create Checkpoint")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^sync now$/i }),
+    ).not.toBeInTheDocument();
   });
 });

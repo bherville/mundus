@@ -275,8 +275,8 @@ func TestPrivacy_GetPrivacyDefinitionsAndCheckService(t *testing.T) {
 	app := &App{storer: mock}
 
 	defs := app.GetPrivacyDefinitions()
-	if len(defs) != 8 {
-		t.Fatalf("expected 8 definitions, got %d", len(defs))
+	if len(defs) != 9 {
+		t.Fatalf("expected 9 definitions, got %d", len(defs))
 	}
 
 	if !app.CheckPrivacyService("share_shortener") {
@@ -961,5 +961,109 @@ func TestApp_CancelAccountAuth_UnblocksInFlightFlow(t *testing.T) {
 	}
 	if ctx2.Err() != nil {
 		t.Fatalf("expected second auth context to remain active, got %v", ctx2.Err())
+	}
+}
+
+func TestApp_SaveSettingsPreservesSyncAndVaultFields(t *testing.T) {
+	st := &mockStore{
+		cfg: store.Config{
+			BackupVaultKey:       "deadbeefvaultkey",
+			BackupEnvelopeHeader: `{"version":1}`,
+			SyncDeviceID:         "dev-1",
+			SyncDeviceName:       "Desktop",
+			LastSyncedRevision:   map[string]int64{"Live": 4},
+			LastSyncedHash:       map[string]string{"Live": "abc123"},
+			GDriveToken:          `{"access_token":"tok"}`,
+		},
+	}
+	app := &App{storer: st}
+
+	// Simulate frontend saving settings without backend-managed sync/vault fields
+	err := app.SaveSettings(store.Config{
+		Theme:               "dark",
+		CloudBackupsEnabled: true,
+	})
+	if err != nil {
+		t.Fatalf("SaveSettings failed: %v", err)
+	}
+
+	got, _ := st.GetConfig()
+	if got.BackupVaultKey != "deadbeefvaultkey" {
+		t.Errorf("expected BackupVaultKey preserved, got %q", got.BackupVaultKey)
+	}
+	if got.LastSyncedRevision["Live"] != 4 {
+		t.Errorf("expected LastSyncedRevision[Live] == 4 preserved, got %d", got.LastSyncedRevision["Live"])
+	}
+	if got.GDriveToken == "" {
+		t.Errorf("expected GDriveToken preserved when omitted in SaveSettings")
+	}
+}
+
+func TestApp_EncryptionAndSocialLogoutRPCs(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"success":true}`))
+	}))
+	defer ts.Close()
+
+	st := &mockStore{
+		cfg: store.Config{
+			SocialEnabled: true,
+			SocialHandle:  "dragonborn",
+			SocialToken:   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+			GDriveToken:   `{"access_token":"tok"}`,
+			CloudProvider: "gdrive",
+		},
+	}
+	socialClient := social.NewClient(st.cfg.SocialToken)
+	socialClient.SetBaseURL(ts.URL)
+	app := &App{storer: st, socialc: socialClient}
+
+	recKey, err := app.SetupBackupEncryption("my-vault-pass")
+	if err != nil {
+		t.Fatalf("SetupBackupEncryption failed: %v", err)
+	}
+	if !strings.HasPrefix(recKey, "mundus-key-v1:") {
+		t.Errorf("expected portable recovery key returned, got %q", recKey)
+	}
+	cfg, _ := st.GetConfig()
+	if !cfg.BackupEncryptionEnabled || cfg.BackupVaultKey == "" || cfg.BackupEnvelopeHeader == "" {
+		t.Fatalf("expected encryption fields saved in config")
+	}
+
+	// Clear vault key and unlock with recovery key
+	origVaultKey := cfg.BackupVaultKey
+	cfg.BackupVaultKey = ""
+	_ = st.SaveConfig(cfg)
+	if err := app.UnlockBackupEncryption(recKey); err != nil {
+		t.Fatalf("UnlockBackupEncryption failed: %v", err)
+	}
+	cfg, _ = st.GetConfig()
+	if cfg.BackupVaultKey != origVaultKey {
+		t.Fatalf("expected restored VaultKey to match original")
+	}
+
+	if err := app.DisableBackupEncryption(); err != nil {
+		t.Fatalf("DisableBackupEncryption failed: %v", err)
+	}
+	cfg, _ = st.GetConfig()
+	if cfg.BackupEncryptionEnabled {
+		t.Errorf("expected BackupEncryptionEnabled false after DisableBackupEncryption")
+	}
+
+	if err := app.DisconnectGDrive(); err != nil {
+		t.Fatalf("DisconnectGDrive failed: %v", err)
+	}
+	cfg, _ = st.GetConfig()
+	if cfg.GDriveToken != "" || cfg.CloudProvider != "local" {
+		t.Errorf("expected GDrive disconnected and CloudProvider reset to local, got token=%q provider=%q", cfg.GDriveToken, cfg.CloudProvider)
+	}
+
+	if err := app.LogoutSocialProfile(); err != nil {
+		t.Fatalf("LogoutSocialProfile failed: %v", err)
+	}
+	cfg, _ = st.GetConfig()
+	if cfg.SocialToken != "" || cfg.SocialHandle != "" {
+		t.Errorf("expected social handle/token cleared on logout")
 	}
 }

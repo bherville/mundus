@@ -111,7 +111,7 @@ mundus-cli autolink [flags]
 
 ## `mundus-cli backup`
 
-Manage SavedVariables backups
+Manage SavedVariables backups and version history
 
 ```bash
 mundus-cli backup
@@ -119,15 +119,23 @@ mundus-cli backup
 
 ## `mundus-cli backup create`
 
-Create a new backup of SavedVariables
+Create a new backup checkpoint
 
 ```bash
 mundus-cli backup create [name]
 ```
 
+## `mundus-cli backup delete`
+
+Delete a backup or version history revision
+
+```bash
+mundus-cli backup delete [filename]
+```
+
 ## `mundus-cli backup list`
 
-List all available backups
+List all available backups and sync revisions
 
 ```bash
 mundus-cli backup list
@@ -135,7 +143,7 @@ mundus-cli backup list
 
 ## `mundus-cli backup restore`
 
-Restore a backup from a zip file
+Restore a backup or version history revision
 
 ```bash
 mundus-cli backup restore [filename]
@@ -971,6 +979,22 @@ Import a portable recovery key or token
 mundus-cli social key import <recovery-key>
 ```
 
+## `mundus-cli social key rotate`
+
+Rotate your master social recovery key and revoke old device sessions
+
+```bash
+mundus-cli social key rotate
+```
+
+## `mundus-cli social logout`
+
+Sign out of your social handle on this device
+
+```bash
+mundus-cli social logout
+```
+
 ## `mundus-cli social privacy`
 
 Manage social profile privacy
@@ -1106,6 +1130,133 @@ Resend verification email to the user's registered discovery email address
 ```bash
 mundus-cli social verify-email resend
 ```
+
+## `mundus-cli sync`
+
+Synchronize ESO settings, addons, profiles, and SavedVariables across machines
+
+```bash
+mundus-cli sync
+```
+
+## `mundus-cli sync auth-gdrive`
+
+Authenticate Google Drive for Cloud Sync
+
+```bash
+mundus-cli sync auth-gdrive
+```
+
+## `mundus-cli sync delete`
+
+Delete a version history snapshot
+
+```bash
+mundus-cli sync delete [filename]
+```
+
+## `mundus-cli sync disconnect-gdrive`
+
+Disconnect local Google Drive credentials
+
+```bash
+mundus-cli sync disconnect-gdrive
+```
+
+## `mundus-cli sync encrypt`
+
+Manage zero-knowledge client-side encryption for Cloud Sync
+
+```bash
+mundus-cli sync encrypt
+```
+
+## `mundus-cli sync encrypt disable`
+
+Disable client-side encryption for future sync revisions
+
+```bash
+mundus-cli sync encrypt disable
+```
+
+## `mundus-cli sync encrypt enable`
+
+Enable AES-256-GCM encryption for future sync revisions
+
+```bash
+mundus-cli sync encrypt enable [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--passphrase` | - | "" | Sync encryption passphrase |
+
+## `mundus-cli sync encrypt unlock`
+
+Unlock encrypted sync archives on this machine
+
+```bash
+mundus-cli sync encrypt unlock [passphrase-or-recovery-key]
+```
+
+## `mundus-cli sync history`
+
+List rolling version history snapshots
+
+```bash
+mundus-cli sync history
+```
+
+## `mundus-cli sync now`
+
+Run cloud synchronization now
+
+```bash
+mundus-cli sync now [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--pull` | - | `false` | Force pull cloud state on conflict |
+| `--push` | - | `false` | Force push local state on conflict |
+
+## `mundus-cli sync restore`
+
+Roll back to a specific version history snapshot
+
+```bash
+mundus-cli sync restore [filename]
+```
+
+## `mundus-cli sync status`
+
+Check current multi-machine cloud sync status
+
+```bash
+mundus-cli sync status
+```
+
+## `mundus-cli sync toggles`
+
+View or configure which data categories are included in Cloud Sync
+
+```bash
+mundus-cli sync toggles [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--addons` | - | `true` | Include Installed Addons manifest |
+| `--identity` | - | `false` | Include Mundus Social identity token |
+| `--preferences` | - | `true` | Include Preferences, Watchlist & Followed Authors |
+| `--profiles` | - | `true` | Include Loadout Profiles & character assignments |
+| `--saved-vars` | - | `true` | Include SavedVariables (.lua) |
 
 ## `mundus-cli unlink`
 

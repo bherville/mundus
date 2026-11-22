@@ -92,6 +92,23 @@ describe("Onboarding Framework", () => {
 
       expect(result).toBe(true);
     });
+
+    it("does not auto-trigger social_claim_handle after setup wizard completion", () => {
+      const socialFlow = getFlowDefinition("social_claim_handle")!;
+      const result = socialFlow.shouldTrigger({
+        config: {
+          setup_complete: true,
+          has_seen_dashboard: true,
+          social_enabled: true,
+          social_handle: "",
+        } as any,
+        appVersion: "1.0.0",
+        isPromptSuppressed: () => false,
+        isSessionPromptSuppressed: () => false,
+      });
+
+      expect(result).toBe(false);
+    });
   });
 
   describe("useOnboardingStore Orchestration", () => {

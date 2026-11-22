@@ -142,8 +142,16 @@ func (s *GDriveStorage) getFileIDByName(name string) (string, error) {
 	return fileList[0].Id, nil
 }
 
-// Write streams data to a new backup file in Google Drive.
+// Write streams data to a backup file in Google Drive, updating an existing file of the same name in place.
 func (s *GDriveStorage) Write(name string, data io.Reader) error {
+	if existingID, err := s.getFileIDByName(name); err == nil && existingID != "" {
+		_, updateErr := s.srv.Files.Update(existingID, &drive.File{}).Media(data).Do()
+		if updateErr != nil {
+			return fmt.Errorf("failed to update file in Google Drive: %w", updateErr)
+		}
+		return nil
+	}
+
 	file := &drive.File{
 		Name:    name,
 		Parents: []string{s.folderID},

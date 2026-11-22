@@ -289,6 +289,17 @@ export default function App() {
     };
   }, [config?.mundus_account_enabled, config?.account_session_token]);
 
+  useEffect(() => {
+    if (
+      !config?.setup_complete ||
+      !config.cloud_provider ||
+      config.cloud_provider === "local"
+    ) {
+      return;
+    }
+    void useBackupStore.getState().fetchSyncStatus();
+  }, [config?.setup_complete, config?.cloud_provider]);
+
   const runUpdateChecks = useCallback(() => {
     const currentConfig = useSettingsStore.getState().config;
     const shouldCheckAddons = isPrivacyServiceEnabled(

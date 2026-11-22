@@ -442,4 +442,16 @@ func TestSocialCLI_DisabledPrivacy(t *testing.T) {
 	if !strings.Contains(buf.String(), "service is disabled in privacy settings") {
 		t.Errorf("expected disabled message, got: %s", buf.String())
 	}
+
+	// Test social logout clears local credentials
+	cfg.SocialHandle = "testuser"
+	cfg.SocialToken = "dummy-token"
+	_ = st.SaveConfig(cfg)
+	buf.Reset()
+	rootCmd.SetArgs([]string{"social", "logout"})
+	_ = rootCmd.Execute()
+	cfg, _ = st.GetConfig()
+	if cfg.SocialToken != "" || cfg.SocialHandle != "" {
+		t.Errorf("expected social credentials cleared after logout")
+	}
 }
