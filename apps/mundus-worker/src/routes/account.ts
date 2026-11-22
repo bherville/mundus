@@ -912,8 +912,7 @@ export function createAccountRouter() {
     if (needsRefresh && refreshToken) {
       const clientId = sanitizeEnvSecret(c.env.MICROSOFT_CLIENT_ID);
       const clientSecret = sanitizeEnvSecret(c.env.MICROSOFT_CLIENT_SECRET);
-      const tenantId =
-        sanitizeEnvSecret(c.env.MICROSOFT_TENANT_ID) || "common";
+      const tenantId = sanitizeEnvSecret(c.env.MICROSOFT_TENANT_ID) || "common";
       if (clientId && clientSecret) {
         try {
           const body = new URLSearchParams();

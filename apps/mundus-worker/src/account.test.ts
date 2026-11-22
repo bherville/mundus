@@ -831,7 +831,8 @@ describe("Mundus Account & Better Auth Integration", () => {
         {
           providerId: "microsoft",
           accountId: "ms-777",
-          scope: "openid profile email offline_access User.Read Files.ReadWrite",
+          scope:
+            "openid profile email offline_access User.Read Files.ReadWrite",
         },
       ],
     });
@@ -876,7 +877,11 @@ describe("Mundus Account & Better Auth Integration", () => {
 
     const origFetch = globalThis.fetch;
     globalThis.fetch = async (input: any) => {
-      if (String(input).includes("login.microsoftonline.com/common/oauth2/v2.0/token")) {
+      if (
+        String(input).includes(
+          "login.microsoftonline.com/common/oauth2/v2.0/token",
+        )
+      ) {
         return new Response(
           JSON.stringify({
             access_token: "ms-refreshed-token",
