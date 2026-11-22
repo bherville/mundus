@@ -391,7 +391,11 @@ class MockD1Database {
       return { results: user ? [user] : [] };
     }
 
-    if (s.includes("FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?")) {
+    if (
+      s.includes(
+        "FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?",
+      )
+    ) {
       const sess = this.tables.user_sessions.find(
         (row) => row.token_hash === params[0],
       );
@@ -446,7 +450,11 @@ class MockD1Database {
       return { success: true };
     }
 
-    if (s.startsWith("UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?")) {
+    if (
+      s.startsWith(
+        "UPDATE users SET token_hash = ?, updated_at = ? WHERE id = ?",
+      )
+    ) {
       const [token_hash, updated_at, id] = params;
       const user = this.tables.users.find((u) => u.id === id);
       if (user) {
