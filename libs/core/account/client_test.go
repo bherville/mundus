@@ -209,3 +209,36 @@ func TestLoginWithDeviceFlow(t *testing.T) {
 		t.Fatalf("unexpected device login result: prompted=%v tok=%q sess=%+v", prompted, tok, sess)
 	}
 }
+
+func TestClient_GetGoogleDriveToken(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/account/providers/google/token" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer acc-tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(GoogleDriveTokenResponse{
+			Provider:      "google",
+			AccessToken:   "ya29.drive-access",
+			ExpiresIn:     3600,
+			TokenType:     "Bearer",
+			Scope:         "openid email profile https://www.googleapis.com/auth/drive.file",
+			HasDriveScope: true,
+		})
+	}))
+	defer ts.Close()
+
+	c := NewClient("acc-tok")
+	c.SetBaseURL(ts.URL)
+
+	res, err := c.GetGoogleDriveToken(context.Background())
+	if err != nil {
+		t.Fatalf("GetGoogleDriveToken failed: %v", err)
+	}
+	if !res.HasDriveScope || res.AccessToken != "ya29.drive-access" {
+		t.Fatalf("unexpected token response: %+v", res)
+	}
+}

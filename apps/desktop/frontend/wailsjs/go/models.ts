@@ -1319,6 +1319,7 @@ export namespace store {
     account_id: string;
     scopes?: string[];
     linked_at?: string;
+    has_drive_scope?: boolean;
 
     static createFrom(source: any = {}) {
       return new AccountLinkedProvider(source);
@@ -1330,6 +1331,7 @@ export namespace store {
       this.account_id = source["account_id"];
       this.scopes = source["scopes"] || [];
       this.linked_at = source["linked_at"];
+      this.has_drive_scope = source["has_drive_scope"];
     }
   }
   export class Config {
@@ -2282,6 +2284,7 @@ export namespace account {
     account_id: string;
     scopes: string[];
     linked_at: string;
+    has_drive_scope?: boolean;
 
     static createFrom(source: any = {}) {
       return new LinkedProvider(source);
@@ -2293,6 +2296,7 @@ export namespace account {
       this.account_id = source["account_id"];
       this.scopes = source["scopes"] || [];
       this.linked_at = source["linked_at"];
+      this.has_drive_scope = source["has_drive_scope"];
     }
   }
 

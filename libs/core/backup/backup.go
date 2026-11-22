@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/logger"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -31,7 +32,8 @@ type SocialIdentityBackup struct {
 
 // Manager coordinates backup operations.
 type Manager struct {
-	storer store.LocalStorer
+	storer        store.LocalStorer
+	accountClient *account.Client
 }
 
 // NewManager creates a new backup Manager.
@@ -39,6 +41,11 @@ func NewManager(storer store.LocalStorer) *Manager {
 	return &Manager{
 		storer: storer,
 	}
+}
+
+// SetAccountClient configures the shared Mundus Account client used to fetch cloud backup tokens.
+func (m *Manager) SetAccountClient(client *account.Client) {
+	m.accountClient = client
 }
 
 // getStorage initializes and returns the current Storage backend based on config.
@@ -60,7 +67,7 @@ func (m *Manager) getStorage() (Storage, error) {
 			prefix = "MundusBackups"
 		}
 		prefix += "/" + activeContext
-		return NewGDriveStorage(context.Background(), m.storer, prefix)
+		return NewGDriveStorageWithAccount(context.Background(), m.storer, m.accountClient, prefix)
 	case "s3":
 		prefix := cfg.CloudBackupPrefix
 		if prefix != "" {

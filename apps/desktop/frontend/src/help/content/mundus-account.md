@@ -38,7 +38,7 @@ mundus-cli account status
 
 You can link both **Google** and **GitLab** to the same Mundus Account so you can sign in with either provider:
 
-- **Google**: Requests basic profile and email verification only.
+- **Google**: Verifies your email/profile and requests app-scoped Google Drive access (`drive.file`) so you can store cloud backups in your Drive. Mundus can only access the `MundusBackups` folder it creates and never reads your personal Drive files.
 - **GitLab**: Requests strictly read-only **`read_user`** verification (Mundus never requests repository write scopes).
 - **Safety Guard**: Mundus prevents unlinking your last remaining sign-in provider until another provider is linked.
 
@@ -49,6 +49,14 @@ mundus-cli account link gitlab
 # Unlink a secondary provider
 mundus-cli account unlink gitlab
 ```
+
+## Google Drive Cloud Backup Integration {#google-drive-integration}
+
+Linking a **Google** account to your Mundus Account automatically enables [Google Drive Cloud Backups](backups-and-cloud#google-drive):
+
+1. If you signed in with **Google**, Google Drive backups are enabled automatically.
+2. If you signed in with **GitLab** (or have an existing local Google Drive backup token), open **Settings -> Mundus Account** or **Settings -> Backups & Cloud** and click **Link Google Account**.
+3. Once linked, Mundus refreshes your Google Drive access tokens automatically in the background without requiring repeated sign-ins.
 
 ## Linking an Existing Social @Handle {#legacy-handle-migration}
 

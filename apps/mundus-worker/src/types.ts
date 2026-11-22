@@ -27,6 +27,7 @@ export interface LinkedProviderInfo {
   account_id: string;
   scopes: string[];
   linked_at: string;
+  has_drive_scope?: boolean;
 }
 
 export interface AuthContext {

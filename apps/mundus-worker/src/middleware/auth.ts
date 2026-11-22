@@ -1,5 +1,5 @@
 import type { Context, Next } from "hono";
-import { createAuth } from "../auth";
+import { createAuth, GOOGLE_DRIVE_FILE_SCOPE } from "../auth";
 import type { AuthContext, Env, LinkedProviderInfo } from "../types";
 
 export async function hashToken(token: string): Promise<string> {
@@ -129,6 +129,31 @@ export async function ensureSocialUserForAuthUser(
   };
 }
 
+function mapProviderInfo(
+  provider: string,
+  accountId: string,
+  scopes: string[],
+  createdAt?: unknown,
+): LinkedProviderInfo {
+  const normalizedProvider = provider.toLowerCase();
+  const hasDriveScope =
+    normalizedProvider === "google"
+      ? scopes.includes(GOOGLE_DRIVE_FILE_SCOPE) ||
+        scopes.includes("https://www.googleapis.com/auth/drive")
+      : false;
+  return {
+    provider: normalizedProvider,
+    account_id: accountId,
+    scopes,
+    linked_at: createdAt
+      ? new Date(Number(createdAt) || String(createdAt)).toISOString()
+      : new Date().toISOString(),
+    ...(normalizedProvider === "google"
+      ? { has_drive_scope: hasDriveScope }
+      : {}),
+  };
+}
+
 export async function listLinkedProviders(
   env: Env,
   auth: ReturnType<typeof createAuth>,
@@ -140,18 +165,19 @@ export async function listLinkedProviders(
       headers: requestHeaders,
     });
     if (Array.isArray(accounts)) {
-      return accounts.map((acc: any) => ({
-        provider: String(acc.providerId || ""),
-        account_id: String(acc.accountId || ""),
-        scopes: Array.isArray(acc.scopes)
+      return accounts.map((acc: any) => {
+        const scopes = Array.isArray(acc.scopes)
           ? acc.scopes
           : typeof acc.scope === "string" && acc.scope.trim()
             ? acc.scope.split(/[\s,]+/).filter(Boolean)
-            : [],
-        linked_at: acc.createdAt
-          ? new Date(acc.createdAt).toISOString()
-          : new Date().toISOString(),
-      }));
+            : [];
+        return mapProviderInfo(
+          String(acc.providerId || ""),
+          String(acc.accountId || ""),
+          scopes,
+          acc.createdAt,
+        );
+      });
     }
   } catch {
     // Fallback to direct D1 query if listUserAccounts isn't available in context
@@ -163,17 +189,18 @@ export async function listLinkedProviders(
     )
       .bind(authUserId)
       .all();
-    return (rows?.results || []).map((r: any) => ({
-      provider: String(r.providerId || ""),
-      account_id: String(r.accountId || ""),
-      scopes:
+    return (rows?.results || []).map((r: any) => {
+      const scopes =
         typeof r.scope === "string" && r.scope.trim()
           ? r.scope.split(/[\s,]+/).filter(Boolean)
-          : [],
-      linked_at: r.createdAt
-        ? new Date(Number(r.createdAt)).toISOString()
-        : new Date().toISOString(),
-    }));
+          : [];
+      return mapProviderInfo(
+        String(r.providerId || ""),
+        String(r.accountId || ""),
+        scopes,
+        r.createdAt,
+      );
+    });
   } catch {
     return [];
   }

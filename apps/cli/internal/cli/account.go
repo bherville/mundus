@@ -39,10 +39,11 @@ func persistAccountSession(storer store.LocalStorer, sess *account.AccountSessio
 		providers := make([]store.AccountLinkedProvider, 0, len(sess.LinkedProviders))
 		for _, p := range sess.LinkedProviders {
 			providers = append(providers, store.AccountLinkedProvider{
-				Provider:  p.Provider,
-				AccountID: p.AccountID,
-				Scopes:    p.Scopes,
-				LinkedAt:  p.LinkedAt,
+				Provider:      p.Provider,
+				AccountID:     p.AccountID,
+				Scopes:        p.Scopes,
+				LinkedAt:      p.LinkedAt,
+				HasDriveScope: p.HasDriveScope,
 			})
 		}
 		cfg.AccountLinkedProviders = providers
@@ -170,11 +171,19 @@ var accountStatusCmd = &cobra.Command{
 		_ = persistAccountSession(ctx.Store, sess, "")
 
 		providers := make([]string, 0, len(sess.LinkedProviders))
+		gdriveStatus := "not linked"
 		for _, p := range sess.LinkedProviders {
 			providers = append(providers, p.Provider)
+			if strings.EqualFold(p.Provider, "google") {
+				if p.HasDriveScope {
+					gdriveStatus = "enabled"
+				} else {
+					gdriveStatus = "re-link required"
+				}
+			}
 		}
-		_ = Print(sess, []string{"HANDLE", "DISPLAY NAME", "EMAIL", "PROVIDERS"}, [][]string{
-			{"@" + sess.Handle, sess.DisplayName, sess.Email, strings.Join(providers, ", ")},
+		_ = Print(sess, []string{"HANDLE", "DISPLAY NAME", "EMAIL", "PROVIDERS", "GDRIVE BACKUPS"}, [][]string{
+			{"@" + sess.Handle, sess.DisplayName, sess.Email, strings.Join(providers, ", "), gdriveStatus},
 		})
 	},
 }

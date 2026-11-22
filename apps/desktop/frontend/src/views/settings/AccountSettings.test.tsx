@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { AccountSettings } from "./AccountSettings";
 import { useAccountStore } from "../../stores/accountStore";
 import { useSettingsStore } from "../../stores/settingsStore";
@@ -110,5 +110,41 @@ describe("AccountSettings", () => {
 
     const linkGitLabBtn = screen.getByText("Link GitLab");
     expect(linkGitLabBtn).toBeTruthy();
+
+    // Since google provider only had ["email"] scope, Drive permission CTA renders
+    expect(screen.getByText("Drive Backups: Permission Needed")).toBeTruthy();
+    fireEvent.click(screen.getByText("Grant Drive Access"));
+    expect(useAccountStore.getState().linkProvider).toHaveBeenCalledWith("google");
+  });
+
+  it("prompts to connect existing legacy Google Drive token when Google is not linked", () => {
+    useSettingsStore.setState({
+      config: {
+        mundus_account_enabled: true,
+        gdrive_token: '{"access_token":"legacy"}',
+      } as any,
+    } as any);
+
+    useAccountStore.setState({
+      session: {
+        user_id: "u-2",
+        auth_user_id: "ba-2",
+        handle: "gl_hero",
+        display_name: "GitLab Hero",
+        email: "gl@example.com",
+        email_verified: true,
+        image: "",
+        auth_method: "better_auth",
+        linked_providers: [
+          { provider: "gitlab", account_id: "gl-1", scopes: ["read_user"], linked_at: "" },
+        ],
+      } as any,
+    } as any);
+
+    render(<AccountSettings />);
+    const banner = screen.getByTestId("legacy-gdrive-link-card");
+    expect(banner).toBeTruthy();
+    fireEvent.click(within(banner).getByText("Link Google"));
+    expect(useAccountStore.getState().linkProvider).toHaveBeenCalledWith("google");
   });
 });

@@ -575,4 +575,143 @@ describe("Mundus Account & Better Auth Integration", () => {
       "/mundus/api/v1/account/desktop-link?intent=",
     );
   });
+
+  it("resolves desktop-callback via link_callback_session bridge without browser cookies and forwards OAuth errors", async () => {
+    const { token } = seedAuthSession();
+    const redirectUri = "http://127.0.0.1:41235/callback";
+
+    // Forward OAuth errors directly back to loopback listener
+    const errRes = await worker.fetch(
+      new Request(
+        `https://apps.bherville.com/mundus/api/v1/account/desktop-callback?redirect_uri=${encodeURIComponent(redirectUri)}&state=s1&error=invalid_code`,
+      ),
+      env,
+      {},
+    );
+    expect(errRes.status).toBe(302);
+    const errLocation = errRes.headers.get("Location") || "";
+    expect(errLocation).toContain("error=invalid_code");
+    expect(errLocation).toContain("state=s1");
+
+    // Link callback without browser cookie resolves session via link_callback_session:<intent>
+    const intentId = "intent-abc-123";
+    await db
+      .prepare(
+        `INSERT INTO ba_verification (id, identifier, value, expiresAt, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(
+        "bridge-1",
+        `link_callback_session:${intentId}`,
+        JSON.stringify({ authUserId: "ba_user_1", sessionToken: token }),
+        Date.now() + 60_000,
+        Date.now(),
+        Date.now(),
+      )
+      .run();
+
+    const okRes = await worker.fetch(
+      new Request(
+        `https://apps.bherville.com/mundus/api/v1/account/desktop-callback?redirect_uri=${encodeURIComponent(redirectUri)}&state=s2&linked=1&intent=${intentId}`,
+      ),
+      env,
+      {},
+    );
+    expect(okRes.status).toBe(302);
+    const okLoc = new URL(okRes.headers.get("Location") || "");
+    expect(okLoc.searchParams.get("code")).toBeTruthy();
+    expect(okLoc.searchParams.get("state")).toBe("s2");
+    expect(okLoc.searchParams.get("linked")).toBe("1");
+  });
+
+  it("returns Google Drive token and refreshes expired access tokens for linked Google accounts", async () => {
+    // 1. GitLab-only account receives 404
+    const { token: glToken } = seedAuthSession({
+      userId: "ba_gl_only",
+      email: "gl@example.com",
+      token: "tok_gl_only",
+      providers: [
+        { providerId: "gitlab", accountId: "999", scope: "read_user" },
+      ],
+    });
+    const notLinkedRes = await worker.fetch(
+      new Request(
+        "https://apps.bherville.com/mundus/api/v1/account/providers/google/token",
+        { headers: { Authorization: `Bearer ${glToken}` } },
+      ),
+      env,
+      {},
+    );
+    expect(notLinkedRes.status).toBe(404);
+
+    // 2. Account with Google + drive.file returns active access token
+    const { token: gToken } = seedAuthSession({
+      userId: "ba_google_drive",
+      email: "drive@example.com",
+      token: "tok_gdrive_1",
+      providers: [
+        {
+          providerId: "google",
+          accountId: "g-777",
+          scope:
+            "openid email profile https://www.googleapis.com/auth/drive.file",
+        },
+      ],
+    });
+    const acc = memDb.ba_account.find((a) => a.userId === "ba_google_drive");
+    acc.accessToken = "ya29.fresh-token";
+    acc.accessTokenExpiresAt = Date.now() + 1800_000;
+
+    const tokRes = await worker.fetch(
+      new Request(
+        "https://apps.bherville.com/mundus/api/v1/account/providers/google/token",
+        { headers: { Authorization: `Bearer ${gToken}` } },
+      ),
+      env,
+      {},
+    );
+    expect(tokRes.status).toBe(200);
+    const tokData: any = await tokRes.json();
+    expect(tokData.access_token).toBe("ya29.fresh-token");
+    expect(tokData.has_drive_scope).toBe(true);
+
+    // 3. Expired access token triggers OAuth refresh using Worker secret
+    acc.accessToken = "ya29.stale-token";
+    acc.refreshToken = "1//refresh-token";
+    acc.accessTokenExpiresAt = Date.now() - 10_000;
+    env.GOOGLE_CLIENT_ID = "g-cid";
+    env.GOOGLE_CLIENT_SECRET = "g-sec";
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async (input: any) => {
+      if (String(input).includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({
+            access_token: "ya29.refreshed-token",
+            expires_in: 3600,
+            token_type: "Bearer",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return origFetch(input);
+    };
+
+    try {
+      const refRes = await worker.fetch(
+        new Request(
+          "https://apps.bherville.com/mundus/api/v1/account/providers/google/token",
+          { headers: { Authorization: `Bearer ${gToken}` } },
+        ),
+        env,
+        {},
+      );
+      expect(refRes.status).toBe(200);
+      const refData: any = await refRes.json();
+      expect(refData.access_token).toBe("ya29.refreshed-token");
+      expect(acc.accessToken).toBe("ya29.refreshed-token");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

@@ -273,6 +273,19 @@ func (c *Client) SignOut(ctx context.Context) error {
 	return c.doRequest(req, nil)
 }
 
+// GetGoogleDriveToken fetches (and automatically refreshes server-side) an OAuth access token for Google Drive.
+func (c *Client) GetGoogleDriveToken(ctx context.Context) (*GoogleDriveTokenResponse, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, "/api/v1/account/providers/google/token", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out GoogleDriveTokenResponse
+	if err := c.doRequest(req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RequestDeviceCode starts an RFC 8628 device authorization flow for headless CLI login.
 func (c *Client) RequestDeviceCode(ctx context.Context, clientID string) (*DeviceCodeResponse, error) {
 	req, err := c.newRequest(ctx, http.MethodPost, "/api/auth/device/code", map[string]string{
