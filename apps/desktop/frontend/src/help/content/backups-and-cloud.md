@@ -63,13 +63,25 @@ mundus-cli sync delete SavedVariables-Live-2026-11-22_120000.zip
 
 ## What to Sync {#what-to-sync}
 
-Under **Settings -> Account & Sync -> What to Save in Cloud Sync**, five granular toggles let you choose exactly what is included in your cloud archive:
+Under **Settings -> Account & Sync -> What to Save in Cloud Sync**, five granular toggles let you choose exactly what is included in your cloud backup:
 
-1. **SavedVariables (`.lua` Addon Settings & Game Data)** *(default: on)*
-2. **Installed Addons Manifest** *(default: on — enables auto-installing missing addons when restoring a new PC)*
-3. **Loadout Profiles & Character Assignments** *(default: on)*
-4. **App Preferences, Vendor Watchlist & Followed Authors** *(default: on)*
-5. **Mundus Social Identity (`@handle` & Token)** *(default: off — opt-in; Zero-Knowledge encryption recommended when enabled)*
+### SavedVariables (`.lua` Addon Settings & Game Data) {#sync-saved-variables}
+Saves the `.lua` settings files in your ESO `SavedVariables` folder — UI layouts, minimap coordinates, combat tracker thresholds, crafting presets, and addon data tables *(default: on)*.
+
+### Installed Addons Manifest {#sync-addons-manifest}
+Records a lightweight list of your installed addon IDs so when you sign in on a new PC or after an OS reinstall, Mundus automatically queues and installs missing addons without uploading large addon folders *(default: on)*.
+
+### Loadout Profiles & Character Assignments {#sync-profiles}
+Syncs your custom role loadout profiles, sub-profiles, and character-to-profile assignments so your healer/DPS/tank presets follow you across PCs *(default: on)*.
+
+### App Preferences, Vendor Watchlist & Followed Authors {#sync-preferences}
+Syncs your Mundus UI preferences (theme, language, dashboard widget layout), pinned Golden/Luxury Vendor watchlist alerts, and linked addon authors *(default: on)*.
+
+### Mundus Social Identity (`@handle` & Login Key) {#sync-social-identity}
+Optionally bundles your non-custodial `@handle` login token inside cloud backups so setting up a second computer signs into your social identity automatically *(default: off)*.
+
+> [!IMPORTANT]
+> Because this token grants access to your `@handle` social account, we **strongly recommend enabling Password Protection** below before turning this toggle on.
 
 ```bash
 # Inspect or update sync data toggles via CLI
@@ -77,23 +89,24 @@ mundus-cli sync toggles
 mundus-cli sync toggles --include-identity=true --include-addon-list=true
 ```
 
-## Zero-Knowledge Encryption {#zero-knowledge-encryption}
+## Password-Protecting Your Cloud Backups (Zero-Knowledge Encryption) {#zero-knowledge-encryption}
 
-Because Google Drive OAuth sessions linked through **Mundus Account** allow convenient multi-PC reconnection, Mundus supports optional **client-side Zero-Knowledge Envelope Encryption (`MUNDUS_ENC_V1`)**:
+When you enable **Password-Protect Cloud Sync Backups**, Mundus locks every backup archive with **AES-256-GCM encryption** on your computer *before* uploading it to Google Drive or Amazon S3:
 
-- **AES-256-GCM**: Every snapshot and sync archive is encrypted locally on your PC before leaving your disk. Neither Cloudflare nor cloud storage providers can read your data.
-- **Dual Unlock Slots**: Your vault key can be unlocked on a new machine using **either** your **Sync Passphrase** (`Argon2id`) **or** your exported **Mundus Recovery Key** (`mundus-key-v1:...` via `HKDF-SHA256`).
-- **Local Key Cache**: Once unlocked, your derived vault key is cached locally in `config.json` (`0600`) so background auto-sync runs smoothly without constant prompts.
+- **Total Privacy (Zero-Knowledge)**: Neither Google, Amazon, nor Mundus servers ever receive your backup password or can read your files.
+- **Two Ways to Unlock on Another PC**: Once enabled, you can unlock backups on a new computer using **either** the **Backup Password** you chose **or** your exported **Mundus Recovery Key** (`mundus-key-v1:...`).
+- **Save or Download Your Key**: Keep your Recovery Key safe using **Copy** or **Download** (`mundus-recovery-key.txt` saved with strict file permissions).
+- **Automatic Local Unlock**: Once you unlock a PC, it stores an unlock key locally in `config.json` (`0600`) so automatic background sync runs without asking for your password every time.
 
 ```bash
-# Enable client-side encryption
+# Enable password protection
 mundus-cli sync encrypt enable --passphrase "your-strong-passphrase"
 
-# Unlock an encrypted cloud vault on a second PC
+# Unlock protected cloud backups on a second PC
 mundus-cli sync encrypt unlock --passphrase "your-strong-passphrase"
 mundus-cli sync encrypt unlock --recovery-key "mundus-key-v1:..."
 
-# Disable encryption for future snapshots
+# Turn off password protection for future snapshots
 mundus-cli sync encrypt disable
 ```
 

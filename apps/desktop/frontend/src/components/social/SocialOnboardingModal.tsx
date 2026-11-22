@@ -10,6 +10,7 @@ import {
   Key,
   Send,
   Copy,
+  Download,
   Check,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +18,7 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
 import { useAccountStore } from "../../stores/accountStore";
 import { isPrivacyServiceEnabled } from "../../privacy/registry";
+import { downloadRecoveryKey } from "../../utils/recoveryKey";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "../help/HelpButton";
 
@@ -260,7 +262,7 @@ export function SocialOnboardingModal({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={handleCopyKey}
@@ -272,6 +274,26 @@ export function SocialOnboardingModal({
                   <Copy className="w-4 h-4" />
                 )}
                 <span>{copiedKey ? "Copied!" : "Copy Recovery Key"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const saved = await downloadRecoveryKey(
+                      registeredKey,
+                      handleInput.trim() || config?.social_handle,
+                    );
+                    if (saved) {
+                      toast.success("Recovery key saved!");
+                    }
+                  } catch (err: any) {
+                    toast.error(err?.message || "Failed to download key");
+                  }
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-gold text-xs font-semibold rounded-lg transition-colors border border-eso-gold/40 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Key</span>
               </button>
               <button
                 type="button"

@@ -9,6 +9,7 @@ import {
   UserCheck,
   Lock,
   Copy,
+  Download,
   Check,
   Settings,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import {
 } from "../../privacy/registry";
 import { PrivacyControls } from "./PrivacyControls";
 import { writeClipboardText } from "../../utils/clipboard";
+import { downloadRecoveryKey } from "../../utils/recoveryKey";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "../help/HelpButton";
 
@@ -313,11 +315,15 @@ export function PrivacyFeatureModal({
                 <h3 className="text-sm font-bold text-eso-light flex items-center gap-2">
                   <Cloud className="w-4 h-4 text-eso-gold" />
                   <span>Account &amp; Cloud Sync Setup (Optional)</span>
+                  <HelpButton
+                    variant="subtle"
+                    topicId="backups-and-cloud#cloud-sync"
+                  />
                 </h3>
                 <p className="text-xs text-eso-stone mt-0.5">
                   Set up Mundus Account sign-in, Cloud Sync storage, synced
-                  categories, or client-side encryption right now, or configure
-                  later in Settings -&gt; Account &amp; Sync.
+                  categories, or backup password protection right now, or
+                  configure later in Settings -&gt; Account &amp; Sync.
                 </p>
               </div>
 
@@ -328,10 +334,14 @@ export function PrivacyFeatureModal({
                       <h4 className="text-xs font-semibold text-eso-light flex items-center gap-1.5">
                         <UserCheck className="w-4 h-4 text-eso-gold" />
                         <span>Mundus Account (Google / GitLab)</span>
+                        <HelpButton
+                          variant="subtle"
+                          topicId="mundus-account#linked-providers"
+                        />
                       </h4>
                       <p className="text-[11px] text-eso-stone mt-0.5">
-                        Sign in to link your @handle directory profile and enable
-                        Google Drive sync across devices.
+                        Sign in to link your @handle directory profile and
+                        enable Google Drive sync across devices.
                       </p>
                     </div>
                     {hasAccountConnected && (
@@ -384,12 +394,16 @@ export function PrivacyFeatureModal({
                   <div className="p-4 bg-eso-charcoal/40 rounded-xl border border-eso-charcoal space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h4 className="text-xs font-semibold text-eso-light">
-                          Cloud Sync Destination
+                        <h4 className="text-xs font-semibold text-eso-light flex items-center gap-1.5">
+                          <span>Cloud Sync Destination</span>
+                          <HelpButton
+                            variant="subtle"
+                            topicId="backups-and-cloud#google-drive"
+                          />
                         </h4>
                         <p className="text-[11px] text-eso-stone mt-0.5">
                           Choose where your rolling snapshots and multi-machine
-                          sync archives live.
+                          sync backups live.
                         </p>
                       </div>
                       <select
@@ -478,97 +492,137 @@ export function PrivacyFeatureModal({
 
                   {/* 5 Data Sync Toggles */}
                   <div className="p-4 bg-eso-charcoal/40 rounded-xl border border-eso-charcoal space-y-2">
-                    <h4 className="text-xs font-semibold text-eso-light">
-                      What to Sync in Your Cloud Archive
+                    <h4 className="text-xs font-semibold text-eso-light flex items-center gap-1.5">
+                      <span>What to Sync in Your Cloud Backup</span>
+                      <HelpButton
+                        variant="subtle"
+                        topicId="backups-and-cloud#what-to-sync"
+                      />
                     </h4>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={includeSV}
-                          onChange={(e) => {
-                            hasUserEditedRef.current = true;
-                            setIncludeSV(e.target.checked);
-                          }}
-                          className="accent-eso-gold"
+                      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal">
+                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={includeSV}
+                            onChange={(e) => {
+                              hasUserEditedRef.current = true;
+                              setIncludeSV(e.target.checked);
+                            }}
+                            className="accent-eso-gold shrink-0"
+                          />
+                          <span className="text-eso-light font-medium">
+                            SavedVariables (.lua)
+                          </span>
+                        </label>
+                        <HelpButton
+                          variant="subtle"
+                          topicId="backups-and-cloud#sync-saved-variables"
                         />
-                        <span className="text-eso-light font-medium">
-                          SavedVariables (.lua)
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={includeAddons}
-                          onChange={(e) => {
-                            hasUserEditedRef.current = true;
-                            setIncludeAddons(e.target.checked);
-                          }}
-                          className="accent-eso-gold"
+                      </div>
+                      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal">
+                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={includeAddons}
+                            onChange={(e) => {
+                              hasUserEditedRef.current = true;
+                              setIncludeAddons(e.target.checked);
+                            }}
+                            className="accent-eso-gold shrink-0"
+                          />
+                          <span className="text-eso-light font-medium">
+                            Installed Addons Manifest
+                          </span>
+                        </label>
+                        <HelpButton
+                          variant="subtle"
+                          topicId="backups-and-cloud#sync-addons-manifest"
                         />
-                        <span className="text-eso-light font-medium">
-                          Installed Addons Manifest
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={includeProfiles}
-                          onChange={(e) => {
-                            hasUserEditedRef.current = true;
-                            setIncludeProfiles(e.target.checked);
-                          }}
-                          className="accent-eso-gold"
+                      </div>
+                      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal">
+                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={includeProfiles}
+                            onChange={(e) => {
+                              hasUserEditedRef.current = true;
+                              setIncludeProfiles(e.target.checked);
+                            }}
+                            className="accent-eso-gold shrink-0"
+                          />
+                          <span className="text-eso-light font-medium">
+                            Loadout Profiles &amp; Characters
+                          </span>
+                        </label>
+                        <HelpButton
+                          variant="subtle"
+                          topicId="backups-and-cloud#sync-profiles"
                         />
-                        <span className="text-eso-light font-medium">
-                          Loadout Profiles &amp; Characters
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={includePrefs}
-                          onChange={(e) => {
-                            hasUserEditedRef.current = true;
-                            setIncludePrefs(e.target.checked);
-                          }}
-                          className="accent-eso-gold"
+                      </div>
+                      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal">
+                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={includePrefs}
+                            onChange={(e) => {
+                              hasUserEditedRef.current = true;
+                              setIncludePrefs(e.target.checked);
+                            }}
+                            className="accent-eso-gold shrink-0"
+                          />
+                          <span className="text-eso-light font-medium">
+                            Preferences, Watchlist &amp; Followed Authors
+                          </span>
+                        </label>
+                        <HelpButton
+                          variant="subtle"
+                          topicId="backups-and-cloud#sync-preferences"
                         />
-                        <span className="text-eso-light font-medium">
-                          Preferences, Watchlist &amp; Followed Authors
-                        </span>
-                      </label>
-                      <label className="flex items-center gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal cursor-pointer sm:col-span-2">
-                        <input
-                          type="checkbox"
-                          checked={includeSocialIdentity}
-                          onChange={(e) => {
-                            hasUserEditedRef.current = true;
-                            setIncludeSocialIdentity(e.target.checked);
-                          }}
-                          className="accent-eso-gold"
+                      </div>
+                      <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-eso-navy/60 border border-eso-charcoal sm:col-span-2">
+                        <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={includeSocialIdentity}
+                            onChange={(e) => {
+                              hasUserEditedRef.current = true;
+                              setIncludeSocialIdentity(e.target.checked);
+                            }}
+                            className="accent-eso-gold shrink-0"
+                          />
+                          <span className="text-eso-light font-medium">
+                            Mundus Social Identity (@handle &amp; login key — password protection recommended)
+                          </span>
+                        </label>
+                        <HelpButton
+                          variant="subtle"
+                          topicId="backups-and-cloud#sync-social-identity"
                         />
-                        <span className="text-eso-light font-medium">
-                          Mundus Social Identity (encrypted vault recommended)
-                        </span>
-                      </label>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Zero-Knowledge Encryption */}
+                  {/* Password Protection / Zero-Knowledge Encryption */}
                   <div className="p-4 bg-eso-charcoal/40 rounded-xl border border-eso-charcoal space-y-2">
-                    <h4 className="text-xs font-semibold text-eso-light flex items-center gap-1.5">
+                    <h4 className="text-xs font-semibold text-eso-light flex items-center gap-1.5 flex-wrap">
                       <Lock className="w-3.5 h-3.5 text-eso-gold" />
-                      <span>Zero-Knowledge Archive Encryption (Optional)</span>
+                      <span>Password-Protect Cloud Sync Backups (Optional)</span>
+                      <HelpButton
+                        variant="subtle"
+                        topicId="backups-and-cloud#zero-knowledge-encryption"
+                      />
                     </h4>
-                    <p className="text-[11px] text-eso-stone">
-                      Encrypt archives client-side with AES-256-GCM before upload
-                      so only you hold the decryption keys.
+                    <p className="text-[11px] text-eso-stone leading-relaxed">
+                      Lock your cloud backups with a password before they leave
+                      your PC. Neither Google, Amazon, nor Mundus can read your
+                      files — only you can unlock them on another computer using
+                      your password or your Mundus Recovery Key.
                     </p>
                     {config?.backup_encryption_enabled ? (
                       <div className="text-xs text-emerald-400 font-semibold flex items-center gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>Zero-Knowledge encryption enabled.</span>
+                        <span>Password protection (AES-256) enabled.</span>
                       </div>
                     ) : (
                       <form
@@ -579,14 +633,14 @@ export function PrivacyFeatureModal({
                           type="password"
                           value={passphrase}
                           onChange={(e) => setPassphrase(e.target.value)}
-                          placeholder="Passphrase (min 8 chars)"
+                          placeholder="Backup password (min 8 chars)"
                           className="flex-1 min-w-[140px] bg-eso-charcoal border border-eso-charcoal-light rounded px-2.5 py-1.5 text-xs text-eso-light"
                         />
                         <input
                           type="password"
                           value={confirmPassphrase}
                           onChange={(e) => setConfirmPassphrase(e.target.value)}
-                          placeholder="Confirm passphrase"
+                          placeholder="Confirm password"
                           className="flex-1 min-w-[140px] bg-eso-charcoal border border-eso-charcoal-light rounded px-2.5 py-1.5 text-xs text-eso-light"
                         />
                         <button
@@ -597,40 +651,64 @@ export function PrivacyFeatureModal({
                           className="px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light border border-eso-gold/50 text-eso-gold text-xs font-semibold rounded-lg disabled:opacity-50 cursor-pointer"
                         >
                           {isSettingUpEncryption
-                            ? "Encrypting..."
-                            : "Enable Encryption"}
+                            ? "Locking..."
+                            : "Enable Password Lock"}
                         </button>
                       </form>
                     )}
 
                     {generatedRecoveryKey && (
-                      <div className="p-2 bg-eso-navy/80 border border-eso-gold/40 rounded-lg flex items-center justify-between gap-2">
-                        <code className="text-[11px] font-mono text-eso-gold break-all select-all">
+                      <div className="p-2 bg-eso-navy/80 border border-eso-gold/40 rounded-lg flex flex-wrap items-center justify-between gap-2">
+                        <code className="text-[11px] font-mono text-eso-gold break-all select-all flex-1 min-w-0">
                           {generatedRecoveryKey}
                         </code>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const ok =
-                              await writeClipboardText(generatedRecoveryKey);
-                            if (ok) {
-                              setCopiedRecoveryKey(true);
-                              toast.success("Copied Recovery Key");
-                              setTimeout(
-                                () => setCopiedRecoveryKey(false),
-                                2000,
-                              );
-                            }
-                          }}
-                          className="px-2 py-1 bg-eso-gold text-eso-navy text-[11px] font-bold rounded flex items-center gap-1 shrink-0 cursor-pointer"
-                        >
-                          {copiedRecoveryKey ? (
-                            <Check className="w-3 h-3" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                          <span>{copiedRecoveryKey ? "Copied" : "Copy"}</span>
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const ok =
+                                await writeClipboardText(generatedRecoveryKey);
+                              if (ok) {
+                                setCopiedRecoveryKey(true);
+                                toast.success("Copied Recovery Key");
+                                setTimeout(
+                                  () => setCopiedRecoveryKey(false),
+                                  2000,
+                                );
+                              }
+                            }}
+                            className="px-2 py-1 bg-eso-gold text-eso-navy text-[11px] font-bold rounded flex items-center gap-1 shrink-0 cursor-pointer"
+                          >
+                            {copiedRecoveryKey ? (
+                              <Check className="w-3 h-3" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                            <span>{copiedRecoveryKey ? "Copied" : "Copy"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const saved = await downloadRecoveryKey(
+                                  generatedRecoveryKey,
+                                  config?.social_handle,
+                                );
+                                if (saved) {
+                                  toast.success("Downloaded Recovery Key");
+                                }
+                              } catch (err: any) {
+                                toast.error(
+                                  err?.message || "Failed to download key",
+                                );
+                              }
+                            }}
+                            className="px-2 py-1 bg-eso-charcoal hover:bg-eso-charcoal-light border border-eso-gold/50 text-eso-gold text-[11px] font-bold rounded flex items-center gap-1 shrink-0 cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>Download</span>
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>

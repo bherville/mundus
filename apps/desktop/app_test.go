@@ -1066,4 +1066,11 @@ func TestApp_EncryptionAndSocialLogoutRPCs(t *testing.T) {
 	if cfg.SocialToken != "" || cfg.SocialHandle != "" {
 		t.Errorf("expected social handle/token cleared on logout")
 	}
+
+	if _, err := app.SaveRecoveryKeyToFile("   ", "hero"); err == nil {
+		t.Errorf("expected error for empty recovery key")
+	}
+	if _, err := app.SaveRecoveryKeyToFile("mundus-key-v1:abc", "hero"); err == nil {
+		t.Errorf("expected error when window context is nil")
+	}
 }

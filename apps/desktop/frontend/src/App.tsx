@@ -68,6 +68,7 @@ export default function App() {
   const [isUpdatingApp, setIsUpdatingApp] = useState(false);
   const [updateProgressMessage, setUpdateProgressMessage] = useState("");
   const [showWhatsNewModal, setShowWhatsNewModal] = useState(false);
+  const [whatsNewCheckComplete, setWhatsNewCheckComplete] = useState(false);
   const [currentAppVersion, setCurrentAppVersion] = useState<string>("");
   const [previousAppVersion, setPreviousAppVersion] = useState<
     string | undefined
@@ -379,6 +380,9 @@ export default function App() {
       })
       .catch((err: any) => {
         LogError(`Failed to verify app version for What's New: ${err}`);
+      })
+      .finally(() => {
+        setWhatsNewCheckComplete(true);
       });
   }, [config]);
 
@@ -456,7 +460,10 @@ export default function App() {
         isOpen={isUpdatingApp}
         message={updateProgressMessage}
       />
-      {showConsentModal && !activeOnboardingFlowId && (
+      {showConsentModal &&
+        !showWhatsNewModal &&
+        whatsNewCheckComplete &&
+        !activeOnboardingFlowId && (
         <UpdateConsentModal
           onComplete={() => {
             setShowConsentModal(false);
@@ -496,7 +503,7 @@ export default function App() {
         onCancel={() => setImportWizardAddons(null)}
       />
       <WhatsNewModal
-        isOpen={showWhatsNewModal && !activeOnboardingFlowId && !showConsentModal}
+        isOpen={showWhatsNewModal}
         version={currentAppVersion || "latest"}
         sinceVersion={previousAppVersion}
         onClose={() => setShowWhatsNewModal(false)}
@@ -505,7 +512,10 @@ export default function App() {
           window.location.hash = "#/about";
         }}
       />
-      <OnboardingHost appVersion={currentAppVersion} />
+      <OnboardingHost
+        appVersion={currentAppVersion}
+        paused={showWhatsNewModal || !whatsNewCheckComplete}
+      />
       <ShareWithUserModal />
       <SocialInboxDrawer />
       <HelpDrawer />

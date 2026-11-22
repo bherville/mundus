@@ -119,7 +119,7 @@ describe("App upgrade modal coordination", () => {
     });
   });
 
-  it("sequences PrivacyFeatureModal before WhatsNewModal on version upgrade", async () => {
+  it("sequences WhatsNewModal before PrivacyFeatureModal on version upgrade", async () => {
     let persistedConfig = new store.Config({
       setup_complete: true,
       has_seen_dashboard: true,
@@ -157,27 +157,38 @@ describe("App upgrade modal coordination", () => {
 
     render(<App />);
 
-    // PrivacyFeatureModal opens first for unacknowledged feedback service
+    // WhatsNewModal opens first on upgrade
     await waitFor(() => {
+      expect(screen.getByText("What's New in Mundus")).toBeInTheDocument();
+    });
+
+    // PrivacyFeatureModal must NOT open concurrently while WhatsNewModal is active
+    expect(
+      screen.queryByText("New Connected Features & Privacy Review"),
+    ).not.toBeInTheDocument();
+
+    // Dismiss What's New
+    fireEvent.click(screen.getByRole("button", { name: /got it!/i }));
+
+    // PrivacyFeatureModal opens sequentially afterward
+    await waitFor(() => {
+      expect(
+        screen.queryByText("What's New in Mundus"),
+      ).not.toBeInTheDocument();
       expect(
         screen.getByText("New Connected Features & Privacy Review"),
       ).toBeInTheDocument();
     });
-
-    // WhatsNewModal must NOT open concurrently while PrivacyFeatureModal is active
-    expect(screen.queryByText("What's New in Mundus")).not.toBeInTheDocument();
 
     // Save Privacy Preferences
     fireEvent.click(
       screen.getByRole("button", { name: /save privacy preferences/i }),
     );
 
-    // PrivacyFeatureModal closes and WhatsNewModal opens sequentially afterward
     await waitFor(() => {
       expect(
         screen.queryByText("New Connected Features & Privacy Review"),
       ).not.toBeInTheDocument();
-      expect(screen.getByText("What's New in Mundus")).toBeInTheDocument();
     });
 
     expect(persistedConfig.acknowledged_privacy_services?.feedback).toBe(true);

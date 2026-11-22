@@ -136,10 +136,14 @@ describe("AccountCloudSettings", () => {
       screen.getByText("App Preferences, Vendor Watchlist & Followed Authors"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Mundus Social Identity (@handle & Token)"),
+      screen.getByText(
+        "Mundus Social Identity (@handle & login key — password protection recommended)",
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Zero-Knowledge Encryption (AES-256-GCM)"),
+      screen.getByText(
+        "Password-Protect Cloud Sync Backups (Zero-Knowledge AES-256)",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -179,6 +183,9 @@ describe("AccountCloudSettings", () => {
       expect(mockExportKey).toHaveBeenCalled();
       expect(
         screen.getByText("mundus-key-v1:testexport"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /download/i }),
       ).toBeInTheDocument();
     });
 

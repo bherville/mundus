@@ -449,3 +449,5 @@ export function UnlockBackupEncryption(arg1: string): Promise<void>;
 export function LogoutSocialProfile(): Promise<void>;
 
 export function RotateSocialRecoveryKey(): Promise<string>;
+
+export function SaveRecoveryKeyToFile(arg1: string, arg2: string): Promise<string>;

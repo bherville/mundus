@@ -11,10 +11,12 @@ import { UpdateConsentModal } from "../components/UpdateConsentModal";
 
 interface OnboardingHostProps {
   appVersion?: string;
+  paused?: boolean;
 }
 
 export const OnboardingHost: React.FC<OnboardingHostProps> = ({
   appVersion = "",
+  paused = false,
 }) => {
   const {
     activeFlowId,
@@ -30,7 +32,7 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = ({
   const hasEvaluatedInitial = useRef(false);
 
   useEffect(() => {
-    if (!config) return;
+    if (!config || paused) return;
 
     evaluateFlows({
       config,
@@ -40,6 +42,7 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = ({
     });
   }, [
     config,
+    paused,
     appVersion,
     isPromptSuppressed,
     isSessionPromptSuppressed,
@@ -61,7 +64,7 @@ export const OnboardingHost: React.FC<OnboardingHostProps> = ({
     }
   }, [activeFlowId, config, unacknowledged.length, completeActiveFlow]);
 
-  if (!activeFlowId) return null;
+  if (paused || !activeFlowId) return null;
 
   const flow = getFlowDefinition(activeFlowId);
   if (!flow) return null;

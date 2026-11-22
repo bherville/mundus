@@ -5,10 +5,14 @@ import { PRIVACY_SERVICES } from "../../privacy/registry";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useAccountStore } from "../../stores/accountStore";
 import { useBackupStore } from "../../stores/backupStore";
+import { downloadRecoveryKey } from "../../utils/recoveryKey";
 import { toast } from "react-hot-toast";
 import "../../i18n/config";
 
 vi.mock("../../stores/settingsStore");
+vi.mock("../../utils/recoveryKey", () => ({
+  downloadRecoveryKey: vi.fn().mockResolvedValue(true),
+}));
 vi.mock("react-hot-toast", () => ({
   toast: {
     success: vi.fn(),
@@ -230,14 +234,46 @@ describe("PrivacyFeatureModal", () => {
     expect(screen.getByText("Sign in with Google")).toBeInTheDocument();
     expect(screen.getByText("Sign in with GitLab")).toBeInTheDocument();
     expect(
-      screen.getByText("What to Sync in Your Cloud Archive"),
+      screen.getByText("What to Sync in Your Cloud Backup"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Zero-Knowledge Archive Encryption (Optional)"),
+      screen.getByText("Password-Protect Cloud Sync Backups (Optional)"),
     ).toBeInTheDocument();
+
+    // Per-item ? guide buttons are rendered across privacy toggles and sync options
+    expect(
+      screen.getAllByTitle("Open guide for this topic").length,
+    ).toBeGreaterThanOrEqual(8);
 
     fireEvent.click(screen.getByText("Sign in with Google"));
     expect(mockSignIn).toHaveBeenCalledWith("google");
+
+    // Set a backup password and verify Download button renders for recovery key
+    fireEvent.change(
+      screen.getByPlaceholderText("Backup password (min 8 chars)"),
+      { target: { value: "strong-eso-password" } },
+    );
+    fireEvent.change(screen.getByPlaceholderText("Confirm password"), {
+      target: { value: "strong-eso-password" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /enable password lock/i }),
+    );
+    await waitFor(() => {
+      expect(mockSetupEncryption).toHaveBeenCalledWith("strong-eso-password");
+      expect(screen.getByText("mundus-key-v1:upgradekey")).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /download/i }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /download/i }));
+    await waitFor(() => {
+      expect(downloadRecoveryKey).toHaveBeenCalledWith(
+        "mundus-key-v1:upgradekey",
+        undefined,
+      );
+    });
 
     // Change destination and toggle social identity sync
     fireEvent.change(screen.getByLabelText("Cloud Sync Destination"), {

@@ -660,3 +660,7 @@ export function LogoutSocialProfile() {
 export function RotateSocialRecoveryKey() {
   return window["go"]["main"]["App"]["RotateSocialRecoveryKey"]();
 }
+
+export function SaveRecoveryKeyToFile(arg1, arg2) {
+  return window["go"]["main"]["App"]["SaveRecoveryKeyToFile"](arg1, arg2);
+}
