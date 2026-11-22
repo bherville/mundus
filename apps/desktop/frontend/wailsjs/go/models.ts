@@ -2394,6 +2394,57 @@ export namespace account {
     }
   }
 
+  export class VendorsPreferences {
+    timezone?: string;
+    timeFormat?: string;
+
+    static createFrom(source: any = {}) {
+      return new VendorsPreferences(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.timezone = source["timezone"];
+      this.timeFormat = source["timeFormat"];
+    }
+  }
+
+  export class AccountPreferencesMap {
+    vendors?: VendorsPreferences;
+    desktop?: Record<string, any>;
+
+    static createFrom(source: any = {}) {
+      return new AccountPreferencesMap(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.vendors = source["vendors"]
+        ? new VendorsPreferences(source["vendors"])
+        : undefined;
+      this.desktop = source["desktop"];
+    }
+  }
+
+  export class AccountPreferences {
+    timezone: string;
+    time_format: string;
+    preferences: AccountPreferencesMap;
+    updated_at?: string;
+
+    static createFrom(source: any = {}) {
+      return new AccountPreferences(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.timezone = source["timezone"];
+      this.time_format = source["time_format"];
+      this.preferences = new AccountPreferencesMap(source["preferences"] || {});
+      this.updated_at = source["updated_at"];
+    }
+  }
+
   export class AccountSession {
     user_id: string;
     auth_user_id: string;

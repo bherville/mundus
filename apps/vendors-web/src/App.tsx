@@ -1,8 +1,13 @@
 import React from "react";
+import { MundusAccountProvider } from "@mundus/web-auth";
 import { VendorsPage } from "./vendors/VendorsPage";
 
 const App: React.FC = () => {
-  return <VendorsPage />;
+  return (
+    <MundusAccountProvider>
+      <VendorsPage />
+    </MundusAccountProvider>
+  );
 };
 
 export default App;

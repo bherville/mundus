@@ -229,6 +229,32 @@ func (c *Client) UnlinkIdentity(ctx context.Context, provider string) error {
 	return c.doRequest(req, nil)
 }
 
+// GetPreferences fetches the authenticated user's cloud-synced preferences.
+func (c *Client) GetPreferences(ctx context.Context) (*AccountPreferences, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, "/api/v1/account/preferences", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out AccountPreferences
+	if err := c.doRequest(req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UpdatePreferences updates the authenticated user's cloud-synced preferences.
+func (c *Client) UpdatePreferences(ctx context.Context, patch AccountPreferencesPatch) (*AccountPreferences, error) {
+	req, err := c.newRequest(ctx, http.MethodPatch, "/api/v1/account/preferences", patch)
+	if err != nil {
+		return nil, err
+	}
+	var out AccountPreferences
+	if err := c.doRequest(req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // CreateLinkIntent creates a single-use browser redirect URL to link an additional OAuth provider.
 func (c *Client) CreateLinkIntent(ctx context.Context, provider, redirectURI, state string) (string, error) {
 	req, err := c.newRequest(ctx, http.MethodPost, "/api/v1/account/link-intent", map[string]string{

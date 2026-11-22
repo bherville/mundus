@@ -76,3 +76,10 @@ export const user_sessions = sqliteTable("user_sessions", {
   created_at: integer("created_at").notNull(),
   last_active_at: integer("last_active_at").notNull(),
 });
+
+export const user_preferences = sqliteTable("user_preferences", {
+  user_id: text("user_id").primaryKey(),
+  timezone: text("timezone").notNull().default("UTC"),
+  preferences_json: text("preferences_json").notNull().default("{}"),
+  updated_at: integer("updated_at").notNull(),
+});

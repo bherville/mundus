@@ -130,3 +130,75 @@ func TestAccountCLI_StatusLinkUnlinkLogoutAndOptOut(t *testing.T) {
 		t.Errorf("expected AccountSessionToken cleared after logout, got %q", after.AccountSessionToken)
 	}
 }
+
+func TestAccountPrefsCLI(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/account/preferences" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer acc-tok-prefs" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			_ = json.NewEncoder(w).Encode(account.AccountPreferences{
+				Timezone:   "UTC",
+				TimeFormat: "12h",
+			})
+		case http.MethodPatch:
+			var patch account.AccountPreferencesPatch
+			_ = json.NewDecoder(r.Body).Decode(&patch)
+			_ = json.NewEncoder(w).Encode(account.AccountPreferences{
+				Timezone:   patch.Timezone,
+				TimeFormat: patch.TimeFormat,
+			})
+		}
+	}))
+	defer ts.Close()
+
+	tmpDir := t.TempDir()
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("MUNDUS_ACCOUNT_URL", ts.URL)
+	viper.Reset()
+
+	st, err := store.NewLocalStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveConfig(store.Config{
+		MundusAccountEnabled: true,
+		AccountSessionToken:  "acc-tok-prefs",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var buf bytes.Buffer
+	rootCmd.SetOut(&buf)
+	rootCmd.SetErr(&buf)
+	OutWriter = &buf
+	ErrWriter = &buf
+	defer func() {
+		OutWriter = os.Stdout
+		ErrWriter = os.Stderr
+	}()
+
+	rootCmd.SetArgs([]string{"account", "prefs", "get"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("account prefs get failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "UTC") || !strings.Contains(buf.String(), "12h") {
+		t.Errorf("unexpected prefs get output: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"account", "prefs", "set", "--timezone", "America/Chicago", "--time-format", "24h"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("account prefs set failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "America/Chicago") || !strings.Contains(buf.String(), "24h") {
+		t.Errorf("unexpected prefs set output: %s", buf.String())
+	}
+}

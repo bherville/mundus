@@ -38,15 +38,36 @@ vi.mock("../../components/help/HelpButton", () => ({
   ),
 }));
 
+const mockGetAccountPreferences = vi.fn().mockResolvedValue({
+  timezone: "Europe/Berlin",
+  time_format: "24h",
+  preferences: { vendors: { timezone: "Europe/Berlin", timeFormat: "24h" } },
+});
+const mockUpdateAccountPreferences = vi
+  .fn()
+  .mockImplementation(async (tz: string, tf: string) => ({
+    timezone: tz,
+    time_format: tf,
+    preferences: { vendors: { timezone: tz, timeFormat: tf } },
+  }));
+
+vi.mock("../../../wailsjs/go/main/App", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../wailsjs/go/main/App")>();
+  return {
+    ...actual,
+    GetAccountPreferences: (...args: unknown[]) =>
+      mockGetAccountPreferences(...args),
+    UpdateAccountPreferences: (...args: unknown[]) =>
+      mockUpdateAccountPreferences(...args),
+  };
+});
+
 describe("AccountCloudSettings", () => {
   const mockUpdateConfig = vi.fn().mockResolvedValue(undefined);
   const mockFetchConfig = vi.fn().mockResolvedValue(undefined);
-  const mockExportKey = vi
-    .fn()
-    .mockResolvedValue("mundus-key-v1:testexport");
-  const mockRotateKey = vi
-    .fn()
-    .mockResolvedValue("mundus-key-v1:rotated99");
+  const mockExportKey = vi.fn().mockResolvedValue("mundus-key-v1:testexport");
+  const mockRotateKey = vi.fn().mockResolvedValue("mundus-key-v1:rotated99");
   const mockLogoutProfile = vi.fn().mockResolvedValue(undefined);
   const mockSetupEncryption = vi
     .fn()
@@ -178,12 +199,12 @@ describe("AccountCloudSettings", () => {
 
     render(<AccountCloudSettings />);
 
-    fireEvent.click(screen.getByRole("button", { name: /export recovery key/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /export recovery key/i }),
+    );
     await waitFor(() => {
       expect(mockExportKey).toHaveBeenCalled();
-      expect(
-        screen.getByText("mundus-key-v1:testexport"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("mundus-key-v1:testexport")).toBeInTheDocument();
       expect(
         screen.getByRole("button", { name: /download/i }),
       ).toBeInTheDocument();
@@ -192,9 +213,7 @@ describe("AccountCloudSettings", () => {
     fireEvent.click(screen.getByRole("button", { name: /rotate key/i }));
     await waitFor(() => {
       expect(mockRotateKey).toHaveBeenCalled();
-      expect(
-        screen.getByText("mundus-key-v1:rotated99"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("mundus-key-v1:rotated99")).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: /unlink device/i }));
@@ -402,5 +421,33 @@ describe("AccountCloudSettings", () => {
     expect(
       screen.getByText("Connected via Mundus Account (hero@gmail.com)"),
     ).toBeInTheDocument();
+  });
+
+  it("loads and updates synced web timezone and clock format when signed in", async () => {
+    useAccountStore.setState({
+      session: {
+        user_id: "u-prefs",
+        handle: "vestige",
+        email: "vestige@example.com",
+        linked_providers: [{ provider: "google", account_id: "g-1" }],
+      } as any,
+    });
+
+    render(<AccountCloudSettings />);
+
+    const tzSelect = (await screen.findByLabelText(
+      "Display Timezone",
+    )) as HTMLSelectElement;
+    await waitFor(() => {
+      expect(tzSelect.value).toBe("Europe/Berlin");
+    });
+
+    fireEvent.change(tzSelect, { target: { value: "America/Chicago" } });
+    await waitFor(() => {
+      expect(mockUpdateAccountPreferences).toHaveBeenCalledWith(
+        "America/Chicago",
+        "24h",
+      );
+    });
   });
 });

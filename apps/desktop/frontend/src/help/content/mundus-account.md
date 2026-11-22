@@ -86,6 +86,21 @@ Signing into your `@handle` via Email OTP or Portable Recovery Key on a second P
 - **Unlink This Device**: Click **Unlink Device** (or run `mundus-cli social logout`) to revoke only the current PC's session token. Your Portable Recovery Key and other PCs keep working.
 - **Rotate Master Key**: If a recovery key was exposed, click **Rotate Key** (`mundus-cli social key rotate`) to generate a fresh `mundus-key-v1:...` secret and sign out all other sessions immediately.
 
+## Synced Web Preferences {#synced-preferences}
+
+Your **Display Timezone** (IANA timezone) and **Clock Format** (`12h` or `24h`) sync automatically across **Mundus Desktop**, the **Weekly Vendors** web tracker (`apps.bherville.com/mundus/vendors/`), and the Mundus CLI:
+
+1. In **Settings -> Account & Sync**, choose your preferred timezone and clock format under **Synced Web Preferences**.
+2. On the Weekly Vendors web page, sign in with Google or GitLab (or adjust the timezone selector locally if signed out) to view Golden Vendor, Luxury Furnisher, and Archive reset times in your local time.
+
+```bash
+# View your synced timezone and clock format
+mundus-cli account prefs get
+
+# Update your synced timezone and clock format
+mundus-cli account prefs set --timezone America/Chicago --time-format 24h
+```
+
 ## Privacy Controls {#privacy-controls}
 
 You can disable **Enable Mundus Account Sign-In** or **Enable Remote Cloud Sync & Backups** at any time in **Settings -> Privacy & Network**. When disabled, Mundus enforces transport-layer blocking on outbound requests and pauses remote cloud transfers while keeping local checkpoints working.

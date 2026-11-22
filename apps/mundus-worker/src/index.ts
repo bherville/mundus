@@ -4,6 +4,7 @@ import { UserNotificationHub } from "./hub";
 import { createAuth } from "./auth";
 import { resolveAuthContext } from "./middleware/auth";
 import { createAccountRouter } from "./routes/account";
+import { createPreferencesRouter } from "./routes/preferences";
 import { mountLegalRoutes } from "./routes/legal";
 import type { Env } from "./types";
 import {
@@ -66,6 +67,9 @@ honoApp.all("/api/auth/*", (c) => {
 
 // Modular Account & Cloud Feature routers
 const accountRouter = createAccountRouter();
+const preferencesRouter = createPreferencesRouter();
+honoApp.route("/mundus/api/v1/account/preferences", preferencesRouter);
+honoApp.route("/api/v1/account/preferences", preferencesRouter);
 honoApp.route("/mundus/api/v1/account", accountRouter);
 honoApp.route("/api/v1/account", accountRouter);
 mountLegalRoutes(honoApp);

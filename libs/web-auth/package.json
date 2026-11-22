@@ -1,0 +1,12 @@
+{
+  "name": "@mundus/web-auth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "../../apps/desktop/frontend/node_modules/.bin/vitest run",
+    "lint": "../../node_modules/.bin/prettier --check \"src/**/*.{ts,tsx}\""
+  }
+}

@@ -434,6 +434,13 @@ export function LinkLegacySocialHandle(): Promise<account.LinkLegacyResponse>;
 
 export function UnlinkAccountProvider(arg1: string): Promise<account.AccountSession>;
 
+export function GetAccountPreferences(): Promise<account.AccountPreferences>;
+
+export function UpdateAccountPreferences(
+  arg1: string,
+  arg2: string,
+): Promise<account.AccountPreferences>;
+
 export function GetSyncStatus(): Promise<backup.SyncStatus>;
 
 export function QueueSyncNow(arg1: string): Promise<void>;

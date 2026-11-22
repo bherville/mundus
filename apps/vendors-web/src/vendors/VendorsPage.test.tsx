@@ -2,6 +2,7 @@
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { MundusAccountProvider, MundusWebClient } from "@mundus/web-auth";
 import { VendorsPage } from "./VendorsPage";
 import * as vendorApi from "./vendorApi";
 
@@ -148,6 +149,85 @@ describe("VendorsPage", () => {
 
     expect(container.textContent).toContain(
       "No vendor inventory is currently published.",
+    );
+  });
+
+  it("displays signed-in account handle and syncs timezone preferences", async () => {
+    vi.spyOn(vendorApi, "fetchCurrentVendors").mockResolvedValueOnce([]);
+    const fetchMock = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/mundus/api/v1/account/session")) {
+          return new Response(
+            JSON.stringify({
+              authenticated: true,
+              account: { userId: "u-1", handle: "vestige" },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (
+          url.endsWith("/mundus/api/v1/account/preferences") &&
+          init?.method === "PATCH"
+        ) {
+          const body = JSON.parse(String(init.body));
+          return new Response(
+            JSON.stringify({
+              timezone:
+                body.preferences?.vendors?.timezone ?? "America/New_York",
+              time_format: "12h",
+              preferences: {
+                vendors: {
+                  timezone:
+                    body.preferences?.vendors?.timezone ?? "America/New_York",
+                  timeFormat: "12h",
+                },
+              },
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            timezone: "Europe/Berlin",
+            time_format: "24h",
+            preferences: {
+              vendors: { timezone: "Europe/Berlin", timeFormat: "24h" },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      },
+    );
+
+    const client = new MundusWebClient({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await act(async () => {
+      root.render(
+        <MundusAccountProvider client={client}>
+          <VendorsPage />
+        </MundusAccountProvider>,
+      );
+    });
+
+    expect(container.textContent).toContain("@vestige");
+    expect(container.textContent).toContain("Synced");
+
+    const select = container.querySelector(
+      "#vendors-timezone-select",
+    ) as HTMLSelectElement;
+    expect(select.value).toBe("Europe/Berlin");
+
+    await act(async () => {
+      select.value = "America/New_York";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/mundus/api/v1/account/preferences",
+      expect.objectContaining({ method: "PATCH" }),
     );
   });
 });
