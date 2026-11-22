@@ -1,5 +1,13 @@
 # vendors-web
 
+## 0.4.0
+
+### Minor Changes
+
+### Features
+
+- **Privacy Policy & Terms of Service Pages**: Added server-rendered Privacy Policy (`/mundus/privacy`, `/privacy`) and Terms of Service (`/mundus/terms`, `/terms`) pages with full Google API Services User Data Policy & `drive.file` Limited Use disclosures, plus footer links across the Mundus web portal and Weekly Vendors page.
+
 ## 0.3.2
 
 ### Patch Changes
