@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/domain"
@@ -885,5 +888,78 @@ func TestApp_MundusAccountLifecycleAndPrivacy(t *testing.T) {
 	}
 	if mock.cfg.AccountSessionToken != "" || mock.cfg.AccountHandle != "" {
 		t.Fatalf("expected account credentials cleared after SignOutAccount, got %+v", mock.cfg)
+	}
+}
+
+func TestApp_CancelAccountAuth_UnblocksInFlightFlow(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/account/link-intent" {
+			_ = json.NewEncoder(w).Encode(map[string]string{
+				"url": "https://accounts.google.com/o/oauth2/auth",
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer ts.Close()
+
+	mock := &mockStore{
+		cfg: store.Config{
+			MundusAccountEnabled: true,
+			AccountSessionToken:  "acct-token-1",
+		},
+	}
+
+	app := NewApp("")
+	app.ctx = context.Background()
+	app.storer = mock
+	app.accountc = account.NewClient("acct-token-1")
+	app.accountc.SetBaseURL(ts.URL)
+
+	browserOpened := make(chan struct{}, 1)
+	app.openURLFunc = func(string) error {
+		select {
+		case browserOpened <- struct{}{}:
+		default:
+		}
+		return nil
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		_, err := app.StartProviderLink("google")
+		errCh <- err
+	}()
+
+	select {
+	case <-browserOpened:
+	case err := <-errCh:
+		t.Fatalf("StartProviderLink returned before opening browser: %v", err)
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for browser trigger")
+	}
+
+	app.CancelAccountAuth()
+
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled after CancelAccountAuth, got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for StartProviderLink to unblock after CancelAccountAuth")
+	}
+
+	// Verify beginAccountAuthContext preempts an older active context.
+	ctx1, cleanup1 := app.beginAccountAuthContext()
+	defer cleanup1()
+	ctx2, cleanup2 := app.beginAccountAuthContext()
+	defer cleanup2()
+
+	if ctx1.Err() != context.Canceled {
+		t.Fatalf("expected first auth context to be cancelled by second, got %v", ctx1.Err())
+	}
+	if ctx2.Err() != nil {
+		t.Fatalf("expected second auth context to remain active, got %v", ctx2.Err())
 	}
 }

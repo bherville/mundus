@@ -424,6 +424,8 @@ export function StartAccountLogin(arg1: string): Promise<account.AccountSession>
 
 export function StartProviderLink(arg1: string): Promise<account.AccountSession>;
 
+export function CancelAccountAuth(): Promise<void>;
+
 export function SignOutAccount(): Promise<void>;
 
 export function GetAccountStatus(): Promise<account.AccountSession | null>;

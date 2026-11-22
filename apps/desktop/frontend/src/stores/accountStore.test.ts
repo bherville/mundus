@@ -6,6 +6,7 @@ import * as AppAPI from "../../wailsjs/go/main/App";
 vi.mock("../../wailsjs/go/main/App", () => ({
   StartAccountLogin: vi.fn(),
   StartProviderLink: vi.fn(),
+  CancelAccountAuth: vi.fn(),
   SignOutAccount: vi.fn(),
   GetAccountStatus: vi.fn(),
   LinkLegacySocialHandle: vi.fn(),
@@ -91,5 +92,31 @@ describe("accountStore", () => {
     vi.mocked(AppAPI.SignOutAccount).mockResolvedValueOnce(undefined);
     await useAccountStore.getState().signOut();
     expect(useAccountStore.getState().session).toBeNull();
+  });
+
+  it("cancels an in-flight link or sign-in flow and suppresses cancellation error toast", async () => {
+    const { toast } = await import("react-hot-toast");
+    let rejectLink!: (err: Error) => void;
+    vi.mocked(AppAPI.StartProviderLink).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectLink = reject;
+        }),
+    );
+    vi.mocked(AppAPI.CancelAccountAuth).mockResolvedValueOnce(undefined);
+
+    const linkPromise = useAccountStore.getState().linkProvider("google");
+    expect(useAccountStore.getState().linkingProvider).toBe("google");
+
+    await useAccountStore.getState().cancelAuth();
+    expect(AppAPI.CancelAccountAuth).toHaveBeenCalledTimes(1);
+    expect(useAccountStore.getState().linkingProvider).toBeNull();
+    expect(useAccountStore.getState().isSigningIn).toBe(false);
+
+    rejectLink(new Error("context canceled"));
+    const res = await linkPromise;
+    expect(res).toBeNull();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(useAccountStore.getState().error).toBeNull();
   });
 });

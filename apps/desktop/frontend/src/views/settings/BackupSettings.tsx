@@ -12,8 +12,14 @@ export function BackupSettings() {
     selectBackupDirectory,
     authenticateGoogleDrive,
   } = useSettingsStore();
-  const { session, isSigningIn, linkingProvider, signIn, linkProvider } =
-    useAccountStore();
+  const {
+    session,
+    isSigningIn,
+    linkingProvider,
+    signIn,
+    linkProvider,
+    cancelAuth,
+  } = useAccountStore();
 
   if (!config) return null;
 
@@ -174,17 +180,29 @@ export function BackupSettings() {
                         create and sync your "{config.cloud_backup_prefix || "MundusBackups"}"
                         folder automatically.
                       </p>
-                      <button
-                        type="button"
-                        disabled={linkingProvider === "google"}
-                        onClick={() => linkProvider("google")}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal rounded-lg transition-colors text-xs font-semibold cursor-pointer disabled:opacity-50"
-                      >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={linkingProvider === "google"}
+                          onClick={() => linkProvider("google")}
+                          className="inline-flex items-center gap-2 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal rounded-lg transition-colors text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          {linkingProvider === "google" && (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          )}
+                          <span>Re-Authorize Google Drive</span>
+                        </button>
                         {linkingProvider === "google" && (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <button
+                            type="button"
+                            data-testid="cancel-backup-gdrive-auth-btn"
+                            onClick={() => cancelAuth()}
+                            className="px-3 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
                         )}
-                        <span>Re-Authorize Google Drive</span>
-                      </button>
+                      </div>
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -193,23 +211,35 @@ export function BackupSettings() {
                           ? "Your Google account is linked to Mundus without Google Drive backup permissions. Grant Drive permission to enable cloud backups."
                           : "Link your Google account to your Mundus Account to enable Google Drive cloud backups."}
                       </p>
-                      <button
-                        type="button"
-                        disabled={linkingProvider === "google"}
-                        onClick={() => linkProvider("google")}
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm cursor-pointer disabled:opacity-50"
-                      >
-                        {linkingProvider === "google" ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Link2 className="w-4 h-4" />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={linkingProvider === "google"}
+                          onClick={() => linkProvider("google")}
+                          className="inline-flex items-center gap-2 px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm cursor-pointer disabled:opacity-50"
+                        >
+                          {linkingProvider === "google" ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Link2 className="w-4 h-4" />
+                          )}
+                          <span>
+                            {googleProvider
+                              ? "Grant Google Drive Permission"
+                              : "Link Google Account"}
+                          </span>
+                        </button>
+                        {linkingProvider === "google" && (
+                          <button
+                            type="button"
+                            data-testid="cancel-backup-gdrive-auth-btn"
+                            onClick={() => cancelAuth()}
+                            className="px-3 py-2 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
                         )}
-                        <span>
-                          {googleProvider
-                            ? "Grant Google Drive Permission"
-                            : "Link Google Account"}
-                        </span>
-                      </button>
+                      </div>
                     </div>
                   )
                 ) : (
@@ -250,6 +280,16 @@ export function BackupSettings() {
                       >
                         Open Account Settings
                       </button>
+                      {isSigningIn && (
+                        <button
+                          type="button"
+                          data-testid="cancel-backup-gdrive-signin-btn"
+                          onClick={() => cancelAuth()}
+                          className="px-3 py-2 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      )}
                     </div>
                   </div>
                 )

@@ -78,6 +78,8 @@
       "grantDriveAccess": "Drive-Zugriff gewähren",
       "link": "{{provider}} verknüpfen",
       "linking": "Wird verknüpft...",
+      "cancelAuth": "Abbrechen",
+      "waitingForBrowser": "Schließe die Anmeldung im Browser ab oder brich ab, um es erneut zu versuchen.",
       "unlink": "Trennen",
       "cannotUnlinkLast": "Verknüpfe zuerst einen weiteren Anbieter, bevor du deine letzte Anmeldemethode trennst.",
       "privacyDisabledTitle": "Mundus-Konto ist in den Datenschutzeinstellungen deaktiviert",

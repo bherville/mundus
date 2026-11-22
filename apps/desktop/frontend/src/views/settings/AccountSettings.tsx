@@ -46,6 +46,7 @@ export function AccountSettings() {
     fetchStatus,
     signIn,
     linkProvider,
+    cancelAuth,
     unlinkProvider,
     linkLegacyHandle,
     signOut,
@@ -154,7 +155,26 @@ export function AccountSettings() {
                   {t("settings.account.signInGitLab", "Sign in with GitLab")}
                 </span>
               </button>
+
+              {isSigningIn && (
+                <button
+                  type="button"
+                  data-testid="cancel-account-signin-btn"
+                  onClick={() => cancelAuth()}
+                  className="px-4 py-2.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 font-semibold text-sm transition-colors cursor-pointer"
+                >
+                  {t("settings.account.cancelAuth", "Cancel")}
+                </button>
+              )}
             </div>
+            {isSigningIn && (
+              <p className="text-xs text-eso-stone">
+                {t(
+                  "settings.account.waitingForBrowser",
+                  "Complete authentication in your browser or cancel to retry.",
+                )}
+              </p>
+            )}
           </div>
         ) : (
           <div className="space-y-6">
@@ -254,16 +274,28 @@ export function AccountSettings() {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  disabled={linkingProvider === "google"}
-                  onClick={() => linkProvider("google")}
-                  className="px-4 py-2 rounded-lg bg-eso-gold text-eso-navy text-xs font-bold hover:bg-yellow-500 transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
-                >
-                  {linkingProvider === "google"
-                    ? t("settings.account.linking", "Linking...")
-                    : t("settings.account.linkGoogleBtn", "Link Google")}
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    disabled={linkingProvider === "google"}
+                    onClick={() => linkProvider("google")}
+                    className="px-4 py-2 rounded-lg bg-eso-gold text-eso-navy text-xs font-bold hover:bg-yellow-500 transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
+                  >
+                    {linkingProvider === "google"
+                      ? t("settings.account.linking", "Linking...")
+                      : t("settings.account.linkGoogleBtn", "Link Google")}
+                  </button>
+                  {linkingProvider === "google" && (
+                    <button
+                      type="button"
+                      data-testid="cancel-legacy-gdrive-link-btn"
+                      onClick={() => cancelAuth()}
+                      className="px-3 py-2 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      {t("settings.account.cancelAuth", "Cancel")}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -344,22 +376,34 @@ export function AccountSettings() {
                       {linked ? (
                         <div className="flex items-center gap-2 shrink-0">
                           {prov.id === "google" && !isGoogleDriveReady && (
-                            <button
-                              type="button"
-                              disabled={linkingProvider === "google"}
-                              onClick={() => linkProvider("google")}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-gold text-eso-navy hover:bg-yellow-500 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                            >
-                              <Cloud className="w-3.5 h-3.5" />
-                              <span>
-                                {linkingProvider === "google"
-                                  ? t("settings.account.linking", "Linking...")
-                                  : t(
-                                      "settings.account.grantDriveAccess",
-                                      "Grant Drive Access",
-                                    )}
-                              </span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                disabled={linkingProvider === "google"}
+                                onClick={() => linkProvider("google")}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-gold text-eso-navy hover:bg-yellow-500 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                <Cloud className="w-3.5 h-3.5" />
+                                <span>
+                                  {linkingProvider === "google"
+                                    ? t("settings.account.linking", "Linking...")
+                                    : t(
+                                        "settings.account.grantDriveAccess",
+                                        "Grant Drive Access",
+                                      )}
+                                </span>
+                              </button>
+                              {linkingProvider === "google" && (
+                                <button
+                                  type="button"
+                                  data-testid={`cancel-link-${prov.id}-btn`}
+                                  onClick={() => cancelAuth()}
+                                  className="px-3 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
+                                >
+                                  {t("settings.account.cancelAuth", "Cancel")}
+                                </button>
+                              )}
+                            </>
                           )}
                           <button
                             type="button"
@@ -384,22 +428,34 @@ export function AccountSettings() {
                           </button>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          disabled={linkingProvider === prov.id}
-                          onClick={() => linkProvider(prov.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-gold text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
-                        >
-                          <Link2 className="w-3.5 h-3.5" />
-                          <span>
-                            {linkingProvider === prov.id
-                              ? t("settings.account.linking", "Linking...")
-                              : t("settings.account.link", {
-                                  provider: prov.label,
-                                  defaultValue: `Link ${prov.label}`,
-                                })}
-                          </span>
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={linkingProvider === prov.id}
+                            onClick={() => linkProvider(prov.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-gold text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            <span>
+                              {linkingProvider === prov.id
+                                ? t("settings.account.linking", "Linking...")
+                                : t("settings.account.link", {
+                                    provider: prov.label,
+                                    defaultValue: `Link ${prov.label}`,
+                                  })}
+                            </span>
+                          </button>
+                          {linkingProvider === prov.id && (
+                            <button
+                              type="button"
+                              data-testid={`cancel-link-${prov.id}-btn`}
+                              onClick={() => cancelAuth()}
+                              className="px-3 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                              {t("settings.account.cancelAuth", "Cancel")}
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   );
