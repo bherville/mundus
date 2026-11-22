@@ -160,14 +160,32 @@ export class MundusWebClient {
     if (!res.ok) {
       throw new Error(`Session check failed (${res.status})`);
     }
-    const body = (await res.json()) as {
-      authenticated?: boolean;
-      account?: MundusAccountSession | null;
-    };
-    if (!body.authenticated || !body.account) {
-      return null;
+    const body = (await res.json()) as Record<string, unknown>;
+    if (
+      body.authenticated &&
+      body.account &&
+      typeof body.account === "object"
+    ) {
+      return body.account as MundusAccountSession;
     }
-    return body.account;
+    if (typeof body.user_id === "string" && typeof body.handle === "string") {
+      const linked = Array.isArray(body.linked_providers)
+        ? (body.linked_providers as Array<Record<string, unknown>>)
+        : [];
+      return {
+        userId: body.user_id,
+        handle: body.handle,
+        displayName:
+          typeof body.display_name === "string" ? body.display_name : null,
+        avatarUrl: typeof body.image === "string" ? body.image : null,
+        email: typeof body.email === "string" ? body.email : null,
+        provider:
+          linked[0] && typeof linked[0].provider === "string"
+            ? linked[0].provider
+            : null,
+      };
+    }
+    return null;
   }
 
   async signInWithProvider(

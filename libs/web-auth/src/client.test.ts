@@ -96,4 +96,34 @@ describe("@mundus/web-auth client", () => {
     await client.signOut();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
+
+  it("parses flat /mundus/api/v1/account/session payload returned by mundus-worker", async () => {
+    const fetchMock = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          user_id: "u-flat-1",
+          auth_user_id: "ba-1",
+          handle: "tamriel_hero",
+          display_name: "Tamriel Hero",
+          email: "hero@example.com",
+          image: "https://example.com/avatar.png",
+          linked_providers: [{ provider: "google", account_id: "g-1" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    });
+
+    const client = new MundusWebClient({
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    const session = await client.getSession();
+    expect(session).toEqual({
+      userId: "u-flat-1",
+      handle: "tamriel_hero",
+      displayName: "Tamriel Hero",
+      avatarUrl: "https://example.com/avatar.png",
+      email: "hero@example.com",
+      provider: "google",
+    });
+  });
 });
