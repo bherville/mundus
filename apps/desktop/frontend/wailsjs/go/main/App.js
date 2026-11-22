@@ -628,3 +628,35 @@ export function LinkLegacySocialHandle() {
 export function UnlinkAccountProvider(arg1) {
   return window["go"]["main"]["App"]["UnlinkAccountProvider"](arg1);
 }
+
+export function GetSyncStatus() {
+  return window["go"]["main"]["App"]["GetSyncStatus"]();
+}
+
+export function QueueSyncNow(arg1) {
+  return window["go"]["main"]["App"]["QueueSyncNow"](arg1);
+}
+
+export function DisconnectGDrive() {
+  return window["go"]["main"]["App"]["DisconnectGDrive"]();
+}
+
+export function SetupBackupEncryption(arg1) {
+  return window["go"]["main"]["App"]["SetupBackupEncryption"](arg1);
+}
+
+export function DisableBackupEncryption() {
+  return window["go"]["main"]["App"]["DisableBackupEncryption"]();
+}
+
+export function UnlockBackupEncryption(arg1) {
+  return window["go"]["main"]["App"]["UnlockBackupEncryption"](arg1);
+}
+
+export function LogoutSocialProfile() {
+  return window["go"]["main"]["App"]["LogoutSocialProfile"]();
+}
+
+export function RotateSocialRecoveryKey() {
+  return window["go"]["main"]["App"]["RotateSocialRecoveryKey"]();
+}

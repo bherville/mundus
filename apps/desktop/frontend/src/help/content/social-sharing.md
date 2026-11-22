@@ -25,21 +25,21 @@ You can share individual addons or your entire active addon list:
 
 To send and receive addons directly inside Mundus, claim a public `@handle`:
 
-1. Click the **Inbox** icon in the top header or visit **Settings -> Privacy** (`mundus://view/settings/privacy`).
+1. Click the **Inbox** icon in the sidebar or visit **Settings -> Account & Sync** (`mundus://view/settings/account`) or **Settings -> Privacy** (`mundus://view/settings/privacy`).
 2. Enter your desired `@handle` (e.g. `@tamriel_healer`) and Public Display Name.
 3. Optional **Discovery Email**: Provide an email address if you want friends to discover you via email lookup.
 
-You can also sign in with a **Mundus Account** (Google or GitLab) and link an existing `@handle` in **Settings -> Mundus Account**. See [Mundus Account & Linked Providers](mundus-account#legacy-handle-migration).
+You can also sign in with a **Mundus Account** (Google or GitLab) and link an existing `@handle` in **Settings -> Account & Sync**. See [Mundus Account & Cloud Sync Settings](mundus-account#legacy-handle-migration).
 
 ## Account Recovery & Portable Keys
 
-Mundus accounts are non-custodial and secure:
+Mundus accounts are non-custodial and support multiple PCs safely:
 
-- **Email Verification & OTP**: If you provide an email, you will receive a verification link and can request one-time passcodes (OTP) to restore your profile on a new machine.
-- **Portable Master Recovery Key**: In **Settings -> Privacy**, you can export a secure master key. Storing this key in a password manager allows you to restore your handle on any machine without needing email.
+- **Email Verification & OTP**: Request one-time passcodes (OTP) to add another PC as an active device session without logging out your existing computers.
+- **Portable Master Recovery Key**: In **Settings -> Account & Sync**, you can export a master key (`mundus-key-v1:...`), rotate it to sign out old devices (`Rotate Key`), or sign out a single device (`Unlink Device`).
 
 > [!IMPORTANT]
-> Keep your recovery key private! Anyone with your recovery key can claim control of your `@handle`.
+> Keep your recovery key private! Anyone with your recovery key can recover your `@handle` or unlock your Zero-Knowledge Cloud Vault if wrapped with it.
 
 ## Social Inbox & Friends {#inbox-and-friends}
 
@@ -49,7 +49,7 @@ The slide-over **Social Inbox Drawer** lets you manage interactions without inte
 - **Friends Tab**: Search for users by `@handle` or display name and send friend requests.
 - **Status Badges**: Real-time counter badges alert you to incoming friend requests and new addon shares.
 
-CLI equivalent:
+CLI equivalents:
 ```bash
 # View incoming notifications
 mundus-cli social inbox
@@ -58,16 +58,13 @@ mundus-cli social inbox
 mundus-cli social friends
 
 # Send an addon to a friend
-mundus-cli social share 1234 --to "@friend_handle"
+mundus-cli social send --to @healer_friend --addon 1391
 ```
 
 ## User Blocking & Safety Controls
 
-Mundus provides strict safety controls to prevent harassment or unwanted shares:
+Mundus provides zero-tolerance controls against unwanted contact:
 
-- **Discoverability Modes**: In **Settings -> Privacy**, configure who can find you:
-  - `Public`: Discoverable by handle search.
-  - `Friends Only`: Only existing friends can send you addons.
-  - `Private`: Completely hidden from directory search.
-- **Instant Blocking**: Click **Block User** on any incoming request or inbox notification to permanently block that user. Blocked users cannot message you, share addons, or view your online status.
-- **Blocked Users List**: View and manage unblocking in **Settings -> Privacy**.
+- **Block Anywhere**: Click the Block action directly on any incoming notification card, pending friend request, or friend entry. Blocking immediately removes pending interactions and prevents that user from searching or sending you requests or shares.
+- **Visibility Modes**: Configure **Discoverability** and **Sharing Privacy** separately in **Settings -> Privacy & Network** (`Public`, `Friends Only`, or `Private`).
+- **Blocked Users List**: View and unblock users anytime in the **Social Inbox Drawer -> Blocked** tab or **Settings -> Privacy & Network**.

@@ -4,7 +4,8 @@
     "myAddons": "My Addons",
     "browse": "Browse",
     "impactAnalysis": "Impact Analysis",
-    "backups": "Backups",
+    "backups": "Cloud Sync",
+    "cloudSyncNeedsAttention": "Cloud Sync requires attention",
     "profiles": "Addon Profiles",
     "characters": "Characters",
     "taskQueue": "Task Queue",
@@ -55,6 +56,11 @@
     },
     "backups": {
       "title": "Backups & Cloud"
+    },
+    "accountCloud": {
+      "navTitle": "Account & Sync",
+      "title": "Account & Cloud Sync",
+      "subtitle": "Manage your Mundus Account, portable @handle, Cloud Sync destination, synced data categories, and Zero-Knowledge encryption."
     },
     "account": {
       "title": "Mundus Account",
@@ -132,6 +138,12 @@
       "accountCategoryDesc": "Control authentication with third-party sign-in providers (Google, GitLab) for Mundus Cloud features.",
       "mundusAccountTitle": "Enable Mundus Account Sign-In",
       "mundusAccountDesc": "Allow signing in and linking Google or GitLab identities with Mundus via apps.bherville.com.",
+      "cloudBackupsTitle": "Enable Remote Cloud Sync & Backups",
+      "cloudBackupsDesc": "Allow uploading and downloading encrypted or standard sync archives to your Google Drive or Amazon S3 storage. Local checkpoints still work if disabled.",
+      "socialSummaryTitle": "Social Profile & Account Recovery",
+      "socialSummaryDesc": "Claim a unique @handle or sign in under Settings -> Account & Sync.",
+      "socialManageInAccount": "Manage your display name, discovery email, Portable Recovery Key, and active sessions in Account & Sync.",
+      "openAccountSettings": "Manage in Account & Sync",
       "disclosureTitle": "Privacy & Data Disclosure",
       "disclosureDesc": "Our privacy commitments and local data storage guarantees.",
       "localCompanionTitle": "100% Local Companion Storage",

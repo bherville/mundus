@@ -709,6 +709,70 @@ var socialKeyImportCmd = &cobra.Command{
 	},
 }
 
+var socialKeyRotateCmd = &cobra.Command{
+	Use:   "rotate",
+	Short: "Rotate your master social recovery key and revoke old device sessions",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if cfg.SocialToken == "" {
+			PrintError(errors.New("no social account configured"))
+			return
+		}
+		res, err := ctx.SocialClient.RotateToken()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		cfg.SocialToken = res.Token
+		if err := ctx.Store.SaveConfig(cfg); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintln(OutWriter, social.FormatRecoveryKey(cfg.SocialHandle, res.Token))
+	},
+}
+
+var socialLogoutCmd = &cobra.Command{
+	Use:   "logout",
+	Short: "Sign out of your social handle on this device",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if cfg.SocialToken != "" {
+			_ = ctx.SocialClient.Logout()
+		}
+		cfg.SocialUserID = ""
+		cfg.SocialHandle = ""
+		cfg.SocialDisplayName = ""
+		cfg.SocialEmail = ""
+		cfg.SocialEmailVerified = false
+		cfg.SocialToken = ""
+		cfg.SocialProfileResetNotice = false
+		if err := ctx.Store.SaveConfig(cfg); err != nil {
+			PrintError(err)
+			return
+		}
+		fmt.Fprintln(OutWriter, "Signed out of social handle on this device.")
+	},
+}
+
 // --- Email Verification Commands ---
 
 var socialVerifyEmailCmd = &cobra.Command{
@@ -814,7 +878,9 @@ func init() {
 
 	socialKeyCmd.AddCommand(socialKeyExportCmd)
 	socialKeyCmd.AddCommand(socialKeyImportCmd)
+	socialKeyCmd.AddCommand(socialKeyRotateCmd)
 	socialCmd.AddCommand(socialKeyCmd)
+	socialCmd.AddCommand(socialLogoutCmd)
 
 	socialVerifyEmailCmd.AddCommand(socialVerifyEmailRequestCmd)
 	socialVerifyEmailCmd.AddCommand(socialVerifyEmailResendCmd)

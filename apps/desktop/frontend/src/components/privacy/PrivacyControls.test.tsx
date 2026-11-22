@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PrivacyControls, PrivacyValues } from "./PrivacyControls";
-import { PRIVACY_SERVICES } from "../../privacy/registry";
+import { PRIVACY_CATEGORIES, PRIVACY_SERVICES } from "../../privacy/registry";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
 import "../../i18n/config";
@@ -9,6 +9,7 @@ import "../../i18n/config";
 describe("PrivacyControls", () => {
   const initialValues: PrivacyValues = {
     share_shortener_enabled: true,
+    cloud_backups_enabled: true,
     auto_check_updates: true,
     auto_check_addon_updates: true,
     load_remote_media: true,
@@ -72,47 +73,52 @@ describe("PrivacyControls", () => {
     );
 
     const switches = screen.getAllByRole("switch");
-    expect(switches.length).toBe(8);
+    expect(switches.length).toBe(9);
 
     // Toggle shortener
     fireEvent.click(switches[0]);
     expect(handleChange).toHaveBeenCalledWith("share_shortener_enabled", false);
 
-    // Toggle app updates
+    // Toggle cloud backups
     fireEvent.click(switches[1]);
+    expect(handleChange).toHaveBeenCalledWith("cloud_backups_enabled", false);
+
+    // Toggle app updates
+    fireEvent.click(switches[2]);
     expect(handleChange).toHaveBeenCalledWith("auto_check_updates", false);
 
     // Toggle addon updates
-    fireEvent.click(switches[2]);
+    fireEvent.click(switches[3]);
     expect(handleChange).toHaveBeenCalledWith(
       "auto_check_addon_updates",
       false,
     );
 
     // Toggle weekly vendors
-    fireEvent.click(switches[3]);
+    fireEvent.click(switches[4]);
     expect(handleChange).toHaveBeenCalledWith("weekly_vendors_enabled", false);
 
     // Toggle feedback
-    fireEvent.click(switches[4]);
+    fireEvent.click(switches[5]);
     expect(handleChange).toHaveBeenCalledWith("feedback_enabled", false);
 
     // Toggle remote media
-    fireEvent.click(switches[5]);
+    fireEvent.click(switches[6]);
     expect(handleChange).toHaveBeenCalledWith("load_remote_media", false);
 
     // Toggle social
-    fireEvent.click(switches[6]);
+    fireEvent.click(switches[7]);
     expect(handleChange).toHaveBeenCalledWith("social_enabled", false);
 
     // Toggle mundus account
-    fireEvent.click(switches[7]);
+    fireEvent.click(switches[8]);
     expect(handleChange).toHaveBeenCalledWith("mundus_account_enabled", false);
   });
 
   it("renders properly with disabled states", () => {
     const customValues: PrivacyValues = {
       share_shortener_enabled: false,
+      cloud_backups_enabled: false,
       auto_check_updates: false,
       auto_check_addon_updates: false,
       load_remote_media: false,
@@ -155,7 +161,11 @@ describe("PrivacyControls", () => {
     const switches = screen.getAllByRole("switch");
     expect(switches.length).toBe(PRIVACY_SERVICES.length);
 
-    PRIVACY_SERVICES.forEach((service, index) => {
+    const orderedServices = PRIVACY_CATEGORIES.flatMap((cat) =>
+      PRIVACY_SERVICES.filter((svc) => svc.category === cat.id),
+    );
+
+    orderedServices.forEach((service, index) => {
       // Every governed endpoint must be disclosed in the UI
       service.endpoints.forEach((ep) => {
         expect(screen.getByText(ep)).toBeInTheDocument();
@@ -196,126 +206,48 @@ describe("PrivacyControls", () => {
     expect(requestOnboardingMock).toHaveBeenCalledTimes(2);
   });
 
-  it("renders social profile editor with recovery key and email verification controls", async () => {
+  it("renders social summary card linking to Account & Sync and preserves Blocked Users list", async () => {
     useSettingsStore.setState({
       config: {
         setup_complete: true,
         social_enabled: true,
         social_handle: "dragonborn",
         social_display_name: "The Dragonborn",
-        social_email: "dragonborn@tamriel.org",
-        social_email_verified: false,
       } as any,
     });
 
-    const exportRecoveryKeyMock = vi
-      .fn()
-      .mockResolvedValue("mundus-key-v1:testtoken12345");
-    const requestEmailVerificationMock = vi.fn().mockResolvedValue(undefined);
-    const confirmEmailVerificationMock = vi.fn().mockResolvedValue(undefined);
-    const refreshProfileMock = vi.fn().mockResolvedValue(null);
+    const unblockUserMock = vi.fn().mockResolvedValue(undefined);
+    const fetchFriendsMock = vi.fn();
 
     useSocialStore.setState({
-      blockedUsers: [],
-      fetchFriends: vi.fn(),
-      exportRecoveryKey: exportRecoveryKeyMock,
-      requestEmailVerification: requestEmailVerificationMock,
-      confirmEmailVerification: confirmEmailVerificationMock,
-      refreshProfile: refreshProfileMock,
+      blockedUsers: [
+        {
+          id: "usr-blocked-1",
+          handle: "troll99",
+          display_name: "Troll",
+        } as any,
+      ],
+      fetchFriends: fetchFriendsMock,
+      unblockUser: unblockUserMock,
     });
 
     render(<PrivacyControls variant="settings" />);
 
-    expect(screen.getByDisplayValue("@dragonborn")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("The Dragonborn")).toBeInTheDocument();
+    expect(screen.getByText("@dragonborn")).toBeInTheDocument();
+    expect(fetchFriendsMock).toHaveBeenCalled();
 
-    // Unverified badge and Resend Verification Email button are present
-    expect(screen.getByText("Unverified")).toBeInTheDocument();
-    const resendEmailBtn = screen.getByText("Resend Verification Email");
-    expect(resendEmailBtn).toBeInTheDocument();
+    const manageBtn = screen.getByRole("button", {
+      name: /manage in account & sync/i,
+    });
+    fireEvent.click(manageBtn);
+    expect(window.location.hash).toBe("#/settings/account");
 
-    fireEvent.click(resendEmailBtn);
+    expect(screen.getByText("Blocked Users (1)")).toBeInTheDocument();
+    expect(screen.getByText("@troll99")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^unblock$/i }));
     await waitFor(() => {
-      expect(requestEmailVerificationMock).toHaveBeenCalled();
-      expect(screen.getByPlaceholderText("123456")).toBeInTheDocument();
-      expect(screen.getByText(/Resend in \d+s/)).toBeInTheDocument();
-    });
-
-    fireEvent.change(screen.getByPlaceholderText("123456"), {
-      target: { value: "112233" },
-    });
-    fireEvent.click(screen.getByText("Confirm"));
-
-    await waitFor(() => {
-      expect(confirmEmailVerificationMock).toHaveBeenCalledWith("112233");
-    });
-
-    // Recovery key export
-    const exportKeyBtn = screen.getByText("Export Key");
-    fireEvent.click(exportKeyBtn);
-
-    await waitFor(() => {
-      expect(exportRecoveryKeyMock).toHaveBeenCalled();
-      expect(
-        screen.getByText("mundus-key-v1:testtoken12345"),
-      ).toBeInTheDocument();
-    });
-  });
-
-  it("automatically opens OTP verification input when saving profile with a new email address", async () => {
-    useSettingsStore.setState({
-      config: {
-        setup_complete: true,
-        social_enabled: true,
-        social_handle: "dragonborn",
-        social_display_name: "The Dragonborn",
-        social_email: "",
-        social_email_verified: false,
-      } as any,
-    });
-
-    const updateProfileMock = vi.fn().mockResolvedValue({
-      handle: "dragonborn",
-      display_name: "The Dragonborn",
-      email: "newdragonborn@tamriel.org",
-      email_verified: false,
-    });
-
-    useSocialStore.setState({
-      blockedUsers: [],
-      fetchFriends: vi.fn(),
-      updateProfile: updateProfileMock,
-      exportRecoveryKey: vi.fn(),
-      requestEmailVerification: vi.fn(),
-      confirmEmailVerification: vi.fn(),
-      refreshProfile: vi.fn(),
-    });
-
-    render(<PrivacyControls variant="settings" />);
-
-    const emailInput = screen.getByPlaceholderText(
-      "e.g. dragonborn@tamriel.org",
-    );
-    fireEvent.change(emailInput, {
-      target: { value: "newdragonborn@tamriel.org" },
-    });
-
-    const saveBtn = screen.getByRole("button", { name: /save profile/i });
-    fireEvent.click(saveBtn);
-
-    await waitFor(() => {
-      expect(updateProfileMock).toHaveBeenCalledWith(
-        "dragonborn",
-        "The Dragonborn",
-        "newdragonborn@tamriel.org",
-        "public",
-        "public",
-        "public",
-      );
-      expect(screen.getByPlaceholderText("123456")).toBeInTheDocument();
-      expect(
-        screen.getByText(/Enter the 6-digit code sent to/i),
-      ).toBeInTheDocument();
+      expect(unblockUserMock).toHaveBeenCalledWith("usr-blocked-1");
     });
   });
 });

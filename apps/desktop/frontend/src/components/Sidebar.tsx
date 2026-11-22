@@ -19,6 +19,7 @@ import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
 import { useSocialStore } from "../stores/socialStore";
 import { useAccountStore } from "../stores/accountStore";
+import { useBackupStore } from "../stores/backupStore";
 import { QueueModal } from "./QueueModal";
 import { TaskStatusBadge } from "./TaskComponents";
 import { useTranslation } from "react-i18next";
@@ -54,6 +55,11 @@ export function Sidebar({
     notifications.filter((n) => n.status === "unread").length +
     incomingRequests.length +
     (hasProfileResetNotice ? 1 : 0);
+  const needsSyncAttention = useBackupStore(
+    (s) =>
+      s.syncStatus?.state === "conflict" ||
+      s.syncStatus?.state === "encrypted_locked",
+  );
 
   const navItems = [
     {
@@ -69,7 +75,12 @@ export function Sidebar({
     },
     { id: "browse", label: t("nav.browse"), icon: Compass },
     { id: "performance", label: t("nav.impactAnalysis"), icon: Activity },
-    { id: "backups", label: t("nav.backups"), icon: Database },
+    {
+      id: "backups",
+      label: t("nav.backups", "Cloud Sync"),
+      icon: Database,
+      statusDot: needsSyncAttention,
+    },
     { id: "profiles", label: t("nav.profiles"), icon: Layers },
     { id: "characters", label: t("nav.characters", "Characters"), icon: UserRound },
     { id: "queue", label: t("nav.taskQueue"), icon: Activity },
@@ -144,6 +155,15 @@ export function Sidebar({
                   <span className="ml-auto bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full">
                     {item.badge}
                   </span>
+                ) : item.statusDot ? (
+                  <span
+                    className="ml-auto w-2 h-2 rounded-full bg-amber-400 animate-pulse"
+                    title={t(
+                      "nav.cloudSyncNeedsAttention",
+                      "Cloud Sync requires attention",
+                    )}
+                    data-testid="sidebar-sync-attention-dot"
+                  />
                 ) : null}
               </button>
             </AppContextMenu>

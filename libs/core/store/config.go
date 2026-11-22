@@ -109,8 +109,24 @@ type Config struct {
 	AccountDisplayName       string                         `json:"account_display_name,omitempty" mapstructure:"account_display_name"`
 	AccountEmail             string                         `json:"account_email,omitempty" mapstructure:"account_email"`
 	AccountEmailVerified     bool                           `json:"account_email_verified,omitempty" mapstructure:"account_email_verified"`
-	AccountSessionToken      string                         `json:"account_session_token,omitempty" mapstructure:"account_session_token"`
-	AccountLinkedProviders   []AccountLinkedProvider        `json:"account_linked_providers,omitempty" mapstructure:"account_linked_providers"`
+	AccountSessionToken         string                         `json:"account_session_token,omitempty" mapstructure:"account_session_token"`
+	AccountLinkedProviders      []AccountLinkedProvider        `json:"account_linked_providers,omitempty" mapstructure:"account_linked_providers"`
+	CloudBackupsEnabled         bool                           `json:"cloud_backups_enabled" mapstructure:"cloud_backups_enabled"`
+	AutoSyncEnabled             *bool                          `json:"auto_sync_enabled,omitempty" mapstructure:"auto_sync_enabled"`
+	SyncRetentionCount          int                            `json:"sync_retention_count,omitempty" mapstructure:"sync_retention_count"`
+	SyncDeviceID                string                         `json:"sync_device_id,omitempty" mapstructure:"sync_device_id"`
+	SyncDeviceName              string                         `json:"sync_device_name,omitempty" mapstructure:"sync_device_name"`
+	LastSyncedRevision          map[string]int64               `json:"last_synced_revision,omitempty" mapstructure:"last_synced_revision"`
+	LastSyncedHash              map[string]string              `json:"last_synced_hash,omitempty" mapstructure:"last_synced_hash"`
+	LastSyncedAt                map[string]string              `json:"last_synced_at,omitempty" mapstructure:"last_synced_at"`
+	BackupIncludeSavedVariables *bool                          `json:"backup_include_saved_variables,omitempty" mapstructure:"backup_include_saved_variables"`
+	BackupIncludeAddonList      *bool                          `json:"backup_include_addon_list,omitempty" mapstructure:"backup_include_addon_list"`
+	BackupIncludeProfiles       *bool                          `json:"backup_include_profiles,omitempty" mapstructure:"backup_include_profiles"`
+	BackupIncludePreferences    *bool                          `json:"backup_include_preferences,omitempty" mapstructure:"backup_include_preferences"`
+	BackupIncludeSocialIdentity bool                           `json:"backup_include_social_identity" mapstructure:"backup_include_social_identity"`
+	BackupEncryptionEnabled     bool                           `json:"backup_encryption_enabled" mapstructure:"backup_encryption_enabled"`
+	BackupVaultKey              string                         `json:"backup_vault_key,omitempty" mapstructure:"backup_vault_key"`
+	BackupEnvelopeHeader        string                         `json:"backup_envelope_header,omitempty" mapstructure:"backup_envelope_header"`
 }
 
 // AccountLinkedProvider stores cached metadata for a third-party identity linked to the user's Mundus Account.
@@ -139,6 +155,59 @@ type WidgetSurfaceLayout struct {
 // IsServiceEnabled checks whether the given privacy service is enabled in this configuration.
 func (c Config) IsServiceEnabled(id privacy.ServiceID) bool {
 	return privacy.IsEnabled(c, id)
+}
+
+// IsAutoSyncEnabled returns true if automatic cloud sync is enabled (default true when unset).
+func (c Config) IsAutoSyncEnabled() bool {
+	if c.AutoSyncEnabled == nil {
+		return true
+	}
+	return *c.AutoSyncEnabled
+}
+
+// GetSyncRetentionCount returns the rolling version history retention cap (default 15).
+func (c Config) GetSyncRetentionCount() int {
+	if c.SyncRetentionCount <= 0 {
+		return 15
+	}
+	return c.SyncRetentionCount
+}
+
+// ShouldBackupSavedVariables returns whether SavedVariables are included in sync/backups (default true).
+func (c Config) ShouldBackupSavedVariables() bool {
+	if c.BackupIncludeSavedVariables == nil {
+		return true
+	}
+	return *c.BackupIncludeSavedVariables
+}
+
+// ShouldBackupAddonList returns whether the installed addon manifest is included in sync/backups (default true).
+func (c Config) ShouldBackupAddonList() bool {
+	if c.BackupIncludeAddonList == nil {
+		return true
+	}
+	return *c.BackupIncludeAddonList
+}
+
+// ShouldBackupProfiles returns whether loadout profiles & character assignments are included in sync/backups (default true).
+func (c Config) ShouldBackupProfiles() bool {
+	if c.BackupIncludeProfiles == nil {
+		return true
+	}
+	return *c.BackupIncludeProfiles
+}
+
+// ShouldBackupPreferences returns whether app preferences & watchlists are included in sync/backups (default true).
+func (c Config) ShouldBackupPreferences() bool {
+	if c.BackupIncludePreferences == nil {
+		return true
+	}
+	return *c.BackupIncludePreferences
+}
+
+// ShouldBackupSocialIdentity returns whether social identity credentials are included in sync/backups (default false).
+func (c Config) ShouldBackupSocialIdentity() bool {
+	return c.BackupIncludeSocialIdentity
 }
 
 // GetSocialDiscoverability returns the configured discoverability mode ("public", "friends_only", "private"),
@@ -264,15 +333,27 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if config.CharacterAutoSwitch.Mappings == nil {
 		config.CharacterAutoSwitch.Mappings = make(map[string]string)
 	}
+	if config.LastSyncedRevision == nil {
+		config.LastSyncedRevision = make(map[string]int64)
+	}
+	if config.LastSyncedHash == nil {
+		config.LastSyncedHash = make(map[string]string)
+	}
+	if config.LastSyncedAt == nil {
+		config.LastSyncedAt = make(map[string]string)
+	}
 
 	// Restore map fields directly from the config file because Viper forcibly lowercases all map keys during Unmarshal.
 	if rawBytes, readErr := os.ReadFile(s.configPath); readErr == nil {
 		var rawCfg struct {
-			ProfileLinks        map[string]string               `json:"profile_links"`
-			Contexts            map[string]Context              `json:"contexts"`
-			APIKeys             map[string]string               `json:"api_keys"`
-			CharacterTags       map[string]domain.CharacterTags `json:"character_tags"`
+			ProfileLinks        map[string]string                `json:"profile_links"`
+			Contexts            map[string]Context               `json:"contexts"`
+			APIKeys             map[string]string                `json:"api_keys"`
+			CharacterTags       map[string]domain.CharacterTags  `json:"character_tags"`
 			CharacterAutoSwitch domain.CharacterAutoSwitchConfig `json:"character_auto_switch"`
+			LastSyncedRevision  map[string]int64                 `json:"last_synced_revision"`
+			LastSyncedHash      map[string]string                `json:"last_synced_hash"`
+			LastSyncedAt        map[string]string                `json:"last_synced_at"`
 		}
 		if jsonErr := json.Unmarshal(rawBytes, &rawCfg); jsonErr == nil {
 			if rawCfg.ProfileLinks != nil {
@@ -289,6 +370,15 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			}
 			if rawCfg.CharacterAutoSwitch.Mappings != nil {
 				config.CharacterAutoSwitch.Mappings = rawCfg.CharacterAutoSwitch.Mappings
+			}
+			if rawCfg.LastSyncedRevision != nil {
+				config.LastSyncedRevision = rawCfg.LastSyncedRevision
+			}
+			if rawCfg.LastSyncedHash != nil {
+				config.LastSyncedHash = rawCfg.LastSyncedHash
+			}
+			if rawCfg.LastSyncedAt != nil {
+				config.LastSyncedAt = rawCfg.LastSyncedAt
 			}
 		}
 	}

@@ -20,9 +20,9 @@ In **Settings -> Appearance** (`mundus://view/settings/appearance`):
 - **Themes**: Choose between System Default, Dark ESO Navy, High-Contrast Gold, or Light mode.
 - **Language**: Switch display language between **English** and **Deutsch** (German).
 
-## Mundus Account {#mundus-account}
+## Account & Cloud Sync {#mundus-account}
 
-In **Settings -> Mundus Account** (`mundus://view/settings/account`), you can sign in with Google or read-only GitLab, link an existing social `@handle`, and manage connected sign-in providers. See the full [Mundus Account & Linked Providers](mundus-account) guide.
+In **Settings -> Account & Sync** (`mundus://view/settings/account`), you can sign in with Google or read-only GitLab, manage your `@handle` recovery keys and active device sessions, choose your Cloud Sync storage destination (Google Drive, S3, or Local), toggle which data categories sync, and configure client-side Zero-Knowledge Encryption. See the full [Mundus Account & Cloud Sync Settings](mundus-account) and [Cloud Sync & Version History](backups-and-cloud) guides.
 
 ## Automation and Prompts
 

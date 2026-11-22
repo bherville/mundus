@@ -68,9 +68,11 @@ type App struct {
 	vendorm    *vendors.Manager
 	mcpHTTP    *mcp.HTTPServer
 	mcpLastErr string
-	charm      *characters.Manager
-	feedbackc  *feedback.Client
-	initialURI string
+	charm             *characters.Manager
+	feedbackc         *feedback.Client
+	initialURI        string
+	syncDebounceMu    sync.Mutex
+	syncDebounceTimer *time.Timer
 }
 
 func (a *App) getAddonManager() *manager.AddonManager {
@@ -183,6 +185,13 @@ func (a *App) startup(ctx context.Context) {
 	})
 	a.setAddonManager(addonm)
 
+	// Initialize Mundus Account client before backup manager
+	if cfg, err := a.storer.GetConfig(); err == nil {
+		a.accountc = account.NewClient(cfg.AccountSessionToken)
+		a.accountc.SetOnUnauthorized(a.handleAccountSessionRevoked)
+		a.accountc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceMundusAccount))
+	}
+
 	// Initialize backup manager
 	a.backupm = backup.NewManager(a.storer)
 	a.backupm.SetAccountClient(a.getAccountClient())
@@ -210,6 +219,12 @@ func (a *App) startup(ctx context.Context) {
 	// Initialize queue manager
 	a.queuem = queue.NewManager()
 	a.queuem.OnTaskFinished = func(task *queue.Task) {
+		if task.Status == queue.StatusCompleted {
+			switch task.Type {
+			case queue.TypeDownload, queue.TypeImportAddons, queue.TypeRemove, queue.TypeReinstall, queue.TypeSaveProfile, queue.TypeApplyProfile, queue.TypeDeleteProfile:
+				a.scheduleDebouncedAutoSync()
+			}
+		}
 		cfg, err := a.storer.GetConfig()
 		if err == nil && cfg.EnableNotifications {
 			var title, message string
@@ -227,11 +242,6 @@ func (a *App) startup(ctx context.Context) {
 	}
 	if cfg, err := a.storer.GetConfig(); err == nil {
 		a.queuem.SetDownloadConcurrency(cfg.QueueConcurrentDownloads)
-
-		// Initialize Mundus Account client
-		a.accountc = account.NewClient(cfg.AccountSessionToken)
-		a.accountc.SetOnUnauthorized(a.handleAccountSessionRevoked)
-		a.accountc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, a.storer, privacy.ServiceMundusAccount))
 
 		// Initialize Social client & real-time notification stream if configured
 		a.socialc = social.NewClient(cfg.SocialToken)
@@ -252,6 +262,10 @@ func (a *App) startup(ctx context.Context) {
 				}
 			}
 			a.syncMCPServer(cfg)
+		}
+
+		if cfg.SetupComplete && cfg.IsAutoSyncEnabled() && (cfg.CloudProvider == "gdrive" || cfg.CloudProvider == "s3") && privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
+			go a.runAutoSync("auto")
 		}
 	}
 	a.queuem.Start(ctx)
@@ -342,6 +356,18 @@ func (a *App) SaveSettings(cfg store.Config) error {
 
 		// Preserve backend-managed MCP Bearer token so stale frontend snapshots cannot wipe or overwrite it.
 		cfg.MCPAuthToken = prevCfg.MCPAuthToken
+
+		// Preserve backend-managed sync & vault encryption fields so stale frontend snapshots cannot wipe them.
+		cfg.LastSyncedRevision = prevCfg.LastSyncedRevision
+		cfg.LastSyncedHash = prevCfg.LastSyncedHash
+		cfg.LastSyncedAt = prevCfg.LastSyncedAt
+		cfg.SyncDeviceID = prevCfg.SyncDeviceID
+		cfg.SyncDeviceName = prevCfg.SyncDeviceName
+		cfg.BackupVaultKey = prevCfg.BackupVaultKey
+		cfg.BackupEnvelopeHeader = prevCfg.BackupEnvelopeHeader
+		if cfg.GDriveToken == "" {
+			cfg.GDriveToken = prevCfg.GDriveToken
+		}
 	}
 	if cfg.MCPHTTPPort <= 0 {
 		cfg.MCPHTTPPort = 48321
@@ -562,6 +588,9 @@ func (a *App) SetActiveContext(name string) error {
 
 	runtime.EventsEmit(a.ctx, "context-changed", name)
 	runtime.EventsEmit(a.ctx, "update-check-finished")
+	if cfg, err := a.storer.GetConfig(); err == nil && cfg.IsAutoSyncEnabled() && (cfg.CloudProvider == "gdrive" || cfg.CloudProvider == "s3") && privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
+		go a.runAutoSync("auto")
+	}
 	return nil
 }
 
@@ -639,7 +668,17 @@ func (a *App) QueueRestoreBackup(filename string) {
 	logger.Infof("Queueing restore for backup: %s", filename)
 	a.queuem.Add(queue.TypeRestoreBackup, "Restoring Backup: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Restoring backup...")
-		return a.backupm.RestoreBackup(filename)
+		res, err := a.backupm.RestoreBackupWithResult(filename)
+		if err != nil {
+			return err
+		}
+		if res != nil && len(res.MissingAddonIDs) > 0 {
+			_ = a.QueueImportSelected(res.MissingAddonIDs)
+		}
+		if a.ctx != nil {
+			runtime.EventsEmit(a.ctx, "backups-updated", nil)
+		}
+		return nil
 	})
 }
 
@@ -691,6 +730,170 @@ func (a *App) OpenBackupFolder() error {
 	// Ensure the directory exists before trying to open it locally
 	os.MkdirAll(loc, 0755)
 	return browser.OpenFile(loc)
+}
+
+// GetSyncStatus returns the multi-machine cloud sync status for the active context.
+func (a *App) GetSyncStatus() (*backup.SyncStatus, error) {
+	if a.backupm == nil {
+		return nil, fmt.Errorf("backup manager not initialized")
+	}
+	return a.backupm.CheckSyncStatus()
+}
+
+// QueueSyncNow runs a cloud synchronization pass in the background queue ("auto", "push", or "pull").
+func (a *App) QueueSyncNow(resolution string) {
+	if a.queuem == nil || a.backupm == nil {
+		return
+	}
+	if resolution == "" {
+		resolution = "auto"
+	}
+	logger.Infof("Queueing cloud sync (%s)", resolution)
+	a.queuem.Add(queue.TypeCreateBackup, "Syncing with Cloud ("+resolution+")", func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Synchronizing data with cloud...")
+		return a.runAutoSync(resolution)
+	})
+}
+
+func (a *App) runAutoSync(resolution string) error {
+	if a.backupm == nil {
+		return fmt.Errorf("backup manager not initialized")
+	}
+	res, err := a.backupm.Sync(resolution)
+	if a.ctx != nil {
+		if status, sErr := a.backupm.CheckSyncStatus(); sErr == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	if err != nil {
+		return err
+	}
+	if res != nil && len(res.MissingAddonIDs) > 0 {
+		_ = a.QueueImportSelected(res.MissingAddonIDs)
+	}
+	if a.ctx != nil {
+		runtime.EventsEmit(a.ctx, "sync-completed", res)
+		runtime.EventsEmit(a.ctx, "backups-updated", nil)
+	}
+	return nil
+}
+
+func (a *App) scheduleDebouncedAutoSync() {
+	if a.storer == nil || a.backupm == nil {
+		return
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil || !cfg.IsAutoSyncEnabled() || (cfg.CloudProvider != "gdrive" && cfg.CloudProvider != "s3") || !privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
+		return
+	}
+	a.syncDebounceMu.Lock()
+	defer a.syncDebounceMu.Unlock()
+	if a.syncDebounceTimer != nil {
+		a.syncDebounceTimer.Stop()
+	}
+	a.syncDebounceTimer = time.AfterFunc(5*time.Second, func() {
+		_ = a.runAutoSync("auto")
+	})
+}
+
+// DisconnectGDrive clears legacy local Google Drive tokens.
+func (a *App) DisconnectGDrive() error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	if err := backup.DisconnectGDrive(a.storer); err != nil {
+		return err
+	}
+	if a.ctx != nil {
+		if status, err := a.GetSyncStatus(); err == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	return nil
+}
+
+// SetupBackupEncryption enables AES-256-GCM envelope encryption using passphrase and/or social recovery secret.
+func (a *App) SetupBackupEncryption(passphrase string) (string, error) {
+	if a.storer == nil {
+		return "", fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return "", err
+	}
+	recoverySecret := cfg.SocialToken
+	vaultKey, headerJSON, err := backup.SetupVaultEncryption(passphrase, recoverySecret)
+	if err != nil {
+		return "", err
+	}
+	cfg.BackupEncryptionEnabled = true
+	cfg.BackupVaultKey = vaultKey
+	cfg.BackupEnvelopeHeader = headerJSON
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return "", err
+	}
+	if a.ctx != nil {
+		if status, sErr := a.GetSyncStatus(); sErr == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	if cfg.SocialHandle != "" && cfg.SocialToken != "" {
+		return social.FormatRecoveryKey(cfg.SocialHandle, cfg.SocialToken), nil
+	}
+	return "", nil
+}
+
+// DisableBackupEncryption disables client-side archive encryption for future syncs/backups.
+func (a *App) DisableBackupEncryption() error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	cfg.BackupEncryptionEnabled = false
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return err
+	}
+	if a.ctx != nil {
+		if status, sErr := a.GetSyncStatus(); sErr == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	return nil
+}
+
+// UnlockBackupEncryption unlocks the local VaultKey using either the sync passphrase or portable recovery key.
+func (a *App) UnlockBackupEncryption(passphraseOrKey string) error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	if a.backupm != nil {
+		_, _ = a.backupm.CheckSyncStatus()
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	if cfg.BackupEnvelopeHeader == "" {
+		return fmt.Errorf("no encrypted vault header found")
+	}
+	vaultKey, err := backup.UnlockVaultKey(cfg.BackupEnvelopeHeader, passphraseOrKey)
+	if err != nil {
+		return err
+	}
+	cfg.BackupVaultKey = vaultKey
+	cfg.BackupEncryptionEnabled = true
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return err
+	}
+	if a.ctx != nil {
+		if status, sErr := a.GetSyncStatus(); sErr == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	return nil
 }
 
 // ListProfiles returns all saved AddOn profiles.
@@ -2471,6 +2674,79 @@ func (a *App) ExportSocialRecoveryKey() (string, error) {
 		return "", fmt.Errorf("no social account configured")
 	}
 	return social.FormatRecoveryKey(cfg.SocialHandle, cfg.SocialToken), nil
+}
+
+// LogoutSocialProfile signs this device out of its social handle without revoking other devices.
+func (a *App) LogoutSocialProfile() error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err == nil && cfg.SocialToken != "" && privacy.IsEnabled(cfg, privacy.ServiceSocialSharing) {
+		c := a.getSocialClient()
+		c.SetOnUnauthorized(nil)
+		_ = c.Logout()
+		c.SetOnUnauthorized(a.handleSocialAccountRevoked)
+	}
+
+	a.mu.Lock()
+	if a.socials != nil {
+		a.socials.Stop()
+		a.socials = nil
+	}
+	if a.socialc != nil {
+		a.socialc.SetToken("")
+	}
+	a.mu.Unlock()
+
+	if err == nil {
+		cfg.SocialUserID = ""
+		cfg.SocialHandle = ""
+		cfg.SocialDisplayName = ""
+		cfg.SocialEmail = ""
+		cfg.SocialEmailVerified = false
+		cfg.SocialToken = ""
+		cfg.SocialProfileResetNotice = false
+		_ = a.storer.SaveConfig(cfg)
+	}
+	return nil
+}
+
+// RotateSocialRecoveryKey rotates the master social bearer token across all devices and returns the new portable recovery key.
+func (a *App) RotateSocialRecoveryKey() (string, error) {
+	cfg, err := a.requireSocialEnabled()
+	if err != nil {
+		return "", err
+	}
+	c := a.getSocialClient()
+	res, err := c.RotateToken()
+	if err != nil {
+		return "", err
+	}
+	if res.Token == "" {
+		return "", fmt.Errorf("server did not return a rotated token")
+	}
+
+	cfg.SocialToken = res.Token
+	if cfg.BackupEncryptionEnabled && cfg.BackupVaultKey != "" {
+		if updatedHdr, wErr := backup.WrapVaultKey(cfg.BackupVaultKey, "", res.Token); wErr == nil && updatedHdr != "" {
+			// Preserve existing passphrase slot if present while updating recovery key slot
+			var existingHdr backup.EnvelopeHeader
+			var newHdr backup.EnvelopeHeader
+			if json.Unmarshal([]byte(cfg.BackupEnvelopeHeader), &existingHdr) == nil && json.Unmarshal([]byte(updatedHdr), &newHdr) == nil {
+				existingHdr.RecoveryKeySlot = newHdr.RecoveryKeySlot
+				if merged, mErr := json.Marshal(existingHdr); mErr == nil {
+					cfg.BackupEnvelopeHeader = string(merged)
+				}
+			}
+		}
+	}
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return "", err
+	}
+	c.SetToken(res.Token)
+	a.startSocialStream(cfg)
+	return social.FormatRecoveryKey(cfg.SocialHandle, res.Token), nil
 }
 
 // RequestSocialEmailVerification requests an email verification code for the current user.

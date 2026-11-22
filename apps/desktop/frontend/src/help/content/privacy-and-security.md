@@ -54,6 +54,7 @@ The following external network services are governed by the Mundus Privacy Frame
 | :--- | :--- | :--- | :--- | :--- |
 | **Automatically Check for Addon Updates**<br>*(addon_updates)* | `auto_check_addon_updates` | `network` | `true` | `https://api.esoui.com/*`<br>`https://apps.bherville.com/mundus/catalog/*`<br>`https://apps.bherville.com/mundus-addons/*` |
 | **Automatically Check for Application Updates**<br>*(app_updates)* | `auto_check_updates` | `network` | `true` | `https://gitlab.com/api/v4/projects/83372077/releases`<br>`https://*.backblazeb2.com/*` |
+| **Enable Remote Cloud Sync & Backups**<br>*(cloud_backups)* | `cloud_backups_enabled` | `sharing` | `true` | `https://www.googleapis.com/drive/v3/*`<br>`https://www.googleapis.com/upload/drive/v3/*`<br>`https://oauth2.googleapis.com/*`<br>`https://accounts.google.com/o/oauth2/*` |
 | **In-App Feedback & Bug Ticket Submission**<br>*(feedback)* | `feedback_enabled` | `network` | `true` | `https://apps.bherville.com/mundus/api/v1/feedback` |
 | **Enable Mundus Account Sign-In**<br>*(mundus_account)* | `mundus_account_enabled` | `account` | `true` | `https://apps.bherville.com/mundus/api/auth/*`<br>`https://apps.bherville.com/mundus/api/v1/account/*` |
 | **Load Remote Addon Media**<br>*(remote_media)* | `load_remote_media` | `media` | `true` | `https://cdn.esoui.com/*`<br>`https://*.mmoui.com/*`<br>`https://eso-hub.com/storage/icons/*` |

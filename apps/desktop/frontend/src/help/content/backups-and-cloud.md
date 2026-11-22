@@ -1,80 +1,124 @@
 ---
 id: backups-and-cloud
-title: "Backups & Cloud Sync"
+title: "Cloud Sync & Version History"
 category: backups-cloud
-summary: "SavedVariables snapshots, Google Drive, and S3-compatible cloud storage."
-tags: [backups, cloud, gdrive, s3, savedvariables, snapshots, restore]
+summary: "Multi-machine Cloud Sync, rolling version history snapshots, Google Drive, S3 storage, and Zero-Knowledge encryption."
+tags: [sync, backups, cloud, gdrive, s3, encryption, savedvariables, snapshots, restore]
 relatedViews: [backups, settings]
-cliCommand: mundus-cli backups create
+cliCommand: mundus-cli sync now
 order: 40
 ---
 
-# Backups & Cloud Sync
+# Cloud Sync & Version History
 
-ESO stores all in-game addon configurations, UI layouts, and add-on data in the `SavedVariables` directory. Mundus provides automated, compressed backups with optional cloud synchronization to ensure you never lose your UI setup.
+ESO stores in-game addon configurations and UI layouts in `SavedVariables`, while Mundus tracks your installed addon manifest, role loadout profiles, preferences, and optional identity. **Cloud Sync & Version History** unifies automatic cross-PC synchronization and rolling recovery snapshots in one place.
 
 ## Overview
 
-A Mundus backup is a compressed archive containing all `.lua` files from your `SavedVariables` directory.
+A Mundus sync snapshot is a portable compressed archive (`SavedVariables` `.lua` files plus a structured `mundus_sync.json` manifest) stored on your local disk (`~/.mundus/backups/<Context>`) and optionally replicated to your own **Google Drive** or **Amazon S3 / S3-compatible** bucket.
 
-Backups protect you against:
-- In-game addon crashes that corrupt settings files.
-- Accidental profile overwrites.
-- System upgrades and hard drive failures.
+Cloud Sync protects you against:
+- Switching between a desktop PC, laptop, or Steam Deck without redoing UI settings.
+- In-game addon crashes or accidental profile overwrites (via rolling version history checkpoints).
+- Clean OS reinstalls (missing addons in the synced manifest are queued automatically on restore).
 
-## Creating and Restoring Backups {#creating-and-restoring}
+## Cloud Sync & Multi-Machine Workflows {#cloud-sync}
 
-In the **Data Management** view (`mundus://view/backups`):
+When a cloud destination (**Google Drive** or **S3**) is configured in **Settings -> Account & Sync** (`mundus://view/settings/account`):
 
-- **Create Backup**: Click **Create Backup** to generate an immediate timestamped snapshot.
-- **Restore Backup**: Click the restore icon next to any backup in the list. Mundus prompts for confirmation and unpacks the archive into your active `SavedVariables` folder.
-- **Open Folder**: Click **Open Folder** to browse backup archives on disk.
+1. **Startup Auto-Sync**: When Mundus launches or switches active Contexts, it compares your local revision hash with your remote cloud manifest. If another machine pushed a newer revision and your local files are unchanged, Mundus pulls the update automatically.
+2. **Debounced Auto-Push**: Installing, updating, removing addons, or saving loadout profiles automatically queues a debounced Cloud Sync push in the background.
+3. **Rolling Version History**: Mundus keeps up to your configured retention count (default: `15` snapshots) both locally and in the cloud so you can always roll back to an earlier revision in the **Cloud Sync & Version History** view (`mundus://view/backups`).
 
-> [!CAUTION]
-> Always ensure Elder Scrolls Online is completely closed before restoring a backup! ESO overwrites `SavedVariables` files to disk on logout and will overwrite your restored files if running.
-
-CLI equivalent:
 ```bash
-# Create a backup
+# Check local vs. remote sync state
+mundus-cli sync status
+
+# Run smart bidirectional sync (or pass --pull / --push)
+mundus-cli sync now
+mundus-cli sync now --pull
+mundus-cli sync now --push
+```
+
+## Creating and Restoring Snapshots {#creating-and-restoring}
+
+In **Cloud Sync & Version History** (`mundus://view/backups`):
+
+- **Sync Now**: Manually triggers an immediate Cloud Sync check and transfer.
+- **Create Checkpoint**: Creates a manual timestamped local & cloud snapshot (`Sync` / `Local Checkpoint`).
+- **Restore Snapshot**: Click the restore icon on any revision row. After confirmation, Mundus validates the archive, decrypts it if encrypted, restores all included categories, and automatically queues installation of any missing addons from the synced manifest.
+- **Location Badges**: Each snapshot displays whether it is **Synced** (both local and cloud), **Cloud** (remote-only), or **Local**.
+
+```bash
+# Create an immediate snapshot
 mundus-cli backups create
 
-# List available backups
-mundus-cli backups list
+# List all version history snapshots (local + cloud)
+mundus-cli sync history
 
-# Restore a specific backup
-mundus-cli backups restore 2026-11-07-backup.zip
+# Restore or delete a specific snapshot
+mundus-cli sync restore SavedVariables-Live-2026-11-22_120000.zip
+mundus-cli sync delete SavedVariables-Live-2026-11-22_120000.zip
 ```
+
+## What to Sync {#what-to-sync}
+
+Under **Settings -> Account & Sync -> What to Save in Cloud Sync**, five granular toggles let you choose exactly what is included in your cloud archive:
+
+1. **SavedVariables (`.lua` Addon Settings & Game Data)** *(default: on)*
+2. **Installed Addons Manifest** *(default: on — enables auto-installing missing addons when restoring a new PC)*
+3. **Loadout Profiles & Character Assignments** *(default: on)*
+4. **App Preferences, Vendor Watchlist & Followed Authors** *(default: on)*
+5. **Mundus Social Identity (`@handle` & Token)** *(default: off — opt-in; Zero-Knowledge encryption recommended when enabled)*
+
+```bash
+# Inspect or update sync data toggles via CLI
+mundus-cli sync toggles
+mundus-cli sync toggles --include-identity=true --include-addon-list=true
+```
+
+## Zero-Knowledge Encryption {#zero-knowledge-encryption}
+
+Because Google Drive OAuth sessions linked through **Mundus Account** allow convenient multi-PC reconnection, Mundus supports optional **client-side Zero-Knowledge Envelope Encryption (`MUNDUS_ENC_V1`)**:
+
+- **AES-256-GCM**: Every snapshot and sync archive is encrypted locally on your PC before leaving your disk. Neither Cloudflare nor cloud storage providers can read your data.
+- **Dual Unlock Slots**: Your vault key can be unlocked on a new machine using **either** your **Sync Passphrase** (`Argon2id`) **or** your exported **Mundus Recovery Key** (`mundus-key-v1:...` via `HKDF-SHA256`).
+- **Local Key Cache**: Once unlocked, your derived vault key is cached locally in `config.json` (`0600`) so background auto-sync runs smoothly without constant prompts.
+
+```bash
+# Enable client-side encryption
+mundus-cli sync encrypt enable --passphrase "your-strong-passphrase"
+
+# Unlock an encrypted cloud vault on a second PC
+mundus-cli sync encrypt unlock --passphrase "your-strong-passphrase"
+mundus-cli sync encrypt unlock --recovery-key "mundus-key-v1:..."
+
+# Disable encryption for future snapshots
+mundus-cli sync encrypt disable
+```
+
+## Conflict Resolution {#conflict-resolution}
+
+If you modify addons or `SavedVariables` on two offline machines before syncing, Mundus detects a **Conflict** instead of silently overwriting either setup:
+
+- An amber status dot highlights **Cloud Sync** in the sidebar, and a **Conflict Resolution** banner appears at the top of `Cloud Sync & Version History`.
+- **Pull Cloud Version**: Downloads the remote revision to this PC. Mundus automatically saves a local `pre_sync_` safety checkpoint first so nothing is lost.
+- **Push Local Version**: Uploads this PC's state as the new canonical cloud revision.
 
 ## Customizable Layout & Guided Tour {#customizable-layout}
 
-The Backups view is powered by Mundus's modular widget framework:
+You can tailor the **Cloud Sync & Version History** layout to suit your workflow:
 
-- **Modular Cards**:
-  - **Cloud Sync Provider**: Connect and manage cloud storage accounts (Google Drive or S3-compatible).
-  - **Snapshot Policy & Automation**: Configure scheduled snapshots, retention caps, and automatic pre-update backups.
-  - **Snapshots Archive**: Browse, search, filter, restore, or delete saved snapshots.
-- **Card Sizing & Reordering**: Each card features sizing pills (`1x`, `2x`, `Full`) and reordering controls (drag handle and &uarr;/&darr; move buttons).
-- **Customize Drawer**: Click **Customize** in the view header to show, hide, or reset cards to their default layout.
-- **Spotlight Tour**: Click **Tour** in the view header to run an interactive spotlight tour highlighting snapshot creation, cloud syncing, and retention policies.
+- **Customize Widgets**: Click **Customize** in the top toolbar to hide, show, or rearrange dashboard widgets.
+- **Guided Spotlight Tour**: Click **Tour** for an interactive walkthrough of live sync state, data toggles, and snapshot actions.
 
 ## Google Drive Synchronization {#google-drive}
 
-You can automatically sync your backups to Google Drive using your [Mundus Account](mundus-account#google-drive-integration):
+Connect Google Drive directly inside **Settings -> Account & Sync** either automatically via **Sign in with Google (Mundus Account)** or via standalone **Connect Google Drive**:
 
-1. Open **Settings -> Backups & Cloud** (`mundus://view/settings/backups`).
-2. Set **Provider** to **Google Drive**.
-3. Sign in to your Mundus Account with Google — or if you signed in with GitLab, click **Link Google Account** to grant `drive.file` backup permission.
-4. When enabled, every new backup created is automatically uploaded to a dedicated `MundusBackups` folder in your Google Drive.
+- **App-Scoped Access**: Uses `drive.file` scope; Mundus can only read and write files inside its own `MundusBackups` folder.
+- **Disconnect**: Click **Disconnect** at any time to revoke and remove standalone Google Drive credentials cleanly (`mundus-cli sync disconnect-gdrive`).
 
 ## S3-Compatible Cloud Storage
 
-Mundus supports any S3-compliant storage provider, including AWS S3, Cloudflare R2, Backblaze B2, and self-hosted MinIO:
-
-1. Open **Settings -> Backups & Cloud**.
-2. Select **S3 Compatible** as your cloud provider.
-3. Configure the connection parameters:
-   - **Endpoint**: e.g., `https://s3.us-east-1.amazonaws.com` (or your R2/B2 endpoint URL).
-   - **Region**: e.g., `us-east-1` or `auto`.
-   - **Bucket Name**: Name of your private backup bucket.
-   - **Access Key & Secret Key**: Your S3 API credentials.
-4. Optional **Cloud Folder / Prefix**: Defaults to `MundusBackups/`.
+Users preferring AWS S3, Cloudflare R2, Backblaze B2, or MinIO can enter their endpoint, bucket, region, and keys under **Settings -> Account & Sync -> Cloud Sync Provider & Version History**.

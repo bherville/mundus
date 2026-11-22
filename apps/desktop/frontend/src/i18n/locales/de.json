@@ -3,7 +3,8 @@
     "myAddons": "Meine Addons",
     "browse": "Durchsuchen",
     "impactAnalysis": "Leistungsanalyse",
-    "backups": "Backups",
+    "backups": "Cloud-Sync",
+    "cloudSyncNeedsAttention": "Cloud-Sync erfordert Aufmerksamkeit",
     "profiles": "Addon-Profile",
     "characters": "Charaktere",
     "taskQueue": "Task Queue",
@@ -54,6 +55,11 @@
     },
     "backups": {
       "title": "Backups & Cloud"
+    },
+    "accountCloud": {
+      "navTitle": "Konto & Sync",
+      "title": "Konto & Cloud-Sync",
+      "subtitle": "Verwalten Sie Ihr Mundus-Konto, Ihr portables @handle, das Cloud-Sync-Ziel, synchronisierte Datenkategorien und die Zero-Knowledge-Verschlüsselung."
     },
     "account": {
       "title": "Mundus-Konto",
@@ -129,6 +135,12 @@
       "accountCategoryDesc": "Steuern Sie die Anmeldung über Drittanbieter (Google, GitLab) für Mundus-Cloud-Funktionen.",
       "mundusAccountTitle": "Mundus-Konto-Anmeldung aktivieren",
       "mundusAccountDesc": "Ermöglicht die Anmeldung und Verknüpfung von Google- oder GitLab-Konten über apps.bherville.com.",
+      "cloudBackupsTitle": "Cloud-Sync & Backups aktivieren",
+      "cloudBackupsDesc": "Ermöglicht das Hoch- und Herunterladen verschlüsselter oder regulärer Sync-Archive zu Google Drive oder Amazon S3. Lokale Sicherungspunkte funktionieren weiterhin lokal.",
+      "socialSummaryTitle": "Social-Profil & Kontowiederherstellung",
+      "socialSummaryDesc": "Beanspruchen Sie ein eindeutiges @handle oder melden Sie sich unter Einstellungen -> Konto & Sync an.",
+      "socialManageInAccount": "Verwalten Sie Anzeigenamen, E-Mail-Adresse, portablen Wiederherstellungsschlüssel und aktive Sitzungen unter Konto & Sync.",
+      "openAccountSettings": "Unter Konto & Sync verwalten",
       "disclosureTitle": "Datenschutz & Datenoffenlegung",
       "disclosureDesc": "Unsere Datenschutzverpflichtungen und lokalen Datenspeicherungsgarantien.",
       "localCompanionTitle": "100% Lokaler Begleiter-Speicher",

@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,14 +14,16 @@ import (
 
 	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/store"
 	"golang.org/x/oauth2"
 )
 
 type mockStorerForBackup struct {
-	config  store.Config
-	context string
-	err     error
+	config    store.Config
+	context   string
+	err       error
+	installed []domain.Addon
 }
 
 func (m *mockStorerForBackup) GetConfig() (store.Config, error) {
@@ -41,7 +44,7 @@ func (m *mockStorerForBackup) SetActiveContext(name string) error {
 }
 
 func (m *mockStorerForBackup) ListInstalled() ([]domain.Addon, error) {
-	return nil, nil
+	return m.installed, nil
 }
 
 func (m *mockStorerForBackup) Install(metadata domain.AddonMetadata, archiveBytes []byte) error {
@@ -385,9 +388,10 @@ func TestGDriveStorage_AllMethods(t *testing.T) {
 			return
 		}
 
-		// 3. Write backup request
-		if r.Method == http.MethodPost && r.URL.Path == "/upload/drive/v3/files" {
-			resp := `{"id": "file-456", "name": "vars_backup.zip"}`
+		// 3. Write backup request (Create or in-place Update)
+		if (r.Method == http.MethodPost && r.URL.Path == "/upload/drive/v3/files") ||
+			(r.Method == http.MethodPatch && r.URL.Path == "/upload/drive/v3/files/file-123") {
+			resp := `{"id": "file-123", "name": "vars_backup.zip"}`
 			w.Write([]byte(resp))
 			return
 		}
@@ -424,7 +428,8 @@ func TestGDriveStorage_AllMethods(t *testing.T) {
 
 	st := &mockStorerForBackup{
 		config: store.Config{
-			GDriveToken: `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+			CloudBackupsEnabled: true,
+			GDriveToken:         `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
 		},
 	}
 
@@ -513,7 +518,8 @@ func TestGDriveStorage_API_Errors(t *testing.T) {
 
 	st := &mockStorerForBackup{
 		config: store.Config{
-			GDriveToken: `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+			CloudBackupsEnabled: true,
+			GDriveToken:         `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
 		},
 	}
 
@@ -576,7 +582,8 @@ func TestBackupManager_GetStorage_Cloud(t *testing.T) {
 	// S3
 	stS3 := &mockStorerForBackup{
 		config: store.Config{
-			CloudProvider: "s3",
+			CloudBackupsEnabled: true,
+			CloudProvider:       "s3",
 			S3Config: store.S3Config{
 				Bucket: "my-bucket",
 			},
@@ -594,8 +601,9 @@ func TestBackupManager_GetStorage_Cloud(t *testing.T) {
 	// GDrive (triggers error in NewGDriveStorage since no network, but covers switch case in getStorage)
 	stGD := &mockStorerForBackup{
 		config: store.Config{
-			CloudProvider: "gdrive",
-			GDriveToken:   `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+			CloudBackupsEnabled: true,
+			CloudProvider:       "gdrive",
+			GDriveToken:         `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
 		},
 	}
 	mgrGD := NewManager(stGD)
@@ -623,12 +631,13 @@ func TestManager_SocialIdentityBackupAndRestore(t *testing.T) {
 					SavedVariablesPath: svDir,
 				},
 			},
-			SocialUserID:      "user-backup-123",
-			SocialHandle:      "tamriel_adventurer",
-			SocialDisplayName: "Tamriel Adventurer",
-			SocialEmail:       "adv@tamriel.org",
-			SocialPrivacyMode: "friends_only",
-			SocialToken:       "backup-token-abcdef123456",
+			SocialUserID:                "user-backup-123",
+			SocialHandle:                "tamriel_adventurer",
+			SocialDisplayName:           "Tamriel Adventurer",
+			SocialEmail:                 "adv@tamriel.org",
+			SocialPrivacyMode:           "friends_only",
+			SocialToken:                 "backup-token-abcdef123456",
+			BackupIncludeSocialIdentity: true,
 		},
 		context: "Default",
 	}
@@ -705,6 +714,7 @@ func TestGetGDriveClientWithAccount(t *testing.T) {
 	// 1. GitLab-only user without legacy GDriveToken should get link prompt error
 	stGitLabOnly := &mockStorerForBackup{
 		config: store.Config{
+			CloudBackupsEnabled:  true,
 			MundusAccountEnabled: true,
 			AccountSessionToken:  "acc-session-tok",
 			AccountLinkedProviders: []store.AccountLinkedProvider{
@@ -719,6 +729,7 @@ func TestGetGDriveClientWithAccount(t *testing.T) {
 	// 2. Linked Google user with drive scope gets an authenticated HTTP client
 	stGoogleLinked := &mockStorerForBackup{
 		config: store.Config{
+			CloudBackupsEnabled:  true,
 			MundusAccountEnabled: true,
 			AccountSessionToken:  "acc-session-tok",
 			AccountLinkedProviders: []store.AccountLinkedProvider{
@@ -732,5 +743,135 @@ func TestGetGDriveClientWithAccount(t *testing.T) {
 	}
 	if cli == nil {
 		t.Fatal("expected non-nil http client")
+	}
+}
+
+func TestManager_5TogglesAndEncryptionRoundTrip(t *testing.T) {
+	tempDir := t.TempDir()
+	addonDir := filepath.Join(tempDir, "ESO", "AddOns")
+	svDir := filepath.Join(tempDir, "ESO", "SavedVariables")
+	profilesDir := filepath.Join(tempDir, "profiles")
+	backupDir := filepath.Join(tempDir, "backups")
+	os.MkdirAll(addonDir, 0755)
+	os.MkdirAll(svDir, 0755)
+	os.MkdirAll(profilesDir, 0755)
+
+	os.WriteFile(filepath.Join(svDir, "Bandits.lua"), []byte("sv-v1"), 0644)
+	os.WriteFile(filepath.Join(profilesDir, "profiles.json"), []byte(`[{"id":"p1","name":"Trial"}]`), 0644)
+	os.WriteFile(filepath.Join(filepath.Dir(addonDir), "AddOnSettings.txt"), []byte("Bandits 1"), 0644)
+
+	vaultKey, headerJSON, err := SetupVaultEncryption("my-passphrase", "tok-secret")
+	if err != nil {
+		t.Fatalf("SetupVaultEncryption failed: %v", err)
+	}
+
+	st := &mockStorerForBackup{
+		config: store.Config{
+			BackupPath: backupDir,
+			Contexts: map[string]store.Context{
+				"Live": {Name: "Live", AddonPath: addonDir, SavedVariablesPath: svDir},
+			},
+			Theme:                       "dark",
+			VendorWatchlist:             []domain.VendorWatchItem{{ID: "w1", Pattern: "Mother's Sorrow"}},
+			BackupIncludeSocialIdentity: false,
+			BackupEncryptionEnabled:     true,
+			BackupVaultKey:              vaultKey,
+			BackupEnvelopeHeader:        headerJSON,
+			SocialHandle:                "kept_private",
+			SocialToken:                 "secret-token-not-backed-up",
+		},
+		context: "Live",
+		installed: []domain.Addon{
+			{Metadata: domain.AddonMetadata{ID: "1234", Name: "Bandits UI", Version: "1.0"}},
+		},
+	}
+
+	mgr := NewManager(st)
+	mgr.SetProfilesDir(profilesDir)
+
+	if err := mgr.CreateBackup("encrypted_full.zip"); err != nil {
+		t.Fatalf("CreateBackup failed: %v", err)
+	}
+
+	// Simulate Machine #2 without vault key and without installed addons
+	st2 := &mockStorerForBackup{
+		config: store.Config{
+			BackupPath: backupDir,
+			Contexts: map[string]store.Context{
+				"Live": {Name: "Live", AddonPath: filepath.Join(tempDir, "M2", "AddOns"), SavedVariablesPath: filepath.Join(tempDir, "M2", "SavedVariables")},
+			},
+		},
+		context: "Live",
+	}
+	os.MkdirAll(st2.config.Contexts["Live"].AddonPath, 0755)
+	os.MkdirAll(st2.config.Contexts["Live"].SavedVariablesPath, 0755)
+	profilesDir2 := filepath.Join(tempDir, "profiles2")
+
+	mgr2 := NewManager(st2)
+	mgr2.SetProfilesDir(profilesDir2)
+
+	// Should fail with ErrVaultLocked when vault key is absent
+	if _, err := mgr2.RestoreBackupWithResult("encrypted_full.zip"); !errors.Is(err, ErrVaultLocked) {
+		t.Fatalf("expected ErrVaultLocked, got %v", err)
+	}
+
+	// Unlock using the recovery secret stored in BackupEnvelopeHeader (populated when locked)
+	unlockedKey, err := UnlockVaultKey(st2.config.BackupEnvelopeHeader, "tok-secret")
+	if err != nil {
+		t.Fatalf("UnlockVaultKey failed: %v", err)
+	}
+	st2.config.BackupVaultKey = unlockedKey
+
+	res, err := mgr2.RestoreBackupWithResult("encrypted_full.zip")
+	if err != nil {
+		t.Fatalf("RestoreBackupWithResult failed after unlock: %v", err)
+	}
+	if len(res.MissingAddonIDs) != 1 || res.MissingAddonIDs[0] != "1234" {
+		t.Errorf("expected MissingAddonIDs [1234], got %v", res.MissingAddonIDs)
+	}
+	if res.IdentityRestored {
+		t.Errorf("expected IdentityRestored=false when BackupIncludeSocialIdentity is false")
+	}
+	if st2.config.SocialToken != "" {
+		t.Errorf("expected SocialToken to remain empty when BackupIncludeSocialIdentity is false")
+	}
+	if st2.config.Theme != "dark" || len(st2.config.VendorWatchlist) != 1 {
+		t.Errorf("expected preferences & watchlist restored, got theme=%q watchlist=%v", st2.config.Theme, st2.config.VendorWatchlist)
+	}
+	if _, err := os.Stat(filepath.Join(profilesDir2, "profiles.json")); err != nil {
+		t.Errorf("expected profiles.json restored: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(st2.config.Contexts["Live"].SavedVariablesPath, "Bandits.lua")); err != nil || string(data) != "sv-v1" {
+		t.Errorf("expected SavedVariables restored, got %q err=%v", string(data), err)
+	}
+}
+
+func TestCloudBackups_PrivacyOptOutEnforcement(t *testing.T) {
+	serverHit := false
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serverHit = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer ts.Close()
+
+	st := &mockStorerForBackup{
+		config: store.Config{
+			CloudBackupsEnabled: false,
+			CloudProvider:       "s3",
+			S3Config: store.S3Config{
+				Bucket:    "bkt",
+				Region:    "us-east-1",
+				AccessKey: "ak",
+				SecretKey: "sk",
+				Endpoint:  ts.URL,
+			},
+		},
+	}
+	mgr := NewManager(st)
+	if _, _, err := mgr.GetStorageLocation(); !errors.Is(err, privacy.ErrServiceOptedOut) {
+		t.Fatalf("expected ErrServiceOptedOut, got %v", err)
+	}
+	if serverHit {
+		t.Fatal("expected S3 endpoint not to be contacted when cloud_backups_enabled=false")
 	}
 }

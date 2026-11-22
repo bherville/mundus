@@ -270,11 +270,31 @@ export async function resolveAuthContext(
   }
 
   const tokenHash = await hashToken(token);
-  const currentUser: any = await env.DB.prepare(
+  let currentUser: any = await env.DB.prepare(
     "SELECT id, handle, display_name, email, email_verified, privacy_mode, discoverability_mode, sharing_mode, last_active_at, created_at, updated_at, auth_user_id FROM users WHERE token_hash = ?",
   )
     .bind(tokenHash)
     .first();
+
+  if (!currentUser) {
+    try {
+      currentUser = await env.DB.prepare(
+        "SELECT u.id, u.handle, u.display_name, u.email, u.email_verified, u.privacy_mode, u.discoverability_mode, u.sharing_mode, u.last_active_at, u.created_at, u.updated_at, u.auth_user_id FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? LIMIT 1",
+      )
+        .bind(tokenHash)
+        .first();
+      if (currentUser) {
+        await env.DB.prepare(
+          "UPDATE user_sessions SET last_active_at = ? WHERE token_hash = ?",
+        )
+          .bind(Date.now(), tokenHash)
+          .run()
+          .catch(() => {});
+      }
+    } catch {
+      // user_sessions table may not exist in minimal legacy DB fixtures
+    }
+  }
 
   if (!currentUser) {
     return null;

@@ -1,28 +1,28 @@
 ---
 id: mundus-account
-title: "Mundus Account & Linked Providers"
+title: "Mundus Account & Cloud Sync Settings"
 category: settings-config
-summary: "Sign in with Google or GitLab, link an existing social @handle, and manage connected sign-in providers."
-tags: [account, login, google, gitlab, handle, identity, cli, privacy]
-relatedViews: [settings]
+summary: "Unified sign-in (Google, GitLab, portable @handle), data storage separation, multi-device sessions, and key rotation."
+tags: [account, login, google, gitlab, handle, identity, sync, cli, privacy, security]
+relatedViews: [settings, backups]
 cliCommand: mundus-cli account status
 order: 75
 ---
 
-# Mundus Account & Linked Providers
+# Mundus Account & Cloud Sync Settings
 
-A **Mundus Account** connects your desktop app, CLI, and Mundus web tools under a single passwordless identity powered by **Google** or **GitLab**.
+Your **Account & Sync** page (**Settings -> Account & Sync**, `mundus://view/settings/account`) brings together your **Mundus Account** (Google or GitLab sign-in), your portable **`@handle`** social identity, **Cloud Sync** storage & content toggles, and **Zero-Knowledge Encryption**.
 
 > [!NOTE]
-> A **Mundus Account** is for cloud identity and cross-device features. It is separate from your local **ESO Game Accounts** (scopes), which organize `AddOns` and `SavedVariables` on disk.
+> A **Mundus Account** governs cloud sign-in, social sharing, and Cloud Sync connections. It is separate from your local **ESO Game Accounts** (scopes), which organize `AddOns` and `SavedVariables` on disk.
 
 ## Overview {#overview}
 
-1. Open **Settings -> Mundus Account** (`mundus://view/settings/account`).
-2. Choose **Sign in with Google** or **Sign in with GitLab**.
-3. Complete the sign-in prompt in your browser and return to Mundus.
+1. Open **Settings -> Account & Sync** (`mundus://view/settings/account`).
+2. Choose **Sign in with Google**, **Sign in with GitLab**, or restore/claim a non-custodial **`@handle`**.
+3. Complete the browser prompt and return to Mundus.
 
-Mundus never stores passwords. Authentication sessions are secured with industry-standard OAuth2 tokens and governed by the `mundus_account` toggle in **Settings -> Privacy & Network**.
+Mundus never stores passwords. Authentication uses OAuth2 PKCE tokens (or non-custodial recovery keys) governed by `mundus_account` and `cloud_backups` toggles in **Settings -> Privacy & Network**.
 
 CLI equivalent:
 ```bash
@@ -34,11 +34,20 @@ mundus-cli account login --device
 mundus-cli account status
 ```
 
+## What Lives in Google Drive vs. Mundus Servers {#what-lives-where}
+
+Mundus keeps personal archive data out of central application databases:
+
+- **Your Local Disk (`~/.mundus/backups`) & Google Drive / S3**: Stores your `SavedVariables`, addon manifests, loadout profiles, UI preferences, and optional encrypted identity checkpoints.
+- **Mundus Cloudflare Worker & D1**: Stores only your social directory (`@handle`, friends, blocked users), ephemeral 30-day addon share inbox deliveries, and Better Auth / multi-device session tokens.
+
+When **Zero-Knowledge Encryption** is enabled in [Cloud Sync & Version History](backups-and-cloud#zero-knowledge-encryption), snapshots are encrypted locally with AES-256-GCM before upload so only keys on your PC can read them.
+
 ## Linked Sign-In Providers {#linked-providers}
 
 You can link both **Google** and **GitLab** to the same Mundus Account so you can sign in with either provider:
 
-- **Google**: Verifies your email/profile and requests app-scoped Google Drive access (`drive.file`) so you can store cloud backups in your Drive. Mundus can only access the `MundusBackups` folder it creates and never reads your personal Drive files.
+- **Google**: Verifies your email/profile and requests app-scoped Google Drive access (`drive.file`) so you can store Cloud Sync archives in your Drive. Mundus can only access the `MundusBackups` folder it creates and never reads personal Drive files.
 - **GitLab**: Requests strictly read-only **`read_user`** verification (Mundus never requests repository write scopes).
 - **Safety Guard**: Mundus prevents unlinking your last remaining sign-in provider until another provider is linked.
 
@@ -50,26 +59,33 @@ mundus-cli account link gitlab
 mundus-cli account unlink gitlab
 ```
 
-## Google Drive Cloud Backup Integration {#google-drive-integration}
+## Google Drive Cloud Sync Integration {#google-drive-integration}
 
-Linking a **Google** account to your Mundus Account automatically enables [Google Drive Cloud Backups](backups-and-cloud#google-drive):
+Linking a **Google** account to your Mundus Account automatically enables [Google Drive Synchronization](backups-and-cloud#google-drive):
 
-1. If you signed in with **Google**, Google Drive backups are enabled automatically.
-2. If you signed in with **GitLab** (or have an existing local Google Drive backup token), open **Settings -> Mundus Account** or **Settings -> Backups & Cloud** and click **Link Google Account**.
-3. Once linked, Mundus refreshes your Google Drive access tokens automatically in the background without requiring repeated sign-ins.
+1. If you signed in with **Google**, Google Drive Cloud Sync is enabled automatically.
+2. If you signed in with **GitLab** (or have an existing local Google Drive token), open **Settings -> Account & Sync** and click **Link Google Account** or **Connect Google Drive**.
+3. Mundus refreshes your Google Drive access tokens automatically in the background across machines.
 
-## Linking an Existing Social @Handle {#legacy-handle-migration}
+## Linking & Managing a Social @Handle {#legacy-handle-migration}
 
-If you previously claimed a standalone `@handle` for [Social Sharing](social-sharing):
+If you claimed a standalone `@handle` for [Social Sharing](social-sharing):
 
-1. Sign in to your Mundus Account in **Settings -> Mundus Account**.
-2. Click **Link @handle** in the **Link Existing Social Handle** banner.
-3. Your existing `@handle`, friends list, blocked users, and Social Inbox history are preserved and attached to your Mundus Account.
+1. Sign in to your Mundus Account in **Settings -> Account & Sync**.
+2. Click **Link @handle** in the **Link Existing Social Handle** banner to attach friends, blocked users, and inbox history to your Mundus Account.
+3. Update your Display Name or verify your Discovery Email right inside **Settings -> Account & Sync -> Social Handle & Portable Recovery Key**.
 
 ```bash
 mundus-cli account link-handle
 ```
 
+## Multi-Device Sessions, Key Rotation & Sign-Out {#portable-recovery-key}
+
+Signing into your `@handle` via Email OTP or Portable Recovery Key on a second PC creates an isolated **device session** without signing out your other computers:
+
+- **Unlink This Device**: Click **Unlink Device** (or run `mundus-cli social logout`) to revoke only the current PC's session token. Your Portable Recovery Key and other PCs keep working.
+- **Rotate Master Key**: If a recovery key was exposed, click **Rotate Key** (`mundus-cli social key rotate`) to generate a fresh `mundus-key-v1:...` secret and sign out all other sessions immediately.
+
 ## Privacy Controls {#privacy-controls}
 
-You can disable **Enable Mundus Account Sign-In** at any time in **Settings -> Privacy & Network**. When disabled, Mundus blocks all outbound account authentication requests and clears active account actions from the UI.
+You can disable **Enable Mundus Account Sign-In** or **Enable Remote Cloud Sync & Backups** at any time in **Settings -> Privacy & Network**. When disabled, Mundus enforces transport-layer blocking on outbound requests and pauses remote cloud transfers while keeping local checkpoints working.
