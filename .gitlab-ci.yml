@@ -783,6 +783,7 @@ version-packages:
         echo "No pending changesets found. Skipping independent versioning."
         exit 0
       fi
+      git checkout -B main "$CI_COMMIT_SHA"
       STATUS_FILE=$(mktemp)
       ./node_modules/.bin/changeset status --output "$STATUS_FILE"
       HAS_FIXED=$(node -e '
@@ -801,7 +802,6 @@ version-packages:
       git config --global user.name "CI Bot"
       git config --global user.email "ci-bot@bherville.com"
       git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
-      git checkout -B main "$CI_COMMIT_SHA"
       ./node_modules/.bin/changeset version
       git add .
       if ! git diff --cached --quiet; then
