@@ -203,3 +203,40 @@ func TestDetectHardwareInfo_PopulatesCPUAndPlatform(t *testing.T) {
 		t.Errorf("expected hardware summary to include OS and cores, got %q", summary)
 	}
 }
+
+func TestClient_SubmitWithAuthTokenParsesSubmittedAs(t *testing.T) {
+	var authHeader string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authHeader = r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(SubmitResponse{
+			IssueIID: 77,
+			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/77",
+			Title:    "[Bug Report] Test",
+			SubmittedAs: &SubmittedAuthor{
+				Handle:       "vestige",
+				GitLabLinked: true,
+			},
+		})
+	}))
+	defer srv.Close()
+
+	c := NewClient()
+	c.SetBaseURL(srv.URL)
+	c.SetAuthToken("sess-tok-77")
+
+	resp, err := c.Submit(context.Background(), TicketRequest{
+		Category:    CategoryBug,
+		Title:       "Test attributed feedback",
+		Description: "Detailed description of the feedback ticket.",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if authHeader != "Bearer sess-tok-77" {
+		t.Errorf("expected Bearer sess-tok-77, got %q", authHeader)
+	}
+	if resp.SubmittedAs == nil || resp.SubmittedAs.Handle != "vestige" || !resp.SubmittedAs.GitLabLinked {
+		t.Errorf("unexpected SubmittedAs: %+v", resp.SubmittedAs)
+	}
+}

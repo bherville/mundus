@@ -43,8 +43,7 @@ const FALLBACK_CATEGORIES: feedback.CategoryOption[] = [
   new feedback.CategoryOption({
     id: "suggestion",
     label: "Feature Suggestion",
-    description:
-      "Propose a new capability, integration, or workflow addition.",
+    description: "Propose a new capability, integration, or workflow addition.",
     gitlab_label: "feature",
   }),
   new feedback.CategoryOption({
@@ -95,7 +94,9 @@ export function FeedbackView() {
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const displaySpec =
-    typeof window !== "undefined" && window.screen?.width && window.screen?.height
+    typeof window !== "undefined" &&
+    window.screen?.width &&
+    window.screen?.height
       ? `${window.screen.width}x${window.screen.height} (${window.devicePixelRatio || 1}x)`
       : "";
 
@@ -355,6 +356,55 @@ export function FeedbackView() {
           >
             Open Privacy Settings
           </button>
+        </div>
+      )}
+
+      {/* Reporter Attribution Banner */}
+      {defaults && (
+        <div
+          data-testid="feedback-attribution-banner"
+          className="bg-eso-navy/60 border border-eso-charcoal rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="text-xs text-eso-stone">
+            {defaults.account_handle ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span>
+                  Submitting as{" "}
+                  <strong className="text-eso-light font-mono">
+                    @{defaults.account_handle}
+                  </strong>
+                </span>
+                {defaults.gitlab_linked ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-300 border border-emerald-700/50 text-[11px] font-medium">
+                    <CheckCircle2 className="w-3 h-3" />
+                    GitLab Linked
+                  </span>
+                ) : (
+                  <span className="text-eso-stone/80">
+                    (Link GitLab in Account &amp; Sync to attach your GitLab
+                    profile)
+                  </span>
+                )}
+              </div>
+            ) : (
+              <span>
+                Submitting anonymously. Sign in with your Mundus Account (or
+                link GitLab) in <strong>Account &amp; Sync</strong> to attach
+                your identity.
+              </span>
+            )}
+          </div>
+          {!defaults.gitlab_linked && (
+            <button
+              type="button"
+              onClick={() => {
+                window.location.hash = "#/settings/account";
+              }}
+              className="px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-gold border border-eso-charcoal-light/40 text-xs font-semibold shrink-0 cursor-pointer"
+            >
+              {defaults.account_handle ? "Link GitLab" : "Account & Sync"}
+            </button>
+          )}
         </div>
       )}
 

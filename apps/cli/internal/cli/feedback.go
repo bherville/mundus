@@ -181,6 +181,12 @@ var feedbackSubmitCmd = &cobra.Command{
 			return
 		}
 
+		if privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" {
+			ctx.FeedbackClient.SetAuthToken(cfg.AccountSessionToken)
+		} else {
+			ctx.FeedbackClient.SetAuthToken("")
+		}
+
 		feedback.SanitizeAndPopulate(&req, Version, time.Now())
 		resp, err := ctx.FeedbackClient.Submit(context.Background(), req)
 		if err != nil {
@@ -189,9 +195,16 @@ var feedbackSubmitCmd = &cobra.Command{
 		}
 
 		headers := []string{"ISSUE IID", "TITLE", "URL"}
-		rows := [][]string{
-			{fmt.Sprintf("#%d", resp.IssueIID), resp.Title, resp.IssueURL},
+		row := []string{fmt.Sprintf("#%d", resp.IssueIID), resp.Title, resp.IssueURL}
+		if resp.SubmittedAs != nil && resp.SubmittedAs.Handle != "" {
+			headers = append(headers, "SUBMITTED AS")
+			attr := "@" + resp.SubmittedAs.Handle
+			if resp.SubmittedAs.GitLabLinked {
+				attr += " (GitLab linked)"
+			}
+			row = append(row, attr)
 		}
+		rows := [][]string{row}
 		if err := Print(resp, headers, rows); err != nil {
 			PrintError(err)
 		}

@@ -115,15 +115,16 @@ describe("FeedbackView", () => {
     fireEvent.click(systemToggle);
     fireEvent.click(versionToggle);
 
-    expect(screen.getAllByText("Not Captured").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("Not Captured").length).toBeGreaterThanOrEqual(
+      2,
+    );
 
     fireEvent.change(screen.getByLabelText(/Summary \/ Title/i), {
       target: { value: "Search bar clears on focus" },
     });
     fireEvent.change(screen.getByLabelText(/^Details$/i), {
       target: {
-        value:
-          "Whenever I switch tabs and return, the search text disappears.",
+        value: "Whenever I switch tabs and return, the search text disappears.",
       },
     });
 
@@ -197,8 +198,36 @@ describe("FeedbackView", () => {
     fireEvent.click(screen.getByText(/Open Pre-Filled Ticket in GitLab/i));
     await waitFor(() => {
       expect(BrowserOpenURL).toHaveBeenCalledWith(
-        expect.stringContaining("https://gitlab.com/bherville/apps/mundus/-/issues/new"),
+        expect.stringContaining(
+          "https://gitlab.com/bherville/apps/mundus/-/issues/new",
+        ),
       );
+    });
+  });
+
+  it("displays Mundus Account and GitLab Linked attribution when available", async () => {
+    vi.mocked(GetFeedbackDefaults).mockResolvedValueOnce({
+      app_version: "v0.73.0",
+      submitted_at_iso: "2026-11-22T18:00:00Z",
+      submitted_at_local: "2026-11-22 12:00:00 CST",
+      os: "linux",
+      arch: "amd64",
+      categories: [],
+      feedback_enabled: true,
+      feedback_metadata_mode: "standard",
+      include_version_info: true,
+      include_system_info: true,
+      include_diagnostics: false,
+      account_handle: "vestige",
+      gitlab_linked: true,
+    } as any);
+
+    render(<FeedbackView />);
+
+    await waitFor(() => {
+      const banner = screen.getByTestId("feedback-attribution-banner");
+      expect(banner).toHaveTextContent("@vestige");
+      expect(banner).toHaveTextContent("GitLab Linked");
     });
   });
 });

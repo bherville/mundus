@@ -3410,11 +3410,25 @@ func (a *App) GetFeedbackDefaults() (feedback.DefaultsResponse, error) {
 	mode := privacy.DefaultFeedbackMetadataMode
 	enabled := true
 	handle := ""
+	accountHandle := ""
+	gitlabLinked := false
 	if a.storer != nil {
 		if cfg, err := a.storer.GetConfig(); err == nil {
 			mode = cfg.GetFeedbackMetadataMode()
 			enabled = privacy.IsEnabled(cfg, privacy.ServiceFeedback)
 			handle = cfg.SocialHandle
+			if privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" {
+				accountHandle = cfg.AccountHandle
+				if accountHandle == "" {
+					accountHandle = cfg.SocialHandle
+				}
+				for _, p := range cfg.AccountLinkedProviders {
+					if strings.EqualFold(p.Provider, "gitlab") {
+						gitlabLinked = true
+						break
+					}
+				}
+			}
 		}
 	}
 	incVer, incSys, incDiag := feedback.MetadataFlagsForMode(mode)
@@ -3436,6 +3450,8 @@ func (a *App) GetFeedbackDefaults() (feedback.DefaultsResponse, error) {
 		IncludeSystemInfo:    incSys,
 		IncludeDiagnostics:   incDiag,
 		ContactHandle:        handle,
+		AccountHandle:        accountHandle,
+		GitLabLinked:         gitlabLinked,
 	}, nil
 }
 
@@ -3456,6 +3472,7 @@ func (a *App) PreviewFeedbackTicket(req feedback.TicketRequest) (*feedback.Ticke
 // SubmitFeedbackTicket validates, sanitizes per privacy preferences, and submits a feedback ticket.
 // Submission date and time are always captured fresh at the moment of submission when permitted.
 func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.SubmitResponse, error) {
+	var accountToken string
 	if a.storer != nil {
 		cfg, err := a.storer.GetConfig()
 		if err != nil {
@@ -3463,6 +3480,9 @@ func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.Submit
 		}
 		if err := privacy.RequireEnabled(cfg, privacy.ServiceFeedback); err != nil {
 			return nil, err
+		}
+		if privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" {
+			accountToken = cfg.AccountSessionToken
 		}
 	}
 
@@ -3483,7 +3503,9 @@ func (a *App) SubmitFeedbackTicket(req feedback.TicketRequest) (*feedback.Submit
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	return a.getFeedbackClient().Submit(ctx, req)
+	fc := a.getFeedbackClient()
+	fc.SetAuthToken(accountToken)
+	return fc.Submit(ctx, req)
 }
 
 // === Mundus Account Wails Methods ===

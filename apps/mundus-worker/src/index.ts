@@ -1604,7 +1604,12 @@ export default {
 
     // 1a. In-App Feedback Submission: POST feedback
     if (path === "feedback" && request.method === "POST") {
-      if (!checkRateLimit(`feedback:${clientIP}`, 5, 3600)) {
+      const authCtx = await resolveAuthContext(request, env);
+      const rateKey = authCtx
+        ? `feedback:user:${authCtx.userId}`
+        : `feedback:${clientIP}`;
+      const rateLimit = authCtx ? 15 : 5;
+      if (!checkRateLimit(rateKey, rateLimit, 3600)) {
         return errorResponse(
           "Too many feedback submissions. Please try again later.",
           429,
@@ -1778,6 +1783,54 @@ export default {
         mdLines.push(`- **Contact / Handle**: \`${contactHandle}\``);
       }
 
+      const gitlabProvider = authCtx?.linkedProviders?.find(
+        (p) => p.provider === "gitlab",
+      );
+      const gitlabAccountId = gitlabProvider?.account_id || "";
+      let gitlabUsername = "";
+      if (
+        gitlabAccountId &&
+        !(env as any).FETCH &&
+        /^\d+$/.test(gitlabAccountId)
+      ) {
+        try {
+          const glUserRes = await fetch(
+            `https://gitlab.com/api/v4/users/${encodeURIComponent(gitlabAccountId)}`,
+            {
+              headers: {
+                Accept: "application/json",
+                "User-Agent": "Mundus-Account-Worker/1.0",
+              },
+              signal: AbortSignal.timeout(3000),
+            },
+          );
+          if (glUserRes.ok) {
+            const glUser: any = await glUserRes.json();
+            if (typeof glUser?.username === "string" && glUser.username) {
+              gitlabUsername = glUser.username.trim().slice(0, 64);
+            }
+          }
+        } catch {
+          // Best-effort public username lookup; fall back to account ID attribution.
+        }
+      }
+
+      if (authCtx) {
+        if (gitlabUsername) {
+          mdLines.push(
+            `- **Submitted by**: \`@${authCtx.handle}\` (GitLab: [@${gitlabUsername}](https://gitlab.com/${encodeURIComponent(gitlabUsername)}))`,
+          );
+        } else if (gitlabProvider) {
+          mdLines.push(
+            `- **Submitted by**: \`@${authCtx.handle}\` (GitLab Linked${gitlabAccountId ? `, ID \`${gitlabAccountId}\`` : ""})`,
+          );
+        } else {
+          mdLines.push(
+            `- **Submitted by**: \`@${authCtx.handle}\` (Mundus Account)`,
+          );
+        }
+      }
+
       mdLines.push("", "### Description", "", description);
 
       if (steps) {
@@ -1814,7 +1867,11 @@ export default {
       }
 
       const labels = Array.from(
-        new Set(["user-feedback", categoryMeta.gitlabLabel]),
+        new Set([
+          "user-feedback",
+          categoryMeta.gitlabLabel,
+          ...(gitlabProvider ? ["gitlab-linked"] : []),
+        ]),
       );
       const formattedTitle = `[${categoryMeta.label}] ${title}`;
       const projectId = env.GITLAB_PROJECT_ID || "83372077";
@@ -1853,6 +1910,17 @@ export default {
             issue_iid: created.iid,
             issue_url: created.web_url,
             title: created.title || formattedTitle,
+            ...(authCtx
+              ? {
+                  submitted_as: {
+                    handle: authCtx.handle,
+                    gitlab_linked: Boolean(gitlabProvider),
+                    ...(gitlabUsername
+                      ? { gitlab_username: gitlabUsername }
+                      : {}),
+                  },
+                }
+              : {}),
           },
           201,
         );
