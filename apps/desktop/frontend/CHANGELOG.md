@@ -1,5 +1,19 @@
 # desktop-frontend
 
+## 0.74.0
+
+### Minor Changes
+
+### Features
+
+- **GitLab-Attributed Feedback**: When you sign in to a Mundus Account and link your GitLab account in **Settings -> Account & Sync**, feedback tickets submitted from Mundus Desktop or `mundus-cli feedback submit` automatically attach your verified `@handle` and GitLab profile attribution (while keeping anonymous submission available when signed out). [Help: troubleshooting-and-performance#submitting-feedback]
+
+### Features
+
+- **Web Account Sign-In & Synced Preferences**: Sign in with Google or GitLab on the Mundus web portal (`apps.bherville.com/mundus/`) and the Weekly Vendors tracker (`apps.bherville.com/mundus/vendors/`) using your Mundus Account.
+- **Weekly Vendors Local Timezone**: Added an interactive timezone and `12h` / `24h` clock format selector to the Weekly Vendors page with browser auto-detection, local storage fallback when signed out, and automatic cloud sync when signed in.
+- **Desktop & CLI Synced Preferences**: Added **Synced Web Preferences** controls in **Settings -> Account & Sync** and `mundus-cli account prefs get|set` commands so your timezone and clock format stay in sync across Desktop, Web, and CLI. [Help: mundus-account#synced-preferences]
+
 ## 0.73.1
 
 ### Patch Changes

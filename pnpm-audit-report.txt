@@ -1,4 +1,3 @@
-! Corepack is about to download https://registry.npmjs.org/pnpm/-/pnpm-11.8.0.tgz
 ┌─────────────────────┬────────────────────────────────────────────────────────┐
 │ high                │ minimatch has a ReDoS via repeated wildcards with      │
 │                     │ non-matching literal in pattern                        │
