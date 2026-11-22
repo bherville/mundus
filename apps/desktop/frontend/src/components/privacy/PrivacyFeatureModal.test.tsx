@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PrivacyFeatureModal } from "./PrivacyFeatureModal";
 import { PRIVACY_SERVICES } from "../../privacy/registry";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useAccountStore } from "../../stores/accountStore";
+import { useBackupStore } from "../../stores/backupStore";
 import { toast } from "react-hot-toast";
 import "../../i18n/config";
 
@@ -176,5 +178,96 @@ describe("PrivacyFeatureModal", () => {
 
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("none");
+  });
+
+  it("renders Account & Cloud Sync setup controls on upgrade when cloud_backups/mundus_account are unacknowledged", async () => {
+    const accountService = PRIVACY_SERVICES.find(
+      (s) => s.id === "mundus_account",
+    )!;
+    const cloudBackupsService = PRIVACY_SERVICES.find(
+      (s) => s.id === "cloud_backups",
+    )!;
+    const mockSignIn = vi.fn().mockResolvedValue(null);
+    const mockSetupEncryption = vi
+      .fn()
+      .mockResolvedValue("mundus-key-v1:upgradekey");
+
+    useAccountStore.setState({
+      session: null,
+      isSigningIn: false,
+      signIn: mockSignIn,
+      cancelAuth: vi.fn().mockResolvedValue(undefined),
+    });
+    useBackupStore.setState({
+      setupEncryption: mockSetupEncryption,
+    });
+    (useSettingsStore as any).mockReturnValue({
+      config: {
+        setup_complete: true,
+        cloud_provider: "local",
+        backup_include_saved_variables: true,
+        backup_include_addon_list: true,
+        backup_include_profiles: true,
+        backup_include_preferences: true,
+        backup_include_social_identity: false,
+        acknowledged_privacy_services: {},
+      },
+      updateConfig: mockUpdateConfig,
+      authenticateGoogleDrive: vi.fn(),
+    });
+
+    const handleComplete = vi.fn();
+    render(
+      <PrivacyFeatureModal
+        unacknowledgedServices={[accountService, cloudBackupsService]}
+        onComplete={handleComplete}
+      />,
+    );
+
+    expect(
+      screen.getByText("Account & Cloud Sync Setup (Optional)"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sign in with Google")).toBeInTheDocument();
+    expect(screen.getByText("Sign in with GitLab")).toBeInTheDocument();
+    expect(
+      screen.getByText("What to Sync in Your Cloud Archive"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Zero-Knowledge Archive Encryption (Optional)"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Sign in with Google"));
+    expect(mockSignIn).toHaveBeenCalledWith("google");
+
+    // Change destination and toggle social identity sync
+    fireEvent.change(screen.getByLabelText("Cloud Sync Destination"), {
+      target: { value: "gdrive" },
+    });
+    fireEvent.click(
+      screen.getByLabelText(/mundus social identity/i),
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: /save & open account settings/i }),
+    );
+
+    await waitFor(() => {
+      expect(mockUpdateConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cloud_provider: "gdrive",
+          backup_include_saved_variables: true,
+          backup_include_addon_list: true,
+          backup_include_profiles: true,
+          backup_include_preferences: true,
+          backup_include_social_identity: true,
+          acknowledged_privacy_services: expect.objectContaining({
+            mundus_account: true,
+            cloud_backups: true,
+          }),
+        }),
+      );
+      expect(handleComplete).toHaveBeenCalled();
+      expect(window.location.hash).toBe("#/settings/account");
+    });
   });
 });
