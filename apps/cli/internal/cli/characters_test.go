@@ -118,7 +118,7 @@ func TestCharactersCLI(t *testing.T) {
 	OutWriter = &buf
 	viper.Set("output", "json")
 
-	if err := runCharactersList(mgr, "", "", ""); err != nil {
+	if err := runCharactersList(mgr, "", "", "", nil, false); err != nil {
 		t.Fatalf("runCharactersList failed: %v", err)
 	}
 	var listed []characters.Character
@@ -373,41 +373,41 @@ func TestCharactersCLI_TagsFilteringAndAutoSwitch(t *testing.T) {
 	OutWriter = &buf
 	viper.Set("output", "table")
 
-	// Tag Alpha as DPS + PvE while auto-switch is off by default
-	if err := runCharactersTag(mgr, "Alpha", "dps", true, "pve", true); err != nil {
+	// Tag Alpha as DPS + PvE (via shorthand) + custom tag while auto-switch is off by default
+	if err := runCharactersTag(mgr, "Alpha", []string{"trial-ready"}, nil, "", false, false, "dps", true, "pve", true); err != nil {
 		t.Fatalf("runCharactersTag failed: %v", err)
 	}
-	if !strings.Contains(buf.String(), "DPS") || !strings.Contains(buf.String(), "PvE") {
-		t.Fatalf("expected DPS and PvE in tag output, got:\n%s", buf.String())
+	if !strings.Contains(buf.String(), "role:dps") || !strings.Contains(buf.String(), "environment:pve") || !strings.Contains(buf.String(), "trial-ready") {
+		t.Fatalf("expected role:dps, environment:pve, trial-ready in tag output, got:\n%s", buf.String())
 	}
 
-	// Filter list by --role dps and --role unassigned
+	// Filter list by --role dps, --tag trial-ready, and --untagged
 	buf.Reset()
 	viper.Set("output", "json")
-	if err := runCharactersList(mgr, "", "dps", ""); err != nil {
-		t.Fatalf("runCharactersList --role dps failed: %v", err)
+	if err := runCharactersList(mgr, "", "dps", "", []string{"trial-ready"}, false); err != nil {
+		t.Fatalf("runCharactersList --role dps --tag trial-ready failed: %v", err)
 	}
 	var dpsChars []characters.Character
 	if err := json.Unmarshal(buf.Bytes(), &dpsChars); err != nil {
 		t.Fatal(err)
 	}
 	if len(dpsChars) != 1 || dpsChars[0].Name != "Alpha" {
-		t.Fatalf("expected only Alpha for --role dps, got %+v", dpsChars)
+		t.Fatalf("expected only Alpha for --role dps --tag trial-ready, got %+v", dpsChars)
 	}
 
 	buf.Reset()
-	if err := runCharactersList(mgr, "", "unassigned", ""); err != nil {
-		t.Fatalf("runCharactersList --role unassigned failed: %v", err)
+	if err := runCharactersList(mgr, "", "", "", nil, true); err != nil {
+		t.Fatalf("runCharactersList --untagged failed: %v", err)
 	}
 	var unassigned []characters.Character
 	if err := json.Unmarshal(buf.Bytes(), &unassigned); err != nil {
 		t.Fatal(err)
 	}
 	if len(unassigned) != 1 || unassigned[0].Name != "Beta" {
-		t.Fatalf("expected only Beta for --role unassigned, got %+v", unassigned)
+		t.Fatalf("expected only Beta for --untagged, got %+v", unassigned)
 	}
 
-	// Configure auto-switch mapping by profile name, enable, and tag Alpha -> Tank + PvP
+	// Configure auto-switch mapping by profile name, enable, and tag Alpha -> role:tank, environment:pvp
 	buf.Reset()
 	viper.Set("output", "table")
 	if err := runCharactersAutoSwitchMap(mgr, pm, "tank+pvp", "DPS Raid"); err != nil {
@@ -420,24 +420,24 @@ func TestCharactersCLI_TagsFilteringAndAutoSwitch(t *testing.T) {
 	if err := runCharactersAutoSwitchStatus(mgr, pm); err != nil {
 		t.Fatalf("runCharactersAutoSwitchStatus failed: %v", err)
 	}
-	if !strings.Contains(buf.String(), "tank+pvp") || !strings.Contains(buf.String(), "DPS Raid") {
-		t.Fatalf("expected mapping in auto-switch status, got:\n%s", buf.String())
+	if !strings.Contains(buf.String(), "role:tank") || !strings.Contains(buf.String(), "DPS Raid") {
+		t.Fatalf("expected role:tank and DPS Raid in auto-switch status, got:\n%s", buf.String())
 	}
 
 	buf.Reset()
-	if err := runCharactersTag(mgr, "Alpha", "tank", true, "pvp", true); err != nil {
+	if err := runCharactersTag(mgr, "Alpha", nil, nil, "role:tank,environment:pvp", true, false, "", false, "", false); err != nil {
 		t.Fatalf("runCharactersTag with auto-switch failed: %v", err)
 	}
 	if !strings.Contains(buf.String(), "DPS Raid") {
 		t.Fatalf("expected auto-switched profile DPS Raid in tag output, got:\n%s", buf.String())
 	}
 
-	// Verify clear removes mappings
-	if err := runCharactersAutoSwitchClear(mgr); err != nil {
+	// Verify clear removes profile auto-link tags and legacy mappings
+	if err := runCharactersAutoSwitchClear(mgr, pm); err != nil {
 		t.Fatalf("runCharactersAutoSwitchClear failed: %v", err)
 	}
-	cfg, _ := mgr.GetAutoSwitchConfig()
-	if len(cfg.Mappings) != 0 {
-		t.Fatalf("expected mappings cleared, got %+v", cfg.Mappings)
+	profsAfter, _ := pm.ListProfiles()
+	if len(profsAfter[0].AutoLinkTags) != 0 {
+		t.Fatalf("expected AutoLinkTags cleared on profile, got %v", profsAfter[0].AutoLinkTags)
 	}
 }

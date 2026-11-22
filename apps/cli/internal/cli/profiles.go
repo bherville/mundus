@@ -7,6 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/tags"
 )
 
 var (
@@ -17,6 +19,15 @@ var (
 	linkProfileID         string
 	unlinkCharacterKey    string
 	scopesActiveOnly      bool
+	profileLinkTags       []string
+	profileLinkMatch      string
+	profileLinkClear      bool
+	profileLinkApply      bool
+	profileRuleEnable     []string
+	profileRuleDisable    []string
+	profileRuleMatch      string
+	profileRuleClear      bool
+	profileRuleSync       bool
 )
 
 var profilesCmd = &cobra.Command{
@@ -46,22 +57,47 @@ var profilesListCmd = &cobra.Command{
 			return
 		}
 
-		headers := []string{"ID", "NAME", "PARENT", "SOURCE SCOPE", "CREATED", "LINKED CHARACTERS"}
+		headers := []string{"ID", "NAME", "PARENT", "SOURCE SCOPE", "AUTO-LINK TAGS", "ADDON RULES", "CREATED", "LINKED CHARACTERS"}
 		var rows [][]string
 		for _, p := range profs {
+			var allLinked []string
+			for _, k := range p.LinkedCharacters {
+				allLinked = append(allLinked, k)
+			}
+			for _, k := range p.AutoLinkedChars {
+				allLinked = append(allLinked, k+" (auto)")
+			}
 			linked := "-"
-			if len(p.LinkedCharacters) > 0 {
-				linked = strings.Join(p.LinkedCharacters, ", ")
+			if len(allLinked) > 0 {
+				linked = strings.Join(allLinked, ", ")
 			}
 			parent := "-"
 			if p.ParentID != "" {
 				parent = p.ParentID
+			}
+			autoLinkCol := "-"
+			if len(p.AutoLinkTags) > 0 {
+				mode := p.AutoLinkMatchMode
+				if mode == "" {
+					mode = tags.MatchModeAll
+				}
+				autoLinkCol = fmt.Sprintf("[%s] %s", mode, strings.Join(p.AutoLinkTags, ", "))
+			}
+			rulesCol := "-"
+			if len(p.AddonTagRules) > 0 {
+				parts := make([]string, 0, len(p.AddonTagRules))
+				for _, r := range p.AddonTagRules {
+					parts = append(parts, fmt.Sprintf("%s(%s):%s", r.Action, r.MatchMode, strings.Join(r.Tags, "+")))
+				}
+				rulesCol = strings.Join(parts, "; ")
 			}
 			rows = append(rows, []string{
 				p.ID,
 				p.Name,
 				parent,
 				p.SourceScope,
+				autoLinkCol,
+				rulesCol,
 				p.CreatedAt.Format(time.RFC3339),
 				linked,
 			})
@@ -446,6 +482,141 @@ var profilesUnhideScopeCmd = &cobra.Command{
 	},
 }
 
+func resolveProfileByIDOrName(pm *profile.Manager, idOrName string) (*profile.Profile, error) {
+	profs, err := pm.ListProfiles()
+	if err != nil {
+		return nil, err
+	}
+	trimmed := strings.TrimSpace(idOrName)
+	for i := range profs {
+		if profs[i].ID == trimmed || strings.EqualFold(profs[i].Name, trimmed) {
+			return &profs[i], nil
+		}
+	}
+	return nil, fmt.Errorf("profile %q not found", idOrName)
+}
+
+var profilesLinkTagsCmd = &cobra.Command{
+	Use:   "link-tags <profile-id-or-name>",
+	Short: "Configure character tag rules for automatic profile linking",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		prof, err := resolveProfileByIDOrName(ctx.ProfileManager, args[0])
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		var nextTags []string
+		if profileLinkClear {
+			nextTags = []string{}
+		} else {
+			if len(profileLinkTags) == 0 {
+				err := fmt.Errorf("specify one or more --tag values or --clear")
+				PrintError(err)
+				return err
+			}
+			for _, raw := range profileLinkTags {
+				nextTags = append(nextTags, splitCommaTags(raw)...)
+			}
+		}
+
+		updated, err := ctx.ProfileManager.SetProfileAutoLinkTags(prof.ID, nextTags, profileLinkMatch, profileLinkApply)
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		tagsCol := "-"
+		if len(updated.AutoLinkTags) > 0 {
+			tagsCol = strings.Join(updated.AutoLinkTags, ", ")
+		}
+		autoChars := "-"
+		if len(updated.AutoLinkedChars) > 0 {
+			autoChars = strings.Join(updated.AutoLinkedChars, ", ")
+		}
+		modeCol := updated.AutoLinkMatchMode
+		if modeCol == "" {
+			modeCol = "-"
+		}
+
+		headers := []string{"PROFILE", "MATCH MODE", "AUTO-LINK TAGS", "AUTO-LINKED CHARACTERS"}
+		rows := [][]string{{updated.Name, modeCol, tagsCol, autoChars}}
+		return Print(updated, headers, rows)
+	},
+}
+
+var profilesAddonRulesCmd = &cobra.Command{
+	Use:   "addon-rules <profile-id-or-name>",
+	Short: "Inspect or configure addon tag rules for dynamic enable/disable within a profile",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		prof, err := resolveProfileByIDOrName(ctx.ProfileManager, args[0])
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		if len(profileRuleEnable) == 0 && len(profileRuleDisable) == 0 && !profileRuleClear {
+			headers := []string{"ACTION", "MATCH MODE", "TAGS"}
+			var rows [][]string
+			for _, r := range prof.AddonTagRules {
+				rows = append(rows, []string{r.Action, r.MatchMode, strings.Join(r.Tags, ", ")})
+			}
+			if len(rows) == 0 {
+				rows = append(rows, []string{"-", "-", "-"})
+			}
+			return Print(prof.AddonTagRules, headers, rows)
+		}
+
+		var nextRules []profile.AddonTagRule
+		if !profileRuleClear {
+			for _, raw := range profileRuleEnable {
+				nextRules = append(nextRules, profile.AddonTagRule{
+					Action:    tags.RuleActionEnable,
+					MatchMode: profileRuleMatch,
+					Tags:      splitCommaTags(raw),
+				})
+			}
+			for _, raw := range profileRuleDisable {
+				nextRules = append(nextRules, profile.AddonTagRule{
+					Action:    tags.RuleActionDisable,
+					MatchMode: profileRuleMatch,
+					Tags:      splitCommaTags(raw),
+				})
+			}
+		}
+
+		updated, err := ctx.ProfileManager.SetProfileAddonTagRules(prof.ID, nextRules, profileRuleSync)
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		headers := []string{"PROFILE", "ACTION", "MATCH MODE", "TAGS"}
+		var rows [][]string
+		for _, r := range updated.AddonTagRules {
+			rows = append(rows, []string{updated.Name, r.Action, r.MatchMode, strings.Join(r.Tags, ", ")})
+		}
+		if len(rows) == 0 {
+			rows = append(rows, []string{updated.Name, "-", "-", "cleared"})
+		}
+		return Print(updated, headers, rows)
+	},
+}
+
 func init() {
 	rootCmd.AddCommand(profilesCmd)
 	profilesCmd.AddCommand(profilesListCmd)
@@ -476,4 +647,17 @@ func init() {
 	profilesCmd.AddCommand(profilesScopesCmd)
 	profilesCmd.AddCommand(profilesHideScopeCmd)
 	profilesCmd.AddCommand(profilesUnhideScopeCmd)
+
+	profilesLinkTagsCmd.Flags().StringArrayVar(&profileLinkTags, "tag", nil, "Character tag required for auto-linking (repeatable)")
+	profilesLinkTagsCmd.Flags().StringVar(&profileLinkMatch, "match", "all", "Tag match mode: all or any")
+	profilesLinkTagsCmd.Flags().BoolVar(&profileLinkClear, "clear", false, "Clear auto-link character tags on the profile")
+	profilesLinkTagsCmd.Flags().BoolVar(&profileLinkApply, "apply", false, "Apply the profile to matched auto-linked characters immediately")
+	profilesCmd.AddCommand(profilesLinkTagsCmd)
+
+	profilesAddonRulesCmd.Flags().StringArrayVar(&profileRuleEnable, "enable-tag", nil, "Comma-separated addon tags to enable (repeatable rule)")
+	profilesAddonRulesCmd.Flags().StringArrayVar(&profileRuleDisable, "disable-tag", nil, "Comma-separated addon tags to disable (repeatable rule)")
+	profilesAddonRulesCmd.Flags().StringVar(&profileRuleMatch, "match", "all", "Rule tag match mode: all or any")
+	profilesAddonRulesCmd.Flags().BoolVar(&profileRuleClear, "clear", false, "Clear all addon tag rules on the profile")
+	profilesAddonRulesCmd.Flags().BoolVar(&profileRuleSync, "sync", false, "Sync updated rules to all linked characters immediately")
+	profilesCmd.AddCommand(profilesAddonRulesCmd)
 }

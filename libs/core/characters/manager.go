@@ -10,6 +10,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/store"
+	"gitlab.com/bherville/mundus/libs/core/tags"
 )
 
 // Manager coordinates character discovery, SavedVariables parsing, and local portraits.
@@ -287,15 +288,11 @@ func NormalizeAutoSwitchMappingKey(key string) (string, error) {
 	return "", fmt.Errorf("invalid auto-switch mapping key %q (valid: dps+pve, dps+pvp, healer+pve, healer+pvp, tank+pve, tank+pvp, role:dps, role:healer, role:tank, env:pve, env:pvp)", key)
 }
 
-// SetCharacterTags persists a character's Role and Environment labels and, if optional
-// auto-switching is enabled and mapped, applies the matching saved profile strictly to
-// that character's scope ("char:...").
-func (m *Manager) SetCharacterTags(keyOrName, role, environment string) (TagUpdateResult, error) {
-	normRole, err := NormalizeRole(role)
-	if err != nil {
-		return TagUpdateResult{}, err
-	}
-	normEnv, err := NormalizeEnvironment(environment)
+// SetCharacterTags validates, normalizes, and persists a character's tags.
+// If optional auto-switching is enabled and a profile tag rule matches (without overriding a manual link),
+// it applies the resolved profile strictly to that character's scope ("char:...").
+func (m *Manager) SetCharacterTags(keyOrName string, rawTags []string) (TagUpdateResult, error) {
+	normalized, err := tags.NormalizeTags(rawTags)
 	if err != nil {
 		return TagUpdateResult{}, err
 	}
@@ -319,12 +316,12 @@ func (m *Manager) SetCharacterTags(keyOrName, role, environment string) (TagUpda
 		}
 	}
 
-	if normRole == RoleNone && normEnv == EnvironmentNone {
+	if len(normalized) == 0 {
 		delete(cfg.CharacterTags, c.Key)
 	} else {
 		cfg.CharacterTags[c.Key] = domain.CharacterTags{
-			Role:        normRole,
-			Environment: normEnv,
+			Tags:         normalized,
+			TagsMigrated: true,
 		}
 	}
 
@@ -332,17 +329,44 @@ func (m *Manager) SetCharacterTags(keyOrName, role, environment string) (TagUpda
 		return TagUpdateResult{}, err
 	}
 
-	c.Role = normRole
-	c.Environment = normEnv
+	c.Tags = normalized
+	c.Role, c.Environment = tags.DeriveLegacyRoleEnv(normalized)
 	res := TagUpdateResult{Character: *c}
 
-	// Safety: auto-switching is off by default and never alters addons when both tags are None.
-	if !cfg.CharacterAutoSwitch.Enabled || (normRole == RoleNone && normEnv == EnvironmentNone) {
+	pm := profile.NewManager(m.storer)
+	if links, linkErr := pm.ResolveEffectiveLinks(); linkErr == nil {
+		var matched *profile.EffectiveCharacterLink
+		if l, ok := links[c.Key]; ok {
+			matched = &l
+		} else {
+			for k, l := range links {
+				if strings.EqualFold(k, c.Key) {
+					copyLink := l
+					matched = &copyLink
+					break
+				}
+			}
+		}
+		if matched != nil {
+			res.MatchedProfileID = matched.ProfileID
+			res.MatchedProfileName = matched.ProfileName
+			res.LinkSource = matched.Source
+		}
+	}
+
+	// Re-read config in case ResolveEffectiveLinks migrated legacy auto-switch mappings.
+	if latestCfg, cfgErr := m.storer.GetConfig(); cfgErr == nil {
+		cfg = latestCfg
+	}
+
+	// Safety: auto-switching is off by default and never alters addons when tags are empty.
+	if !cfg.CharacterAutoSwitch.Enabled || len(normalized) == 0 || res.MatchedProfileID == "" {
 		return res, nil
 	}
 
-	profileID := resolveAutoSwitchProfileID(cfg.CharacterAutoSwitch.Mappings, normRole, normEnv)
-	if profileID == "" {
+	// Manual character-to-profile links always take precedence over tag-based switching.
+	if res.LinkSource == "manual" {
+		res.AutoSwitchSkipped = "manual_link"
 		return res, nil
 	}
 
@@ -353,38 +377,38 @@ func (m *Manager) SetCharacterTags(keyOrName, role, environment string) (TagUpda
 		return res, nil
 	}
 
-	pm := profile.NewManager(m.storer)
-	profiles, err := pm.ListProfiles()
-	if err != nil {
-		res.AutoSwitchError = fmt.Sprintf("failed to list profiles: %v", err)
+	if err := pm.ApplyProfileWithScope(res.MatchedProfileID, c.Key, false); err != nil {
+		res.AutoSwitchError = fmt.Sprintf("failed to apply profile %q: %v", res.MatchedProfileName, err)
 		return res, nil
 	}
 
-	var matchedProfile *profile.Profile
-	for i := range profiles {
-		if profiles[i].ID == profileID {
-			matchedProfile = &profiles[i]
-			break
+	res.SwitchedProfileID = res.MatchedProfileID
+	res.SwitchedProfileName = res.MatchedProfileName
+	return res, nil
+}
+
+// ListAllTags returns sorted unique canonical tags currently assigned across all active characters.
+func (m *Manager) ListAllTags() ([]string, error) {
+	chars, err := m.List()
+	if err != nil {
+		return nil, err
+	}
+	var groups [][]string
+	for _, c := range chars {
+		if len(c.Tags) > 0 {
+			groups = append(groups, c.Tags)
 		}
 	}
-	if matchedProfile == nil {
-		res.AutoSwitchSkipped = "missing_profile"
-		res.AutoSwitchError = fmt.Sprintf("mapped profile %q no longer exists", profileID)
-		return res, nil
+	merged := tags.MergeTags(groups...)
+	if merged == nil {
+		return []string{}, nil
 	}
-
-	if err := pm.ApplyProfileWithScope(profileID, c.Key, false); err != nil {
-		res.AutoSwitchError = fmt.Sprintf("failed to apply profile %q: %v", matchedProfile.Name, err)
-		return res, nil
-	}
-
-	res.SwitchedProfileID = matchedProfile.ID
-	res.SwitchedProfileName = matchedProfile.Name
-	return res, nil
+	return merged, nil
 }
 
 // GetAutoSwitchConfig returns the optional automatic profile switching configuration.
 func (m *Manager) GetAutoSwitchConfig() (domain.CharacterAutoSwitchConfig, error) {
+	_ = profile.NewManager(m.storer).MigrateLegacyAutoSwitchMappings()
 	cfg, err := m.storer.GetConfig()
 	if err != nil {
 		return domain.CharacterAutoSwitchConfig{}, err
@@ -415,11 +439,18 @@ func (m *Manager) SetAutoSwitchConfig(next domain.CharacterAutoSwitchConfig) (do
 		return domain.CharacterAutoSwitchConfig{}, err
 	}
 	cfg.CharacterAutoSwitch = domain.CharacterAutoSwitchConfig{
-		Enabled:  next.Enabled,
-		Mappings: cleanMappings,
+		Enabled:               next.Enabled,
+		Mappings:              cleanMappings,
+		MigratedToProfileTags: next.MigratedToProfileTags || cfg.CharacterAutoSwitch.MigratedToProfileTags,
 	}
 	if err := m.storer.SaveConfig(cfg); err != nil {
 		return domain.CharacterAutoSwitchConfig{}, err
+	}
+	if len(cleanMappings) > 0 && !cfg.CharacterAutoSwitch.MigratedToProfileTags {
+		_ = profile.NewManager(m.storer).MigrateLegacyAutoSwitchMappings()
+		if reloaded, rErr := m.storer.GetConfig(); rErr == nil {
+			return reloaded.CharacterAutoSwitch, nil
+		}
 	}
 	return cfg.CharacterAutoSwitch, nil
 }
@@ -621,11 +652,11 @@ func attachTags(c *Character, tagsMap map[string]domain.CharacterTags) {
 	if len(tagsMap) == 0 {
 		return
 	}
-	tags, ok := tagsMap[c.Key]
+	entry, ok := tagsMap[c.Key]
 	if !ok {
 		for k, v := range tagsMap {
 			if strings.EqualFold(k, c.Key) {
-				tags = v
+				entry = v
 				ok = true
 				break
 			}
@@ -634,10 +665,10 @@ func attachTags(c *Character, tagsMap map[string]domain.CharacterTags) {
 	if !ok {
 		return
 	}
-	if r, err := NormalizeRole(tags.Role); err == nil {
-		c.Role = r
-	}
-	if e, err := NormalizeEnvironment(tags.Environment); err == nil {
-		c.Environment = e
+
+	effective := profile.EffectiveCharacterTags(entry)
+	if len(effective) > 0 {
+		c.Tags = effective
+		c.Role, c.Environment = tags.DeriveLegacyRoleEnv(effective)
 	}
 }

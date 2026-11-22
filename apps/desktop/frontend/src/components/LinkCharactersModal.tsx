@@ -19,10 +19,13 @@ import {
 } from "lucide-react";
 import { useAddonStore } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
+import { useCharacterStore } from "../stores/characterStore";
 import { domain, profile } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "./help/HelpButton";
 import { AccountManagerModal } from "./AccountManagerModal";
+import { TagInput } from "./tags/TagInput";
+import { CHARACTER_TAG_PRESETS, matchesTagRule } from "./tags/tagUtils";
 import {
   getCharacterCounts,
   getHiddenCharacterKeySet,
@@ -41,14 +44,27 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
   targetProfile,
 }) => {
   const { scopes, setScopeHidden } = useAddonStore();
-  const { profiles, profileLinks, setProfileLinkedCharacters } =
-    useProfileStore();
+  const {
+    profiles,
+    profileLinks,
+    effectiveLinks,
+    setProfileLinkedCharacters,
+    setProfileAutoLinkTags,
+    fetchProfileLinks,
+  } = useProfileStore();
+  const characters = useCharacterStore((s) => s.characters);
+  const fetchCharacters = useCharacterStore((s) => s.fetchCharacters);
 
   const parentProfile = targetProfile?.parent_id
     ? profiles.find((p) => p.id === targetProfile.parent_id)
     : null;
 
   const [selectedChars, setSelectedChars] = useState<Set<string>>(new Set());
+  const [autoLinkTags, setAutoLinkTags] = useState<string[]>([]);
+  const [autoLinkMatchMode, setAutoLinkMatchMode] = useState<"all" | "any">(
+    "all",
+  );
+  const [applyAutoLinkedNow, setApplyAutoLinkedNow] = useState<boolean>(false);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [showHidden, setShowHidden] = useState<boolean>(false);
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
@@ -122,6 +138,17 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
       });
 
       setSelectedChars(initial);
+      setAutoLinkTags([...(targetProfile.auto_link_tags || [])]);
+      setAutoLinkMatchMode(
+        targetProfile.auto_link_match_mode === "any" ? "any" : "all",
+      );
+      setApplyAutoLinkedNow(false);
+      if (characters.length === 0 && typeof fetchCharacters === "function") {
+        void fetchCharacters();
+      }
+      if (typeof fetchProfileLinks === "function") {
+        void fetchProfileLinks();
+      }
     } else if (!isOpen) {
       setShowHidden(false);
     }
@@ -145,6 +172,22 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
       return changed ? next : prev;
     });
   }, [isOpen, hiddenCharKeys]);
+
+  const existingRosterTags = useMemo(() => {
+    const all = new Set<string>();
+    for (const c of characters) {
+      for (const t of c.tags || []) all.add(t);
+    }
+    return Array.from(all).sort();
+  }, [characters]);
+
+  const autoLinkPreviewChars = useMemo(() => {
+    if (autoLinkTags.length === 0) return [];
+    return characters.filter((c) => {
+      if (!c.key || hiddenCharKeys.has(c.key.toLowerCase())) return false;
+      return matchesTagRule(c.tags || [], autoLinkTags, autoLinkMatchMode);
+    });
+  }, [characters, hiddenCharKeys, autoLinkTags, autoLinkMatchMode]);
 
   if (!targetProfile) return null;
 
@@ -229,8 +272,29 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
         (k) => !hiddenCharKeys.has(k.toLowerCase()),
       );
       await setProfileLinkedCharacters(targetProfile.id, activeSelected);
+
+      const prevTags = [...(targetProfile.auto_link_tags || [])].sort();
+      const nextTags = [...autoLinkTags].sort();
+      const prevMode =
+        targetProfile.auto_link_match_mode === "any" ? "any" : "all";
+      const tagsChanged =
+        prevTags.join(",") !== nextTags.join(",") ||
+        (autoLinkTags.length > 0 && prevMode !== autoLinkMatchMode);
+
+      if (
+        (tagsChanged || applyAutoLinkedNow) &&
+        typeof setProfileAutoLinkTags === "function"
+      ) {
+        await setProfileAutoLinkTags(
+          targetProfile.id,
+          autoLinkTags,
+          autoLinkMatchMode,
+          applyAutoLinkedNow,
+        );
+      }
+
       toast.success(
-        `Linked ${activeSelected.length} character(s) to "${targetProfile.name}"`,
+        `Updated character links for "${targetProfile.name}"`,
       );
       onClose();
     } catch (err: any) {
@@ -355,8 +419,103 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
               </div>
             </div>
 
-            {/* Checklist */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            {/* Checklist & Auto-Link */}
+            <div className="flex-1 overflow-y-auto min-h-0 p-5 space-y-4">
+              {/* Auto-Link by Character Tags */}
+              <div className="bg-eso-charcoal/40 border border-eso-charcoal-light rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-eso-gold">
+                      Auto-Link by Character Tags
+                    </h4>
+                    <p className="text-[11px] text-eso-stone mt-0.5">
+                      Characters matching these tags automatically resolve to this
+                      profile unless overridden by a manual link.
+                    </p>
+                  </div>
+                  <select
+                    aria-label="Auto-link match mode"
+                    value={autoLinkMatchMode}
+                    onChange={(e) =>
+                      setAutoLinkMatchMode(e.target.value as "all" | "any")
+                    }
+                    className="bg-eso-navy border border-eso-charcoal-light text-eso-light text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-eso-gold"
+                  >
+                    <option value="all">Match ALL tags</option>
+                    <option value="any">Match ANY tag</option>
+                  </select>
+                </div>
+
+                <TagInput
+                  tags={autoLinkTags}
+                  onChange={setAutoLinkTags}
+                  presets={[...CHARACTER_TAG_PRESETS]}
+                  existingTags={existingRosterTags}
+                  placeholder="Add character tags (e.g. role:tank, environment:pve)..."
+                />
+
+                {autoLinkTags.length > 0 && (
+                  <div className="pt-1 space-y-1.5">
+                    <div className="text-[11px] text-eso-stone flex items-center justify-between">
+                      <span>
+                        Matching active characters ({autoLinkPreviewChars.length}
+                        ):
+                      </span>
+                    </div>
+                    {autoLinkPreviewChars.length === 0 ? (
+                      <p className="text-[11px] text-eso-stone/70 italic">
+                        No active characters match these tags yet.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {autoLinkPreviewChars.map((ch) => {
+                          const manualTarget = getLinkedProfileId(ch.key);
+                          const manualOther =
+                            manualTarget && manualTarget !== targetProfile.id
+                              ? profiles.find((p) => p.id === manualTarget)
+                              : null;
+                          const eff = effectiveLinks?.[ch.key];
+                          const effOther =
+                            eff &&
+                            eff.profile_id &&
+                            eff.profile_id !== targetProfile.id
+                              ? profiles.find((p) => p.id === eff.profile_id)
+                              : null;
+                          return (
+                            <span
+                              key={ch.key}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-eso-navy border border-eso-charcoal-light text-[11px] text-eso-light"
+                            >
+                              <span>{ch.name}</span>
+                              {manualOther ? (
+                                <span
+                                  className="text-[10px] text-amber-300"
+                                  title={`Manually linked to ${manualOther.name} (manual overrides auto-link)`}
+                                >
+                                  (Manual: {manualOther.name})
+                                </span>
+                              ) : isCharChecked(ch.key) ? (
+                                <span className="text-[10px] text-purple-300">
+                                  (Manual)
+                                </span>
+                              ) : effOther ? (
+                                <span className="text-[10px] text-amber-300">
+                                  (Tie → {effOther.name})
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-emerald-300">
+                                  (Auto-linked)
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {characterGroups.length === 0 ? (
                 <div className="text-center py-8 text-xs text-eso-stone space-y-2">
                   <p>
@@ -514,6 +673,24 @@ export const LinkCharactersModal: React.FC<LinkCharactersModalProps> = ({
                     </div>
                   );
                 })
+              )}
+
+              {autoLinkTags.length > 0 && (
+                <label className="flex items-start gap-2.5 text-xs text-eso-stone cursor-pointer select-none bg-eso-charcoal/30 p-3 rounded-lg border border-eso-charcoal-light/60">
+                  <input
+                    type="checkbox"
+                    checked={applyAutoLinkedNow}
+                    onChange={(e) => setApplyAutoLinkedNow(e.target.checked)}
+                    className="mt-0.5 rounded border-eso-charcoal-light bg-eso-navy text-eso-gold focus:ring-eso-gold"
+                  />
+                  <span>
+                    <strong className="text-eso-light block">
+                      Apply profile to newly auto-linked characters on save
+                    </strong>
+                    Immediately syncs this profile&apos;s addons to newly
+                    matched characters&apos; AddOnSettings.txt entries.
+                  </span>
+                </label>
               )}
             </div>
 

@@ -99,6 +99,7 @@ type Config struct {
 	MCPAllowWrites           bool                           `json:"mcp_allow_writes" mapstructure:"mcp_allow_writes"`
 	CharactersAutoPortrait   bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
 	CharacterTags            map[string]domain.CharacterTags `json:"character_tags,omitempty" mapstructure:"character_tags"`
+	AddonTags                map[string][]string            `json:"addon_tags,omitempty" mapstructure:"addon_tags"`
 	CharacterAutoSwitch      domain.CharacterAutoSwitchConfig `json:"character_auto_switch" mapstructure:"character_auto_switch"`
 	FeedbackEnabled          bool                           `json:"feedback_enabled" mapstructure:"feedback_enabled"`
 	FeedbackMetadataMode     string                         `json:"feedback_metadata_mode,omitempty" mapstructure:"feedback_metadata_mode"`
@@ -278,6 +279,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 				MCPHTTPPort:                 48321,
 				CharactersAutoPortrait:      true,
 				CharacterTags:               make(map[string]domain.CharacterTags),
+				AddonTags:                   make(map[string][]string),
 				CharacterAutoSwitch: domain.CharacterAutoSwitchConfig{
 					Enabled:  false,
 					Mappings: make(map[string]string),
@@ -330,6 +332,9 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 	if config.CharacterTags == nil {
 		config.CharacterTags = make(map[string]domain.CharacterTags)
 	}
+	if config.AddonTags == nil {
+		config.AddonTags = make(map[string][]string)
+	}
 	if config.CharacterAutoSwitch.Mappings == nil {
 		config.CharacterAutoSwitch.Mappings = make(map[string]string)
 	}
@@ -350,6 +355,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			Contexts            map[string]Context               `json:"contexts"`
 			APIKeys             map[string]string                `json:"api_keys"`
 			CharacterTags       map[string]domain.CharacterTags  `json:"character_tags"`
+			AddonTags           map[string][]string              `json:"addon_tags"`
 			CharacterAutoSwitch domain.CharacterAutoSwitchConfig `json:"character_auto_switch"`
 			LastSyncedRevision  map[string]int64                 `json:"last_synced_revision"`
 			LastSyncedHash      map[string]string                `json:"last_synced_hash"`
@@ -367,6 +373,9 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			}
 			if rawCfg.CharacterTags != nil {
 				config.CharacterTags = rawCfg.CharacterTags
+			}
+			if rawCfg.AddonTags != nil {
+				config.AddonTags = rawCfg.AddonTags
 			}
 			if rawCfg.CharacterAutoSwitch.Mappings != nil {
 				config.CharacterAutoSwitch.Mappings = rawCfg.CharacterAutoSwitch.Mappings

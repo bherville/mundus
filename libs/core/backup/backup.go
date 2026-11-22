@@ -64,6 +64,7 @@ type PreferencesBackup struct {
 	CustomAccounts          []domain.AccountScope            `json:"custom_accounts,omitempty"`
 	HiddenScopes            []string                         `json:"hidden_scopes,omitempty"`
 	CharacterTags           map[string]domain.CharacterTags  `json:"character_tags,omitempty"`
+	AddonTags               map[string][]string              `json:"addon_tags,omitempty"`
 	CharacterAutoSwitch     domain.CharacterAutoSwitchConfig `json:"character_auto_switch,omitempty"`
 	WidgetLayouts           map[string]store.WidgetSurfaceLayout `json:"widget_layouts,omitempty"`
 }
@@ -430,6 +431,7 @@ func (m *Manager) buildArchiveBytes(revision int64) ([]byte, []string, error) {
 			CustomAccounts:      cfg.CustomAccounts,
 			HiddenScopes:        cfg.HiddenScopes,
 			CharacterTags:       cfg.CharacterTags,
+			AddonTags:           cfg.AddonTags,
 			CharacterAutoSwitch: cfg.CharacterAutoSwitch,
 			WidgetLayouts:       cfg.WidgetLayouts,
 		}
@@ -839,7 +841,10 @@ func (m *Manager) RestoreBackupWithResult(filename string) (*RestoreResult, erro
 							if prefs.CharacterTags != nil {
 								latestCfg.CharacterTags = prefs.CharacterTags
 							}
-							if prefs.CharacterAutoSwitch.Mappings != nil {
+							if prefs.AddonTags != nil {
+								latestCfg.AddonTags = prefs.AddonTags
+							}
+							if prefs.CharacterAutoSwitch.Enabled || prefs.CharacterAutoSwitch.MigratedToProfileTags || prefs.CharacterAutoSwitch.Mappings != nil {
 								latestCfg.CharacterAutoSwitch = prefs.CharacterAutoSwitch
 							}
 							if prefs.WidgetLayouts != nil {

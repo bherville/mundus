@@ -1,24 +1,33 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Dialog,
   DialogBackdrop,
   DialogPanel,
   DialogTitle,
 } from "@headlessui/react";
-import { SlidersHorizontal, X, ShieldCheck, AlertCircle, Loader2 } from "lucide-react";
+import {
+  SlidersHorizontal,
+  X,
+  ShieldCheck,
+  AlertCircle,
+  Loader2,
+  Layers,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useCharacterStore } from "../../stores/characterStore";
 import { useProfileStore } from "../../stores/profileStore";
 import { HelpButton } from "../help/HelpButton";
-import {
-  AUTO_SWITCH_COMBO_KEYS,
-  AUTO_SWITCH_ENV_KEYS,
-  AUTO_SWITCH_ROLE_KEYS,
-} from "./characterTags";
+import { TagInput } from "../tags/TagInput";
+import { CHARACTER_TAG_PRESETS, sortTags } from "../tags/tagUtils";
 
 interface CharacterAutoSwitchModalProps {
   isOpen: boolean;
   onClose: () => void;
+}
+
+interface ProfileRuleDraft {
+  tags: string[];
+  matchMode: "all" | "any";
 }
 
 export const CharacterAutoSwitchModal: React.FC<CharacterAutoSwitchModalProps> = ({
@@ -26,32 +35,51 @@ export const CharacterAutoSwitchModal: React.FC<CharacterAutoSwitchModalProps> =
   onClose,
 }) => {
   const { t } = useTranslation();
-  const { autoSwitchConfig, saveAutoSwitchConfig } = useCharacterStore();
-  const { profiles, fetchProfiles } = useProfileStore();
+  const { characters, autoSwitchConfig, saveAutoSwitchConfig } =
+    useCharacterStore();
+  const { profiles, fetchProfiles, setProfileAutoLinkTags } = useProfileStore();
 
   const [enabled, setEnabled] = useState(false);
-  const [mappings, setMappings] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, ProfileRuleDraft>>({});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  const rosterTags = useMemo(() => {
+    const set = new Set<string>();
+    characters.forEach((c) => (c.tags || []).forEach((tag) => set.add(tag)));
+    return sortTags(Array.from(set));
+  }, [characters]);
 
   useEffect(() => {
     if (isOpen) {
       setEnabled(Boolean(autoSwitchConfig?.enabled));
-      setMappings({ ...(autoSwitchConfig?.mappings || {}) });
       setSaveError(null);
       fetchProfiles();
     }
   }, [isOpen, autoSwitchConfig, fetchProfiles]);
 
-  const handleMappingChange = (mappingKey: string, profileId: string) => {
-    setMappings((prev) => {
-      const next = { ...prev };
-      if (!profileId) {
-        delete next[mappingKey];
-      } else {
-        next[mappingKey] = profileId;
-      }
-      return next;
+  useEffect(() => {
+    if (!isOpen) return;
+    const next: Record<string, ProfileRuleDraft> = {};
+    profiles.forEach((p) => {
+      next[p.id] = {
+        tags: [...(p.auto_link_tags || [])],
+        matchMode: p.auto_link_match_mode === "any" ? "any" : "all",
+      };
+    });
+    setDrafts(next);
+  }, [isOpen, profiles]);
+
+  const handleDraftChange = (
+    profileId: string,
+    patch: Partial<ProfileRuleDraft>,
+  ) => {
+    setDrafts((prev) => {
+      const current = prev[profileId] || { tags: [], matchMode: "all" };
+      return {
+        ...prev,
+        [profileId]: { ...current, ...patch },
+      };
     });
   };
 
@@ -62,8 +90,26 @@ export const CharacterAutoSwitchModal: React.FC<CharacterAutoSwitchModalProps> =
     try {
       await saveAutoSwitchConfig({
         enabled,
-        mappings,
+        mappings: {},
+        migrated_to_profile_tags: true,
       });
+
+      for (const p of profiles) {
+        const draft = drafts[p.id];
+        if (!draft) continue;
+        const origTags = (p.auto_link_tags || []).join(",");
+        const nextTags = draft.tags.join(",");
+        const origMode = p.auto_link_match_mode === "any" ? "any" : "all";
+        if (origTags !== nextTags || origMode !== draft.matchMode) {
+          await setProfileAutoLinkTags(
+            p.id,
+            draft.tags,
+            draft.matchMode,
+            false,
+          );
+        }
+      }
+
       onClose();
     } catch (err: any) {
       setSaveError(
@@ -77,38 +123,6 @@ export const CharacterAutoSwitchModal: React.FC<CharacterAutoSwitchModalProps> =
       setSaving(false);
     }
   };
-
-  const renderMappingRow = (mappingKey: string, label: string) => (
-    <div
-      key={mappingKey}
-      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-eso-charcoal/40 border border-eso-charcoal"
-    >
-      <label
-        htmlFor={`autoswitch-map-${mappingKey}`}
-        className="text-xs font-semibold text-eso-light"
-      >
-        {label}
-      </label>
-      <select
-        id={`autoswitch-map-${mappingKey}`}
-        aria-label={label}
-        value={mappings[mappingKey] || ""}
-        onChange={(e) => handleMappingChange(mappingKey, e.target.value)}
-        className="sm:w-60 px-2.5 py-1.5 rounded-lg bg-eso-navy border border-eso-charcoal text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-      >
-        <option value="">
-          {t("characters.autoSwitch.noProfileOption", {
-            defaultValue: "None (Do not auto-switch)",
-          })}
-        </option>
-        {profiles.map((prof) => (
-          <option key={prof.id} value={prof.id}>
-            {prof.name}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
 
   return (
     <Dialog open={isOpen} onClose={onClose} className="relative z-50">
@@ -139,7 +153,7 @@ export const CharacterAutoSwitchModal: React.FC<CharacterAutoSwitchModalProps> =
                 <p className="text-xs text-eso-stone mt-0.5">
                   {t("characters.autoSwitch.subtitle", {
                     defaultValue:
-                      "Optionally apply saved addon profiles when a character's Role or Environment changes.",
+                      "Automatically apply a character's tag-linked addon profile whenever their tags change.",
                   })}
                 </p>
               </div>
@@ -186,7 +200,7 @@ export const CharacterAutoSwitchModal: React.FC<CharacterAutoSwitchModalProps> =
                   <p className="text-xs text-eso-stone">
                     {t("characters.autoSwitch.enableDesc", {
                       defaultValue:
-                        "Off by default. When enabled, changing a character's Role or Environment applies the mapped saved profile strictly to that character's scope, leaving all other characters and unmapped selections untouched.",
+                        "Off by default. When enabled, updating a character's tags applies their highest-priority tag-linked profile strictly to that character's scope, without modifying manually pinned characters.",
                     })}
                   </p>
                 </div>
@@ -202,92 +216,117 @@ export const CharacterAutoSwitchModal: React.FC<CharacterAutoSwitchModalProps> =
               <p className="text-xs text-eso-stone bg-eso-charcoal/30 border border-eso-charcoal/80 rounded-lg px-3 py-2">
                 {t("characters.autoSwitch.precedenceNote", {
                   defaultValue:
-                    "Precedence order: Role + Environment match > Role match > Environment match. Selecting None never modifies addons.",
+                    "Precedence: Manual profile link > Most matched tags > Match ALL over Match ANY. Removing all tags never alters AddOnSettings.txt.",
                 })}
               </p>
 
-              {profiles.length === 0 && (
+              {profiles.length === 0 ? (
                 <div className="p-3 rounded-lg bg-amber-950/25 border border-amber-500/35 text-xs text-amber-200">
                   {t("characters.autoSwitch.noProfilesHint", {
                     defaultValue:
-                      "No saved addon profiles found yet. Create profiles in Addon Profiles first to map them here.",
+                      "No saved addon profiles found yet. Create profiles in Addon Profiles first to assign character auto-link tags.",
                   })}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
+                    {t("characters.autoSwitch.profileRulesTitle", {
+                      defaultValue: "Profile Tag Auto-Link Rules",
+                    })}
+                  </h3>
+                  <div className="space-y-2.5">
+                    {profiles.map((prof) => {
+                      const draft = drafts[prof.id] || {
+                        tags: prof.auto_link_tags || [],
+                        matchMode:
+                          prof.auto_link_match_mode === "any" ? "any" : "all",
+                      };
+                      return (
+                        <div
+                          key={prof.id}
+                          className="p-3 rounded-xl bg-eso-charcoal/40 border border-eso-charcoal space-y-2"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-eso-light">
+                              <Layers className="w-3.5 h-3.5 text-eso-gold" />
+                              {prof.name}
+                            </span>
+                            <div className="inline-flex rounded-lg bg-eso-navy border border-eso-charcoal p-0.5 text-[11px]">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDraftChange(prof.id, {
+                                    matchMode: "all",
+                                  })
+                                }
+                                className={`px-2 py-0.5 rounded font-medium cursor-pointer transition-colors ${
+                                  draft.matchMode === "all"
+                                    ? "bg-eso-gold text-eso-navy"
+                                    : "text-eso-stone hover:text-eso-light"
+                                }`}
+                              >
+                                Match ALL
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDraftChange(prof.id, {
+                                    matchMode: "any",
+                                  })
+                                }
+                                className={`px-2 py-0.5 rounded font-medium cursor-pointer transition-colors ${
+                                  draft.matchMode === "any"
+                                    ? "bg-eso-gold text-eso-navy"
+                                    : "text-eso-stone hover:text-eso-light"
+                                }`}
+                              >
+                                Match ANY
+                              </button>
+                            </div>
+                          </div>
+                          <TagInput
+                            tags={draft.tags}
+                            onChange={(nextTags) =>
+                              handleDraftChange(prof.id, { tags: nextTags })
+                            }
+                            presets={CHARACTER_TAG_PRESETS}
+                            existingTags={rosterTags}
+                            compact
+                            ariaLabel={`Auto-link tags for ${prof.name}`}
+                            placeholder={t(
+                              "characters.autoSwitch.rulePlaceholder",
+                              {
+                                defaultValue:
+                                  "Assign character tags to auto-link (e.g. role:tank, environment:pve)...",
+                              },
+                            )}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
-
-              {/* Role + Environment Combinations */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
-                  {t("characters.autoSwitch.comboSectionTitle", {
-                    defaultValue:
-                      "Role + Environment Combinations (Highest Priority)",
-                  })}
-                </h3>
-                <div className="grid grid-cols-1 gap-2">
-                  {AUTO_SWITCH_COMBO_KEYS.map((item) =>
-                    renderMappingRow(
-                      item.key,
-                      `${t(item.roleKey, { defaultValue: item.roleFallback })} + ${t(item.envKey, { defaultValue: item.envFallback })}`,
-                    ),
-                  )}
-                </div>
-              </div>
-
-              {/* Role Fallbacks */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
-                  {t("characters.autoSwitch.roleSectionTitle", {
-                    defaultValue: "Role Fallbacks",
-                  })}
-                </h3>
-                <div className="grid grid-cols-1 gap-2">
-                  {AUTO_SWITCH_ROLE_KEYS.map((item) =>
-                    renderMappingRow(
-                      item.key,
-                      t(item.labelKey, { defaultValue: item.fallback }),
-                    ),
-                  )}
-                </div>
-              </div>
-
-              {/* Environment Fallbacks */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
-                  {t("characters.autoSwitch.envSectionTitle", {
-                    defaultValue: "Environment Fallbacks",
-                  })}
-                </h3>
-                <div className="grid grid-cols-1 gap-2">
-                  {AUTO_SWITCH_ENV_KEYS.map((item) =>
-                    renderMappingRow(
-                      item.key,
-                      t(item.labelKey, { defaultValue: item.fallback }),
-                    ),
-                  )}
-                </div>
-              </div>
             </div>
 
-            <div className="p-4 border-t border-eso-charcoal flex justify-end gap-2 bg-eso-navy shrink-0">
+            <div className="p-4 border-t border-eso-charcoal bg-eso-charcoal/20 flex justify-end gap-2.5 shrink-0">
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-xs text-eso-light bg-eso-charcoal hover:bg-eso-charcoal/80 rounded-lg transition-colors border border-eso-charcoal cursor-pointer"
+                className="px-4 py-2 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal/80 text-eso-light text-xs font-semibold transition-colors cursor-pointer"
               >
                 {t("common.cancel", { defaultValue: "Cancel" })}
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-eso-gold hover:bg-eso-gold-dim text-eso-navy rounded-lg transition-colors inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-eso-gold hover:bg-yellow-500 text-eso-navy text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                 <span>
                   {saving
-                    ? t("characters.autoSwitch.saving", {
-                        defaultValue: "Saving...",
-                      })
-                    : t("characters.autoSwitch.save", {
+                    ? t("common.saving", { defaultValue: "Saving..." })
+                    : t("characters.autoSwitch.saveButton", {
                         defaultValue: "Save Settings",
                       })}
                 </span>

@@ -152,4 +152,30 @@ describe("ProfilesView", () => {
     expect(screen.getByText("WarriorOne")).toBeInTheDocument();
     expect(screen.queryByText("WarriorTwo")).not.toBeInTheDocument();
   });
+
+  it("renders auto-link tags, auto-linked characters, and addon tag rule counts on profile cards", () => {
+    useProfileStore.setState({
+      profiles: [
+        new profile.Profile({
+          id: "p-tagged",
+          name: "Trials Roster",
+          created_at: new Date("2026-01-04T00:00:00Z").toISOString(),
+          linked_characters: [],
+          auto_linked_characters: ["char:NA Megaserver-RaidTank"],
+          auto_link_tags: ["role:tank", "environment:pve"],
+          auto_link_match_mode: "all",
+          addon_tag_rules: [
+            { id: "r1", action: "enable", match_mode: "all", tags: ["essential"] },
+          ],
+        }),
+      ],
+    });
+
+    render(<ProfilesView />);
+
+    expect(screen.getByText("RaidTank")).toBeInTheDocument();
+    expect(screen.getByText("Auto-link (all):")).toBeInTheDocument();
+    expect(screen.getByText("1 Addon Rule")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Addon Tag Rules/i })).toBeInTheDocument();
+  });
 });

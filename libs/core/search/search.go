@@ -7,6 +7,7 @@ import (
 	"github.com/google/shlex"
 	"github.com/lithammer/fuzzysearch/fuzzy"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/tags"
 )
 
 // TagFilter represents a parsed key:value token from a search query.
@@ -131,9 +132,9 @@ func AllTagDocs() []TagDoc {
 		{
 			Key:         "has",
 			Aliases:     nil,
-			Values:      "update, missing, conflict",
-			Description: "Filter addons having updates available, missing dependencies, or folder conflicts.",
-			Example:     "has:update",
+			Values:      "update, missing, conflict, deps, tags",
+			Description: "Filter addons having updates available, missing dependencies, folder conflicts, dependencies, or user tags.",
+			Example:     "has:tags",
 		},
 		{
 			Key:         "is",
@@ -141,6 +142,13 @@ func AllTagDocs() []TagDoc {
 			Values:      "enabled, disabled, lib, unmanaged, updated",
 			Description: "Filter addons by active status, type (library vs addon), or state.",
 			Example:     "is:enabled",
+		},
+		{
+			Key:         "tag",
+			Aliases:     []string{"t"},
+			Values:      "<tag|namespace:value|none>",
+			Description: "Filter addons by user-assigned or source-derived tags (exact tag, namespace prefix, or 'none').",
+			Example:     "tag:environment:pvp",
 		},
 		{
 			Key:         "following",
@@ -166,6 +174,7 @@ func isKnownTag(k string) bool {
 		"folder", "dir",
 		"has",
 		"is",
+		"tag", "t",
 		"following",
 		"category", "cat",
 		"provider", "source", "src":
@@ -185,6 +194,8 @@ func canonicalTagKey(k string) string {
 		return "category"
 	case "dir":
 		return "folder"
+	case "t":
+		return "tag"
 	case "source", "src":
 		return "provider"
 	default:
@@ -271,7 +282,17 @@ func evaluateCatalogTag(addon domain.AddonMetadata, tag TagFilter, ctx SearchCon
 		if val == "deps" || val == "dependencies" {
 			return len(addon.Dependencies) > 0
 		}
+		if val == "tag" || val == "tags" {
+			return len(addon.Tags) > 0
+		}
 		return true
+
+	case "tag":
+		eff := tags.ComputeAddonSourceTags(addon.Category, false, addon.Tags)
+		if val == "none" || val == "untagged" {
+			return len(eff) == 0
+		}
+		return matchTagFilter(eff, tag.Value)
 
 	case "is":
 		if val == "lib" || val == "library" || val == "dependency" {
@@ -349,7 +370,21 @@ func evaluateInstalledTag(addon domain.Addon, tag TagFilter, ctx SearchContext) 
 		if val == "deps" || val == "dependencies" {
 			return len(addon.Metadata.Dependencies) > 0
 		}
+		if val == "tag" || val == "tags" {
+			return len(addon.Tags) > 0
+		}
 		return true
+
+	case "tag":
+		if val == "none" || val == "untagged" {
+			return len(addon.Tags) == 0
+		}
+		eff := tags.MergeTags(
+			addon.SourceTags,
+			addon.Tags,
+			tags.ComputeAddonSourceTags(addon.Metadata.Category, addon.IsLibrary, addon.Metadata.Tags),
+		)
+		return matchTagFilter(eff, tag.Value)
 
 	case "is":
 		if val == "lib" || val == "library" || val == "dependency" {
@@ -503,6 +538,8 @@ func FilterAndRankInstalled(addons []domain.Addon, query string, ctx SearchConte
 
 		if len(pq.Tokens) > 0 {
 			targets := []string{addon.Metadata.Name, addon.Metadata.Author, addon.Metadata.Description}
+			targets = append(targets, addon.Tags...)
+			targets = append(targets, addon.SourceTags...)
 			score, matched := scoreText(targets, pq.Tokens)
 			if !matched {
 				continue
@@ -524,4 +561,27 @@ func FilterAndRankInstalled(addons []domain.Addon, query string, ctx SearchConte
 		results[i] = s.item
 	}
 	return results
+}
+
+func matchTagFilter(entityTags []string, rawQueryVal string) bool {
+	if len(entityTags) == 0 {
+		return false
+	}
+	norm, err := tags.NormalizeTag(rawQueryVal)
+	if err != nil {
+		return false
+	}
+	if strings.Contains(norm, ":") {
+		return tags.MatchesTagRule(entityTags, []string{norm}, tags.MatchModeAll)
+	}
+	// Plain query token matches either exact plain tag OR any tag sharing that namespace (e.g. tag:role).
+	for _, t := range entityTags {
+		if t == norm {
+			return true
+		}
+		if ns, _ := tags.ParseTag(t); ns == norm {
+			return true
+		}
+	}
+	return false
 }

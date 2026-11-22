@@ -4,7 +4,8 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { LinkCharactersModal } from "./LinkCharactersModal";
 import { useAddonStore } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
-import { domain, profile } from "../../wailsjs/go/models";
+import { useCharacterStore } from "../stores/characterStore";
+import { characters, domain, profile } from "../../wailsjs/go/models";
 
 vi.mock("react-hot-toast", () => ({
   default: {
@@ -214,11 +215,68 @@ describe("LinkCharactersModal", () => {
     const unhideBtn = screen.getByRole("button", { name: "Unhide DeletedChar" });
     fireEvent.click(unhideBtn);
 
-    await waitFor(() => {
+      await waitFor(() => {
       expect(mockSetScopeHidden).toHaveBeenCalledWith(
         "char:NA Megaserver-DeletedChar",
         false,
       );
+    });
+  });
+
+  it("configures auto-link tags, previews matching characters, and saves auto-link rules", async () => {
+    const mockSetAutoLink = vi.fn().mockResolvedValue(targetProfile);
+    const mockFetchProfileLinks = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+
+    useCharacterStore.setState({
+      characters: [
+        characters.Character.createFrom({
+          key: "char:NA Megaserver-CharTwo",
+          name: "CharTwo",
+          server: "NA Megaserver",
+          account_name: "@Account1",
+          tags: ["role:tank", "environment:pve"],
+        }),
+      ],
+      fetchCharacters: vi.fn().mockResolvedValue(undefined),
+    });
+
+    useProfileStore.setState({
+      setProfileAutoLinkTags: mockSetAutoLink,
+      fetchProfileLinks: mockFetchProfileLinks,
+    });
+
+    render(
+      <LinkCharactersModal
+        isOpen={true}
+        onClose={onClose}
+        targetProfile={targetProfile}
+      />,
+    );
+
+    const tagInput = screen.getByPlaceholderText(/Add character tags/i);
+    fireEvent.change(tagInput, { target: { value: "role:tank" } });
+    fireEvent.keyDown(tagInput, { key: "Enter" });
+
+    expect(screen.getByText(/Matching active characters \(1\):/i)).toBeInTheDocument();
+    expect(screen.getByText("(Auto-linked)")).toBeInTheDocument();
+
+    const modeSelect = screen.getByLabelText("Auto-link match mode");
+    fireEvent.change(modeSelect, { target: { value: "any" } });
+
+    const applyCheck = screen.getByLabelText(/Apply profile to newly auto-linked characters on save/i);
+    fireEvent.click(applyCheck);
+
+    fireEvent.click(screen.getByText("Save Links"));
+
+    await waitFor(() => {
+      expect(mockSetAutoLink).toHaveBeenCalledWith(
+        "prof-tank",
+        ["role:tank"],
+        "any",
+        true,
+      );
+      expect(onClose).toHaveBeenCalled();
     });
   });
 });

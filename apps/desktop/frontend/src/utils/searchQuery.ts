@@ -1,6 +1,11 @@
 import Fuse from "fuse.js";
 import searchQueryParser, { SearchParserResult } from "search-query-parser";
 import { domain } from "../../wailsjs/go/models";
+import {
+  computeAddonSourceTags,
+  matchesSearchTagFilter,
+  mergeEffectiveTags,
+} from "../components/tags/tagUtils";
 
 export interface TagFilter {
   key: string;
@@ -37,6 +42,8 @@ const KNOWN_TAGS = [
   "provider",
   "source",
   "src",
+  "tag",
+  "t",
 ];
 
 const KNOWN_TAGS_SET = new Set(KNOWN_TAGS);
@@ -54,6 +61,8 @@ function canonicalTagKey(k: string): string {
     case "source":
     case "src":
       return "provider";
+    case "t":
+      return "tag";
     default:
       return k;
   }
@@ -239,7 +248,26 @@ function evaluateInstalledTag(
           addon.metadata.dependencies.length > 0
         );
       }
+      if (val === "tag" || val === "tags") {
+        return Array.isArray(addon.tags) && addon.tags.length > 0;
+      }
       return true;
+
+    case "tag": {
+      if (val === "none" || val === "untagged") {
+        return !addon.tags || addon.tags.length === 0;
+      }
+      const effectiveTags = mergeEffectiveTags(
+        addon.source_tags,
+        addon.tags,
+        computeAddonSourceTags(
+          addon.metadata?.category,
+          addon.is_library,
+          addon.metadata?.tags,
+        ),
+      );
+      return matchesSearchTagFilter(effectiveTags, tag.value);
+    }
 
     case "is":
       if (val === "lib" || val === "library" || val === "dependency") {
@@ -286,9 +314,11 @@ export function filterInstalledAddons(
 
   const fuse = new Fuse(filtered, {
     keys: [
-      { name: "metadata.name", weight: 0.7 },
-      { name: "metadata.author", weight: 0.2 },
-      { name: "metadata.description", weight: 0.1 },
+      { name: "metadata.name", weight: 0.6 },
+      { name: "tags", weight: 0.15 },
+      { name: "source_tags", weight: 0.1 },
+      { name: "metadata.author", weight: 0.1 },
+      { name: "metadata.description", weight: 0.05 },
     ],
     threshold: 0.35,
     ignoreLocation: true,
@@ -360,7 +390,24 @@ function evaluateCatalogTag(
           Array.isArray(addon.dependencies) && addon.dependencies.length > 0
         );
       }
+      if (val === "tag" || val === "tags") {
+        return (
+          computeAddonSourceTags(addon.category, false, addon.tags).length > 0
+        );
+      }
       return true;
+
+    case "tag": {
+      const effectiveTags = computeAddonSourceTags(
+        addon.category,
+        false,
+        addon.tags,
+      );
+      if (val === "none" || val === "untagged") {
+        return effectiveTags.length === 0;
+      }
+      return matchesSearchTagFilter(effectiveTags, tag.value);
+    }
 
     case "is":
       if (val === "lib" || val === "library" || val === "dependency") {
@@ -404,9 +451,10 @@ export function filterCatalogAddons(
 
   const fuse = new Fuse(filtered, {
     keys: [
-      { name: "name", weight: 0.5 },
-      { name: "id", weight: 0.2 },
-      { name: "author", weight: 0.2 },
+      { name: "name", weight: 0.45 },
+      { name: "tags", weight: 0.15 },
+      { name: "id", weight: 0.15 },
+      { name: "author", weight: 0.15 },
       { name: "description", weight: 0.1 },
     ],
     threshold: 0.35,

@@ -11,6 +11,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
+	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/search"
 )
 
@@ -750,23 +751,31 @@ func (s *Server) toolListProfiles(_ context.Context, args map[string]any) (strin
 	includeAddons := getBoolArg(args, "include_addons", false)
 	if includeAddons {
 		type enrichedProfile struct {
-			ID               string          `json:"id"`
-			Name             string          `json:"name"`
-			SourceScope      string          `json:"source_scope,omitempty"`
-			ParentID         string          `json:"parent_id,omitempty"`
-			LinkedCharacters []string        `json:"linked_characters,omitempty"`
-			Addons           map[string]bool `json:"addons,omitempty"`
+			ID                string               `json:"id"`
+			Name              string               `json:"name"`
+			SourceScope       string               `json:"source_scope,omitempty"`
+			ParentID          string               `json:"parent_id,omitempty"`
+			LinkedCharacters  []string             `json:"linked_characters,omitempty"`
+			AutoLinkedChars   []string             `json:"auto_linked_characters,omitempty"`
+			AutoLinkTags      []string             `json:"auto_link_tags,omitempty"`
+			AutoLinkMatchMode string               `json:"auto_link_match_mode,omitempty"`
+			AddonTagRules     []profile.AddonTagRule `json:"addon_tag_rules,omitempty"`
+			Addons            map[string]bool      `json:"addons,omitempty"`
 		}
 		out := make([]enrichedProfile, 0, len(profiles))
 		for _, p := range profiles {
 			addonMap, _ := s.deps.ProfileManager.GetProfileAddonMap(p.ID)
 			out = append(out, enrichedProfile{
-				ID:               p.ID,
-				Name:             p.Name,
-				SourceScope:      p.SourceScope,
-				ParentID:         p.ParentID,
-				LinkedCharacters: p.LinkedCharacters,
-				Addons:           addonMap,
+				ID:                p.ID,
+				Name:              p.Name,
+				SourceScope:       p.SourceScope,
+				ParentID:          p.ParentID,
+				LinkedCharacters:  p.LinkedCharacters,
+				AutoLinkedChars:   p.AutoLinkedChars,
+				AutoLinkTags:      p.AutoLinkTags,
+				AutoLinkMatchMode: p.AutoLinkMatchMode,
+				AddonTagRules:     p.AddonTagRules,
+				Addons:            addonMap,
 			})
 		}
 		return marshalJSON(map[string]any{

@@ -11,8 +11,10 @@ import {
   ListProfiles,
   GetSettings,
   GetActiveContext,
+  SetAddonTags,
+  SetAddonsEnabledByTagForScope,
 } from "../../wailsjs/go/main/App";
-import { domain, store } from "../../wailsjs/go/models";
+import { domain, manager, store } from "../../wailsjs/go/models";
 
 vi.mock("../../wailsjs/go/main/App", () => ({
   ListInstalledAddons: vi
@@ -33,6 +35,14 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   GetAutoDetectedPath: vi.fn().mockResolvedValue(""),
   CheckUpdates: vi.fn().mockResolvedValue([]),
   GetFollowedAuthors: vi.fn().mockResolvedValue([]),
+  SetAddonTags: vi.fn().mockResolvedValue({
+    addon_folder: "LibAddonMenu-2.0",
+    tags: [],
+    source_tags: [],
+    affected_profiles: [],
+    synced_profiles: [],
+  }),
+  SetAddonsEnabledByTagForScope: vi.fn().mockResolvedValue([]),
 }));
 
 describe("addonStore scoped functionality", () => {
@@ -216,5 +226,80 @@ describe("addonStore scoped functionality", () => {
     expect(useAddonStore.getState().activeScope).toBe("");
     expect(GetAddonScopes).toHaveBeenCalled();
     expect(ListProfiles).toHaveBeenCalled();
+  });
+
+  it("setAddonTags persists tags, updates installed state and activeAddonDetails, and refreshes profiles when affected", async () => {
+    const initialAddon = domain.Addon.createFrom({
+      metadata: domain.AddonMetadata.createFrom({
+        id: "101",
+        name: "LibAddonMenu",
+      }),
+      status: "installed",
+      installed_path: "/game/AddOns/LibAddonMenu-2.0",
+      is_enabled: true,
+      tags: [],
+      source_tags: ["category:libraries", "type:library"],
+    });
+
+    useAddonStore.setState({
+      installed: [initialAddon],
+      activeAddonDetails: initialAddon,
+    });
+
+    vi.mocked(SetAddonTags).mockResolvedValueOnce(
+      manager.AddonTagUpdateResult.createFrom({
+        addon_folder: "LibAddonMenu-2.0",
+        tags: ["essential"],
+        source_tags: ["category:libraries", "type:library"],
+        affected_profiles: ["Trials"],
+        synced_profiles: ["Trials"],
+      }),
+    );
+    vi.mocked(ListInstalledAddonsForScope).mockResolvedValueOnce([
+      domain.Addon.createFrom({
+        ...initialAddon,
+        tags: ["essential"],
+      }),
+    ]);
+
+    const res = await useAddonStore
+      .getState()
+      .setAddonTags("LibAddonMenu-2.0", ["essential"], true);
+
+    expect(SetAddonTags).toHaveBeenCalledWith(
+      "LibAddonMenu-2.0",
+      ["essential"],
+      true,
+    );
+    expect(res.synced_profiles).toEqual(["Trials"]);
+    expect(useAddonStore.getState().installed[0].tags).toEqual(["essential"]);
+    expect(
+      (useAddonStore.getState().activeAddonDetails as domain.Addon)?.tags,
+    ).toEqual(["essential"]);
+    expect(ListProfiles).toHaveBeenCalled();
+  });
+
+  it("setAddonsEnabledByTag bulk toggles addons by tag in active scope", async () => {
+    useAddonStore.setState({
+      activeScope: "@MyAccount",
+      syncCharacters: false,
+    });
+    vi.mocked(SetAddonsEnabledByTagForScope).mockResolvedValueOnce([
+      "BanditsUserInterface",
+      "CombatMetrics",
+    ]);
+
+    const updated = await useAddonStore
+      .getState()
+      .setAddonsEnabledByTag("environment:pvp", false);
+
+    expect(SetAddonsEnabledByTagForScope).toHaveBeenCalledWith(
+      "environment:pvp",
+      false,
+      "@MyAccount",
+      false,
+    );
+    expect(updated).toEqual(["BanditsUserInterface", "CombatMetrics"]);
+    expect(ListInstalledAddonsForScope).toHaveBeenCalledWith("@MyAccount");
   });
 });

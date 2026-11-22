@@ -19,11 +19,32 @@ Mundus makes it easy to find, install, update, and manage The Elder Scrolls Onli
 The **My Addons** view (`mundus://view/installed`) displays all addons currently present in your active game directory:
 
 - **Sorting**: Sort by `Needs Attention` (addons with pending updates, missing dependencies, or unmanaged conflicts), `Addon Name`, `Category`, or `Status`.
-- **Search & Filters**: Type free text or structured tags (`cat:Combat`, `has:update`, `is:disabled`, `source:mundus`, `source:esoui`) into the search bar, or use the **Category**, **Author**, and **Source** filter dropdowns.
+- **Search & Filters**: Type free text or structured tags (`tag:essential`, `t:role:tank`, `has:tags`, `tag:none`, `cat:Combat`, `has:update`, `is:disabled`, `source:mundus`, `source:esoui`) into the search bar, or use the **Category**, **Author**, **Source**, and **Tags** filter dropdowns.
 - **Toggle Enabled/Disabled**: Click the switch on any addon card to enable or disable it for the currently selected scope.
 
 > [!NOTE]
 > Addon enable/disable toggles modify your active `AddOnSettings.txt` file directly. Always close ESO before modifying loadouts to avoid the game overwriting your settings on logout.
+
+## Addon Tags & Source Metadata {#addon-tags}
+
+Group and filter installed addons across loadouts using both automatic **Source Metadata Tags** and your own custom **User Tags**:
+
+- **Source Metadata Tags**: Read-only dashed pills automatically derived from an addon's catalog category (such as `category:combat`), library status (`type:library`), or upstream Mundus Registry tags.
+- **Custom User Tags**: Open any installed addon's **Details Modal** to attach personal tags like `essential`, `heavy`, `role:tank`, or `environment:pvp`. Custom tags are persisted locally and synchronized cleanly across backups.
+- **Clicking & Bulk Actions**: Click any tag pill on an addon card or choose a tag from the **Tags** dropdown filter in **My Addons** to focus on matching addons and bulk-click **Enable Tagged** or **Disable Tagged** for the active scope or profile.
+
+CLI equivalents:
+
+```bash
+# Assign or inspect addon tags
+mundus-cli tag CombatMetrics --add essential --add environment:pve
+mundus-cli list --tag role:tank
+mundus-cli list --untagged
+
+# Bulk enable or disable all addons matching a user or source tag
+mundus-cli enable --tag type:library --scope default
+mundus-cli disable --tag environment:pvp --scope "char:NA Megaserver-Crafter"
+```
 
 ## Browsing Catalogs
 

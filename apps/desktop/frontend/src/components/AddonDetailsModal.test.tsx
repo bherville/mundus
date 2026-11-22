@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AddonDetailsModal } from "./AddonDetailsModal";
 import { useAddonStore } from "../stores/addonStore";
+import { useProfileStore } from "../stores/profileStore";
 import { useSocialStore } from "../stores/socialStore";
 import { domain } from "../../wailsjs/go/models";
 
@@ -14,6 +15,13 @@ vi.mock("../../wailsjs/go/main/App", () => ({
     changelog: "Test changelog",
   }),
   GetAddonShareLinks: vi.fn().mockResolvedValue({ web: "https://example.com" }),
+  SetAddonTags: vi.fn().mockResolvedValue({
+    addon_folder: "TestAddon",
+    tags: ["essential"],
+    source_tags: ["category:combat"],
+    affected_profiles: [],
+    synced_profiles: [],
+  }),
 }));
 
 describe("AddonDetailsModal", () => {
@@ -120,5 +128,52 @@ describe("AddonDetailsModal", () => {
     fireEvent.keyDown(window, { key: "Escape" });
     // Should NOT call setActiveAddonDetails because child modal is open
     expect(mockSetActiveAddonDetails).not.toHaveBeenCalled();
+  });
+
+  it("displays read-only source tags and persists user tag additions", async () => {
+    const mockSetAddonTags = vi.fn().mockResolvedValue({
+      addon_folder: "TestAddon",
+      tags: ["essential"],
+      source_tags: ["category:combat"],
+      affected_profiles: [],
+      synced_profiles: [],
+    });
+
+    const addon = domain.Addon.createFrom({
+      metadata: domain.AddonMetadata.createFrom({
+        id: "test-addon",
+        name: "Test Addon",
+        category: "Combat",
+        version: "1.0.0",
+      }),
+      installed_path: "/AddOns/TestAddon",
+      status: "installed",
+      tags: [],
+      source_tags: ["category:combat"],
+    });
+
+    act(() => {
+      useProfileStore.setState({ profiles: [] });
+      useAddonStore.setState({
+        activeAddonDetails: addon,
+        installed: [addon],
+        setAddonTags: mockSetAddonTags,
+      });
+    });
+
+    render(<AddonDetailsModal />);
+
+    expect(screen.getByText("combat")).toBeInTheDocument();
+    const input = screen.getByPlaceholderText(/Add custom tag/i);
+    fireEvent.change(input, { target: { value: "essential" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(mockSetAddonTags).toHaveBeenCalledWith(
+        "TestAddon",
+        ["essential"],
+        false,
+      );
+    });
   });
 });

@@ -15,12 +15,14 @@ import {
   MapPin,
   Users,
   SlidersHorizontal,
+  Link2,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { useCharacterStore } from "../stores/characterStore";
 import { useAddonStore } from "../stores/addonStore";
+import { useProfileStore } from "../stores/profileStore";
 import { CharacterCard } from "../components/characters/CharacterCard";
 import { CharacterPortrait } from "../components/characters/CharacterPortrait";
 import { PaperDoll } from "../components/characters/PaperDoll";
@@ -29,10 +31,8 @@ import { AppearancePanel } from "../components/characters/AppearancePanel";
 import { CompanionsPanel } from "../components/characters/CompanionsPanel";
 import { PortraitPickerModal } from "../components/characters/PortraitPickerModal";
 import { CharacterAutoSwitchModal } from "../components/characters/CharacterAutoSwitchModal";
-import {
-  ENVIRONMENT_OPTIONS,
-  ROLE_OPTIONS,
-} from "../components/characters/characterTags";
+import { TagInput } from "../components/tags/TagInput";
+import { CHARACTER_TAG_PRESETS, sortTags } from "../components/tags/tagUtils";
 import { HelpButton } from "../components/help/HelpButton";
 import { EmptyState, ErrorBox, LoadingView } from "../components/UIComponents";
 import { EventsOn, EventsOff } from "../../wailsjs/runtime/runtime";
@@ -46,17 +46,16 @@ export const CharactersView: React.FC = () => {
     status,
     selectedKey,
     autoSwitchConfig,
-    roleFilter,
-    environmentFilter,
+    tagFilter,
     loading,
     error,
     refreshAll,
     selectCharacter,
-    setRoleFilter,
-    setEnvironmentFilter,
+    setTagFilter,
     setCharacterTags,
   } = useCharacterStore();
   const { installAddon } = useAddonStore();
+  const { effectiveLinks, fetchProfileLinks } = useProfileStore();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [accountFilter, setAccountFilter] = useState<string>("all");
@@ -67,6 +66,7 @@ export const CharactersView: React.FC = () => {
 
   useEffect(() => {
     refreshAll();
+    fetchProfileLinks();
     try {
       EventsOn("character-portrait-updated", () => {
         useCharacterStore.getState().fetchCharacters();
@@ -85,7 +85,7 @@ export const CharactersView: React.FC = () => {
         // Ignore in non-Wails environment
       }
     };
-  }, [refreshAll]);
+  }, [refreshAll, fetchProfileLinks]);
 
   const accounts = useMemo(() => {
     const set = new Set<string>();
@@ -95,22 +95,24 @@ export const CharactersView: React.FC = () => {
     return Array.from(set).sort();
   }, [characters]);
 
+  const allRosterTags = useMemo(() => {
+    const set = new Set<string>();
+    characters.forEach((c) => {
+      (c.tags || []).forEach((tag) => set.add(tag));
+    });
+    return sortTags(Array.from(set));
+  }, [characters]);
+
   const filteredCharacters = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return characters.filter((c) => {
       if (accountFilter !== "all" && c.account_name !== accountFilter) {
         return false;
       }
-      const charRole = (c.role || "").toLowerCase();
-      if (roleFilter === "unassigned") {
-        if (charRole !== "") return false;
-      } else if (roleFilter !== "all" && charRole !== roleFilter) {
-        return false;
-      }
-      const charEnv = (c.environment || "").toLowerCase();
-      if (environmentFilter === "unassigned") {
-        if (charEnv !== "") return false;
-      } else if (environmentFilter !== "all" && charEnv !== environmentFilter) {
+      const charTags = c.tags || [];
+      if (tagFilter === "untagged") {
+        if (charTags.length > 0) return false;
+      } else if (tagFilter !== "all" && !charTags.includes(tagFilter)) {
         return false;
       }
       if (!q) return true;
@@ -119,10 +121,11 @@ export const CharactersView: React.FC = () => {
         (c.class?.name || "").toLowerCase().includes(q) ||
         (c.race?.name || "").toLowerCase().includes(q) ||
         (c.account_name || "").toLowerCase().includes(q) ||
-        (c.server || "").toLowerCase().includes(q)
+        (c.server || "").toLowerCase().includes(q) ||
+        charTags.some((tag) => tag.toLowerCase().includes(q))
       );
     });
-  }, [characters, searchQuery, accountFilter, roleFilter, environmentFilter]);
+  }, [characters, searchQuery, accountFilter, tagFilter]);
 
   const selectedCharacter = useMemo(() => {
     if (filteredCharacters.length === 0) return null;
@@ -131,6 +134,18 @@ export const CharactersView: React.FC = () => {
       filteredCharacters[0]
     );
   }, [filteredCharacters, selectedKey]);
+
+  const selectedEffectiveLink = useMemo(() => {
+    if (!selectedCharacter) return null;
+    if (effectiveLinks[selectedCharacter.key]) {
+      return effectiveLinks[selectedCharacter.key];
+    }
+    const lower = selectedCharacter.key.toLowerCase();
+    for (const [k, v] of Object.entries(effectiveLinks)) {
+      if (k.toLowerCase() === lower) return v;
+    }
+    return null;
+  }, [effectiveLinks, selectedCharacter]);
 
   const selectedCompanionOwnedCount = useMemo(() => {
     const comps = selectedCharacter?.companions;
@@ -306,7 +321,7 @@ export const CharactersView: React.FC = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search characters, class, race..."
+                  placeholder="Search characters, class, race, tags..."
                   className="w-full pl-9 pr-3 py-2 rounded-lg bg-eso-navy border border-eso-charcoal text-sm text-eso-light placeholder:text-eso-stone focus:outline-none focus:border-eso-gold"
                 />
               </div>
@@ -327,62 +342,30 @@ export const CharactersView: React.FC = () => {
                 </select>
               )}
 
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  aria-label={t("characters.filters.roleAria", {
-                    defaultValue: "Filter by character role",
+              <select
+                value={tagFilter}
+                onChange={(e) => setTagFilter(e.target.value)}
+                aria-label={t("characters.filters.tagAria", {
+                  defaultValue: "Filter by character tag",
+                })}
+                className="px-2.5 py-2 rounded-lg bg-eso-navy border border-eso-charcoal text-xs text-eso-light focus:outline-none focus:border-eso-gold"
+              >
+                <option value="all">
+                  {t("characters.filters.allTags", {
+                    defaultValue: "All Tags",
                   })}
-                  className="px-2.5 py-2 rounded-lg bg-eso-navy border border-eso-charcoal text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-                >
-                  <option value="all">
-                    {t("characters.filters.allRoles", {
-                      defaultValue: "All Roles",
-                    })}
-                  </option>
-                  <option value="dps">
-                    {t("characters.roles.dps", { defaultValue: "DPS" })}
-                  </option>
-                  <option value="healer">
-                    {t("characters.roles.healer", { defaultValue: "Healer" })}
-                  </option>
-                  <option value="tank">
-                    {t("characters.roles.tank", { defaultValue: "Tank" })}
-                  </option>
-                  <option value="unassigned">
-                    {t("characters.filters.unassigned", {
-                      defaultValue: "Unassigned",
-                    })}
-                  </option>
-                </select>
-
-                <select
-                  value={environmentFilter}
-                  onChange={(e) => setEnvironmentFilter(e.target.value)}
-                  aria-label={t("characters.filters.environmentAria", {
-                    defaultValue: "Filter by character environment",
+                </option>
+                <option value="untagged">
+                  {t("characters.filters.untagged", {
+                    defaultValue: "Untagged",
                   })}
-                  className="px-2.5 py-2 rounded-lg bg-eso-navy border border-eso-charcoal text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-                >
-                  <option value="all">
-                    {t("characters.filters.allEnvironments", {
-                      defaultValue: "All Environments",
-                    })}
+                </option>
+                {allRosterTags.map((tag) => (
+                  <option key={tag} value={tag}>
+                    {tag}
                   </option>
-                  <option value="pve">
-                    {t("characters.environments.pve", { defaultValue: "PvE" })}
-                  </option>
-                  <option value="pvp">
-                    {t("characters.environments.pvp", { defaultValue: "PvP" })}
-                  </option>
-                  <option value="unassigned">
-                    {t("characters.filters.unassigned", {
-                      defaultValue: "Unassigned",
-                    })}
-                  </option>
-                </select>
-              </div>
+                ))}
+              </select>
             </div>
 
             <div className="space-y-2 max-h-[68vh] overflow-y-auto pr-1">
@@ -396,8 +379,7 @@ export const CharactersView: React.FC = () => {
                             "No characters match the active filters.",
                         })}
                   </p>
-                  {(roleFilter !== "all" ||
-                    environmentFilter !== "all" ||
+                  {(tagFilter !== "all" ||
                     accountFilter !== "all" ||
                     searchQuery.trim() !== "") && (
                     <button
@@ -405,8 +387,7 @@ export const CharactersView: React.FC = () => {
                       onClick={() => {
                         setSearchQuery("");
                         setAccountFilter("all");
-                        setRoleFilter("all");
-                        setEnvironmentFilter("all");
+                        setTagFilter("all");
                       }}
                       className="text-eso-gold hover:underline font-medium cursor-pointer"
                     >
@@ -511,6 +492,66 @@ export const CharactersView: React.FC = () => {
                       )}
                     </div>
 
+                    {/* Tags directly inside the Character Details metadata header alongside CP/level, race, and class */}
+                    <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-0.5">
+                      <TagInput
+                        tags={selectedCharacter.tags || []}
+                        onChange={async (nextTags) => {
+                          await setCharacterTags(selectedCharacter.key, nextTags);
+                        }}
+                        presets={CHARACTER_TAG_PRESETS}
+                        existingTags={allRosterTags}
+                        compact
+                        ariaLabel={t("characters.tags.ariaLabel", {
+                          defaultValue: "Character Tags",
+                        })}
+                        placeholder={t("characters.tags.placeholder", {
+                          defaultValue: "Add tag (role:tank, environment:pve)...",
+                        })}
+                        className="flex-1 min-w-[240px] max-w-xl text-left"
+                      />
+                      <HelpButton topicId="characters#roles-environments-and-auto-switch" />
+                      {selectedEffectiveLink && (
+                        <span
+                          title={
+                            selectedEffectiveLink.source === "tag"
+                              ? t("characters.tags.autoLinkedTooltip", {
+                                  defaultValue:
+                                    "Automatically linked via tags: {{tags}}",
+                                  tags: (
+                                    selectedEffectiveLink.matched_tags || []
+                                  ).join(", "),
+                                })
+                              : t("characters.tags.manualLinkedTooltip", {
+                                  defaultValue: "Manually linked to this profile",
+                                })
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs font-medium ${
+                            selectedEffectiveLink.source === "tag"
+                              ? "bg-sky-500/10 text-sky-300 border-sky-500/30"
+                              : "bg-eso-gold/10 text-eso-gold border-eso-gold/30"
+                          }`}
+                        >
+                          <Link2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {selectedEffectiveLink.profile_name ||
+                              selectedEffectiveLink.profile_id}
+                          </span>
+                          <span className="text-[10px] opacity-80">
+                            (
+                            {selectedEffectiveLink.source === "tag"
+                              ? t("characters.tags.autoLinkedLabel", {
+                                  defaultValue: "Auto-linked via tags",
+                                })
+                              : t("characters.tags.manualLinkedLabel", {
+                                  defaultValue: "Manually linked",
+                                })}
+                            )
+                          </span>
+                        </span>
+                      )}
+                    </div>
+
                     <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1">
                       <button
                         type="button"
@@ -520,66 +561,6 @@ export const CharactersView: React.FC = () => {
                         <Camera className="w-3.5 h-3.5" />
                         <span>Change Portrait</span>
                       </button>
-
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-eso-charcoal/70 border border-eso-charcoal">
-                        <label
-                          htmlFor="character-role-select"
-                          className="text-[11px] font-semibold uppercase tracking-wider text-eso-stone"
-                        >
-                          {t("characters.roles.label", { defaultValue: "Role" })}
-                        </label>
-                        <select
-                          id="character-role-select"
-                          aria-label="Character Role"
-                          value={(selectedCharacter.role || "").toLowerCase()}
-                          onChange={(e) =>
-                            setCharacterTags(
-                              selectedCharacter.key,
-                              e.target.value,
-                              selectedCharacter.environment || "",
-                            )
-                          }
-                          className="bg-eso-navy border border-eso-charcoal rounded px-2 py-0.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold cursor-pointer"
-                        >
-                          {ROLE_OPTIONS.map((opt) => (
-                            <option key={opt.value || "none"} value={opt.value}>
-                              {t(opt.i18nKey, { defaultValue: opt.fallback })}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-eso-charcoal/70 border border-eso-charcoal">
-                        <label
-                          htmlFor="character-environment-select"
-                          className="text-[11px] font-semibold uppercase tracking-wider text-eso-stone"
-                        >
-                          {t("characters.environments.label", {
-                            defaultValue: "Environment",
-                          })}
-                        </label>
-                        <select
-                          id="character-environment-select"
-                          aria-label="Character Environment"
-                          value={(selectedCharacter.environment || "").toLowerCase()}
-                          onChange={(e) =>
-                            setCharacterTags(
-                              selectedCharacter.key,
-                              selectedCharacter.role || "",
-                              e.target.value,
-                            )
-                          }
-                          className="bg-eso-navy border border-eso-charcoal rounded px-2 py-0.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold cursor-pointer"
-                        >
-                          {ENVIRONMENT_OPTIONS.map((opt) => (
-                            <option key={opt.value || "none"} value={opt.value}>
-                              {t(opt.i18nKey, { defaultValue: opt.fallback })}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <HelpButton topicId="characters#roles-environments-and-auto-switch" />
 
                       {selectedCharacter.companions?.active_name && (
                         <button

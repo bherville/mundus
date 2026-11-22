@@ -2,10 +2,14 @@ package manager_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"reflect"
 	"testing"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/manager"
+	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
@@ -327,6 +331,120 @@ func TestSaveAccountScopes_NormalizesAndPersistsHiddenScopes(t *testing.T) {
 	}
 	if st.cfg.Theme != "dark" {
 		t.Errorf("expected unrelated config fields to be preserved, got theme %q", st.cfg.Theme)
+	}
+}
+
+func TestAddonTags_PersistSourceTagsAndBulkToggle(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+	t.Setenv("USERPROFILE", tempDir)
+
+	addonsDir := filepath.Join(tempDir, "live", "AddOns")
+	_ = os.MkdirAll(addonsDir, 0755)
+	settingsPath := filepath.Join(tempDir, "live", "AddOnSettings.txt")
+	_ = os.WriteFile(settingsPath, []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\nBanditsUI 1\nPvPMeter 1\nLibStub 1\n"), 0644)
+
+	st := &MockStore{
+		cfg: store.Config{
+			AddonPath: addonsDir,
+		},
+		installed: []domain.Addon{
+			{
+				InstalledPath: filepath.Join(addonsDir, "BanditsUI"),
+				Metadata: domain.AddonMetadata{
+					ID:       "101",
+					Name:     "Bandits User Interface",
+					Category: "Combat",
+					Tags:     []string{"hud"},
+				},
+			},
+			{
+				InstalledPath: filepath.Join(addonsDir, "PvPMeter"),
+				Metadata: domain.AddonMetadata{
+					ID:       "102",
+					Name:     "PvP Meter",
+					Category: "PvP",
+				},
+			},
+			{
+				InstalledPath: filepath.Join(addonsDir, "LibStub"),
+				IsLibrary:     true,
+				Metadata: domain.AddonMetadata{
+					ID:       "103",
+					Name:     "LibStub",
+					Category: "Libraries",
+				},
+			},
+		},
+	}
+
+	pm := profile.NewManager(st)
+	if err := pm.SaveProfile("PvP Profile"); err != nil {
+		t.Fatal(err)
+	}
+	profs, _ := pm.ListProfiles()
+	pID := profs[0].ID
+	if _, err := pm.SetProfileAddonTagRules(pID, []profile.AddonTagRule{
+		{Tags: []string{"environment:pvp"}, MatchMode: "all", Action: "enable"},
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	mgr := manager.New(&MockProvider{}, st)
+
+	// 1. SetAddonTags by metadata ID (with spaces and alias normalization)
+	res, err := mgr.SetAddonTags("101", []string{"env: pvp", "Essential"}, false)
+	if err != nil {
+		t.Fatalf("SetAddonTags failed: %v", err)
+	}
+	if res.AddonFolder != "BanditsUI" || !reflect.DeepEqual(res.Tags, []string{"environment:pvp", "essential"}) {
+		t.Fatalf("unexpected AddonTagUpdateResult: %+v", res)
+	}
+	if len(res.AffectedProfiles) != 1 || res.AffectedProfiles[0] != pID {
+		t.Fatalf("expected AffectedProfiles to include %s, got %v", pID, res.AffectedProfiles)
+	}
+
+	// 2. ListInstalledForScope attaches both SourceTags and User Tags
+	list, err := mgr.ListInstalled()
+	if err != nil {
+		t.Fatalf("ListInstalled failed: %v", err)
+	}
+	if !reflect.DeepEqual(list[0].Tags, []string{"environment:pvp", "essential"}) {
+		t.Fatalf("expected BanditsUI user tags, got %v", list[0].Tags)
+	}
+	if !reflect.DeepEqual(list[0].SourceTags, []string{"category:combat", "hud"}) {
+		t.Fatalf("expected BanditsUI source tags [category:combat hud], got %v", list[0].SourceTags)
+	}
+	if !reflect.DeepEqual(list[2].SourceTags, []string{"category:libraries", "type:library"}) {
+		t.Fatalf("expected LibStub source tags [category:libraries type:library], got %v", list[2].SourceTags)
+	}
+
+	// 3. ListAllAddonTags aggregates user + source tags
+	allTags, err := mgr.ListAllAddonTags()
+	if err != nil {
+		t.Fatalf("ListAllAddonTags failed: %v", err)
+	}
+	if len(allTags) < 5 {
+		t.Fatalf("expected merged user+source tags, got %v", allTags)
+	}
+
+	// 4. Bulk disable by source tag category:pvp
+	affected, err := mgr.SetAddonsEnabledByTagForScope("category:pvp", false, "", true)
+	if err != nil {
+		t.Fatalf("SetAddonsEnabledByTagForScope failed: %v", err)
+	}
+	if !reflect.DeepEqual(affected, []string{"PvPMeter"}) {
+		t.Fatalf("expected PvPMeter affected, got %v", affected)
+	}
+	parsed, err := profile.ParseAddOnSettings(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed["PvPMeter"] {
+		t.Errorf("expected PvPMeter to be disabled in AddOnSettings.txt")
+	}
+	if !parsed["BanditsUI"] {
+		t.Errorf("expected BanditsUI to remain enabled")
 	}
 }
 

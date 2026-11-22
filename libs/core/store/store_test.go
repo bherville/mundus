@@ -1264,6 +1264,49 @@ func TestConfig_CharacterTagsPreservesKeyCasing(t *testing.T) {
 	}
 }
 
+func TestConfig_AddonTagsAndCharacterTagsSlicePersistence(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "config.json")
+	s := &LocalStore{
+		basePath:   tmpDir,
+		configPath: configPath,
+	}
+
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	cfg, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+
+	cfg.AddonTags["BanditsUserInterface"] = []string{"essential", "environment:pvp"}
+	cfg.CharacterTags["char:NA Megaserver-TankMain"] = domain.CharacterTags{
+		Tags:         []string{"role:tank", "environment:pve", "trial-ready"},
+		TagsMigrated: true,
+	}
+
+	if err := s.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	viper.Reset()
+	s2 := &LocalStore{basePath: tmpDir, configPath: configPath}
+	reloaded, err := s2.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig reload failed: %v", err)
+	}
+
+	addonTags, ok := reloaded.AddonTags["BanditsUserInterface"]
+	if !ok || !reflect.DeepEqual(addonTags, []string{"essential", "environment:pvp"}) {
+		t.Fatalf("expected mixed-case AddonTags to round-trip, got %+v", reloaded.AddonTags)
+	}
+	charTags, ok := reloaded.CharacterTags["char:NA Megaserver-TankMain"]
+	if !ok || !charTags.TagsMigrated || !reflect.DeepEqual(charTags.Tags, []string{"role:tank", "environment:pve", "trial-ready"}) {
+		t.Fatalf("expected CharacterTags slice to round-trip, got %+v", reloaded.CharacterTags)
+	}
+}
+
 func TestConfig_MCPDefaultsAndPersistence(t *testing.T) {
 	tmpDir := t.TempDir()
 	configPath := filepath.Join(tmpDir, "config.json")
