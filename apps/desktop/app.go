@@ -57,9 +57,12 @@ type App struct {
 	backupm    *backup.Manager
 	profilem   *profile.Manager
 	storer     store.LocalStorer
-	queuem      *queue.Manager
-	accountc    *account.Client
-	openURLFunc func(string) error
+	queuem            *queue.Manager
+	accountc          *account.Client
+	accountAuthMu     sync.Mutex
+	accountAuthCancel context.CancelFunc
+	accountAuthSeq    uint64
+	openURLFunc       func(string) error
 	socialc     *social.Client
 	socials    *social.StreamManager
 	vendorm    *vendors.Manager
@@ -3322,15 +3325,52 @@ func (a *App) requireAccountEnabled() (store.Config, error) {
 	return cfg, nil
 }
 
+func (a *App) beginAccountAuthContext() (context.Context, func()) {
+	baseCtx := a.ctx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+
+	a.accountAuthMu.Lock()
+	if a.accountAuthCancel != nil {
+		a.accountAuthCancel()
+		a.accountAuthCancel = nil
+	}
+	a.accountAuthSeq++
+	seq := a.accountAuthSeq
+	ctx, cancel := context.WithCancel(baseCtx)
+	a.accountAuthCancel = cancel
+	a.accountAuthMu.Unlock()
+
+	cleanup := func() {
+		cancel()
+		a.accountAuthMu.Lock()
+		if a.accountAuthSeq == seq {
+			a.accountAuthCancel = nil
+		}
+		a.accountAuthMu.Unlock()
+	}
+	return ctx, cleanup
+}
+
+// CancelAccountAuth cancels any active browser sign-in or provider-linking flow.
+func (a *App) CancelAccountAuth() {
+	a.accountAuthMu.Lock()
+	cancel := a.accountAuthCancel
+	a.accountAuthCancel = nil
+	a.accountAuthMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
 // StartAccountLogin opens the system browser for Google or GitLab sign-in and stores the Mundus Account session.
 func (a *App) StartAccountLogin(provider string) (*account.AccountSession, error) {
 	if _, err := a.requireAccountEnabled(); err != nil {
 		return nil, err
 	}
-	ctx := a.ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
+	ctx, cleanup := a.beginAccountAuthContext()
+	defer cleanup()
 	c := a.getAccountClient()
 	res, err := account.LoginWithBrowser(ctx, c, provider, a.getOpenURLFunc())
 	if err != nil {
@@ -3350,10 +3390,8 @@ func (a *App) StartProviderLink(provider string) (*account.AccountSession, error
 	if cfg.AccountSessionToken == "" {
 		return nil, fmt.Errorf("sign in with a Mundus Account first")
 	}
-	ctx := a.ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
+	ctx, cleanup := a.beginAccountAuthContext()
+	defer cleanup()
 	c := a.getAccountClient()
 	res, err := account.LinkProviderWithBrowser(ctx, c, provider, a.getOpenURLFunc())
 	if err != nil {

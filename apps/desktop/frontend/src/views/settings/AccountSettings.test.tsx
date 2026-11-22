@@ -40,6 +40,7 @@ describe("AccountSettings", () => {
       fetchStatus: vi.fn().mockResolvedValue(null),
       signIn: vi.fn().mockResolvedValue(null),
       linkProvider: vi.fn().mockResolvedValue(null),
+      cancelAuth: vi.fn().mockResolvedValue(undefined),
       unlinkProvider: vi.fn().mockResolvedValue(null),
       linkLegacyHandle: vi.fn().mockResolvedValue(undefined),
       signOut: vi.fn().mockResolvedValue(undefined),
@@ -146,5 +147,35 @@ describe("AccountSettings", () => {
     expect(banner).toBeTruthy();
     fireEvent.click(within(banner).getByText("Link Google"));
     expect(useAccountStore.getState().linkProvider).toHaveBeenCalledWith("google");
+  });
+
+  it("shows Cancel button during sign-in and provider linking", () => {
+    useAccountStore.setState({ isSigningIn: true });
+    const { rerender } = render(<AccountSettings />);
+
+    fireEvent.click(screen.getByTestId("cancel-account-signin-btn"));
+    expect(useAccountStore.getState().cancelAuth).toHaveBeenCalledTimes(1);
+
+    useAccountStore.setState({
+      isSigningIn: false,
+      linkingProvider: "google",
+      session: {
+        user_id: "u-3",
+        auth_user_id: "ba-3",
+        handle: "cancel_hero",
+        display_name: "Cancel Hero",
+        email: "hero@example.com",
+        email_verified: true,
+        image: "",
+        auth_method: "better_auth",
+        linked_providers: [
+          { provider: "gitlab", account_id: "gl-1", scopes: ["read_user"], linked_at: "" },
+        ],
+      } as any,
+    });
+
+    rerender(<AccountSettings />);
+    fireEvent.click(screen.getByTestId("cancel-link-google-btn"));
+    expect(useAccountStore.getState().cancelAuth).toHaveBeenCalledTimes(2);
   });
 });

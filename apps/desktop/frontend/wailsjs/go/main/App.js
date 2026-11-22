@@ -609,6 +609,10 @@ export function StartProviderLink(arg1) {
   return window["go"]["main"]["App"]["StartProviderLink"](arg1);
 }
 
+export function CancelAccountAuth() {
+  return window["go"]["main"]["App"]["CancelAccountAuth"]();
+}
+
 export function SignOutAccount() {
   return window["go"]["main"]["App"]["SignOutAccount"]();
 }

@@ -3,6 +3,7 @@ import { account } from "../../wailsjs/go/models";
 import {
   StartAccountLogin,
   StartProviderLink,
+  CancelAccountAuth,
   SignOutAccount,
   GetAccountStatus,
   LinkLegacySocialHandle,
@@ -29,11 +30,23 @@ interface AccountState {
   linkProvider: (
     provider: AccountProviderId,
   ) => Promise<account.AccountSession | null>;
+  cancelAuth: () => Promise<void>;
   unlinkProvider: (provider: string) => Promise<account.AccountSession | null>;
   linkLegacyHandle: () => Promise<void>;
   signOut: () => Promise<void>;
   initAccountListener: () => () => void;
   reset: () => void;
+}
+
+let activeAuthFlowSeq = 0;
+
+function isAuthCancelledError(msg: string): boolean {
+  const lower = msg.toLowerCase();
+  return (
+    lower.includes("context canceled") ||
+    lower.includes("authentication cancelled") ||
+    lower.includes("authentication canceled")
+  );
 }
 
 export const useAccountStore = create<AccountState>((set) => ({
@@ -66,10 +79,17 @@ export const useAccountStore = create<AccountState>((set) => ({
   },
 
   signIn: async (provider: AccountProviderId) => {
+    const flowSeq = ++activeAuthFlowSeq;
     set({ isSigningIn: true, error: null });
     try {
       const sess = await StartAccountLogin(provider);
+      if (flowSeq !== activeAuthFlowSeq) {
+        return null;
+      }
       await useSettingsStore.getState().fetchConfig();
+      if (flowSeq !== activeAuthFlowSeq) {
+        return null;
+      }
       set({ session: sess || null, isSigningIn: false });
       if (sess) {
         toast.success(`Signed in as @${sess.handle}`);
@@ -77,6 +97,12 @@ export const useAccountStore = create<AccountState>((set) => ({
       return sess || null;
     } catch (err: any) {
       const msg = err?.message || String(err);
+      if (flowSeq !== activeAuthFlowSeq || isAuthCancelledError(msg)) {
+        if (flowSeq === activeAuthFlowSeq) {
+          set({ isSigningIn: false, error: null });
+        }
+        return null;
+      }
       set({ isSigningIn: false, error: msg });
       toast.error(msg);
       return null;
@@ -84,18 +110,42 @@ export const useAccountStore = create<AccountState>((set) => ({
   },
 
   linkProvider: async (provider: AccountProviderId) => {
+    const flowSeq = ++activeAuthFlowSeq;
     set({ linkingProvider: provider, error: null });
     try {
       const sess = await StartProviderLink(provider);
+      if (flowSeq !== activeAuthFlowSeq) {
+        return null;
+      }
       await useSettingsStore.getState().fetchConfig();
+      if (flowSeq !== activeAuthFlowSeq) {
+        return null;
+      }
       set({ session: sess || null, linkingProvider: null });
       toast.success(`Linked ${provider === "gitlab" ? "GitLab" : "Google"} account`);
       return sess || null;
     } catch (err: any) {
       const msg = err?.message || String(err);
+      if (flowSeq !== activeAuthFlowSeq || isAuthCancelledError(msg)) {
+        if (flowSeq === activeAuthFlowSeq) {
+          set({ linkingProvider: null, error: null });
+        }
+        return null;
+      }
       set({ linkingProvider: null, error: msg });
       toast.error(msg);
       return null;
+    }
+  },
+
+  cancelAuth: async () => {
+    activeAuthFlowSeq++;
+    set({ isSigningIn: false, linkingProvider: null, error: null });
+    try {
+      await CancelAccountAuth();
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      LogError(`Failed to cancel Mundus Account auth flow: ${msg}`);
     }
   },
 
@@ -155,6 +205,7 @@ export const useAccountStore = create<AccountState>((set) => ({
   },
 
   reset: () => {
+    activeAuthFlowSeq++;
     set({
       session: null,
       isLoading: false,

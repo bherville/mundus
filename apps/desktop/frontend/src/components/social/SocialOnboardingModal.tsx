@@ -67,8 +67,11 @@ export function SocialOnboardingModal({
   const [neverShowAgain, setNeverShowAgain] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isAccountEnabled = isPrivacyServiceEnabled(config, "mundus_account");
-  const { signIn: signInAccount, isSigningIn: isSigningInAccount } =
-    useAccountStore();
+  const {
+    signIn: signInAccount,
+    isSigningIn: isSigningInAccount,
+    cancelAuth: cancelAccountAuth,
+  } = useAccountStore();
 
   const handleAccountSignIn = async (provider: "google" | "gitlab") => {
     const sess = await signInAccount(provider);
@@ -315,6 +318,16 @@ export function SocialOnboardingModal({
                   >
                     GitLab
                   </button>
+                  {isSigningInAccount && (
+                    <button
+                      type="button"
+                      data-testid="cancel-social-onboarding-auth-btn"
+                      onClick={() => cancelAccountAuth()}
+                      className="px-2.5 py-1.5 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      {t("settings.account.cancelAuth", "Cancel")}
+                    </button>
+                  )}
                 </div>
               </div>
             )}

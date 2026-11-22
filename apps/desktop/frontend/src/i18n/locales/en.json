@@ -79,6 +79,8 @@
       "grantDriveAccess": "Grant Drive Access",
       "link": "Link {{provider}}",
       "linking": "Linking...",
+      "cancelAuth": "Cancel",
+      "waitingForBrowser": "Complete authentication in your browser or cancel to retry.",
       "unlink": "Unlink",
       "cannotUnlinkLast": "Link another provider before unlinking your last sign-in method.",
       "privacyDisabledTitle": "Mundus Account is disabled in Privacy Settings",
