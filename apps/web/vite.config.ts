@@ -14,6 +14,10 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      "@mundus/web-auth": path.resolve(
+        __dirname,
+        "../../libs/web-auth/src/index.ts",
+      ),
     },
   },
 });

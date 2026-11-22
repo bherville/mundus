@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Layers, Menu, X, ExternalLink } from "lucide-react";
+import { AccountMenu } from "./AccountMenu";
 
 const NAV_LINKS = [
   { label: "Overview", href: "/", active: false },
@@ -53,7 +54,8 @@ export const SiteNavbar: React.FC = () => {
           ))}
         </nav>
 
-        <div className="hidden sm:flex items-center gap-4">
+        <div className="hidden sm:flex items-center gap-3">
+          <AccountMenu />
           <a
             href="https://gitlab.com/bherville/apps"
             target="_blank"
@@ -95,6 +97,9 @@ export const SiteNavbar: React.FC = () => {
             </a>
           ))}
           <div className="pt-4 border-t border-white/[0.06] flex flex-col gap-3">
+            <div className="flex justify-center">
+              <AccountMenu />
+            </div>
             <a
               href="https://gitlab.com/bherville/apps"
               target="_blank"

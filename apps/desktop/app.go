@@ -3827,3 +3827,45 @@ func (a *App) SaveRecoveryKeyToFile(recoveryKey string, handle string) (string, 
 	}
 	return savePath, nil
 }
+
+// GetAccountPreferences fetches the user's cloud-synced preferences (timezone & clock format).
+func (a *App) GetAccountPreferences() (*account.AccountPreferences, error) {
+	cfg, err := a.requireAccountEnabled()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AccountSessionToken == "" {
+		return nil, fmt.Errorf("sign in with a Mundus Account first")
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return a.getAccountClient().GetPreferences(ctx)
+}
+
+// UpdateAccountPreferences updates the user's cloud-synced timezone and clock format preferences.
+func (a *App) UpdateAccountPreferences(timezone string, timeFormat string) (*account.AccountPreferences, error) {
+	cfg, err := a.requireAccountEnabled()
+	if err != nil {
+		return nil, err
+	}
+	if cfg.AccountSessionToken == "" {
+		return nil, fmt.Errorf("sign in with a Mundus Account first")
+	}
+	ctx := a.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	patch := account.AccountPreferencesPatch{
+		Timezone:   strings.TrimSpace(timezone),
+		TimeFormat: strings.TrimSpace(timeFormat),
+		Preferences: &account.AccountPreferencesMap{
+			Vendors: &account.VendorsPreferences{
+				Timezone:   strings.TrimSpace(timezone),
+				TimeFormat: strings.TrimSpace(timeFormat),
+			},
+		},
+	}
+	return a.getAccountClient().UpdatePreferences(ctx, patch)
+}

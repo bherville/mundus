@@ -25,9 +25,14 @@ import {
   Layers,
   Sliders,
   Package,
+  Globe,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
+import {
+  GetAccountPreferences,
+  UpdateAccountPreferences,
+} from "../../../wailsjs/go/main/App";
 import { PrivacyGate } from "../../privacy/PrivacyGate";
 import { isPrivacyServiceEnabled } from "../../privacy/registry";
 import { useAccountStore, AccountProviderId } from "../../stores/accountStore";
@@ -116,7 +121,11 @@ export function AccountCloudSettings() {
   const [isEncryptionBusy, setIsEncryptionBusy] = useState(false);
 
   useEffect(() => {
-    if (config?.mundus_account_enabled !== false && !session && !isAccountLoading) {
+    if (
+      config?.mundus_account_enabled !== false &&
+      !session &&
+      !isAccountLoading
+    ) {
       void fetchStatus();
     }
     void fetchSyncStatus();
@@ -135,10 +144,10 @@ export function AccountCloudSettings() {
   const hasGoogleLinked = Boolean(googleProvider);
   const hasGoogleDriveReady = Boolean(
     googleProvider &&
-      (googleProvider.has_drive_scope ||
-        googleProvider.scopes?.includes(
-          "https://www.googleapis.com/auth/drive.file",
-        )),
+    (googleProvider.has_drive_scope ||
+      googleProvider.scopes?.includes(
+        "https://www.googleapis.com/auth/drive.file",
+      )),
   );
   const hasLegacySocialToken = Boolean(config.social_token);
   const hasLegacyGDriveToken = Boolean(config.gdrive_token);
@@ -154,6 +163,60 @@ export function AccountCloudSettings() {
   const includeProfiles = config.backup_include_profiles !== false;
   const includePrefs = config.backup_include_preferences !== false;
   const includeIdentity = Boolean(config.backup_include_social_identity);
+
+  const [prefTimezone, setPrefTimezone] = useState<string>("UTC");
+  const [prefTimeFormat, setPrefTimeFormat] = useState<"12h" | "24h">("12h");
+  const [isLoadingPrefs, setIsLoadingPrefs] = useState(false);
+  const [isSavingPrefs, setIsSavingPrefs] = useState(false);
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    setIsLoadingPrefs(true);
+    GetAccountPreferences()
+      .then((prefs) => {
+        if (cancelled || !prefs) return;
+        if (prefs.timezone) setPrefTimezone(prefs.timezone);
+        if (prefs.time_format === "24h" || prefs.time_format === "12h") {
+          setPrefTimeFormat(prefs.time_format);
+        }
+      })
+      .catch(() => {
+        // Non-fatal: keep default UTC / 12h if offline or not yet set.
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPrefs(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user_id]);
+
+  const handleSaveCloudPreferences = async (
+    nextTimezone: string,
+    nextFormat: "12h" | "24h",
+  ) => {
+    setPrefTimezone(nextTimezone);
+    setPrefTimeFormat(nextFormat);
+    setIsSavingPrefs(true);
+    try {
+      const saved = await UpdateAccountPreferences(nextTimezone, nextFormat);
+      if (saved?.timezone) setPrefTimezone(saved.timezone);
+      if (saved?.time_format === "24h" || saved?.time_format === "12h") {
+        setPrefTimeFormat(saved.time_format);
+      }
+      toast.success(
+        t(
+          "settings.account.prefsSaved",
+          "Synced timezone and clock format updated",
+        ),
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save cloud preferences");
+    } finally {
+      setIsSavingPrefs(false);
+    }
+  };
 
   const handleSaveSocialProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -488,9 +551,9 @@ export function AccountCloudSettings() {
                     prov.id === "google" &&
                     Boolean(
                       linked?.has_drive_scope ||
-                        linked?.scopes?.includes(
-                          "https://www.googleapis.com/auth/drive.file",
-                        ),
+                      linked?.scopes?.includes(
+                        "https://www.googleapis.com/auth/drive.file",
+                      ),
                     );
 
                   return (
@@ -562,7 +625,9 @@ export function AccountCloudSettings() {
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-red-950/50 text-eso-stone hover:text-red-300 text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                           >
                             <Unlink className="w-3.5 h-3.5" />
-                            <span>{t("settings.account.unlink", "Unlink")}</span>
+                            <span>
+                              {t("settings.account.unlink", "Unlink")}
+                            </span>
                           </button>
                         </div>
                       ) : (
@@ -600,6 +665,101 @@ export function AccountCloudSettings() {
                 })}
               </div>
             </div>
+
+            <div
+              className="p-6 rounded-xl bg-eso-navy/60 border border-eso-charcoal space-y-4"
+              data-testid="synced-preferences-card"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                  <Globe className="w-4 h-4 text-eso-gold shrink-0" />
+                  <div>
+                    <h3 className="text-sm font-semibold text-eso-light">
+                      {t(
+                        "settings.account.syncedPrefsTitle",
+                        "Synced Web Preferences",
+                      )}
+                    </h3>
+                    <p className="text-xs text-eso-stone mt-0.5">
+                      {t(
+                        "settings.account.syncedPrefsDesc",
+                        "Sync your display timezone and clock format between Mundus Desktop and Weekly Vendors on the web.",
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <HelpButton topicId="mundus-account#synced-preferences" />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="account-pref-timezone"
+                    className="block text-xs font-medium text-eso-stone"
+                  >
+                    {t("settings.account.timezoneLabel", "Display Timezone")}
+                  </label>
+                  <select
+                    id="account-pref-timezone"
+                    value={prefTimezone}
+                    disabled={isLoadingPrefs || isSavingPrefs}
+                    onChange={(e) =>
+                      void handleSaveCloudPreferences(
+                        e.target.value,
+                        prefTimeFormat,
+                      )
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-eso-navy border border-eso-charcoal text-xs text-eso-light focus:outline-none focus:border-eso-gold disabled:opacity-50"
+                  >
+                    {Array.from(
+                      new Set([
+                        prefTimezone || "UTC",
+                        "UTC",
+                        "America/New_York",
+                        "America/Chicago",
+                        "America/Denver",
+                        "America/Los_Angeles",
+                        "Europe/London",
+                        "Europe/Paris",
+                        "Europe/Berlin",
+                        "Asia/Tokyo",
+                        "Australia/Sydney",
+                      ]),
+                    ).map((tz) => (
+                      <option key={tz} value={tz}>
+                        {tz}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-eso-stone">
+                    {t("settings.account.timeFormatLabel", "Clock Format")}
+                  </span>
+                  <div className="inline-flex rounded-lg bg-eso-navy border border-eso-charcoal p-1">
+                    {(["12h", "24h"] as const).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        disabled={isLoadingPrefs || isSavingPrefs}
+                        onClick={() =>
+                          void handleSaveCloudPreferences(prefTimezone, fmt)
+                        }
+                        aria-pressed={prefTimeFormat === fmt}
+                        className={`px-3 py-1 rounded-md text-xs font-mono transition-colors cursor-pointer disabled:opacity-50 ${
+                          prefTimeFormat === fmt
+                            ? "bg-eso-gold/20 text-eso-gold border border-eso-gold/40"
+                            : "text-eso-stone hover:text-eso-light"
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </PrivacyGate>
@@ -616,7 +776,8 @@ export function AccountCloudSettings() {
                 Social Handle &amp; Portable Recovery Key
               </h3>
               <p className="text-xs text-eso-stone">
-                Manage your @handle profile, email verification, and cross-device recovery key.
+                Manage your @handle profile, email verification, and
+                cross-device recovery key.
               </p>
             </div>
           </div>
@@ -832,7 +993,8 @@ export function AccountCloudSettings() {
         ) : (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-eso-charcoal/30 rounded-lg border border-eso-charcoal">
             <p className="text-xs text-eso-stone">
-              Claim a public @handle or recover an existing identity using your recovery key or email code.
+              Claim a public @handle or recover an existing identity using your
+              recovery key or email code.
             </p>
             <button
               type="button"
@@ -858,7 +1020,9 @@ export function AccountCloudSettings() {
                   Cloud Sync Provider &amp; Version History
                 </h3>
                 <p className="text-sm text-eso-stone">
-                  Keep your addons, profiles, preferences, and SavedVariables synchronized across machines while retaining local rolling snapshots.
+                  Keep your addons, profiles, preferences, and SavedVariables
+                  synchronized across machines while retaining local rolling
+                  snapshots.
                 </p>
               </div>
             </div>
@@ -1147,7 +1311,8 @@ export function AccountCloudSettings() {
                 What to Save in Cloud Sync
               </h3>
               <p className="text-xs text-eso-stone">
-                Choose which categories are synchronized to your cloud storage and version history.
+                Choose which categories are synchronized to your cloud storage
+                and version history.
               </p>
             </div>
             <HelpButton topicId="backups-and-cloud#what-to-sync" />
@@ -1180,9 +1345,7 @@ export function AccountCloudSettings() {
               description="Saved addon profiles, sub-profiles, and AddOnSettings.txt character links."
               helpTopicId="backups-and-cloud#sync-profiles"
               checked={includeProfiles}
-              onChange={(val) =>
-                updateConfig({ backup_include_profiles: val })
-              }
+              onChange={(val) => updateConfig({ backup_include_profiles: val })}
             />
             <SettingToggleRow
               icon={Sliders}
@@ -1223,7 +1386,9 @@ export function AccountCloudSettings() {
                   Password-Protect Cloud Sync Backups (Zero-Knowledge AES-256)
                 </h3>
                 <p className="text-xs text-eso-stone">
-                  Lock your cloud backups with a password before upload. Neither Google, Amazon, nor Mundus can read them — only you can unlock them using your password or your Mundus Recovery Key.
+                  Lock your cloud backups with a password before upload. Neither
+                  Google, Amazon, nor Mundus can read them — only you can unlock
+                  them using your password or your Mundus Recovery Key.
                 </p>
               </div>
             </div>
@@ -1236,7 +1401,8 @@ export function AccountCloudSettings() {
               className="p-4 bg-amber-950/30 border border-amber-700/60 rounded-xl space-y-3"
             >
               <div className="text-xs font-semibold text-amber-300">
-                Cloud snapshots are password-protected. Unlock this machine with your Sync Password or Portable Recovery Key:
+                Cloud snapshots are password-protected. Unlock this machine with
+                your Sync Password or Portable Recovery Key:
               </div>
               <div className="flex gap-2">
                 <input
@@ -1276,7 +1442,9 @@ export function AccountCloudSettings() {
                   onClick={async () => {
                     await disableEncryption();
                     await fetchConfig();
-                    toast.success("Password protection disabled for future snapshots");
+                    toast.success(
+                      "Password protection disabled for future snapshots",
+                    );
                   }}
                   className="px-3 py-1.5 bg-eso-charcoal hover:bg-red-950/50 text-eso-light hover:text-red-300 rounded-lg text-xs font-semibold cursor-pointer shrink-0"
                 >
@@ -1312,12 +1480,15 @@ export function AccountCloudSettings() {
                         type="button"
                         onClick={async () => {
                           try {
-                            const saved = await downloadRecoveryKey(exportedKey);
+                            const saved =
+                              await downloadRecoveryKey(exportedKey);
                             if (saved) {
                               toast.success("Recovery key downloaded!");
                             }
                           } catch (err: any) {
-                            toast.error(err?.message || "Failed to download key");
+                            toast.error(
+                              err?.message || "Failed to download key",
+                            );
                           }
                         }}
                         className="inline-flex items-center gap-1 text-xs text-eso-gold hover:underline cursor-pointer"

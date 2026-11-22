@@ -73,3 +73,30 @@ type TokenProvider interface {
 	GetBearerToken(ctx context.Context) (string, error)
 	IsSignedIn() bool
 }
+
+// VendorsPreferences holds synced Vendors Web timezone and clock format settings.
+type VendorsPreferences struct {
+	Timezone   string `json:"timezone,omitempty"`
+	TimeFormat string `json:"timeFormat,omitempty"`
+}
+
+// AccountPreferencesMap holds namespaced cloud preferences for Mundus apps.
+type AccountPreferencesMap struct {
+	Vendors *VendorsPreferences    `json:"vendors,omitempty"`
+	Desktop map[string]interface{} `json:"desktop,omitempty"`
+}
+
+// AccountPreferences represents the user's cloud-synced preferences from /api/v1/account/preferences.
+type AccountPreferences struct {
+	Timezone    string                `json:"timezone"`
+	TimeFormat  string                `json:"time_format"`
+	Preferences AccountPreferencesMap `json:"preferences"`
+	UpdatedAt   string                `json:"updated_at,omitempty"`
+}
+
+// AccountPreferencesPatch represents partial updates sent to PATCH /api/v1/account/preferences.
+type AccountPreferencesPatch struct {
+	Timezone    string                 `json:"timezone,omitempty"`
+	TimeFormat  string                 `json:"time_format,omitempty"`
+	Preferences *AccountPreferencesMap `json:"preferences,omitempty"`
+}

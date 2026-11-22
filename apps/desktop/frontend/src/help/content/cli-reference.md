@@ -79,6 +79,37 @@ Sign out of your Mundus Account on this device
 mundus-cli account logout
 ```
 
+## `mundus-cli account prefs`
+
+View or update cloud-synced Mundus preferences (timezone and clock format)
+
+```bash
+mundus-cli account prefs
+```
+
+## `mundus-cli account prefs get`
+
+Show your cloud-synced timezone and clock format preferences
+
+```bash
+mundus-cli account prefs get
+```
+
+## `mundus-cli account prefs set`
+
+Update your cloud-synced timezone and/or clock format preferences
+
+```bash
+mundus-cli account prefs set [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--time-format` | - | "" | Clock format (12h or 24h) |
+| `--timezone` | - | "" | IANA timezone identifier (e.g. America/Chicago, Europe/Berlin, UTC) |
+
 ## `mundus-cli account status`
 
 Show current Mundus Account sign-in status and linked providers

@@ -22,6 +22,7 @@ import {
   fetchVendorHistory,
   getVendorsApiBaseUrl,
 } from "./vendorApi";
+import { TimezoneSelector } from "../components/TimezoneSelector";
 import {
   DEFAULT_FILTER_STATE,
   VendorFilterState,
@@ -223,24 +224,27 @@ export const VendorsPage: React.FC = () => {
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() =>
-                filters.view === "current"
-                  ? loadCurrent()
-                  : loadHistory(historyVendorId, true)
-              }
-              disabled={loadingCurrent || loadingHistory}
-              aria-label="Refresh vendor data"
-              className="self-start lg:self-end inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass hover:bg-white/[0.08] border border-white/[0.12] text-xs sm:text-sm font-semibold text-neutral-200 transition-all disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`w-4 h-4 text-amber-400 ${
-                  loadingCurrent || loadingHistory ? "animate-spin" : ""
-                }`}
-              />
-              <span>Refresh Feed</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-3 self-start lg:self-end">
+              <TimezoneSelector />
+              <button
+                type="button"
+                onClick={() =>
+                  filters.view === "current"
+                    ? loadCurrent()
+                    : loadHistory(historyVendorId, true)
+                }
+                disabled={loadingCurrent || loadingHistory}
+                aria-label="Refresh vendor data"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl glass hover:bg-white/[0.08] border border-white/[0.12] text-xs sm:text-sm font-semibold text-neutral-200 transition-all disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 text-amber-400 ${
+                    loadingCurrent || loadingHistory ? "animate-spin" : ""
+                  }`}
+                />
+                <span>Refresh Feed</span>
+              </button>
+            </div>
           </div>
 
           {/* Live Reset Countdown Cards */}

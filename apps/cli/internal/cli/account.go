@@ -331,9 +331,106 @@ var accountLinkHandleCmd = &cobra.Command{
 	},
 }
 
+var (
+	accountPrefTimezone   string
+	accountPrefTimeFormat string
+)
+
+var accountPrefsCmd = &cobra.Command{
+	Use:   "prefs",
+	Short: "View or update cloud-synced Mundus preferences (timezone and clock format)",
+}
+
+var accountPrefsGetCmd = &cobra.Command{
+	Use:   "get",
+	Short: "Show your cloud-synced timezone and clock format preferences",
+	Run: func(cmd *cobra.Command, args []string) {
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if err := privacy.RequireEnabled(cfg, privacy.ServiceMundusAccount); err != nil {
+			PrintError(err)
+			return
+		}
+		if cfg.AccountSessionToken == "" {
+			PrintError(fmt.Errorf("not signed in; run 'mundus-cli account login' first"))
+			return
+		}
+		prefs, err := ctx.AccountClient.GetPreferences(context.Background())
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		_ = Print(prefs, []string{"TIMEZONE", "TIME FORMAT"}, [][]string{{prefs.Timezone, prefs.TimeFormat}})
+	},
+}
+
+var accountPrefsSetCmd = &cobra.Command{
+	Use:   "set",
+	Short: "Update your cloud-synced timezone and/or clock format preferences",
+	Run: func(cmd *cobra.Command, args []string) {
+		tz := strings.TrimSpace(accountPrefTimezone)
+		tf := strings.TrimSpace(accountPrefTimeFormat)
+		if tz == "" && tf == "" {
+			PrintError(fmt.Errorf("specify at least one of --timezone or --time-format"))
+			return
+		}
+		if tf != "" && tf != "12h" && tf != "24h" {
+			PrintError(fmt.Errorf("invalid --time-format %q: expected 12h or 24h", tf))
+			return
+		}
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		cfg, err := ctx.Store.GetConfig()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		if err := privacy.RequireEnabled(cfg, privacy.ServiceMundusAccount); err != nil {
+			PrintError(err)
+			return
+		}
+		if cfg.AccountSessionToken == "" {
+			PrintError(fmt.Errorf("not signed in; run 'mundus-cli account login' first"))
+			return
+		}
+		patch := account.AccountPreferencesPatch{
+			Timezone:   tz,
+			TimeFormat: tf,
+			Preferences: &account.AccountPreferencesMap{
+				Vendors: &account.VendorsPreferences{
+					Timezone:   tz,
+					TimeFormat: tf,
+				},
+			},
+		}
+		prefs, err := ctx.AccountClient.UpdatePreferences(context.Background(), patch)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		_ = Print(prefs, []string{"TIMEZONE", "TIME FORMAT"}, [][]string{{prefs.Timezone, prefs.TimeFormat}})
+	},
+}
+
 func init() {
 	accountLoginCmd.Flags().StringVar(&accountLoginProvider, "provider", "google", "Identity provider for browser sign-in (google, gitlab)")
 	accountLoginCmd.Flags().BoolVar(&accountLoginDevice, "device", false, "Use device authorization code flow (for headless terminals)")
+	accountPrefsSetCmd.Flags().StringVar(&accountPrefTimezone, "timezone", "", "IANA timezone identifier (e.g. America/Chicago, Europe/Berlin, UTC)")
+	accountPrefsSetCmd.Flags().StringVar(&accountPrefTimeFormat, "time-format", "", "Clock format (12h or 24h)")
+
+	accountPrefsCmd.AddCommand(accountPrefsGetCmd)
+	accountPrefsCmd.AddCommand(accountPrefsSetCmd)
 
 	accountCmd.AddCommand(accountLoginCmd)
 	accountCmd.AddCommand(accountStatusCmd)
@@ -341,6 +438,7 @@ func init() {
 	accountCmd.AddCommand(accountLinkCmd)
 	accountCmd.AddCommand(accountUnlinkCmd)
 	accountCmd.AddCommand(accountLinkHandleCmd)
+	accountCmd.AddCommand(accountPrefsCmd)
 
 	rootCmd.AddCommand(accountCmd)
 }

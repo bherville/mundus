@@ -242,3 +242,64 @@ func TestClient_GetGoogleDriveToken(t *testing.T) {
 		t.Fatalf("unexpected token response: %+v", res)
 	}
 }
+
+func TestClient_PreferencesGetAndUpdate(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer acc-tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path != "/api/v1/account/preferences" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		switch r.Method {
+		case http.MethodGet:
+			_ = json.NewEncoder(w).Encode(AccountPreferences{
+				Timezone:   "UTC",
+				TimeFormat: "12h",
+				Preferences: AccountPreferencesMap{
+					Vendors: &VendorsPreferences{Timezone: "UTC", TimeFormat: "12h"},
+				},
+			})
+		case http.MethodPatch:
+			var patch AccountPreferencesPatch
+			if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(AccountPreferences{
+				Timezone:   patch.Timezone,
+				TimeFormat: patch.TimeFormat,
+				Preferences: AccountPreferencesMap{
+					Vendors: &VendorsPreferences{Timezone: patch.Timezone, TimeFormat: patch.TimeFormat},
+				},
+			})
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	defer ts.Close()
+
+	c := NewClient("acc-tok")
+	c.SetBaseURL(ts.URL)
+
+	prefs, err := c.GetPreferences(context.Background())
+	if err != nil {
+		t.Fatalf("GetPreferences failed: %v", err)
+	}
+	if prefs.Timezone != "UTC" || prefs.TimeFormat != "12h" {
+		t.Fatalf("unexpected preferences: %+v", prefs)
+	}
+
+	updated, err := c.UpdatePreferences(context.Background(), AccountPreferencesPatch{
+		Timezone:   "America/Chicago",
+		TimeFormat: "24h",
+	})
+	if err != nil {
+		t.Fatalf("UpdatePreferences failed: %v", err)
+	}
+	if updated.Timezone != "America/Chicago" || updated.TimeFormat != "24h" {
+		t.Fatalf("unexpected updated preferences: %+v", updated)
+	}
+}

@@ -1,12 +1,41 @@
 import React from "react";
 import { MapPin, Clock, ExternalLink, Database, Store } from "lucide-react";
 import {
+  detectBrowserTimeZone,
+  useCloudPreference,
+  type TimeFormatPreference,
+} from "@mundus/web-auth";
+import {
   VendorItemDetails,
   VendorMetadata,
   VendorRotation,
   getScheduleStatus,
 } from "./types";
 import { ItemTable } from "./ItemTable";
+
+function formatVendorTimestamp(
+  iso: string | undefined,
+  timeZone: string,
+  timeFormat: TimeFormatPreference,
+): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: timeFormat === "12h",
+      timeZoneName: "short",
+    }).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
 
 interface VendorCardProps {
   metadata: VendorMetadata;
@@ -29,6 +58,19 @@ export const VendorCard: React.FC<VendorCardProps> = ({
 }) => {
   const status = getScheduleStatus(metadata.schedule);
   const isBaseline = rotation?.source_url?.startsWith("baseline://") || false;
+  const [timezone] = useCloudPreference<string>(
+    "vendors.timezone",
+    detectBrowserTimeZone(),
+  );
+  const [timeFormat] = useCloudPreference<TimeFormatPreference>(
+    "vendors.timeFormat",
+    "12h",
+  );
+  const formattedReset = formatVendorTimestamp(
+    variant === "current" ? status.nextResetIso : rotation?.start_time,
+    timezone,
+    timeFormat,
+  );
 
   return (
     <section className="glass rounded-3xl border border-white/[0.08] overflow-hidden shadow-[0_12px_40px_rgba(0,0,0,0.3)]">
@@ -84,6 +126,7 @@ export const VendorCard: React.FC<VendorCardProps> = ({
                   ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
                   : "bg-amber-500/10 text-amber-300 border-amber-500/30"
               }`}
+              title={formattedReset ?? undefined}
             >
               <Clock className="w-3.5 h-3.5" />
               <span>
@@ -93,6 +136,21 @@ export const VendorCard: React.FC<VendorCardProps> = ({
                     : `Arrives in ${status.formattedDuration}`
                   : `Resets in ${status.formattedDuration}`}
               </span>
+              {formattedReset && (
+                <span className="text-[11px] opacity-80 hidden sm:inline">
+                  &bull; {formattedReset}
+                </span>
+              )}
+            </span>
+          )}
+
+          {variant === "history" && formattedReset && (
+            <span
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-white/[0.04] border border-white/[0.08] text-neutral-300"
+              data-testid="history-rotation-time"
+            >
+              <Clock className="w-3.5 h-3.5 text-amber-400" />
+              <span>{formattedReset}</span>
             </span>
           )}
 

@@ -629,6 +629,14 @@ export function UnlinkAccountProvider(arg1) {
   return window["go"]["main"]["App"]["UnlinkAccountProvider"](arg1);
 }
 
+export function GetAccountPreferences() {
+  return window["go"]["main"]["App"]["GetAccountPreferences"]();
+}
+
+export function UpdateAccountPreferences(arg1, arg2) {
+  return window["go"]["main"]["App"]["UpdateAccountPreferences"](arg1, arg2);
+}
+
 export function GetSyncStatus() {
   return window["go"]["main"]["App"]["GetSyncStatus"]();
 }
