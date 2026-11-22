@@ -116,7 +116,7 @@ Mundus includes a built-in **Feedback & Bug Reports** screen (`mundus://view/fee
 
 4. **Write Your Summary & Details**: Fill in a brief **Summary / Title** and **Details** (plus optional **Steps to Reproduce** and **Expected Behavior** when reporting a bug or issue).
 5. **Preview & Submit**: Click **Preview Exact Submitted Ticket Payload** if you want to inspect the exact Markdown before sending, then choose how to submit:
-   - **Submit Feedback Ticket**: Sends your ticket directly from Mundus to the GitLab issue tracker and returns the new ticket number (`#IID`) and link.
+   - **Submit Feedback Ticket**: Sends your ticket directly from Mundus to the GitLab issue tracker and returns the new ticket number (`#IID`) and link. If you are signed in to a Mundus Account (especially with **GitLab Linked** in **Settings -> Account & Sync**), your verified `@handle` and GitLab profile are attached to the ticket automatically.
    - **Open Pre-Filled Ticket in GitLab**: Opens GitLab's New Issue page in your web browser with your title, category, version, timestamp, and description pre-filled so you can submit under your own GitLab account.
    - **Copy Ticket Markdown**: Copies the formatted Markdown ticket to your clipboard.
 

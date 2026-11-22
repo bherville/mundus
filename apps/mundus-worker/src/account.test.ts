@@ -746,4 +746,61 @@ describe("Mundus Account & Better Auth Integration", () => {
       expect(html).toContain("https://apps.bherville.com/mundus/privacy");
     }
   });
+
+  it("attributes feedback to the authenticated Mundus Account and linked GitLab identity", async () => {
+    const { token } = seedAuthSession({
+      name: "GitLab Hero",
+      providers: [{ providerId: "gitlab", accountId: "998877" }],
+    });
+
+    let capturedPayload: any = null;
+    const mockFetch = async (_url: any, init: any) => {
+      capturedPayload = JSON.parse(init.body);
+      return new Response(
+        JSON.stringify({
+          iid: 123,
+          web_url: "https://gitlab.com/bherville/apps/mundus/-/issues/123",
+          title: capturedPayload.title,
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const feedbackEnv = {
+      ...env,
+      GITLAB_FEEDBACK_TOKEN: "glpat-test-token",
+      GITLAB_PROJECT_ID: "83372077",
+      FETCH: mockFetch,
+    };
+
+    const res = await worker.fetch(
+      new Request("https://apps.bherville.com/mundus/api/v1/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+          "cf-connecting-ip": "10.0.0.105",
+        },
+        body: JSON.stringify({
+          category: "suggestion",
+          title: "Allow exporting loadouts cleanly",
+          description: "Please add a quick export button on the profiles tab.",
+          include_version_info: false,
+          include_system_info: false,
+        }),
+      }),
+      feedbackEnv,
+      {},
+    );
+
+    expect(res.status).toBe(201);
+    const body: any = await res.json();
+    expect(body.submitted_as).toEqual({
+      handle: "gitlabhero",
+      gitlab_linked: true,
+    });
+    expect(capturedPayload.labels).toContain("gitlab-linked");
+    expect(capturedPayload.description).toContain("@gitlabhero");
+    expect(capturedPayload.description).toContain("998877");
+  });
 });

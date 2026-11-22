@@ -142,3 +142,92 @@ func TestFeedbackCLI_CategoriesPreviewAndSubmit(t *testing.T) {
 		t.Errorf("expected privacy opt-out error in stderr, got: %q", errOut)
 	}
 }
+
+func TestFeedbackCLI_AttachesAccountTokenOnlyWhenAccountPrivacyEnabled(t *testing.T) {
+	var seenAuths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenAuths = append(seenAuths, r.Header.Get("Authorization"))
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(feedback.SubmitResponse{
+			IssueIID: 302,
+			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/302",
+			Title:    "[Bug Report] Attributed test",
+			SubmittedAs: &feedback.SubmittedAuthor{
+				Handle:       "cli_hero",
+				GitLabLinked: true,
+			},
+		})
+	}))
+	defer srv.Close()
+
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
+	t.Setenv("XDG_CONFIG_HOME", tmp)
+	t.Setenv("MUNDUS_SOCIAL_URL", srv.URL)
+	viper.Reset()
+	if err := store.InitViper(); err != nil {
+		t.Fatalf("InitViper failed: %v", err)
+	}
+
+	ls, err := store.NewLocalStore()
+	if err != nil {
+		t.Fatalf("NewLocalStore: %v", err)
+	}
+	if err := ls.SaveConfig(store.Config{
+		SetupComplete:        true,
+		FeedbackEnabled:      true,
+		MundusAccountEnabled: true,
+		AccountSessionToken:  "cli-fb-tok",
+	}); err != nil {
+		t.Fatalf("SaveConfig: %v", err)
+	}
+
+	var outBuf, errBuf bytes.Buffer
+	origOut, origErr := OutWriter, ErrWriter
+	OutWriter = &outBuf
+	ErrWriter = &errBuf
+	defer func() {
+		OutWriter = origOut
+		ErrWriter = origErr
+	}()
+
+	rootCmd.SetArgs([]string{
+		"feedback", "submit",
+		"--category", "bug",
+		"--title", "Attributed feedback test",
+		"--description", "Should include Bearer token when account privacy is enabled.",
+	})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("execute failed: %v", err)
+	}
+	if errBuf.String() != "" {
+		t.Fatalf("unexpected stderr: %s", errBuf.String())
+	}
+	if !strings.Contains(outBuf.String(), "@cli_hero (GitLab linked)") {
+		t.Errorf("expected @cli_hero (GitLab linked) in output, got:\n%s", outBuf.String())
+	}
+
+	// Disable mundus_account privacy toggle -> token must NOT be sent
+	cfg, _ := ls.GetConfig()
+	cfg.MundusAccountEnabled = false
+	_ = ls.SaveConfig(cfg)
+
+	outBuf.Reset()
+	errBuf.Reset()
+	rootCmd.SetArgs([]string{
+		"feedback", "submit",
+		"--category", "bug",
+		"--title", "Unattributed feedback test",
+		"--description", "Should omit Bearer token when account privacy is disabled.",
+	})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("execute failed: %v", err)
+	}
+	if errBuf.String() != "" {
+		t.Fatalf("unexpected stderr: %s", errBuf.String())
+	}
+	if len(seenAuths) != 2 || seenAuths[0] != "Bearer cli-fb-tok" || seenAuths[1] != "" {
+		t.Errorf("unexpected Authorization headers sent: %#v", seenAuths)
+	}
+}

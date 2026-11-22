@@ -2311,10 +2311,28 @@ export namespace feedback {
     }
   }
 
+  export class SubmittedAuthor {
+    handle: string;
+    gitlab_linked: boolean;
+    gitlab_username?: string;
+
+    static createFrom(source: any = {}) {
+      return new SubmittedAuthor(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.handle = source["handle"];
+      this.gitlab_linked = source["gitlab_linked"];
+      this.gitlab_username = source["gitlab_username"];
+    }
+  }
+
   export class SubmitResponse {
     issue_iid: number;
     issue_url: string;
     title: string;
+    submitted_as?: SubmittedAuthor;
 
     static createFrom(source: any = {}) {
       return new SubmitResponse(source);
@@ -2325,6 +2343,9 @@ export namespace feedback {
       this.issue_iid = source["issue_iid"];
       this.issue_url = source["issue_url"];
       this.title = source["title"];
+      this.submitted_as = source["submitted_as"]
+        ? new SubmittedAuthor(source["submitted_as"])
+        : undefined;
     }
   }
 
@@ -2345,6 +2366,8 @@ export namespace feedback {
     include_system_info: boolean;
     include_diagnostics: boolean;
     contact_handle?: string;
+    account_handle?: string;
+    gitlab_linked?: boolean;
 
     static createFrom(source: any = {}) {
       return new DefaultsResponse(source);
@@ -2368,6 +2391,8 @@ export namespace feedback {
       this.include_system_info = source["include_system_info"];
       this.include_diagnostics = source["include_diagnostics"];
       this.contact_handle = source["contact_handle"];
+      this.account_handle = source["account_handle"];
+      this.gitlab_linked = source["gitlab_linked"];
     }
   }
 }

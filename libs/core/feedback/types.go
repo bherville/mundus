@@ -84,11 +84,19 @@ type TicketPreview struct {
 	Display           string                    `json:"display,omitempty"`
 }
 
+// SubmittedAuthor describes the authenticated Mundus Account / linked GitLab identity attached to a ticket.
+type SubmittedAuthor struct {
+	Handle         string `json:"handle"`
+	GitLabLinked   bool   `json:"gitlab_linked"`
+	GitLabUsername string `json:"gitlab_username,omitempty"`
+}
+
 // SubmitResponse is returned by the feedback relay when a ticket is created on GitLab.
 type SubmitResponse struct {
-	IssueIID int    `json:"issue_iid"`
-	IssueURL string `json:"issue_url"`
-	Title    string `json:"title"`
+	IssueIID    int              `json:"issue_iid"`
+	IssueURL    string           `json:"issue_url"`
+	Title       string           `json:"title"`
+	SubmittedAs *SubmittedAuthor `json:"submitted_as,omitempty"`
 }
 
 // DefaultsResponse provides initial metadata, categories, and privacy-derived defaults to the UI.
@@ -109,4 +117,6 @@ type DefaultsResponse struct {
 	IncludeSystemInfo    bool             `json:"include_system_info"`
 	IncludeDiagnostics   bool             `json:"include_diagnostics"`
 	ContactHandle        string           `json:"contact_handle,omitempty"`
+	AccountHandle        string           `json:"account_handle,omitempty"`
+	GitLabLinked         bool             `json:"gitlab_linked"`
 }

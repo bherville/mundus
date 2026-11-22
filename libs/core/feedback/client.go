@@ -18,6 +18,12 @@ import (
 type Client struct {
 	httpClient *http.Client
 	baseURL    string
+	authToken  string
+}
+
+// SetAuthToken configures an optional Mundus Account Bearer token for attributed feedback submission.
+func (c *Client) SetAuthToken(token string) {
+	c.authToken = strings.TrimSpace(token)
 }
 
 // NewClient creates a new feedback API client configured with the default Mundus worker base URL.
@@ -90,6 +96,9 @@ func (c *Client) Submit(ctx context.Context, req TicketRequest) (*SubmitResponse
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("Accept", "application/json")
 	httpReq.Header.Set("X-Mundus-Client", "mundus-desktop")
+	if c.authToken != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.authToken)
+	}
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
