@@ -25,7 +25,7 @@ Unlike typical desktop applications where third-party HTTP libraries can make ar
 
 When upgrading Mundus to a new version, you are never silently opted into newly introduced external services:
 
-- Any newly introduced network service triggers the **New Privacy Features Review Modal** (`PrivacyFeatureModal`) on first startup, presented before post-upgrade release notes so prompts never overlap.
+- Any newly introduced network service triggers the **New Privacy Features Review Modal** (`PrivacyFeatureModal`) on first startup, presented right after post-upgrade release notes (`What's New in Mundus`) so prompts never overlap.
 - You can review the exact remote endpoints contacted and choose to enable or disable each capability before any network request is sent.
 - If saving preferences encounters a local storage error, you can retry immediately or continue for the current session without being locked on the screen (you will be prompted again on the next launch until preferences are saved).
 
