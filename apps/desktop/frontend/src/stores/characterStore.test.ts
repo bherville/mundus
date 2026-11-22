@@ -15,6 +15,8 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   SetCharacterTags: vi.fn(),
   GetCharacterAutoSwitchConfig: vi.fn(),
   SetCharacterAutoSwitchConfig: vi.fn(),
+  GetProfileLinks: vi.fn().mockResolvedValue({}),
+  GetEffectiveProfileLinks: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock("react-hot-toast", () => ({
@@ -33,8 +35,7 @@ describe("characterStore", () => {
       screenshots: [],
       selectedKey: null,
       autoSwitchConfig: { enabled: false, mappings: {} },
-      roleFilter: "all",
-      environmentFilter: "all",
+      tagFilter: "all",
       loading: false,
       loadingScreenshots: false,
       error: null,
@@ -91,70 +92,92 @@ describe("characterStore", () => {
 
     // Tag update without auto-switch
     (AppAPI.SetCharacterTags as any).mockResolvedValueOnce({
-      character: { key: "char:NA-Hero", name: "Hero", role: "dps", environment: "pve" },
+      character: {
+        key: "char:NA-Hero",
+        name: "Hero",
+        tags: ["role:dps", "environment:pve", "main"],
+        role: "dps",
+        environment: "pve",
+      },
     });
     const res1 = await useCharacterStore
       .getState()
-      .setCharacterTags("char:NA-Hero", "dps", "pve");
-    expect(res1?.character.role).toBe("dps");
+      .setCharacterTags("char:NA-Hero", ["role:dps", "environment:pve", "main"]);
+    expect(res1?.character.tags).toEqual([
+      "role:dps",
+      "environment:pve",
+      "main",
+    ]);
+    expect(useCharacterStore.getState().characters[0].tags).toEqual([
+      "role:dps",
+      "environment:pve",
+      "main",
+    ]);
     expect(useCharacterStore.getState().characters[0].role).toBe("dps");
     expect(useCharacterStore.getState().characters[0].environment).toBe("pve");
     expect(toast.success).toHaveBeenCalledWith("Updated Hero tags");
 
     // Tag update with auto-switch applied
     (AppAPI.SetCharacterTags as any).mockResolvedValueOnce({
-      character: { key: "char:NA-Hero", name: "Hero", role: "healer", environment: "pvp" },
+      character: {
+        key: "char:NA-Hero",
+        name: "Hero",
+        tags: ["role:healer", "environment:pvp"],
+        role: "healer",
+        environment: "pvp",
+      },
       switched_profile_id: "prof-1",
       switched_profile_name: "Trial Healer",
     });
     await useCharacterStore
       .getState()
-      .setCharacterTags("char:NA-Hero", "healer", "pvp");
+      .setCharacterTags("char:NA-Hero", ["role:healer", "environment:pvp"]);
     expect(toast.success).toHaveBeenCalledWith(
       'Updated Hero and applied profile "Trial Healer"',
     );
 
     // Tag update with missing-profile auto-switch warning
     (AppAPI.SetCharacterTags as any).mockResolvedValueOnce({
-      character: { key: "char:NA-Hero", name: "Hero", role: "tank", environment: "pve" },
+      character: {
+        key: "char:NA-Hero",
+        name: "Hero",
+        tags: ["role:tank", "environment:pve"],
+        role: "tank",
+        environment: "pve",
+      },
       auto_switch_skipped: "missing_profile",
       auto_switch_error: 'mapped profile "prof-missing" no longer exists',
     });
     await useCharacterStore
       .getState()
-      .setCharacterTags("char:NA-Hero", "tank", "pve");
+      .setCharacterTags("char:NA-Hero", ["role:tank", "environment:pve"]);
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining("auto-switch skipped"),
     );
   });
 
-  it("fetches, saves auto-switch config, and updates filter state", async () => {
+  it("fetches, saves auto-switch config, and updates tag filter state", async () => {
     (AppAPI.GetCharacterAutoSwitchConfig as any).mockResolvedValue({
       enabled: false,
-      mappings: { "role:dps": "p1" },
+      mappings: {},
     });
     await useCharacterStore.getState().fetchAutoSwitchConfig();
     expect(useCharacterStore.getState().autoSwitchConfig).toEqual({
       enabled: false,
-      mappings: { "role:dps": "p1" },
+      mappings: {},
     });
 
     (AppAPI.SetCharacterAutoSwitchConfig as any).mockResolvedValue({
       enabled: true,
-      mappings: { "dps+pve": "p2" },
+      mappings: {},
     });
     const saved = await useCharacterStore.getState().saveAutoSwitchConfig({
       enabled: true,
-      mappings: { "dps+pve": "p2" },
+      mappings: {},
     });
     expect(saved.enabled).toBe(true);
-    expect(useCharacterStore.getState().autoSwitchConfig.mappings).toEqual({
-      "dps+pve": "p2",
-    });
 
-    useCharacterStore.getState().setRoleFilter("tank");
-    useCharacterStore.getState().setEnvironmentFilter("pvp");
-    expect(useCharacterStore.getState().roleFilter).toBe("tank");
-    expect(useCharacterStore.getState().environmentFilter).toBe("pvp");
+    useCharacterStore.getState().setTagFilter("role:tank");
+    expect(useCharacterStore.getState().tagFilter).toBe("role:tank");
   });
 });

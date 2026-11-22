@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -12,9 +13,10 @@ import (
 )
 
 type mockStorer struct {
-	config  store.Config
-	context string
-	err     error
+	config    store.Config
+	context   string
+	err       error
+	installed []domain.Addon
 }
 
 func (m *mockStorer) GetConfig() (store.Config, error) {
@@ -35,7 +37,7 @@ func (m *mockStorer) SetActiveContext(name string) error {
 }
 
 func (m *mockStorer) ListInstalled() ([]domain.Addon, error) {
-	return nil, nil
+	return m.installed, nil
 }
 
 func (m *mockStorer) Install(metadata domain.AddonMetadata, archiveBytes []byte) error {
@@ -1116,5 +1118,265 @@ func TestDeleteProfile_PrunesCharacterAutoSwitchMappings(t *testing.T) {
 	}
 	if st.config.CharacterAutoSwitch.Mappings["env:pvp"] != p2 {
 		t.Errorf("expected env:pvp mapping to remain %s, got %+v", p2, st.config.CharacterAutoSwitch.Mappings)
+	}
+}
+
+func TestProfileAutoLinkTags_PrecedenceConflictsAndHidden(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+	t.Setenv("USERPROFILE", tempDir)
+
+	addonsDir := filepath.Join(tempDir, "live", "AddOns")
+	_ = os.MkdirAll(addonsDir, 0755)
+	settingsPath := filepath.Join(tempDir, "live", "AddOnSettings.txt")
+	_ = os.WriteFile(settingsPath, []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\nAddonA 1\n"), 0644)
+
+	st := &mockStorer{
+		config: store.Config{
+			AddonPath: addonsDir,
+			ProfileLinks: map[string]string{
+				"char:NA-PinnedTank": "", // populated below
+			},
+			CharacterTags: map[string]domain.CharacterTags{
+				"char:NA-TankPvE": {
+					Tags:         []string{"role:tank", "environment:pve"},
+					TagsMigrated: true,
+				},
+				"char:NA-PinnedTank": {
+					Tags:         []string{"role:tank", "environment:pve"},
+					TagsMigrated: true,
+				},
+				"char:NA-HiddenTank": {
+					Tags:         []string{"role:tank", "environment:pve"},
+					TagsMigrated: true,
+				},
+				"char:NA-LegacyHealer": {
+					Role:        "healer",
+					Environment: "pvp",
+				},
+			},
+			HiddenScopes: []string{"char:NA-HiddenTank"},
+		},
+	}
+
+	m := NewManager(st)
+	if err := m.SaveProfile("AllTank"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SaveProfile("PvETank"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SaveProfile("ManualProfile"); err != nil {
+		t.Fatal(err)
+	}
+
+	profs, err := m.ListProfiles()
+	if err != nil || len(profs) != 3 {
+		t.Fatalf("expected 3 profiles, got %d err=%v", len(profs), err)
+	}
+	pAny := profs[0].ID
+	pAll := profs[1].ID
+	pManual := profs[2].ID
+
+	st.config.ProfileLinks["char:NA-PinnedTank"] = pManual
+
+	if _, err := m.SetProfileAutoLinkTags(pAny, []string{"role: tank", "role:healer"}, "any", false); err != nil {
+		t.Fatalf("SetProfileAutoLinkTags(pAny) failed: %v", err)
+	}
+	updatedAll, err := m.SetProfileAutoLinkTags(pAll, []string{"role:tank", "env:pve"}, "all", false)
+	if err != nil {
+		t.Fatalf("SetProfileAutoLinkTags(pAll) failed: %v", err)
+	}
+	if !reflect.DeepEqual(updatedAll.AutoLinkedChars, []string{"char:NA-TankPvE"}) {
+		t.Fatalf("expected only char:NA-TankPvE auto-linked to pAll (hidden/manual excluded), got %v", updatedAll.AutoLinkedChars)
+	}
+
+	links, err := m.ResolveEffectiveLinks()
+	if err != nil {
+		t.Fatalf("ResolveEffectiveLinks failed: %v", err)
+	}
+
+	if l := links["char:NA-PinnedTank"]; l.Source != "manual" || l.ProfileID != pManual {
+		t.Fatalf("expected manual link to win, got %+v", l)
+	}
+	if l := links["char:NA-TankPvE"]; l.Source != "tag" || l.ProfileID != pAll || len(l.ConflictingProfiles) != 1 || l.ConflictingProfiles[0] != pAny {
+		t.Fatalf("expected pAll (2 matched tags, all mode) to win over pAny with conflict noted, got %+v", l)
+	}
+	if l := links["char:NA-LegacyHealer"]; l.Source != "tag" || l.ProfileID != pAny {
+		t.Fatalf("expected unmigrated legacy healer to match pAny, got %+v", l)
+	}
+	if _, exists := links["char:NA-HiddenTank"]; exists {
+		t.Fatalf("expected hidden character not to be included in effective links")
+	}
+}
+
+func TestMigrateLegacyAutoSwitchMappings(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+	t.Setenv("USERPROFILE", tempDir)
+
+	addonsDir := filepath.Join(tempDir, "live", "AddOns")
+	_ = os.MkdirAll(addonsDir, 0755)
+	_ = os.WriteFile(filepath.Join(tempDir, "live", "AddOnSettings.txt"), []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\n"), 0644)
+
+	st := &mockStorer{config: store.Config{AddonPath: addonsDir}}
+	m := NewManager(st)
+	_ = m.SaveProfile("TankPvE")
+	_ = m.SaveProfile("AnyPvP")
+	profs, _ := m.loadManifestProfiles()
+	p1, p2 := profs[0].ID, profs[1].ID
+
+	st.config.CharacterAutoSwitch = domain.CharacterAutoSwitchConfig{
+		Enabled: true,
+		Mappings: map[string]string{
+			"tank+pve":    p1,
+			"role:healer": p2,
+			"env:pvp":     p2,
+			"dps+pve":     "deleted-profile-id",
+		},
+	}
+
+	listed, err := m.ListProfiles()
+	if err != nil {
+		t.Fatalf("ListProfiles failed: %v", err)
+	}
+
+	if !st.config.CharacterAutoSwitch.Enabled || !st.config.CharacterAutoSwitch.MigratedToProfileTags {
+		t.Fatalf("expected Enabled=true and MigratedToProfileTags=true, got %+v", st.config.CharacterAutoSwitch)
+	}
+	if len(st.config.CharacterAutoSwitch.Mappings) != 0 {
+		t.Fatalf("expected legacy mappings cleared, got %+v", st.config.CharacterAutoSwitch.Mappings)
+	}
+	if !reflect.DeepEqual(listed[0].AutoLinkTags, []string{"role:tank", "environment:pve"}) || listed[0].AutoLinkMatchMode != "all" {
+		t.Fatalf("unexpected migrated p1: tags=%v mode=%s", listed[0].AutoLinkTags, listed[0].AutoLinkMatchMode)
+	}
+	if !reflect.DeepEqual(listed[1].AutoLinkTags, []string{"role:healer", "environment:pvp"}) || listed[1].AutoLinkMatchMode != "any" {
+		t.Fatalf("unexpected migrated p2: tags=%v mode=%s", listed[1].AutoLinkTags, listed[1].AutoLinkMatchMode)
+	}
+}
+
+func TestProfileAddonTagRules_EvaluationApplyAndDuplicate(t *testing.T) {
+	tempDir := t.TempDir()
+	t.Setenv("HOME", tempDir)
+	t.Setenv("USERPROFILE", tempDir)
+
+	addonsDir := filepath.Join(tempDir, "live", "AddOns")
+	_ = os.MkdirAll(addonsDir, 0755)
+	settingsPath := filepath.Join(tempDir, "live", "AddOnSettings.txt")
+	_ = os.WriteFile(settingsPath, []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\nBanditsUI 0\nPvPMeter 0\nHeavyRaidAddon 1\nLibStub 0\n"), 0644)
+
+	st := &mockStorer{
+		config: store.Config{
+			AddonPath: addonsDir,
+			AddonTags: map[string][]string{
+				"BanditsUI":       {"essential"},
+				"HeavyRaidAddon":  {"role:tank", "heavy"},
+				"StaleUninstalled": {"essential"},
+			},
+		},
+		installed: []domain.Addon{
+			{
+				InstalledPath: filepath.Join(addonsDir, "BanditsUI"),
+				Metadata:      domain.AddonMetadata{Category: "UI"},
+			},
+			{
+				InstalledPath: filepath.Join(addonsDir, "PvPMeter"),
+				Metadata:      domain.AddonMetadata{Category: "PvP"},
+			},
+			{
+				InstalledPath: filepath.Join(addonsDir, "HeavyRaidAddon"),
+				Metadata:      domain.AddonMetadata{Category: "Combat"},
+			},
+			{
+				InstalledPath: filepath.Join(addonsDir, "LibStub"),
+				IsLibrary:     true,
+				Metadata:      domain.AddonMetadata{Category: "Libraries"},
+			},
+		},
+	}
+
+	m := NewManager(st)
+	if err := m.SaveProfile("PvPBase"); err != nil {
+		t.Fatal(err)
+	}
+	profs, _ := m.ListProfiles()
+	pID := profs[0].ID
+
+	// Add ordered rules:
+	// 1. Enable essential or category:pvp (ANY)
+	// 2. Enable type:library (ALL)
+	// 3. Disable heavy (ALL) - overrides if anything matched earlier
+	// 4. Enable role:tank, then disable heavy -> HeavyRaidAddon ends up disabled!
+	rules := []AddonTagRule{
+		{Tags: []string{"essential", "category:pvp"}, MatchMode: "any", Action: "enable"},
+		{Tags: []string{"type:library"}, MatchMode: "all", Action: "enable"},
+		{Tags: []string{"role:tank"}, MatchMode: "all", Action: "enable"},
+		{Tags: []string{"heavy"}, MatchMode: "all", Action: "disable"},
+	}
+
+	updated, err := m.SetProfileAddonTagRules(pID, rules, false)
+	if err != nil {
+		t.Fatalf("SetProfileAddonTagRules failed: %v", err)
+	}
+	if len(updated.AddonTagRules) != 4 {
+		t.Fatalf("expected 4 rules, got %d", len(updated.AddonTagRules))
+	}
+
+	addonMap, err := m.GetProfileAddonMap(pID)
+	if err != nil {
+		t.Fatalf("GetProfileAddonMap failed: %v", err)
+	}
+	if !addonMap["BanditsUI"] {
+		t.Errorf("expected BanditsUI enabled by essential rule")
+	}
+	if !addonMap["PvPMeter"] {
+		t.Errorf("expected PvPMeter enabled by category:pvp source tag rule")
+	}
+	if !addonMap["LibStub"] {
+		t.Errorf("expected LibStub enabled by type:library source tag rule")
+	}
+	if addonMap["HeavyRaidAddon"] {
+		t.Errorf("expected HeavyRaidAddon disabled by later heavy rule overriding earlier role:tank rule")
+	}
+	if _, hasStale := addonMap["StaleUninstalled"]; hasStale {
+		t.Errorf("expected uninstalled StaleUninstalled not to appear in resolved profile map")
+	}
+
+	// Verify ApplyProfileWithScope("all") writes resolved rules rather than raw .txt copy
+	if err := m.ApplyProfileWithScope(pID, "all", false); err != nil {
+		t.Fatalf("ApplyProfileWithScope(all) failed: %v", err)
+	}
+	appliedMap, err := ParseAddOnSettings(settingsPath)
+	if err != nil {
+		t.Fatalf("ParseAddOnSettings failed: %v", err)
+	}
+	if !appliedMap["BanditsUI"] || !appliedMap["PvPMeter"] || !appliedMap["LibStub"] || appliedMap["HeavyRaidAddon"] {
+		t.Fatalf("unexpected applied AddOnSettings.txt map: %+v", appliedMap)
+	}
+
+	// Verify GetProfileAddonDetails reports rule metadata
+	details, err := m.GetProfileAddonDetails(pID)
+	if err != nil {
+		t.Fatalf("GetProfileAddonDetails failed: %v", err)
+	}
+	detailByDir := make(map[string]ProfileAddonDetail)
+	for _, d := range details {
+		detailByDir[d.AddonDir] = d
+	}
+	if d := detailByDir["HeavyRaidAddon"]; !d.TagRuleControlled || d.Enabled || d.MatchedRuleAction != "disable" {
+		t.Fatalf("unexpected HeavyRaidAddon detail: %+v", d)
+	}
+
+	// Verify DuplicateProfile copies AddonTagRules but clears AutoLinkTags
+	_, _ = m.SetProfileAutoLinkTags(pID, []string{"environment:pvp"}, "all", false)
+	dup, err := m.DuplicateProfile(pID, "PvP Copy")
+	if err != nil {
+		t.Fatalf("DuplicateProfile failed: %v", err)
+	}
+	if len(dup.AddonTagRules) != 4 {
+		t.Fatalf("expected AddonTagRules copied to duplicate, got %d", len(dup.AddonTagRules))
+	}
+	if len(dup.AutoLinkTags) != 0 {
+		t.Fatalf("expected AutoLinkTags cleared on duplicate, got %v", dup.AutoLinkTags)
 	}
 }

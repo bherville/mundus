@@ -11,6 +11,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/share"
+	"gitlab.com/bherville/mundus/libs/core/tags"
 
 	"github.com/schollz/progressbar/v3"
 	"github.com/spf13/cobra"
@@ -22,6 +23,13 @@ var (
 	updateConcurrency int
 	updateForce       bool
 	listFilter        string
+	listTagFilters    []string
+	listUntagged      bool
+	tagAddFlags       []string
+	tagRemoveFlags    []string
+	tagSetFlag        string
+	tagClearFlag      bool
+	tagSyncProfiles   bool
 )
 
 // forceWriter completely masks the underlying os.File from progressbar/v3
@@ -31,11 +39,20 @@ type forceWriter struct {
 }
 
 func init() {
-	listCmd.Flags().StringVarP(&listFilter, "filter", "f", "", "Filter installed addons by query or tags (e.g. 'is:lib', 'author:foo')")
+	listCmd.Flags().StringVarP(&listFilter, "filter", "f", "", "Filter installed addons by query or tags (e.g. 'is:lib', 'author:foo', 'tag:essential')")
+	listCmd.Flags().StringArrayVar(&listTagFilters, "tag", nil, "Filter installed addons matching tag (repeatable, AND filter)")
+	listCmd.Flags().BoolVar(&listUntagged, "untagged", false, "Only show installed addons without user-assigned tags")
 	rootCmd.AddCommand(listCmd)
 	rootCmd.AddCommand(searchCmd)
 	rootCmd.AddCommand(dependentsCmd)
 	rootCmd.AddCommand(installCmd)
+
+	tagCmd.Flags().StringArrayVar(&tagAddFlags, "add", nil, "Tag to add to the addon (repeatable)")
+	tagCmd.Flags().StringArrayVar(&tagRemoveFlags, "remove", nil, "Tag to remove from the addon (repeatable)")
+	tagCmd.Flags().StringVar(&tagSetFlag, "set", "", "Replace user tags with a comma-separated list")
+	tagCmd.Flags().BoolVar(&tagClearFlag, "clear", false, "Clear all user-assigned tags on the addon")
+	tagCmd.Flags().BoolVar(&tagSyncProfiles, "sync-profiles", false, "Sync profiles whose addon tag rules match this addon")
+	rootCmd.AddCommand(tagCmd)
 	updateCmd.Flags().BoolVarP(&updateDryRun, "dry-run", "d", false, "List addons needing an update without installing them")
 	updateCmd.Flags().BoolVarP(&updateProgressBar, "progress-bar", "p", true, "Show progress bar during updates")
 	updateCmd.Flags().IntVarP(&updateConcurrency, "concurrency", "C", 3, "Number of concurrent addon installations")
@@ -54,10 +71,12 @@ func init() {
 
 	enableCmd.Flags().StringVarP(&addonScope, "scope", "s", "", "Scope (empty/global, account:<name>, char:<key>, or profile:<id>)")
 	enableCmd.Flags().BoolVar(&addonSyncCharacters, "sync-characters", true, "Sync to individual characters when enabling globally")
+	enableCmd.Flags().StringVar(&addonTagFlag, "tag", "", "Enable all installed addons matching this tag in the target scope")
 	rootCmd.AddCommand(enableCmd)
 
 	disableCmd.Flags().StringVarP(&addonScope, "scope", "s", "", "Scope (empty/global, account:<name>, char:<key>, or profile:<id>)")
 	disableCmd.Flags().BoolVar(&addonSyncCharacters, "sync-characters", true, "Sync to individual characters when disabling globally")
+	disableCmd.Flags().StringVar(&addonTagFlag, "tag", "", "Disable all installed addons matching this tag in the target scope")
 	rootCmd.AddCommand(disableCmd)
 
 	copyScopeCmd.Flags().StringVar(&copyFromScope, "from", "", "Source scope (global, account:<name>, char:<key>, or profile:<id>)")
@@ -71,6 +90,7 @@ func init() {
 var (
 	addonScope          string
 	addonSyncCharacters bool
+	addonTagFlag        string
 	copyFromScope       string
 	copyToScope         string
 	copySyncCharacters  bool
@@ -78,24 +98,44 @@ var (
 
 var enableCmd = &cobra.Command{
 	Use:   "enable [addon_dir]",
-	Short: "Enable an addon globally or for a specific scope/profile",
-	Args:  cobra.ExactArgs(1),
+	Short: "Enable an addon (or all addons matching --tag) globally or for a specific scope/profile",
+	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		addonDir := args[0]
 		ctx, err := InitContext()
 		if err != nil {
 			PrintError(err)
 			return
 		}
 
+		scopeDesc := addonScope
+		if scopeDesc == "" {
+			scopeDesc = "global"
+		}
+
+		if addonTagFlag != "" {
+			if len(args) > 0 {
+				PrintError(fmt.Errorf("cannot specify both an addon folder and --tag"))
+				return
+			}
+			affected, err := ctx.AddonManager.SetAddonsEnabledByTagForScope(addonTagFlag, true, addonScope, addonSyncCharacters)
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			fmt.Fprintf(OutWriter, "Enabled %d addon(s) matching tag '%s' for scope '%s'.\n", len(affected), addonTagFlag, scopeDesc)
+			return
+		}
+
+		if len(args) == 0 {
+			PrintError(fmt.Errorf("specify an addon folder or --tag"))
+			return
+		}
+		addonDir := args[0]
+
 		err = ctx.AddonManager.SetAddonEnabledForScope(addonDir, true, addonScope, addonSyncCharacters)
 		if err != nil {
 			PrintError(err)
 			return
-		}
-		scopeDesc := addonScope
-		if scopeDesc == "" {
-			scopeDesc = "global"
 		}
 		fmt.Printf("Enabled '%s' for scope '%s'.\n", addonDir, scopeDesc)
 	},
@@ -103,26 +143,115 @@ var enableCmd = &cobra.Command{
 
 var disableCmd = &cobra.Command{
 	Use:   "disable [addon_dir]",
-	Short: "Disable an addon globally or for a specific scope/profile",
-	Args:  cobra.ExactArgs(1),
+	Short: "Disable an addon (or all addons matching --tag) globally or for a specific scope/profile",
+	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		addonDir := args[0]
 		ctx, err := InitContext()
 		if err != nil {
 			PrintError(err)
 			return
 		}
 
+		scopeDesc := addonScope
+		if scopeDesc == "" {
+			scopeDesc = "global"
+		}
+
+		if addonTagFlag != "" {
+			if len(args) > 0 {
+				PrintError(fmt.Errorf("cannot specify both an addon folder and --tag"))
+				return
+			}
+			affected, err := ctx.AddonManager.SetAddonsEnabledByTagForScope(addonTagFlag, false, addonScope, addonSyncCharacters)
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			fmt.Fprintf(OutWriter, "Disabled %d addon(s) matching tag '%s' for scope '%s'.\n", len(affected), addonTagFlag, scopeDesc)
+			return
+		}
+
+		if len(args) == 0 {
+			PrintError(fmt.Errorf("specify an addon folder or --tag"))
+			return
+		}
+		addonDir := args[0]
+
 		err = ctx.AddonManager.SetAddonEnabledForScope(addonDir, false, addonScope, addonSyncCharacters)
 		if err != nil {
 			PrintError(err)
 			return
 		}
-		scopeDesc := addonScope
-		if scopeDesc == "" {
-			scopeDesc = "global"
-		}
 		fmt.Printf("Disabled '%s' for scope '%s'.\n", addonDir, scopeDesc)
+	},
+}
+
+var tagCmd = &cobra.Command{
+	Use:   "tag <addon_or_folder>",
+	Short: "Add, remove, set, or clear user-assigned tags on an installed addon",
+	Args:  cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		setChanged := cmd.Flags().Changed("set")
+		if len(tagAddFlags) == 0 && len(tagRemoveFlags) == 0 && !setChanged && !tagClearFlag {
+			err := fmt.Errorf("specify at least one of --add, --remove, --set, or --clear")
+			PrintError(err)
+			return err
+		}
+
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		installed, err := ctx.AddonManager.ListInstalled()
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+		needle := strings.TrimSpace(args[0])
+		var currentTags []string
+		for _, a := range installed {
+			folder := a.InstalledPath
+			if idx := strings.LastIndexAny(folder, `/\`); idx != -1 {
+				folder = folder[idx+1:]
+			}
+			if strings.EqualFold(folder, needle) ||
+				(a.Metadata.ID != "" && strings.EqualFold(a.Metadata.ID, needle)) ||
+				strings.EqualFold(a.Metadata.Name, needle) {
+				currentTags = a.Tags
+				break
+			}
+		}
+
+		nextTags, err := applyTagMutations(currentTags, tagAddFlags, tagRemoveFlags, tagSetFlag, setChanged, tagClearFlag)
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		res, err := ctx.AddonManager.SetAddonTags(args[0], nextTags, tagSyncProfiles)
+		if err != nil {
+			PrintError(err)
+			return err
+		}
+
+		userCol := "-"
+		if len(res.Tags) > 0 {
+			userCol = strings.Join(res.Tags, ", ")
+		}
+		srcCol := "-"
+		if len(res.SourceTags) > 0 {
+			srcCol = strings.Join(res.SourceTags, ", ")
+		}
+		profCol := "-"
+		if len(res.AffectedProfiles) > 0 {
+			profCol = fmt.Sprintf("%d affected (%d synced)", len(res.AffectedProfiles), len(res.SyncedProfiles))
+		}
+
+		headers := []string{"ADDON", "TAGS", "SOURCE TAGS", "PROFILES"}
+		rows := [][]string{{res.AddonFolder, userCol, srcCol, profCol}}
+		return Print(res, headers, rows)
 	},
 }
 
@@ -337,6 +466,12 @@ var listCmd = &cobra.Command{
 			}
 		}
 
+		normTags, tErr := tags.NormalizeTags(listTagFilters)
+		if tErr != nil {
+			PrintError(tErr)
+			return
+		}
+
 		var addons []domain.Addon
 		if strings.TrimSpace(filterQuery) != "" {
 			addons, err = ctx.AddonManager.SearchInstalled(filterQuery)
@@ -348,8 +483,25 @@ var listCmd = &cobra.Command{
 			return
 		}
 
+		if len(normTags) > 0 || listUntagged {
+			filtered := make([]domain.Addon, 0, len(addons))
+			for _, a := range addons {
+				if listUntagged && len(a.Tags) > 0 {
+					continue
+				}
+				if len(normTags) > 0 {
+					eff := tags.MergeTags(a.SourceTags, a.Tags)
+					if !tags.MatchesTagRule(eff, normTags, tags.MatchModeAll) {
+						continue
+					}
+				}
+				filtered = append(filtered, a)
+			}
+			addons = filtered
+		}
+
 		if len(addons) == 0 {
-			if strings.TrimSpace(filterQuery) != "" {
+			if strings.TrimSpace(filterQuery) != "" || len(normTags) > 0 || listUntagged {
 				fmt.Println("No installed addons matched your filter.")
 			} else {
 				fmt.Println("No addons installed.")
@@ -357,14 +509,20 @@ var listCmd = &cobra.Command{
 			return
 		}
 
-		headers := []string{"NAME", "VERSION", "STATUS", "AUTHOR", "ID"}
+		headers := []string{"NAME", "VERSION", "STATUS", "AUTHOR", "TAGS", "ID"}
 		var rows [][]string
 		for _, a := range addons {
+			allTags := tags.MergeTags(a.Tags, a.SourceTags)
+			tagCol := "-"
+			if len(allTags) > 0 {
+				tagCol = strings.Join(allTags, ", ")
+			}
 			rows = append(rows, []string{
 				a.Metadata.Name,
 				a.Metadata.Version,
 				string(a.Status),
 				a.Metadata.Author,
+				tagCol,
 				a.Metadata.ID,
 			})
 		}

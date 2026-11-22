@@ -8,9 +8,13 @@ import {
   QueueApplyProfileWithScope,
   QueueDeleteProfile,
   GetProfileLinks,
+  GetEffectiveProfileLinks,
   LinkCharacterToProfile,
   UnlinkCharacter,
   SetProfileLinkedCharacters,
+  SetProfileAutoLinkTags,
+  SetProfileAddonTagRules,
+  SyncProfileToLinkedCharacters,
   DuplicateProfile,
   RenameProfile,
   CreateSubProfile,
@@ -26,9 +30,13 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   QueueApplyProfileWithScope: vi.fn(),
   QueueDeleteProfile: vi.fn(),
   GetProfileLinks: vi.fn().mockResolvedValue({}),
+  GetEffectiveProfileLinks: vi.fn().mockResolvedValue({}),
   LinkCharacterToProfile: vi.fn().mockResolvedValue(undefined),
   UnlinkCharacter: vi.fn().mockResolvedValue(undefined),
   SetProfileLinkedCharacters: vi.fn().mockResolvedValue(undefined),
+  SetProfileAutoLinkTags: vi.fn().mockResolvedValue({}),
+  SetProfileAddonTagRules: vi.fn().mockResolvedValue({}),
+  SyncProfileToLinkedCharacters: vi.fn().mockResolvedValue(undefined),
   DuplicateProfile: vi.fn().mockResolvedValue({}),
   RenameProfile: vi.fn().mockResolvedValue(undefined),
   CreateSubProfile: vi.fn().mockResolvedValue({}),
@@ -39,7 +47,14 @@ describe("profileStore", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(GetProfileLinks).mockResolvedValue({});
-    useProfileStore.setState({ profiles: [], profileLinks: {}, loading: false, error: null });
+    vi.mocked(GetEffectiveProfileLinks).mockResolvedValue({});
+    useProfileStore.setState({
+      profiles: [],
+      profileLinks: {},
+      effectiveLinks: {},
+      loading: false,
+      error: null,
+    });
   });
 
   it("fetchProfiles updates state on success", async () => {
@@ -196,5 +211,59 @@ describe("profileStore", () => {
       "CruxTracker",
     );
     expect(ListProfiles).toHaveBeenCalled();
+  });
+
+  it("setProfileAutoLinkTags and setProfileAddonTagRules persist rules and refresh profiles", async () => {
+    const updated = new profile.Profile({
+      id: "prof-1",
+      name: "Tank Raid",
+      auto_link_tags: ["role:tank", "environment:pve"],
+      auto_link_match_mode: "all",
+    });
+    vi.mocked(SetProfileAutoLinkTags).mockResolvedValueOnce(updated);
+    vi.mocked(SetProfileAddonTagRules).mockResolvedValueOnce(updated);
+    vi.mocked(ListProfiles).mockResolvedValue([updated]);
+    vi.mocked(GetEffectiveProfileLinks).mockResolvedValue({
+      "char:NA-Tank": new profile.EffectiveCharacterLink({
+        character_key: "char:NA-Tank",
+        profile_id: "prof-1",
+        profile_name: "Tank Raid",
+        source: "tag",
+      }),
+    });
+
+    const store = useProfileStore.getState();
+    await store.setProfileAutoLinkTags(
+      "prof-1",
+      ["role:tank", "environment:pve"],
+      "all",
+      false,
+    );
+    expect(SetProfileAutoLinkTags).toHaveBeenCalledWith(
+      "prof-1",
+      ["role:tank", "environment:pve"],
+      "all",
+      false,
+    );
+    expect(
+      useProfileStore.getState().effectiveLinks["char:NA-Tank"]?.source,
+    ).toBe("tag");
+
+    await store.setProfileAddonTagRules(
+      "prof-1",
+      [
+        new profile.AddonTagRule({
+          tags: ["essential"],
+          match_mode: "all",
+          action: "enable",
+        }),
+      ],
+      true,
+    );
+    expect(SetProfileAddonTagRules).toHaveBeenCalledWith(
+      "prof-1",
+      expect.any(Array),
+      true,
+    );
   });
 });

@@ -48,6 +48,7 @@ func TestMundusProvider(t *testing.T) {
 						Author:        "Mundus Team",
 						Description:   "Real-time performance profiler",
 						Category:      "Utility",
+						Tags:          []string{"diagnostics", "performance"},
 						LatestVersion: "0.1.0",
 						LastUpdated:   1783123456,
 						ManifestURL:   "mundus-profiler/manifest.json",
@@ -64,6 +65,7 @@ func TestMundusProvider(t *testing.T) {
 				Author:        "Mundus Team",
 				Description:   "Real-time performance profiler",
 				Category:      "Utility",
+				Tags:          []string{"diagnostics", "performance"},
 				LatestVersion: "0.1.0",
 				UpdatedAt:     1783123456,
 				Versions: []RegistryVersionInfo{
@@ -129,6 +131,9 @@ func TestMundusProvider(t *testing.T) {
 	if len(res) != 1 || res[0].ID != "mundus:mundus-profiler" {
 		t.Errorf("Expected mundus:mundus-profiler search results, got %v", res)
 	}
+	if len(res[0].Tags) != 2 || res[0].Tags[0] != "diagnostics" || res[0].Tags[1] != "performance" {
+		t.Errorf("Expected registry tags forwarded in search result, got %v", res[0].Tags)
+	}
 
 	resEmpty, _ := p.Search("other", domain.ProviderInfo{})
 	if len(resEmpty) != 0 {
@@ -142,6 +147,9 @@ func TestMundusProvider(t *testing.T) {
 	}
 	if meta.Name != "Mundus Profiler" {
 		t.Errorf("Expected 'Mundus Profiler', got %q", meta.Name)
+	}
+	if len(meta.Tags) != 2 || meta.Tags[0] != "diagnostics" {
+		t.Errorf("Expected registry tags forwarded in GetAddon, got %v", meta.Tags)
 	}
 	if len(meta.StructuredDeps) != 1 || meta.StructuredDeps[0].Name != "LibStub" {
 		t.Errorf("Expected dependency 'LibStub', got %v", meta.StructuredDeps)

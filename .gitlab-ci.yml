@@ -2,8 +2,13 @@ default:
   interruptible: true
 
 workflow:
-  auto_cancel:
-    on_new_commit: interruptible
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      auto_cancel:
+        on_new_commit: none
+    - when: always
+      auto_cancel:
+        on_new_commit: interruptible
 
 stages:
   - prepare
@@ -69,6 +74,7 @@ variables:
   - apps/mundus-worker/**/*
   - apps/vendors-web/**/*
   - apps/web/**/*
+  - libs/web-auth/**/*
   - tools/**/*
   - tsconfig.base.json
   - libs/core/**/*
@@ -87,6 +93,7 @@ variables:
   - apps/web/**/*
   - apps/mundus-admin/**/*
   - apps/vendors-web/**/*
+  - libs/web-auth/**/*
   - tsconfig.base.json
   - nx.json
   - pnpm-lock.yaml
@@ -421,7 +428,7 @@ determine-version:
 
 package-desktop:
   stage: build
-  extends: .base_linux
+  extends: .setup_frontend
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
       changes: *changes_desktop
@@ -741,7 +748,10 @@ cloudflare-cache-purge:
 deploy-ui:
   stage: release
   extends: .setup_frontend
+  interruptible: false
+  resource_group: deploy-ui
   rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "web"'
     - if: '$CI_COMMIT_BRANCH == "main"'
       changes: *changes_ui
   script:
@@ -753,7 +763,10 @@ deploy-ui:
 deploy-mundus-worker:
   stage: release
   extends: .setup_frontend
+  interruptible: false
+  resource_group: deploy-mundus-worker
   rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "web"'
     - if: '$CI_COMMIT_BRANCH == "main"'
       changes: *changes_worker
   script:

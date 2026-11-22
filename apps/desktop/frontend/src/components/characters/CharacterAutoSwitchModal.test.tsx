@@ -9,62 +9,84 @@ import "../../i18n/config";
 describe("CharacterAutoSwitchModal", () => {
   const mockSaveAutoSwitchConfig = vi.fn();
   const mockFetchProfiles = vi.fn().mockResolvedValue(undefined);
+  const mockSetProfileAutoLinkTags = vi.fn().mockResolvedValue({});
   const mockOnClose = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSaveAutoSwitchConfig.mockReset();
+    mockSetProfileAutoLinkTags.mockReset().mockResolvedValue({});
     useCharacterStore.setState({
+      characters: [],
       autoSwitchConfig: { enabled: false, mappings: {} },
       saveAutoSwitchConfig: mockSaveAutoSwitchConfig,
     } as any);
     useProfileStore.setState({
       profiles: [
-        { id: "p-dps-pve", name: "DPS PvE Raid" } as any,
-        { id: "p-pvp", name: "Cyrodiil PvP" } as any,
+        {
+          id: "p-dps-pve",
+          name: "DPS PvE Raid",
+          auto_link_tags: ["role:dps", "environment:pve"],
+          auto_link_match_mode: "all",
+        } as any,
+        {
+          id: "p-pvp",
+          name: "Cyrodiil PvP",
+          auto_link_tags: [],
+          auto_link_match_mode: "all",
+        } as any,
       ],
       fetchProfiles: mockFetchProfiles,
+      setProfileAutoLinkTags: mockSetProfileAutoLinkTags,
     } as any);
   });
 
-  it("renders off-by-default toggle, precedence guidance, and saves mappings", async () => {
+  it("renders off-by-default toggle, profile tag rules, and saves updates", async () => {
     mockSaveAutoSwitchConfig.mockResolvedValueOnce({
       enabled: true,
-      mappings: { "dps+pve": "p-dps-pve", "env:pvp": "p-pvp" },
+      mappings: {},
+      migrated_to_profile_tags: true,
     });
 
     render(<CharacterAutoSwitchModal isOpen={true} onClose={mockOnClose} />);
 
-    const toggle = screen.getByLabelText(/Enable Automatic Profile Switching/i) as HTMLInputElement;
+    const toggle = screen.getByLabelText(
+      /Enable Automatic Profile Switching/i,
+    ) as HTMLInputElement;
     expect(toggle.checked).toBe(false);
     expect(
-      screen.getByText(/Role \+ Environment match > Role match > Environment match/i),
+      screen.getByText(/Manual profile link > Most matched tags/i),
     ).toBeInTheDocument();
 
     fireEvent.click(toggle);
     expect(toggle.checked).toBe(true);
 
-    const comboSelect = screen.getByLabelText("DPS + PvE") as HTMLSelectElement;
-    fireEvent.change(comboSelect, { target: { value: "p-dps-pve" } });
-
-    const envSelect = screen.getByLabelText("PvP") as HTMLSelectElement;
-    fireEvent.change(envSelect, { target: { value: "p-pvp" } });
+    const pvpInput = screen.getByLabelText("Auto-link tags for Cyrodiil PvP");
+    fireEvent.change(pvpInput, { target: { value: "environment:pvp" } });
+    fireEvent.keyDown(pvpInput, { key: "," });
 
     fireEvent.click(screen.getByRole("button", { name: /Save Settings/i }));
 
     await waitFor(() => {
       expect(mockSaveAutoSwitchConfig).toHaveBeenCalledWith({
         enabled: true,
-        mappings: {
-          "dps+pve": "p-dps-pve",
-          "env:pvp": "p-pvp",
-        },
+        mappings: {},
+        migrated_to_profile_tags: true,
       });
+      expect(mockSetProfileAutoLinkTags).toHaveBeenCalledWith(
+        "p-pvp",
+        ["environment:pvp"],
+        "all",
+        false,
+      );
       expect(mockOnClose).toHaveBeenCalled();
     });
   });
 
   it("displays an inline error and keeps modal open when saving fails", async () => {
-    mockSaveAutoSwitchConfig.mockRejectedValueOnce(new Error("disk write failed"));
+    mockSaveAutoSwitchConfig.mockRejectedValueOnce(
+      new Error("disk write failed"),
+    );
 
     render(<CharacterAutoSwitchModal isOpen={true} onClose={mockOnClose} />);
 

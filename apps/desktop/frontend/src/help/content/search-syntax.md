@@ -34,8 +34,9 @@ The following tag keywords are supported:
 | `category:` | `cat:` | <name> | Filter addons by category name (e.g., Combat, Bags, Map). | `category:"Action Bars"` |
 | `depends:` | `dep:` | <library-or-addon> | Filter addons that depend on a specific library or addon. | `depends:LibAddonMenu-2.0` |
 | `folder:` | `dir:` | <name> | Filter installed addons by their folder directory name. | `folder:BanditsUserInterface` |
-| `has:` | - | `update`, `missing`, `conflict` | Filter addons having updates available, missing dependencies, or folder conflicts. | `has:update` |
+| `has:` | - | `update`, `missing`, `conflict`, `deps`, `tags` | Filter addons having updates available, missing dependencies, folder conflicts, dependencies, or user tags. | `has:tags` |
 | `is:` | - | `enabled`, `disabled`, `lib`, `unmanaged`, `updated` | Filter addons by active status, type (library vs addon), or state. | `is:enabled` |
+| `tag:` | `t:` | <tag|namespace:value|none> | Filter addons by user-assigned or source-derived tags (exact tag, namespace prefix, or 'none'). | `tag:environment:pvp` |
 | `following:` | - | `true`, `false` | Filter addons by whether you are following the author. | `following:true` |
 | `provider:` | `source:`, `src:` | `esoui`, `mundus` | Filter addons by provider catalog origin. | `provider:esoui` |
 <!-- AUTO-GENERATED-SEARCH:END -->

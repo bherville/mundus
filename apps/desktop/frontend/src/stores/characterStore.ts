@@ -14,6 +14,7 @@ import {
 } from "../../wailsjs/go/main/App";
 import { characters as charModels, domain } from "../../wailsjs/go/models";
 import { toast } from "react-hot-toast";
+import { useProfileStore } from "./profileStore";
 
 interface CharacterState {
   characters: charModels.Character[];
@@ -21,8 +22,7 @@ interface CharacterState {
   screenshots: charModels.ScreenshotInfo[];
   selectedKey: string | null;
   autoSwitchConfig: domain.CharacterAutoSwitchConfig;
-  roleFilter: string;
-  environmentFilter: string;
+  tagFilter: string;
   loading: boolean;
   loadingScreenshots: boolean;
   error: string | null;
@@ -33,12 +33,10 @@ interface CharacterState {
   fetchAutoSwitchConfig: () => Promise<void>;
   refreshAll: () => Promise<void>;
   selectCharacter: (key: string | null) => void;
-  setRoleFilter: (role: string) => void;
-  setEnvironmentFilter: (environment: string) => void;
+  setTagFilter: (tag: string) => void;
   setCharacterTags: (
     key: string,
-    role: string,
-    environment: string,
+    tags: string[],
   ) => Promise<charModels.TagUpdateResult | null>;
   saveAutoSwitchConfig: (
     cfg: domain.CharacterAutoSwitchConfig,
@@ -56,8 +54,7 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
   screenshots: [],
   selectedKey: null,
   autoSwitchConfig: { enabled: false, mappings: {} },
-  roleFilter: "all",
-  environmentFilter: "all",
+  tagFilter: "all",
   loading: false,
   loadingScreenshots: false,
   error: null,
@@ -131,26 +128,26 @@ export const useCharacterStore = create<CharacterState>((set, get) => ({
 
   selectCharacter: (key) => set({ selectedKey: key }),
 
-  setRoleFilter: (roleFilter) => set({ roleFilter }),
+  setTagFilter: (tagFilter) => set({ tagFilter }),
 
-  setEnvironmentFilter: (environmentFilter) => set({ environmentFilter }),
-
-  setCharacterTags: async (key, role, environment) => {
+  setCharacterTags: async (key, tags) => {
     try {
-      const res = await SetCharacterTags(key, role, environment);
+      const res = await SetCharacterTags(key, tags);
       if (res?.character) {
         set((state) => ({
           characters: state.characters.map((c) =>
             c.key === res.character.key
-              ? {
+              ? charModels.Character.createFrom({
                   ...c,
+                  tags: res.character.tags || [],
                   role: res.character.role,
                   environment: res.character.environment,
-                }
+                })
               : c,
           ),
         }));
       }
+      void useProfileStore.getState().fetchProfileLinks?.();
       const charName = res?.character?.name || key;
       if (res?.auto_switch_error) {
         toast.error(

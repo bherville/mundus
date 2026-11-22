@@ -225,6 +225,7 @@ func (m *Manager) ComputeLocalSyncHashes() (map[string]string, string, []string,
 			CustomAccounts:      cfg.CustomAccounts,
 			HiddenScopes:        cfg.HiddenScopes,
 			CharacterTags:       cfg.CharacterTags,
+			AddonTags:           cfg.AddonTags,
 			CharacterAutoSwitch: cfg.CharacterAutoSwitch,
 			WidgetLayouts:       cfg.WidgetLayouts,
 		}

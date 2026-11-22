@@ -61,13 +61,13 @@ ESO provides no API to export 3D character models or slider values, so Mundus la
    - **Off**: Disables automatic capture.
 3. **Default Portrait**: Original race-and-gender illustrations (including unvisited alts on an account once Mundus Advisor has run on any character on that account), with a secondary **Use Class Emblem** option in the portrait picker if you prefer the non-bust class/alliance icon.
 
-## Roles, Environments & Auto-Switch Profiles {#roles-environments-and-auto-switch}
+## Character Tags, Roles & Auto-Switch Profiles {#roles-environments-and-auto-switch}
 
-Use the **Role** (`None`, `DPS`, `Healer`, `Tank`) and **Environment** (`None`, `PvE`, `PvP`) dropdown selectors on each character's profile header to label and organize your roster:
+Organize your roster with structured or free-form **Character Tags** right from each character's header and quick tag editor:
 
-- **Roster Filtering & Badges**: Assigned Role and Environment labels appear as compact badges on each character card in the left rail. Use the **All Roles** and **All Environments** filter dropdowns (including **Unassigned**) above the roster to narrow down your characters quickly.
-- **Optional Automatic Profile Switching (Off by Default)**: Click **Auto-Switch** in the Characters header to configure optional automatic addon profile switching. Automatic switching starts **disabled by default** so your addon setup is never unexpectedly modified.
-- **Precedence & Scoped Safety**: When enabled and mapped in the Auto-Switch settings modal, changing a character's Role or Environment resolves a saved Mundus addon profile in priority order (**Role + Environment** > **Role** > **Environment**) and applies it **strictly to that character's scope** (`char:...`). Other characters and account-wide defaults remain untouched, and selecting **None** never alters addons.
+- **Suggested & Custom Tags**: Assign namespace presets like `role:dps`, `role:healer`, `role:tank`, `environment:pve`, `environment:pvp`, or plain tags like `main`, `alt`, `crafter`, and `trial-ready`. Legacy Role and Environment labels are preserved automatically as `role:*` and `environment:*` tags.
+- **Roster Filtering & Badges**: Character tags appear as color-coded pills on each roster card and can be combined with the **Tag Filter** dropdown (including **Untagged**) above the left rail to quickly narrow down characters.
+- **Profile Auto-Linking & Optional Switching**: Addon Profiles can declare **Auto-Link Character Tags** (`Match ALL` or `Match ANY`) in **Manage Linked Characters** so matching characters link automatically unless overridden by a manual character link. Optional **Auto-Switch on Tag Changes** (off by default in the **Auto-Switch** modal) writes the resolved profile strictly to that character's scope (`char:...`) when enabled.
 
 ## Privacy & Local Storage {#privacy}
 
@@ -77,15 +77,18 @@ Use the **Role** (`None`, `DPS`, `Healer`, `Tank`) and **Environment** (`None`, 
 ## Command Line Parity {#cli}
 
 ```bash
-# List all characters (or filter by Role / Environment)
+# List all characters (or filter by tag or untagged)
 mundus-cli characters list
-mundus-cli characters list --role dps --environment pve
-mundus-cli characters list --role unassigned
+mundus-cli characters list --tag role:dps --tag environment:pve
+mundus-cli characters list --untagged
 
-# Assign Role and Environment labels
-mundus-cli characters tag "Valmorian" --role healer --environment pve
+# Add, remove, replace, or clear character tags
+mundus-cli characters tag "Valmorian" --add role:healer --add environment:pve
+mundus-cli characters tag "Valmorian" --remove main
+mundus-cli characters tag "Valmorian" --set "role:tank,trial-ready"
+mundus-cli characters tag "Valmorian" --clear
 
-# Configure optional off-by-default Auto-Switch profile mappings
+# Configure optional off-by-default Auto-Switch on tag changes
 mundus-cli characters auto-switch status
 mundus-cli characters auto-switch map "healer+pve" "Trial Healer"
 mundus-cli characters auto-switch enable

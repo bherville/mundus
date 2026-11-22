@@ -8,9 +8,13 @@ import {
   QueueApplyProfileWithScope,
   QueueDeleteProfile,
   GetProfileLinks,
+  GetEffectiveProfileLinks,
   LinkCharacterToProfile,
   UnlinkCharacter,
   SetProfileLinkedCharacters,
+  SetProfileAutoLinkTags,
+  SetProfileAddonTagRules,
+  SyncProfileToLinkedCharacters,
   DuplicateProfile,
   RenameProfile,
   CreateSubProfile,
@@ -22,6 +26,7 @@ import { EventsOn } from "../../wailsjs/runtime/runtime";
 interface ProfileState {
   profiles: profile.Profile[];
   profileLinks: Record<string, string>;
+  effectiveLinks: Record<string, profile.EffectiveCharacterLink>;
   loading: boolean;
   error: string | null;
   fetchProfiles: () => Promise<void>;
@@ -32,6 +37,18 @@ interface ProfileState {
     profileId: string,
     charKeys: string[],
   ) => Promise<void>;
+  setProfileAutoLinkTags: (
+    profileId: string,
+    tags: string[],
+    matchMode: string,
+    applyNow?: boolean,
+  ) => Promise<profile.Profile>;
+  setProfileAddonTagRules: (
+    profileId: string,
+    rules: profile.AddonTagRule[],
+    syncLinked?: boolean,
+  ) => Promise<profile.Profile>;
+  syncProfileToLinkedCharacters: (profileId: string) => Promise<void>;
   saveProfile: (name: string, scope?: string) => Promise<void>;
   applyProfile: (
     id: string,
@@ -58,6 +75,7 @@ interface ProfileState {
 export const useProfileStore = create<ProfileState>((set, get) => ({
   profiles: [],
   profileLinks: {},
+  effectiveLinks: {},
   loading: false,
   error: null,
 
@@ -66,13 +84,15 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
   fetchProfiles: async () => {
     set({ loading: true, error: null });
     try {
-      const [p, links] = await Promise.all([
+      const [p, links, effLinks] = await Promise.all([
         ListProfiles(),
         GetProfileLinks().catch(() => ({})),
+        GetEffectiveProfileLinks().catch(() => ({})),
       ]);
       set({
         profiles: p || [],
         profileLinks: links || {},
+        effectiveLinks: effLinks || {},
         loading: false,
       });
     } catch (err: any) {
@@ -82,8 +102,11 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
 
   fetchProfileLinks: async () => {
     try {
-      const links = await GetProfileLinks();
-      set({ profileLinks: links || {} });
+      const [links, effLinks] = await Promise.all([
+        GetProfileLinks(),
+        GetEffectiveProfileLinks().catch(() => ({})),
+      ]);
+      set({ profileLinks: links || {}, effectiveLinks: effLinks || {} });
     } catch (err: any) {
       console.error("Failed to fetch profile links:", err);
     }
@@ -116,6 +139,59 @@ export const useProfileStore = create<ProfileState>((set, get) => ({
     try {
       await SetProfileLinkedCharacters(profileId, charKeys);
       await get().fetchProfiles();
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  setProfileAutoLinkTags: async (
+    profileId: string,
+    tags: string[],
+    matchMode: string,
+    applyNow: boolean = false,
+  ) => {
+    set({ loading: true, error: null });
+    try {
+      const updated = await SetProfileAutoLinkTags(
+        profileId,
+        tags,
+        matchMode,
+        applyNow,
+      );
+      await get().fetchProfiles();
+      return updated;
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  setProfileAddonTagRules: async (
+    profileId: string,
+    rules: profile.AddonTagRule[],
+    syncLinked: boolean = false,
+  ) => {
+    set({ loading: true, error: null });
+    try {
+      const updated = await SetProfileAddonTagRules(
+        profileId,
+        rules,
+        syncLinked,
+      );
+      await get().fetchProfiles();
+      return updated;
+    } catch (err: any) {
+      set({ error: err.message || String(err), loading: false });
+      throw err;
+    }
+  },
+
+  syncProfileToLinkedCharacters: async (profileId: string) => {
+    set({ loading: true, error: null });
+    try {
+      await SyncProfileToLinkedCharacters(profileId);
+      set({ loading: false });
     } catch (err: any) {
       set({ error: err.message || String(err), loading: false });
       throw err;

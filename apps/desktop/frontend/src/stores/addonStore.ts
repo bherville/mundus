@@ -48,6 +48,8 @@ import {
   LinkAuthors,
   ParseShareLink,
   PreviewSharedAddons,
+  SetAddonTags,
+  SetAddonsEnabledByTagForScope,
 } from "../../wailsjs/go/main/App";
 import { BrowserOpenURL } from "../../wailsjs/runtime/runtime";
 import {
@@ -140,6 +142,12 @@ interface AddonState {
   updateAll: () => Promise<void>;
   ignoreUpdate: (id: string, ignore: boolean) => Promise<void>;
   setAddonEnabled: (folderName: string, enabled: boolean) => Promise<void>;
+  setAddonTags: (
+    addonKey: string,
+    tags: string[],
+    syncAffectedProfiles?: boolean,
+  ) => Promise<manager.AddonTagUpdateResult>;
+  setAddonsEnabledByTag: (tag: string, enabled: boolean) => Promise<string[]>;
   updateAllMetadata: () => Promise<void>;
   scopes: domain.AddonScopes | null;
   activeScope: string;
@@ -997,6 +1005,101 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       set({ error: err.message || String(err) });
       // Re-fetch to rollback optimistic update on error
       await get().fetchInstalled();
+      throw err;
+    }
+  },
+
+  setAddonTags: async (
+    addonKey: string,
+    tags: string[],
+    syncAffectedProfiles: boolean = false,
+  ) => {
+    set({ error: null });
+    try {
+      const res = await SetAddonTags(addonKey, tags, syncAffectedProfiles);
+      const canonicalFolder = (res.addon_folder || addonKey).toLowerCase();
+      set((state) => {
+        const updatedInstalled = state.installed.map((a) => {
+          const base = a.installed_path
+            ? a.installed_path.split(/[\\/]/).pop() || ""
+            : "";
+          if (
+            base.toLowerCase() === canonicalFolder ||
+            a.metadata?.id === addonKey ||
+            a.metadata?.name === addonKey
+          ) {
+            return domain.Addon.createFrom({
+              ...a,
+              tags: res.tags || [],
+              source_tags:
+                res.source_tags && res.source_tags.length > 0
+                  ? res.source_tags
+                  : a.source_tags,
+            });
+          }
+          return a;
+        });
+
+        let updatedDetails = state.activeAddonDetails;
+        if (updatedDetails) {
+          const d = updatedDetails as any;
+          const dBase = d.installed_path
+            ? d.installed_path.split(/[\\/]/).pop() || ""
+            : "";
+          const dId = d.id || d.metadata?.id;
+          const dName = d.name || d.metadata?.name;
+          if (
+            dBase.toLowerCase() === canonicalFolder ||
+            dId === addonKey ||
+            dName === addonKey
+          ) {
+            updatedDetails = {
+              ...d,
+              tags: res.tags || [],
+              source_tags:
+                res.source_tags && res.source_tags.length > 0
+                  ? res.source_tags
+                  : d.source_tags,
+            } as any;
+          }
+        }
+
+        return {
+          installed: updatedInstalled,
+          activeAddonDetails: updatedDetails,
+        };
+      });
+      await get().fetchInstalled();
+      if (
+        (res.affected_profiles && res.affected_profiles.length > 0) ||
+        (res.synced_profiles && res.synced_profiles.length > 0)
+      ) {
+        await useProfileStore.getState().fetchProfiles();
+      }
+      return res;
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
+      throw err;
+    }
+  },
+
+  setAddonsEnabledByTag: async (tag: string, enabled: boolean) => {
+    set({ error: null });
+    try {
+      const { activeScope, syncCharacters } = get();
+      const updated = await SetAddonsEnabledByTagForScope(
+        tag,
+        enabled,
+        activeScope,
+        syncCharacters,
+      );
+      await get().fetchInstalled();
+      toast.success(
+        `${enabled ? "Enabled" : "Disabled"} ${updated.length} addon${updated.length === 1 ? "" : "s"} tagged "${tag}"`,
+      );
+      return updated;
+    } catch (err: any) {
+      set({ error: err.message || String(err) });
       throw err;
     }
   },

@@ -1,14 +1,8 @@
 import React from "react";
-import { useTranslation } from "react-i18next";
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { CharacterPortrait } from "./CharacterPortrait";
 import { Shield, Swords, Sparkles, Users } from "lucide-react";
-import {
-  ENVIRONMENT_BADGE_STYLES,
-  ROLE_BADGE_STYLES,
-  getEnvironmentLabel,
-  getRoleLabel,
-} from "./characterTags";
+import { TagPill } from "../tags/TagPill";
 
 interface CharacterCardProps {
   character: charModels.Character;
@@ -39,15 +33,11 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
   selected,
   onSelect,
 }) => {
-  const { t } = useTranslation();
   const badge =
     DATA_LEVEL_BADGE[character.data_level] || DATA_LEVEL_BADGE.names_only;
-  const roleLabel = getRoleLabel(character.role, t);
-  const envLabel = getEnvironmentLabel(character.environment, t);
-  const roleStyle =
-    ROLE_BADGE_STYLES[(character.role || "").toLowerCase()] || "";
-  const envStyle =
-    ENVIRONMENT_BADGE_STYLES[(character.environment || "").toLowerCase()] || "";
+  const charTags = character.tags || [];
+  const visibleTags = charTags.slice(0, 3);
+  const overflowCount = Math.max(0, charTags.length - visibleTags.length);
 
   const subtitleParts = [
     character.race?.name,
@@ -84,7 +74,7 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
             : "Log in with Advisor to scan details"}
         </p>
 
-        <div className="flex flex-wrap items-center gap-2 mt-1.5 text-[11px] text-eso-stone/90">
+        <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px] text-eso-stone/90">
           {character.level > 0 && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-eso-charcoal/70 text-eso-light font-medium">
               {character.level >= 50 && character.champion_points > 0 ? (
@@ -100,18 +90,15 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
               )}
             </span>
           )}
-          {roleLabel && (
+          {visibleTags.map((tag) => (
+            <TagPill key={tag} tag={tag} size="xs" />
+          ))}
+          {overflowCount > 0 && (
             <span
-              className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold ${roleStyle}`}
+              title={charTags.join(", ")}
+              className="inline-flex items-center px-1.5 py-0.5 rounded bg-eso-charcoal/70 border border-eso-stone/25 text-[10px] font-semibold text-eso-stone"
             >
-              {roleLabel}
-            </span>
-          )}
-          {envLabel && (
-            <span
-              className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold ${envStyle}`}
-            >
-              {envLabel}
+              +{overflowCount}
             </span>
           )}
           {character.account_name && (

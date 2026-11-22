@@ -211,4 +211,35 @@ SetAddonVersion MapPins 1
 			t.Errorf("expected unhidden character to reappear in LinkedCharacters, got %+v", p.LinkedCharacters)
 		}
 	}
+
+	// 10. Test 'profiles link-tags' and 'profiles addon-rules'
+	defer func() {
+		profileLinkTags = nil
+		profileLinkMatch = "all"
+		profileLinkClear = false
+		profileLinkApply = false
+		profileRuleEnable = nil
+		profileRuleDisable = nil
+		profileRuleMatch = "all"
+		profileRuleClear = false
+		profileRuleSync = false
+	}()
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "link-tags", targetID, "--tag", "role:tank", "--tag", "environment:pve", "--match", "all"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("profiles link-tags failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "role:tank") {
+		t.Errorf("expected role:tank in link-tags output, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"profiles", "addon-rules", targetID, "--enable-tag", "essential", "--disable-tag", "heavy", "--match", "any"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("profiles addon-rules failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "essential") || !strings.Contains(buf.String(), "heavy") {
+		t.Errorf("expected essential and heavy in addon-rules output, got:\n%s", buf.String())
+	}
 }

@@ -295,26 +295,29 @@
     "claimAndJoin": "Claim Handle & Join",
     "successToast": "Welcome to Mundus Social, @{{handle}}!"
   },
+  "tags": {
+    "inputAriaLabel": "Add tag",
+    "placeholder": "Add tag (e.g. role:tank, essential)...",
+    "addMorePlaceholder": "Add tag...",
+    "createOption": "Add \"{{tag}}\"",
+    "kindCustom": "Custom",
+    "kindSuggested": "Suggested",
+    "kindExisting": "Existing",
+    "maxLimitReached": "Maximum of {{count}} tags reached"
+  },
   "characters": {
-    "roles": {
-      "label": "Role",
-      "none": "None",
-      "dps": "DPS",
-      "healer": "Healer",
-      "tank": "Tank"
-    },
-    "environments": {
-      "label": "Environment",
-      "none": "None",
-      "pve": "PvE",
-      "pvp": "PvP"
+    "tags": {
+      "ariaLabel": "Character Tags",
+      "placeholder": "Add tag (role:tank, environment:pve)...",
+      "autoLinkedLabel": "Auto-linked via tags",
+      "manualLinkedLabel": "Manually linked",
+      "autoLinkedTooltip": "Automatically linked via tags: {{tags}}",
+      "manualLinkedTooltip": "Manually linked to this profile"
     },
     "filters": {
-      "allRoles": "All Roles",
-      "allEnvironments": "All Environments",
-      "unassigned": "Unassigned",
-      "roleAria": "Filter by character role",
-      "environmentAria": "Filter by character environment",
+      "allTags": "All Tags",
+      "untagged": "Untagged",
+      "tagAria": "Filter by character tag",
       "clearFilters": "Clear filters",
       "noMatches": "No characters match the active filters."
     },
@@ -323,15 +326,14 @@
       "statusOn": "On",
       "statusOff": "Off",
       "title": "Automatic Profile Switching",
-      "subtitle": "Optionally apply saved addon profiles when a character's Role or Environment changes.",
+      "subtitle": "Automatically apply a character's tag-linked addon profile whenever their tags change.",
       "enableLabel": "Enable Automatic Profile Switching",
-      "enableDesc": "Off by default. When enabled, changing a character's Role or Environment applies the mapped saved profile strictly to that character's scope, leaving all other characters and unmapped selections untouched.",
-      "precedenceNote": "Precedence order: Role + Environment match > Role match > Environment match. Selecting None never modifies addons.",
-      "comboSectionTitle": "Role + Environment Combinations (Highest Priority)",
-      "roleSectionTitle": "Role Fallbacks",
-      "envSectionTitle": "Environment Fallbacks",
-      "noProfileOption": "None (Do not auto-switch)",
-      "noProfilesHint": "No saved addon profiles found yet. Create profiles in Addon Profiles first to map them here.",
+      "enableDesc": "Off by default. When enabled, updating a character's tags applies their highest-priority tag-linked profile strictly to that character's scope, without modifying manually pinned characters.",
+      "precedenceNote": "Precedence: Manual profile link > Most matched tags > Match ALL over Match ANY. Removing all tags never alters AddOnSettings.txt.",
+      "profileRulesTitle": "Profile Tag Auto-Link Rules",
+      "rulePlaceholder": "Assign character tags to auto-link (e.g. role:tank, environment:pve)...",
+      "noProfilesHint": "No saved addon profiles found yet. Create profiles in Addon Profiles first to assign character auto-link tags.",
+      "saveButton": "Save Settings",
       "save": "Save Settings",
       "saving": "Saving...",
       "savedToast": "Auto-switch settings saved.",
@@ -339,6 +341,43 @@
       "switchedToast": "Updated {{name}} and applied profile \"{{profile}}\".",
       "tagsUpdatedToast": "Updated {{name}} tags.",
       "missingProfileToast": "Updated {{name}} tags, but auto-switch skipped: {{error}}"
+    }
+  },
+  "addons": {
+    "tags": {
+      "label": "Tags",
+      "ariaLabel": "Addon Tags",
+      "placeholder": "Add tag (essential, environment:pvp)...",
+      "sourceLabel": "From Metadata",
+      "allTags": "All Tags",
+      "untagged": "Untagged",
+      "filterAria": "Filter by addon tag",
+      "enableTagged": "Enable Tagged ({{count}})",
+      "disableTagged": "Disable Tagged ({{count}})"
+    }
+  },
+  "profiles": {
+    "autoLink": {
+      "title": "Auto-Link by Character Tags",
+      "description": "Automatically link characters whose tags match this rule (manual links always override).",
+      "matchAll": "Match ALL tags",
+      "matchAny": "Match ANY tag",
+      "applyOnSave": "Apply profile to newly auto-linked characters on save",
+      "autoBadge": "Auto-linked",
+      "manualBadge": "Manual",
+      "conflictBadge": "Also matches: {{profiles}}"
+    },
+    "addonRules": {
+      "title": "Profile Addon Tag Rules",
+      "subtitle": "Automatically enable or disable installed addons matching these tag rules whenever this profile is evaluated or applied.",
+      "addRule": "Add Rule",
+      "enable": "Enable",
+      "disable": "Disable",
+      "matchAll": "Match ALL",
+      "matchAny": "Match ANY",
+      "syncOnSave": "Sync updated rules to all linked characters now",
+      "previewTitle": "Live Addon Preview",
+      "noRules": "No addon tag rules configured yet. Add a rule to automate addon toggles by tag."
     }
   },
   "contextMenu": {

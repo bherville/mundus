@@ -16,6 +16,7 @@ import {
   Edit2,
   Search,
   GitBranch,
+  Sparkles,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -23,9 +24,11 @@ import { AccountManagerModal } from "../components/AccountManagerModal";
 import { HelpButton } from "../components/help/HelpButton";
 import { AppContextMenu } from "../components/ContextMenu";
 import { LinkCharactersModal } from "../components/LinkCharactersModal";
+import { ProfileAddonRulesModal } from "../components/ProfileAddonRulesModal";
 import { DuplicateProfileModal } from "../components/DuplicateProfileModal";
 import { RenameProfileModal } from "../components/RenameProfileModal";
 import { CreateSubProfileModal } from "../components/CreateSubProfileModal";
+import { TagPill } from "../components/tags/TagPill";
 import { toast } from "react-hot-toast";
 import { ErrorBox, EmptyState, LoadingView } from "../components/UIComponents";
 import {
@@ -55,6 +58,8 @@ export const ProfilesView: React.FC = () => {
   const [applySyncCharacters, setApplySyncCharacters] = useState<boolean>(true);
   const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
   const [managingLinksProfile, setManagingLinksProfile] =
+    useState<profile.Profile | null>(null);
+  const [managingRulesProfile, setManagingRulesProfile] =
     useState<profile.Profile | null>(null);
   const [duplicatingProfile, setDuplicatingProfile] =
     useState<profile.Profile | null>(null);
@@ -86,7 +91,17 @@ export const ProfilesView: React.FC = () => {
     if (p.name.toLowerCase().includes(q)) return true;
     const parent = profiles.find((parent) => parent.id === p.parent_id);
     if (parent && parent.name.toLowerCase().includes(q)) return true;
-    return (p.linked_characters || []).some((k) => k.toLowerCase().includes(q));
+    if ((p.linked_characters || []).some((k) => k.toLowerCase().includes(q)))
+      return true;
+    if (
+      (p.auto_linked_characters || []).some((k) => k.toLowerCase().includes(q))
+    )
+      return true;
+    if ((p.auto_link_tags || []).some((t) => t.toLowerCase().includes(q)))
+      return true;
+    return (p.addon_tag_rules || []).some((r) =>
+      (r.tags || []).some((t) => t.toLowerCase().includes(q)),
+    );
   });
 
   const visibleAccounts = (scopes?.accounts || []).filter((acc) => !acc.is_hidden);
@@ -390,6 +405,12 @@ export const ProfilesView: React.FC = () => {
                               icon: Link2,
                               onSelect: () => setManagingLinksProfile(p),
                             },
+                            {
+                              id: "profile-addon-rules",
+                              label: "Addon Tag Rules...",
+                              icon: Sparkles,
+                              onSelect: () => setManagingRulesProfile(p),
+                            },
                           ],
                         },
                         {
@@ -474,42 +495,100 @@ export const ProfilesView: React.FC = () => {
                         </p>
 
                         {(() => {
-                          const activeLinked = (p.linked_characters || []).filter(
+                          const activeManual = (p.linked_characters || []).filter(
                             (ck) => !hiddenCharKeys.has(ck.toLowerCase()),
                           );
+                          const manualLower = new Set(
+                            activeManual.map((ck) => ck.toLowerCase()),
+                          );
+                          const activeAuto = (
+                            p.auto_linked_characters || []
+                          ).filter(
+                            (ck) =>
+                              !hiddenCharKeys.has(ck.toLowerCase()) &&
+                              !manualLower.has(ck.toLowerCase()),
+                          );
+                          const combined = [
+                            ...activeManual.map((ck) => ({ ck, isAuto: false })),
+                            ...activeAuto.map((ck) => ({ ck, isAuto: true })),
+                          ];
+                          const autoTags = p.auto_link_tags || [];
+                          const rules = p.addon_tag_rules || [];
+
                           return (
-                            <div className="flex flex-wrap items-center gap-1.5 mt-3">
-                              {activeLinked.length > 0 ? (
-                                <>
-                                  {activeLinked.slice(0, 3).map((ck) => {
-                                    const raw = ck.replace(/^char:/, "");
-                                    const dash = raw.indexOf("-");
-                                    const displayName =
-                                      dash !== -1 ? raw.slice(dash + 1) : raw;
-                                    return (
+                            <div className="space-y-2 mt-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {combined.length > 0 ? (
+                                  <>
+                                    {combined.slice(0, 3).map(({ ck, isAuto }) => {
+                                      const raw = ck.replace(/^char:/, "");
+                                      const dash = raw.indexOf("-");
+                                      const displayName =
+                                        dash !== -1 ? raw.slice(dash + 1) : raw;
+                                      return (
+                                        <span
+                                          key={ck}
+                                          title={
+                                            isAuto
+                                              ? `${ck} (auto-linked via tags)`
+                                              : ck
+                                          }
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border truncate max-w-[140px] ${
+                                            isAuto
+                                              ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                                              : "bg-purple-500/20 text-purple-300 border-purple-500/30"
+                                          }`}
+                                        >
+                                          <Link2 className="w-3 h-3 shrink-0" />
+                                          <span className="truncate">
+                                            {displayName}
+                                          </span>
+                                          {isAuto && (
+                                            <span className="text-[9px] opacity-80">
+                                              auto
+                                            </span>
+                                          )}
+                                        </span>
+                                      );
+                                    })}
+                                    {combined.length > 3 && (
                                       <span
-                                        key={ck}
-                                        title={ck}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-purple-500/20 text-purple-300 border border-purple-500/30 truncate max-w-[130px]"
+                                        className="text-[10px] text-purple-300/80 px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20"
+                                        title={combined
+                                          .slice(3)
+                                          .map((x) => x.ck)
+                                          .join(", ")}
                                       >
-                                        <Link2 className="w-3 h-3 shrink-0" />
-                                        <span className="truncate">{displayName}</span>
+                                        +{combined.length - 3} more
                                       </span>
-                                    );
-                                  })}
-                                  {activeLinked.length > 3 && (
-                                    <span
-                                      className="text-[10px] text-purple-300/80 px-1.5 py-0.5 rounded bg-purple-500/10 border border-purple-500/20"
-                                      title={activeLinked.slice(3).join(", ")}
-                                    >
-                                      +{activeLinked.length - 3} more
-                                    </span>
-                                  )}
-                                </>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal-light">
-                                  No characters linked
-                                </span>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-eso-charcoal text-eso-stone border border-eso-charcoal-light">
+                                    No characters linked
+                                  </span>
+                                )}
+                              </div>
+
+                              {autoTags.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1 text-[11px] text-eso-stone">
+                                  <span className="text-[10px] uppercase tracking-wider text-eso-stone/80">
+                                    Auto-link ({p.auto_link_match_mode === "any" ? "any" : "all"}):
+                                  </span>
+                                  {autoTags.map((t) => (
+                                    <TagPill key={`al-${t}`} tag={t} size="xs" />
+                                  ))}
+                                </div>
+                              )}
+
+                              {rules.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1 text-[11px] text-eso-stone">
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-eso-gold/10 text-eso-gold border border-eso-gold/25 text-[10px] font-medium">
+                                    <Sparkles className="w-2.5 h-2.5" />
+                                    {rules.length} Addon Rule
+                                    {rules.length === 1 ? "" : "s"}
+                                  </span>
+                                </div>
                               )}
                             </div>
                           );
@@ -524,6 +603,20 @@ export const ProfilesView: React.FC = () => {
                         >
                           <Link2 className="w-3.5 h-3.5 text-purple-400" />
                           Manage Linked Characters
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setManagingRulesProfile(p)}
+                          className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 bg-eso-charcoal/70 hover:bg-eso-charcoal border border-eso-charcoal-light hover:border-eso-gold/50 text-eso-light rounded-lg transition-colors text-xs font-medium"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-eso-gold" />
+                          Addon Tag Rules
+                          {(p.addon_tag_rules || []).length > 0 && (
+                            <span className="px-1.5 rounded bg-eso-gold/20 text-eso-gold text-[10px] font-bold">
+                              {p.addon_tag_rules!.length}
+                            </span>
+                          )}
                         </button>
 
                         {!isSub && (
@@ -648,6 +741,12 @@ export const ProfilesView: React.FC = () => {
         isOpen={!!managingLinksProfile}
         onClose={() => setManagingLinksProfile(null)}
         targetProfile={managingLinksProfile}
+      />
+
+      <ProfileAddonRulesModal
+        isOpen={!!managingRulesProfile}
+        onClose={() => setManagingRulesProfile(null)}
+        targetProfile={managingRulesProfile}
       />
 
       <DuplicateProfileModal

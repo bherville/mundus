@@ -224,4 +224,47 @@ func TestFilterAndRankInstalled(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("tag and has:tags filtering across user and source tags", func(t *testing.T) {
+		tagged := make([]domain.Addon, len(installed))
+		copy(tagged, installed)
+		tagged[1].IsLibrary = true
+		tagged[2].Tags = []string{"essential", "environment:pvp"}
+		tagged[3].Tags = []string{"role:tank"}
+
+		resEssential := FilterAndRankInstalled(tagged, "tag:essential", ctx)
+		if len(resEssential) != 1 || resEssential[0].Metadata.Name != "Bandits User Interface" {
+			t.Fatalf("expected Bandits User Interface for tag:essential, got %v", resEssential)
+		}
+
+		resPvP := FilterAndRankInstalled(tagged, "t:env:pvp", ctx)
+		if len(resPvP) != 1 || resPvP[0].Metadata.Name != "Bandits User Interface" {
+			t.Fatalf("expected Bandits User Interface for t:env:pvp, got %v", resPvP)
+		}
+
+		resNeg := FilterAndRankInstalled(tagged, "-tag:environment:pvp", ctx)
+		if len(resNeg) != 3 {
+			t.Fatalf("expected 3 addons for -tag:environment:pvp, got %d", len(resNeg))
+		}
+
+		resNamespace := FilterAndRankInstalled(tagged, "tag:role", ctx)
+		if len(resNamespace) != 1 || resNamespace[0].Metadata.Name != "Inventory Assistant" {
+			t.Fatalf("expected Inventory Assistant for tag:role namespace match, got %v", resNamespace)
+		}
+
+		resSourceCat := FilterAndRankInstalled(tagged, "tag:category:combat", ctx)
+		if len(resSourceCat) != 1 || resSourceCat[0].Metadata.Name != "Bandits User Interface" {
+			t.Fatalf("expected Bandits User Interface for source category:combat, got %v", resSourceCat)
+		}
+
+		resHasTags := FilterAndRankInstalled(tagged, "has:tags", ctx)
+		if len(resHasTags) != 2 {
+			t.Fatalf("expected 2 user-tagged addons for has:tags, got %d", len(resHasTags))
+		}
+
+		resUntagged := FilterAndRankInstalled(tagged, "tag:none", ctx)
+		if len(resUntagged) != 2 {
+			t.Fatalf("expected 2 untagged addons for tag:none, got %d", len(resUntagged))
+		}
+	})
 }

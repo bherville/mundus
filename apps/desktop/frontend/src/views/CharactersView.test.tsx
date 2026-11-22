@@ -5,6 +5,7 @@ import { CharactersView } from "./CharactersView";
 import { useCharacterStore } from "../stores/characterStore";
 import { useAddonStore } from "../stores/addonStore";
 import { useSettingsStore } from "../stores/settingsStore";
+import { useProfileStore } from "../stores/profileStore";
 import { EventsOn } from "../../wailsjs/runtime/runtime";
 import "../i18n/config";
 
@@ -188,6 +189,10 @@ describe("CharactersView", () => {
     useAddonStore.setState({
       installAddon: mockInstallAddon,
     } as any);
+    useProfileStore.setState({
+      effectiveLinks: {},
+      fetchProfileLinks: vi.fn().mockResolvedValue(undefined),
+    } as any);
     useCharacterStore.setState({
       characters: [sampleCharacter as any],
       status: {
@@ -210,8 +215,7 @@ describe("CharactersView", () => {
       ],
       selectedKey: sampleCharacter.key,
       autoSwitchConfig: { enabled: false, mappings: {} },
-      roleFilter: "all",
-      environmentFilter: "all",
+      tagFilter: "all",
       loading: false,
       loadingScreenshots: false,
       error: null,
@@ -488,11 +492,12 @@ describe("CharactersView", () => {
     expect(mockRefreshAll).toHaveBeenCalledTimes(2);
   });
 
-  it("allows selecting Role and Environment dropdowns for a character", () => {
+  it("displays and edits character tags inline in the details header", () => {
     useCharacterStore.setState({
       characters: [
         {
           ...sampleCharacter,
+          tags: ["role:dps", "environment:pve"],
           role: "dps",
           environment: "pve",
         } as any,
@@ -501,49 +506,47 @@ describe("CharactersView", () => {
 
     render(<CharactersView />);
 
-    const roleSelect = screen.getByLabelText("Character Role") as HTMLSelectElement;
-    const envSelect = screen.getByLabelText("Character Environment") as HTMLSelectElement;
-    expect(roleSelect.value).toBe("dps");
-    expect(envSelect.value).toBe("pve");
+    expect(screen.getAllByText("dps").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("pve").length).toBeGreaterThanOrEqual(1);
 
-    fireEvent.change(roleSelect, { target: { value: "healer" } });
-    expect(mockSetCharacterTags).toHaveBeenCalledWith(
-      sampleCharacter.key,
-      "healer",
-      "pve",
+    fireEvent.click(
+      screen.getByRole("button", { name: "Remove tag role:dps" }),
     );
+    expect(mockSetCharacterTags).toHaveBeenCalledWith(sampleCharacter.key, [
+      "environment:pve",
+    ]);
 
-    fireEvent.change(envSelect, { target: { value: "pvp" } });
-    expect(mockSetCharacterTags).toHaveBeenCalledWith(
-      sampleCharacter.key,
-      "dps",
-      "pvp",
-    );
+    const tagInput = screen.getByLabelText("Character Tags");
+    fireEvent.change(tagInput, { target: { value: "trial-ready" } });
+    fireEvent.keyDown(tagInput, { key: "," });
+
+    expect(mockSetCharacterTags).toHaveBeenCalledWith(sampleCharacter.key, [
+      "role:dps",
+      "environment:pve",
+      "trial-ready",
+    ]);
   });
 
-  it("filters character roster by Role, Environment, and Unassigned", () => {
+  it("filters character roster by tag, untagged, and search query", () => {
     useCharacterStore.setState({
       characters: [
         {
           ...sampleCharacter,
           key: "char:NA-Valmorian",
           name: "Valmorian",
-          role: "dps",
-          environment: "pve",
+          tags: ["role:dps", "environment:pve"],
         } as any,
         {
           ...sampleCharacter,
           key: "char:NA-Lyra",
           name: "Lyra",
-          role: "tank",
-          environment: "pvp",
+          tags: ["role:tank", "environment:pvp", "trial-lead"],
         } as any,
         {
           ...sampleCharacter,
           key: "char:NA-Alt",
-          name: "UnassignedAlt",
-          role: "",
-          environment: "",
+          name: "UntaggedAlt",
+          tags: [],
         } as any,
       ],
       selectedKey: "char:NA-Valmorian",
@@ -551,19 +554,26 @@ describe("CharactersView", () => {
 
     render(<CharactersView />);
 
-    const roleFilterSelect = screen.getByLabelText("Filter by character role");
-    const envFilterSelect = screen.getByLabelText("Filter by character environment");
+    const tagFilterSelect = screen.getByLabelText("Filter by character tag");
 
-    // Filter by Tank
-    fireEvent.change(roleFilterSelect, { target: { value: "tank" } });
+    // Filter by role:tank
+    fireEvent.change(tagFilterSelect, { target: { value: "role:tank" } });
     expect(screen.getAllByText("Lyra").length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText("UnassignedAlt")).not.toBeInTheDocument();
+    expect(screen.queryByText("UntaggedAlt")).not.toBeInTheDocument();
 
-    // Filter by Unassigned role + Unassigned environment
-    fireEvent.change(roleFilterSelect, { target: { value: "unassigned" } });
-    fireEvent.change(envFilterSelect, { target: { value: "unassigned" } });
-    expect(screen.getAllByText("UnassignedAlt").length).toBeGreaterThanOrEqual(1);
+    // Filter by Untagged
+    fireEvent.change(tagFilterSelect, { target: { value: "untagged" } });
+    expect(screen.getAllByText("UntaggedAlt").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("Lyra")).not.toBeInTheDocument();
+
+    // Reset filter and search by custom tag
+    fireEvent.change(tagFilterSelect, { target: { value: "all" } });
+    const searchInput = screen.getByPlaceholderText(
+      /Search characters, class, race, tags/i,
+    );
+    fireEvent.change(searchInput, { target: { value: "trial-lead" } });
+    expect(screen.getAllByText("Lyra").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText("Valmorian")).not.toBeInTheDocument();
   });
 
   it("opens the Auto-Switch modal from the Characters header button", () => {

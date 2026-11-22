@@ -323,7 +323,7 @@ Inspect your ESO characters, stats, equipped gear, appearance, and portraits
 Inspect discovered Elder Scrolls Online characters and showcase snapshots
 exported by the Mundus Advisor Characters module, manage local portraits
 from your ESO Screenshots directory or custom image files, and organize
-characters by Role and Environment with optional profile auto-switching.
+characters with flexible tags and automatic addon profile linking.
 
 **Aliases:** `character`, `char`, `chars`
 
@@ -333,7 +333,7 @@ mundus-cli characters
 
 ## `mundus-cli characters auto-switch`
 
-Configure optional automatic profile switching on Role or Environment changes
+Configure optional automatic profile switching when character tags change
 
 ```bash
 mundus-cli characters auto-switch
@@ -341,7 +341,7 @@ mundus-cli characters auto-switch
 
 ## `mundus-cli characters auto-switch clear`
 
-Remove all auto-switch profile mappings
+Remove all profile tag auto-link rules and legacy mappings
 
 ```bash
 mundus-cli characters auto-switch clear
@@ -365,15 +365,15 @@ mundus-cli characters auto-switch enable
 
 ## `mundus-cli characters auto-switch map`
 
-Map a Role+Environment, Role, or Environment key (e.g. dps+pve, role:dps, env:pvp) to a saved profile, or 'none' to clear
+Assign character tag rule(s) (e.g. role:dps,environment:pve or dps+pve) onto a saved profile, or 'none' to clear
 
 ```bash
-mundus-cli characters auto-switch map <key> <profile-id-or-name>
+mundus-cli characters auto-switch map <tags-or-legacy-key> <profile-id-or-name>
 ```
 
 ## `mundus-cli characters auto-switch status`
 
-Show current auto-switch enabled state and profile mappings
+Show current auto-switch enabled state and profile tag auto-link rules
 
 ```bash
 mundus-cli characters auto-switch status
@@ -392,8 +392,10 @@ mundus-cli characters list [flags]
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--account` | - | "" | Filter characters by ESO account name (e.g. @Account) |
-| `--environment` | - | "" | Filter characters by environment (pve, pvp, unassigned) |
-| `--role` | - | "" | Filter characters by role (dps, healer, tank, unassigned) |
+| `--environment` | - | "" | Shorthand filter by environment (pve, pvp, unassigned) |
+| `--role` | - | "" | Shorthand filter by role (dps, healer, tank, unassigned) |
+| `--tag` | - | `[]` | Filter characters having this tag (repeatable, AND filter) |
+| `--untagged` | - | `false` | Only show characters with no tags |
 
 ## `mundus-cli characters portrait`
 
@@ -459,7 +461,7 @@ mundus-cli characters show <name-or-key> [flags]
 
 ## `mundus-cli characters tag`
 
-Set a character's Role (DPS, Healer, Tank) and Environment (PvE, PvP)
+Add, remove, set, or clear character tags (supports key:value like role:tank and freeform tags)
 
 ```bash
 mundus-cli characters tag <name-or-key> [flags]
@@ -469,8 +471,12 @@ mundus-cli characters tag <name-or-key> [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--environment` | - | "" | Character environment (none, pve, pvp) |
-| `--role` | - | "" | Character role (none, dps, healer, tank) |
+| `--add` | - | `[]` | Tag to add to the character (repeatable) |
+| `--clear` | - | `false` | Clear all tags on the character |
+| `--environment` | - | "" | Shorthand alias to set/clear environment:<value> (none, pve, pvp) |
+| `--remove` | - | `[]` | Tag to remove from the character (repeatable) |
+| `--role` | - | "" | Shorthand alias to set/clear role:<value> (none, dps, healer, tank) |
+| `--set` | - | "" | Replace character tags with a comma-separated list |
 
 ## `mundus-cli context`
 
@@ -639,7 +645,7 @@ mundus-cli diagnostics runtime [flags]
 
 ## `mundus-cli disable`
 
-Disable an addon globally or for a specific scope/profile
+Disable an addon (or all addons matching --tag) globally or for a specific scope/profile
 
 ```bash
 mundus-cli disable [addon_dir] [flags]
@@ -651,10 +657,11 @@ mundus-cli disable [addon_dir] [flags]
 | :--- | :--- | :--- | :--- |
 | `--scope` | `-s` | "" | Scope (empty/global, account:<name>, char:<key>, or profile:<id>) |
 | `--sync-characters` | - | `true` | Sync to individual characters when disabling globally |
+| `--tag` | - | "" | Disable all installed addons matching this tag in the target scope |
 
 ## `mundus-cli enable`
 
-Enable an addon globally or for a specific scope/profile
+Enable an addon (or all addons matching --tag) globally or for a specific scope/profile
 
 ```bash
 mundus-cli enable [addon_dir] [flags]
@@ -666,6 +673,7 @@ mundus-cli enable [addon_dir] [flags]
 | :--- | :--- | :--- | :--- |
 | `--scope` | `-s` | "" | Scope (empty/global, account:<name>, char:<key>, or profile:<id>) |
 | `--sync-characters` | - | `true` | Sync to individual characters when enabling globally |
+| `--tag` | - | "" | Enable all installed addons matching this tag in the target scope |
 
 ## `mundus-cli feedback`
 
@@ -764,7 +772,9 @@ mundus-cli list [query] [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--filter` | `-f` | "" | Filter installed addons by query or tags (e.g. 'is:lib', 'author:foo') |
+| `--filter` | `-f` | "" | Filter installed addons by query or tags (e.g. 'is:lib', 'author:foo', 'tag:essential') |
+| `--tag` | - | `[]` | Filter installed addons matching tag (repeatable, AND filter) |
+| `--untagged` | - | `false` | Only show installed addons without user-assigned tags |
 
 ## `mundus-cli mcp`
 
@@ -841,6 +851,24 @@ Manage addon profiles and character links
 mundus-cli profiles
 ```
 
+## `mundus-cli profiles addon-rules`
+
+Inspect or configure addon tag rules for dynamic enable/disable within a profile
+
+```bash
+mundus-cli profiles addon-rules <profile-id-or-name> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--clear` | - | `false` | Clear all addon tag rules on the profile |
+| `--disable-tag` | - | `[]` | Comma-separated addon tags to disable (repeatable rule) |
+| `--enable-tag` | - | `[]` | Comma-separated addon tags to enable (repeatable rule) |
+| `--match` | - | `all` | Rule tag match mode: all or any |
+| `--sync` | - | `false` | Sync updated rules to all linked characters immediately |
+
 ## `mundus-cli profiles apply`
 
 Apply a saved profile to AddOnSettings.txt
@@ -902,6 +930,23 @@ mundus-cli profiles link [flags]
 | :--- | :--- | :--- | :--- |
 | `--character` | - | "" | Character key (e.g. 'char:NA Megaserver-Karaline') |
 | `--profile` | `-p` | "" | Profile ID |
+
+## `mundus-cli profiles link-tags`
+
+Configure character tag rules for automatic profile linking
+
+```bash
+mundus-cli profiles link-tags <profile-id-or-name> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--apply` | - | `false` | Apply the profile to matched auto-linked characters immediately |
+| `--clear` | - | `false` | Clear auto-link character tags on the profile |
+| `--match` | - | `all` | Tag match mode: all or any |
+| `--tag` | - | `[]` | Character tag required for auto-linking (repeatable) |
 
 ## `mundus-cli profiles links`
 
@@ -1540,6 +1585,24 @@ mundus-cli sync toggles [flags]
 | `--preferences` | - | `true` | Include Preferences, Watchlist & Followed Authors |
 | `--profiles` | - | `true` | Include Loadout Profiles & character assignments |
 | `--saved-vars` | - | `true` | Include SavedVariables (.lua) |
+
+## `mundus-cli tag`
+
+Add, remove, set, or clear user-assigned tags on an installed addon
+
+```bash
+mundus-cli tag <addon_or_folder> [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--add` | - | `[]` | Tag to add to the addon (repeatable) |
+| `--clear` | - | `false` | Clear all user-assigned tags on the addon |
+| `--remove` | - | `[]` | Tag to remove from the addon (repeatable) |
+| `--set` | - | "" | Replace user tags with a comma-separated list |
+| `--sync-profiles` | - | `false` | Sync profiles whose addon tag rules match this addon |
 
 ## `mundus-cli unlink`
 

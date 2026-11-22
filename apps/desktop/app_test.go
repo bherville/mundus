@@ -20,6 +20,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
+	"gitlab.com/bherville/mundus/libs/core/profile"
 	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -464,11 +465,14 @@ func TestSaveSettings_PreservesBackendManagedScopeAndProfileFields(t *testing.T)
 				"char:NA Megaserver-Main": "profile-1",
 			},
 			CharacterTags: map[string]domain.CharacterTags{
-				"char:NA Megaserver-Main": {Role: "dps", Environment: "pve"},
+				"char:NA Megaserver-Main": {Tags: []string{"role:dps", "environment:pve"}, TagsMigrated: true},
+			},
+			AddonTags: map[string][]string{
+				"BanditsUserInterface": {"essential", "environment:pvp"},
 			},
 			CharacterAutoSwitch: domain.CharacterAutoSwitchConfig{
-				Enabled:  true,
-				Mappings: map[string]string{"dps+pve": "profile-1"},
+				Enabled:               true,
+				MigratedToProfileTags: true,
 			},
 		},
 	}
@@ -500,10 +504,13 @@ func TestSaveSettings_PreservesBackendManagedScopeAndProfileFields(t *testing.T)
 	if got.ProfileLinks["char:NA Megaserver-Main"] != "profile-1" {
 		t.Errorf("expected ProfileLinks to be preserved across SaveSettings, got %+v", got.ProfileLinks)
 	}
-	if got.CharacterTags["char:NA Megaserver-Main"].Role != "dps" || got.CharacterTags["char:NA Megaserver-Main"].Environment != "pve" {
+	if len(got.CharacterTags["char:NA Megaserver-Main"].Tags) != 2 || !got.CharacterTags["char:NA Megaserver-Main"].TagsMigrated {
 		t.Errorf("expected CharacterTags to be preserved across SaveSettings, got %+v", got.CharacterTags)
 	}
-	if !got.CharacterAutoSwitch.Enabled || got.CharacterAutoSwitch.Mappings["dps+pve"] != "profile-1" {
+	if len(got.AddonTags["BanditsUserInterface"]) != 2 {
+		t.Errorf("expected AddonTags to be preserved across SaveSettings, got %+v", got.AddonTags)
+	}
+	if !got.CharacterAutoSwitch.Enabled || !got.CharacterAutoSwitch.MigratedToProfileTags {
 		t.Errorf("expected CharacterAutoSwitch to be preserved across SaveSettings, got %+v", got.CharacterAutoSwitch)
 	}
 }
@@ -587,16 +594,83 @@ func TestCharacters_AppMethods(t *testing.T) {
 	}
 
 	savedAutoCfg, err := app.SetCharacterAutoSwitchConfig(domain.CharacterAutoSwitchConfig{
-		Enabled:  false,
-		Mappings: map[string]string{"role:dps": "prof-1"},
+		Enabled: true,
 	})
-	if err != nil || savedAutoCfg.Mappings["role:dps"] != "prof-1" {
+	if err != nil || !savedAutoCfg.Enabled {
 		t.Fatalf("SetCharacterAutoSwitchConfig failed: %+v err=%v", savedAutoCfg, err)
 	}
 
-	tagRes, err := app.SetCharacterTags(chars[0].Key, "DPS", "PvE")
-	if err != nil || tagRes.Character.Role != "dps" || tagRes.Character.Environment != "pve" {
+	tagRes, err := app.SetCharacterTags(chars[0].Key, []string{"role: DPS", "env:PvE", "trial-ready"})
+	if err != nil || tagRes.Character.Role != "dps" || tagRes.Character.Environment != "pve" || len(tagRes.Character.Tags) != 3 {
 		t.Fatalf("SetCharacterTags failed: %+v err=%v", tagRes, err)
+	}
+}
+
+func TestProfileAndAddonTagging_AppRPCs(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
+
+	liveDir := filepath.Join(tmp, "live")
+	addonsDir := filepath.Join(liveDir, "AddOns")
+	if err := os.MkdirAll(addonsDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(liveDir, "AddOnSettings.txt"), []byte("#Version 101038\n#AddOnsEnabled 1\n#Default\nBanditsUI 1\n"), 0644)
+
+	mock := &mockStore{
+		cfg: store.Config{
+			AddonPath: addonsDir,
+			CharacterTags: map[string]domain.CharacterTags{
+				"char:NA Megaserver-TankMain": {Tags: []string{"role:tank", "environment:pve"}, TagsMigrated: true},
+			},
+		},
+		installed: []domain.Addon{
+			{
+				InstalledPath: filepath.Join(addonsDir, "BanditsUI"),
+				Metadata:      domain.AddonMetadata{ID: "1", Name: "BanditsUI", Category: "Combat"},
+			},
+		},
+	}
+
+	pm := profile.NewManager(mock)
+	if err := pm.SaveProfile("Tank Raid"); err != nil {
+		t.Fatal(err)
+	}
+	profs, _ := pm.ListProfiles()
+	pID := profs[0].ID
+
+	app := &App{
+		storer:   mock,
+		profilem: pm,
+		addonm:   manager.New(&mockProvider{}, mock),
+	}
+
+	updatedProf, err := app.SetProfileAutoLinkTags(pID, []string{"role:tank", "environment:pve"}, "all", false)
+	if err != nil || len(updatedProf.AutoLinkedChars) != 1 {
+		t.Fatalf("SetProfileAutoLinkTags failed: %+v err=%v", updatedProf, err)
+	}
+
+	links, err := app.GetEffectiveProfileLinks()
+	if err != nil || links["char:NA Megaserver-TankMain"].ProfileID != pID {
+		t.Fatalf("GetEffectiveProfileLinks failed: %+v err=%v", links, err)
+	}
+
+	rulesProf, err := app.SetProfileAddonTagRules(pID, []profile.AddonTagRule{
+		{Tags: []string{"essential"}, MatchMode: "all", Action: "enable"},
+	}, false)
+	if err != nil || len(rulesProf.AddonTagRules) != 1 {
+		t.Fatalf("SetProfileAddonTagRules failed: %+v err=%v", rulesProf, err)
+	}
+
+	addonTagRes, err := app.SetAddonTags("BanditsUI", []string{"essential"}, false)
+	if err != nil || len(addonTagRes.AffectedProfiles) != 1 {
+		t.Fatalf("SetAddonTags failed: %+v err=%v", addonTagRes, err)
+	}
+
+	toggled, err := app.SetAddonsEnabledByTagForScope("essential", false, "", true)
+	if err != nil || len(toggled) != 1 || toggled[0] != "BanditsUI" {
+		t.Fatalf("SetAddonsEnabledByTagForScope failed: %+v err=%v", toggled, err)
 	}
 }
 

@@ -167,4 +167,88 @@ describe("filterInstalledAddons", () => {
       "Inventory Assistant",
     ]);
   });
+
+  it("parses and filters user and source tags including tag: and has:tags", () => {
+    const pq = parseQuery("tag:role:tank -t:env:pvp has:tags");
+    expect(pq.tags).toEqual([
+      { key: "tag", value: "role:tank", negated: false },
+      { key: "tag", value: "env:pvp", negated: true },
+      { key: "has", value: "tags", negated: false },
+    ]);
+
+    const taggedInstalled = [
+      {
+        ...installed[0],
+        tags: ["essential", "environment:pve"],
+        source_tags: ["category:fast-travel"],
+      },
+      {
+        ...installed[1],
+        tags: [],
+        source_tags: ["category:libraries", "type:library"],
+        is_library: true,
+      },
+      {
+        ...installed[2],
+        tags: ["role:tank", "environment:pvp"],
+        source_tags: ["category:combat"],
+      },
+    ] as unknown as domain.Addon[];
+
+    expect(
+      filterInstalledAddons(taggedInstalled, "tag:role:tank").map(
+        (a) => a.metadata.name,
+      ),
+    ).toEqual(["Bandits User Interface"]);
+
+    expect(
+      filterInstalledAddons(taggedInstalled, "t:type:library").map(
+        (a) => a.metadata.name,
+      ),
+    ).toEqual(["LibAddonMenu-2.0"]);
+
+    expect(
+      filterInstalledAddons(taggedInstalled, "tag:environment").map(
+        (a) => a.metadata.name,
+      ),
+    ).toEqual(["BeamMeUp", "Bandits User Interface"]);
+
+    expect(
+      filterInstalledAddons(taggedInstalled, "has:tags").map(
+        (a) => a.metadata.name,
+      ),
+    ).toEqual(["BeamMeUp", "Bandits User Interface"]);
+
+    expect(
+      filterInstalledAddons(taggedInstalled, "tag:none").map(
+        (a) => a.metadata.name,
+      ),
+    ).toEqual(["LibAddonMenu-2.0"]);
+  });
+
+  it("filters catalog addons by derived category tags and metadata tags", () => {
+    const catalog: domain.AddonMetadata[] = [
+      {
+        id: "1",
+        name: "Untaunted",
+        author: "Solinur",
+        category: "Combat",
+        tags: ["role:tank", "taunt"],
+      } as unknown as domain.AddonMetadata,
+      {
+        id: "2",
+        name: "HarvestMap",
+        author: "Shinni",
+        category: "Map Pins",
+        tags: [],
+      } as unknown as domain.AddonMetadata,
+    ];
+
+    expect(filterCatalogAddons(catalog, "tag:role:tank").map((a) => a.name)).toEqual([
+      "Untaunted",
+    ]);
+    expect(filterCatalogAddons(catalog, "tag:category:map-pins").map((a) => a.name)).toEqual([
+      "HarvestMap",
+    ]);
+  });
 });

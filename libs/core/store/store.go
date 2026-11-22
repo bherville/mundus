@@ -419,6 +419,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 				Metadata:      metadata,
 				Status:        status,
 				InstalledPath: addonPath,
+				IsLibrary:     manifest.IsLibrary,
 				ManifestName:  manifest.Title,
 			})
 		} else {
@@ -439,6 +440,7 @@ func (s *LocalStore) ListInstalled() ([]domain.Addon, error) {
 				},
 				Status:        domain.StatusUnmanaged,
 				InstalledPath: addonPath,
+				IsLibrary:     manifest.IsLibrary,
 				ManifestName:  manifest.Title,
 			})
 		}

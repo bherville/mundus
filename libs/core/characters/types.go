@@ -145,16 +145,20 @@ type Character struct {
 	Appearance     Appearance          `json:"appearance"`
 	Companions     CharacterCompanions `json:"companions"`
 	Portrait       PortraitRef         `json:"portrait"`
+	Tags           []string            `json:"tags,omitempty"`
 	Role           string              `json:"role,omitempty"`
 	Environment    string              `json:"environment,omitempty"`
 	ScannedAt      time.Time           `json:"scanned_at,omitempty"`
 	DataLevel      string              `json:"data_level"`
 }
 
-// TagUpdateResult describes the result of updating a character's Role and Environment tags,
-// including whether optional automatic profile switching applied a saved profile.
+// TagUpdateResult describes the result of updating a character's tags,
+// including resolved profile link metadata and whether optional automatic profile switching applied a saved profile.
 type TagUpdateResult struct {
 	Character           Character `json:"character"`
+	MatchedProfileID    string    `json:"matched_profile_id,omitempty"`
+	MatchedProfileName  string    `json:"matched_profile_name,omitempty"`
+	LinkSource          string    `json:"link_source,omitempty"`
 	SwitchedProfileID   string    `json:"switched_profile_id,omitempty"`
 	SwitchedProfileName string    `json:"switched_profile_name,omitempty"`
 	AutoSwitchSkipped   string    `json:"auto_switch_skipped,omitempty"`
