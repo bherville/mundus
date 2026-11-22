@@ -648,7 +648,7 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
                     <div>
                       <h3 className="text-sm font-semibold text-eso-light flex items-center gap-2">
                         <UserCheck className="w-4 h-4 text-eso-gold" />
-                        <span>Mundus Account (Google / GitLab)</span>
+                        <span>Mundus Account (Google / GitLab / Microsoft)</span>
                         <HelpButton
                           variant="subtle"
                           topicId="mundus-account#linked-providers"
@@ -656,7 +656,7 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
                       </h3>
                       <p className="text-xs text-eso-stone mt-0.5">
                         Sign in to sync your social directory handle and connect
-                        Google Drive automatically.
+                        Google Drive or OneDrive automatically.
                       </p>
                     </div>
                     {hasAccountConnected ? (
@@ -687,6 +687,14 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
                         className="px-3.5 py-1.5 bg-eso-charcoal border border-eso-charcoal-light hover:border-eso-gold text-eso-light text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
                       >
                         Sign in with GitLab
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isSigningIn}
+                        onClick={() => void signIn("microsoft")}
+                        className="px-3.5 py-1.5 bg-eso-charcoal border border-eso-charcoal-light hover:border-eso-gold text-eso-light text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        Sign in with Microsoft
                       </button>
                       {isSigningIn && (
                         <button

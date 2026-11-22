@@ -5,6 +5,8 @@ export namespace backup {
     // Go type: time
     created_at: any;
     location?: string;
+    destinations?: string[];
+    providers?: string[];
     encrypted: boolean;
     included_sections?: string[];
     device_name?: string;
@@ -20,6 +22,8 @@ export namespace backup {
       this.size = source["size"];
       this.created_at = this.convertValues(source["created_at"], null);
       this.location = source["location"];
+      this.destinations = source["destinations"];
+      this.providers = source["providers"];
       this.encrypted = source["encrypted"];
       this.included_sections = source["included_sections"];
       this.device_name = source["device_name"];
@@ -45,6 +49,60 @@ export namespace backup {
     }
   }
 
+  export class DestinationSyncStatus {
+    destination_id: string;
+    destination_name: string;
+    provider: string;
+    state: string;
+    local_revision: number;
+    remote_revision: number;
+    last_synced_at?: string;
+    remote_device_name?: string;
+    remote_updated_at?: string;
+    error?: string;
+
+    static createFrom(source: any = {}) {
+      return new DestinationSyncStatus(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.destination_id = source["destination_id"];
+      this.destination_name = source["destination_name"];
+      this.provider = source["provider"];
+      this.state = source["state"];
+      this.local_revision = source["local_revision"];
+      this.remote_revision = source["remote_revision"];
+      this.last_synced_at = source["last_synced_at"];
+      this.remote_device_name = source["remote_device_name"];
+      this.remote_updated_at = source["remote_updated_at"];
+      this.error = source["error"];
+    }
+  }
+
+  export class DestinationSyncResult {
+    destination_id: string;
+    destination_name: string;
+    provider: string;
+    action: string;
+    revision: number;
+    error?: string;
+
+    static createFrom(source: any = {}) {
+      return new DestinationSyncResult(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.destination_id = source["destination_id"];
+      this.destination_name = source["destination_name"];
+      this.provider = source["provider"];
+      this.action = source["action"];
+      this.revision = source["revision"];
+      this.error = source["error"];
+    }
+  }
+
   export class SyncStatus {
     state: string;
     local_revision: number;
@@ -56,6 +114,7 @@ export namespace backup {
     encrypted: boolean;
     vault_unlocked: boolean;
     included_sections: string[];
+    destinations?: DestinationSyncStatus[];
 
     static createFrom(source: any = {}) {
       return new SyncStatus(source);
@@ -73,6 +132,7 @@ export namespace backup {
       this.encrypted = source["encrypted"];
       this.vault_unlocked = source["vault_unlocked"];
       this.included_sections = source["included_sections"];
+      this.destinations = source["destinations"];
     }
   }
 
@@ -82,6 +142,7 @@ export namespace backup {
     snapshot_name?: string;
     missing_addon_ids?: string[];
     status?: SyncStatus;
+    destination_results?: DestinationSyncResult[];
 
     static createFrom(source: any = {}) {
       return new SyncResult(source);
@@ -94,6 +155,7 @@ export namespace backup {
       this.snapshot_name = source["snapshot_name"];
       this.missing_addon_ids = source["missing_addon_ids"];
       this.status = source["status"] ? new SyncStatus(source["status"]) : undefined;
+      this.destination_results = source["destination_results"];
     }
   }
 }
@@ -1326,6 +1388,64 @@ export namespace store {
       this.secret_key = source["secret_key"];
     }
   }
+
+  export class AzureStorageConfig {
+    account_name: string;
+    container: string;
+    auth_mode: string;
+    connection_string?: string;
+    account_key?: string;
+    sas_token?: string;
+    endpoint?: string;
+
+    static createFrom(source: any = {}) {
+      return new AzureStorageConfig(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.account_name = source["account_name"];
+      this.container = source["container"];
+      this.auth_mode = source["auth_mode"];
+      this.connection_string = source["connection_string"];
+      this.account_key = source["account_key"];
+      this.sas_token = source["sas_token"];
+      this.endpoint = source["endpoint"];
+    }
+  }
+
+  export class CloudDestination {
+    id: string;
+    name: string;
+    provider: string;
+    enabled: boolean;
+    sync_enabled: boolean;
+    prefix?: string;
+    s3_config?: S3Config;
+    azure_config?: AzureStorageConfig;
+    oauth_token?: string;
+    client_id?: string;
+    use_account?: boolean;
+
+    static createFrom(source: any = {}) {
+      return new CloudDestination(source);
+    }
+
+    constructor(source: any = {}) {
+      if ("string" === typeof source) source = JSON.parse(source);
+      this.id = source["id"];
+      this.name = source["name"];
+      this.provider = source["provider"];
+      this.enabled = source["enabled"];
+      this.sync_enabled = source["sync_enabled"];
+      this.prefix = source["prefix"];
+      this.s3_config = source["s3_config"] ? new S3Config(source["s3_config"]) : undefined;
+      this.azure_config = source["azure_config"] ? new AzureStorageConfig(source["azure_config"]) : undefined;
+      this.oauth_token = source["oauth_token"];
+      this.client_id = source["client_id"];
+      this.use_account = source["use_account"];
+    }
+  }
   export class WidgetInstanceConfig {
     id: string;
     visible: boolean;
@@ -1382,6 +1502,7 @@ export namespace store {
     scopes?: string[];
     linked_at?: string;
     has_drive_scope?: boolean;
+    has_onedrive_scope?: boolean;
 
     static createFrom(source: any = {}) {
       return new AccountLinkedProvider(source);
@@ -1394,6 +1515,7 @@ export namespace store {
       this.scopes = source["scopes"] || [];
       this.linked_at = source["linked_at"];
       this.has_drive_scope = source["has_drive_scope"];
+      this.has_onedrive_scope = source["has_onedrive_scope"];
     }
   }
   export class Config {
@@ -1405,7 +1527,11 @@ export namespace store {
     cloud_provider: string;
     cloud_backup_prefix: string;
     s3_config: S3Config;
+    azure_config?: AzureStorageConfig;
     gdrive_token: string;
+    onedrive_token?: string;
+    dropbox_token?: string;
+    cloud_destinations?: CloudDestination[];
     active_backend: string;
     api_keys: Record<string, string>;
     version: string;
@@ -1507,7 +1633,11 @@ export namespace store {
       this.cloud_provider = source["cloud_provider"];
       this.cloud_backup_prefix = source["cloud_backup_prefix"];
       this.s3_config = this.convertValues(source["s3_config"], S3Config);
+      this.azure_config = this.convertValues(source["azure_config"], AzureStorageConfig);
       this.gdrive_token = source["gdrive_token"];
+      this.onedrive_token = source["onedrive_token"];
+      this.dropbox_token = source["dropbox_token"];
+      this.cloud_destinations = source["cloud_destinations"];
       this.active_backend = source["active_backend"];
       this.api_keys = source["api_keys"];
       this.version = source["version"];
@@ -2404,6 +2534,7 @@ export namespace account {
     scopes: string[];
     linked_at: string;
     has_drive_scope?: boolean;
+    has_onedrive_scope?: boolean;
 
     static createFrom(source: any = {}) {
       return new LinkedProvider(source);
@@ -2416,6 +2547,7 @@ export namespace account {
       this.scopes = source["scopes"] || [];
       this.linked_at = source["linked_at"];
       this.has_drive_scope = source["has_drive_scope"];
+      this.has_onedrive_scope = source["has_onedrive_scope"];
     }
   }
 

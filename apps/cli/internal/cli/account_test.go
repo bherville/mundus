@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -200,5 +201,87 @@ func TestAccountPrefsCLI(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "America/Chicago") || !strings.Contains(buf.String(), "24h") {
 		t.Errorf("unexpected prefs set output: %s", buf.String())
+	}
+}
+
+func TestAccountCLI_MicrosoftProviderLoginAndStatus(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/account/desktop-exchange":
+			_ = json.NewEncoder(w).Encode(account.DesktopExchangeResponse{
+				Token: "ms-sess-tok",
+				Account: account.AccountSession{
+					UserID: "u-ms",
+					Handle: "ms_adventurer",
+					LinkedProviders: []account.LinkedProvider{
+						{Provider: "microsoft", AccountID: "ms-1", HasOneDriveScope: true},
+					},
+				},
+			})
+		case r.URL.Path == "/api/v1/account/session":
+			_ = json.NewEncoder(w).Encode(account.AccountSession{
+				UserID: "u-ms",
+				Handle: "ms_adventurer",
+				LinkedProviders: []account.LinkedProvider{
+					{Provider: "microsoft", AccountID: "ms-1", HasOneDriveScope: true},
+				},
+			})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ts.Close()
+
+	tmpDir := t.TempDir()
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+	t.Setenv("MUNDUS_ACCOUNT_URL", ts.URL)
+	viper.Reset()
+
+	st, err := store.NewLocalStore()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = st.SaveConfig(store.Config{MundusAccountEnabled: true})
+
+	origOpen := accountOpenURL
+	accountOpenURL = func(raw string) error {
+		parsed, _ := url.Parse(raw)
+		cb := parsed.Query().Get("redirect_uri") + "?code=ok&state=" + url.QueryEscape(parsed.Query().Get("state"))
+		go func() {
+			resp, err := (&http.Client{}).Get(cb)
+			if err == nil {
+				_ = resp.Body.Close()
+			}
+		}()
+		return nil
+	}
+	defer func() { accountOpenURL = origOpen }()
+
+	var buf bytes.Buffer
+	rootCmd.SetOut(&buf)
+	rootCmd.SetErr(&buf)
+	OutWriter = &buf
+	ErrWriter = &buf
+	defer func() {
+		OutWriter = os.Stdout
+		ErrWriter = os.Stderr
+	}()
+
+	rootCmd.SetArgs([]string{"account", "login", "--provider", "microsoft"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("account login --provider microsoft failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "@ms_adventurer") {
+		t.Fatalf("expected @ms_adventurer in output, got: %s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"account", "status"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("account status failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "microsoft") || !strings.Contains(buf.String(), "enabled") {
+		t.Fatalf("expected microsoft OneDrive enabled in status output, got: %s", buf.String())
 	}
 }

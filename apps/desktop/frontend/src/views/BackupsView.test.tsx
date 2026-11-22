@@ -1,4 +1,10 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { BackupsView } from "./BackupsView";
 import { useSettingsStore } from "../stores/settingsStore";
@@ -18,9 +24,14 @@ vi.mock("driver.js", () => {
 describe("BackupsView", () => {
   const mockFetchBackups = vi.fn();
   const mockFetchSyncStatus = vi.fn().mockResolvedValue(null);
+  const mockFetchDestinations = vi.fn().mockResolvedValue([]);
   const mockSyncNow = vi.fn().mockResolvedValue(undefined);
   const mockCreateBackup = vi.fn().mockResolvedValue(undefined);
+  const mockCreateBackupToDestinations = vi.fn().mockResolvedValue(undefined);
+  const mockUploadBackupToDestinations = vi.fn().mockResolvedValue(undefined);
+  const mockDeleteBackupFromDestinations = vi.fn().mockResolvedValue(undefined);
   const mockOpenBackupFolder = vi.fn().mockResolvedValue(undefined);
+  const mockOpenDestinationLocation = vi.fn().mockResolvedValue(undefined);
   const mockUnlockEncryption = vi.fn().mockResolvedValue(undefined);
 
   beforeEach(() => {
@@ -48,14 +59,20 @@ describe("BackupsView", () => {
         } as any,
       ],
       syncStatus: null,
+      destinations: [],
       isLoading: false,
       isOperating: false,
       isSyncing: false,
       fetchBackups: mockFetchBackups,
       fetchSyncStatus: mockFetchSyncStatus,
+      fetchDestinations: mockFetchDestinations,
       syncNow: mockSyncNow,
       createBackup: mockCreateBackup,
+      createBackupToDestinations: mockCreateBackupToDestinations,
+      uploadBackupToDestinations: mockUploadBackupToDestinations,
+      deleteBackupFromDestinations: mockDeleteBackupFromDestinations,
       openBackupFolder: mockOpenBackupFolder,
+      openDestinationLocation: mockOpenDestinationLocation,
       unlockEncryption: mockUnlockEncryption,
     });
   });
@@ -175,5 +192,60 @@ describe("BackupsView", () => {
     expect(
       screen.queryByRole("button", { name: /^sync now$/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("opens destination picker on Create Checkpoint when multiple destinations are configured", async () => {
+    useBackupStore.setState({
+      destinations: [
+        {
+          id: "dest-od",
+          name: "Work OneDrive",
+          provider: "onedrive",
+          enabled: true,
+          sync_enabled: true,
+        },
+        {
+          id: "dest-az",
+          name: "Azure Vault",
+          provider: "azure",
+          enabled: true,
+          sync_enabled: false,
+        },
+      ] as any,
+      syncStatus: {
+        state: "synced",
+        destinations: [
+          {
+            destination_id: "dest-od",
+            destination_name: "Work OneDrive",
+            provider: "onedrive",
+            state: "synced",
+          },
+        ],
+      } as any,
+    });
+
+    render(<BackupsView />);
+    expect(screen.getByText("2 Cloud Destinations")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /create checkpoint/i }));
+
+    expect(
+      await screen.findByText("Create Backup Checkpoint"),
+    ).toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Work OneDrive")).toBeInTheDocument();
+    expect(within(dialog).getByText("Azure Vault")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Local Only" }));
+    fireEvent.submit(
+      within(dialog)
+        .getByPlaceholderText("Auto-generated timestamped filename")
+        .closest("form")!,
+    );
+
+    await waitFor(() => {
+      expect(mockCreateBackupToDestinations).toHaveBeenCalledWith("", ["local"]);
+    });
   });
 });

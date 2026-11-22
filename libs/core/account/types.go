@@ -4,11 +4,12 @@ import "context"
 
 // LinkedProvider represents an external OAuth provider linked to a Mundus Account.
 type LinkedProvider struct {
-	Provider      string   `json:"provider"`
-	AccountID     string   `json:"account_id"`
-	Scopes        []string `json:"scopes"`
-	LinkedAt      string   `json:"linked_at"`
-	HasDriveScope bool     `json:"has_drive_scope,omitempty"`
+	Provider         string   `json:"provider"`
+	AccountID        string   `json:"account_id"`
+	Scopes           []string `json:"scopes"`
+	LinkedAt         string   `json:"linked_at"`
+	HasDriveScope    bool     `json:"has_drive_scope,omitempty"`
+	HasOneDriveScope bool     `json:"has_onedrive_scope,omitempty"`
 }
 
 // GoogleDriveTokenResponse represents an OAuth access token for Google Drive scoped to the linked Google account.
@@ -19,6 +20,16 @@ type GoogleDriveTokenResponse struct {
 	TokenType     string `json:"token_type"`
 	Scope         string `json:"scope"`
 	HasDriveScope bool   `json:"has_drive_scope"`
+}
+
+// OneDriveTokenResponse represents an OAuth access token for Microsoft OneDrive scoped to the linked Microsoft account.
+type OneDriveTokenResponse struct {
+	Provider         string `json:"provider"`
+	AccessToken      string `json:"access_token"`
+	ExpiresIn        int64  `json:"expires_in"`
+	TokenType        string `json:"token_type"`
+	Scope            string `json:"scope"`
+	HasOneDriveScope bool   `json:"has_onedrive_scope"`
 }
 
 // AccountSession represents the authenticated Mundus Account profile and linked identities.

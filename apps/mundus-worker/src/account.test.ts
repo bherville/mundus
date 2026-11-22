@@ -803,4 +803,109 @@ describe("Mundus Account & Better Auth Integration", () => {
     expect(capturedPayload.description).toContain("@gitlabhero");
     expect(capturedPayload.description).toContain("998877");
   });
+
+  it("returns OneDrive token, has_onedrive_scope flag, and refreshes expired Microsoft access tokens", async () => {
+    // 1. Account without Microsoft linked receives 404
+    const { token: gToken } = seedAuthSession({
+      userId: "ba_no_ms",
+      email: "noms@example.com",
+      token: "tok_no_ms",
+      providers: [{ providerId: "google", accountId: "g-99", scope: "email" }],
+    });
+    const notLinkedRes = await worker.fetch(
+      new Request(
+        "https://apps.bherville.com/mundus/api/v1/account/providers/microsoft/token",
+        { headers: { Authorization: `Bearer ${gToken}` } },
+      ),
+      env,
+      {},
+    );
+    expect(notLinkedRes.status).toBe(404);
+
+    // 2. Account with Microsoft + Files.ReadWrite reports has_onedrive_scope and returns active token
+    const { token: msToken } = seedAuthSession({
+      userId: "ba_ms_onedrive",
+      email: "onedrive@example.com",
+      token: "tok_onedrive_1",
+      providers: [
+        {
+          providerId: "microsoft",
+          accountId: "ms-777",
+          scope: "openid profile email offline_access User.Read Files.ReadWrite",
+        },
+      ],
+    });
+    const sessRes = await worker.fetch(
+      new Request("https://apps.bherville.com/mundus/api/v1/account/session", {
+        headers: { Authorization: `Bearer ${msToken}` },
+      }),
+      env,
+      {},
+    );
+    expect(sessRes.status).toBe(200);
+    const sessData: any = await sessRes.json();
+    const msProv = sessData.linked_providers.find(
+      (p: any) => p.provider === "microsoft",
+    );
+    expect(msProv?.has_onedrive_scope).toBe(true);
+
+    const acc = memDb.ba_account.find((a) => a.userId === "ba_ms_onedrive");
+    acc.accessToken = "ms-fresh-token";
+    acc.accessTokenExpiresAt = Date.now() + 1800_000;
+
+    const tokRes = await worker.fetch(
+      new Request(
+        "https://apps.bherville.com/mundus/api/v1/account/providers/microsoft/token",
+        { headers: { Authorization: `Bearer ${msToken}` } },
+      ),
+      env,
+      {},
+    );
+    expect(tokRes.status).toBe(200);
+    const tokData: any = await tokRes.json();
+    expect(tokData.provider).toBe("microsoft");
+    expect(tokData.access_token).toBe("ms-fresh-token");
+    expect(tokData.has_onedrive_scope).toBe(true);
+
+    // 3. Expired Microsoft access token triggers refresh and rotates refreshToken
+    acc.accessToken = "ms-stale-token";
+    acc.refreshToken = "ms-refresh-1";
+    acc.accessTokenExpiresAt = Date.now() - 10_000;
+    env.MICROSOFT_CLIENT_ID = "ms-cid";
+    env.MICROSOFT_CLIENT_SECRET = "ms-sec";
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async (input: any) => {
+      if (String(input).includes("login.microsoftonline.com/common/oauth2/v2.0/token")) {
+        return new Response(
+          JSON.stringify({
+            access_token: "ms-refreshed-token",
+            refresh_token: "ms-refresh-2",
+            expires_in: 3600,
+            token_type: "Bearer",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return origFetch(input);
+    };
+
+    try {
+      const refRes = await worker.fetch(
+        new Request(
+          "https://apps.bherville.com/mundus/api/v1/account/providers/microsoft/token",
+          { headers: { Authorization: `Bearer ${msToken}` } },
+        ),
+        env,
+        {},
+      );
+      expect(refRes.status).toBe(200);
+      const refData: any = await refRes.json();
+      expect(refData.access_token).toBe("ms-refreshed-token");
+      expect(acc.accessToken).toBe("ms-refreshed-token");
+      expect(acc.refreshToken).toBe("ms-refresh-2");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
 });

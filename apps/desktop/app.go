@@ -264,7 +264,7 @@ func (a *App) startup(ctx context.Context) {
 			a.syncMCPServer(cfg)
 		}
 
-		if cfg.SetupComplete && cfg.IsAutoSyncEnabled() && (cfg.CloudProvider == "gdrive" || cfg.CloudProvider == "s3") && privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
+		if cfg.SetupComplete && cfg.IsAutoSyncEnabled() && cfg.HasSyncCloudDestinations() && privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
 			go a.runAutoSync("auto")
 		}
 	}
@@ -368,7 +368,31 @@ func (a *App) SaveSettings(cfg store.Config) error {
 		if cfg.GDriveToken == "" {
 			cfg.GDriveToken = prevCfg.GDriveToken
 		}
+		if cfg.OneDriveToken == "" {
+			cfg.OneDriveToken = prevCfg.OneDriveToken
+		}
+		if cfg.DropboxToken == "" {
+			cfg.DropboxToken = prevCfg.DropboxToken
+		}
+		if len(cfg.CloudDestinations) > 0 && len(prevCfg.CloudDestinations) > 0 {
+			prevTokens := make(map[string]string, len(prevCfg.CloudDestinations))
+			for _, d := range prevCfg.CloudDestinations {
+				if d.ID != "" && d.OAuthToken != "" {
+					prevTokens[d.ID] = d.OAuthToken
+				}
+			}
+			for i := range cfg.CloudDestinations {
+				if cfg.CloudDestinations[i].OAuthToken == "" {
+					if tok, ok := prevTokens[cfg.CloudDestinations[i].ID]; ok {
+						cfg.CloudDestinations[i].OAuthToken = tok
+					}
+				}
+			}
+		} else if cfg.CloudDestinations == nil && len(prevCfg.CloudDestinations) > 0 {
+			cfg.CloudDestinations = prevCfg.CloudDestinations
+		}
 	}
+	cfg.SyncLegacyProviderField()
 	if cfg.MCPHTTPPort <= 0 {
 		cfg.MCPHTTPPort = 48321
 	}
@@ -588,7 +612,7 @@ func (a *App) SetActiveContext(name string) error {
 
 	runtime.EventsEmit(a.ctx, "context-changed", name)
 	runtime.EventsEmit(a.ctx, "update-check-finished")
-	if cfg, err := a.storer.GetConfig(); err == nil && cfg.IsAutoSyncEnabled() && (cfg.CloudProvider == "gdrive" || cfg.CloudProvider == "s3") && privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
+	if cfg, err := a.storer.GetConfig(); err == nil && cfg.IsAutoSyncEnabled() && cfg.HasSyncCloudDestinations() && privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
 		go a.runAutoSync("auto")
 	}
 	return nil
@@ -650,13 +674,40 @@ func (a *App) GetBackups() ([]backup.BackupMeta, error) {
 
 // QueueCreateBackup adds a backup task to the background queue.
 func (a *App) QueueCreateBackup(name string) {
+	a.QueueCreateBackupToDestinations(name, nil)
+}
+
+// QueueCreateBackupToDestinations adds a backup task targeting specific destinations ("local" and/or remote IDs).
+func (a *App) QueueCreateBackupToDestinations(name string, destinationIDs []string) {
 	if a.queuem == nil || a.backupm == nil {
 		return
 	}
-	logger.Infof("Queueing backup with name: %s", name)
+	targets := append([]string(nil), destinationIDs...)
+	logger.Infof("Queueing backup with name: %s (targets: %v)", name, targets)
 	a.queuem.Add(queue.TypeCreateBackup, "Creating Backup: "+name, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Creating backup...")
-		return a.backupm.CreateBackup(name)
+		_, err := a.backupm.CreateBackupToDestinations(name, targets)
+		if err == nil && a.ctx != nil {
+			runtime.EventsEmit(a.ctx, "backups-updated", nil)
+		}
+		return err
+	})
+}
+
+// QueueUploadBackupToDestinations pushes an existing snapshot to additional cloud destination(s).
+func (a *App) QueueUploadBackupToDestinations(filename string, destinationIDs []string) {
+	if a.queuem == nil || a.backupm == nil {
+		return
+	}
+	targets := append([]string(nil), destinationIDs...)
+	logger.Infof("Queueing upload of backup %s to destinations: %v", filename, targets)
+	a.queuem.Add(queue.TypeCreateBackup, "Uploading Snapshot: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Uploading snapshot to cloud destinations...")
+		_, err := a.backupm.UploadBackupToDestinations(filename, targets)
+		if err == nil && a.ctx != nil {
+			runtime.EventsEmit(a.ctx, "backups-updated", nil)
+		}
+		return err
 	})
 }
 
@@ -684,13 +735,23 @@ func (a *App) QueueRestoreBackup(filename string) {
 
 // QueueDeleteBackup adds a delete backup task to the background queue.
 func (a *App) QueueDeleteBackup(filename string) {
+	a.QueueDeleteBackupFromDestinations(filename, nil)
+}
+
+// QueueDeleteBackupFromDestinations removes a backup snapshot from the selected destination IDs.
+func (a *App) QueueDeleteBackupFromDestinations(filename string, destinationIDs []string) {
 	if a.queuem == nil || a.backupm == nil {
 		return
 	}
-	logger.Infof("Queueing deletion for backup: %s", filename)
+	targets := append([]string(nil), destinationIDs...)
+	logger.Infof("Queueing deletion for backup: %s (targets: %v)", filename, targets)
 	a.queuem.Add(queue.TypeDeleteBackup, "Deleting Backup: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Deleting backup...")
-		return a.backupm.DeleteBackup(filename)
+		_, err := a.backupm.DeleteBackupFromDestinations(filename, targets)
+		if err == nil && a.ctx != nil {
+			runtime.EventsEmit(a.ctx, "backups-updated", nil)
+		}
+		return err
 	})
 }
 
@@ -714,22 +775,224 @@ func (a *App) AuthenticateGDrive() error {
 
 // OpenBackupFolder opens the backup directory in the OS file explorer or browser.
 func (a *App) OpenBackupFolder() error {
+	return a.OpenDestinationLocation("")
+}
+
+// OpenDestinationLocation opens a specific destination ("local" or remote ID) in the file explorer or browser.
+func (a *App) OpenDestinationLocation(destID string) error {
 	if a.backupm == nil {
 		return fmt.Errorf("backup manager not initialized")
 	}
-	loc, typ, err := a.backupm.GetStorageLocation()
+	loc, typ, err := a.backupm.GetDestinationStorageLocation(destID)
 	if err != nil {
 		return err
 	}
 
 	if typ == "url" {
-		runtime.BrowserOpenURL(a.ctx, loc)
+		if a.ctx != nil {
+			runtime.BrowserOpenURL(a.ctx, loc)
+		} else {
+			return browser.OpenURL(loc)
+		}
 		return nil
 	}
 
-	// Ensure the directory exists before trying to open it locally
 	os.MkdirAll(loc, 0755)
 	return browser.OpenFile(loc)
+}
+
+// GetCloudDestinations returns all configured (and migrated legacy) cloud backup/sync destinations.
+func (a *App) GetCloudDestinations() ([]store.CloudDestination, error) {
+	if a.storer == nil {
+		return nil, fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	return cfg.EffectiveCloudDestinations(), nil
+}
+
+func generateCloudDestinationID(provider string) string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return fmt.Sprintf("%s-%s", provider, hex.EncodeToString(b))
+}
+
+// UpsertCloudDestination adds or updates a cloud backup/sync destination in config.
+func (a *App) UpsertCloudDestination(dest store.CloudDestination) ([]store.CloudDestination, error) {
+	if a.storer == nil {
+		return nil, fmt.Errorf("store not initialized")
+	}
+	dest.Provider = strings.ToLower(strings.TrimSpace(dest.Provider))
+	if !store.IsCloudProvider(dest.Provider) {
+		return nil, fmt.Errorf("unsupported cloud provider %q", dest.Provider)
+	}
+	if strings.TrimSpace(dest.Name) == "" {
+		dest.Name = store.DefaultCloudDestinationName(dest.Provider)
+	}
+	if strings.TrimSpace(dest.ID) == "" {
+		dest.ID = generateCloudDestinationID(dest.Provider)
+	}
+
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	dests := cfg.EffectiveCloudDestinations()
+
+	updated := false
+	for i := range dests {
+		if dests[i].ID == dest.ID {
+			if dest.OAuthToken == "" && dests[i].OAuthToken != "" {
+				dest.OAuthToken = dests[i].OAuthToken
+			}
+			dests[i] = dest
+			updated = true
+			break
+		}
+	}
+	if !updated {
+		dests = append(dests, dest)
+	}
+
+	cfg.CloudDestinations = dests
+	cfg.SyncLegacyProviderField()
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return nil, err
+	}
+	if a.ctx != nil {
+		if status, sErr := a.GetSyncStatus(); sErr == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	return cfg.CloudDestinations, nil
+}
+
+// RemoveCloudDestination deletes a configured cloud destination by ID.
+func (a *App) RemoveCloudDestination(destID string) ([]store.CloudDestination, error) {
+	if a.storer == nil {
+		return nil, fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return nil, err
+	}
+	dests := cfg.EffectiveCloudDestinations()
+	filtered := make([]store.CloudDestination, 0, len(dests))
+	for _, d := range dests {
+		if d.ID != destID {
+			filtered = append(filtered, d)
+		}
+	}
+	cfg.CloudDestinations = filtered
+	if destID == store.LegacyDestinationID("gdrive") {
+		cfg.GDriveToken = ""
+	} else if destID == store.LegacyDestinationID("onedrive") {
+		cfg.OneDriveToken = ""
+	} else if destID == store.LegacyDestinationID("dropbox") {
+		cfg.DropboxToken = ""
+	}
+	if len(cfg.CloudDestinations) == 0 {
+		cfg.CloudProvider = "local"
+	} else {
+		cfg.SyncLegacyProviderField()
+	}
+	if err := a.storer.SaveConfig(cfg); err != nil {
+		return nil, err
+	}
+	if a.ctx != nil {
+		if status, sErr := a.GetSyncStatus(); sErr == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	return cfg.CloudDestinations, nil
+}
+
+// TestCloudDestination tests connectivity and credentials for a cloud destination.
+func (a *App) TestCloudDestination(dest store.CloudDestination) error {
+	if a.storer == nil || a.backupm == nil {
+		return fmt.Errorf("backup manager not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
+		return fmt.Errorf("cloud backups are disabled in privacy settings: %w", err)
+	}
+	if dest.ID != "" && dest.OAuthToken == "" {
+		if existing, _, ok := cfg.FindCloudDestination(dest.ID); ok && existing.OAuthToken != "" {
+			dest.OAuthToken = existing.OAuthToken
+		}
+	}
+	return a.backupm.TestDestinationConnection(dest)
+}
+
+// AuthenticateCloudDestination runs the interactive OAuth flow for a cloud destination.
+func (a *App) AuthenticateCloudDestination(destID string) error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err != nil {
+		return err
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
+		return fmt.Errorf("cloud backups are disabled in privacy settings: %w", err)
+	}
+	dest, _, ok := cfg.FindCloudDestination(destID)
+	if !ok {
+		return fmt.Errorf("cloud destination %q not found", destID)
+	}
+	// Ensure CloudDestinations slice is materialized before saving OAuth token
+	if len(cfg.CloudDestinations) == 0 {
+		cfg.CloudDestinations = cfg.EffectiveCloudDestinations()
+		_ = a.storer.SaveConfig(cfg)
+	}
+
+	switch dest.Provider {
+	case "gdrive":
+		if dest.UseAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) {
+			if cfg.AccountSessionToken != "" {
+				_, err := a.StartProviderLink("google")
+				return err
+			}
+			_, err := a.StartAccountLogin("google")
+			return err
+		}
+		return backup.AuthenticateGDriveDestination(a.storer, dest.ID)
+	case "onedrive":
+		if dest.UseAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) {
+			if cfg.AccountSessionToken != "" {
+				_, err := a.StartProviderLink("microsoft")
+				return err
+			}
+			_, err := a.StartAccountLogin("microsoft")
+			return err
+		}
+		return backup.AuthenticateOneDriveDestination(a.storer, dest.ID, dest.ClientID)
+	case "dropbox":
+		return backup.AuthenticateDropboxDestination(a.storer, dest.ID, dest.ClientID)
+	default:
+		return fmt.Errorf("provider %q does not use OAuth authentication", dest.Provider)
+	}
+}
+
+// DisconnectCloudDestination clears stored OAuth credentials for a cloud destination.
+func (a *App) DisconnectCloudDestination(destID string) error {
+	if a.storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
+	if err := backup.DisconnectCloudDestination(a.storer, destID); err != nil {
+		return err
+	}
+	if a.ctx != nil {
+		if status, err := a.GetSyncStatus(); err == nil {
+			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
+		}
+	}
+	return nil
 }
 
 // GetSyncStatus returns the multi-machine cloud sync status for the active context.
@@ -742,24 +1005,33 @@ func (a *App) GetSyncStatus() (*backup.SyncStatus, error) {
 
 // QueueSyncNow runs a cloud synchronization pass in the background queue ("auto", "push", or "pull").
 func (a *App) QueueSyncNow(resolution string) {
+	a.QueueSyncDestination("", resolution)
+}
+
+// QueueSyncDestination runs synchronization for a specific destination ID (or all sync-enabled destinations when empty).
+func (a *App) QueueSyncDestination(destID, resolution string) {
 	if a.queuem == nil || a.backupm == nil {
 		return
 	}
 	if resolution == "" {
 		resolution = "auto"
 	}
-	logger.Infof("Queueing cloud sync (%s)", resolution)
+	logger.Infof("Queueing cloud sync (dest=%q, resolution=%s)", destID, resolution)
 	a.queuem.Add(queue.TypeCreateBackup, "Syncing with Cloud ("+resolution+")", func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Synchronizing data with cloud...")
-		return a.runAutoSync(resolution)
+		return a.runAutoSyncForDestination(destID, resolution)
 	})
 }
 
 func (a *App) runAutoSync(resolution string) error {
+	return a.runAutoSyncForDestination("", resolution)
+}
+
+func (a *App) runAutoSyncForDestination(destID, resolution string) error {
 	if a.backupm == nil {
 		return fmt.Errorf("backup manager not initialized")
 	}
-	res, err := a.backupm.Sync(resolution)
+	res, err := a.backupm.SyncDestination(destID, resolution)
 	if a.ctx != nil {
 		if status, sErr := a.backupm.CheckSyncStatus(); sErr == nil {
 			runtime.EventsEmit(a.ctx, "sync-status-changed", status)
@@ -783,7 +1055,7 @@ func (a *App) scheduleDebouncedAutoSync() {
 		return
 	}
 	cfg, err := a.storer.GetConfig()
-	if err != nil || !cfg.IsAutoSyncEnabled() || (cfg.CloudProvider != "gdrive" && cfg.CloudProvider != "s3") || !privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
+	if err != nil || !cfg.IsAutoSyncEnabled() || !cfg.HasSyncCloudDestinations() || !privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
 		return
 	}
 	a.syncDebounceMu.Lock()
@@ -3580,11 +3852,12 @@ func (a *App) applyAccountSessionToConfig(sess *account.AccountSession, token st
 	providers := make([]store.AccountLinkedProvider, 0, len(sess.LinkedProviders))
 	for _, p := range sess.LinkedProviders {
 		providers = append(providers, store.AccountLinkedProvider{
-			Provider:      p.Provider,
-			AccountID:     p.AccountID,
-			Scopes:        p.Scopes,
-			LinkedAt:      p.LinkedAt,
-			HasDriveScope: p.HasDriveScope,
+			Provider:         p.Provider,
+			AccountID:        p.AccountID,
+			Scopes:           p.Scopes,
+			LinkedAt:         p.LinkedAt,
+			HasDriveScope:    p.HasDriveScope,
+			HasOneDriveScope: p.HasOneDriveScope,
 		})
 	}
 	cfg.AccountLinkedProviders = providers
@@ -3773,6 +4046,14 @@ func (a *App) UnlinkAccountProvider(provider string) (*account.AccountSession, e
 	if strings.EqualFold(provider, "google") {
 		if latestCfg, cfgErr := a.storer.GetConfig(); cfgErr == nil {
 			if latestCfg.CloudProvider == "gdrive" && latestCfg.GDriveToken == "" {
+				latestCfg.CloudProvider = "local"
+				_ = a.storer.SaveConfig(latestCfg)
+			}
+		}
+	}
+	if strings.EqualFold(provider, "microsoft") {
+		if latestCfg, cfgErr := a.storer.GetConfig(); cfgErr == nil {
+			if latestCfg.CloudProvider == "onedrive" && latestCfg.OneDriveToken == "" {
 				latestCfg.CloudProvider = "local"
 				_ = a.storer.SaveConfig(latestCfg)
 			}

@@ -672,3 +672,47 @@ export function RotateSocialRecoveryKey() {
 export function SaveRecoveryKeyToFile(arg1, arg2) {
   return window["go"]["main"]["App"]["SaveRecoveryKeyToFile"](arg1, arg2);
 }
+
+export function GetCloudDestinations() {
+  return window["go"]["main"]["App"]["GetCloudDestinations"]();
+}
+
+export function UpsertCloudDestination(arg1) {
+  return window["go"]["main"]["App"]["UpsertCloudDestination"](arg1);
+}
+
+export function RemoveCloudDestination(arg1) {
+  return window["go"]["main"]["App"]["RemoveCloudDestination"](arg1);
+}
+
+export function TestCloudDestination(arg1) {
+  return window["go"]["main"]["App"]["TestCloudDestination"](arg1);
+}
+
+export function AuthenticateCloudDestination(arg1) {
+  return window["go"]["main"]["App"]["AuthenticateCloudDestination"](arg1);
+}
+
+export function DisconnectCloudDestination(arg1) {
+  return window["go"]["main"]["App"]["DisconnectCloudDestination"](arg1);
+}
+
+export function OpenDestinationLocation(arg1) {
+  return window["go"]["main"]["App"]["OpenDestinationLocation"](arg1);
+}
+
+export function QueueCreateBackupToDestinations(arg1, arg2) {
+  return window["go"]["main"]["App"]["QueueCreateBackupToDestinations"](arg1, arg2);
+}
+
+export function QueueUploadBackupToDestinations(arg1, arg2) {
+  return window["go"]["main"]["App"]["QueueUploadBackupToDestinations"](arg1, arg2);
+}
+
+export function QueueDeleteBackupFromDestinations(arg1, arg2) {
+  return window["go"]["main"]["App"]["QueueDeleteBackupFromDestinations"](arg1, arg2);
+}
+
+export function QueueSyncDestination(arg1, arg2) {
+  return window["go"]["main"]["App"]["QueueSyncDestination"](arg1, arg2);
+}

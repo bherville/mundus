@@ -15,11 +15,37 @@ var viperMu sync.Mutex
 
 // Config holds the application configuration.
 type S3Config struct {
-	Endpoint  string `json:"endpoint"`
-	Region    string `json:"region"`
-	Bucket    string `json:"bucket"`
-	AccessKey string `json:"access_key"`
-	SecretKey string `json:"secret_key"`
+	Endpoint  string `json:"endpoint" mapstructure:"endpoint"`
+	Region    string `json:"region" mapstructure:"region"`
+	Bucket    string `json:"bucket" mapstructure:"bucket"`
+	AccessKey string `json:"access_key" mapstructure:"access_key"`
+	SecretKey string `json:"secret_key" mapstructure:"secret_key"`
+}
+
+// AzureStorageConfig holds configuration for an Azure Storage Account (Blob Storage) destination.
+type AzureStorageConfig struct {
+	AccountName      string `json:"account_name" mapstructure:"account_name"`
+	Container        string `json:"container" mapstructure:"container"`
+	AuthMode         string `json:"auth_mode" mapstructure:"auth_mode"` // "connection_string", "account_key", "sas_token"
+	ConnectionString string `json:"connection_string,omitempty" mapstructure:"connection_string"`
+	AccountKey       string `json:"account_key,omitempty" mapstructure:"account_key"`
+	SASToken         string `json:"sas_token,omitempty" mapstructure:"sas_token"`
+	Endpoint         string `json:"endpoint,omitempty" mapstructure:"endpoint"`
+}
+
+// CloudDestination represents a single configured remote cloud backup/sync target.
+type CloudDestination struct {
+	ID          string              `json:"id" mapstructure:"id"`
+	Name        string              `json:"name" mapstructure:"name"`
+	Provider    string              `json:"provider" mapstructure:"provider"` // "gdrive", "onedrive", "dropbox", "s3", "azure"
+	Enabled     bool                `json:"enabled" mapstructure:"enabled"`
+	SyncEnabled bool                `json:"sync_enabled" mapstructure:"sync_enabled"`
+	Prefix      string              `json:"prefix,omitempty" mapstructure:"prefix"`
+	S3Config    *S3Config           `json:"s3_config,omitempty" mapstructure:"s3_config"`
+	AzureConfig *AzureStorageConfig `json:"azure_config,omitempty" mapstructure:"azure_config"`
+	OAuthToken  string              `json:"oauth_token,omitempty" mapstructure:"oauth_token"`
+	ClientID    string              `json:"client_id,omitempty" mapstructure:"client_id"`
+	UseAccount  bool                `json:"use_account,omitempty" mapstructure:"use_account"`
 }
 
 type Context struct {
@@ -34,10 +60,14 @@ type Config struct {
 	Contexts                    map[string]Context      `json:"contexts" mapstructure:"contexts"`
 	DefaultContext              string                  `json:"default_context" mapstructure:"default_context"`
 	BackupPath                  string                  `json:"backup_path" mapstructure:"backup_path"`
-	CloudProvider               string                  `json:"cloud_provider" mapstructure:"cloud_provider"` // "local", "gdrive", "s3"
+	CloudProvider               string                  `json:"cloud_provider" mapstructure:"cloud_provider"` // "local", "gdrive", "onedrive", "dropbox", "s3", "azure"
 	CloudBackupPrefix           string                  `json:"cloud_backup_prefix" mapstructure:"cloud_backup_prefix"`
 	S3Config                    S3Config                `json:"s3_config" mapstructure:"s3_config"`
+	AzureConfig                 AzureStorageConfig      `json:"azure_config,omitempty" mapstructure:"azure_config"`
 	GDriveToken                 string                  `json:"gdrive_token" mapstructure:"gdrive_token"`
+	OneDriveToken               string                  `json:"onedrive_token,omitempty" mapstructure:"onedrive_token"`
+	DropboxToken                string                  `json:"dropbox_token,omitempty" mapstructure:"dropbox_token"`
+	CloudDestinations           []CloudDestination      `json:"cloud_destinations,omitempty" mapstructure:"cloud_destinations"`
 	ActiveBackend               string                  `json:"active_backend" mapstructure:"active_backend"`
 	APIKeys                     map[string]string       `json:"api_keys" mapstructure:"api_keys"`
 	Version                     string                  `json:"version" mapstructure:"version"`
@@ -131,11 +161,151 @@ type Config struct {
 
 // AccountLinkedProvider stores cached metadata for a third-party identity linked to the user's Mundus Account.
 type AccountLinkedProvider struct {
-	Provider      string   `json:"provider" mapstructure:"provider"`
-	AccountID     string   `json:"account_id" mapstructure:"account_id"`
-	Scopes        []string `json:"scopes,omitempty" mapstructure:"scopes"`
-	LinkedAt      string   `json:"linked_at,omitempty" mapstructure:"linked_at"`
-	HasDriveScope bool     `json:"has_drive_scope,omitempty" mapstructure:"has_drive_scope"`
+	Provider         string   `json:"provider" mapstructure:"provider"`
+	AccountID        string   `json:"account_id" mapstructure:"account_id"`
+	Scopes           []string `json:"scopes,omitempty" mapstructure:"scopes"`
+	LinkedAt         string   `json:"linked_at,omitempty" mapstructure:"linked_at"`
+	HasDriveScope    bool     `json:"has_drive_scope,omitempty" mapstructure:"has_drive_scope"`
+	HasOneDriveScope bool     `json:"has_onedrive_scope,omitempty" mapstructure:"has_onedrive_scope"`
+}
+
+// IsCloudProvider returns true if provider identifies a supported remote cloud storage provider.
+func IsCloudProvider(provider string) bool {
+	switch provider {
+	case "gdrive", "onedrive", "dropbox", "s3", "azure":
+		return true
+	default:
+		return false
+	}
+}
+
+// LegacyDestinationID returns the deterministic destination ID synthesized from a legacy single-provider Config.
+func LegacyDestinationID(provider string) string {
+	return "legacy-" + provider
+}
+
+// DefaultCloudDestinationName returns a human-friendly default label for a cloud provider.
+func DefaultCloudDestinationName(provider string) string {
+	switch provider {
+	case "gdrive":
+		return "Google Drive"
+	case "onedrive":
+		return "Microsoft OneDrive"
+	case "dropbox":
+		return "Dropbox"
+	case "s3":
+		return "S3 Compatible"
+	case "azure":
+		return "Azure Storage"
+	default:
+		return provider
+	}
+}
+
+// EffectiveCloudDestinations returns all configured remote cloud destinations.
+// When CloudDestinations is empty and legacy single-provider fields are set, it synthesizes a migrated entry.
+func (c Config) EffectiveCloudDestinations() []CloudDestination {
+	if len(c.CloudDestinations) > 0 {
+		out := make([]CloudDestination, len(c.CloudDestinations))
+		copy(out, c.CloudDestinations)
+		return out
+	}
+	if !IsCloudProvider(c.CloudProvider) {
+		return nil
+	}
+	dest := CloudDestination{
+		ID:          LegacyDestinationID(c.CloudProvider),
+		Name:        DefaultCloudDestinationName(c.CloudProvider),
+		Provider:    c.CloudProvider,
+		Enabled:     true,
+		SyncEnabled: true,
+		Prefix:      c.CloudBackupPrefix,
+	}
+	switch c.CloudProvider {
+	case "gdrive":
+		dest.OAuthToken = c.GDriveToken
+		dest.UseAccount = true
+	case "onedrive":
+		dest.OAuthToken = c.OneDriveToken
+		dest.UseAccount = true
+	case "dropbox":
+		dest.OAuthToken = c.DropboxToken
+	case "s3":
+		s3Copy := c.S3Config
+		dest.S3Config = &s3Copy
+	case "azure":
+		azCopy := c.AzureConfig
+		dest.AzureConfig = &azCopy
+	}
+	return []CloudDestination{dest}
+}
+
+// EnabledCloudDestinations returns all remote destinations that are enabled.
+func (c Config) EnabledCloudDestinations() []CloudDestination {
+	var out []CloudDestination
+	for _, d := range c.EffectiveCloudDestinations() {
+		if d.Enabled && IsCloudProvider(d.Provider) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// SyncEnabledDestinations returns all enabled remote destinations participating in automatic/multi-machine sync.
+func (c Config) SyncEnabledDestinations() []CloudDestination {
+	var out []CloudDestination
+	for _, d := range c.EnabledCloudDestinations() {
+		if d.SyncEnabled {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// HasEnabledCloudDestinations returns true if at least one remote cloud destination is enabled.
+func (c Config) HasEnabledCloudDestinations() bool {
+	return len(c.EnabledCloudDestinations()) > 0
+}
+
+// HasSyncCloudDestinations returns true if at least one remote cloud destination has sync enabled.
+func (c Config) HasSyncCloudDestinations() bool {
+	return len(c.SyncEnabledDestinations()) > 0
+}
+
+// FindCloudDestination looks up a destination by ID within EffectiveCloudDestinations.
+func (c Config) FindCloudDestination(id string) (CloudDestination, int, bool) {
+	for i, d := range c.EffectiveCloudDestinations() {
+		if d.ID == id {
+			return d, i, true
+		}
+	}
+	return CloudDestination{}, -1, false
+}
+
+// SyncLegacyProviderField keeps legacy CloudProvider aligned with CloudDestinations for backward compatibility.
+func (c *Config) SyncLegacyProviderField() {
+	if c == nil {
+		return
+	}
+	if len(c.CloudDestinations) == 0 {
+		if !IsCloudProvider(c.CloudProvider) {
+			c.CloudProvider = "local"
+		}
+		return
+	}
+	for _, d := range c.CloudDestinations {
+		if d.Enabled && d.SyncEnabled && IsCloudProvider(d.Provider) {
+			c.CloudProvider = d.Provider
+			return
+		}
+	}
+	for _, d := range c.CloudDestinations {
+		if d.Enabled && IsCloudProvider(d.Provider) {
+			c.CloudProvider = d.Provider
+			return
+		}
+	}
+	c.CloudProvider = "local"
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.
@@ -354,6 +524,7 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			LastSyncedRevision  map[string]int64                 `json:"last_synced_revision"`
 			LastSyncedHash      map[string]string                `json:"last_synced_hash"`
 			LastSyncedAt        map[string]string                `json:"last_synced_at"`
+			CloudDestinations   []CloudDestination               `json:"cloud_destinations"`
 		}
 		if jsonErr := json.Unmarshal(rawBytes, &rawCfg); jsonErr == nil {
 			if rawCfg.ProfileLinks != nil {
@@ -379,6 +550,9 @@ func (s *LocalStore) getConfigLocked() (Config, error) {
 			}
 			if rawCfg.LastSyncedAt != nil {
 				config.LastSyncedAt = rawCfg.LastSyncedAt
+			}
+			if rawCfg.CloudDestinations != nil {
+				config.CloudDestinations = rawCfg.CloudDestinations
 			}
 		}
 	}

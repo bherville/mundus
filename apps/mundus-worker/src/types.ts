@@ -18,6 +18,9 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   GITLAB_CLIENT_ID?: string;
   GITLAB_CLIENT_SECRET?: string;
+  MICROSOFT_CLIENT_ID?: string;
+  MICROSOFT_CLIENT_SECRET?: string;
+  MICROSOFT_TENANT_ID?: string;
   // Test-only in-memory DB override for Better Auth unit tests
   __AUTH_MEMORY_DB?: Record<string, any[]>;
 }
@@ -28,6 +31,7 @@ export interface LinkedProviderInfo {
   scopes: string[];
   linked_at: string;
   has_drive_scope?: boolean;
+  has_onedrive_scope?: boolean;
 }
 
 export interface AuthContext {

@@ -22,7 +22,7 @@ In **Settings -> Appearance** (`mundus://view/settings/appearance`):
 
 ## Account & Cloud Sync {#mundus-account}
 
-In **Settings -> Account & Sync** (`mundus://view/settings/account`), you can sign in with Google or read-only GitLab, manage your `@handle` recovery keys and active device sessions, choose your Cloud Sync storage destination (Google Drive, S3, or Local), toggle which data categories sync, and configure client-side Zero-Knowledge Encryption. See the full [Mundus Account & Cloud Sync Settings](mundus-account) and [Cloud Sync & Version History](backups-and-cloud) guides.
+In **Settings -> Account & Sync** (`mundus://view/settings/account`), you can sign in with Google, read-only GitLab, or Microsoft, manage your `@handle` recovery keys and active device sessions, configure one or more Cloud Sync destinations (Google Drive, Microsoft OneDrive, Dropbox, S3, Azure Storage Account, or Local), toggle which data categories sync, and configure client-side Zero-Knowledge Encryption. See the full [Mundus Account & Cloud Sync Settings](mundus-account) and [Cloud Sync & Version History](backups-and-cloud) guides.
 
 ## Automation and Prompts
 

@@ -14,6 +14,10 @@ import { useSettingsStore } from "../../stores/settingsStore";
 import { useBackupStore } from "../../stores/backupStore";
 import { PrivacyGate } from "../../privacy/PrivacyGate";
 import { WidgetRenderProps } from "../types";
+import {
+  getEffectiveDestinations,
+  getProviderMeta,
+} from "../../utils/cloudDestinations";
 
 function formatSyncState(state?: string) {
   switch (state) {
@@ -22,11 +26,13 @@ function formatSyncState(state?: string) {
         label: "Synced",
         color: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
       };
+    case "ahead":
     case "local_ahead":
       return {
         label: "Local Ahead",
         color: "text-blue-400 bg-blue-500/10 border-blue-500/30",
       };
+    case "behind":
     case "cloud_ahead":
       return {
         label: "Cloud Update Available",
@@ -42,6 +48,11 @@ function formatSyncState(state?: string) {
         label: "Vault Locked",
         color: "text-red-300 bg-red-500/10 border-red-500/30",
       };
+    case "error":
+      return {
+        label: "Sync Error",
+        color: "text-red-300 bg-red-500/10 border-red-500/30",
+      };
     default:
       return {
         label: "Local Only",
@@ -52,21 +63,33 @@ function formatSyncState(state?: string) {
 
 export const BackupsCloudWidget: React.FC<WidgetRenderProps> = () => {
   const { config } = useSettingsStore();
-  const { syncStatus, isSyncing, isOperating, syncNow, openBackupFolder } =
-    useBackupStore();
+  const {
+    syncStatus,
+    destinations: storeDestinations,
+    isSyncing,
+    isOperating,
+    syncNow,
+    openBackupFolder,
+    openDestinationLocation,
+  } = useBackupStore();
 
-  const cloudProvider = config?.cloud_provider || "local";
+  const effectiveDestinations = getEffectiveDestinations(
+    config,
+    storeDestinations,
+  ).filter((d) => d.enabled !== false);
+
   let providerLabel = "Local Storage Only";
   let folderButtonText = "Open Folder";
   let FolderIcon = FolderOpen;
 
-  if (cloudProvider === "gdrive") {
-    providerLabel = "Google Drive";
-    folderButtonText = "Open Google Drive";
+  if (effectiveDestinations.length === 1) {
+    const meta = getProviderMeta(effectiveDestinations[0].provider);
+    providerLabel = effectiveDestinations[0].name || meta.label;
+    folderButtonText = `Open ${meta.shortLabel}`;
     FolderIcon = ExternalLink;
-  } else if (cloudProvider === "s3") {
-    providerLabel = "Amazon S3";
-    folderButtonText = "Open AWS Console";
+  } else if (effectiveDestinations.length > 1) {
+    providerLabel = `${effectiveDestinations.length} Cloud Destinations`;
+    folderButtonText = "Open Primary";
     FolderIcon = ExternalLink;
   }
 
@@ -109,6 +132,28 @@ export const BackupsCloudWidget: React.FC<WidgetRenderProps> = () => {
         </div>
       </div>
 
+      {syncStatus?.destinations && syncStatus.destinations.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {syncStatus.destinations.map((ds) => {
+            const meta = getProviderMeta(ds.provider);
+            const st = formatSyncState(ds.state);
+            return (
+              <button
+                key={ds.destination_id}
+                type="button"
+                onClick={() => void openDestinationLocation(ds.destination_id)}
+                title={ds.error || `${ds.destination_name}: ${st.label}`}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border cursor-pointer hover:opacity-80 ${st.color}`}
+              >
+                <span>{ds.destination_name || meta.shortLabel}</span>
+                <span>·</span>
+                <span>{st.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="space-y-2 pt-2 border-t border-eso-charcoal/40 text-xs">
         <div className="flex justify-between items-center text-eso-stone">
           <span>Encryption:</span>
@@ -124,7 +169,13 @@ export const BackupsCloudWidget: React.FC<WidgetRenderProps> = () => {
         <div className="flex justify-between items-center text-eso-stone">
           <span>Target Storage:</span>
           <span className="text-eso-light font-mono truncate max-w-[150px]">
-            {config?.cloud_backup_prefix || "Default directory"}
+            {effectiveDestinations.length > 1
+              ? effectiveDestinations
+                  .map((d) => getProviderMeta(d.provider).shortLabel)
+                  .join(", ")
+              : effectiveDestinations[0]?.prefix ||
+                config?.cloud_backup_prefix ||
+                "Default directory"}
           </span>
         </div>
         <div className="flex justify-between items-center text-eso-stone">
@@ -136,7 +187,7 @@ export const BackupsCloudWidget: React.FC<WidgetRenderProps> = () => {
         </div>
 
         <div className="pt-1 flex items-center gap-2">
-          {cloudProvider !== "local" && (
+          {effectiveDestinations.some((d) => d.sync_enabled !== false) && (
             <PrivacyGate service="cloud_backups">
               <button
                 type="button"

@@ -21,7 +21,7 @@ var (
 var accountCmd = &cobra.Command{
 	Use:   "account",
 	Short: "Manage your Mundus Account and linked identity providers",
-	Long:  `Sign in to your Mundus Account with Google or GitLab, link an existing social @handle, and manage linked sign-in providers.`,
+	Long:  `Sign in to your Mundus Account with Google, GitLab, or Microsoft, link an existing social @handle, and manage linked sign-in providers.`,
 }
 
 func persistAccountSession(storer store.LocalStorer, sess *account.AccountSession, token string) error {
@@ -39,11 +39,12 @@ func persistAccountSession(storer store.LocalStorer, sess *account.AccountSessio
 		providers := make([]store.AccountLinkedProvider, 0, len(sess.LinkedProviders))
 		for _, p := range sess.LinkedProviders {
 			providers = append(providers, store.AccountLinkedProvider{
-				Provider:      p.Provider,
-				AccountID:     p.AccountID,
-				Scopes:        p.Scopes,
-				LinkedAt:      p.LinkedAt,
-				HasDriveScope: p.HasDriveScope,
+				Provider:         p.Provider,
+				AccountID:        p.AccountID,
+				Scopes:           p.Scopes,
+				LinkedAt:         p.LinkedAt,
+				HasDriveScope:    p.HasDriveScope,
+				HasOneDriveScope: p.HasOneDriveScope,
 			})
 		}
 		cfg.AccountLinkedProviders = providers
@@ -122,8 +123,8 @@ var accountLoginCmd = &cobra.Command{
 		}
 
 		provider := strings.ToLower(strings.TrimSpace(accountLoginProvider))
-		if provider != "google" && provider != "gitlab" {
-			PrintError(fmt.Errorf("unsupported provider %q (choose google or gitlab)", provider))
+		if provider != "google" && provider != "gitlab" && provider != "microsoft" {
+			PrintError(fmt.Errorf("unsupported provider %q (choose google, gitlab, or microsoft)", provider))
 			return
 		}
 
@@ -172,6 +173,7 @@ var accountStatusCmd = &cobra.Command{
 
 		providers := make([]string, 0, len(sess.LinkedProviders))
 		gdriveStatus := "not linked"
+		onedriveStatus := "not linked"
 		for _, p := range sess.LinkedProviders {
 			providers = append(providers, p.Provider)
 			if strings.EqualFold(p.Provider, "google") {
@@ -181,9 +183,16 @@ var accountStatusCmd = &cobra.Command{
 					gdriveStatus = "re-link required"
 				}
 			}
+			if strings.EqualFold(p.Provider, "microsoft") {
+				if p.HasOneDriveScope {
+					onedriveStatus = "enabled"
+				} else {
+					onedriveStatus = "re-link required"
+				}
+			}
 		}
-		_ = Print(sess, []string{"HANDLE", "DISPLAY NAME", "EMAIL", "PROVIDERS", "GDRIVE BACKUPS"}, [][]string{
-			{"@" + sess.Handle, sess.DisplayName, sess.Email, strings.Join(providers, ", "), gdriveStatus},
+		_ = Print(sess, []string{"HANDLE", "DISPLAY NAME", "EMAIL", "PROVIDERS", "GDRIVE", "ONEDRIVE"}, [][]string{
+			{"@" + sess.Handle, sess.DisplayName, sess.Email, strings.Join(providers, ", "), gdriveStatus, onedriveStatus},
 		})
 	},
 }
@@ -214,13 +223,13 @@ var accountLogoutCmd = &cobra.Command{
 }
 
 var accountLinkCmd = &cobra.Command{
-	Use:   "link [google|gitlab]",
-	Short: "Link an additional sign-in provider (Google or GitLab) to your Mundus Account",
+	Use:   "link [google|gitlab|microsoft]",
+	Short: "Link an additional sign-in provider (Google, GitLab, or Microsoft) to your Mundus Account",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		provider := strings.ToLower(strings.TrimSpace(args[0]))
-		if provider != "google" && provider != "gitlab" {
-			PrintError(fmt.Errorf("unsupported provider %q (choose google or gitlab)", provider))
+		if provider != "google" && provider != "gitlab" && provider != "microsoft" {
+			PrintError(fmt.Errorf("unsupported provider %q (choose google, gitlab, or microsoft)", provider))
 			return
 		}
 		ctx, err := InitContext()
@@ -256,7 +265,7 @@ var accountLinkCmd = &cobra.Command{
 }
 
 var accountUnlinkCmd = &cobra.Command{
-	Use:   "unlink [google|gitlab]",
+	Use:   "unlink [google|gitlab|microsoft]",
 	Short: "Unlink a secondary sign-in provider from your Mundus Account",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
@@ -424,7 +433,7 @@ var accountPrefsSetCmd = &cobra.Command{
 }
 
 func init() {
-	accountLoginCmd.Flags().StringVar(&accountLoginProvider, "provider", "google", "Identity provider for browser sign-in (google, gitlab)")
+	accountLoginCmd.Flags().StringVar(&accountLoginProvider, "provider", "google", "Identity provider for browser sign-in (google, gitlab, microsoft)")
 	accountLoginCmd.Flags().BoolVar(&accountLoginDevice, "device", false, "Use device authorization code flow (for headless terminals)")
 	accountPrefsSetCmd.Flags().StringVar(&accountPrefTimezone, "timezone", "", "IANA timezone identifier (e.g. America/Chicago, Europe/Berlin, UTC)")
 	accountPrefsSetCmd.Flags().StringVar(&accountPrefTimeFormat, "time-format", "", "Clock format (12h or 24h)")

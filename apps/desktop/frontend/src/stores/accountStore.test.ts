@@ -119,4 +119,35 @@ describe("accountStore", () => {
     expect(toast.error).not.toHaveBeenCalled();
     expect(useAccountStore.getState().error).toBeNull();
   });
+
+  it("signs in and links Microsoft provider cleanly", async () => {
+    const msSess = {
+      user_id: "u-ms",
+      auth_user_id: "ba-ms",
+      handle: "onedrive_hero",
+      display_name: "OneDrive Hero",
+      email: "hero@outlook.com",
+      email_verified: true,
+      image: "",
+      auth_method: "better_auth",
+      linked_providers: [
+        {
+          provider: "microsoft",
+          account_id: "ms-1",
+          scopes: ["Files.ReadWrite"],
+          has_onedrive_scope: true,
+          linked_at: "",
+        },
+      ],
+    } as any;
+
+    vi.mocked(AppAPI.StartAccountLogin).mockResolvedValueOnce(msSess);
+    const res = await useAccountStore.getState().signIn("microsoft");
+    expect(AppAPI.StartAccountLogin).toHaveBeenCalledWith("microsoft");
+    expect(res?.linked_providers[0]?.has_onedrive_scope).toBe(true);
+
+    vi.mocked(AppAPI.StartProviderLink).mockResolvedValueOnce(msSess);
+    await useAccountStore.getState().linkProvider("microsoft");
+    expect(AppAPI.StartProviderLink).toHaveBeenCalledWith("microsoft");
+  });
 });

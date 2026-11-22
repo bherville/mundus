@@ -91,6 +91,21 @@ export const AccountMenu: React.FC = () => {
           >
             Continue with GitLab
           </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await signInWithProvider("microsoft");
+              } finally {
+                setBusy(false);
+              }
+            }}
+            className="w-full text-left px-3 py-2 rounded-xl text-xs font-medium text-neutral-200 hover:bg-white/[0.08] transition-colors disabled:opacity-50"
+          >
+            Continue with Microsoft
+          </button>
         </div>
       )}
     </div>

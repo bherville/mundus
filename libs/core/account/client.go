@@ -312,6 +312,19 @@ func (c *Client) GetGoogleDriveToken(ctx context.Context) (*GoogleDriveTokenResp
 	return &out, nil
 }
 
+// GetOneDriveToken fetches (and automatically refreshes server-side) an OAuth access token for Microsoft OneDrive.
+func (c *Client) GetOneDriveToken(ctx context.Context) (*OneDriveTokenResponse, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, "/api/v1/account/providers/microsoft/token", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out OneDriveTokenResponse
+	if err := c.doRequest(req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // RequestDeviceCode starts an RFC 8628 device authorization flow for headless CLI login.
 func (c *Client) RequestDeviceCode(ctx context.Context, clientID string) (*DeviceCodeResponse, error) {
 	req, err := c.newRequest(ctx, http.MethodPost, "/api/auth/device/code", map[string]string{

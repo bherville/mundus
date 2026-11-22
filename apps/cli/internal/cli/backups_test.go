@@ -94,3 +94,119 @@ func TestCLI_SyncTogglesEncryptAndPrivacyOptOut(t *testing.T) {
 		t.Errorf("expected privacy opt-out error on auth-gdrive, got: %s", buf.String())
 	}
 }
+
+func TestCLI_MultiDestinationManagementAndBackupTargeting(t *testing.T) {
+	tmpHome := t.TempDir()
+	t.Setenv("HOME", tmpHome)
+	t.Setenv("USERPROFILE", tmpHome)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmpHome, ".config"))
+	viper.Reset()
+
+	svDir := filepath.Join(tmpHome, "SavedVariables")
+	addonDir := filepath.Join(tmpHome, "AddOns")
+	bakDir := filepath.Join(tmpHome, "Backups")
+	_ = os.MkdirAll(svDir, 0755)
+	_ = os.MkdirAll(addonDir, 0755)
+	_ = os.MkdirAll(bakDir, 0755)
+	_ = os.WriteFile(filepath.Join(svDir, "CliTest.lua"), []byte("cli-sv-data"), 0644)
+
+	st, err := store.NewLocalStore()
+	if err != nil {
+		t.Fatalf("NewLocalStore failed: %v", err)
+	}
+	_ = st.SaveConfig(store.Config{
+		CloudBackupsEnabled: false,
+		BackupPath:          bakDir,
+		DefaultContext:      "Live",
+		Contexts: map[string]store.Context{
+			"Live": {Name: "Live", AddonPath: addonDir, SavedVariablesPath: svDir},
+		},
+	})
+
+	buf := new(bytes.Buffer)
+	rootCmd.SetOut(buf)
+	rootCmd.SetErr(buf)
+	OutWriter = buf
+	ErrWriter = buf
+	defer func() {
+		OutWriter = os.Stdout
+		ErrWriter = os.Stderr
+	}()
+
+	// 1. Add OneDrive, Dropbox, and Azure Storage destinations
+	rootCmd.SetArgs([]string{"backup", "destinations", "add", "--id", "od-1", "--provider", "onedrive", "--name", "Work OneDrive", "--sync=true"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("destinations add onedrive failed: %v", err)
+	}
+	buf.Reset()
+	rootCmd.SetArgs([]string{"backup", "destinations", "add", "--id", "dbx-1", "--provider", "dropbox", "--name", "Personal Dropbox", "--sync=false"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("destinations add dropbox failed: %v", err)
+	}
+	buf.Reset()
+	rootCmd.SetArgs([]string{
+		"backup", "destinations", "add",
+		"--id", "az-1",
+		"--provider", "azure",
+		"--name", "Azure Archive",
+		"--azure-account", "myacct",
+		"--azure-container", "mundus",
+		"--azure-auth-mode", "sas_token",
+		"--azure-sas-token", "sv=2023",
+		"--sync=true",
+	})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("destinations add azure failed: %v", err)
+	}
+
+	// 2. List destinations
+	buf.Reset()
+	rootCmd.SetArgs([]string{"backup", "destinations", "list"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("destinations list failed: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "od-1") || !strings.Contains(out, "dbx-1") || !strings.Contains(out, "az-1") {
+		t.Fatalf("expected all 3 destinations in list output, got:\n%s", out)
+	}
+
+	// 3. Privacy opt-out blocks destinations test
+	buf.Reset()
+	rootCmd.SetArgs([]string{"backup", "destinations", "test", "az-1"})
+	_ = rootCmd.Execute()
+	if !strings.Contains(buf.String(), "service is disabled in privacy settings") {
+		t.Fatalf("expected privacy opt-out error on destinations test, got:\n%s", buf.String())
+	}
+
+	// 4. Disable & remove a destination
+	buf.Reset()
+	rootCmd.SetArgs([]string{"backup", "destinations", "disable", "dbx-1"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("destinations disable failed: %v", err)
+	}
+	cfg, _ := st.GetConfig()
+	d, _, ok := cfg.FindCloudDestination("dbx-1")
+	if !ok || d.Enabled {
+		t.Fatalf("expected dbx-1 disabled, got %+v", d)
+	}
+
+	// 5. Create local-only manual checkpoint while remotes exist
+	buf.Reset()
+	rootCmd.SetArgs([]string{"backup", "create", "cli_local_only.zip", "--local-only"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("backup create --local-only failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "local") {
+		t.Fatalf("expected local result in backup create output, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"backup", "destinations", "remove", "dbx-1"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("destinations remove failed: %v", err)
+	}
+	cfg, _ = st.GetConfig()
+	if _, _, ok := cfg.FindCloudDestination("dbx-1"); ok {
+		t.Fatalf("expected dbx-1 removed")
+	}
+}

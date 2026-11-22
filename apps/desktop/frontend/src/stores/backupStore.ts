@@ -1,12 +1,23 @@
 import { create } from "zustand";
-import { backup } from "../../wailsjs/go/models";
+import { backup, store } from "../../wailsjs/go/models";
 import {
   GetBackups,
   GetSyncStatus,
+  GetCloudDestinations,
+  UpsertCloudDestination,
+  RemoveCloudDestination,
+  TestCloudDestination,
+  AuthenticateCloudDestination,
+  DisconnectCloudDestination,
+  OpenDestinationLocation,
   QueueCreateBackup,
+  QueueCreateBackupToDestinations,
+  QueueUploadBackupToDestinations,
   QueueRestoreBackup,
   QueueDeleteBackup,
+  QueueDeleteBackupFromDestinations,
   QueueSyncNow,
+  QueueSyncDestination,
   OpenBackupFolder,
   DisconnectGDrive,
   SetupBackupEncryption,
@@ -19,6 +30,7 @@ import { toast } from "react-hot-toast";
 interface BackupState {
   backups: backup.BackupMeta[];
   syncStatus: backup.SyncStatus | null;
+  destinations: store.CloudDestination[];
   isLoading: boolean;
   isOperating: boolean;
   isSyncing: boolean;
@@ -26,10 +38,35 @@ interface BackupState {
 
   fetchBackups: () => Promise<void>;
   fetchSyncStatus: () => Promise<backup.SyncStatus | null>;
+  fetchDestinations: () => Promise<store.CloudDestination[]>;
+  upsertDestination: (
+    dest: store.CloudDestination,
+  ) => Promise<store.CloudDestination[]>;
+  removeDestination: (destID: string) => Promise<store.CloudDestination[]>;
+  testDestination: (dest: store.CloudDestination) => Promise<void>;
+  authenticateDestination: (destID: string) => Promise<void>;
+  disconnectDestination: (destID: string) => Promise<void>;
+  openDestinationLocation: (destID: string) => Promise<void>;
   syncNow: (resolution?: "auto" | "push" | "pull") => Promise<void>;
+  syncDestination: (
+    destID: string,
+    resolution?: "auto" | "push" | "pull",
+  ) => Promise<void>;
   createBackup: (name?: string) => Promise<void>;
+  createBackupToDestinations: (
+    name: string,
+    destinationIDs: string[],
+  ) => Promise<void>;
+  uploadBackupToDestinations: (
+    filename: string,
+    destinationIDs: string[],
+  ) => Promise<void>;
   restoreBackup: (filename: string) => Promise<void>;
   deleteBackup: (filename: string) => Promise<void>;
+  deleteBackupFromDestinations: (
+    filename: string,
+    destinationIDs: string[],
+  ) => Promise<void>;
   openBackupFolder: () => Promise<void>;
   disconnectGDrive: () => Promise<void>;
   setupEncryption: (passphrase: string) => Promise<string>;
@@ -41,6 +78,7 @@ interface BackupState {
 export const useBackupStore = create<BackupState>((set, get) => ({
   backups: [],
   syncStatus: null,
+  destinations: [],
   isLoading: false,
   isOperating: false,
   isSyncing: false,
@@ -66,6 +104,56 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     }
   },
 
+  fetchDestinations: async () => {
+    try {
+      const destinations = await GetCloudDestinations();
+      set({ destinations: destinations || [] });
+      return destinations || [];
+    } catch {
+      return [];
+    }
+  },
+
+  upsertDestination: async (dest: store.CloudDestination) => {
+    const next = await UpsertCloudDestination(dest);
+    set({ destinations: next || [] });
+    await get().fetchSyncStatus();
+    return next || [];
+  },
+
+  removeDestination: async (destID: string) => {
+    const next = await RemoveCloudDestination(destID);
+    set({ destinations: next || [] });
+    await get().fetchSyncStatus();
+    return next || [];
+  },
+
+  testDestination: async (dest: store.CloudDestination) => {
+    await TestCloudDestination(dest);
+  },
+
+  authenticateDestination: async (destID: string) => {
+    await AuthenticateCloudDestination(destID);
+    await get().fetchDestinations();
+    await get().fetchSyncStatus();
+  },
+
+  disconnectDestination: async (destID: string) => {
+    await DisconnectCloudDestination(destID);
+    await get().fetchDestinations();
+    await get().fetchSyncStatus();
+  },
+
+  openDestinationLocation: async (destID: string) => {
+    try {
+      await OpenDestinationLocation(destID);
+    } catch (err: any) {
+      toast.error(
+        "Failed to open destination: " + (err?.message || String(err)),
+      );
+    }
+  },
+
   syncNow: async (resolution = "auto") => {
     set({ isSyncing: true, isOperating: true, error: null });
     try {
@@ -81,6 +169,23 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     }
   },
 
+  syncDestination: async (destID: string, resolution = "auto") => {
+    set({ isSyncing: true, isOperating: true, error: null });
+    try {
+      await QueueSyncDestination(destID, resolution);
+      toast.success("Destination sync queued!");
+    } catch (err: any) {
+      set({
+        error: err.message || String(err),
+        isSyncing: false,
+        isOperating: false,
+      });
+      toast.error(
+        "Failed to queue destination sync: " + (err.message || String(err)),
+      );
+    }
+  },
+
   createBackup: async (name?: string) => {
     set({ isOperating: true, error: null });
     try {
@@ -90,6 +195,38 @@ export const useBackupStore = create<BackupState>((set, get) => ({
       set({ error: err.message || String(err), isOperating: false });
       toast.error(
         "Failed to queue checkpoint: " + (err.message || String(err)),
+      );
+    }
+  },
+
+  createBackupToDestinations: async (
+    name: string,
+    destinationIDs: string[],
+  ) => {
+    set({ isOperating: true, error: null });
+    try {
+      await QueueCreateBackupToDestinations(name || "", destinationIDs);
+      toast.success("Checkpoint queued successfully!");
+    } catch (err: any) {
+      set({ error: err.message || String(err), isOperating: false });
+      toast.error(
+        "Failed to queue checkpoint: " + (err.message || String(err)),
+      );
+    }
+  },
+
+  uploadBackupToDestinations: async (
+    filename: string,
+    destinationIDs: string[],
+  ) => {
+    set({ isOperating: true, error: null });
+    try {
+      await QueueUploadBackupToDestinations(filename, destinationIDs);
+      toast.success("Snapshot upload queued!");
+    } catch (err: any) {
+      set({ error: err.message || String(err), isOperating: false });
+      toast.error(
+        "Failed to queue snapshot upload: " + (err.message || String(err)),
       );
     }
   },
@@ -118,6 +255,22 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     }
   },
 
+  deleteBackupFromDestinations: async (
+    filename: string,
+    destinationIDs: string[],
+  ) => {
+    set({ isOperating: true, error: null });
+    try {
+      await QueueDeleteBackupFromDestinations(filename, destinationIDs);
+      toast.success("Delete snapshot task queued successfully!");
+    } catch (err: any) {
+      set({ error: err.message || String(err), isOperating: false });
+      toast.error(
+        "Failed to queue delete snapshot: " + (err.message || String(err)),
+      );
+    }
+  },
+
   openBackupFolder: async () => {
     try {
       await OpenBackupFolder();
@@ -131,6 +284,7 @@ export const useBackupStore = create<BackupState>((set, get) => ({
 
   disconnectGDrive: async () => {
     await DisconnectGDrive();
+    await get().fetchDestinations();
     await get().fetchSyncStatus();
   },
 

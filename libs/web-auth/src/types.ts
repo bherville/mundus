@@ -1,4 +1,4 @@
-export type SocialAuthProvider = "google" | "gitlab";
+export type SocialAuthProvider = "google" | "gitlab" | "microsoft";
 
 export type TimeFormatPreference = "12h" | "24h";
 

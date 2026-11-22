@@ -26,6 +26,11 @@ import {
   Sliders,
   Package,
   Globe,
+  Plus,
+  Trash2,
+  ExternalLink,
+  Pencil,
+  PlugZap,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-hot-toast";
@@ -33,6 +38,7 @@ import {
   GetAccountPreferences,
   UpdateAccountPreferences,
 } from "../../../wailsjs/go/main/App";
+import { store } from "../../../wailsjs/go/models";
 import { PrivacyGate } from "../../privacy/PrivacyGate";
 import { isPrivacyServiceEnabled } from "../../privacy/registry";
 import { useAccountStore, AccountProviderId } from "../../stores/accountStore";
@@ -42,6 +48,11 @@ import { useSocialStore } from "../../stores/socialStore";
 import { HelpButton } from "../../components/help/HelpButton";
 import { SettingToggleRow } from "../../components/privacy/PrivacyControls";
 import { downloadRecoveryKey } from "../../utils/recoveryKey";
+import { CloudDestinationModal } from "../../components/backups/CloudDestinationModal";
+import {
+  getEffectiveDestinations,
+  getProviderMeta,
+} from "../../utils/cloudDestinations";
 
 const PROVIDER_META: Array<{
   id: AccountProviderId;
@@ -57,6 +68,11 @@ const PROVIDER_META: Array<{
     id: "gitlab",
     label: "GitLab",
     scopeNote: "read_user only (zero repo write access)",
+  },
+  {
+    id: "microsoft",
+    label: "Microsoft",
+    scopeNote: "Profile, email & Microsoft OneDrive sync (Files.ReadWrite)",
   },
 ];
 
@@ -86,9 +102,18 @@ export function AccountCloudSettings() {
   } = useAccountStore();
   const {
     syncStatus,
+    destinations: storeDestinations,
     isSyncing,
     fetchSyncStatus,
+    fetchDestinations,
+    upsertDestination,
+    removeDestination,
+    testDestination,
+    authenticateDestination,
+    disconnectDestination,
+    openDestinationLocation,
     syncNow,
+    syncDestination,
     disconnectGDrive,
     setupEncryption,
     disableEncryption,
@@ -120,6 +145,13 @@ export function AccountCloudSettings() {
   const [unlockSecretInput, setUnlockSecretInput] = useState("");
   const [isEncryptionBusy, setIsEncryptionBusy] = useState(false);
 
+  // Cloud destination modal / action state
+  const [isDestModalOpen, setIsDestModalOpen] = useState(false);
+  const [editingDest, setEditingDest] =
+    useState<store.CloudDestination | null>(null);
+  const [testingDestId, setTestingDestId] = useState<string | null>(null);
+  const [authingDestId, setAuthingDestId] = useState<string | null>(null);
+
   useEffect(() => {
     if (
       config?.mundus_account_enabled !== false &&
@@ -129,6 +161,7 @@ export function AccountCloudSettings() {
       void fetchStatus();
     }
     void fetchSyncStatus();
+    void fetchDestinations?.();
   }, [config?.mundus_account_enabled]);
 
   useEffect(() => {
@@ -141,6 +174,9 @@ export function AccountCloudSettings() {
   const isAccountEnabled = isPrivacyServiceEnabled(config, "mundus_account");
   const linkedProviders = session?.linked_providers || [];
   const googleProvider = linkedProviders.find((p) => p.provider === "google");
+  const microsoftProvider = linkedProviders.find(
+    (p) => p.provider === "microsoft",
+  );
   const hasGoogleLinked = Boolean(googleProvider);
   const hasGoogleDriveReady = Boolean(
     googleProvider &&
@@ -148,6 +184,17 @@ export function AccountCloudSettings() {
       googleProvider.scopes?.includes(
         "https://www.googleapis.com/auth/drive.file",
       )),
+  );
+  const hasOneDriveReady = Boolean(
+    microsoftProvider &&
+    (microsoftProvider.has_onedrive_scope ||
+      microsoftProvider.scopes?.some((s) =>
+        ["files.readwrite", "files.readwrite.all"].includes(s.toLowerCase()),
+      )),
+  );
+  const effectiveDestinations = getEffectiveDestinations(
+    config,
+    storeDestinations,
   );
   const hasLegacySocialToken = Boolean(config.social_token);
   const hasLegacyGDriveToken = Boolean(config.gdrive_token);
@@ -383,6 +430,21 @@ export function AccountCloudSettings() {
                 </span>
               </button>
 
+              <button
+                type="button"
+                disabled={isSigningIn}
+                onClick={() => signIn("microsoft")}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal font-semibold text-sm transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {isSigningIn && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>
+                  {t(
+                    "settings.account.signInMicrosoft",
+                    "Sign in with Microsoft",
+                  )}
+                </span>
+              </button>
+
               {isSigningIn && (
                 <button
                   type="button"
@@ -555,6 +617,16 @@ export function AccountCloudSettings() {
                         "https://www.googleapis.com/auth/drive.file",
                       ),
                     );
+                  const isProvOneDriveReady =
+                    prov.id === "microsoft" &&
+                    Boolean(
+                      linked?.has_onedrive_scope ||
+                      linked?.scopes?.some((s) =>
+                        ["files.readwrite", "files.readwrite.all"].includes(
+                          s.toLowerCase(),
+                        ),
+                      ),
+                    );
 
                   return (
                     <div
@@ -590,6 +662,25 @@ export function AccountCloudSettings() {
                                   )}
                             </span>
                           )}
+                          {linked && prov.id === "microsoft" && (
+                            <span
+                              className={`text-[11px] px-2 py-0.5 rounded border ${
+                                isProvOneDriveReady
+                                  ? "bg-sky-950/50 text-sky-300 border-sky-700/50"
+                                  : "bg-amber-950/50 text-amber-300 border-amber-700/50"
+                              }`}
+                            >
+                              {isProvOneDriveReady
+                                ? t(
+                                    "settings.account.onedriveBackupsReady",
+                                    "OneDrive Sync: Enabled",
+                                  )
+                                : t(
+                                    "settings.account.onedrivePermissionNeeded",
+                                    "OneDrive Sync: Permission Needed",
+                                  )}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-eso-stone">
                           {prov.scopeNote}
@@ -612,6 +703,24 @@ export function AccountCloudSettings() {
                                   : t(
                                       "settings.account.grantDriveAccess",
                                       "Grant Drive Access",
+                                    )}
+                              </span>
+                            </button>
+                          )}
+                          {prov.id === "microsoft" && !isProvOneDriveReady && (
+                            <button
+                              type="button"
+                              disabled={linkingProvider === "microsoft"}
+                              onClick={() => linkProvider("microsoft")}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-gold text-eso-navy hover:bg-yellow-500 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                            >
+                              <Cloud className="w-3.5 h-3.5" />
+                              <span>
+                                {linkingProvider === "microsoft"
+                                  ? t("settings.account.linking", "Linking...")
+                                  : t(
+                                      "settings.account.grantOneDriveAccess",
+                                      "Grant OneDrive Access",
                                     )}
                               </span>
                             </button>
@@ -1007,45 +1116,63 @@ export function AccountCloudSettings() {
         )}
       </div>
 
-      {/* 3. Cloud Sync Provider & Local Cache */}
+      {/* 3. Cloud Sync Destinations & Local Cache */}
       <div className="bg-eso-navy/50 border border-eso-charcoal rounded-xl overflow-hidden">
         <div className="p-6 border-b border-eso-charcoal space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="p-2 bg-eso-charcoal rounded-lg">
                 <Cloud className="w-5 h-5 text-eso-gold" />
               </div>
               <div>
                 <h3 className="text-lg font-semibold text-white">
-                  Cloud Sync Provider &amp; Version History
+                  Cloud Sync Destinations &amp; Version History
                 </h3>
                 <p className="text-sm text-eso-stone">
-                  Keep your addons, profiles, preferences, and SavedVariables
-                  synchronized across machines while retaining local rolling
-                  snapshots.
+                  Link one or more remote cloud destinations (Google Drive,
+                  OneDrive, Dropbox, S3, or Azure Storage) to sync and back up
+                  simultaneously.
                 </p>
               </div>
             </div>
-            <HelpButton topicId="backups-and-cloud#cloud-sync" />
+            <div className="flex items-center gap-2">
+              <HelpButton topicId="backups-and-cloud#cloud-destinations" />
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingDest(null);
+                  setIsDestModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy text-xs font-bold rounded-lg transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Destination</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-eso-stone mb-1.5">
-                Cloud Storage Provider
-              </label>
-              <select
-                aria-label="Cloud Storage Provider"
-                value={config.cloud_provider || "local"}
-                onChange={(e) =>
-                  updateConfig({ cloud_provider: e.target.value })
-                }
-                className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none"
-              >
-                <option value="local">Local Only (No Cloud Sync)</option>
-                <option value="gdrive">Google Drive</option>
-                <option value="s3">S3 Compatible</option>
-              </select>
+            <div className="p-3 rounded-lg bg-eso-charcoal/30 border border-eso-charcoal flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-eso-light">
+                  Active Remote Destinations
+                </div>
+                <div className="text-[11px] text-eso-stone">
+                  {effectiveDestinations.length === 0
+                    ? "Local Snapshots Only (no remote destinations configured)"
+                    : `${effectiveDestinations.filter((d) => d.enabled).length} enabled · ${effectiveDestinations.filter((d) => d.enabled && d.sync_enabled).length} auto-syncing`}
+                </div>
+              </div>
+              {effectiveDestinations.some((d) => d.enabled && d.sync_enabled) && (
+                <button
+                  type="button"
+                  disabled={isSyncing}
+                  onClick={() => syncNow("auto")}
+                  className="px-3 py-1.5 bg-eso-gold text-eso-navy text-xs font-bold rounded-lg hover:bg-yellow-500 cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  {isSyncing ? "Syncing..." : "Sync All"}
+                </button>
+              )}
             </div>
 
             <div>
@@ -1078,207 +1205,321 @@ export function AccountCloudSettings() {
             onChange={(val) => updateConfig({ auto_sync_enabled: val })}
           />
 
-          {(config.cloud_provider === "gdrive" ||
-            config.cloud_provider === "s3") && (
-            <div>
-              <label className="block text-xs font-medium text-eso-stone mb-1.5">
-                Cloud Folder / Prefix
-              </label>
-              <input
-                type="text"
-                value={config.cloud_backup_prefix || ""}
-                onChange={(e) =>
-                  updateConfig({ cloud_backup_prefix: e.target.value })
-                }
-                placeholder={
-                  config.cloud_provider === "s3"
-                    ? "MundusBackups/"
-                    : "MundusBackups"
-                }
-                className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm focus:outline-none"
-              />
-            </div>
-          )}
+          {effectiveDestinations.length > 0 && (
+            <div className="space-y-3 pt-1">
+              {effectiveDestinations.map((dest) => {
+                const meta = getProviderMeta(dest.provider);
+                const isGDrive = dest.provider === "gdrive";
+                const isOneDrive = dest.provider === "onedrive";
+                const isDropbox = dest.provider === "dropbox";
+                const isAccountLinkedReady =
+                  (isGDrive &&
+                    isAccountEnabled &&
+                    Boolean(session) &&
+                    hasGoogleDriveReady &&
+                    dest.use_account !== false) ||
+                  (isOneDrive &&
+                    isAccountEnabled &&
+                    Boolean(session) &&
+                    hasOneDriveReady &&
+                    dest.use_account !== false);
+                const hasOAuthToken = Boolean(dest.oauth_token);
+                const destSync = syncStatus?.destinations?.find(
+                  (ds) => ds.destination_id === dest.id,
+                );
 
-          {config.cloud_provider === "gdrive" && (
-            <div className="bg-eso-charcoal/30 p-4 rounded-lg border border-eso-charcoal space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-sm font-medium text-white">
-                  Google Drive Connection
-                </h4>
-                <HelpButton topicId="backups-and-cloud#google-drive" />
-              </div>
+                return (
+                  <div
+                    key={dest.id}
+                    data-testid={`cloud-dest-card-${dest.id}`}
+                    className="p-4 rounded-xl bg-eso-charcoal/30 border border-eso-charcoal space-y-3"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${meta.badgeClass}`}
+                          >
+                            {meta.label}
+                          </span>
+                          <span className="text-sm font-semibold text-eso-light">
+                            {dest.name || meta.label}
+                          </span>
+                          {destSync && (
+                            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-eso-navy/80 border border-eso-charcoal text-eso-stone">
+                              {destSync.state}
+                              {destSync.remote_revision
+                                ? ` · Rev #${destSync.remote_revision}`
+                                : ""}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs text-eso-stone flex flex-wrap items-center gap-x-3 gap-y-1">
+                          <span>
+                            Prefix:{" "}
+                            <code className="text-eso-light">
+                              {dest.prefix || "MundusBackups"}
+                            </code>
+                          </span>
+                          {dest.provider === "s3" && dest.s3_config?.bucket && (
+                            <span>
+                              Bucket:{" "}
+                              <code className="text-eso-light">
+                                {dest.s3_config.bucket}
+                              </code>
+                            </span>
+                          )}
+                          {dest.provider === "azure" &&
+                            dest.azure_config?.container && (
+                              <span>
+                                Container:{" "}
+                                <code className="text-eso-light">
+                                  {dest.azure_config.container}
+                                </code>
+                              </span>
+                            )}
+                          {isAccountLinkedReady ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                              <CheckCircle className="w-3.5 h-3.5" />
+                              Connected via Mundus Account
+                              {session?.email ? ` (${session.email})` : ""}
+                            </span>
+                          ) : (isGDrive || isOneDrive || isDropbox) &&
+                            hasOAuthToken ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                              <CheckCircle className="w-3.5 h-3.5" />
+                              Authenticated with {meta.shortLabel}
+                            </span>
+                          ) : (isGDrive || isOneDrive || isDropbox) ? (
+                            <span className="text-amber-300">
+                              Authentication required
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
 
-              {isAccountEnabled && session && hasGoogleDriveReady ? (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-emerald-400 text-sm font-medium">
-                    <CheckCircle className="w-4 h-4 shrink-0" />
-                    <span>
-                      Connected via Mundus Account
-                      {session.email ? ` (${session.email})` : ""}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isSyncing}
-                      onClick={() => syncNow("auto")}
-                      className="px-3 py-1.5 bg-eso-gold text-eso-navy text-xs font-bold rounded-lg hover:bg-yellow-500 cursor-pointer"
-                    >
-                      Sync Now
-                    </button>
-                    <button
-                      type="button"
-                      disabled={linkingProvider === "google"}
-                      onClick={() => linkProvider("google")}
-                      className="px-3 py-1.5 bg-eso-charcoal text-eso-light text-xs font-semibold rounded-lg border border-eso-charcoal cursor-pointer"
-                    >
-                      Re-Authorize
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {config.gdrive_token && (
-                    <div className="flex items-center gap-2 text-emerald-400 text-sm font-medium">
-                      <CheckCircle className="w-4 h-4 shrink-0" />
-                      <span>Authenticated with Google Drive</span>
+                      <div className="flex flex-wrap items-center gap-3 shrink-0">
+                        <label className="inline-flex items-center gap-1.5 text-xs text-eso-light cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={dest.enabled !== false}
+                            onChange={async (e) => {
+                              await upsertDestination(
+                                store.CloudDestination.createFrom({
+                                  ...dest,
+                                  enabled: e.target.checked,
+                                }),
+                              );
+                              await fetchConfig();
+                            }}
+                            className="accent-eso-gold"
+                          />
+                          <span>Enabled</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 text-xs text-eso-light cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={dest.sync_enabled !== false}
+                            onChange={async (e) => {
+                              await upsertDestination(
+                                store.CloudDestination.createFrom({
+                                  ...dest,
+                                  sync_enabled: e.target.checked,
+                                }),
+                              );
+                              await fetchConfig();
+                            }}
+                            className="accent-eso-gold"
+                          />
+                          <span>Auto-Sync</span>
+                        </label>
+                      </div>
                     </div>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isSigningIn || linkingProvider === "google"}
-                      onClick={() =>
-                        isAccountEnabled
-                          ? session
-                            ? linkProvider("google")
-                            : signIn("google")
-                          : authenticateGoogleDrive()
-                      }
-                      className="px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg text-xs cursor-pointer"
-                    >
-                      {config.gdrive_token
-                        ? "Re-Authenticate Google Drive"
-                        : "Connect Google Drive"}
-                    </button>
-                    {config.gdrive_token && (
+
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-eso-charcoal/60">
+                      {(isGDrive || isOneDrive || isDropbox) && (
+                        <>
+                          {isAccountLinkedReady ? (
+                            <button
+                              type="button"
+                              disabled={
+                                linkingProvider ===
+                                (isGDrive ? "google" : "microsoft")
+                              }
+                              onClick={() =>
+                                linkProvider(isGDrive ? "google" : "microsoft")
+                              }
+                              className="px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-xs font-semibold rounded-lg border border-eso-charcoal-light cursor-pointer"
+                            >
+                              Re-Authorize
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={
+                                authingDestId === dest.id ||
+                                isSigningIn ||
+                                Boolean(linkingProvider)
+                              }
+                              onClick={async () => {
+                                setAuthingDestId(dest.id);
+                                try {
+                                  if (
+                                    (isGDrive || isOneDrive) &&
+                                    isAccountEnabled &&
+                                    dest.use_account !== false
+                                  ) {
+                                    const p = isGDrive ? "google" : "microsoft";
+                                    if (session) {
+                                      await linkProvider(p);
+                                    } else {
+                                      await signIn(p);
+                                    }
+                                  } else {
+                                    await authenticateDestination(dest.id);
+                                    await fetchConfig();
+                                    toast.success(
+                                      `Connected ${dest.name || meta.label}!`,
+                                    );
+                                  }
+                                } catch (err: any) {
+                                  toast.error(
+                                    err?.message || "Authentication failed",
+                                  );
+                                } finally {
+                                  setAuthingDestId(null);
+                                }
+                              }}
+                              className="px-3 py-1.5 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy text-xs font-bold rounded-lg cursor-pointer disabled:opacity-50"
+                            >
+                              {authingDestId === dest.id
+                                ? "Connecting..."
+                                : hasOAuthToken
+                                  ? `Re-Authenticate ${meta.shortLabel}`
+                                  : `Connect ${meta.shortLabel}`}
+                            </button>
+                          )}
+
+                          {hasOAuthToken && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (dest.id === "legacy-gdrive") {
+                                  await disconnectGDrive();
+                                } else {
+                                  await disconnectDestination(dest.id);
+                                }
+                                await fetchConfig();
+                                toast.success(`${meta.label} disconnected`);
+                              }}
+                              className="px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg text-xs font-semibold cursor-pointer"
+                            >
+                              {isGDrive
+                                ? "Disconnect Google Drive"
+                                : `Disconnect ${meta.shortLabel}`}
+                            </button>
+                          )}
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={testingDestId === dest.id}
+                        onClick={async () => {
+                          setTestingDestId(dest.id);
+                          try {
+                            await testDestination(dest);
+                            toast.success(
+                              `${dest.name || meta.label} connection verified!`,
+                            );
+                          } catch (err: any) {
+                            toast.error(
+                              err?.message || "Connection test failed",
+                            );
+                          } finally {
+                            setTestingDestId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        <PlugZap className="w-3.5 h-3.5 text-eso-gold" />
+                        <span>
+                          {testingDestId === dest.id
+                            ? "Testing..."
+                            : "Test Connection"}
+                        </span>
+                      </button>
+
+                      {dest.enabled !== false && (
+                        <button
+                          type="button"
+                          disabled={isSyncing}
+                          onClick={() => syncDestination(dest.id, "auto")}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5 text-eso-gold" />
+                          <span>Sync Now</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => openDestinationLocation(dest.id)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-eso-gold" />
+                        <span>Open</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingDest(dest);
+                          setIsDestModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={async () => {
-                          await disconnectGDrive();
+                          await removeDestination(dest.id);
                           await fetchConfig();
-                          toast.success("Google Drive disconnected");
+                          toast.success(
+                            `Removed ${dest.name || meta.label}`,
+                          );
                         }}
-                        className="px-3 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg text-xs font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg text-xs font-semibold cursor-pointer ml-auto"
                       >
-                        Disconnect Google Drive
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Remove</span>
                       </button>
-                    )}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {config.cloud_provider === "s3" && (
-            <div className="bg-eso-charcoal/30 p-4 rounded-lg border border-eso-charcoal grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-eso-stone mb-1">
-                  Endpoint (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={config.s3_config?.endpoint || ""}
-                  onChange={(e) =>
-                    updateConfig({
-                      s3_config: {
-                        ...config.s3_config,
-                        endpoint: e.target.value,
-                      } as any,
-                    })
-                  }
-                  placeholder="https://s3.us-east-1.amazonaws.com"
-                  className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-eso-stone mb-1">
-                  Region
-                </label>
-                <input
-                  type="text"
-                  value={config.s3_config?.region || ""}
-                  onChange={(e) =>
-                    updateConfig({
-                      s3_config: {
-                        ...config.s3_config,
-                        region: e.target.value,
-                      } as any,
-                    })
-                  }
-                  placeholder="us-east-1"
-                  className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-eso-stone mb-1">
-                  Bucket Name
-                </label>
-                <input
-                  type="text"
-                  value={config.s3_config?.bucket || ""}
-                  onChange={(e) =>
-                    updateConfig({
-                      s3_config: {
-                        ...config.s3_config,
-                        bucket: e.target.value,
-                      } as any,
-                    })
-                  }
-                  placeholder="my-mundus-backups"
-                  className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-eso-stone mb-1">
-                  Access Key
-                </label>
-                <input
-                  type="text"
-                  value={config.s3_config?.access_key || ""}
-                  onChange={(e) =>
-                    updateConfig({
-                      s3_config: {
-                        ...config.s3_config,
-                        access_key: e.target.value,
-                      } as any,
-                    })
-                  }
-                  className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm"
-                />
-              </div>
-              <div className="col-span-2">
-                <label className="block text-xs font-medium text-eso-stone mb-1">
-                  Secret Key
-                </label>
-                <input
-                  type="password"
-                  value={config.s3_config?.secret_key || ""}
-                  onChange={(e) =>
-                    updateConfig({
-                      s3_config: {
-                        ...config.s3_config,
-                        secret_key: e.target.value,
-                      } as any,
-                    })
-                  }
-                  className="w-full bg-eso-charcoal border border-eso-charcoal rounded-lg px-3 py-2 text-eso-light text-sm"
-                />
-              </div>
+                );
+              })}
             </div>
           )}
         </div>
+
+        <CloudDestinationModal
+          isOpen={isDestModalOpen}
+          initialDestination={editingDest}
+          onClose={() => {
+            setIsDestModalOpen(false);
+            setEditingDest(null);
+          }}
+          onSave={async (dest) => {
+            await upsertDestination(dest);
+            await fetchConfig();
+          }}
+          onTest={async (dest) => {
+            await testDestination(dest);
+          }}
+        />
 
         {/* Local Cache Folder */}
         <div className="p-6 border-b border-eso-charcoal space-y-3">

@@ -22,5 +22,14 @@ GOOGLE_CLIENT_SECRET=""
 GITLAB_CLIENT_ID=""
 GITLAB_CLIENT_SECRET=""
 
+# Microsoft Entra ID / OneDrive OAuth 2.0 Credentials
+# Create at https://portal.azure.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade
+# Scopes: openid, profile, email, offline_access, User.Read, Files.ReadWrite
+# Authorized redirect URI (Local): http://localhost:8787/mundus/api/auth/callback/microsoft
+# Authorized redirect URI (Prod):  https://apps.bherville.com/mundus/api/auth/callback/microsoft
+MICROSOFT_CLIENT_ID=""
+MICROSOFT_CLIENT_SECRET=""
+MICROSOFT_TENANT_ID="common"
+
 # Optional transactional email (Resend API key)
 # RESEND_API_KEY=""

@@ -10,6 +10,7 @@ import type { Env } from "./types";
 export const AUTH_BASE_PATH = "/mundus/api/auth";
 export const GOOGLE_DRIVE_FILE_SCOPE =
   "https://www.googleapis.com/auth/drive.file";
+export const MICROSOFT_ONEDRIVE_SCOPE = "Files.ReadWrite";
 
 export function sanitizeEnvSecret(value?: string): string {
   if (!value) return "";
@@ -195,6 +196,10 @@ export function createAuth(env: Env) {
   const googleClientSecret = sanitizeEnvSecret(env.GOOGLE_CLIENT_SECRET);
   const gitlabClientId = sanitizeEnvSecret(env.GITLAB_CLIENT_ID);
   const gitlabClientSecret = sanitizeEnvSecret(env.GITLAB_CLIENT_SECRET);
+  const microsoftClientId = sanitizeEnvSecret(env.MICROSOFT_CLIENT_ID);
+  const microsoftClientSecret = sanitizeEnvSecret(env.MICROSOFT_CLIENT_SECRET);
+  const microsoftTenantId =
+    sanitizeEnvSecret(env.MICROSOFT_TENANT_ID) || "common";
 
   const socialProviders: Record<string, any> = {};
   if (googleClientId && googleClientSecret) {
@@ -213,6 +218,22 @@ export function createAuth(env: Env) {
       clientSecret: gitlabClientSecret,
       scope: ["read_user"],
       disableDefaultScope: true,
+    };
+  }
+  if (microsoftClientId && microsoftClientSecret) {
+    socialProviders.microsoft = {
+      clientId: microsoftClientId,
+      clientSecret: microsoftClientSecret,
+      tenantId: microsoftTenantId,
+      prompt: "consent",
+      scope: [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "User.Read",
+        MICROSOFT_ONEDRIVE_SCOPE,
+      ],
     };
   }
 
@@ -239,7 +260,7 @@ export function createAuth(env: Env) {
       modelName: "ba_account",
       accountLinking: {
         enabled: true,
-        trustedProviders: ["google", "gitlab"],
+        trustedProviders: ["google", "gitlab", "microsoft"],
         allowDifferentEmails: true,
       },
     },

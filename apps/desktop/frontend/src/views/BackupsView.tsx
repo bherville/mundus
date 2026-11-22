@@ -1,4 +1,10 @@
 import React, { useEffect, useState } from "react";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle,
+} from "@headlessui/react";
 import { useBackupStore } from "../stores/backupStore";
 import {
   Plus,
@@ -14,6 +20,7 @@ import {
   Settings,
   Key,
   ShieldAlert,
+  X,
 } from "lucide-react";
 import { useSettingsStore } from "../stores/settingsStore";
 import { HelpButton } from "../components/help/HelpButton";
@@ -24,18 +31,25 @@ import { useOnboardingStore } from "../onboarding/useOnboardingStore";
 import { AppContextMenu } from "../components/ContextMenu";
 import { PrivacyGate } from "../privacy/PrivacyGate";
 import { useTranslation } from "react-i18next";
+import {
+  getEffectiveDestinations,
+  getProviderMeta,
+} from "../utils/cloudDestinations";
 
 export function BackupsView() {
   const { t } = useTranslation();
   const {
     syncStatus,
+    destinations: storeDestinations,
     isLoading,
     isOperating,
     isSyncing,
     fetchBackups,
     fetchSyncStatus,
+    fetchDestinations,
     syncNow,
     createBackup,
+    createBackupToDestinations,
     openBackupFolder,
     unlockEncryption,
   } = useBackupStore();
@@ -45,24 +59,70 @@ export function BackupsView() {
   const [unlockSecret, setUnlockSecret] = useState("");
   const [isUnlocking, setIsUnlocking] = useState(false);
 
+  // Manual backup destination picker modal
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [checkpointName, setCheckpointName] = useState("");
+  const [selectedTargets, setSelectedTargets] = useState<string[]>(["local"]);
+
   const isCustomizeOpen = !!customizingSurfaces["backups"];
 
-  const cloudProvider = config?.cloud_provider || "local";
+  const effectiveDestinations = getEffectiveDestinations(
+    config,
+    storeDestinations,
+  );
+  const enabledDestinations = effectiveDestinations.filter(
+    (d) => d.enabled !== false,
+  );
+  const hasAnyCloud = enabledDestinations.length > 0;
+  const hasAnySyncCloud = enabledDestinations.some(
+    (d) => d.sync_enabled !== false,
+  );
+  const primaryProvider =
+    enabledDestinations.length === 1
+      ? enabledDestinations[0].provider
+      : enabledDestinations.length > 1
+        ? "multi"
+        : "local";
+
   let folderButtonText = "Open Folder";
   let FolderIcon = FolderOpen;
-
-  if (cloudProvider === "gdrive") {
-    folderButtonText = "Open Google Drive";
+  if (enabledDestinations.length === 1) {
+    const p = enabledDestinations[0].provider;
+    folderButtonText = `Open ${getProviderMeta(p).shortLabel}`;
     FolderIcon = ExternalLink;
-  } else if (cloudProvider === "s3") {
-    folderButtonText = "Open AWS Console";
+  } else if (enabledDestinations.length > 1) {
+    folderButtonText = "Open Primary Storage";
     FolderIcon = ExternalLink;
   }
 
   useEffect(() => {
     void fetchBackups();
     void fetchSyncStatus();
-  }, [fetchBackups, fetchSyncStatus]);
+    void fetchDestinations?.();
+  }, [fetchBackups, fetchSyncStatus, fetchDestinations]);
+
+  const openCreateCheckpointDialog = () => {
+    setCheckpointName("");
+    setSelectedTargets(["local", ...enabledDestinations.map((d) => d.id)]);
+    setIsCreateModalOpen(true);
+  };
+
+  const toggleTarget = (id: string) => {
+    setSelectedTargets((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const handleConfirmCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedTargets.length === 0) return;
+    setIsCreateModalOpen(false);
+    if (createBackupToDestinations) {
+      await createBackupToDestinations(checkpointName.trim(), selectedTargets);
+    } else {
+      await createBackup(checkpointName.trim());
+    }
+  };
 
   const handleStartTour = () => {
     useOnboardingStore.getState().triggerFlow("backups_tour");
@@ -83,12 +143,13 @@ export function BackupsView() {
   };
 
   return (
-    <AppContextMenu
-      getSections={() => [
+    <>
+      <AppContextMenu
+        getSections={() => [
         {
           id: "backups-view-actions",
           items: [
-            ...(cloudProvider !== "local"
+            ...(hasAnySyncCloud
               ? [
                   {
                     id: "backups-sync-now",
@@ -103,12 +164,10 @@ export function BackupsView() {
               : []),
             {
               id: "backups-create",
-              label: "Create Checkpoint",
+              label: "Create Checkpoint...",
               icon: Plus,
               disabled: isOperating,
-              onSelect: () => {
-                void createBackup();
-              },
+              onSelect: openCreateCheckpointDialog,
             },
             {
               id: "backups-refresh",
@@ -205,7 +264,13 @@ export function BackupsView() {
             </button>
             <button
               data-tour="backups-create"
-              onClick={() => void createBackup()}
+              onClick={() => {
+                if (enabledDestinations.length === 0) {
+                  void createBackup();
+                } else {
+                  openCreateCheckpointDialog();
+                }
+              }}
               disabled={isOperating}
               className="flex items-center gap-2 px-3.5 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light border border-eso-charcoal-light text-eso-light text-xs font-semibold rounded-lg transition-colors disabled:opacity-50 cursor-pointer"
             >
@@ -216,7 +281,7 @@ export function BackupsView() {
               )}
               <span>Create Checkpoint</span>
             </button>
-            {cloudProvider !== "local" && (
+            {hasAnySyncCloud && (
               <PrivacyGate service="cloud_backups">
                 <button
                   onClick={() => void syncNow("auto")}
@@ -238,7 +303,7 @@ export function BackupsView() {
         </div>
 
         {/* Privacy Opt-Out Notice for Cloud Sync */}
-        {cloudProvider !== "local" && (
+        {hasAnyCloud && (
           <PrivacyGate
             service="cloud_backups"
             fallback={
@@ -250,7 +315,14 @@ export function BackupsView() {
                       Remote Cloud Sync is Paused by Privacy Settings
                     </h3>
                     <p className="text-xs text-eso-stone mt-0.5">
-                      You have opted out of outbound Cloud Sync network transfers. Local checkpoints remain active; enable &ldquo;Cloud Sync &amp; Backups&rdquo; in Privacy Settings to resume syncing with {cloudProvider === "gdrive" ? "Google Drive" : "Amazon S3"}.
+                      You have opted out of outbound Cloud Sync network
+                      transfers. Local checkpoints remain active; enable
+                      &ldquo;Cloud Sync &amp; Backups&rdquo; in Privacy Settings
+                      to resume syncing with{" "}
+                      {primaryProvider === "multi"
+                        ? "your configured cloud destinations"
+                        : getProviderMeta(primaryProvider).label}
+                      .
                     </p>
                   </div>
                 </div>
@@ -280,7 +352,9 @@ export function BackupsView() {
                   Zero-Knowledge Cloud Vault Locked
                 </h3>
                 <p className="text-xs text-red-200/80 mt-0.5">
-                  Your remote cloud sync archive is encrypted. Enter your Encryption Passphrase or Mundus Recovery Key (<code>mundus-key-v1:...</code>) to unlock this device.
+                  Your remote cloud sync archive is encrypted. Enter your
+                  Encryption Passphrase or Mundus Recovery Key (
+                  <code>mundus-key-v1:...</code>) to unlock this device.
                 </p>
               </div>
             </div>
@@ -362,6 +436,138 @@ export function BackupsView() {
           />
         </div>
       </div>
-    </AppContextMenu>
+      </AppContextMenu>
+
+      {/* Create Checkpoint Destination Picker Modal */}
+      <Dialog
+        open={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        className="relative z-50"
+      >
+        <DialogBackdrop className="fixed inset-0 bg-black/75 backdrop-blur-sm" />
+        <div className="fixed inset-0 flex items-center justify-center p-4">
+          <DialogPanel className="w-full max-w-md bg-eso-navy border border-eso-charcoal rounded-2xl shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-eso-charcoal flex items-center justify-between">
+              <DialogTitle className="text-base font-display text-eso-light">
+                Create Backup Checkpoint
+              </DialogTitle>
+              <button
+                type="button"
+                onClick={() => setIsCreateModalOpen(false)}
+                className="p-1 text-eso-stone hover:text-eso-light rounded cursor-pointer"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmCreate} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-eso-stone mb-1">
+                  Checkpoint Name (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={checkpointName}
+                  onChange={(e) => setCheckpointName(e.target.value)}
+                  placeholder="Auto-generated timestamped filename"
+                  className="w-full bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-2 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-eso-stone">
+                    Save To Destinations
+                  </span>
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedTargets([
+                          "local",
+                          ...enabledDestinations.map((d) => d.id),
+                        ])
+                      }
+                      className="text-eso-gold hover:underline cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedTargets(["local"])}
+                      className="text-eso-stone hover:text-eso-light hover:underline cursor-pointer"
+                    >
+                      Local Only
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                  <label className="flex items-center justify-between p-2.5 rounded-lg bg-eso-charcoal/40 border border-eso-charcoal text-xs text-eso-light cursor-pointer">
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedTargets.includes("local")}
+                        onChange={() => toggleTarget("local")}
+                        className="accent-eso-gold"
+                      />
+                      <span className="font-medium">Local Backup Cache</span>
+                    </span>
+                    <span className="text-[10px] text-eso-stone uppercase">
+                      Local
+                    </span>
+                  </label>
+
+                  {enabledDestinations.map((dest) => {
+                    const meta = getProviderMeta(dest.provider);
+                    return (
+                      <label
+                        key={dest.id}
+                        className="flex items-center justify-between p-2.5 rounded-lg bg-eso-charcoal/40 border border-eso-charcoal text-xs text-eso-light cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={selectedTargets.includes(dest.id)}
+                            onChange={() => toggleTarget(dest.id)}
+                            className="accent-eso-gold"
+                          />
+                          <span className="font-medium truncate">
+                            {dest.name || meta.label}
+                          </span>
+                        </span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded-full border shrink-0 ${meta.badgeClass}`}
+                        >
+                          {meta.shortLabel}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-eso-charcoal">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateModalOpen(false)}
+                  className="px-3.5 py-1.5 rounded-lg bg-eso-charcoal text-eso-stone hover:text-eso-light text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={selectedTargets.length === 0 || isOperating}
+                  className="px-4 py-1.5 rounded-lg bg-eso-gold hover:bg-eso-gold-dim text-eso-navy text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  Create Checkpoint
+                </button>
+              </div>
+            </form>
+          </DialogPanel>
+        </div>
+      </Dialog>
+    </>
   );
 }

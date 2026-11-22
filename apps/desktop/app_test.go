@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"gitlab.com/bherville/mundus/libs/core/account"
+	"gitlab.com/bherville/mundus/libs/core/backup"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
@@ -1072,5 +1073,88 @@ func TestApp_EncryptionAndSocialLogoutRPCs(t *testing.T) {
 	}
 	if _, err := app.SaveRecoveryKeyToFile("mundus-key-v1:abc", "hero"); err == nil {
 		t.Errorf("expected error when window context is nil")
+	}
+}
+
+func TestApp_MultiDestinationCloudRPCsAndPrivacyGuards(t *testing.T) {
+	st := &mockStore{
+		cfg: store.Config{
+			CloudBackupsEnabled: false,
+		},
+	}
+	bm := backup.NewManager(st)
+	app := &App{storer: st, backupm: bm}
+
+	// 1. Privacy opt-out blocks TestCloudDestination and AuthenticateCloudDestination
+	err := app.TestCloudDestination(store.CloudDestination{
+		ID:       "az-1",
+		Provider: "azure",
+		Enabled:  true,
+		AzureConfig: &store.AzureStorageConfig{
+			AccountName: "acct",
+			Container:   "backups",
+			AuthMode:    "sas_token",
+			SASToken:    "sv=2023",
+		},
+	})
+	if err == nil || !errors.Is(err, privacy.ErrServiceOptedOut) {
+		t.Fatalf("expected ErrServiceOptedOut on TestCloudDestination, got %v", err)
+	}
+
+	// 2. Upsert & list multiple destinations
+	dests, err := app.UpsertCloudDestination(store.CloudDestination{
+		ID:          "dest-1",
+		Name:        "OneDrive Personal",
+		Provider:    "onedrive",
+		Enabled:     true,
+		SyncEnabled: true,
+		UseAccount:  true,
+		OAuthToken:  `{"access_token":"od-tok"}`,
+	})
+	if err != nil || len(dests) != 1 {
+		t.Fatalf("UpsertCloudDestination 1 failed: err=%v dests=%+v", err, dests)
+	}
+
+	dests, err = app.UpsertCloudDestination(store.CloudDestination{
+		ID:          "dest-2",
+		Name:        "Azure Blob Archive",
+		Provider:    "azure",
+		Enabled:     true,
+		SyncEnabled: false,
+		AzureConfig: &store.AzureStorageConfig{
+			AccountName: "myacct",
+			Container:   "mundus",
+			AuthMode:    "sas_token",
+			SASToken:    "sv=1",
+		},
+	})
+	if err != nil || len(dests) != 2 {
+		t.Fatalf("UpsertCloudDestination 2 failed: err=%v dests=%+v", err, dests)
+	}
+
+	if err := app.AuthenticateCloudDestination("dest-1"); err == nil || !errors.Is(err, privacy.ErrServiceOptedOut) {
+		t.Fatalf("expected ErrServiceOptedOut on AuthenticateCloudDestination, got %v", err)
+	}
+
+	// 3. SaveSettings preserves destination OAuthToken when omitted by frontend
+	if err := app.SaveSettings(store.Config{
+		Theme:               "dark",
+		CloudBackupsEnabled: true,
+		CloudDestinations: []store.CloudDestination{
+			{ID: "dest-1", Name: "OneDrive Personal", Provider: "onedrive", Enabled: true, SyncEnabled: true, UseAccount: true},
+			dests[1],
+		},
+	}); err != nil {
+		t.Fatalf("SaveSettings failed: %v", err)
+	}
+	gotDests, _ := app.GetCloudDestinations()
+	if gotDests[0].OAuthToken != `{"access_token":"od-tok"}` {
+		t.Fatalf("expected SaveSettings to preserve destination OAuthToken, got %q", gotDests[0].OAuthToken)
+	}
+
+	// 4. Remove destination
+	remaining, err := app.RemoveCloudDestination("dest-1")
+	if err != nil || len(remaining) != 1 || remaining[0].ID != "dest-2" {
+		t.Fatalf("RemoveCloudDestination failed: err=%v remaining=%+v", err, remaining)
 	}
 }
