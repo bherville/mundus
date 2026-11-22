@@ -70,6 +70,22 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ apiHost }) => {
                   Source Repository
                 </a>
               </li>
+              <li>
+                <a
+                  href="/mundus/privacy"
+                  className="hover:text-amber-400 transition-colors no-underline text-inherit"
+                >
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/mundus/terms"
+                  className="hover:text-amber-400 transition-colors no-underline text-inherit"
+                >
+                  Terms of Service
+                </a>
+              </li>
             </ul>
           </div>
 
@@ -160,7 +176,19 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ apiHost }) => {
               .
             </p>
           </div>
-          <div className="flex items-center gap-6">
+          <div className="flex flex-wrap items-center gap-6">
+            <a
+              href="/mundus/privacy"
+              className="hover:text-amber-400 transition-colors no-underline text-inherit"
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="/mundus/terms"
+              className="hover:text-amber-400 transition-colors no-underline text-inherit"
+            >
+              Terms of Service
+            </a>
             <a
               href="/mundus#downloads"
               className="text-amber-400 hover:text-amber-300 font-semibold no-underline"

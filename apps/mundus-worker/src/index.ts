@@ -4,6 +4,7 @@ import { UserNotificationHub } from "./hub";
 import { createAuth } from "./auth";
 import { resolveAuthContext } from "./middleware/auth";
 import { createAccountRouter } from "./routes/account";
+import { mountLegalRoutes } from "./routes/legal";
 import type { Env } from "./types";
 import {
   sendTransactionalEmail,
@@ -67,6 +68,7 @@ honoApp.all("/api/auth/*", (c) => {
 const accountRouter = createAccountRouter();
 honoApp.route("/mundus/api/v1/account", accountRouter);
 honoApp.route("/api/v1/account", accountRouter);
+mountLegalRoutes(honoApp);
 
 // In-memory sliding window rate limiter with bounded capacity and TTL sweep
 const MAX_RATE_LIMIT_ENTRIES = 1000;
@@ -588,12 +590,20 @@ export default {
 
     const url = new URL(request.url);
 
-    // Delegate Better Auth & modular Account/Cloud Hono routes
+    // Delegate Better Auth, Account/Cloud, and Legal Hono routes
     if (
       url.pathname.startsWith("/mundus/api/auth/") ||
       url.pathname.startsWith("/api/auth/") ||
       url.pathname.startsWith("/mundus/api/v1/account") ||
-      url.pathname.startsWith("/api/v1/account")
+      url.pathname.startsWith("/api/v1/account") ||
+      url.pathname === "/mundus/privacy" ||
+      url.pathname === "/mundus/privacy/" ||
+      url.pathname === "/privacy" ||
+      url.pathname === "/privacy/" ||
+      url.pathname === "/mundus/terms" ||
+      url.pathname === "/mundus/terms/" ||
+      url.pathname === "/terms" ||
+      url.pathname === "/terms/"
     ) {
       return honoApp.fetch(request, env, ctx);
     }
