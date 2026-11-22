@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { useSocialStore } from "../../stores/socialStore";
 import { toast } from "react-hot-toast";
+import { HelpButton } from "../help/HelpButton";
 import {
   PRIVACY_CATEGORIES,
   PRIVACY_SERVICES,
@@ -30,6 +31,7 @@ export interface SettingToggleRowProps {
   onChange: (checked: boolean) => void;
   disabled?: boolean;
   endpoints?: string[];
+  helpTopicId?: string;
 }
 
 export function SettingToggleRow({
@@ -40,6 +42,7 @@ export function SettingToggleRow({
   onChange,
   disabled,
   endpoints,
+  helpTopicId,
 }: SettingToggleRowProps) {
   return (
     <div className="flex justify-between items-start gap-4 py-3">
@@ -48,7 +51,12 @@ export function SettingToggleRow({
           <Icon className="w-5 h-5 text-eso-gold" />
         </div>
         <div className="space-y-1.5">
-          <h4 className="text-sm font-semibold text-eso-light">{title}</h4>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <h4 className="text-sm font-semibold text-eso-light">{title}</h4>
+            {helpTopicId && (
+              <HelpButton variant="subtle" topicId={helpTopicId} />
+            )}
+          </div>
           <p className="text-xs text-eso-stone leading-relaxed">
             {description}
           </p>
@@ -389,6 +397,7 @@ function renderServiceItem(
         title={getLocalized(service.titleKey, service.defaultTitle)}
         description={getLocalized(service.descKey, service.defaultDesc)}
         endpoints={service.endpoints}
+        helpTopicId={service.helpTopicId}
         checked={isChecked}
         onChange={(checked) =>
           handleToggle(service.configKey as keyof PrivacyValues, checked)
@@ -404,14 +413,19 @@ function renderServiceItem(
           }`}
         >
           <div>
-            <h5 className="text-xs font-semibold text-eso-light">
-              {control.titleKey
-                ? getLocalized(
-                    control.titleKey,
-                    control.title,
-                  )
-                : control.title}
-            </h5>
+            <div className="flex items-center gap-1.5">
+              <h5 className="text-xs font-semibold text-eso-light">
+                {control.titleKey
+                  ? getLocalized(
+                      control.titleKey,
+                      control.title,
+                    )
+                  : control.title}
+              </h5>
+              {control.helpTopicId && (
+                <HelpButton variant="subtle" topicId={control.helpTopicId} />
+              )}
+            </div>
             <p className="text-xs text-eso-stone mt-0.5">
               {control.descKey
                 ? getLocalized(

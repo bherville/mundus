@@ -16,6 +16,7 @@ import {
   Key,
   RefreshCw,
   Copy,
+  Download,
   Check,
   Send,
   Save,
@@ -35,6 +36,7 @@ import { useBackupStore } from "../../stores/backupStore";
 import { useSocialStore } from "../../stores/socialStore";
 import { HelpButton } from "../../components/help/HelpButton";
 import { SettingToggleRow } from "../../components/privacy/PrivacyControls";
+import { downloadRecoveryKey } from "../../utils/recoveryKey";
 
 const PROVIDER_META: Array<{
   id: AccountProviderId;
@@ -777,27 +779,49 @@ export function AccountCloudSettings() {
 
             {exportedKey && (
               <div className="p-3 bg-eso-charcoal/60 border border-eso-gold/30 rounded-lg space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-eso-gold">
                     Portable Recovery Key (save in your password manager)
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(exportedKey);
-                      setCopiedKey(true);
-                      toast.success("Copied recovery key!");
-                      setTimeout(() => setCopiedKey(false), 2500);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs text-eso-gold hover:underline cursor-pointer"
-                  >
-                    {copiedKey ? (
-                      <Check className="w-3.5 h-3.5" />
-                    ) : (
-                      <Copy className="w-3.5 h-3.5" />
-                    )}
-                    <span>{copiedKey ? "Copied" : "Copy"}</span>
-                  </button>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(exportedKey);
+                        setCopiedKey(true);
+                        toast.success("Copied recovery key!");
+                        setTimeout(() => setCopiedKey(false), 2500);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs text-eso-gold hover:underline cursor-pointer"
+                    >
+                      {copiedKey ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>{copiedKey ? "Copied" : "Copy"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const saved = await downloadRecoveryKey(
+                            exportedKey,
+                            config.social_handle,
+                          );
+                          if (saved) {
+                            toast.success("Recovery key downloaded!");
+                          }
+                        } catch (err: any) {
+                          toast.error(err?.message || "Failed to download key");
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 text-xs text-eso-gold hover:underline cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download</span>
+                    </button>
+                  </div>
                 </div>
                 <div className="font-mono text-[11px] text-eso-light break-all select-all">
                   {exportedKey}
@@ -1134,6 +1158,7 @@ export function AccountCloudSettings() {
               icon={Database}
               title="SavedVariables (.lua Addon Settings & Game Data)"
               description="In-game addon settings, UI layouts, and character variable tables."
+              helpTopicId="backups-and-cloud#sync-saved-variables"
               checked={includeSavedVars}
               onChange={(val) =>
                 updateConfig({ backup_include_saved_variables: val })
@@ -1143,6 +1168,7 @@ export function AccountCloudSettings() {
               icon={Package}
               title="Installed Addons Manifest"
               description="Record installed addon IDs so a new PC automatically downloads and installs them on restore."
+              helpTopicId="backups-and-cloud#sync-addons-manifest"
               checked={includeAddons}
               onChange={(val) =>
                 updateConfig({ backup_include_addon_list: val })
@@ -1152,6 +1178,7 @@ export function AccountCloudSettings() {
               icon={Layers}
               title="Loadout Profiles & Character Assignments"
               description="Saved addon profiles, sub-profiles, and AddOnSettings.txt character links."
+              helpTopicId="backups-and-cloud#sync-profiles"
               checked={includeProfiles}
               onChange={(val) =>
                 updateConfig({ backup_include_profiles: val })
@@ -1161,6 +1188,7 @@ export function AccountCloudSettings() {
               icon={Sliders}
               title="App Preferences, Vendor Watchlist & Followed Authors"
               description="Theme, language, dashboard widget layout, vendor watchlist items, and author links."
+              helpTopicId="backups-and-cloud#sync-preferences"
               checked={includePrefs}
               onChange={(val) =>
                 updateConfig({ backup_include_preferences: val })
@@ -1168,8 +1196,9 @@ export function AccountCloudSettings() {
             />
             <SettingToggleRow
               icon={Key}
-              title="Mundus Social Identity (@handle & Token)"
-              description="Optionally include your @handle credentials inside sync snapshots for one-step account restoration."
+              title="Mundus Social Identity (@handle & login key — password protection recommended)"
+              description="Optionally include your @handle login key inside cloud backups so a new PC signs into your social profile automatically. We recommend turning on Password Protection below when this is enabled."
+              helpTopicId="backups-and-cloud#sync-social-identity"
               checked={includeIdentity}
               onChange={(val) =>
                 updateConfig({ backup_include_social_identity: val })
@@ -1178,7 +1207,7 @@ export function AccountCloudSettings() {
           </div>
         </div>
 
-        {/* 5. Zero-Knowledge Client-Side Encryption */}
+        {/* 5. Password-Protected Backups (Zero-Knowledge AES-256-GCM) */}
         <div className="p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -1191,10 +1220,10 @@ export function AccountCloudSettings() {
               </div>
               <div>
                 <h3 className="text-base font-semibold text-white">
-                  Zero-Knowledge Encryption (AES-256-GCM)
+                  Password-Protect Cloud Sync Backups (Zero-Knowledge AES-256)
                 </h3>
                 <p className="text-xs text-eso-stone">
-                  Encrypt snapshots before upload using keys only you hold (Passphrase + Portable Recovery Key).
+                  Lock your cloud backups with a password before upload. Neither Google, Amazon, nor Mundus can read them — only you can unlock them using your password or your Mundus Recovery Key.
                 </p>
               </div>
             </div>
@@ -1207,7 +1236,7 @@ export function AccountCloudSettings() {
               className="p-4 bg-amber-950/30 border border-amber-700/60 rounded-xl space-y-3"
             >
               <div className="text-xs font-semibold text-amber-300">
-                Cloud snapshots are encrypted. Unlock this machine with your Sync Passphrase or Portable Recovery Key:
+                Cloud snapshots are password-protected. Unlock this machine with your Sync Password or Portable Recovery Key:
               </div>
               <div className="flex gap-2">
                 <input
@@ -1229,29 +1258,80 @@ export function AccountCloudSettings() {
           )}
 
           {config.backup_encryption_enabled ? (
-            <div className="p-4 bg-emerald-950/20 border border-emerald-700/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
-                <div className="text-sm font-semibold text-emerald-300 flex items-center gap-2">
-                  <Lock className="w-4 h-4" />
-                  <span>Client-Side Encryption Active</span>
+            <div className="space-y-3">
+              <div className="p-4 bg-emerald-950/20 border border-emerald-700/40 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="text-sm font-semibold text-emerald-300 flex items-center gap-2">
+                    <Lock className="w-4 h-4" />
+                    <span>Password Protection Active (AES-256-GCM)</span>
+                  </div>
+                  <p className="text-xs text-eso-stone">
+                    {config.backup_vault_key
+                      ? "Your unlock key is cached safely on this computer so background sync works automatically."
+                      : "Enter your backup password or Recovery Key above to unlock syncing on this PC."}
+                  </p>
                 </div>
-                <p className="text-xs text-eso-stone">
-                  {config.backup_vault_key
-                    ? "Local Vault Key is unlocked and cached in config.json (0600)."
-                    : "Vault Key needs to be unlocked before pulling or restoring."}
-                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await disableEncryption();
+                    await fetchConfig();
+                    toast.success("Password protection disabled for future snapshots");
+                  }}
+                  className="px-3 py-1.5 bg-eso-charcoal hover:bg-red-950/50 text-eso-light hover:text-red-300 rounded-lg text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  Disable Encryption
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await disableEncryption();
-                  await fetchConfig();
-                  toast.success("Encryption disabled for future snapshots");
-                }}
-                className="px-3 py-1.5 bg-eso-charcoal hover:bg-red-950/50 text-eso-light hover:text-red-300 rounded-lg text-xs font-semibold cursor-pointer shrink-0"
-              >
-                Disable Encryption
-              </button>
+
+              {exportedKey && !config.social_handle && (
+                <div className="p-3 bg-eso-charcoal/60 border border-eso-gold/30 rounded-lg space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-eso-gold">
+                      Backup Recovery Key (copy or download to a safe place)
+                    </span>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(exportedKey);
+                          setCopiedKey(true);
+                          toast.success("Copied recovery key!");
+                          setTimeout(() => setCopiedKey(false), 2500);
+                        }}
+                        className="inline-flex items-center gap-1 text-xs text-eso-gold hover:underline cursor-pointer"
+                      >
+                        {copiedKey ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedKey ? "Copied" : "Copy"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const saved = await downloadRecoveryKey(exportedKey);
+                            if (saved) {
+                              toast.success("Recovery key downloaded!");
+                            }
+                          } catch (err: any) {
+                            toast.error(err?.message || "Failed to download key");
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 text-xs text-eso-gold hover:underline cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div className="font-mono text-[11px] text-eso-light break-all select-all">
+                    {exportedKey}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <form
@@ -1259,7 +1339,7 @@ export function AccountCloudSettings() {
               className="p-4 bg-eso-charcoal/30 border border-eso-charcoal rounded-xl space-y-3"
             >
               <label className="block text-xs font-medium text-eso-stone">
-                Set a Portable Sync Passphrase
+                Set a Backup Protection Password
               </label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input

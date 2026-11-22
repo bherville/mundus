@@ -20,6 +20,7 @@ export function HelpButton({
   const openHelpTopic = useHelpStore((s) => s.openHelpTopic);
 
   const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
     e.stopPropagation();
     openHelpTopic(topicId);
   };

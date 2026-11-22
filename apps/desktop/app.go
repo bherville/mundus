@@ -3778,3 +3778,52 @@ func (a *App) SignOutAccount() error {
 	a.handleAccountSessionRevoked()
 	return nil
 }
+
+// SaveRecoveryKeyToFile opens a native save dialog and writes the Portable Recovery Key to a 0600 text file.
+func (a *App) SaveRecoveryKeyToFile(recoveryKey string, handle string) (string, error) {
+	trimmedKey := strings.TrimSpace(recoveryKey)
+	if trimmedKey == "" {
+		return "", fmt.Errorf("recovery key cannot be empty")
+	}
+	if a.ctx == nil {
+		return "", fmt.Errorf("window context not initialized")
+	}
+
+	safeHandle := strings.Trim(regexp.MustCompile(`[^a-zA-Z0-9_-]+`).ReplaceAllString(strings.TrimPrefix(strings.TrimSpace(handle), "@"), ""), "-_")
+	defaultName := "mundus-recovery-key.txt"
+	if safeHandle != "" {
+		defaultName = fmt.Sprintf("mundus-recovery-key-%s.txt", safeHandle)
+	}
+
+	savePath, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+		Title:           "Save Mundus Recovery Key",
+		DefaultFilename: defaultName,
+		Filters: []runtime.FileFilter{
+			{
+				DisplayName: "Text Files (*.txt)",
+				Pattern:     "*.txt",
+			},
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("failed to open save dialog: %w", err)
+	}
+	if savePath == "" {
+		return "", nil
+	}
+
+	var b strings.Builder
+	b.WriteString("Mundus Portable Recovery Key\n")
+	b.WriteString("Keep this file private and store it in a password manager or safe backup location.\n")
+	if safeHandle != "" {
+		b.WriteString(fmt.Sprintf("Handle: @%s\n", safeHandle))
+	}
+	b.WriteString("\n")
+	b.WriteString(trimmedKey)
+	b.WriteString("\n")
+
+	if err := os.WriteFile(savePath, []byte(b.String()), 0600); err != nil {
+		return "", fmt.Errorf("failed to write recovery key file: %w", err)
+	}
+	return savePath, nil
+}

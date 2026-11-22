@@ -54,6 +54,7 @@ export interface PrivacySubControl {
   type: "select";
   options: PrivacySubControlOption[];
   defaultValue: string;
+  helpTopicId?: string;
 }
 
 export interface PrivacyServiceDefinition {
@@ -67,6 +68,7 @@ export interface PrivacyServiceDefinition {
   defaultDesc: string;
   icon: LucideIcon;
   endpoints: string[];
+  helpTopicId?: string;
   subControl?: PrivacySubControl;
   subControls?: PrivacySubControl[];
 }
@@ -132,6 +134,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Create short https://apps.bherville.com/mundus/s/* links when sharing addons with others.",
     icon: Link2,
     endpoints: ["https://apps.bherville.com/mundus/s/*"],
+    helpTopicId: "privacy-and-security#service-share-shortener",
   },
   {
     id: "app_updates",
@@ -148,6 +151,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://gitlab.com/api/v4/projects/83372077/releases",
       "https://*.backblazeb2.com/*",
     ],
+    helpTopicId: "privacy-and-security#service-app-updates",
   },
   {
     id: "addon_updates",
@@ -165,6 +169,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/catalog/*",
       "https://apps.bherville.com/mundus-addons/*",
     ],
+    helpTopicId: "privacy-and-security#service-addon-updates",
   },
   {
     id: "weekly_vendors",
@@ -183,6 +188,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://esohelper.com/*",
       "https://benevolentbowd.ca/*",
     ],
+    helpTopicId: "privacy-and-security#service-weekly-vendors",
   },
   {
     id: "feedback",
@@ -196,6 +202,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "Allow submitting bug reports, issues, and feature suggestions directly from Mundus to the project issue tracker.",
     icon: MessageSquarePlus,
     endpoints: ["https://apps.bherville.com/mundus/api/v1/feedback"],
+    helpTopicId: "privacy-and-security#service-feedback",
     subControl: {
       id: "feedback_metadata_mode",
       configKey: "feedback_metadata_mode",
@@ -205,6 +212,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       titleKey: "settings.privacy.feedbackMetadataModeTitle",
       descKey: "settings.privacy.feedbackMetadataModeDesc",
       type: "select",
+      helpTopicId: "privacy-and-security#service-feedback",
       options: [
         {
           label: "Version, Date/Time & OS/Arch (Recommended)",
@@ -241,6 +249,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://*.mmoui.com/*",
       "https://eso-hub.com/storage/icons/*",
     ],
+    helpTopicId: "privacy-and-security#service-remote-media",
   },
   {
     id: "social_sharing",
@@ -258,6 +267,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/api/v1/users/recover/*",
       "https://apps.bherville.com/mundus/api/v1/users/verify-email/*",
     ],
+    helpTopicId: "privacy-and-security#service-social-sharing",
     subControls: [
       {
       id: "social_discoverability",
@@ -267,6 +277,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       titleKey: "settings.privacy.socialDiscoverabilityTitle",
       descKey: "settings.privacy.socialDiscoverabilityDesc",
       type: "select",
+      helpTopicId: "privacy-and-security#social-privacy",
       options: [
         {
           label: "Public (Everyone)",
@@ -294,6 +305,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
         titleKey: "settings.privacy.socialSharingPrivacyTitle",
         descKey: "settings.privacy.socialSharingPrivacyDesc",
         type: "select",
+        helpTopicId: "privacy-and-security#social-privacy",
         options: [
           { label: "Public (Everyone)", value: "public", labelKey: "settings.privacy.socialPrivacyPublic" },
           { label: "Friends Only", value: "friends_only", labelKey: "settings.privacy.socialPrivacyFriends" },
@@ -318,6 +330,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://apps.bherville.com/mundus/api/auth/*",
       "https://apps.bherville.com/mundus/api/v1/account/*",
     ],
+    helpTopicId: "privacy-and-security#service-mundus-account",
   },
   {
     id: "cloud_backups",
@@ -326,9 +339,9 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     defaultBool: true,
     titleKey: "settings.privacy.cloudBackupsTitle",
     descKey: "settings.privacy.cloudBackupsDesc",
-    defaultTitle: "Enable Cloud Sync & Backups",
+    defaultTitle: "Enable Remote Cloud Sync & Backups",
     defaultDesc:
-      "Allow Mundus to synchronize your settings, addons, and SavedVariables with your connected Google Drive or S3 bucket.",
+      "Allow uploading and downloading your backup snapshots to your own Google Drive or Amazon S3 storage. Local checkpoints still work if turned off.",
     icon: Cloud,
     endpoints: [
       "https://www.googleapis.com/drive/v3/*",
@@ -336,6 +349,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
       "https://oauth2.googleapis.com/*",
       "https://accounts.google.com/o/oauth2/*",
     ],
+    helpTopicId: "privacy-and-security#service-cloud-backups",
   },
 ];
 

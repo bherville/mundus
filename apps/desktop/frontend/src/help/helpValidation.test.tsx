@@ -17,6 +17,7 @@ import { HelpButton } from "../components/help/HelpButton";
 import { HelpDrawer } from "../components/help/HelpDrawer";
 import { HelpView } from "../views/HelpView";
 import { useHelpStore } from "../stores/helpStore";
+import { PRIVACY_SERVICES } from "../privacy/registry";
 
 describe("Help Content Registry", () => {
   it("loads all help articles with valid schemas and unique IDs", () => {
@@ -161,6 +162,25 @@ describe("Static Verification: Broken topicId Detection Across Frontend Source",
     }
 
     scanDir(srcDir);
+    for (const svc of PRIVACY_SERVICES) {
+      if (svc.helpTopicId) {
+        referencedTopics.push({
+          file: `privacy/registry.ts (${svc.id})`,
+          topicId: svc.helpTopicId,
+        });
+      }
+      for (const ctrl of [
+        ...(svc.subControl ? [svc.subControl] : []),
+        ...(svc.subControls || []),
+      ]) {
+        if (ctrl.helpTopicId) {
+          referencedTopics.push({
+            file: `privacy/registry.ts (${svc.id}.${ctrl.id})`,
+            topicId: ctrl.helpTopicId,
+          });
+        }
+      }
+    }
     expect(referencedTopics.length).toBeGreaterThan(15);
 
     const brokenReferences: string[] = [];
