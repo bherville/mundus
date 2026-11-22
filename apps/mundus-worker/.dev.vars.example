@@ -1,0 +1,26 @@
+# Cloudflare Worker Local Environment Configuration (.dev.vars)
+# Copy this file to .dev.vars for local wrangler dev execution.
+
+# Better Auth secret (minimum 32 characters)
+BETTER_AUTH_SECRET="mundus-dev-fallback-secret-change-in-production-32chars"
+
+# Base URL for auth callbacks (default: http://localhost:8787 for local dev, https://apps.bherville.com for prod)
+BETTER_AUTH_URL="http://localhost:8787"
+
+# Google OAuth 2.0 Credentials
+# Create at https://console.cloud.google.com/apis/credentials
+# Authorized redirect URI (Local): http://localhost:8787/mundus/api/auth/callback/google
+# Authorized redirect URI (Prod):  https://apps.bherville.com/mundus/api/auth/callback/google
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
+
+# GitLab OAuth Credentials
+# Create at https://gitlab.com/-/user_settings/applications
+# Scopes: read_user (strictly least privilege, zero write access)
+# Authorized redirect URI (Local): http://localhost:8787/mundus/api/auth/callback/gitlab
+# Authorized redirect URI (Prod):  https://apps.bherville.com/mundus/api/auth/callback/gitlab
+GITLAB_CLIENT_ID=""
+GITLAB_CLIENT_SECRET=""
+
+# Optional transactional email (Resend API key)
+# RESEND_API_KEY=""

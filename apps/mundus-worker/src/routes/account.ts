@@ -5,6 +5,17 @@ import type { AuthContext, Env } from "../types";
 
 const ALLOWED_PROVIDERS = new Set(["google", "gitlab"]);
 
+function isProviderConfigured(env: Env, provider: string): boolean {
+  if (env.__AUTH_MEMORY_DB) return true; // Mock DB in unit test environments
+  if (provider === "google") {
+    return Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+  }
+  if (provider === "gitlab") {
+    return Boolean(env.GITLAB_CLIENT_ID && env.GITLAB_CLIENT_SECRET);
+  }
+  return false;
+}
+
 function isValidLoopbackRedirect(rawUri: string): boolean {
   try {
     const parsed = new URL(rawUri);
@@ -113,7 +124,11 @@ function renderDeviceVerificationHtml(prefillCode = ""): string {
         body: JSON.stringify({ provider, callbackURL: window.location.href })
       });
       const data = await res.json().catch(() => ({}));
-      if (data.url) window.location.href = data.url;
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        document.getElementById('status').textContent = data.message || data.error || 'Failed to initialize sign-in provider.';
+      }
     }
     async function respond(approve) {
       const code = document.getElementById('user-code').value.trim();
@@ -159,6 +174,18 @@ export function createAccountRouter() {
 
     if (!ALLOWED_PROVIDERS.has(provider)) {
       return c.json({ error: "Unsupported identity provider" }, 400);
+    }
+    if (!isProviderConfigured(c.env, provider)) {
+      return c.json(
+        {
+          error: `Provider '${provider}' is not configured on the server. Please configure ${
+            provider === "google"
+              ? "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET"
+              : "GITLAB_CLIENT_ID and GITLAB_CLIENT_SECRET"
+          } in Cloudflare Worker secrets or .dev.vars.`,
+        },
+        400,
+      );
     }
     if (!isValidLoopbackRedirect(redirectUri) || !state) {
       return c.json(
@@ -222,6 +249,18 @@ export function createAccountRouter() {
 
     if (!ALLOWED_PROVIDERS.has(provider)) {
       return c.json({ error: "Unsupported identity provider" }, 400);
+    }
+    if (!isProviderConfigured(c.env, provider)) {
+      return c.json(
+        {
+          error: `Provider '${provider}' is not configured on the server. Please configure ${
+            provider === "google"
+              ? "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET"
+              : "GITLAB_CLIENT_ID and GITLAB_CLIENT_SECRET"
+          } in Cloudflare Worker secrets or .dev.vars.`,
+        },
+        400,
+      );
     }
     if (!isValidLoopbackRedirect(redirectUri) || !state) {
       return c.json(
