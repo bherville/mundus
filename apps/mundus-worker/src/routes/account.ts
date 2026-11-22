@@ -1,5 +1,9 @@
 import { Hono } from "hono";
-import { createAuth } from "../auth";
+import {
+  createAuth,
+  GOOGLE_DRIVE_FILE_SCOPE,
+  sanitizeEnvSecret,
+} from "../auth";
 import { hashToken, requireAuth } from "../middleware/auth";
 import type { AuthContext, Env } from "../types";
 
@@ -205,6 +209,7 @@ export function createAccountRouter() {
         body: {
           provider: provider as "google" | "gitlab",
           callbackURL,
+          errorCallbackURL: callbackURL,
         },
         asResponse: true,
       });
@@ -271,7 +276,7 @@ export function createAccountRouter() {
 
     const intentId = generateSecureHex(24);
     const now = Date.now();
-    const expiresAt = now + 2 * 60 * 1000; // 2-minute TTL
+    const expiresAt = now + 5 * 60 * 1000; // 5-minute TTL
 
     await c.env.DB.prepare(
       `INSERT INTO ba_verification (id, identifier, value, expiresAt, createdAt, updatedAt)
@@ -319,7 +324,7 @@ export function createAccountRouter() {
       return c.json({ error: "Link intent expired or invalid" }, 400);
     }
 
-    // Consume single-use intent
+    // Consume single-use start intent
     await c.env.DB.prepare("DELETE FROM ba_verification WHERE id = ?")
       .bind(row.id)
       .run();
@@ -328,7 +333,26 @@ export function createAccountRouter() {
     const baseURL = (
       c.env.BETTER_AUTH_URL || new URL(c.req.url).origin
     ).replace(/\/+$/, "");
-    const callbackURL = `${baseURL}/mundus/api/v1/account/desktop-callback?redirect_uri=${encodeURIComponent(intent.redirectUri)}&state=${encodeURIComponent(intent.state)}&linked=1`;
+    const callbackURL = `${baseURL}/mundus/api/v1/account/desktop-callback?redirect_uri=${encodeURIComponent(intent.redirectUri)}&state=${encodeURIComponent(intent.state)}&linked=1&intent=${encodeURIComponent(intentId)}`;
+
+    // Store single-use callback session bridge so /desktop-callback works even without browser cookies
+    const now = Date.now();
+    await c.env.DB.prepare(
+      `INSERT INTO ba_verification (id, identifier, value, expiresAt, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        crypto.randomUUID(),
+        `link_callback_session:${intentId}`,
+        JSON.stringify({
+          authUserId: intent.authUserId,
+          sessionToken: intent.sessionToken,
+        }),
+        now + 5 * 60 * 1000,
+        now,
+        now,
+      )
+      .run();
 
     const auth = createAuth(c.env);
     try {
@@ -339,6 +363,7 @@ export function createAccountRouter() {
         body: {
           provider: intent.provider,
           callbackURL,
+          errorCallbackURL: callbackURL,
         },
         asResponse: true,
       });
@@ -365,15 +390,61 @@ export function createAccountRouter() {
     const redirectUri = c.req.query("redirect_uri") || "";
     const state = c.req.query("state") || "";
     const linked = c.req.query("linked") === "1";
+    const intentParam = c.req.query("intent") || "";
+    const oauthError = c.req.query("error") || "";
+    const oauthErrorDesc = c.req.query("error_description") || "";
 
     if (!isValidLoopbackRedirect(redirectUri) || !state) {
       return c.json({ error: "Invalid loopback callback parameters" }, 400);
     }
 
+    let fallbackSessionToken: string | null = null;
+    if (intentParam) {
+      const bridgeRow: any = await c.env.DB.prepare(
+        "SELECT id, value, expiresAt FROM ba_verification WHERE identifier = ?",
+      )
+        .bind(`link_callback_session:${intentParam}`)
+        .first();
+      if (bridgeRow) {
+        await c.env.DB.prepare("DELETE FROM ba_verification WHERE id = ?")
+          .bind(bridgeRow.id)
+          .run();
+        if (Number(bridgeRow.expiresAt) >= Date.now()) {
+          try {
+            const parsedBridge = JSON.parse(bridgeRow.value);
+            fallbackSessionToken = parsedBridge.sessionToken || null;
+          } catch {
+            // ignore malformed bridge
+          }
+        }
+      }
+    }
+
+    if (oauthError) {
+      const errRedirect = new URL(redirectUri);
+      errRedirect.searchParams.set("error", oauthError);
+      if (oauthErrorDesc) {
+        errRedirect.searchParams.set("error_description", oauthErrorDesc);
+      }
+      errRedirect.searchParams.set("state", state);
+      return c.redirect(errRedirect.toString(), 302);
+    }
+
     const auth = createAuth(c.env);
-    const sessionRes = await auth.api.getSession({
+    let sessionRes = await auth.api.getSession({
       headers: c.req.raw.headers,
     });
+
+    if (
+      (!sessionRes?.session?.token || !sessionRes?.user) &&
+      fallbackSessionToken
+    ) {
+      const bearerHeaders = new Headers();
+      bearerHeaders.set("Authorization", `Bearer ${fallbackSessionToken}`);
+      sessionRes = await auth.api.getSession({
+        headers: bearerHeaders,
+      });
+    }
 
     if (!sessionRes?.session?.token || !sessionRes?.user) {
       const errRedirect = new URL(redirectUri);
@@ -647,6 +718,128 @@ export function createAccountRouter() {
     return c.json({
       success: true,
       unlinked: provider,
+    });
+  });
+
+  // Retrieve (and automatically refresh if needed) Google Drive OAuth access token for linked Google accounts
+  router.get("/providers/google/token", requireAuth, async (c) => {
+    const authCtx = c.get("auth");
+    if (!authCtx.authUserId) {
+      return c.json({ error: "Mundus Account session required" }, 403);
+    }
+
+    let googleAcc: any = null;
+    if (c.env.__AUTH_MEMORY_DB?.ba_account) {
+      googleAcc =
+        c.env.__AUTH_MEMORY_DB.ba_account.find(
+          (a: any) =>
+            a.userId === authCtx.authUserId && a.providerId === "google",
+        ) || null;
+    } else {
+      googleAcc = await c.env.DB.prepare(
+        "SELECT id, accessToken, refreshToken, accessTokenExpiresAt, scope FROM ba_account WHERE userId = ? AND providerId = 'google' LIMIT 1",
+      )
+        .bind(authCtx.authUserId)
+        .first();
+    }
+
+    if (!googleAcc) {
+      return c.json(
+        {
+          error:
+            "Google account is not linked. Link your Google account in Settings -> Account to enable Google Drive backups.",
+        },
+        404,
+      );
+    }
+
+    let accessToken: string = googleAcc.accessToken || "";
+    let expiresAtMs: number = googleAcc.accessTokenExpiresAt
+      ? Number(googleAcc.accessTokenExpiresAt)
+      : 0;
+    const refreshToken: string = googleAcc.refreshToken || "";
+    const scopeStr: string = googleAcc.scope || "";
+    const scopes = scopeStr
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const hasDriveScope =
+      scopes.includes(GOOGLE_DRIVE_FILE_SCOPE) ||
+      scopes.includes("https://www.googleapis.com/auth/drive");
+
+    const now = Date.now();
+    const needsRefresh =
+      !accessToken || (expiresAtMs > 0 && expiresAtMs <= now + 120_000);
+
+    if (needsRefresh && refreshToken) {
+      const clientId = sanitizeEnvSecret(c.env.GOOGLE_CLIENT_ID);
+      const clientSecret = sanitizeEnvSecret(c.env.GOOGLE_CLIENT_SECRET);
+      if (clientId && clientSecret) {
+        try {
+          const body = new URLSearchParams();
+          body.set("client_id", clientId);
+          body.set("client_secret", clientSecret);
+          body.set("refresh_token", refreshToken);
+          body.set("grant_type", "refresh_token");
+
+          const refreshRes = await fetch(
+            "https://oauth2.googleapis.com/token",
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                Accept: "application/json",
+              },
+              body: body.toString(),
+            },
+          );
+
+          if (refreshRes.ok) {
+            const refreshed: any = await refreshRes.json();
+            if (refreshed?.access_token) {
+              accessToken = refreshed.access_token;
+              expiresAtMs = now + Number(refreshed.expires_in || 3600) * 1000;
+              if (c.env.__AUTH_MEMORY_DB?.ba_account) {
+                googleAcc.accessToken = accessToken;
+                googleAcc.accessTokenExpiresAt = expiresAtMs;
+                googleAcc.updatedAt = now;
+              } else {
+                await c.env.DB.prepare(
+                  "UPDATE ba_account SET accessToken = ?, accessTokenExpiresAt = ?, updatedAt = ? WHERE id = ?",
+                )
+                  .bind(accessToken, expiresAtMs, now, googleAcc.id)
+                  .run();
+              }
+            }
+          }
+        } catch (err) {
+          console.error("[google-drive-token] refresh failed:", err);
+        }
+      }
+    }
+
+    if (!accessToken) {
+      return c.json(
+        {
+          error:
+            "No Google access token available. Please re-link your Google account.",
+        },
+        401,
+      );
+    }
+
+    const expiresIn =
+      expiresAtMs > now
+        ? Math.max(1, Math.floor((expiresAtMs - now) / 1000))
+        : 3600;
+
+    return c.json({
+      provider: "google",
+      access_token: accessToken,
+      expires_in: expiresIn,
+      token_type: "Bearer",
+      scope: scopeStr,
+      has_drive_scope: hasDriveScope,
     });
   });
 

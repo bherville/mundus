@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/domain"
 	"gitlab.com/bherville/mundus/libs/core/store"
 	"golang.org/x/oauth2"
@@ -678,5 +680,57 @@ func TestManager_SocialIdentityBackupAndRestore(t *testing.T) {
 	extractedIdentityPath := filepath.Join(svDir, ".mundus_identity.json")
 	if _, err := os.Stat(extractedIdentityPath); !os.IsNotExist(err) {
 		t.Errorf("expected .mundus_identity.json to NOT exist on disk in SavedVariables, but it was found")
+	}
+}
+
+func TestGetGDriveClientWithAccount(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/account/providers/google/token" {
+			_ = json.NewEncoder(w).Encode(account.GoogleDriveTokenResponse{
+				Provider:      "google",
+				AccessToken:   "ya29.account-gdrive",
+				ExpiresIn:     3600,
+				TokenType:     "Bearer",
+				HasDriveScope: true,
+			})
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer ts.Close()
+
+	accClient := account.NewClient("acc-session-tok")
+	accClient.SetBaseURL(ts.URL)
+
+	// 1. GitLab-only user without legacy GDriveToken should get link prompt error
+	stGitLabOnly := &mockStorerForBackup{
+		config: store.Config{
+			MundusAccountEnabled: true,
+			AccountSessionToken:  "acc-session-tok",
+			AccountLinkedProviders: []store.AccountLinkedProvider{
+				{Provider: "gitlab", AccountID: "123"},
+			},
+		},
+	}
+	if _, err := GetGDriveClientWithAccount(context.Background(), stGitLabOnly, accClient); err == nil || !strings.Contains(err.Error(), "linking your Google account") {
+		t.Fatalf("expected link Google prompt error, got: %v", err)
+	}
+
+	// 2. Linked Google user with drive scope gets an authenticated HTTP client
+	stGoogleLinked := &mockStorerForBackup{
+		config: store.Config{
+			MundusAccountEnabled: true,
+			AccountSessionToken:  "acc-session-tok",
+			AccountLinkedProviders: []store.AccountLinkedProvider{
+				{Provider: "google", AccountID: "g-1", HasDriveScope: true},
+			},
+		},
+	}
+	cli, err := GetGDriveClientWithAccount(context.Background(), stGoogleLinked, accClient)
+	if err != nil {
+		t.Fatalf("GetGDriveClientWithAccount failed: %v", err)
+	}
+	if cli == nil {
+		t.Fatal("expected non-nil http client")
 	}
 }

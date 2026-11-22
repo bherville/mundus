@@ -59,11 +59,11 @@ The Backups view is powered by Mundus's modular widget framework:
 
 ## Google Drive Synchronization {#google-drive}
 
-You can automatically sync your backups to Google Drive:
+You can automatically sync your backups to Google Drive using your [Mundus Account](mundus-account#google-drive-integration):
 
 1. Open **Settings -> Backups & Cloud** (`mundus://view/settings/backups`).
 2. Set **Provider** to **Google Drive**.
-3. Click **Log In with Google** to complete the secure OAuth flow.
+3. Sign in to your Mundus Account with Google — or if you signed in with GitLab, click **Link Google Account** to grant `drive.file` backup permission.
 4. When enabled, every new backup created is automatically uploaded to a dedicated `MundusBackups` folder in your Google Drive.
 
 ## S3-Compatible Cloud Storage

@@ -115,10 +115,11 @@ type Config struct {
 
 // AccountLinkedProvider stores cached metadata for a third-party identity linked to the user's Mundus Account.
 type AccountLinkedProvider struct {
-	Provider  string   `json:"provider" mapstructure:"provider"`
-	AccountID string   `json:"account_id" mapstructure:"account_id"`
-	Scopes    []string `json:"scopes,omitempty" mapstructure:"scopes"`
-	LinkedAt  string   `json:"linked_at,omitempty" mapstructure:"linked_at"`
+	Provider      string   `json:"provider" mapstructure:"provider"`
+	AccountID     string   `json:"account_id" mapstructure:"account_id"`
+	Scopes        []string `json:"scopes,omitempty" mapstructure:"scopes"`
+	LinkedAt      string   `json:"linked_at,omitempty" mapstructure:"linked_at"`
+	HasDriveScope bool     `json:"has_drive_scope,omitempty" mapstructure:"has_drive_scope"`
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.

@@ -1,6 +1,8 @@
 import React from "react";
 import { useSettingsStore } from "../../stores/settingsStore";
-import { FolderOpen, Cloud, CheckCircle } from "lucide-react";
+import { useAccountStore } from "../../stores/accountStore";
+import { isPrivacyServiceEnabled } from "../../privacy/registry";
+import { FolderOpen, Cloud, CheckCircle, Link2, Loader2 } from "lucide-react";
 import { HelpButton } from "../../components/help/HelpButton";
 
 export function BackupSettings() {
@@ -10,8 +12,22 @@ export function BackupSettings() {
     selectBackupDirectory,
     authenticateGoogleDrive,
   } = useSettingsStore();
+  const { session, isSigningIn, linkingProvider, signIn, linkProvider } =
+    useAccountStore();
 
   if (!config) return null;
+
+  const isAccountEnabled = isPrivacyServiceEnabled(config, "mundus_account");
+  const googleProvider = session?.linked_providers?.find(
+    (p) => p.provider === "google",
+  );
+  const hasGoogleDriveReady = Boolean(
+    googleProvider &&
+      (googleProvider.has_drive_scope ||
+        googleProvider.scopes?.includes(
+          "https://www.googleapis.com/auth/drive.file",
+        )),
+  );
 
   return (
     <div className="space-y-6">
@@ -133,28 +149,134 @@ export function BackupSettings() {
           )}
 
           {config.cloud_provider === "gdrive" && (
-            <div className="bg-eso-charcoal/30 p-4 rounded-lg border border-eso-charcoal">
-              <h4 className="text-sm font-medium text-white mb-2">
-                Google Drive Authentication
-              </h4>
-              <p className="text-xs text-eso-stone mb-4">
-                You need to authorize Mundus to create a "MundusBackups" folder
-                in your Google Drive.
-              </p>
+            <div className="bg-eso-charcoal/30 p-4 rounded-lg border border-eso-charcoal space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-sm font-medium text-white">
+                  Google Drive Authentication
+                </h4>
+                <HelpButton topicId="mundus-account#google-drive-integration" />
+              </div>
 
-              {config.gdrive_token && (
-                <div className="flex items-center gap-2 text-green-400 text-sm font-medium mb-3">
-                  <CheckCircle className="w-4 h-4" />
-                  <span>Authenticated with Google Drive</span>
+              {isAccountEnabled ? (
+                session ? (
+                  hasGoogleDriveReady ? (
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2 text-green-400 text-sm font-medium">
+                        <CheckCircle className="w-4 h-4 shrink-0" />
+                        <span>
+                          Connected via Mundus Account
+                          {session.email ? ` (${session.email})` : ""}
+                        </span>
+                      </div>
+                      <p className="text-xs text-eso-stone">
+                        Your Mundus Account has Google linked with{" "}
+                        <code>drive.file</code> backup permission. Mundus can
+                        create and sync your "{config.cloud_backup_prefix || "MundusBackups"}"
+                        folder automatically.
+                      </p>
+                      <button
+                        type="button"
+                        disabled={linkingProvider === "google"}
+                        onClick={() => linkProvider("google")}
+                        className="inline-flex items-center gap-2 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal rounded-lg transition-colors text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {linkingProvider === "google" && (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        )}
+                        <span>Re-Authorize Google Drive</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <p className="text-xs text-eso-stone leading-relaxed">
+                        {googleProvider
+                          ? "Your Google account is linked to Mundus without Google Drive backup permissions. Grant Drive permission to enable cloud backups."
+                          : "Link your Google account to your Mundus Account to enable Google Drive cloud backups."}
+                      </p>
+                      <button
+                        type="button"
+                        disabled={linkingProvider === "google"}
+                        onClick={() => linkProvider("google")}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm cursor-pointer disabled:opacity-50"
+                      >
+                        {linkingProvider === "google" ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Link2 className="w-4 h-4" />
+                        )}
+                        <span>
+                          {googleProvider
+                            ? "Grant Google Drive Permission"
+                            : "Link Google Account"}
+                        </span>
+                      </button>
+                    </div>
+                  )
+                ) : (
+                  <div className="space-y-3">
+                    {config.gdrive_token ? (
+                      <div className="flex items-center gap-2 text-green-400 text-sm font-medium">
+                        <CheckCircle className="w-4 h-4 shrink-0" />
+                        <span>Authenticated with Google Drive (Legacy Local Token)</span>
+                      </div>
+                    ) : null}
+                    <p className="text-xs text-eso-stone leading-relaxed">
+                      Sign in with your Google account (or sign in to Mundus and
+                      link Google) to authorize the "{config.cloud_backup_prefix || "MundusBackups"}"
+                      folder in your Google Drive.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={isSigningIn}
+                        onClick={() => signIn("google")}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm cursor-pointer disabled:opacity-50"
+                      >
+                        {isSigningIn && (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        )}
+                        <span>
+                          {config.gdrive_token
+                            ? "Upgrade via Google Sign-In"
+                            : "Sign in with Google"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          window.location.hash = "#/settings/account";
+                        }}
+                        className="px-3 py-2 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal rounded-lg transition-colors text-xs font-semibold cursor-pointer"
+                      >
+                        Open Account Settings
+                      </button>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-xs text-eso-stone">
+                    You need to authorize Mundus to create a "MundusBackups"
+                    folder in your Google Drive.
+                  </p>
+
+                  {config.gdrive_token && (
+                    <div className="flex items-center gap-2 text-green-400 text-sm font-medium">
+                      <CheckCircle className="w-4 h-4" />
+                      <span>Authenticated with Google Drive</span>
+                    </div>
+                  )}
+
+                  <button
+                    onClick={authenticateGoogleDrive}
+                    className="px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
+                  >
+                    {config.gdrive_token
+                      ? "Re-Authenticate"
+                      : "Log In with Google"}
+                  </button>
                 </div>
               )}
-
-              <button
-                onClick={authenticateGoogleDrive}
-                className="px-4 py-2 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy font-semibold rounded-lg transition-colors text-sm"
-              >
-                {config.gdrive_token ? "Re-Authenticate" : "Log In with Google"}
-              </button>
             </div>
           )}
 

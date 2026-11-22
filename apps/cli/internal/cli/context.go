@@ -68,6 +68,7 @@ func InitContext() (*Context, error) {
 	cfg, _ := localStorage.GetConfig()
 	accountc := account.NewClient(cfg.AccountSessionToken)
 	accountc.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, localStorage, privacy.ServiceMundusAccount))
+	backupm.SetAccountClient(accountc)
 	accountc.SetOnUnauthorized(func() {
 		if c, err := localStorage.GetConfig(); err == nil {
 			c.AccountUserID = ""

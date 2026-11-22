@@ -182,6 +182,7 @@ func (a *App) startup(ctx context.Context) {
 
 	// Initialize backup manager
 	a.backupm = backup.NewManager(a.storer)
+	a.backupm.SetAccountClient(a.getAccountClient())
 
 	// Initialize profile manager
 	a.profilem = profile.NewManager(a.storer)
@@ -652,9 +653,19 @@ func (a *App) QueueDeleteBackup(filename string) {
 }
 
 // AuthenticateGDrive begins the OAuth flow for Google Drive.
+// When Mundus Account is enabled, it signs in or links Google through the unified Mundus Account flow.
 func (a *App) AuthenticateGDrive() error {
 	if a.storer == nil {
 		return fmt.Errorf("store not initialized")
+	}
+	cfg, err := a.storer.GetConfig()
+	if err == nil && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) {
+		if cfg.AccountSessionToken != "" {
+			_, err := a.StartProviderLink("google")
+			return err
+		}
+		_, err := a.StartAccountLogin("google")
+		return err
 	}
 	return backup.AuthenticateGDrive(a.storer)
 }
@@ -3268,10 +3279,11 @@ func (a *App) applyAccountSessionToConfig(sess *account.AccountSession, token st
 	providers := make([]store.AccountLinkedProvider, 0, len(sess.LinkedProviders))
 	for _, p := range sess.LinkedProviders {
 		providers = append(providers, store.AccountLinkedProvider{
-			Provider:  p.Provider,
-			AccountID: p.AccountID,
-			Scopes:    p.Scopes,
-			LinkedAt:  p.LinkedAt,
+			Provider:      p.Provider,
+			AccountID:     p.AccountID,
+			Scopes:        p.Scopes,
+			LinkedAt:      p.LinkedAt,
+			HasDriveScope: p.HasDriveScope,
 		})
 	}
 	cfg.AccountLinkedProviders = providers
@@ -3422,6 +3434,14 @@ func (a *App) UnlinkAccountProvider(provider string) (*account.AccountSession, e
 		return nil, err
 	}
 	a.applyAccountSessionToConfig(sess, "")
+	if strings.EqualFold(provider, "google") {
+		if latestCfg, cfgErr := a.storer.GetConfig(); cfgErr == nil {
+			if latestCfg.CloudProvider == "gdrive" && latestCfg.GDriveToken == "" {
+				latestCfg.CloudProvider = "local"
+				_ = a.storer.SaveConfig(latestCfg)
+			}
+		}
+	}
 	return sess, nil
 }
 

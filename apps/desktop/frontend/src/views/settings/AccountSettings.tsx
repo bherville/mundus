@@ -8,6 +8,7 @@ import {
   Loader2,
   CheckCircle2,
   ArrowRightLeft,
+  Cloud,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PrivacyGate } from "../../privacy/PrivacyGate";
@@ -23,7 +24,7 @@ const PROVIDER_META: Array<{
   {
     id: "google",
     label: "Google",
-    scopeNote: "Basic profile & email",
+    scopeNote: "Profile, email & Google Drive backups (drive.file)",
   },
   {
     id: "gitlab",
@@ -58,6 +59,8 @@ export function AccountSettings() {
 
   const linkedProviders = session?.linked_providers || [];
   const hasLegacySocialToken = Boolean(config?.social_token);
+  const hasLegacyGDriveToken = Boolean(config?.gdrive_token);
+  const hasGoogleLinked = linkedProviders.some((p) => p.provider === "google");
   const canLinkLegacy =
     Boolean(session) &&
     hasLegacySocialToken &&
@@ -227,20 +230,57 @@ export function AccountSettings() {
               </div>
             )}
 
-            {/* Linked Identity Providers */}
+            {/* Legacy Google Drive Migration Banner */}
+            {hasLegacyGDriveToken && !hasGoogleLinked && (
+              <div
+                data-testid="legacy-gdrive-link-card"
+                className="p-5 rounded-xl bg-sky-950/20 border border-sky-700/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-sky-300">
+                    <Cloud className="w-4 h-4" />
+                    <span>
+                      {t(
+                        "settings.account.legacyGDriveTitle",
+                        "Connect Existing Google Drive Backups",
+                      )}
+                    </span>
+                  </div>
+                  <p className="text-xs text-eso-stone leading-relaxed">
+                    {t(
+                      "settings.account.legacyGDriveDesc",
+                      "Found an existing Google Drive connection on this computer. Link your Google account here to manage Google Drive backups across devices.",
+                    )}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={linkingProvider === "google"}
+                  onClick={() => linkProvider("google")}
+                  className="px-4 py-2 rounded-lg bg-eso-gold text-eso-navy text-xs font-bold hover:bg-yellow-500 transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
+                >
+                  {linkingProvider === "google"
+                    ? t("settings.account.linking", "Linking...")
+                    : t("settings.account.linkGoogleBtn", "Link Google")}
+                </button>
+              </div>
+            )}
+
+            {/* Linked Identity & Cloud Providers */}
             <div className="p-6 rounded-xl bg-eso-navy/60 border border-eso-charcoal space-y-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <h3 className="text-sm font-semibold text-eso-light">
                     {t(
                       "settings.account.linkedProvidersTitle",
-                      "Linked Sign-In Providers",
+                      "Linked Sign-In & Cloud Providers",
                     )}
                   </h3>
                   <p className="text-xs text-eso-stone mt-0.5">
                     {t(
                       "settings.account.linkedProvidersDesc",
-                      "Link Google and GitLab together to sign in with either account.",
+                      "Link Google (also unlocks Google Drive cloud backups) and GitLab to sign in with either account.",
                     )}
                   </p>
                 </div>
@@ -254,6 +294,14 @@ export function AccountSettings() {
                   );
                   const isLastProvider =
                     Boolean(linked) && linkedProviders.length <= 1;
+                  const isGoogleDriveReady =
+                    prov.id === "google" &&
+                    Boolean(
+                      linked?.has_drive_scope ||
+                        linked?.scopes?.includes(
+                          "https://www.googleapis.com/auth/drive.file",
+                        ),
+                    );
 
                   return (
                     <div
@@ -261,7 +309,7 @@ export function AccountSettings() {
                       className="py-3.5 flex items-center justify-between gap-4"
                     >
                       <div className="space-y-0.5">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-medium text-eso-light">
                             {prov.label}
                           </span>
@@ -270,32 +318,71 @@ export function AccountSettings() {
                               {t("settings.account.linked", "Linked")}
                             </span>
                           )}
+                          {linked && prov.id === "google" && (
+                            <span
+                              className={`text-[11px] px-2 py-0.5 rounded border ${
+                                isGoogleDriveReady
+                                  ? "bg-sky-950/50 text-sky-300 border-sky-700/50"
+                                  : "bg-amber-950/50 text-amber-300 border-amber-700/50"
+                              }`}
+                            >
+                              {isGoogleDriveReady
+                                ? t(
+                                    "settings.account.driveBackupsReady",
+                                    "Google Drive Backups: Enabled",
+                                  )
+                                : t(
+                                    "settings.account.drivePermissionNeeded",
+                                    "Drive Backups: Permission Needed",
+                                  )}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-eso-stone">{prov.scopeNote}</p>
                       </div>
 
                       {linked ? (
-                        <button
-                          type="button"
-                          disabled={
-                            isLastProvider || unlinkingProvider === prov.id
-                          }
-                          title={
-                            isLastProvider
-                              ? t(
-                                  "settings.account.cannotUnlinkLast",
-                                  "Link another provider before unlinking your last sign-in method.",
-                                )
-                              : undefined
-                          }
-                          onClick={() => unlinkProvider(prov.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-red-950/50 text-eso-stone hover:text-red-300 text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                          <Unlink className="w-3.5 h-3.5" />
-                          <span>
-                            {t("settings.account.unlink", "Unlink")}
-                          </span>
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {prov.id === "google" && !isGoogleDriveReady && (
+                            <button
+                              type="button"
+                              disabled={linkingProvider === "google"}
+                              onClick={() => linkProvider("google")}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-gold text-eso-navy hover:bg-yellow-500 text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                            >
+                              <Cloud className="w-3.5 h-3.5" />
+                              <span>
+                                {linkingProvider === "google"
+                                  ? t("settings.account.linking", "Linking...")
+                                  : t(
+                                      "settings.account.grantDriveAccess",
+                                      "Grant Drive Access",
+                                    )}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={
+                              isLastProvider || unlinkingProvider === prov.id
+                            }
+                            title={
+                              isLastProvider
+                                ? t(
+                                    "settings.account.cannotUnlinkLast",
+                                    "Link another provider before unlinking your last sign-in method.",
+                                  )
+                                : undefined
+                            }
+                            onClick={() => unlinkProvider(prov.id)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-red-950/50 text-eso-stone hover:text-red-300 text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                          >
+                            <Unlink className="w-3.5 h-3.5" />
+                            <span>
+                              {t("settings.account.unlink", "Unlink")}
+                            </span>
+                          </button>
+                        </div>
                       ) : (
                         <button
                           type="button"

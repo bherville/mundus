@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/store"
 	"google.golang.org/api/drive/v3"
 	"google.golang.org/api/option"
@@ -20,7 +21,12 @@ type GDriveStorage struct {
 
 // NewGDriveStorage creates a new GDriveStorage.
 func NewGDriveStorage(ctx context.Context, storer store.LocalStorer, folderName string) (*GDriveStorage, error) {
-	client, err := GetGDriveClient(ctx, storer)
+	return NewGDriveStorageWithAccount(ctx, storer, nil, folderName)
+}
+
+// NewGDriveStorageWithAccount creates a new GDriveStorage using the provided Mundus Account client when available.
+func NewGDriveStorageWithAccount(ctx context.Context, storer store.LocalStorer, accClient *account.Client, folderName string) (*GDriveStorage, error) {
+	client, err := GetGDriveClientWithAccount(ctx, storer, accClient)
 	if err != nil {
 		return nil, err
 	}

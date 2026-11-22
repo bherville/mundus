@@ -6,9 +6,13 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
+	"time"
 
-	"gitlab.com/bherville/mundus/libs/core/store"
 	"github.com/pkg/browser"
+	"gitlab.com/bherville/mundus/libs/core/account"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
+	"gitlab.com/bherville/mundus/libs/core/store"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 	"google.golang.org/api/drive/v3"
@@ -104,14 +108,83 @@ func AuthenticateGDrive(storer store.LocalStorer) error {
 	return storer.SaveConfig(cfg)
 }
 
+type accountDriveTokenSource struct {
+	ctx    context.Context
+	client *account.Client
+}
+
+func (s *accountDriveTokenSource) Token() (*oauth2.Token, error) {
+	if s.client == nil {
+		return nil, fmt.Errorf("mundus account client is not available")
+	}
+	res, err := s.client.GetGoogleDriveToken(s.ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !res.HasDriveScope {
+		return nil, fmt.Errorf("linked google account does not have google drive permission; please re-link Google in Settings -> Account")
+	}
+	ttl := res.ExpiresIn
+	if ttl <= 0 {
+		ttl = 3600
+	}
+	tokenType := res.TokenType
+	if tokenType == "" {
+		tokenType = "Bearer"
+	}
+	return &oauth2.Token{
+		AccessToken: res.AccessToken,
+		TokenType:   tokenType,
+		Expiry:      time.Now().Add(time.Duration(ttl) * time.Second),
+	}, nil
+}
+
+func hasLinkedGoogleProvider(cfg store.Config) bool {
+	for _, p := range cfg.AccountLinkedProviders {
+		if strings.EqualFold(p.Provider, "google") {
+			return true
+		}
+	}
+	return false
+}
+
 // GetGDriveClient returns an authenticated *http.Client for Google Drive.
 func GetGDriveClient(ctx context.Context, storer store.LocalStorer) (*http.Client, error) {
+	return GetGDriveClientWithAccount(ctx, storer, nil)
+}
+
+// GetGDriveClientWithAccount returns an authenticated *http.Client for Google Drive,
+// preferring the linked Mundus Account Google token when available and falling back to legacy cfg.GDriveToken.
+func GetGDriveClientWithAccount(ctx context.Context, storer store.LocalStorer, accClient *account.Client) (*http.Client, error) {
 	cfg, err := storer.GetConfig()
 	if err != nil {
 		return nil, err
 	}
 
+	if privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" && hasLinkedGoogleProvider(cfg) {
+		client := accClient
+		if client == nil {
+			client = account.NewClient(cfg.AccountSessionToken)
+			client.SetTransport(privacy.NewGuardedTransport(http.DefaultTransport, storer, privacy.ServiceMundusAccount))
+		} else if client.GetToken() == "" {
+			client.SetToken(cfg.AccountSessionToken)
+		}
+		ts := oauth2.ReuseTokenSource(nil, &accountDriveTokenSource{
+			ctx:    ctx,
+			client: client,
+		})
+		// Eagerly fetch initial token so authorization errors surface immediately on storage creation.
+		tok, err := ts.Token()
+		if err != nil {
+			return nil, fmt.Errorf("failed to obtain google drive access from mundus account: %w", err)
+		}
+		return oauth2.NewClient(ctx, oauth2.ReuseTokenSource(tok, ts)), nil
+	}
+
 	if cfg.GDriveToken == "" {
+		if privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" {
+			return nil, fmt.Errorf("google drive requires linking your Google account in Settings -> Account")
+		}
 		return nil, fmt.Errorf("google drive is not authenticated")
 	}
 
