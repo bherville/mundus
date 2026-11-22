@@ -58,6 +58,22 @@ export const Footer: React.FC = () => {
                   Download Manager
                 </a>
               </li>
+              <li>
+                <a
+                  href="https://apps.bherville.com/mundus/privacy"
+                  className="hover:text-amber-400 transition-colors no-underline text-inherit"
+                >
+                  Privacy Policy
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://apps.bherville.com/mundus/terms"
+                  className="hover:text-amber-400 transition-colors no-underline text-inherit"
+                >
+                  Terms of Service
+                </a>
+              </li>
             </ul>
           </div>
 
@@ -119,15 +135,29 @@ export const Footer: React.FC = () => {
             &copy; {currentYear} bherville. Elder Scrolls Online is a registered
             trademark of ZeniMax Media Inc.
           </p>
-          <a
-            href="https://gitlab.com/bherville/mundus"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-amber-400 transition-colors no-underline text-inherit flex items-center gap-2"
-          >
-            <GitFork className="w-4 h-4" />
-            <span>GitLab bherville/mundus</span>
-          </a>
+          <div className="flex items-center gap-6">
+            <a
+              href="https://apps.bherville.com/mundus/privacy"
+              className="hover:text-amber-400 transition-colors no-underline text-inherit"
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="https://apps.bherville.com/mundus/terms"
+              className="hover:text-amber-400 transition-colors no-underline text-inherit"
+            >
+              Terms of Service
+            </a>
+            <a
+              href="https://gitlab.com/bherville/mundus"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-amber-400 transition-colors no-underline text-inherit flex items-center gap-2"
+            >
+              <GitFork className="w-4 h-4" />
+              <span>GitLab bherville/mundus</span>
+            </a>
+          </div>
         </div>
       </div>
     </footer>

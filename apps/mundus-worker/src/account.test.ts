@@ -714,4 +714,36 @@ describe("Mundus Account & Better Auth Integration", () => {
       globalThis.fetch = origFetch;
     }
   });
+
+  it("serves Google OAuth verification Privacy Policy and Terms of Service pages", async () => {
+    for (const path of ["/mundus/privacy", "/privacy"]) {
+      const res = await worker.fetch(
+        new Request(`https://apps.bherville.com${path}`),
+        env,
+        {},
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toContain("text/html");
+      const html = await res.text();
+      expect(html).toContain("Privacy Policy");
+      expect(html).toContain("Google API Services User Data Policy");
+      expect(html).toContain("Limited Use");
+      expect(html).toContain("https://www.googleapis.com/auth/drive.file");
+      expect(html).toContain("https://apps.bherville.com/mundus/terms");
+    }
+
+    for (const path of ["/mundus/terms", "/terms"]) {
+      const res = await worker.fetch(
+        new Request(`https://apps.bherville.com${path}`),
+        env,
+        {},
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Content-Type")).toContain("text/html");
+      const html = await res.text();
+      expect(html).toContain("Terms of Service");
+      expect(html).toContain("MIT License");
+      expect(html).toContain("https://apps.bherville.com/mundus/privacy");
+    }
+  });
 });
