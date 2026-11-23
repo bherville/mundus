@@ -1,5 +1,7 @@
 # mundus-cli
 
+## 0.79.0
+
 ## 0.78.1
 
 ### Patch Changes
