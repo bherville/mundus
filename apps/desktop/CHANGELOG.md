@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.83.1
+
+### Fixes
+
+- **False-Positive Lua Error Filtering**: Automatically filter out `LibDebugLogger`'s harmless `TimeSync.lua` (`Time Sync`) startup calibration error from Error Logs, Diagnostics exports, and CLI reports so only genuine addon issues are shown. [Help: troubleshooting-and-performance#error-logs]
+
 ## 0.83.0
 
 ### Features
