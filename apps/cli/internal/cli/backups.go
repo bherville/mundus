@@ -65,6 +65,17 @@ var backupListCmd = &cobra.Command{
 	Run:   runListSnapshots,
 }
 
+func formatBackupLocation(loc string) string {
+	switch strings.ToLower(strings.TrimSpace(loc)) {
+	case "synced", "both":
+		return "Local & Cloud"
+	case "cloud":
+		return "Cloud"
+	default:
+		return "Local"
+	}
+}
+
 func runListSnapshots(cmd *cobra.Command, args []string) {
 	ctx, err := InitContext()
 	if err != nil {
@@ -87,11 +98,8 @@ func runListSnapshots(cmd *cobra.Command, args []string) {
 	var rows [][]string
 	for _, b := range backups {
 		sizeStr := fmt.Sprintf("%.2f MB", float64(b.Size)/(1024*1024))
-		loc := b.Location
-		if loc == "" {
-			loc = "local"
-		}
-		destLabel := loc
+		locLabel := formatBackupLocation(b.Location)
+		destLabel := locLabel
 		if len(b.Destinations) > 0 {
 			destLabel = strings.Join(b.Destinations, ", ")
 		}
@@ -101,7 +109,7 @@ func runListSnapshots(cmd *cobra.Command, args []string) {
 		}
 		rows = append(rows, []string{
 			b.Filename,
-			loc,
+			locLabel,
 			destLabel,
 			enc,
 			sizeStr,
@@ -129,7 +137,7 @@ func splitDestinationFlags(values []string) []string {
 
 var backupCreateCmd = &cobra.Command{
 	Use:   "create [name]",
-	Short: "Create a new backup checkpoint across local and/or selected cloud destinations",
+	Short: "Create a new backup across local and/or selected cloud destinations",
 	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		name := ""
@@ -152,7 +160,7 @@ var backupCreateCmd = &cobra.Command{
 			PrintError(err)
 			return
 		}
-		headers := []string{"SNAPSHOT", "DESTINATION", "PROVIDER", "STATUS", "ERROR"}
+		headers := []string{"BACKUP", "DESTINATION", "PROVIDER", "STATUS", "ERROR"}
 		rows := make([][]string, 0, len(res.Results))
 		for _, r := range res.Results {
 			st := "ok"
@@ -169,7 +177,7 @@ var backupCreateCmd = &cobra.Command{
 
 var backupUploadCmd = &cobra.Command{
 	Use:   "upload [filename]",
-	Short: "Upload an existing backup snapshot to one or more configured cloud destinations",
+	Short: "Upload an existing backup to one or more configured cloud destinations",
 	Args:  cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		filename := args[0]
@@ -188,7 +196,7 @@ var backupUploadCmd = &cobra.Command{
 			PrintError(err)
 			return
 		}
-		headers := []string{"SNAPSHOT", "DESTINATION", "PROVIDER", "STATUS", "ERROR"}
+		headers := []string{"BACKUP", "DESTINATION", "PROVIDER", "STATUS", "ERROR"}
 		rows := make([][]string, 0, len(res.Results))
 		for _, r := range res.Results {
 			st := "ok"
@@ -218,7 +226,7 @@ func runRestoreSnapshot(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	fmt.Fprintf(OutWriter, "Restoring snapshot '%s'...\n", filename)
+	fmt.Fprintf(OutWriter, "Restoring backup '%s'...\n", filename)
 	res, err := ctx.BackupManager.RestoreBackupWithResult(filename)
 	if err != nil {
 		PrintError(err)
@@ -228,7 +236,7 @@ func runRestoreSnapshot(cmd *cobra.Command, args []string) {
 		fmt.Fprintf(OutWriter, "Restored successfully. Missing addons queued/available to install: %s\n", strings.Join(res.MissingAddonIDs, ", "))
 		return
 	}
-	fmt.Fprintln(OutWriter, "Snapshot restored successfully.")
+	fmt.Fprintln(OutWriter, "Backup restored successfully.")
 }
 
 var backupDeleteCmd = &cobra.Command{
@@ -251,7 +259,7 @@ func runDeleteSnapshot(cmd *cobra.Command, args []string) {
 		PrintError(err)
 		return
 	}
-	headers := []string{"SNAPSHOT", "DESTINATION", "STATUS", "ERROR"}
+	headers := []string{"BACKUP", "DESTINATION", "STATUS", "ERROR"}
 	rows := make([][]string, 0, len(res.Results))
 	for _, r := range res.Results {
 		st := "deleted"
@@ -707,7 +715,7 @@ var syncNowCmd = &cobra.Command{
 			PrintError(err)
 			return
 		}
-		headers := []string{"ACTION", "REVISION", "SNAPSHOT"}
+		headers := []string{"ACTION", "REVISION", "BACKUP"}
 		rows := [][]string{
 			{res.Action, fmt.Sprintf("%d", res.Revision), res.SnapshotName},
 		}
@@ -719,20 +727,20 @@ var syncNowCmd = &cobra.Command{
 
 var syncHistoryCmd = &cobra.Command{
 	Use:   "history",
-	Short: "List rolling version history snapshots",
+	Short: "List rolling version history backups",
 	Run:   runListSnapshots,
 }
 
 var syncRestoreCmd = &cobra.Command{
 	Use:   "restore [filename]",
-	Short: "Roll back to a specific version history snapshot",
+	Short: "Roll back to a specific version history backup",
 	Args:  cobra.ExactArgs(1),
 	Run:   runRestoreSnapshot,
 }
 
 var syncDeleteCmd = &cobra.Command{
 	Use:   "delete [filename]",
-	Short: "Delete a version history snapshot",
+	Short: "Delete a version history backup",
 	Args:  cobra.ExactArgs(1),
 	Run:   runDeleteSnapshot,
 }
@@ -938,7 +946,7 @@ var syncDisconnectGDriveCmd = &cobra.Command{
 func init() {
 	backupCreateCmd.Flags().StringSliceVar(&backupDestinationsFlag, "destinations", nil, "Target destination IDs (e.g. local,dest-1,dest-2)")
 	backupCreateCmd.Flags().BoolVar(&backupLocalOnlyFlag, "local-only", false, "Save backup only to local storage")
-	backupUploadCmd.Flags().StringSliceVar(&backupDestinationsFlag, "destinations", nil, "Target cloud destination IDs to upload this snapshot to")
+	backupUploadCmd.Flags().StringSliceVar(&backupDestinationsFlag, "destinations", nil, "Target cloud destination IDs to upload this backup to")
 	backupDeleteCmd.Flags().StringSliceVar(&deleteDestinationsFlag, "destinations", nil, "Delete only from the specified destination IDs (defaults to all)")
 	syncDeleteCmd.Flags().StringSliceVar(&deleteDestinationsFlag, "destinations", nil, "Delete only from the specified destination IDs (defaults to all)")
 

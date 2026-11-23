@@ -150,7 +150,7 @@ mundus-cli backup
 
 ## `mundus-cli backup create`
 
-Create a new backup checkpoint across local and/or selected cloud destinations
+Create a new backup across local and/or selected cloud destinations
 
 ```bash
 mundus-cli backup create [name] [flags]
@@ -304,7 +304,7 @@ mundus-cli backup restore [filename]
 
 ## `mundus-cli backup upload`
 
-Upload an existing backup snapshot to one or more configured cloud destinations
+Upload an existing backup to one or more configured cloud destinations
 
 ```bash
 mundus-cli backup upload [filename] [flags]
@@ -314,7 +314,7 @@ mundus-cli backup upload [filename] [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--destinations` | - | `[]` | Target cloud destination IDs to upload this snapshot to |
+| `--destinations` | - | `[]` | Target cloud destination IDs to upload this backup to |
 
 ## `mundus-cli characters`
 
@@ -1361,7 +1361,7 @@ mundus-cli sync auth-gdrive
 
 ## `mundus-cli sync delete`
 
-Delete a version history snapshot
+Delete a version history backup
 
 ```bash
 mundus-cli sync delete [filename] [flags]
@@ -1530,7 +1530,7 @@ mundus-cli sync encrypt unlock [passphrase-or-recovery-key]
 
 ## `mundus-cli sync history`
 
-List rolling version history snapshots
+List rolling version history backups
 
 ```bash
 mundus-cli sync history
@@ -1554,7 +1554,7 @@ mundus-cli sync now [flags]
 
 ## `mundus-cli sync restore`
 
-Roll back to a specific version history snapshot
+Roll back to a specific version history backup
 
 ```bash
 mundus-cli sync restore [filename]

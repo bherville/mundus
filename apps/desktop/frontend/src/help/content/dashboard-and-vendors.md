@@ -21,7 +21,7 @@ The Command Center features a widget-based layout with modular cards:
 
 1. **Addon Inventory & Updates**: Quickly see total installed addons, pending updates, and trigger a one-click scan or update.
 2. **Active Environment**: Displays the current ESO scope (`Live`, `PTS`, or custom environment) and directs you to profile loadouts.
-3. **Data Protection**: Tracks your SavedVariables snapshots and local/cloud backup status with a one-click **Quick Snapshot** action.
+3. **Data Protection**: Tracks your SavedVariables backups and local/cloud backup status with a **Create Backup** action.
 4. **Weekly Reset Tracker**: Displays active vendor inventories, locations, and real-time countdown timers.
 
 ### Customizing Visible Cards
