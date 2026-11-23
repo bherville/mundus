@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.78.1
+
+### Fixes
+
+- **Display Timezone & Clock Format Sync**: Fixed a JSON decoding error that prevented Mundus Desktop and the CLI from loading or saving your synced Display Timezone and Clock Format preferences in Account & Sync settings. [Help: mundus-account#synced-preferences]
+
 ## 0.78.0
 
 ### Features
