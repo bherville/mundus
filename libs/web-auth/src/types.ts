@@ -24,7 +24,7 @@ export interface UserPreferencesPayload {
     desktop?: Record<string, unknown>;
     [namespace: string]: unknown;
   };
-  updated_at?: string | null;
+  updated_at?: number | null;
 }
 
 export interface UserPreferencesPatch {

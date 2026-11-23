@@ -102,7 +102,7 @@ type AccountPreferences struct {
 	Timezone    string                `json:"timezone"`
 	TimeFormat  string                `json:"time_format"`
 	Preferences AccountPreferencesMap `json:"preferences"`
-	UpdatedAt   string                `json:"updated_at,omitempty"`
+	UpdatedAt   int64                 `json:"updated_at,omitempty"`
 }
 
 // AccountPreferencesPatch represents partial updates sent to PATCH /api/v1/account/preferences.

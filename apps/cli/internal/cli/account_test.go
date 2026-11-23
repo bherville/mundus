@@ -147,6 +147,7 @@ func TestAccountPrefsCLI(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(account.AccountPreferences{
 				Timezone:   "UTC",
 				TimeFormat: "12h",
+				UpdatedAt:  1763900000000,
 			})
 		case http.MethodPatch:
 			var patch account.AccountPreferencesPatch
@@ -154,6 +155,7 @@ func TestAccountPrefsCLI(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(account.AccountPreferences{
 				Timezone:   patch.Timezone,
 				TimeFormat: patch.TimeFormat,
+				UpdatedAt:  1763900000123,
 			})
 		}
 	}))

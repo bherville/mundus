@@ -288,13 +288,8 @@ func TestClient_PreferencesGetAndUpdate(t *testing.T) {
 		}
 		switch r.Method {
 		case http.MethodGet:
-			_ = json.NewEncoder(w).Encode(AccountPreferences{
-				Timezone:   "UTC",
-				TimeFormat: "12h",
-				Preferences: AccountPreferencesMap{
-					Vendors: &VendorsPreferences{Timezone: "UTC", TimeFormat: "12h"},
-				},
-			})
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"timezone":"UTC","time_format":"12h","preferences":{"vendors":{"timezone":"UTC","timeFormat":"12h"}},"updated_at":0}`))
 		case http.MethodPatch:
 			var patch AccountPreferencesPatch
 			if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
@@ -307,6 +302,7 @@ func TestClient_PreferencesGetAndUpdate(t *testing.T) {
 				Preferences: AccountPreferencesMap{
 					Vendors: &VendorsPreferences{Timezone: patch.Timezone, TimeFormat: patch.TimeFormat},
 				},
+				UpdatedAt: 1763900000123,
 			})
 		default:
 			w.WriteHeader(http.StatusMethodNotAllowed)
@@ -321,7 +317,7 @@ func TestClient_PreferencesGetAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetPreferences failed: %v", err)
 	}
-	if prefs.Timezone != "UTC" || prefs.TimeFormat != "12h" {
+	if prefs.Timezone != "UTC" || prefs.TimeFormat != "12h" || prefs.UpdatedAt != 0 {
 		t.Fatalf("unexpected preferences: %+v", prefs)
 	}
 
@@ -332,7 +328,7 @@ func TestClient_PreferencesGetAndUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UpdatePreferences failed: %v", err)
 	}
-	if updated.Timezone != "America/Chicago" || updated.TimeFormat != "24h" {
+	if updated.Timezone != "America/Chicago" || updated.TimeFormat != "24h" || updated.UpdatedAt != 1763900000123 {
 		t.Fatalf("unexpected updated preferences: %+v", updated)
 	}
 }

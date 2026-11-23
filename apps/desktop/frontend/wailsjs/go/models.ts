@@ -50,7 +50,7 @@ export namespace account {
 	    timezone: string;
 	    time_format: string;
 	    preferences: AccountPreferencesMap;
-	    updated_at?: string;
+	    updated_at?: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new AccountPreferences(source);

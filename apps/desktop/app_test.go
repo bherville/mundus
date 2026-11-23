@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -1037,6 +1038,60 @@ func TestApp_CancelAccountAuth_UnblocksInFlightFlow(t *testing.T) {
 	}
 	if ctx2.Err() != nil {
 		t.Fatalf("expected second auth context to remain active, got %v", ctx2.Err())
+	}
+}
+
+func TestApp_AccountPreferences_NumericUpdatedAt(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/account/preferences" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method {
+		case http.MethodGet:
+			_, _ = w.Write([]byte(`{"timezone":"UTC","time_format":"12h","preferences":{"vendors":{"timezone":"UTC","timeFormat":"12h"}},"updated_at":1763900000000}`))
+		case http.MethodPatch:
+			var patch account.AccountPreferencesPatch
+			if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = fmt.Fprintf(w, `{"timezone":%q,"time_format":%q,"preferences":{"vendors":{"timezone":%q,"timeFormat":%q}},"updated_at":1763900000456}`,
+				patch.Timezone, patch.TimeFormat, patch.Timezone, patch.TimeFormat)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	defer ts.Close()
+
+	mock := &mockStore{
+		cfg: store.Config{
+			MundusAccountEnabled: true,
+			AccountSessionToken:  "acct-token-prefs",
+		},
+	}
+
+	app := NewApp("")
+	app.ctx = context.Background()
+	app.storer = mock
+	app.accountc = account.NewClient("acct-token-prefs")
+	app.accountc.SetBaseURL(ts.URL)
+
+	prefs, err := app.GetAccountPreferences()
+	if err != nil {
+		t.Fatalf("GetAccountPreferences failed: %v", err)
+	}
+	if prefs.Timezone != "UTC" || prefs.TimeFormat != "12h" || prefs.UpdatedAt != 1763900000000 {
+		t.Fatalf("unexpected GetAccountPreferences result: %+v", prefs)
+	}
+
+	updated, err := app.UpdateAccountPreferences("America/Chicago", "24h")
+	if err != nil {
+		t.Fatalf("UpdateAccountPreferences failed: %v", err)
+	}
+	if updated.Timezone != "America/Chicago" || updated.TimeFormat != "24h" || updated.UpdatedAt != 1763900000456 {
+		t.Fatalf("unexpected UpdateAccountPreferences result: %+v", updated)
 	}
 }
 

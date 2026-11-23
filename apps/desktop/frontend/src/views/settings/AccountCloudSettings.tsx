@@ -147,8 +147,9 @@ export function AccountCloudSettings() {
 
   // Cloud destination modal / action state
   const [isDestModalOpen, setIsDestModalOpen] = useState(false);
-  const [editingDest, setEditingDest] =
-    useState<store.CloudDestination | null>(null);
+  const [editingDest, setEditingDest] = useState<store.CloudDestination | null>(
+    null,
+  );
   const [testingDestId, setTestingDestId] = useState<string | null>(null);
   const [authingDestId, setAuthingDestId] = useState<string | null>(null);
 
@@ -243,6 +244,8 @@ export function AccountCloudSettings() {
     nextTimezone: string,
     nextFormat: "12h" | "24h",
   ) => {
+    const prevTimezone = prefTimezone;
+    const prevFormat = prefTimeFormat;
     setPrefTimezone(nextTimezone);
     setPrefTimeFormat(nextFormat);
     setIsSavingPrefs(true);
@@ -259,6 +262,8 @@ export function AccountCloudSettings() {
         ),
       );
     } catch (err: any) {
+      setPrefTimezone(prevTimezone);
+      setPrefTimeFormat(prevFormat);
       toast.error(err?.message || "Failed to save cloud preferences");
     } finally {
       setIsSavingPrefs(false);
@@ -1163,7 +1168,9 @@ export function AccountCloudSettings() {
                     : `${effectiveDestinations.filter((d) => d.enabled).length} enabled · ${effectiveDestinations.filter((d) => d.enabled && d.sync_enabled).length} auto-syncing`}
                 </div>
               </div>
-              {effectiveDestinations.some((d) => d.enabled && d.sync_enabled) && (
+              {effectiveDestinations.some(
+                (d) => d.enabled && d.sync_enabled,
+              ) && (
                 <button
                   type="button"
                   disabled={isSyncing}
@@ -1290,7 +1297,7 @@ export function AccountCloudSettings() {
                               <CheckCircle className="w-3.5 h-3.5" />
                               Authenticated with {meta.shortLabel}
                             </span>
-                          ) : (isGDrive || isOneDrive || isDropbox) ? (
+                          ) : isGDrive || isOneDrive || isDropbox ? (
                             <span className="text-amber-300">
                               Authentication required
                             </span>
@@ -1488,9 +1495,7 @@ export function AccountCloudSettings() {
                         onClick={async () => {
                           await removeDestination(dest.id);
                           await fetchConfig();
-                          toast.success(
-                            `Removed ${dest.name || meta.label}`,
-                          );
+                          toast.success(`Removed ${dest.name || meta.label}`);
                         }}
                         className="inline-flex items-center gap-1 px-3 py-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 rounded-lg text-xs font-semibold cursor-pointer ml-auto"
                       >
