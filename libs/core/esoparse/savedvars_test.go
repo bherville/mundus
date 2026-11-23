@@ -130,6 +130,116 @@ MundusReporter_SavedVars =
 	}
 }
 
+func TestParseReporterSavedVars_FiltersBenignTimeSyncProbes(t *testing.T) {
+	// 1. Mixed genuine and benign entries (including exact issue #134 payload and variants)
+	tmpDir := t.TempDir()
+	reporterContent := `
+MundusReporter_SavedVars =
+{
+    ["Errors"] =
+    {
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B\nstack traceback:\n[C]: in function 'error'\nuser:/AddOns/LibDebugLogger/TimeSync.lua:17: in function '(main chunk)'\n<Locals> lib = [table:1]{} </Locals>"] =
+        {
+            ["timestamp"] = 1795135697,
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B\nstack traceback:\n[C]: in function 'error'\nuser:/AddOns/LibDebugLogger/TimeSync.lua:17: in function '(main chunk)'\n<Locals> lib = [table:1]{} </Locals>",
+            ["count"] = 1,
+        },
+        ["addons/LibDebugLogger/TimeSync.lua:42: Time Sync A"] =
+        {
+            ["timestamp"] = 1795135698,
+            ["message"] = "addons/LibDebugLogger/TimeSync.lua:42: Time Sync A",
+            ["count"] = 1,
+        },
+        ["user:\\AddOns\\LIBDEBUGLOGGER\\TimeSync.lua:17: Time Sync B"] =
+        {
+            ["timestamp"] = 1795135699,
+            ["message"] = "\n  user:\\AddOns\\LIBDEBUGLOGGER\\TimeSync.lua:17: Time Sync B",
+            ["count"] = 1,
+        },
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B (key fallback)"] =
+        {
+            ["timestamp"] = 1795135700,
+            ["message"] = "",
+            ["count"] = 1,
+        },
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:29: attempt to index a nil value"] =
+        {
+            ["timestamp"] = 1795135701,
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:29: attempt to index a nil value",
+            ["count"] = 2,
+        },
+        ["user:/AddOns/LibDebugLogger/Main.lua:100: time sync failed"] =
+        {
+            ["timestamp"] = 1795135702,
+            ["message"] = "user:/AddOns/LibDebugLogger/Main.lua:100: time sync failed",
+            ["count"] = 1,
+        },
+        ["user:/AddOns/SomeAddon/Sync.lua:12: time sync error"] =
+        {
+            ["timestamp"] = 1795135703,
+            ["message"] = "user:/AddOns/SomeAddon/Sync.lua:12: time sync error",
+            ["count"] = 1,
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(tmpDir, "!MundusReporter.lua"), []byte(reporterContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	entries, err := ParseReporterSavedVars(tmpDir)
+	if err != nil {
+		t.Fatalf("ParseReporterSavedVars failed: %v", err)
+	}
+
+	if len(entries) != 3 {
+		t.Fatalf("expected 3 genuine entries after filtering benign probes, got %d: %+v", len(entries), entries)
+	}
+
+	wantMessages := map[string]bool{
+		"user:/AddOns/LibDebugLogger/TimeSync.lua:29: attempt to index a nil value": true,
+		"user:/AddOns/LibDebugLogger/Main.lua:100: time sync failed":                true,
+		"user:/AddOns/SomeAddon/Sync.lua:12: time sync error":                       true,
+	}
+	for _, e := range entries {
+		if !wantMessages[e.Message] {
+			t.Errorf("unexpected error entry survived filter: %+v", e)
+		}
+		delete(wantMessages, e.Message)
+	}
+	if len(wantMessages) != 0 {
+		t.Errorf("missing expected genuine errors: %+v", wantMessages)
+	}
+
+	// 2. File containing only Time Sync B returns empty slice and nil error
+	onlyTimeSyncDir := t.TempDir()
+	onlyTimeSyncLua := `
+MundusReporter_SavedVars =
+{
+    ["Errors"] =
+    {
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B"] =
+        {
+            ["timestamp"] = 1795135697,
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B\nstack traceback:\n[C]: in function 'error'",
+            ["count"] = 1,
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(onlyTimeSyncDir, "!MundusReporter.lua"), []byte(onlyTimeSyncLua), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	onlyEntries, err := ParseReporterSavedVars(onlyTimeSyncDir)
+	if err != nil {
+		t.Fatalf("ParseReporterSavedVars failed for only-TimeSync file: %v", err)
+	}
+	if len(onlyEntries) != 0 {
+		t.Errorf("expected empty slice when only Time Sync B is present, got %+v", onlyEntries)
+	}
+}
+
 func TestParseInspectorSavedVars(t *testing.T) {
 	tmpDir := t.TempDir()
 	inspectorContent := `

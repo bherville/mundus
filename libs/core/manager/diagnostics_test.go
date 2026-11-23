@@ -24,12 +24,18 @@ func TestDiagnosticsBundleAndFormatting(t *testing.T) {
 
 	os.WriteFile(filepath.Join(addonDir, "TestAddon", "TestAddon.lua"), []byte("local x = 1"), 0644)
 
-	// Mock Reporter file
+	// Mock Reporter file (includes benign LibDebugLogger Time Sync B probe that must be filtered)
 	mockReporter := `
 MundusReporter_SavedVars =
 {
     ["Errors"] = 
     {
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B"] =
+        {
+            ["timestamp"] = 1795135697,
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B\nstack traceback:\n[C]: in function 'error'\nuser:/AddOns/LibDebugLogger/TimeSync.lua:17: in function '(main chunk)'",
+            ["count"] = 1,
+        },
         ["addons/TestAddon/TestAddon.lua:10: nil error"] = 
         {
             ["timestamp"] = 171234567,
@@ -156,6 +162,9 @@ MundusProfiler_SavedVars =
 	if !strings.Contains(md, "TestAddon") {
 		t.Errorf("missing addon in markdown: %s", md)
 	}
+	if strings.Contains(md, "TimeSync.lua") || strings.Contains(md, "Time Sync B") {
+		t.Errorf("benign LibDebugLogger Time Sync B probe should be omitted from markdown: %s", md)
+	}
 	if !strings.Contains(md, "ZO_Compass_Update") {
 		t.Errorf("missing hook target in markdown: %s", md)
 	}
@@ -170,6 +179,9 @@ MundusProfiler_SavedVars =
 	}
 	if !strings.Contains(string(jsonData), "TestAddon") {
 		t.Errorf("missing addon in json: %s", string(jsonData))
+	}
+	if strings.Contains(string(jsonData), "TimeSync.lua") || strings.Contains(string(jsonData), "Time Sync B") {
+		t.Errorf("benign LibDebugLogger Time Sync B probe should be omitted from json: %s", string(jsonData))
 	}
 
 	// Test ClearErrorLogs

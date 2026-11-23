@@ -155,6 +155,29 @@ func ExtractSuspectedAddon(msg string) string {
 	return rest[:slashIdx]
 }
 
+// firstNonEmptyLine returns the first trimmed non-empty line in s.
+func firstNonEmptyLine(s string) string {
+	for _, line := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
+// isIgnoredReporterError returns true for known intentional, benign startup
+// probe errors (such as LibDebugLogger's TimeSync.lua timestamp calibration)
+// that !MundusReporter intercepts before the originating library suppresses them.
+func isIgnoredReporterError(message string) bool {
+	firstLine := firstNonEmptyLine(message)
+	if firstLine == "" {
+		return false
+	}
+	normalized := strings.ReplaceAll(strings.ToLower(firstLine), "\\", "/")
+	return strings.Contains(normalized, "libdebuglogger/timesync.lua") &&
+		strings.Contains(normalized, "time sync")
+}
+
 // ParseReporterSavedVars parses !MundusReporter.lua and extracts error log entries.
 func ParseReporterSavedVars(svPath string) ([]ReporterErrorEntry, error) {
 	filePath := filepath.Join(svPath, "!MundusReporter.lua")
@@ -191,6 +214,9 @@ func ParseReporterSavedVars(svPath string) ([]ReporterErrorEntry, error) {
 		msg, _ := itemTbl.GetString("message")
 		if msg == "" {
 			msg = entry.Key.String()
+		}
+		if isIgnoredReporterError(msg) {
+			continue
 		}
 		ts, _ := itemTbl.GetInt("timestamp")
 		countVal, _ := itemTbl.GetInt("count")

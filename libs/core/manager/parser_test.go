@@ -58,6 +58,46 @@ MundusReporter_SavedVars =
 	}
 }
 
+func TestParseReporterSavedVars_FiltersTimeSyncB(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	mockLua := `
+MundusReporter_SavedVars =
+{
+    ["Errors"] =
+    {
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B"] =
+        {
+            ["timestamp"] = 1795135697,
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B\nstack traceback:\n[C]: in function 'error'\nuser:/AddOns/LibDebugLogger/TimeSync.lua:17: in function '(main chunk)'",
+            ["count"] = 1,
+        },
+        ["addons/MyAddon/MyAddon.lua:25: attempt to call a nil value"] =
+        {
+            ["timestamp"] = 171234567,
+            ["message"] = "addons/MyAddon/MyAddon.lua:25: attempt to call a nil value",
+            ["count"] = 5,
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(tmpDir, "!MundusReporter.lua"), []byte(mockLua), 0644); err != nil {
+		t.Fatalf("failed to write mock file: %v", err)
+	}
+
+	entries, err := manager.ParseReporterSavedVars(tmpDir)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if len(entries) != 1 {
+		t.Fatalf("expected 1 genuine entry after filtering Time Sync B, got %d: %+v", len(entries), entries)
+	}
+	if entries[0].SuspectedAddon != "MyAddon" {
+		t.Errorf("expected suspected addon MyAddon, got %q", entries[0].SuspectedAddon)
+	}
+}
+
 func TestParseInspectorSavedVars(t *testing.T) {
 	tmpDir, err := os.MkdirTemp("", "mundus_test")
 	if err != nil {
