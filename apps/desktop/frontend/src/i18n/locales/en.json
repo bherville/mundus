@@ -164,7 +164,7 @@
       "mundusAccountTitle": "Enable Mundus Account Sign-In",
       "mundusAccountDesc": "Allow signing in and linking Google or GitLab identities with Mundus via apps.bherville.com.",
       "cloudBackupsTitle": "Enable Remote Cloud Sync & Backups",
-      "cloudBackupsDesc": "Allow uploading and downloading encrypted or standard sync archives to your Google Drive or Amazon S3 storage. Local checkpoints still work if disabled.",
+      "cloudBackupsDesc": "Allow uploading and downloading encrypted or standard sync archives to your configured cloud storage destinations (Google Drive, OneDrive, Dropbox, S3, or Azure Storage). Local checkpoints still work if disabled.",
       "socialSummaryTitle": "Social Profile & Account Recovery",
       "socialSummaryDesc": "Claim a unique @handle or sign in under Settings -> Account & Sync.",
       "socialManageInAccount": "Manage your display name, discovery email, Portable Recovery Key, and active sessions in Account & Sync.",

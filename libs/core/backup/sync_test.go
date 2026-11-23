@@ -31,7 +31,9 @@ func TestSync_MultiMachineLifecycleAndConflict(t *testing.T) {
 	st1 := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled: true,
-			CloudProvider:       "gdrive",
+			CloudDestinations: []store.CloudDestination{
+				{ID: "gd-1", Provider: "gdrive", Enabled: true, SyncEnabled: true},
+			},
 			BackupPath:          m1Bak,
 			SyncRetentionCount:  2,
 			Contexts: map[string]store.Context{
@@ -76,7 +78,9 @@ func TestSync_MultiMachineLifecycleAndConflict(t *testing.T) {
 	st2 := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled: true,
-			CloudProvider:       "gdrive",
+			CloudDestinations: []store.CloudDestination{
+				{ID: "gd-1", Provider: "gdrive", Enabled: true, SyncEnabled: true},
+			},
 			BackupPath:          m2Bak,
 			SyncRetentionCount:  2,
 			Contexts: map[string]store.Context{

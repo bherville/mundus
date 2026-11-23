@@ -19,7 +19,6 @@ describe("CreateBackupModal", () => {
       config: {
         setup_complete: true,
         cloud_backups_enabled: true,
-        cloud_provider: "local",
       } as any,
     });
 

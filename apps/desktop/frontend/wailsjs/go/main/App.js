@@ -14,10 +14,6 @@ export function ApplyAppUpdate(arg1) {
   return window['go']['main']['App']['ApplyAppUpdate'](arg1);
 }
 
-export function AuthenticateGDrive() {
-  return window['go']['main']['App']['AuthenticateGDrive']();
-}
-
 export function AutoDetectContexts(arg1) {
   return window['go']['main']['App']['AutoDetectContexts'](arg1);
 }
@@ -84,10 +80,6 @@ export function DeleteSocialNotification(arg1) {
 
 export function DisableBackupEncryption() {
   return window['go']['main']['App']['DisableBackupEncryption']();
-}
-
-export function DisconnectGDrive() {
-  return window['go']['main']['App']['DisconnectGDrive']();
 }
 
 export function DuplicateProfile(arg1, arg2) {

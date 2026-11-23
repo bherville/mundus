@@ -83,7 +83,9 @@ func TestManager_GetBackupPath(t *testing.T) {
 func TestManager_GetBackupPath_CloudProvider(t *testing.T) {
 	mock := &mockStorerForBackup{
 		config: store.Config{
-			CloudProvider: "gdrive",
+			CloudDestinations: []store.CloudDestination{
+				{ID: "gd-1", Provider: "gdrive", Enabled: true, SyncEnabled: true},
+			},
 		},
 		context: "Live",
 	}
@@ -426,14 +428,20 @@ func TestGDriveStorage_AllMethods(t *testing.T) {
 	}
 	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, redirectCli)
 
+	dest := store.CloudDestination{
+		ID:         "gd-1",
+		Provider:   "gdrive",
+		Enabled:    true,
+		OAuthToken: `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+	}
 	st := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled: true,
-			GDriveToken:         `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+			CloudDestinations:   []store.CloudDestination{dest},
 		},
 	}
 
-	gdriveStorage, err := NewGDriveStorage(ctx, st, "MundusBackups")
+	gdriveStorage, err := NewGDriveStorage(ctx, st, nil, dest, "MundusBackups")
 	if err != nil {
 		t.Fatalf("NewGDriveStorage failed: %v", err)
 	}
@@ -486,22 +494,24 @@ func TestGDriveStorage_AllMethods(t *testing.T) {
 func TestGetGDriveClient_InvalidToken(t *testing.T) {
 	st := &mockStorerForBackup{
 		config: store.Config{
-			GDriveToken: "invalid-json",
+			CloudBackupsEnabled: true,
 		},
 	}
-	_, err := GetGDriveClient(context.Background(), st)
+	_, err := GetGDriveClientForDestination(context.Background(), st, nil, store.CloudDestination{
+		ID:         "gd-1",
+		Provider:   "gdrive",
+		OAuthToken: "invalid-json",
+	})
 	if err == nil {
-		t.Error("Expected error for invalid GDriveToken JSON")
+		t.Error("Expected error for invalid OAuthToken JSON")
 	}
 
-	st2 := &mockStorerForBackup{
-		config: store.Config{
-			GDriveToken: "",
-		},
-	}
-	_, err = GetGDriveClient(context.Background(), st2)
+	_, err = GetGDriveClientForDestination(context.Background(), st, nil, store.CloudDestination{
+		ID:       "gd-2",
+		Provider: "gdrive",
+	})
 	if err == nil {
-		t.Error("Expected error for empty GDriveToken")
+		t.Error("Expected error for empty OAuthToken")
 	}
 }
 
@@ -516,15 +526,21 @@ func TestGDriveStorage_API_Errors(t *testing.T) {
 	}
 	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, redirectCli)
 
+	dest := store.CloudDestination{
+		ID:         "gd-1",
+		Provider:   "gdrive",
+		Enabled:    true,
+		OAuthToken: `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+	}
 	st := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled: true,
-			GDriveToken:         `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+			CloudDestinations:   []store.CloudDestination{dest},
 		},
 	}
 
 	// 1. NewGDriveStorage fails because folder search returns 500
-	_, err := NewGDriveStorage(ctx, st, "MundusBackups")
+	_, err := NewGDriveStorage(ctx, st, nil, dest, "MundusBackups")
 	if err == nil {
 		t.Error("Expected error when API returns 500")
 	}
@@ -583,9 +599,16 @@ func TestBackupManager_GetStorage_Cloud(t *testing.T) {
 	stS3 := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled: true,
-			CloudProvider:       "s3",
-			S3Config: store.S3Config{
-				Bucket: "my-bucket",
+			CloudDestinations: []store.CloudDestination{
+				{
+					ID:          "s3-1",
+					Provider:    "s3",
+					Enabled:     true,
+					SyncEnabled: true,
+					S3Config: &store.S3Config{
+						Bucket: "my-bucket",
+					},
+				},
 			},
 		},
 	}
@@ -598,12 +621,19 @@ func TestBackupManager_GetStorage_Cloud(t *testing.T) {
 		t.Errorf("Unexpected location for S3: %s", loc)
 	}
 
-	// GDrive (triggers error in NewGDriveStorage since no network, but covers switch case in getStorage)
+	// GDrive (triggers error in NewGDriveStorage since no network, but covers driver dispatch in getStorage)
 	stGD := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled: true,
-			CloudProvider:       "gdrive",
-			GDriveToken:         `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+			CloudDestinations: []store.CloudDestination{
+				{
+					ID:          "gd-1",
+					Provider:    "gdrive",
+					Enabled:     true,
+					SyncEnabled: true,
+					OAuthToken:  `{"access_token":"dummy","token_type":"Bearer","refresh_token":"dummy","expiry":"2099-01-01T00:00:00Z"}`,
+				},
+			},
 		},
 	}
 	mgrGD := NewManager(stGD)
@@ -711,7 +741,14 @@ func TestGetGDriveClientWithAccount(t *testing.T) {
 	accClient := account.NewClient("acc-session-tok")
 	accClient.SetBaseURL(ts.URL)
 
-	// 1. GitLab-only user without legacy GDriveToken should get link prompt error
+	gdAccountDest := store.CloudDestination{
+		ID:         "gd-acc",
+		Provider:   "gdrive",
+		Enabled:    true,
+		UseAccount: true,
+	}
+
+	// 1. GitLab-only user without OAuthToken should get link prompt error
 	stGitLabOnly := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled:  true,
@@ -720,9 +757,10 @@ func TestGetGDriveClientWithAccount(t *testing.T) {
 			AccountLinkedProviders: []store.AccountLinkedProvider{
 				{Provider: "gitlab", AccountID: "123"},
 			},
+			CloudDestinations: []store.CloudDestination{gdAccountDest},
 		},
 	}
-	if _, err := GetGDriveClientWithAccount(context.Background(), stGitLabOnly, accClient); err == nil || !strings.Contains(err.Error(), "linking your Google account") {
+	if _, err := GetGDriveClientForDestination(context.Background(), stGitLabOnly, accClient, gdAccountDest); err == nil || !strings.Contains(err.Error(), "linking your Google account") {
 		t.Fatalf("expected link Google prompt error, got: %v", err)
 	}
 
@@ -735,11 +773,12 @@ func TestGetGDriveClientWithAccount(t *testing.T) {
 			AccountLinkedProviders: []store.AccountLinkedProvider{
 				{Provider: "google", AccountID: "g-1", HasDriveScope: true},
 			},
+			CloudDestinations: []store.CloudDestination{gdAccountDest},
 		},
 	}
-	cli, err := GetGDriveClientWithAccount(context.Background(), stGoogleLinked, accClient)
+	cli, err := GetGDriveClientForDestination(context.Background(), stGoogleLinked, accClient, gdAccountDest)
 	if err != nil {
-		t.Fatalf("GetGDriveClientWithAccount failed: %v", err)
+		t.Fatalf("GetGDriveClientForDestination failed: %v", err)
 	}
 	if cli == nil {
 		t.Fatal("expected non-nil http client")
@@ -857,13 +896,20 @@ func TestCloudBackups_PrivacyOptOutEnforcement(t *testing.T) {
 	st := &mockStorerForBackup{
 		config: store.Config{
 			CloudBackupsEnabled: false,
-			CloudProvider:       "s3",
-			S3Config: store.S3Config{
-				Bucket:    "bkt",
-				Region:    "us-east-1",
-				AccessKey: "ak",
-				SecretKey: "sk",
-				Endpoint:  ts.URL,
+			CloudDestinations: []store.CloudDestination{
+				{
+					ID:          "s3-1",
+					Provider:    "s3",
+					Enabled:     true,
+					SyncEnabled: true,
+					S3Config: &store.S3Config{
+						Bucket:    "bkt",
+						Region:    "us-east-1",
+						AccessKey: "ak",
+						SecretKey: "sk",
+						Endpoint:  ts.URL,
+					},
+				},
 			},
 		},
 	}

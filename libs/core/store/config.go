@@ -60,13 +60,6 @@ type Config struct {
 	Contexts                    map[string]Context      `json:"contexts" mapstructure:"contexts"`
 	DefaultContext              string                  `json:"default_context" mapstructure:"default_context"`
 	BackupPath                  string                  `json:"backup_path" mapstructure:"backup_path"`
-	CloudProvider               string                  `json:"cloud_provider" mapstructure:"cloud_provider"` // "local", "gdrive", "onedrive", "dropbox", "s3", "azure"
-	CloudBackupPrefix           string                  `json:"cloud_backup_prefix" mapstructure:"cloud_backup_prefix"`
-	S3Config                    S3Config                `json:"s3_config" mapstructure:"s3_config"`
-	AzureConfig                 AzureStorageConfig      `json:"azure_config,omitempty" mapstructure:"azure_config"`
-	GDriveToken                 string                  `json:"gdrive_token" mapstructure:"gdrive_token"`
-	OneDriveToken               string                  `json:"onedrive_token,omitempty" mapstructure:"onedrive_token"`
-	DropboxToken                string                  `json:"dropbox_token,omitempty" mapstructure:"dropbox_token"`
 	CloudDestinations           []CloudDestination      `json:"cloud_destinations,omitempty" mapstructure:"cloud_destinations"`
 	ActiveBackend               string                  `json:"active_backend" mapstructure:"active_backend"`
 	APIKeys                     map[string]string       `json:"api_keys" mapstructure:"api_keys"`
@@ -171,81 +164,32 @@ type AccountLinkedProvider struct {
 	HasOneDriveScope bool     `json:"has_onedrive_scope,omitempty" mapstructure:"has_onedrive_scope"`
 }
 
-// IsCloudProvider returns true if provider identifies a supported remote cloud storage provider.
-func IsCloudProvider(provider string) bool {
-	switch provider {
-	case "gdrive", "onedrive", "dropbox", "s3", "azure":
-		return true
-	default:
-		return false
-	}
+var cloudProviderDisplayNames = map[string]string{
+	"gdrive":   "Google Drive",
+	"onedrive": "Microsoft OneDrive",
+	"dropbox":  "Dropbox",
+	"s3":       "S3 Compatible",
+	"azure":    "Azure Storage",
 }
 
-// LegacyDestinationID returns the deterministic destination ID synthesized from a legacy single-provider Config.
-func LegacyDestinationID(provider string) string {
-	return "legacy-" + provider
+// IsCloudProvider returns true if provider identifies a supported remote cloud storage provider.
+func IsCloudProvider(provider string) bool {
+	_, ok := cloudProviderDisplayNames[provider]
+	return ok
 }
 
 // DefaultCloudDestinationName returns a human-friendly default label for a cloud provider.
 func DefaultCloudDestinationName(provider string) string {
-	switch provider {
-	case "gdrive":
-		return "Google Drive"
-	case "onedrive":
-		return "Microsoft OneDrive"
-	case "dropbox":
-		return "Dropbox"
-	case "s3":
-		return "S3 Compatible"
-	case "azure":
-		return "Azure Storage"
-	default:
-		return provider
+	if label, ok := cloudProviderDisplayNames[provider]; ok {
+		return label
 	}
+	return provider
 }
 
-// EffectiveCloudDestinations returns all configured remote cloud destinations.
-// When CloudDestinations is empty and legacy single-provider fields are set, it synthesizes a migrated entry.
-func (c Config) EffectiveCloudDestinations() []CloudDestination {
-	if len(c.CloudDestinations) > 0 {
-		out := make([]CloudDestination, len(c.CloudDestinations))
-		copy(out, c.CloudDestinations)
-		return out
-	}
-	if !IsCloudProvider(c.CloudProvider) {
-		return nil
-	}
-	dest := CloudDestination{
-		ID:          LegacyDestinationID(c.CloudProvider),
-		Name:        DefaultCloudDestinationName(c.CloudProvider),
-		Provider:    c.CloudProvider,
-		Enabled:     true,
-		SyncEnabled: true,
-		Prefix:      c.CloudBackupPrefix,
-	}
-	switch c.CloudProvider {
-	case "gdrive":
-		dest.OAuthToken = c.GDriveToken
-		dest.UseAccount = true
-	case "onedrive":
-		dest.OAuthToken = c.OneDriveToken
-		dest.UseAccount = true
-	case "dropbox":
-		dest.OAuthToken = c.DropboxToken
-	case "s3":
-		s3Copy := c.S3Config
-		dest.S3Config = &s3Copy
-	case "azure":
-		azCopy := c.AzureConfig
-		dest.AzureConfig = &azCopy
-	}
-	return []CloudDestination{dest}
-}
-
-// EnabledCloudDestinations returns all remote destinations that are enabled.
+// EnabledCloudDestinations returns all configured remote destinations that are enabled.
 func (c Config) EnabledCloudDestinations() []CloudDestination {
 	var out []CloudDestination
-	for _, d := range c.EffectiveCloudDestinations() {
+	for _, d := range c.CloudDestinations {
 		if d.Enabled && IsCloudProvider(d.Provider) {
 			out = append(out, d)
 		}
@@ -274,40 +218,14 @@ func (c Config) HasSyncCloudDestinations() bool {
 	return len(c.SyncEnabledDestinations()) > 0
 }
 
-// FindCloudDestination looks up a destination by ID within EffectiveCloudDestinations.
+// FindCloudDestination looks up a destination by ID within CloudDestinations.
 func (c Config) FindCloudDestination(id string) (CloudDestination, int, bool) {
-	for i, d := range c.EffectiveCloudDestinations() {
+	for i, d := range c.CloudDestinations {
 		if d.ID == id {
 			return d, i, true
 		}
 	}
 	return CloudDestination{}, -1, false
-}
-
-// SyncLegacyProviderField keeps legacy CloudProvider aligned with CloudDestinations for backward compatibility.
-func (c *Config) SyncLegacyProviderField() {
-	if c == nil {
-		return
-	}
-	if len(c.CloudDestinations) == 0 {
-		if !IsCloudProvider(c.CloudProvider) {
-			c.CloudProvider = "local"
-		}
-		return
-	}
-	for _, d := range c.CloudDestinations {
-		if d.Enabled && d.SyncEnabled && IsCloudProvider(d.Provider) {
-			c.CloudProvider = d.Provider
-			return
-		}
-	}
-	for _, d := range c.CloudDestinations {
-		if d.Enabled && IsCloudProvider(d.Provider) {
-			c.CloudProvider = d.Provider
-			return
-		}
-	}
-	c.CloudProvider = "local"
 }
 
 // WidgetInstanceConfig represents a single widget's persisted state on a surface.

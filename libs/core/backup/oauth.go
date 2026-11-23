@@ -198,8 +198,8 @@ func runLoopbackPKCEOAuthFlow(
 	return token, nil
 }
 
-func saveDestinationOAuthToken(storer store.LocalStorer, destID, provider string, token *oauth2.Token) error {
-	if storer == nil || token == nil {
+func saveDestinationOAuthToken(storer store.LocalStorer, destID string, token *oauth2.Token) error {
+	if storer == nil || token == nil || destID == "" {
 		return nil
 	}
 	tokenBytes, err := json.Marshal(token)
@@ -213,37 +213,28 @@ func saveDestinationOAuthToken(storer store.LocalStorer, destID, provider string
 		return err
 	}
 
-	if destID != "" {
-		for i := range cfg.CloudDestinations {
-			if cfg.CloudDestinations[i].ID == destID {
-				cfg.CloudDestinations[i].OAuthToken = tokenJSON
-				break
-			}
+	updated := false
+	for i := range cfg.CloudDestinations {
+		if cfg.CloudDestinations[i].ID == destID {
+			cfg.CloudDestinations[i].OAuthToken = tokenJSON
+			updated = true
+			break
 		}
 	}
-
-	if destID == "" || destID == store.LegacyDestinationID(provider) {
-		switch provider {
-		case "gdrive":
-			cfg.GDriveToken = tokenJSON
-		case "onedrive":
-			cfg.OneDriveToken = tokenJSON
-		case "dropbox":
-			cfg.DropboxToken = tokenJSON
-		}
+	if !updated {
+		return fmt.Errorf("cloud destination %q not found", destID)
 	}
 
 	return storer.SaveConfig(cfg)
 }
 
 type persistingTokenSource struct {
-	mu       sync.Mutex
-	base     oauth2.TokenSource
-	storer   store.LocalStorer
-	destID   string
-	provider string
-	lastAcc  string
-	lastRef  string
+	mu      sync.Mutex
+	base    oauth2.TokenSource
+	storer  store.LocalStorer
+	destID  string
+	lastAcc string
+	lastRef string
 }
 
 func (p *persistingTokenSource) Token() (*oauth2.Token, error) {
@@ -262,15 +253,9 @@ func (p *persistingTokenSource) Token() (*oauth2.Token, error) {
 	p.mu.Unlock()
 
 	if changed && p.storer != nil {
-		_ = saveDestinationOAuthToken(p.storer, p.destID, p.provider, tok)
+		_ = saveDestinationOAuthToken(p.storer, p.destID, tok)
 	}
 	return tok, nil
-}
-
-// AuthenticateGDrive starts a local web server, opens the browser to authenticate with Google,
-// catches the callback, and saves the resulting token to the config.
-func AuthenticateGDrive(storer store.LocalStorer) error {
-	return AuthenticateGDriveDestination(storer, "")
 }
 
 // AuthenticateGDriveDestination authenticates a Google Drive destination via standalone OAuth2 PKCE.
@@ -285,7 +270,7 @@ func AuthenticateGDriveDestination(storer store.LocalStorer, destID string) erro
 	if err != nil {
 		return err
 	}
-	return saveDestinationOAuthToken(storer, destID, "gdrive", token)
+	return saveDestinationOAuthToken(storer, destID, token)
 }
 
 // AuthenticateOneDriveDestination authenticates a Microsoft OneDrive destination via standalone OAuth2 PKCE.
@@ -303,7 +288,7 @@ func AuthenticateOneDriveDestination(storer store.LocalStorer, destID, customCli
 	if err != nil {
 		return err
 	}
-	return saveDestinationOAuthToken(storer, destID, "onedrive", token)
+	return saveDestinationOAuthToken(storer, destID, token)
 }
 
 // AuthenticateDropboxDestination authenticates a Dropbox destination via standalone OAuth2 PKCE.
@@ -328,69 +313,31 @@ func AuthenticateDropboxDestination(storer store.LocalStorer, destID, customClie
 	if err != nil {
 		return err
 	}
-	return saveDestinationOAuthToken(storer, destID, "dropbox", token)
+	return saveDestinationOAuthToken(storer, destID, token)
 }
 
-// DisconnectGDrive clears the legacy local Google Drive token and resets cloud_provider if unlinked.
-func DisconnectGDrive(storer store.LocalStorer) error {
-	cfg, err := storer.GetConfig()
-	if err != nil {
-		return err
-	}
-	cfg.GDriveToken = ""
-	for i := range cfg.CloudDestinations {
-		if cfg.CloudDestinations[i].Provider == "gdrive" {
-			cfg.CloudDestinations[i].OAuthToken = ""
-		}
-	}
-	if cfg.CloudProvider == "gdrive" && !hasLinkedProvider(cfg, "google") {
-		cfg.CloudProvider = "local"
-	}
-	return storer.SaveConfig(cfg)
-}
-
-// DisconnectCloudDestination clears OAuth credentials for a specific cloud destination ID.
+// DisconnectCloudDestination clears OAuth credentials for a specific cloud destination ID via its driver.
 func DisconnectCloudDestination(storer store.LocalStorer, destID string) error {
+	if storer == nil {
+		return fmt.Errorf("store not initialized")
+	}
 	cfg, err := storer.GetConfig()
 	if err != nil {
 		return err
-	}
-	if len(cfg.CloudDestinations) == 0 {
-		cfg.CloudDestinations = cfg.EffectiveCloudDestinations()
 	}
 	for i := range cfg.CloudDestinations {
 		if cfg.CloudDestinations[i].ID == destID {
-			cfg.CloudDestinations[i].OAuthToken = ""
-			cfg.CloudDestinations[i].UseAccount = false
-			switch cfg.CloudDestinations[i].Provider {
-			case "gdrive":
-				if destID == store.LegacyDestinationID("gdrive") {
-					cfg.GDriveToken = ""
-				}
-			case "onedrive":
-				if destID == store.LegacyDestinationID("onedrive") {
-					cfg.OneDriveToken = ""
-				}
-			case "dropbox":
-				if destID == store.LegacyDestinationID("dropbox") {
-					cfg.DropboxToken = ""
-				}
+			driver, err := GetProviderDriver(cfg.CloudDestinations[i].Provider)
+			if err != nil {
+				return err
+			}
+			if err := driver.Disconnect(&cfg.CloudDestinations[i]); err != nil {
+				return err
 			}
 			return storer.SaveConfig(cfg)
 		}
 	}
-
-	switch destID {
-	case "", store.LegacyDestinationID("gdrive"):
-		return DisconnectGDrive(storer)
-	case store.LegacyDestinationID("onedrive"):
-		cfg.OneDriveToken = ""
-		return storer.SaveConfig(cfg)
-	case store.LegacyDestinationID("dropbox"):
-		cfg.DropboxToken = ""
-		return storer.SaveConfig(cfg)
-	}
-	return nil
+	return fmt.Errorf("cloud destination %q not found", destID)
 }
 
 type accountDriveTokenSource struct {
@@ -475,21 +422,6 @@ func resolveAccountClient(cfg store.Config, storer store.LocalStorer, accClient 
 	return client
 }
 
-// GetGDriveClient returns an authenticated *http.Client for Google Drive.
-func GetGDriveClient(ctx context.Context, storer store.LocalStorer) (*http.Client, error) {
-	return GetGDriveClientWithAccount(ctx, storer, nil)
-}
-
-// GetGDriveClientWithAccount returns an authenticated *http.Client for Google Drive,
-// preferring the linked Mundus Account Google token when available and falling back to legacy cfg.GDriveToken.
-func GetGDriveClientWithAccount(ctx context.Context, storer store.LocalStorer, accClient *account.Client) (*http.Client, error) {
-	return GetGDriveClientForDestination(ctx, storer, accClient, store.CloudDestination{
-		ID:         store.LegacyDestinationID("gdrive"),
-		Provider:   "gdrive",
-		UseAccount: true,
-	})
-}
-
 // GetGDriveClientForDestination returns an authenticated *http.Client for a Google Drive destination.
 func GetGDriveClientForDestination(ctx context.Context, storer store.LocalStorer, accClient *account.Client, dest store.CloudDestination) (*http.Client, error) {
 	cfg, err := storer.GetConfig()
@@ -502,8 +434,7 @@ func GetGDriveClientForDestination(ctx context.Context, storer store.LocalStorer
 
 	guardedCtx := context.WithValue(ctx, oauth2.HTTPClient, newGuardedCloudHTTPClient(ctx, storer))
 
-	useAccount := dest.UseAccount
-	if useAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" && hasLinkedProvider(cfg, "google") {
+	if dest.UseAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" && hasLinkedProvider(cfg, "google") {
 		client := resolveAccountClient(cfg, storer, accClient)
 		ts := oauth2.ReuseTokenSource(nil, &accountDriveTokenSource{
 			ctx:    guardedCtx,
@@ -517,9 +448,6 @@ func GetGDriveClientForDestination(ctx context.Context, storer store.LocalStorer
 	}
 
 	rawToken := dest.OAuthToken
-	if rawToken == "" {
-		rawToken = cfg.GDriveToken
-	}
 	if rawToken == "" {
 		if privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" {
 			return nil, fmt.Errorf("google drive requires linking your Google account in Settings -> Account & Sync")
@@ -539,23 +467,13 @@ func GetGDriveClientForDestination(ctx context.Context, storer store.LocalStorer
 	}
 
 	ts := &persistingTokenSource{
-		base:     conf.TokenSource(guardedCtx, &token),
-		storer:   storer,
-		destID:   dest.ID,
-		provider: "gdrive",
-		lastAcc:  token.AccessToken,
-		lastRef:  token.RefreshToken,
+		base:    conf.TokenSource(guardedCtx, &token),
+		storer:  storer,
+		destID:  dest.ID,
+		lastAcc: token.AccessToken,
+		lastRef: token.RefreshToken,
 	}
 	return oauth2.NewClient(guardedCtx, oauth2.ReuseTokenSource(&token, ts)), nil
-}
-
-// GetOneDriveClientWithAccount returns an authenticated *http.Client for Microsoft OneDrive.
-func GetOneDriveClientWithAccount(ctx context.Context, storer store.LocalStorer, accClient *account.Client) (*http.Client, error) {
-	return GetOneDriveClientForDestination(ctx, storer, accClient, store.CloudDestination{
-		ID:         store.LegacyDestinationID("onedrive"),
-		Provider:   "onedrive",
-		UseAccount: true,
-	})
 }
 
 // GetOneDriveClientForDestination returns an authenticated *http.Client for a Microsoft OneDrive destination.
@@ -570,8 +488,7 @@ func GetOneDriveClientForDestination(ctx context.Context, storer store.LocalStor
 
 	guardedCtx := context.WithValue(ctx, oauth2.HTTPClient, newGuardedCloudHTTPClient(ctx, storer))
 
-	useAccount := dest.UseAccount
-	if useAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" && hasLinkedProvider(cfg, "microsoft") {
+	if dest.UseAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" && hasLinkedProvider(cfg, "microsoft") {
 		client := resolveAccountClient(cfg, storer, accClient)
 		ts := oauth2.ReuseTokenSource(nil, &accountOneDriveTokenSource{
 			ctx:    guardedCtx,
@@ -585,9 +502,6 @@ func GetOneDriveClientForDestination(ctx context.Context, storer store.LocalStor
 	}
 
 	rawToken := dest.OAuthToken
-	if rawToken == "" {
-		rawToken = cfg.OneDriveToken
-	}
 	if rawToken == "" {
 		if privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" {
 			return nil, fmt.Errorf("OneDrive requires linking your Microsoft account in Settings -> Account & Sync (or authenticating standalone)")
@@ -605,22 +519,13 @@ func GetOneDriveClientForDestination(ctx context.Context, storer store.LocalStor
 		Endpoint: microsoft.AzureADEndpoint("common"),
 	}
 	ts := &persistingTokenSource{
-		base:     conf.TokenSource(guardedCtx, &token),
-		storer:   storer,
-		destID:   dest.ID,
-		provider: "onedrive",
-		lastAcc:  token.AccessToken,
-		lastRef:  token.RefreshToken,
+		base:    conf.TokenSource(guardedCtx, &token),
+		storer:  storer,
+		destID:  dest.ID,
+		lastAcc: token.AccessToken,
+		lastRef: token.RefreshToken,
 	}
 	return oauth2.NewClient(guardedCtx, oauth2.ReuseTokenSource(&token, ts)), nil
-}
-
-// GetDropboxClient returns an authenticated *http.Client for Dropbox.
-func GetDropboxClient(ctx context.Context, storer store.LocalStorer) (*http.Client, error) {
-	return GetDropboxClientForDestination(ctx, storer, store.CloudDestination{
-		ID:       store.LegacyDestinationID("dropbox"),
-		Provider: "dropbox",
-	})
 }
 
 // GetDropboxClientForDestination returns an authenticated *http.Client for a Dropbox destination.
@@ -634,9 +539,6 @@ func GetDropboxClientForDestination(ctx context.Context, storer store.LocalStore
 	}
 
 	rawToken := dest.OAuthToken
-	if rawToken == "" {
-		rawToken = cfg.DropboxToken
-	}
 	if rawToken == "" {
 		return nil, fmt.Errorf("Dropbox is not authenticated")
 	}
@@ -652,12 +554,11 @@ func GetDropboxClientForDestination(ctx context.Context, storer store.LocalStore
 		Endpoint: dropboxEndpoint,
 	}
 	ts := &persistingTokenSource{
-		base:     conf.TokenSource(guardedCtx, &token),
-		storer:   storer,
-		destID:   dest.ID,
-		provider: "dropbox",
-		lastAcc:  token.AccessToken,
-		lastRef:  token.RefreshToken,
+		base:    conf.TokenSource(guardedCtx, &token),
+		storer:  storer,
+		destID:  dest.ID,
+		lastAcc: token.AccessToken,
+		lastRef: token.RefreshToken,
 	}
 	return oauth2.NewClient(guardedCtx, oauth2.ReuseTokenSource(&token, ts)), nil
 }

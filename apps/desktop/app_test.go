@@ -1104,7 +1104,9 @@ func TestApp_SaveSettingsPreservesSyncAndVaultFields(t *testing.T) {
 			SyncDeviceName:       "Desktop",
 			LastSyncedRevision:   map[string]int64{"Live": 4},
 			LastSyncedHash:       map[string]string{"Live": "abc123"},
-			GDriveToken:          `{"access_token":"tok"}`,
+			CloudDestinations: []store.CloudDestination{
+				{ID: "gd-1", Provider: "gdrive", Enabled: true, OAuthToken: `{"access_token":"tok"}`},
+			},
 		},
 	}
 	app := &App{storer: st}
@@ -1125,8 +1127,8 @@ func TestApp_SaveSettingsPreservesSyncAndVaultFields(t *testing.T) {
 	if got.LastSyncedRevision["Live"] != 4 {
 		t.Errorf("expected LastSyncedRevision[Live] == 4 preserved, got %d", got.LastSyncedRevision["Live"])
 	}
-	if got.GDriveToken == "" {
-		t.Errorf("expected GDriveToken preserved when omitted in SaveSettings")
+	if len(got.CloudDestinations) != 1 || got.CloudDestinations[0].OAuthToken == "" {
+		t.Errorf("expected CloudDestinations OAuthToken preserved when omitted in SaveSettings")
 	}
 }
 
@@ -1142,8 +1144,9 @@ func TestApp_EncryptionAndSocialLogoutRPCs(t *testing.T) {
 			SocialEnabled: true,
 			SocialHandle:  "dragonborn",
 			SocialToken:   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-			GDriveToken:   `{"access_token":"tok"}`,
-			CloudProvider: "gdrive",
+			CloudDestinations: []store.CloudDestination{
+				{ID: "gd-1", Provider: "gdrive", Enabled: true, UseAccount: true, OAuthToken: `{"access_token":"tok"}`},
+			},
 		},
 	}
 	socialClient := social.NewClient(st.cfg.SocialToken)
@@ -1182,12 +1185,12 @@ func TestApp_EncryptionAndSocialLogoutRPCs(t *testing.T) {
 		t.Errorf("expected BackupEncryptionEnabled false after DisableBackupEncryption")
 	}
 
-	if err := app.DisconnectGDrive(); err != nil {
-		t.Fatalf("DisconnectGDrive failed: %v", err)
+	if err := app.DisconnectCloudDestination("gd-1"); err != nil {
+		t.Fatalf("DisconnectCloudDestination failed: %v", err)
 	}
 	cfg, _ = st.GetConfig()
-	if cfg.GDriveToken != "" || cfg.CloudProvider != "local" {
-		t.Errorf("expected GDrive disconnected and CloudProvider reset to local, got token=%q provider=%q", cfg.GDriveToken, cfg.CloudProvider)
+	if cfg.CloudDestinations[0].OAuthToken != "" || cfg.CloudDestinations[0].UseAccount {
+		t.Errorf("expected destination disconnected, got %+v", cfg.CloudDestinations[0])
 	}
 
 	if err := app.LogoutSocialProfile(); err != nil {

@@ -40,7 +40,7 @@ describe("SetupWizardView (3-step wizard)", () => {
     useSettingsStore.setState({
       config: {
         setup_complete: false,
-        cloud_provider: "local",
+        cloud_backups_enabled: true,
         backup_include_saved_variables: true,
         backup_include_addon_list: true,
         backup_include_profiles: true,
@@ -48,10 +48,10 @@ describe("SetupWizardView (3-step wizard)", () => {
         backup_include_social_identity: false,
       } as any,
       updateConfig: mockUpdateConfig,
+      fetchConfig: vi.fn().mockResolvedValue(undefined),
       addContext: mockAddContext,
       switchContext: mockSwitchContext,
       selectDirectory: mockSelectDirectory,
-      authenticateGoogleDrive: vi.fn().mockResolvedValue(undefined),
     });
 
     useAccountStore.setState({
@@ -63,8 +63,14 @@ describe("SetupWizardView (3-step wizard)", () => {
 
     useBackupStore.setState({
       syncStatus: null,
+      destinations: [],
       isSyncing: false,
       fetchSyncStatus: mockFetchSyncStatus,
+      upsertDestination: vi.fn().mockResolvedValue([]),
+      removeDestination: vi.fn().mockResolvedValue([]),
+      testDestination: vi.fn().mockResolvedValue(undefined),
+      authenticateDestination: vi.fn().mockResolvedValue(undefined),
+      disconnectDestination: vi.fn().mockResolvedValue(undefined),
       syncNow: mockSyncNow,
       setupEncryption: vi.fn().mockResolvedValue("mundus-key-v1:key"),
       unlockEncryption: mockUnlockEncryption,
@@ -129,16 +135,33 @@ describe("SetupWizardView (3-step wizard)", () => {
     useSettingsStore.setState({
       config: {
         ...useSettingsStore.getState().config,
-        cloud_provider: "gdrive",
+        cloud_destinations: [
+          {
+            id: "od-1",
+            name: "Work OneDrive",
+            provider: "onedrive",
+            enabled: true,
+            sync_enabled: true,
+          },
+        ],
       } as any,
     });
     useBackupStore.setState({
+      destinations: [
+        {
+          id: "od-1",
+          name: "Work OneDrive",
+          provider: "onedrive",
+          enabled: true,
+          sync_enabled: true,
+        } as any,
+      ],
       syncStatus: {
         state: "encrypted_locked",
         local_revision: 0,
         remote_revision: 4,
         remote_device_name: "Desktop-Main",
-        cloud_provider: "gdrive",
+        cloud_provider: "onedrive",
         encrypted: true,
         vault_unlocked: false,
         included_sections: ["saved_variables", "profiles"],

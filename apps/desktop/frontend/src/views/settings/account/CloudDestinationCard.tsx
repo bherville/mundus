@@ -34,10 +34,11 @@ export interface CloudDestinationCardProps {
   onAuthenticate: (dest: store.CloudDestination) => void;
   onDisconnect: (dest: store.CloudDestination) => void;
   onTest: (dest: store.CloudDestination) => void;
-  onSyncNow: (destId: string) => void;
-  onOpenLocation: (destId: string) => void;
+  onSyncNow?: (destId: string) => void;
+  onOpenLocation?: (destId: string) => void;
   onEdit: (dest: store.CloudDestination) => void;
   onRemove: (dest: store.CloudDestination) => void;
+  showRuntimeActions?: boolean;
 }
 
 export function CloudDestinationCard({
@@ -60,6 +61,7 @@ export function CloudDestinationCard({
   onOpenLocation,
   onEdit,
   onRemove,
+  showRuntimeActions = true,
 }: CloudDestinationCardProps) {
   const { t } = useTranslation();
   const descriptor = getCloudProviderDescriptor(destination.provider);
@@ -195,26 +197,30 @@ export function CloudDestinationCard({
           <span>{isTesting ? "Testing..." : "Test Connection"}</span>
         </button>
 
-        {destination.enabled !== false && (
+        {showRuntimeActions &&
+          destination.enabled !== false &&
+          onSyncNow && (
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => onSyncNow(destination.id)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-eso-gold" />
+              <span>Sync Now</span>
+            </button>
+          )}
+
+        {showRuntimeActions && onOpenLocation && (
           <button
             type="button"
-            disabled={isSyncing}
-            onClick={() => onSyncNow(destination.id)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+            onClick={() => onOpenLocation(destination.id)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-eso-gold" />
-            <span>Sync Now</span>
+            <ExternalLink className="w-3.5 h-3.5 text-eso-gold" />
+            <span>Open</span>
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={() => onOpenLocation(destination.id)}
-          className="inline-flex items-center gap-1 px-3 py-1.5 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light border border-eso-charcoal-light rounded-lg text-xs font-semibold cursor-pointer"
-        >
-          <ExternalLink className="w-3.5 h-3.5 text-eso-gold" />
-          <span>Open</span>
-        </button>
 
         <button
           type="button"

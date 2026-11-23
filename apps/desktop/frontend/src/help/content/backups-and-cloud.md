@@ -125,9 +125,9 @@ mundus-cli sync toggles --include-identity=true --include-addon-list=true
 
 ## Password-Protecting Your Cloud Backups (Zero-Knowledge Encryption) {#zero-knowledge-encryption}
 
-When you enable **Password-Protect Cloud Sync Backups**, Mundus locks every backup archive with **AES-256-GCM encryption** on your computer *before* uploading it to Google Drive or Amazon S3:
+When you enable **Password-Protect Cloud Sync Backups**, Mundus locks every backup archive with **AES-256-GCM encryption** on your computer *before* uploading it to any configured cloud destination:
 
-- **Total Privacy (Zero-Knowledge)**: Neither Google, Amazon, nor Mundus servers ever receive your backup password or can read your files.
+- **Total Privacy (Zero-Knowledge)**: Neither cloud storage providers nor Mundus servers ever receive your backup password or can read your files.
 - **Two Ways to Unlock on Another PC**: Once enabled, you can unlock backups on a new computer using **either** the **Backup Password** you chose **or** your exported **Mundus Recovery Key** (`mundus-key-v1:...`).
 - **Save or Download Your Key**: Keep your Recovery Key safe using **Copy** or **Download** (`mundus-recovery-key.txt` saved with strict file permissions).
 - **Automatic Local Unlock**: Once you unlock a PC, it stores an unlock key locally in `config.json` (`0600`) so automatic background sync runs without asking for your password every time.

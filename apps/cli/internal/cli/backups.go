@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
@@ -295,13 +296,13 @@ func newDestinationsCmd() *cobra.Command {
 				PrintError(err)
 				return
 			}
-			dests := cfg.EffectiveCloudDestinations()
+			dests := cfg.CloudDestinations
 			headers := []string{"ID", "NAME", "PROVIDER", "ENABLED", "SYNC", "PREFIX", "AUTH"}
 			rows := make([][]string, 0, len(dests))
 			for _, d := range dests {
 				authState := "configured"
-				if d.Provider == "gdrive" || d.Provider == "onedrive" || d.Provider == "dropbox" {
-					if d.UseAccount && (d.Provider == "gdrive" || d.Provider == "onedrive") {
+				if driver, dErr := backup.GetProviderDriver(d.Provider); dErr == nil && driver.AuthMode() == backup.CloudAuthModeOAuth {
+					if d.UseAccount && driver.AccountProviderID() != "" {
 						authState = "mundus-account"
 					} else if d.OAuthToken != "" {
 						authState = "oauth-token"
@@ -329,11 +330,12 @@ func newDestinationsCmd() *cobra.Command {
 		Use:   "add",
 		Short: "Add or update a cloud storage destination",
 		Run: func(cmd *cobra.Command, args []string) {
-			provider := strings.ToLower(strings.TrimSpace(destAddProviderFlag))
-			if !store.IsCloudProvider(provider) {
-				PrintError(fmt.Errorf("unsupported provider %q (choose gdrive, onedrive, dropbox, s3, or azure)", provider))
+			driver, err := backup.GetProviderDriver(destAddProviderFlag)
+			if err != nil {
+				PrintError(fmt.Errorf("unsupported provider %q (choose gdrive, onedrive, dropbox, s3, or azure)", destAddProviderFlag))
 				return
 			}
+			provider := driver.ID()
 			ctx, err := InitContext()
 			if err != nil {
 				PrintError(err)
@@ -353,7 +355,7 @@ func newDestinationsCmd() *cobra.Command {
 			}
 			name := strings.TrimSpace(destAddNameFlag)
 			if name == "" {
-				name = store.DefaultCloudDestinationName(provider)
+				name = driver.DisplayName()
 			}
 
 			dest := store.CloudDestination{
@@ -386,8 +388,12 @@ func newDestinationsCmd() *cobra.Command {
 					Endpoint:         strings.TrimSpace(destAddAzEndpoint),
 				}
 			}
+			if err := driver.ValidateConfig(dest); err != nil {
+				PrintError(err)
+				return
+			}
 
-			dests := cfg.EffectiveCloudDestinations()
+			dests := cfg.CloudDestinations
 			replaced := false
 			for i := range dests {
 				if dests[i].ID == dest.ID {
@@ -403,7 +409,6 @@ func newDestinationsCmd() *cobra.Command {
 				dests = append(dests, dest)
 			}
 			cfg.CloudDestinations = dests
-			cfg.SyncLegacyProviderField()
 			if err := ctx.Store.SaveConfig(cfg); err != nil {
 				PrintError(err)
 				return
@@ -430,7 +435,7 @@ func newDestinationsCmd() *cobra.Command {
 				PrintError(err)
 				return
 			}
-			dests := cfg.EffectiveCloudDestinations()
+			dests := cfg.CloudDestinations
 			var next []store.CloudDestination
 			found := false
 			for _, d := range dests {
@@ -445,11 +450,6 @@ func newDestinationsCmd() *cobra.Command {
 				return
 			}
 			cfg.CloudDestinations = next
-			if len(next) == 0 {
-				cfg.CloudProvider = "local"
-			} else {
-				cfg.SyncLegacyProviderField()
-			}
 			if err := ctx.Store.SaveConfig(cfg); err != nil {
 				PrintError(err)
 				return
@@ -471,7 +471,7 @@ func newDestinationsCmd() *cobra.Command {
 				PrintError(err)
 				return
 			}
-			dests := cfg.EffectiveCloudDestinations()
+			dests := cfg.CloudDestinations
 			found := false
 			for i := range dests {
 				if dests[i].ID == destID {
@@ -488,7 +488,6 @@ func newDestinationsCmd() *cobra.Command {
 				return
 			}
 			cfg.CloudDestinations = dests
-			cfg.SyncLegacyProviderField()
 			if err := ctx.Store.SaveConfig(cfg); err != nil {
 				PrintError(err)
 				return
@@ -529,30 +528,20 @@ func newDestinationsCmd() *cobra.Command {
 				PrintError(err)
 				return
 			}
-			if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
-				PrintError(err)
-				return
-			}
 			dest, _, ok := cfg.FindCloudDestination(destID)
 			if !ok {
 				PrintError(fmt.Errorf("destination %q not found", destID))
 				return
 			}
-			if len(cfg.CloudDestinations) == 0 {
-				cfg.CloudDestinations = cfg.EffectiveCloudDestinations()
-				_ = ctx.Store.SaveConfig(cfg)
-			}
-			switch dest.Provider {
-			case "gdrive":
-				err = backup.AuthenticateGDriveDestination(ctx.Store, dest.ID)
-			case "onedrive":
-				err = backup.AuthenticateOneDriveDestination(ctx.Store, dest.ID, dest.ClientID)
-			case "dropbox":
-				err = backup.AuthenticateDropboxDestination(ctx.Store, dest.ID, dest.ClientID)
-			default:
-				err = fmt.Errorf("provider %q uses static credentials instead of OAuth", dest.Provider)
-			}
+			driver, err := backup.GetProviderDriver(dest.Provider)
 			if err != nil {
+				PrintError(err)
+				return
+			}
+			if err := driver.Authenticate(context.Background(), backup.ProviderAuthenticateInput{
+				Storer: ctx.Store,
+				Dest:   dest,
+			}); err != nil {
 				PrintError(err)
 				return
 			}
@@ -909,40 +898,6 @@ var syncEncryptUnlockCmd = &cobra.Command{
 	},
 }
 
-var syncAuthGDriveCmd = &cobra.Command{
-	Use:   "auth-gdrive",
-	Short: "Authenticate Google Drive for Cloud Sync",
-	Run: func(cmd *cobra.Command, args []string) {
-		ctx, err := InitContext()
-		if err != nil {
-			PrintError(err)
-			return
-		}
-		if err := backup.AuthenticateGDrive(ctx.Store); err != nil {
-			PrintError(err)
-			return
-		}
-		fmt.Fprintln(OutWriter, "Google Drive authenticated successfully.")
-	},
-}
-
-var syncDisconnectGDriveCmd = &cobra.Command{
-	Use:   "disconnect-gdrive",
-	Short: "Disconnect local Google Drive credentials",
-	Run: func(cmd *cobra.Command, args []string) {
-		ctx, err := InitContext()
-		if err != nil {
-			PrintError(err)
-			return
-		}
-		if err := backup.DisconnectGDrive(ctx.Store); err != nil {
-			PrintError(err)
-			return
-		}
-		fmt.Fprintln(OutWriter, "Google Drive disconnected.")
-	},
-}
-
 func init() {
 	backupCreateCmd.Flags().StringSliceVar(&backupDestinationsFlag, "destinations", nil, "Target destination IDs (e.g. local,dest-1,dest-2)")
 	backupCreateCmd.Flags().BoolVar(&backupLocalOnlyFlag, "local-only", false, "Save backup only to local storage")
@@ -981,8 +936,6 @@ func init() {
 	syncCmd.AddCommand(syncDeleteCmd)
 	syncCmd.AddCommand(syncTogglesCmd)
 	syncCmd.AddCommand(syncEncryptCmd)
-	syncCmd.AddCommand(syncAuthGDriveCmd)
-	syncCmd.AddCommand(syncDisconnectGDriveCmd)
 	syncCmd.AddCommand(newDestinationsCmd())
 
 	rootCmd.AddCommand(syncCmd)

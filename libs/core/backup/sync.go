@@ -271,18 +271,15 @@ func syncStateKey(ctxKey, destID string) string {
 	return ctxKey + "::" + destID
 }
 
-func getSyncStateForDest(cfg store.Config, ctxKey, destID string, allowLegacyFallback bool) (rev int64, hash string, at string) {
+func getSyncStateForDest(cfg store.Config, ctxKey, destID string) (rev int64, hash string, at string) {
 	k := syncStateKey(ctxKey, destID)
 	if _, ok := cfg.LastSyncedHash[k]; ok || cfg.LastSyncedRevision[k] > 0 {
 		return cfg.LastSyncedRevision[k], cfg.LastSyncedHash[k], cfg.LastSyncedAt[k]
 	}
-	if allowLegacyFallback || strings.HasPrefix(destID, "legacy-") {
-		return cfg.LastSyncedRevision[ctxKey], cfg.LastSyncedHash[ctxKey], cfg.LastSyncedAt[ctxKey]
-	}
 	return 0, "", ""
 }
 
-func setSyncStateForDest(cfg *store.Config, ctxKey, destID string, rev int64, hash, at string, updateLegacyKey bool) {
+func setSyncStateForDest(cfg *store.Config, ctxKey, destID string, rev int64, hash, at string) {
 	if cfg.LastSyncedRevision == nil {
 		cfg.LastSyncedRevision = make(map[string]int64)
 	}
@@ -296,11 +293,6 @@ func setSyncStateForDest(cfg *store.Config, ctxKey, destID string, rev int64, ha
 	cfg.LastSyncedRevision[k] = rev
 	cfg.LastSyncedHash[k] = hash
 	cfg.LastSyncedAt[k] = at
-	if updateLegacyKey || strings.HasPrefix(destID, "legacy-") {
-		cfg.LastSyncedRevision[ctxKey] = rev
-		cfg.LastSyncedHash[ctxKey] = hash
-		cfg.LastSyncedAt[ctxKey] = at
-	}
 }
 
 type evaluatedDestination struct {
@@ -310,8 +302,8 @@ type evaluatedDestination struct {
 	status   DestinationSyncStatus
 }
 
-func (m *Manager) evaluateDestinationSync(cfg *store.Config, ctxKey, localHash string, dest store.CloudDestination, allowLegacyFallback bool) evaluatedDestination {
-	localRev, lastHash, lastAt := getSyncStateForDest(*cfg, ctxKey, dest.ID, allowLegacyFallback)
+func (m *Manager) evaluateDestinationSync(cfg *store.Config, ctxKey, localHash string, dest store.CloudDestination) evaluatedDestination {
+	localRev, lastHash, lastAt := getSyncStateForDest(*cfg, ctxKey, dest.ID)
 	ds := DestinationSyncStatus{
 		DestinationID:   dest.ID,
 		DestinationName: dest.Name,
@@ -421,7 +413,6 @@ func (m *Manager) checkSyncStatusForDestinations(targetDestID string) (*SyncStat
 	}
 
 	evals := make([]evaluatedDestination, 0, len(syncDests))
-	allowLegacyFallback := len(syncDests) == 1
 	hasConflict, hasBehind, hasAhead, hasLocked, hasSynced := false, false, false, false, false
 	var highestRemoteRev int64
 	var latestRemoteDevice, latestRemoteAt, bestLastSyncedAt string
@@ -429,7 +420,7 @@ func (m *Manager) checkSyncStatusForDestinations(targetDestID string) (*SyncStat
 	var firstErr string
 
 	for _, dest := range syncDests {
-		ev := m.evaluateDestinationSync(&cfg, ctxKey, localHash, dest, allowLegacyFallback)
+		ev := m.evaluateDestinationSync(&cfg, ctxKey, localHash, dest)
 		evals = append(evals, ev)
 		status.Destinations = append(status.Destinations, ev.status)
 
@@ -621,7 +612,7 @@ func (m *Manager) SyncDestination(destID, resolution string) (*SyncResult, error
 		successCount := 0
 		var firstErr string
 
-		for idx, ev := range evals {
+		for _, ev := range evals {
 			resItem := DestinationSyncResult{
 				DestinationID:   ev.dest.ID,
 				DestinationName: ev.dest.Name,
@@ -659,7 +650,7 @@ func (m *Manager) SyncDestination(destID, resolution string) (*SyncResult, error
 			resItem.Action = "pushed"
 			successCount++
 			succeededStorages = append(succeededStorages, ev.storage)
-			setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, nextRev, compositeHash, now.Format(time.RFC3339), idx == 0)
+			setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, nextRev, compositeHash, now.Format(time.RFC3339))
 			destResults = append(destResults, resItem)
 		}
 
@@ -702,7 +693,7 @@ func (m *Manager) SyncDestination(destID, resolution string) (*SyncResult, error
 
 	// Create local safety checkpoint before pulling if local state was modified
 	_, preHash, _, hashErr := m.ComputeLocalSyncHashes()
-	_, lastHash, _ := getSyncStateForDest(cfg, ctxKey, sourceEval.dest.ID, len(evals) == 1)
+	_, lastHash, _ := getSyncStateForDest(cfg, ctxKey, sourceEval.dest.ID)
 	if hashErr == nil && lastHash != "" && preHash != lastHash {
 		safetyName := fmt.Sprintf("pre_sync_%s.zip", time.Now().UTC().Format("20060102_150405"))
 		if archiveBytes, _, bErr := m.buildArchiveBytes(status.LocalRevision); bErr == nil {
@@ -735,7 +726,7 @@ func (m *Manager) SyncDestination(destID, resolution string) (*SyncResult, error
 
 	nowStr := time.Now().UTC().Format(time.RFC3339)
 	var destResults []DestinationSyncResult
-	setSyncStateForDest(&latestCfg, ctxKey, sourceEval.dest.ID, remoteManifest.Revision, newLocalHash, nowStr, true)
+	setSyncStateForDest(&latestCfg, ctxKey, sourceEval.dest.ID, remoteManifest.Revision, newLocalHash, nowStr)
 	destResults = append(destResults, DestinationSyncResult{
 		DestinationID:   sourceEval.dest.ID,
 		DestinationName: sourceEval.dest.Name,
@@ -762,7 +753,7 @@ func (m *Manager) SyncDestination(destID, resolution string) (*SyncResult, error
 					continue
 				}
 				if ev.status.RemoteRevision >= remoteManifest.Revision {
-					setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, ev.status.RemoteRevision, newLocalHash, nowStr, false)
+					setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, ev.status.RemoteRevision, newLocalHash, nowStr)
 					destResults = append(destResults, DestinationSyncResult{
 						DestinationID:   ev.dest.ID,
 						DestinationName: ev.dest.Name,
@@ -792,7 +783,7 @@ func (m *Manager) SyncDestination(destID, resolution string) (*SyncResult, error
 					})
 					continue
 				}
-				setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, remoteManifest.Revision, newLocalHash, nowStr, false)
+				setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, remoteManifest.Revision, newLocalHash, nowStr)
 				destResults = append(destResults, DestinationSyncResult{
 					DestinationID:   ev.dest.ID,
 					DestinationName: ev.dest.Name,

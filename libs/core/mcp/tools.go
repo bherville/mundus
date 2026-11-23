@@ -842,7 +842,7 @@ func (s *Server) toolListContexts(_ context.Context, _ map[string]any) (string, 
 		activeCtx = cfg.DefaultContext
 	}
 
-	// Sanitized projection: never serialize raw store.Config (contains APIKeys, S3SecretKey, GDriveToken, SocialToken, MCPAuthToken).
+	// Sanitized projection: never serialize raw store.Config (contains APIKeys, CloudDestinations OAuth/S3/Azure secrets, SocialToken, MCPAuthToken).
 	type sanitizedContext struct {
 		Name               string `json:"name"`
 		AddonPath          string `json:"addon_path"`

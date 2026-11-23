@@ -458,9 +458,13 @@ func TestGetOneDriveClientWithAccount_UsesLinkedMicrosoftToken(t *testing.T) {
 		},
 	}
 
-	cli, err := GetOneDriveClientWithAccount(context.Background(), st, accClient)
+	cli, err := GetOneDriveClientForDestination(context.Background(), st, accClient, store.CloudDestination{
+		ID:         "od-1",
+		Provider:   "onedrive",
+		UseAccount: true,
+	})
 	if err != nil {
-		t.Fatalf("GetOneDriveClientWithAccount failed: %v", err)
+		t.Fatalf("GetOneDriveClientForDestination failed: %v", err)
 	}
 	if cli == nil {
 		t.Fatal("expected non-nil http.Client")

@@ -22,8 +22,6 @@ export function AnalyzeLoadImpact():Promise<Record<string, domain.LoadMetrics>>;
 
 export function ApplyAppUpdate(arg1:main.UpdateInfo):Promise<void>;
 
-export function AuthenticateGDrive():Promise<void>;
-
 export function AutoDetectContexts(arg1:Array<string>):Promise<Record<string, string>>;
 
 export function BlockSocialUser(arg1:string):Promise<void>;
@@ -57,8 +55,6 @@ export function CreateSubProfile(arg1:string,arg2:string):Promise<profile.Profil
 export function DeleteSocialNotification(arg1:string):Promise<void>;
 
 export function DisableBackupEncryption():Promise<void>;
-
-export function DisconnectGDrive():Promise<void>;
 
 export function DuplicateProfile(arg1:string,arg2:string):Promise<profile.Profile>;
 

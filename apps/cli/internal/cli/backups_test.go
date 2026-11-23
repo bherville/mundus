@@ -23,7 +23,6 @@ func TestCLI_SyncTogglesEncryptAndPrivacyOptOut(t *testing.T) {
 	}
 	cfg, _ := st.GetConfig()
 	cfg.CloudBackupsEnabled = true
-	cfg.CloudProvider = "local"
 	_ = st.SaveConfig(cfg)
 
 	buf := new(bytes.Buffer)
@@ -75,9 +74,11 @@ func TestCLI_SyncTogglesEncryptAndPrivacyOptOut(t *testing.T) {
 		t.Errorf("expected unlocked key to match original vault key")
 	}
 
-	// 3. Disable cloud backups in privacy settings -> local_only status & auth-gdrive blocked
+	// 3. Disable cloud backups in privacy settings -> local_only status & destinations auth blocked
 	cfg.CloudBackupsEnabled = false
-	cfg.CloudProvider = "gdrive"
+	cfg.CloudDestinations = []store.CloudDestination{
+		{ID: "gd-1", Name: "Google Drive", Provider: "gdrive", Enabled: true, SyncEnabled: true},
+	}
 	_ = st.SaveConfig(cfg)
 
 	buf.Reset()
@@ -88,10 +89,10 @@ func TestCLI_SyncTogglesEncryptAndPrivacyOptOut(t *testing.T) {
 	}
 
 	buf.Reset()
-	rootCmd.SetArgs([]string{"sync", "auth-gdrive"})
+	rootCmd.SetArgs([]string{"backup", "destinations", "auth", "gd-1"})
 	_ = rootCmd.Execute()
 	if !strings.Contains(buf.String(), "service is disabled in privacy settings") {
-		t.Errorf("expected privacy opt-out error on auth-gdrive, got: %s", buf.String())
+		t.Errorf("expected privacy opt-out error on backup destinations auth, got: %s", buf.String())
 	}
 }
 

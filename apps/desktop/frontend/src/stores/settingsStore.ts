@@ -6,7 +6,6 @@ import {
   SelectAddonDir,
   SelectSavedVariablesDir,
   SelectBackupDir,
-  AuthenticateGDrive,
   GetActiveContext,
   SetActiveContext,
   AutoDetectContexts,
@@ -33,7 +32,6 @@ interface SettingsState {
   selectDirectory: () => Promise<string | null>;
   selectSavedVariablesDirectory: () => Promise<string | null>;
   selectBackupDirectory: () => Promise<void>;
-  authenticateGoogleDrive: () => Promise<void>;
   autoDetectContexts: (drives: string[]) => Promise<Record<string, string>>;
   getAvailableDrives: () => Promise<string[]>;
 
@@ -217,15 +215,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       if (path) {
         await get().updateConfig({ backup_path: path });
       }
-    } catch (err: any) {
-      set({ error: err.message || String(err) });
-    }
-  },
-
-  authenticateGoogleDrive: async () => {
-    try {
-      await AuthenticateGDrive();
-      await get().fetchConfig();
     } catch (err: any) {
       set({ error: err.message || String(err) });
     }

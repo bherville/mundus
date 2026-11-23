@@ -13,14 +13,84 @@ export interface ProviderBadgeMeta {
   id: string;
   label: string;
   shortLabel: string;
+  description?: string;
   badgeClass: string;
   authMode?: CloudAuthMode;
   accountProvider?: "google" | "microsoft";
+  accountProviderLabel?: string;
+  supportsCustomClientId?: boolean;
+  clientIdLabel?: string;
+  clientIdPlaceholder?: string;
+  defaultPrefix?: string;
 }
 
 export interface CloudProviderDescriptor extends ProviderBadgeMeta {
+  id: CloudProviderId;
+  description: string;
   authMode: CloudAuthMode;
+  defaultPrefix: string;
 }
+
+export const CLOUD_PROVIDERS: CloudProviderDescriptor[] = [
+  {
+    id: "gdrive",
+    label: "Google Drive",
+    shortLabel: "Google Drive",
+    description:
+      "App-scoped drive.file folder via Mundus Account or standalone OAuth",
+    badgeClass: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
+    authMode: "oauth",
+    accountProvider: "google",
+    accountProviderLabel: "Google",
+    defaultPrefix: "MundusBackups",
+  },
+  {
+    id: "onedrive",
+    label: "Microsoft OneDrive",
+    shortLabel: "OneDrive",
+    description:
+      "Microsoft Graph personal/work OneDrive via Microsoft sign-in or PKCE",
+    badgeClass: "bg-sky-500/10 text-sky-300 border-sky-500/30",
+    authMode: "oauth",
+    accountProvider: "microsoft",
+    accountProviderLabel: "Microsoft",
+    supportsCustomClientId: true,
+    clientIdLabel: "Standalone Entra ID Application (Client) ID (Optional)",
+    clientIdPlaceholder: "Leave empty to use default Mundus app ID",
+    defaultPrefix: "MundusBackups",
+  },
+  {
+    id: "dropbox",
+    label: "Dropbox",
+    shortLabel: "Dropbox",
+    description: "OAuth2 PKCE sync directly to your Dropbox folder",
+    badgeClass: "bg-blue-500/10 text-blue-300 border-blue-500/30",
+    authMode: "oauth",
+    supportsCustomClientId: true,
+    clientIdLabel: "Dropbox App Key / Client ID (Optional Override)",
+    clientIdPlaceholder: "Optional custom Dropbox App Key for PKCE OAuth",
+    defaultPrefix: "MundusBackups",
+  },
+  {
+    id: "s3",
+    label: "S3 Compatible",
+    shortLabel: "S3",
+    description: "Amazon S3, Cloudflare R2, Backblaze B2, or MinIO",
+    badgeClass: "bg-amber-500/10 text-amber-300 border-amber-500/30",
+    authMode: "credentials",
+    defaultPrefix: "MundusBackups",
+  },
+  {
+    id: "azure",
+    label: "Azure Storage",
+    shortLabel: "Azure",
+    description:
+      "Azure Blob Storage via Connection String, Account Key, or SAS Token",
+    badgeClass: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
+    authMode: "credentials",
+    defaultPrefix: "MundusBackups",
+  },
+];
 
 export const CLOUD_PROVIDER_META: Record<string, ProviderBadgeMeta> = {
   local: {
@@ -30,43 +100,7 @@ export const CLOUD_PROVIDER_META: Record<string, ProviderBadgeMeta> = {
     badgeClass: "bg-eso-charcoal/70 text-eso-stone border-eso-charcoal-light",
     authMode: "credentials",
   },
-  gdrive: {
-    id: "gdrive",
-    label: "Google Drive",
-    shortLabel: "Google Drive",
-    badgeClass: "bg-emerald-500/10 text-emerald-300 border-emerald-500/30",
-    authMode: "oauth",
-    accountProvider: "google",
-  },
-  onedrive: {
-    id: "onedrive",
-    label: "Microsoft OneDrive",
-    shortLabel: "OneDrive",
-    badgeClass: "bg-sky-500/10 text-sky-300 border-sky-500/30",
-    authMode: "oauth",
-    accountProvider: "microsoft",
-  },
-  dropbox: {
-    id: "dropbox",
-    label: "Dropbox",
-    shortLabel: "Dropbox",
-    badgeClass: "bg-blue-500/10 text-blue-300 border-blue-500/30",
-    authMode: "oauth",
-  },
-  s3: {
-    id: "s3",
-    label: "S3 Compatible",
-    shortLabel: "S3",
-    badgeClass: "bg-amber-500/10 text-amber-300 border-amber-500/30",
-    authMode: "credentials",
-  },
-  azure: {
-    id: "azure",
-    label: "Azure Storage",
-    shortLabel: "Azure",
-    badgeClass: "bg-cyan-500/10 text-cyan-300 border-cyan-500/30",
-    authMode: "credentials",
-  },
+  ...Object.fromEntries(CLOUD_PROVIDERS.map((p) => [p.id, p])),
 };
 
 export function getProviderMeta(provider?: string): ProviderBadgeMeta {
@@ -85,10 +119,18 @@ export function getProviderMeta(provider?: string): ProviderBadgeMeta {
 export function getCloudProviderDescriptor(
   provider?: string,
 ): CloudProviderDescriptor {
-  const meta = getProviderMeta(provider);
+  const key = (provider || "gdrive").toLowerCase();
+  const found = CLOUD_PROVIDERS.find((p) => p.id === key);
+  if (found) {
+    return found;
+  }
+  const meta = getProviderMeta(key);
   return {
-    ...meta,
+    ...(meta as CloudProviderDescriptor),
+    id: (key as CloudProviderId) || "gdrive",
+    description: meta.description || "",
     authMode: meta.authMode ?? "credentials",
+    defaultPrefix: meta.defaultPrefix ?? "MundusBackups",
   };
 }
 
@@ -150,9 +192,7 @@ export function getDestinationDetailFields(
 }
 
 export function isCloudProviderId(provider?: string): boolean {
-  return ["gdrive", "onedrive", "dropbox", "s3", "azure"].includes(
-    (provider || "").toLowerCase(),
-  );
+  return CLOUD_PROVIDERS.some((p) => p.id === (provider || "").toLowerCase());
 }
 
 export function getEffectiveDestinations(
@@ -165,29 +205,5 @@ export function getEffectiveDestinations(
   if (config?.cloud_destinations && config.cloud_destinations.length > 0) {
     return config.cloud_destinations;
   }
-  const provider = (config?.cloud_provider || "").toLowerCase();
-  if (!config || !isCloudProviderId(provider)) {
-    return [];
-  }
-  return [
-    store.CloudDestination.createFrom({
-      id: `legacy-${provider}`,
-      name: getProviderMeta(provider).label,
-      provider,
-      enabled: true,
-      sync_enabled: true,
-      prefix: config.cloud_backup_prefix || "",
-      s3_config: provider === "s3" ? config.s3_config : undefined,
-      azure_config: provider === "azure" ? config.azure_config : undefined,
-      oauth_token:
-        provider === "gdrive"
-          ? config.gdrive_token
-          : provider === "onedrive"
-            ? config.onedrive_token
-            : provider === "dropbox"
-              ? config.dropbox_token
-              : "",
-      use_account: provider === "gdrive" || provider === "onedrive",
-    }),
-  ];
+  return [];
 }

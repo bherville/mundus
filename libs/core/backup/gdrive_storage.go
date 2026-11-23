@@ -19,22 +19,8 @@ type GDriveStorage struct {
 	folderID string
 }
 
-// NewGDriveStorage creates a new GDriveStorage.
-func NewGDriveStorage(ctx context.Context, storer store.LocalStorer, folderName string) (*GDriveStorage, error) {
-	return NewGDriveStorageWithAccount(ctx, storer, nil, folderName)
-}
-
-// NewGDriveStorageWithAccount creates a new GDriveStorage using the provided Mundus Account client when available.
-func NewGDriveStorageWithAccount(ctx context.Context, storer store.LocalStorer, accClient *account.Client, folderName string) (*GDriveStorage, error) {
-	return NewGDriveStorageForDestination(ctx, storer, accClient, store.CloudDestination{
-		ID:         store.LegacyDestinationID("gdrive"),
-		Provider:   "gdrive",
-		UseAccount: true,
-	}, folderName)
-}
-
-// NewGDriveStorageForDestination creates a new GDriveStorage for a specific destination configuration.
-func NewGDriveStorageForDestination(ctx context.Context, storer store.LocalStorer, accClient *account.Client, dest store.CloudDestination, folderName string) (*GDriveStorage, error) {
+// NewGDriveStorage creates a new GDriveStorage for a specific destination configuration.
+func NewGDriveStorage(ctx context.Context, storer store.LocalStorer, accClient *account.Client, dest store.CloudDestination, folderName string) (*GDriveStorage, error) {
 	client, err := GetGDriveClientForDestination(ctx, storer, accClient, dest)
 	if err != nil {
 		return nil, err
