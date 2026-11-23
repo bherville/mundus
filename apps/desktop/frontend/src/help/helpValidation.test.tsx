@@ -296,4 +296,71 @@ Press <kbd>Ctrl</kbd>+<kbd>,</kbd> to open settings.
     expect(screen.getByText("Filter addons by state")).toBeInTheDocument();
     expect(screen.getByText("has:update")).toBeInTheDocument();
   });
+
+  it("renders inline code, untagged code blocks, and headings with inline code cleanly", () => {
+    const markdown = [
+      "## `mundus-cli account`",
+      "",
+      "Run `mundus-cli account login` or press <kbd>Ctrl</kbd>.",
+      "",
+      "```bash",
+      "mundus-cli sync now",
+      "```",
+      "",
+      "```",
+      "untagged block",
+      "```",
+    ].join("\n");
+
+    const { container } = render(<HelpMarkdown content={markdown} />);
+
+    // Heading with inline code gets proper slugified ID
+    const heading = container.querySelector("h2");
+    expect(heading).toHaveAttribute("id", "mundus-cli-account");
+
+    // Inline code and <kbd> get backtick pseudo-element suppression
+    const inlineCmd = screen.getByText("mundus-cli account login");
+    expect(inlineCmd).toHaveClass("before:content-none", "after:content-none");
+    const kbdEl = screen.getByText("Ctrl");
+    expect(kbdEl).toHaveClass("before:content-none", "after:content-none");
+
+    // Both tagged and untagged <pre> blocks reset nested <code> styling
+    const pres = container.querySelectorAll("pre");
+    expect(pres).toHaveLength(2);
+    for (const pre of pres) {
+      expect(pre).toHaveClass(
+        "[&_code]:bg-transparent",
+        "[&_code]:border-0",
+        "[&_code]:p-0",
+        "[&_code]:before:content-none",
+        "[&_code]:after:content-none",
+      );
+    }
+  });
+
+  it("strips inline markdown from TOC headings and ignores headings inside code fences", () => {
+    const raw = [
+      "---",
+      "id: test-toc",
+      "title: Test TOC",
+      "category: cli-reference",
+      "summary: Test summary",
+      "---",
+      "",
+      "## `mundus-cli account`",
+      "",
+      "```bash",
+      "## Comment inside code block",
+      "mundus-cli account",
+      "```",
+      "",
+      "### **Sub** Section",
+    ].join("\n");
+
+    const { headings } = parseFrontmatterAndHeadings(raw);
+    expect(headings).toEqual([
+      { id: "mundus-cli-account", text: "mundus-cli account", level: 2 },
+      { id: "sub-section", text: "Sub Section", level: 3 },
+    ]);
+  });
 });

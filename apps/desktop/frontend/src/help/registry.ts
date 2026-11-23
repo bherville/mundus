@@ -72,6 +72,15 @@ export const HELP_CATEGORIES: HelpCategoryDefinition[] = [
   },
 ];
 
+function stripInlineMarkdown(text: string): string {
+  return text
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .trim();
+}
+
 export function slugifyHeading(text: string): string {
   return text
     .toLowerCase()
@@ -150,12 +159,20 @@ export function parseFrontmatterAndHeadings(raw: string): {
   };
 
   const headings: HelpHeading[] = [];
-  const headingRegex = /^(#{2,3})\s+(.+)$/gm;
-  let match: RegExpExecArray | null;
+  let inCodeFence = false;
+  for (const line of content.split("\n")) {
+    if (/^\s*```/.test(line)) {
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
 
-  while ((match = headingRegex.exec(content)) !== null) {
+    const match = line.match(/^(#{2,3})\s+(.+)$/);
+    if (!match) continue;
+
     const level = match[1].length === 2 ? 2 : 3;
-    const text = match[2].trim().replace(/\s*\{#([^}]+)\}\s*$/, "");
+    const rawHeading = match[2].trim().replace(/\s*\{#([^}]+)\}\s*$/, "");
+    const text = stripInlineMarkdown(rawHeading);
     const explicitAnchor = match[2].match(/\{#([^}]+)\}\s*$/);
     const id = explicitAnchor ? explicitAnchor[1] : slugifyHeading(text);
     headings.push({ id, text, level });
