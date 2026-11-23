@@ -390,7 +390,7 @@ test-security:
 determine-version:
   stage: build
   extends: .setup_frontend
-  timeout: 5 minutes
+  timeout: 15 minutes
   variables:
     GIT_DEPTH: "0"
   rules:
@@ -778,7 +778,7 @@ deploy-mundus-worker:
 version-packages:
   stage: release
   extends: .setup_frontend
-  timeout: 5 minutes
+  timeout: 15 minutes
   interruptible: false
   variables:
     GIT_DEPTH: "0"
