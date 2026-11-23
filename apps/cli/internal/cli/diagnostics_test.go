@@ -254,3 +254,94 @@ MundusProfiler_SavedVars =
 	// Reset global output flag after json test
 	_ = rootCmd.PersistentFlags().Set("output", "table")
 }
+
+func TestCLI_DiagnosticsErrorsFiltersBenignProbes(t *testing.T) {
+	tmpDir := t.TempDir()
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+
+	liveDir := filepath.Join(tmpDir, "Documents", "Elder Scrolls Online", "live")
+	addonDir := filepath.Join(liveDir, "AddOns")
+	svDir := filepath.Join(liveDir, "SavedVariables")
+	if err := os.MkdirAll(addonDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(svDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Mixed genuine error + LibDebugLogger Time Sync B
+	mixedReporter := `
+MundusReporter_SavedVars =
+{
+    ["Errors"] =
+    {
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B"] =
+        {
+            ["timestamp"] = 1795135697,
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B\nstack traceback:\n[C]: in function 'error'\nuser:/AddOns/LibDebugLogger/TimeSync.lua:17: in function '(main chunk)'",
+            ["count"] = 1,
+        },
+        ["addons/RealAddon/RealAddon.lua:10: nil error"] =
+        {
+            ["timestamp"] = 1795135700,
+            ["message"] = "addons/RealAddon/RealAddon.lua:10: nil error",
+            ["count"] = 2,
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(svDir, "!MundusReporter.lua"), []byte(mixedReporter), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	viper.Reset()
+	_ = viper.BindPFlag("output", rootCmd.PersistentFlags().Lookup("output"))
+	_ = rootCmd.PersistentFlags().Set("output", "table")
+
+	buf := new(bytes.Buffer)
+	OutWriter = buf
+	ErrWriter = buf
+	rootCmd.SetOut(buf)
+	rootCmd.SetErr(buf)
+
+	rootCmd.SetArgs([]string{"diagnostics", "errors"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("diagnostics errors failed: %v", err)
+	}
+	out := buf.String()
+	if !strings.Contains(out, "RealAddon") {
+		t.Errorf("expected RealAddon in diagnostics errors output, got: %s", out)
+	}
+	if strings.Contains(out, "LibDebugLogger") || strings.Contains(out, "Time Sync B") {
+		t.Errorf("expected Time Sync B probe to be filtered from diagnostics errors output, got: %s", out)
+	}
+
+	// 2. Only Time Sync B recorded -> reports no runtime errors
+	onlyProbeReporter := `
+MundusReporter_SavedVars =
+{
+    ["Errors"] =
+    {
+        ["user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B"] =
+        {
+            ["timestamp"] = 1795135697,
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B",
+            ["count"] = 1,
+        },
+    },
+}
+`
+	if err := os.WriteFile(filepath.Join(svDir, "!MundusReporter.lua"), []byte(onlyProbeReporter), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	buf.Reset()
+	rootCmd.SetArgs([]string{"diagnostics", "errors"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("diagnostics errors failed for probe-only file: %v", err)
+	}
+	if !strings.Contains(buf.String(), "No runtime errors recorded.") {
+		t.Errorf("expected 'No runtime errors recorded.' when only Time Sync B exists, got: %s", buf.String())
+	}
+}

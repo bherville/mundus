@@ -139,6 +139,12 @@ func setupTestEnv(t *testing.T, allowWrites bool, addonUpdatesEnabled bool) (*Se
             ["timestamp"] = 1700000200,
             ["count"] = 2,
         },
+        [3] =
+        {
+            ["message"] = "user:/AddOns/LibDebugLogger/TimeSync.lua:17: Time Sync B\nstack traceback:\n[C]: in function 'error'",
+            ["timestamp"] = 1700000300,
+            ["count"] = 1,
+        },
     },
 }
 `
@@ -401,6 +407,11 @@ func TestServer_ReadToolsAndSecretRedaction(t *testing.T) {
 	errOut := callText("get_error_logs", map[string]any{"addon": "CoolAddon", "sort": "most_frequent"})
 	if !strings.Contains(errOut, "attempt to index a nil value") || strings.Contains(errOut, "OtherAddon") {
 		t.Errorf("unexpected get_error_logs output: %s", errOut)
+	}
+
+	allErrOut := callText("get_error_logs", nil)
+	if strings.Contains(allErrOut, "Time Sync B") || strings.Contains(allErrOut, "TimeSync.lua") {
+		t.Errorf("benign LibDebugLogger Time Sync B probe should be omitted from get_error_logs: %s", allErrOut)
 	}
 
 	loadOut := callText("get_load_impact", nil)

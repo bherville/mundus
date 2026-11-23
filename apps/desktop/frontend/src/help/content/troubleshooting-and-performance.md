@@ -58,7 +58,7 @@ In **Impact Analysis -> Runtime Monitor** (powered by `!MundusProfiler`), you ca
 Mundus includes three optional companion addons that integrate directly into the ESO client:
 
 1. **MundusProfiler (`mundus:mundus-profiler`)**: Measures exact addon loading times and memory allocations during startup.
-2. **MundusReporter (`mundus:mundus-reporter`)**: Captures in-game Lua error stack traces, execution counts, and suspected culprit addons.
+2. **MundusReporter (`mundus:mundus-reporter`)**: Captures in-game Lua error stack traces, execution counts, and suspected culprit addons (automatically filtering known benign startup probes such as `LibDebugLogger`'s `TimeSync.lua` `Time Sync` calibration error).
 3. **MundusInspector (`mundus:mundus-inspector`)**: Audits UI function hooks (`ZO_PreHook` and `ZO_PostHook`) to catch collisions between conflicting addons.
 
 You can install or update these companion addons directly from the Impact Analysis view headers.
@@ -70,6 +70,7 @@ In **Impact Analysis -> Error Logs**:
 - **Full Dates & Times**: Every error displays both the exact date and time it occurred alongside its occurrence counter.
 - **Sorting Options**: Sort errors by **Newest First**, **Oldest First**, **Most Frequent**, or **Least Frequent**.
 - **Stack Trace Inspection**: View full call stack traces, line numbers, and search by keywords or suspected addons.
+- **Automatic Noise Filtering**: Known intentional startup calibration probes (such as `LibDebugLogger`'s `TimeSync.lua` `Time Sync` message) are automatically filtered out so only genuine addon errors are shown.
 - **Clear Logs**: Click **Clear Logs** to truncate old error telemetry from `SavedVariables` and start a clean testing run. In the CLI, run `mundus-cli diagnostics clear --type errors`.
 
 ## Hook Collision Detection {#hook-conflicts}
