@@ -16,6 +16,12 @@
     "signInAccount": "Mundus-Konto",
     "primaryNavigation": "Hauptnavigation",
     "utilityNavigation": "Werkzeuge & Hilfe",
+    "collapseSidebar": "Seitenleiste einklappen",
+    "collapseSidebarHint": "Seitenleiste einklappen (Strg+B)",
+    "expandSidebar": "Seitenleiste ausklappen",
+    "expandSidebarHint": "Seitenleiste ausklappen (Strg+B)",
+    "resizeSidebar": "Größe der Seitenleiste ändern",
+    "resizeSidebarHint": "Ziehen zum Ändern der Breite (Doppelklick für automatische Anpassung)",
     "groups": {
       "addons": "Addons",
       "charactersProfiles": "Charaktere & Profile",

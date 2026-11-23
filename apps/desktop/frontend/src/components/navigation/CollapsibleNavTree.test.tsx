@@ -243,4 +243,66 @@ describe("CollapsibleNavTree component", () => {
 
     expect(screen.getByText("Sessions")).toBeInTheDocument();
   });
+
+  it("renders icon-only rail with rolled-up badges and opens/closes group flyout menus", () => {
+    render(
+      <MemoryRouter initialEntries={["/overview"]}>
+        <CollapsibleNavTree
+          nodes={SAMPLE_TREE}
+          expandedIds={new Set()}
+          onToggleGroup={vi.fn()}
+          badges={{ alerts: 3 }}
+          collapsed
+        />
+      </MemoryRouter>,
+    );
+
+    const accountTrigger = screen.getByTestId("nav-group-trigger-account");
+    expect(accountTrigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(accountTrigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("nav-group-badge-account")).toHaveTextContent(
+      "3",
+    );
+    expect(
+      screen.queryByTestId("nav-group-flyout-account"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(accountTrigger);
+    expect(accountTrigger).toHaveAttribute("aria-expanded", "true");
+    const flyout = screen.getByTestId("nav-group-flyout-account");
+    expect(flyout).toBeInTheDocument();
+    expect(screen.getByTestId("nav-item-profile")).toBeInTheDocument();
+
+    // Navigating via a flyout child closes the flyout and marks the parent group highlighted
+    fireEvent.click(screen.getByTestId("nav-item-profile"));
+    expect(
+      screen.queryByTestId("nav-group-flyout-account"),
+    ).not.toBeInTheDocument();
+    expect(accountTrigger.className).toContain("text-eso-gold");
+
+    // Re-open and close with Escape
+    fireEvent.click(accountTrigger);
+    expect(screen.getByTestId("nav-group-flyout-account")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(
+      screen.queryByTestId("nav-group-flyout-account"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows active-descendant indicator dot in rail mode when no badge is present", () => {
+    render(
+      <MemoryRouter initialEntries={["/settings/account/profile"]}>
+        <CollapsibleNavTree
+          nodes={SAMPLE_TREE}
+          expandedIds={new Set()}
+          onToggleGroup={vi.fn()}
+          collapsed
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByTestId("nav-group-active-dot-account"),
+    ).toBeInTheDocument();
+  });
 });

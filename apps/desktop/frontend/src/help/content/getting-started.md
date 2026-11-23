@@ -71,6 +71,11 @@ Mundus organizes the left sidebar from top to bottom by workflow frequency and l
 
 When a group is collapsed, pending update or task badges roll up onto the parent header so you never miss alerts. Navigating directly to any hidden item automatically expands its parent group, and your expand/collapse preferences are saved across launches.
 
+You can also customize the sidebar layout to fit your screen:
+- **Auto-Sizing**: By default, the sidebar automatically sizes itself to fit your navigation labels without cutting off text.
+- **Drag to Resize**: Drag the right border of the sidebar to make it wider or narrower, or double-click the border to reset back to auto-fit. Your custom width is remembered and automatically adapts if you resize the application window.
+- **Icon-Only Rail**: Click the collapse button at the top of the sidebar (or press `Ctrl+B` / `Cmd+B`) to collapse the sidebar into a compact icon-only rail. In rail mode, clicking any grouped section icon opens a flyout menu with its items, and your collapsed preference is remembered across launches.
+
 ## Managing Multiple Contexts
 
 Mundus supports multiple game installations simultaneously (e.g., Live, PTS, EU, or custom test folders):

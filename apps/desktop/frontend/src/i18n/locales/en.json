@@ -16,6 +16,12 @@
     "signInAccount": "Mundus Account",
     "primaryNavigation": "Main Navigation",
     "utilityNavigation": "Utilities & Support",
+    "collapseSidebar": "Collapse sidebar",
+    "collapseSidebarHint": "Collapse sidebar (Ctrl+B)",
+    "expandSidebar": "Expand sidebar",
+    "expandSidebarHint": "Expand sidebar (Ctrl+B)",
+    "resizeSidebar": "Resize sidebar",
+    "resizeSidebarHint": "Drag to resize sidebar (double-click to auto-fit)",
     "groups": {
       "addons": "Addons",
       "charactersProfiles": "Characters & Profiles",

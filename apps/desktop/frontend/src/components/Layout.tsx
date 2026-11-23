@@ -12,7 +12,7 @@ export function Layout({ updateCount, children }: LayoutProps) {
       <Sidebar updateCount={updateCount} />
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+      <main className="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
         <div className="absolute inset-0 bg-gradient-to-br from-eso-navy/40 to-transparent pointer-events-none" />
         <div
           id="main-scroll-container"

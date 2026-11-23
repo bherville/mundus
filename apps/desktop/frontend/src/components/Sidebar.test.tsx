@@ -4,13 +4,14 @@ import { render, screen, fireEvent, act } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
 import { Sidebar } from "./Sidebar";
 import { SIDEBAR_EXPANDED_GROUPS_STORAGE_KEY } from "./sidebarNavigationConfig";
+import { SIDEBAR_LAYOUT_STORAGE_KEY } from "./navigation";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore } from "../stores/queueStore";
 import { useSocialStore } from "../stores/socialStore";
 import { useAccountStore } from "../stores/accountStore";
 import { useBackupStore } from "../stores/backupStore";
 import { store, backup, social, account } from "../../wailsjs/go/models";
-import "../i18n/config";
+import i18n from "../i18n/config";
 
 function RouteDriver({ target }: { target: string }) {
   const navigate = useNavigate();
@@ -298,5 +299,157 @@ describe("Sidebar navigation menu organization", () => {
     } finally {
       scrollContainer.remove();
     }
+  });
+
+  it("auto-sizes wider than 256px by default and recalculates on language change", async () => {
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Sidebar updateCount={0} />
+      </MemoryRouter>,
+    );
+
+    const aside = screen.getByTestId("app-sidebar");
+    expect(aside).toHaveAttribute("data-collapsed", "false");
+    const initialWidth = parseInt(aside.style.width, 10);
+    expect(initialWidth).toBeGreaterThan(256);
+
+    await act(async () => {
+      await i18n.changeLanguage("de");
+    });
+    const deWidth = parseInt(aside.style.width, 10);
+    expect(deWidth).toBeGreaterThanOrEqual(240);
+
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
+  });
+
+  it("collapses into an icon-only rail via button and Ctrl+B, opens group flyouts, and persists across remounts", () => {
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <input data-testid="test-input" />
+        <Sidebar updateCount={3} />
+      </MemoryRouter>,
+    );
+
+    const aside = screen.getByTestId("app-sidebar");
+    expect(aside).toHaveAttribute("data-collapsed", "false");
+
+    // Ctrl+B inside an input should be ignored
+    const input = screen.getByTestId("test-input");
+    fireEvent.keyDown(input, { key: "b", ctrlKey: true });
+    expect(aside).toHaveAttribute("data-collapsed", "false");
+
+    // Collapse via header button
+    fireEvent.click(screen.getByTestId("sidebar-collapse-button"));
+    expect(aside).toHaveAttribute("data-collapsed", "true");
+    expect(aside.style.width).toBe("64px");
+    expect(screen.getByTestId("sidebar-expand-button")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("sidebar-resize-handle"),
+    ).not.toBeInTheDocument();
+
+    // Open Addons flyout in icon rail mode
+    fireEvent.click(screen.getByTestId("nav-group-trigger-addons"));
+    expect(screen.getByTestId("nav-group-flyout-addons")).toBeInTheDocument();
+    expect(screen.getByTestId("nav-item-installed")).toBeInTheDocument();
+
+    const persisted = JSON.parse(
+      window.localStorage.getItem(SIDEBAR_LAYOUT_STORAGE_KEY) || "{}",
+    );
+    expect(persisted.collapsed).toBe(true);
+
+    unmount();
+
+    // Remount remembers collapsed rail state
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Sidebar updateCount={3} />
+      </MemoryRouter>,
+    );
+    const remountedAside = screen.getByTestId("app-sidebar");
+    expect(remountedAside).toHaveAttribute("data-collapsed", "true");
+    expect(remountedAside.style.width).toBe("64px");
+
+    // Ctrl+B expands back out
+    fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    expect(remountedAside).toHaveAttribute("data-collapsed", "false");
+    expect(parseInt(remountedAside.style.width, 10)).toBeGreaterThan(256);
+  });
+
+  it("supports pointer drag resizing, keyboard separator resizing, double-click auto-fit reset, and responsive window clamping", () => {
+    Object.defineProperty(window, "innerWidth", {
+      configurable: true,
+      writable: true,
+      value: 1280,
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Sidebar updateCount={0} />
+      </MemoryRouter>,
+    );
+
+    const aside = screen.getByTestId("app-sidebar");
+    const autoWidth = parseInt(aside.style.width, 10);
+    const handle = screen.getByTestId("sidebar-resize-handle");
+
+    // Pointer drag wider by +60px (use MouseEvent-backed pointer events for jsdom compatibility)
+    fireEvent(
+      handle,
+      new MouseEvent("pointerdown", {
+        bubbles: true,
+        button: 0,
+        clientX: autoWidth,
+      }),
+    );
+    fireEvent(
+      window,
+      new MouseEvent("pointermove", {
+        bubbles: true,
+        clientX: autoWidth + 60,
+      }),
+    );
+    fireEvent(
+      window,
+      new MouseEvent("pointerup", {
+        bubbles: true,
+        clientX: autoWidth + 60,
+      }),
+    );
+
+    const resizedWidth = parseInt(aside.style.width, 10);
+    expect(resizedWidth).toBe(autoWidth + 60);
+
+    // Persists customWidth across remount
+    unmount();
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <Sidebar updateCount={0} />
+      </MemoryRouter>,
+    );
+    const remountedAside = screen.getByTestId("app-sidebar");
+    expect(parseInt(remountedAside.style.width, 10)).toBe(resizedWidth);
+
+    // Responsive clamping when viewport narrows, restoring when viewport widens
+    act(() => {
+      window.innerWidth = 760;
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(parseInt(remountedAside.style.width, 10)).toBeLessThanOrEqual(280);
+
+    act(() => {
+      window.innerWidth = 1280;
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(parseInt(remountedAside.style.width, 10)).toBe(resizedWidth);
+
+    // Keyboard arrow adjustments and double-click auto-fit reset
+    const remountedHandle = screen.getByTestId("sidebar-resize-handle");
+    fireEvent.keyDown(remountedHandle, { key: "ArrowRight" });
+    expect(parseInt(remountedAside.style.width, 10)).toBe(resizedWidth + 16);
+
+    fireEvent.doubleClick(remountedHandle);
+    expect(parseInt(remountedAside.style.width, 10)).toBe(autoWidth);
   });
 });

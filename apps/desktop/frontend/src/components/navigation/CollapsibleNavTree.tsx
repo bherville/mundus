@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { ChevronDown } from "lucide-react";
 import { matchPath, useLocation, useNavigate } from "react-router";
@@ -29,6 +30,8 @@ export interface CollapsibleNavTreeProps {
     element: React.ReactElement,
     resolvedLabel: string,
   ) => React.ReactElement;
+  collapsed?: boolean;
+  onItemActivate?: () => void;
   depth?: number;
 }
 
@@ -101,6 +104,25 @@ function getGroupTriggerClasses(
   }`;
 }
 
+function getRailButtonClasses(variant: NavVariant, isHighlighted: boolean): string {
+  const base =
+    "w-10 h-10 mx-auto flex items-center justify-center rounded-lg transition-all duration-200 group cursor-pointer relative";
+
+  if (variant === "footer") {
+    return `${base} ${
+      isHighlighted
+        ? "bg-eso-charcoal text-eso-gold shadow-sm"
+        : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
+    }`;
+  }
+
+  return `${base} ${
+    isHighlighted
+      ? "bg-eso-charcoal text-eso-gold shadow-sm"
+      : "text-eso-light hover:bg-eso-charcoal/50 hover:text-eso-gold-dim"
+  }`;
+}
+
 export function CollapsibleNavTree({
   nodes,
   expandedIds,
@@ -109,11 +131,67 @@ export function CollapsibleNavTree({
   variant = "sidebar",
   scrollContainerId = "main-scroll-container",
   renderItemWrapper,
+  collapsed = false,
+  onItemActivate,
   depth = 0,
 }: CollapsibleNavTreeProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
+
+  const isRail = collapsed && depth === 0;
+  const [openFlyoutGroupId, setOpenFlyoutGroupId] = useState<string | null>(
+    null,
+  );
+  const [flyoutPosition, setFlyoutPosition] = useState<{
+    top: number;
+    left: number;
+  }>({ top: 0, left: 72 });
+  const flyoutRef = useRef<HTMLDivElement | null>(null);
+  const triggerRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const closeFlyout = useCallback(() => {
+    setOpenFlyoutGroupId(null);
+  }, []);
+
+  // Close rail flyout when expanding sidebar or navigating
+  useEffect(() => {
+    if (!isRail) {
+      setOpenFlyoutGroupId(null);
+    }
+  }, [isRail]);
+
+  useEffect(() => {
+    setOpenFlyoutGroupId(null);
+  }, [location.pathname]);
+
+  // Dismiss rail flyout on outside click or Escape
+  useEffect(() => {
+    if (!openFlyoutGroupId) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (flyoutRef.current?.contains(target)) return;
+      const activeTrigger = triggerRefs.current[openFlyoutGroupId];
+      if (activeTrigger?.contains(target)) return;
+      setOpenFlyoutGroupId(null);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenFlyoutGroupId(null);
+        triggerRefs.current[openFlyoutGroupId]?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openFlyoutGroupId]);
 
   const resolveLabel = (node: NavNode): string => {
     if (node.type === "item" && node.label !== undefined) {
@@ -136,9 +214,13 @@ export function CollapsibleNavTree({
     const handleClick = () => {
       if (item.onSelect) {
         item.onSelect();
+        onItemActivate?.();
         return;
       }
-      if (!item.to) return;
+      if (!item.to) {
+        onItemActivate?.();
+        return;
+      }
 
       const isExactSameRoute = Boolean(
         matchPath({ path: item.to, end: true }, location.pathname),
@@ -150,14 +232,50 @@ export function CollapsibleNavTree({
       } else {
         navigate(item.to);
       }
+      onItemActivate?.();
     };
 
-    const button = (
+    const button = isRail ? (
       <button
         type="button"
         onClick={handleClick}
         aria-current={isActive ? "page" : undefined}
-        title={item.title}
+        aria-label={label}
+        title={item.title ?? label}
+        data-testid={item.testId ?? `nav-item-${item.id}`}
+        className={getRailButtonClasses(variant, isActive)}
+      >
+        {Icon && (
+          <Icon
+            className={`w-5 h-5 opacity-85 group-hover:scale-110 transition-transform shrink-0 ${
+              item.compact ? "text-eso-gold" : ""
+            }`}
+          />
+        )}
+
+        {hasBadge ? (
+          <span
+            data-testid={item.badgeTestId}
+            className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-eso-gold text-eso-navy text-[10px] font-bold rounded-full flex items-center justify-center leading-none shadow"
+          >
+            {resolvedBadge}
+          </span>
+        ) : item.statusDot ? (
+          <span
+            className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${item.statusDot.colorClass} ${
+              item.statusDot.pulse ? "animate-pulse" : ""
+            }`}
+            title={item.statusDot.title}
+            data-testid={item.statusDot.testId}
+          />
+        ) : null}
+      </button>
+    ) : (
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-current={isActive ? "page" : undefined}
+        title={item.title ?? label}
         data-testid={item.testId ?? `nav-item-${item.id}`}
         className={getItemClasses(variant, isActive, depth, item.compact)}
       >
@@ -220,7 +338,134 @@ export function CollapsibleNavTree({
     return <React.Fragment key={item.id}>{wrapped}</React.Fragment>;
   };
 
+  const renderRailGroupItem = (group: NavGroupItem): React.ReactNode => {
+    const Icon = group.icon;
+    const label = resolveLabel(group);
+    const isFlyoutOpen = openFlyoutGroupId === group.id;
+    const activeDescendant = hasActiveDescendant(group, location.pathname);
+    const rollup = computeGroupRollup(group, badges);
+
+    const handleTriggerClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (isFlyoutOpen) {
+        setOpenFlyoutGroupId(null);
+        return;
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const viewportHeight =
+        typeof window !== "undefined" ? window.innerHeight : 768;
+      const estimatedFlyoutHeight = 64 + group.children.length * 44;
+      const clampedTop = Math.max(
+        8,
+        Math.min(
+          rect.top,
+          Math.max(8, viewportHeight - estimatedFlyoutHeight - 8),
+        ),
+      );
+      setFlyoutPosition({
+        top: clampedTop,
+        left: rect.right + 8,
+      });
+      setOpenFlyoutGroupId(group.id);
+    };
+
+    const groupElement = (
+      <div data-testid={group.testId ?? `nav-group-${group.id}`}>
+        <button
+          ref={(el) => {
+            triggerRefs.current[group.id] = el;
+          }}
+          type="button"
+          onClick={handleTriggerClick}
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={isFlyoutOpen}
+          title={label}
+          data-testid={`nav-group-trigger-${group.id}`}
+          className={getRailButtonClasses(
+            variant,
+            activeDescendant || isFlyoutOpen,
+          )}
+        >
+          {Icon && (
+            <Icon className="w-5 h-5 opacity-85 group-hover:scale-110 transition-transform shrink-0" />
+          )}
+
+          {rollup.badgeCount > 0 ? (
+            <span
+              data-testid={`nav-group-badge-${group.id}`}
+              className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 bg-eso-gold text-eso-navy text-[10px] font-bold rounded-full flex items-center justify-center leading-none shadow"
+            >
+              {rollup.badgeCount}
+            </span>
+          ) : rollup.statusDot ? (
+            <span
+              className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${rollup.statusDot.colorClass} ${
+                rollup.statusDot.pulse ? "animate-pulse" : ""
+              }`}
+              title={rollup.statusDot.title}
+              data-testid={`nav-group-dot-${group.id}`}
+            />
+          ) : activeDescendant ? (
+            <span
+              aria-hidden="true"
+              data-testid={`nav-group-active-dot-${group.id}`}
+              className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-eso-gold"
+            />
+          ) : null}
+        </button>
+
+        {isFlyoutOpen &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div
+              ref={flyoutRef}
+              role="menu"
+              aria-label={label}
+              data-testid={`nav-group-flyout-${group.id}`}
+              style={{
+                top: `${flyoutPosition.top}px`,
+                left: `${flyoutPosition.left}px`,
+              }}
+              className="fixed z-40 min-w-[220px] max-w-[280px] bg-eso-navy border border-eso-charcoal-light rounded-xl shadow-2xl py-2"
+            >
+              <div className="px-3 py-1.5 mb-1 border-b border-eso-charcoal text-xs font-semibold uppercase tracking-wider text-eso-stone">
+                {label}
+              </div>
+              <div className="px-2 space-y-1">
+                <CollapsibleNavTree
+                  nodes={group.children}
+                  expandedIds={expandedIds}
+                  onToggleGroup={onToggleGroup}
+                  badges={badges}
+                  variant={variant}
+                  scrollContainerId={scrollContainerId}
+                  renderItemWrapper={renderItemWrapper}
+                  onItemActivate={closeFlyout}
+                  depth={0}
+                />
+              </div>
+            </div>,
+            document.body,
+          )}
+      </div>
+    );
+
+    if (group.privacyService) {
+      return (
+        <PrivacyGate key={group.id} service={group.privacyService}>
+          {groupElement}
+        </PrivacyGate>
+      );
+    }
+
+    return <React.Fragment key={group.id}>{groupElement}</React.Fragment>;
+  };
+
   const renderGroupItem = (group: NavGroupItem): React.ReactNode => {
+    if (isRail) {
+      return renderRailGroupItem(group);
+    }
+
     const Icon = group.icon;
     const label = resolveLabel(group);
     const isOpen = expandedIds.has(group.id);
@@ -236,6 +481,7 @@ export function CollapsibleNavTree({
         <Collapsible.Trigger asChild>
           <button
             type="button"
+            title={label}
             data-testid={`nav-group-trigger-${group.id}`}
             className={getGroupTriggerClasses(
               variant,
@@ -300,6 +546,7 @@ export function CollapsibleNavTree({
               variant={variant}
               scrollContainerId={scrollContainerId}
               renderItemWrapper={renderItemWrapper}
+              onItemActivate={onItemActivate}
               depth={depth + 1}
             />
           </div>
