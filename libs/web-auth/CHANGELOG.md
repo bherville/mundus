@@ -1,14 +1,8 @@
----
-"mundus": minor
-"desktop-frontend": minor
-"desktop-backend": minor
-"core": minor
-"cli": minor
-"mundus-worker": minor
-"web": minor
-"vendors-web": minor
-"@mundus/web-auth": minor
----
+# @mundus/web-auth
+
+## 0.2.0
+
+### Minor Changes
 
 ### Features
 
@@ -26,3 +20,9 @@
 ### Fixes
 
 - **Sync Status & Snapshot Badge Alignment**: Fixed Cloud Sync status and Version History location badge mappings so `ahead`, `behind`, and `synced` states render accurately.
+
+### Patch Changes
+
+### Fixes
+
+- **Web Sign-In Session Detection**: Fixed an issue where the **Sign In** button remained visible after signing in on `apps.bherville.com/mundus/` and `apps.bherville.com/mundus/vendors/` because the web client expected a nested session response wrapper instead of the top-level `/mundus/api/v1/account/session` payload.
