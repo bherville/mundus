@@ -394,6 +394,7 @@ mundus-cli characters list [flags]
 | `--account` | - | "" | Filter characters by ESO account name (e.g. @Account) |
 | `--environment` | - | "" | Shorthand filter by environment (pve, pvp, unassigned) |
 | `--role` | - | "" | Shorthand filter by role (dps, healer, tank, unassigned) |
+| `--show-mount-pet` | - | `false` | Include active mount and non-combat pet columns in table output |
 | `--tag` | - | `[]` | Filter characters having this tag (repeatable, AND filter) |
 | `--untagged` | - | `false` | Only show characters with no tags |
 

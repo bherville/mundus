@@ -108,6 +108,10 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           updates.hidden_scopes !== undefined
             ? updates.hidden_scopes
             : [...(currentConfig.hidden_scopes || [])],
+        hidden_mount_pet_characters:
+          updates.hidden_mount_pet_characters !== undefined
+            ? updates.hidden_mount_pet_characters
+            : [...(currentConfig.hidden_mount_pet_characters || [])],
         custom_accounts:
           updates.custom_accounts !== undefined
             ? updates.custom_accounts

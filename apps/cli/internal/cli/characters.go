@@ -40,6 +40,7 @@ func charactersListCmd() *cobra.Command {
 	var envFilter string
 	var tagFilters []string
 	var untaggedOnly bool
+	var showMountPet bool
 
 	cmd := &cobra.Command{
 		Use:   "list",
@@ -49,7 +50,7 @@ func charactersListCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return runCharactersList(cliCtx.CharacterManager, accountFilter, roleFilter, envFilter, tagFilters, untaggedOnly)
+			return runCharactersList(cliCtx.CharacterManager, accountFilter, roleFilter, envFilter, tagFilters, untaggedOnly, showMountPet)
 		},
 	}
 
@@ -58,6 +59,7 @@ func charactersListCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&untaggedOnly, "untagged", false, "Only show characters with no tags")
 	cmd.Flags().StringVar(&roleFilter, "role", "", "Shorthand filter by role (dps, healer, tank, unassigned)")
 	cmd.Flags().StringVar(&envFilter, "environment", "", "Shorthand filter by environment (pve, pvp, unassigned)")
+	cmd.Flags().BoolVar(&showMountPet, "show-mount-pet", false, "Include active mount and non-combat pet columns in table output")
 	return cmd
 }
 
@@ -75,7 +77,7 @@ func normalizeFilterValue(raw string, isRole bool) (string, error) {
 	return characters.NormalizeEnvironment(trimmed)
 }
 
-func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFilter string, tagFilters []string, untaggedOnly bool) error {
+func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFilter string, tagFilters []string, untaggedOnly, showMountPet bool) error {
 	normRoleFilter, err := normalizeFilterValue(roleFilter, true)
 	if err != nil {
 		PrintError(err)
@@ -124,6 +126,9 @@ func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFi
 	}
 
 	headers := []string{"NAME", "ACCOUNT", "CLASS", "RACE", "LEVEL", "CP", "TAGS", "COMPANION", "DATA", "PORTRAIT"}
+	if showMountPet {
+		headers = append(headers, "MOUNT", "PET")
+	}
 	rows := make([][]string, 0, len(filtered))
 	for _, c := range filtered {
 		lvl := "-"
@@ -138,7 +143,7 @@ func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFi
 		if len(c.Tags) > 0 {
 			tagCol = strings.Join(c.Tags, ", ")
 		}
-		rows = append(rows, []string{
+		row := []string{
 			c.Name,
 			emptyDash(c.AccountName),
 			emptyDash(c.Class.Name),
@@ -149,7 +154,11 @@ func runCharactersList(mgr *characters.Manager, accountFilter, roleFilter, envFi
 			emptyDash(c.Companions.ActiveName),
 			c.DataLevel,
 			c.Portrait.Source,
-		})
+		}
+		if showMountPet {
+			row = append(row, activeCollectibleName(c.ActiveMount), activeCollectibleName(c.ActiveNonCombatPet))
+		}
+		rows = append(rows, row)
 	}
 
 	return Print(filtered, headers, rows)
@@ -219,6 +228,8 @@ func runCharactersShow(mgr *characters.Manager, keyOrName, section string) error
 			{"Role", formatRoleLabel(c.Role)},
 			{"Environment", formatEnvLabel(c.Environment)},
 			{"Equipped Slots", fmt.Sprintf("%d", len(c.Equipment))},
+			{"Active Mount", activeCollectibleName(c.ActiveMount)},
+			{"Active Non-Combat Pet", activeCollectibleName(c.ActiveNonCombatPet)},
 			{"Active Companion", emptyDash(c.Companions.ActiveName)},
 			{"Companions", companionsSummary},
 			{"Portrait Source", c.Portrait.Source},
@@ -482,6 +493,13 @@ func runCharactersCaptureStatus(mgr *characters.Manager) error {
 		{"Last Matched Character", emptyDash(status.Capture.LastMatchedKey)},
 	}
 	return Print(status, headers, rows)
+}
+
+func activeCollectibleName(entry *characters.CollectibleEntry) string {
+	if entry == nil {
+		return "-"
+	}
+	return emptyDash(entry.Name)
 }
 
 func emptyDash(s string) string {

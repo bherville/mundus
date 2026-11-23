@@ -341,6 +341,18 @@
       "switchedToast": "Updated {{name}} and applied profile \"{{profile}}\".",
       "tagsUpdatedToast": "Updated {{name}} tags.",
       "missingProfileToast": "Updated {{name}} tags, but auto-switch skipped: {{error}}"
+    },
+    "mountPet": {
+      "sectionLabel": "Active Mount & Non-Combat Pet",
+      "mountLabel": "Mount",
+      "petLabel": "Non-Combat Pet",
+      "noneActive": "None active",
+      "notScanned": "Not scanned",
+      "hideButton": "Hide",
+      "hideTooltip": "Hide active mount and non-combat pet for this character",
+      "showButton": "Show Active Mount & Pet",
+      "showTooltip": "Show active mount and non-combat pet for this character",
+      "saveError": "Failed to update mount and pet visibility"
     }
   },
   "addons": {

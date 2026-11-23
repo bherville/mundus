@@ -1362,3 +1362,39 @@ func TestConfig_MCPDefaultsAndPersistence(t *testing.T) {
 	}
 }
 
+func TestConfig_HiddenMountPetCharactersPersistence(t *testing.T) {
+	tmpDir := t.TempDir()
+	configPath := filepath.Join(tmpDir, "config.json")
+	s := &LocalStore{
+		basePath:   tmpDir,
+		configPath: configPath,
+	}
+
+	viper.Reset()
+	t.Cleanup(viper.Reset)
+
+	cfg, err := s.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+	if len(cfg.HiddenMountPetCharacters) != 0 {
+		t.Fatalf("expected HiddenMountPetCharacters to default empty, got %+v", cfg.HiddenMountPetCharacters)
+	}
+
+	cfg.HiddenMountPetCharacters = []string{"char:NA Megaserver-Valmorian", "char:EU Megaserver-Lyra"}
+	if err := s.SaveConfig(cfg); err != nil {
+		t.Fatalf("SaveConfig failed: %v", err)
+	}
+
+	viper.Reset()
+	s2 := &LocalStore{basePath: tmpDir, configPath: configPath}
+	reloaded, err := s2.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig reload failed: %v", err)
+	}
+	want := []string{"char:NA Megaserver-Valmorian", "char:EU Megaserver-Lyra"}
+	if !reflect.DeepEqual(reloaded.HiddenMountPetCharacters, want) {
+		t.Fatalf("HiddenMountPetCharacters = %v, want %v", reloaded.HiddenMountPetCharacters, want)
+	}
+}
+

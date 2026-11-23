@@ -113,6 +113,14 @@ func cloneCharacter(c Character) Character {
 			out.Appearance.Active[k] = v
 		}
 	}
+	if c.ActiveMount != nil {
+		m := *c.ActiveMount
+		out.ActiveMount = &m
+	}
+	if c.ActiveNonCombatPet != nil {
+		p := *c.ActiveNonCombatPet
+		out.ActiveNonCombatPet = &p
+	}
 	if c.Companions.Roster != nil {
 		out.Companions.Roster = make([]CompanionStatus, len(c.Companions.Roster))
 		for i, comp := range c.Companions.Roster {
@@ -591,6 +599,22 @@ func parseCharactersModuleData(
 			if appTbl := ct.GetTable("appearance"); appTbl != nil {
 				c.Appearance = parseAppearance(appTbl)
 			}
+
+			// Active Mount & Non-Combat Pet (top-level takes precedence over appearance.active aliases)
+			c.ActiveMount = extractActiveCollectible(
+				ct,
+				&c.Appearance,
+				"mount",
+				[]string{"activeMount", "active_mount", "mount"},
+				[]string{"mount", "activemount", "active_mount"},
+			)
+			c.ActiveNonCombatPet = extractActiveCollectible(
+				ct,
+				&c.Appearance,
+				"non_combat_pet",
+				[]string{"activeNonCombatPet", "active_non_combat_pet", "nonCombatPet", "non_combat_pet", "vanityPet", "vanity_pet", "activePet", "pet"},
+				[]string{"non_combat_pet", "noncombatpet", "activenoncombatpet", "active_non_combat_pet", "vanity_pet", "vanitypet", "pet", "activepet"},
+			)
 
 			// Companions
 			if compTbl := ct.GetTable("companions"); compTbl != nil {
@@ -1141,6 +1165,77 @@ func finalizeCharacterCompanions(
 	c.Companions.TotalCount = len(roster)
 }
 
+func parseCollectibleEntry(category string, tbl *esoparse.LuaTable) *CollectibleEntry {
+	if tbl == nil {
+		return nil
+	}
+	id, _ := tbl.GetInt("id")
+	name, _ := tbl.GetString("name")
+	name = esoparse.CleanCharacterName(name)
+	icon, _ := tbl.GetString("icon")
+	if id <= 0 && name == "" {
+		return nil
+	}
+	return &CollectibleEntry{
+		Category: category,
+		ID:       int(id),
+		Name:     name,
+		Icon:     icon,
+		IconURL:  ResolveIconURL(icon),
+	}
+}
+
+func extractActiveCollectible(
+	charTbl *esoparse.LuaTable,
+	app *Appearance,
+	category string,
+	topLevelKeys []string,
+	appearanceKeysLower []string,
+) *CollectibleEntry {
+	var promoted *CollectibleEntry
+	if charTbl != nil {
+		for _, k := range topLevelKeys {
+			if entryTbl := charTbl.GetTable(k); entryTbl != nil {
+				if parsed := parseCollectibleEntry(category, entryTbl); parsed != nil {
+					promoted = parsed
+					break
+				}
+			}
+		}
+	}
+
+	if app != nil && len(app.Active) > 0 {
+		matchSet := make(map[string]bool, len(appearanceKeysLower))
+		for _, ak := range appearanceKeysLower {
+			matchSet[ak] = true
+		}
+		var keysToDelete []string
+		for k := range app.Active {
+			if matchSet[strings.ToLower(strings.TrimSpace(k))] {
+				keysToDelete = append(keysToDelete, k)
+			}
+		}
+		sort.Strings(keysToDelete)
+		for _, k := range keysToDelete {
+			entry := app.Active[k]
+			if promoted == nil && (entry.ID > 0 || entry.Name != "") {
+				copyEntry := entry
+				copyEntry.Category = category
+				if copyEntry.IconURL == "" && copyEntry.Icon != "" {
+					copyEntry.IconURL = ResolveIconURL(copyEntry.Icon)
+				}
+				promoted = &copyEntry
+			}
+			delete(app.Active, k)
+		}
+		if len(app.Active) == 0 {
+			app.Active = nil
+		}
+	}
+
+	return promoted
+}
+
 func parseAppearance(appTbl *esoparse.LuaTable) Appearance {
 	var app Appearance
 	if outfitTbl := appTbl.GetTable("outfit"); outfitTbl != nil {
@@ -1159,22 +1254,12 @@ func parseAppearance(appTbl *esoparse.LuaTable) Appearance {
 			if e.Value.Kind != esoparse.LuaTableKind {
 				continue
 			}
-			ct := e.Value.Table()
 			cat := e.Key.String()
-			name, _ := ct.GetString("name")
-			name = esoparse.CleanCharacterName(name)
-			if name == "" {
+			parsed := parseCollectibleEntry(cat, e.Value.Table())
+			if parsed == nil || parsed.Name == "" {
 				continue
 			}
-			id, _ := ct.GetInt("id")
-			icon, _ := ct.GetString("icon")
-			app.Active[cat] = CollectibleEntry{
-				Category: cat,
-				ID:       int(id),
-				Name:     name,
-				Icon:     icon,
-				IconURL:  ResolveIconURL(icon),
-			}
+			app.Active[cat] = *parsed
 		}
 	}
 	return app

@@ -1396,3 +1396,159 @@ func TestCharacterTags_AutoSwitchPrecedenceScopedAndMissingProfile(t *testing.T)
 		t.Fatalf("expected no switch when tags cleared, got %+v", res)
 	}
 }
+
+func TestParser_ActiveMountAndNonCombatPet(t *testing.T) {
+	tmp := t.TempDir()
+	svPath := filepath.Join(tmp, "MundusAdvisor.lua")
+	luaContent := `MundusAdvisor_SavedVars =
+{
+	["modules"] =
+	{
+		["characters"] =
+		{
+			["enabled"] = true,
+			["data"] =
+			{
+				["accounts"] =
+				{
+					["@TestAcct"] =
+					{
+						["characters"] =
+						{
+							["10000001"] =
+							{
+								["id"] = "10000001",
+								["name"] = "TopLevelHero",
+								["level"] = 50,
+								["activeMount"] = {
+									["id"] = 1234,
+									["name"] = "Senche-Raht^Mx",
+									["icon"] = "/esoui/art/icons/mount_senche_raht.dds",
+								},
+								["activeNonCombatPet"] = {
+									["id"] = 5678,
+									["name"] = "Bantam Guar^n",
+									["icon"] = "/esoui/art/icons/pet_bantam_guar.dds",
+								},
+								["appearance"] = {
+									["active"] = {
+										["costume"] = { ["id"] = 555, ["name"] = "Noble Suit" },
+										["mount"] = { ["id"] = 9999, ["name"] = "Fallback Horse" },
+										["non_combat_pet"] = { ["id"] = 8888, ["name"] = "Fallback Cat" },
+									},
+								},
+							},
+							["10000002"] =
+							{
+								["id"] = "10000002",
+								["name"] = "AppearanceAliasHero",
+								["level"] = 45,
+								["appearance"] = {
+									["active"] = {
+										["mount"] = {
+											["id"] = 2222,
+											["name"] = "White Mane Horse^M",
+											["icon"] = "/esoui/art/icons/mount_horse_white.dds",
+										},
+										["pet"] = {
+											["id"] = 3333,
+											["name"] = "Alfiq Banker^F",
+											["icon"] = "/esoui/art/icons/pet_alfiq.dds",
+										},
+									},
+								},
+							},
+							["10000003"] =
+							{
+								["id"] = "10000003",
+								["name"] = "NoMountPetHero",
+								["level"] = 10,
+								["activeMount"] = { ["id"] = 0, ["name"] = "" },
+							},
+						},
+					},
+				},
+			},
+		},
+	},
+}`
+	if err := os.WriteFile(svPath, []byte(luaContent), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	parser := NewParser()
+	parsed, err := parser.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	if len(parsed.Characters) != 3 {
+		t.Fatalf("expected 3 characters, got %d", len(parsed.Characters))
+	}
+
+	byName := make(map[string]*Character, len(parsed.Characters))
+	for i := range parsed.Characters {
+		c := &parsed.Characters[i]
+		byName[c.Name] = c
+	}
+
+	top := byName["TopLevelHero"]
+	if top == nil || top.ActiveMount == nil || top.ActiveNonCombatPet == nil {
+		t.Fatalf("expected TopLevelHero active mount & pet, got %+v", top)
+	}
+	if top.ActiveMount.ID != 1234 || top.ActiveMount.Name != "Senche-Raht" || top.ActiveMount.Category != "mount" {
+		t.Fatalf("unexpected ActiveMount: %+v", top.ActiveMount)
+	}
+	if top.ActiveMount.IconURL != "https://eso-hub.com/storage/icons/mount_senche_raht.png" {
+		t.Fatalf("unexpected ActiveMount.IconURL: %q", top.ActiveMount.IconURL)
+	}
+	if top.ActiveNonCombatPet.ID != 5678 || top.ActiveNonCombatPet.Name != "Bantam Guar" || top.ActiveNonCombatPet.Category != "non_combat_pet" {
+		t.Fatalf("unexpected ActiveNonCombatPet: %+v", top.ActiveNonCombatPet)
+	}
+	if top.ActiveNonCombatPet.IconURL != "https://eso-hub.com/storage/icons/pet_bantam_guar.png" {
+		t.Fatalf("unexpected ActiveNonCombatPet.IconURL: %q", top.ActiveNonCombatPet.IconURL)
+	}
+	// Promoted mount/pet keys must be removed from Appearance.Active to avoid duplicates
+	if _, exists := top.Appearance.Active["mount"]; exists {
+		t.Fatalf("expected mount to be removed from Appearance.Active, got %+v", top.Appearance.Active)
+	}
+	if _, exists := top.Appearance.Active["non_combat_pet"]; exists {
+		t.Fatalf("expected non_combat_pet to be removed from Appearance.Active, got %+v", top.Appearance.Active)
+	}
+	if top.Appearance.Active["costume"].Name != "Noble Suit" {
+		t.Fatalf("expected costume to remain in Appearance.Active, got %+v", top.Appearance.Active)
+	}
+
+	alias := byName["AppearanceAliasHero"]
+	if alias == nil || alias.ActiveMount == nil || alias.ActiveNonCombatPet == nil {
+		t.Fatalf("expected AppearanceAliasHero mount & pet promoted from appearance.active, got %+v", alias)
+	}
+	if alias.ActiveMount.Name != "White Mane Horse" || alias.ActiveMount.Category != "mount" {
+		t.Fatalf("unexpected alias ActiveMount: %+v", alias.ActiveMount)
+	}
+	if alias.ActiveNonCombatPet.Name != "Alfiq Banker" || alias.ActiveNonCombatPet.Category != "non_combat_pet" {
+		t.Fatalf("unexpected alias ActiveNonCombatPet: %+v", alias.ActiveNonCombatPet)
+	}
+	if len(alias.Appearance.Active) != 0 {
+		t.Fatalf("expected Appearance.Active to be empty after promoting mount & pet, got %+v", alias.Appearance.Active)
+	}
+
+	empty := byName["NoMountPetHero"]
+	if empty == nil || empty.ActiveMount != nil || empty.ActiveNonCombatPet != nil {
+		t.Fatalf("expected nil ActiveMount and ActiveNonCombatPet for inactive/missing entries, got mount=%+v pet=%+v", empty.ActiveMount, empty.ActiveNonCombatPet)
+	}
+
+	// Verify Parser cache deep-clone isolation
+	top.ActiveMount.Name = "Mutated Mount"
+	top.ActiveNonCombatPet.Name = "Mutated Pet"
+	reparsed, err := parser.ParseFile(svPath)
+	if err != nil {
+		t.Fatalf("cached ParseFile failed: %v", err)
+	}
+	for _, c := range reparsed.Characters {
+		if c.Name == "TopLevelHero" {
+			if c.ActiveMount.Name != "Senche-Raht" || c.ActiveNonCombatPet.Name != "Bantam Guar" {
+				t.Fatalf("cache mutation leaked across ParseFile calls: mount=%+v pet=%+v", c.ActiveMount, c.ActiveNonCombatPet)
+			}
+		}
+	}
+}

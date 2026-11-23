@@ -141,9 +141,11 @@ type Character struct {
 	ChampionSpent  int            `json:"champion_spent,omitempty"`
 	Attributes     map[string]int `json:"attributes,omitempty"`
 	Stats          map[string]int `json:"stats,omitempty"`
-	Equipment      []EquippedItem      `json:"equipment,omitempty"`
-	Appearance     Appearance          `json:"appearance"`
-	Companions     CharacterCompanions `json:"companions"`
+	Equipment          []EquippedItem      `json:"equipment,omitempty"`
+	Appearance         Appearance          `json:"appearance"`
+	ActiveMount        *CollectibleEntry   `json:"active_mount,omitempty"`
+	ActiveNonCombatPet *CollectibleEntry   `json:"active_non_combat_pet,omitempty"`
+	Companions         CharacterCompanions `json:"companions"`
 	Portrait       PortraitRef         `json:"portrait"`
 	Tags           []string            `json:"tags,omitempty"`
 	Role           string              `json:"role,omitempty"`
