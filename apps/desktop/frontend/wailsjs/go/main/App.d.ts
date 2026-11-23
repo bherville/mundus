@@ -357,3 +357,25 @@ export function UpdateSocialNotificationStatus(arg1:string,arg2:string):Promise<
 export function UpdateSocialProfile(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string,arg6:string):Promise<social.UserProfile>;
 
 export function VerifySocialAccountRecovery(arg1:string,arg2:string):Promise<social.UserProfile>;
+
+export function AuthenticateCloudDestination(arg1:string):Promise<void>;
+
+export function DisconnectCloudDestination(arg1:string):Promise<void>;
+
+export function GetCloudDestinations():Promise<Array<store.CloudDestination>>;
+
+export function OpenDestinationLocation(arg1:string):Promise<void>;
+
+export function QueueCreateBackupToDestinations(arg1:string,arg2:Array<string>):Promise<void>;
+
+export function QueueDeleteBackupFromDestinations(arg1:string,arg2:Array<string>):Promise<void>;
+
+export function QueueSyncDestination(arg1:string,arg2:string):Promise<void>;
+
+export function QueueUploadBackupToDestinations(arg1:string,arg2:Array<string>):Promise<void>;
+
+export function RemoveCloudDestination(arg1:string):Promise<Array<store.CloudDestination>>;
+
+export function TestCloudDestination(arg1:store.CloudDestination):Promise<void>;
+
+export function UpsertCloudDestination(arg1:store.CloudDestination):Promise<Array<store.CloudDestination>>;

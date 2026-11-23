@@ -2,8 +2,8 @@
 id: mundus-account
 title: "Mundus Account & Cloud Sync Settings"
 category: settings-config
-summary: "Unified sign-in (Google, GitLab, portable @handle), data storage separation, multi-device sessions, and key rotation."
-tags: [account, login, google, gitlab, handle, identity, sync, cli, privacy, security]
+summary: "Unified sign-in (Google, GitLab, Microsoft, portable @handle), data storage separation, multi-device sessions, and key rotation."
+tags: [account, login, google, gitlab, microsoft, onedrive, handle, identity, sync, cli, privacy, security]
 relatedViews: [settings, backups]
 cliCommand: mundus-cli account status
 order: 75
@@ -11,7 +11,7 @@ order: 75
 
 # Mundus Account & Cloud Sync Settings
 
-Your **Account & Sync** page (**Settings -> Account & Sync**, `mundus://view/settings/account`) brings together your **Mundus Account** (Google or GitLab sign-in), your portable **`@handle`** social identity, **Cloud Sync** storage & content toggles, and **Zero-Knowledge Encryption**.
+Your **Account & Sync** page (**Settings -> Account & Sync**, `mundus://view/settings/account`) brings together your **Mundus Account** (Google, GitLab, or Microsoft sign-in), your portable **`@handle`** social identity, **Cloud Sync** destinations & content toggles, and **Zero-Knowledge Encryption**.
 
 > [!NOTE]
 > A **Mundus Account** governs cloud sign-in, social sharing, and Cloud Sync connections. It is separate from your local **ESO Game Accounts** (scopes), which organize `AddOns` and `SavedVariables` on disk.
@@ -19,15 +19,15 @@ Your **Account & Sync** page (**Settings -> Account & Sync**, `mundus://view/set
 ## Overview {#overview}
 
 1. Open **Settings -> Account & Sync** (`mundus://view/settings/account`).
-2. Choose **Sign in with Google**, **Sign in with GitLab**, or restore/claim a non-custodial **`@handle`**.
+2. Choose **Sign in with Google**, **Sign in with GitLab**, **Sign in with Microsoft**, or restore/claim a non-custodial **`@handle`**.
 3. Complete the browser prompt and return to Mundus.
 
 Mundus never stores passwords. Authentication uses OAuth2 PKCE tokens (or non-custodial recovery keys) governed by `mundus_account` and `cloud_backups` toggles in **Settings -> Privacy & Network**.
 
 CLI equivalent:
 ```bash
-# Sign in via browser (or use --device in headless terminals)
-mundus-cli account login --provider google
+# Sign in via browser (google, gitlab, or microsoft — or use --device in headless terminals)
+mundus-cli account login --provider microsoft
 mundus-cli account login --device
 
 # Check sign-in status and linked providers
@@ -45,15 +45,16 @@ When **Zero-Knowledge Encryption** is enabled in [Cloud Sync & Version History](
 
 ## Linked Sign-In Providers {#linked-providers}
 
-You can link both **Google** and **GitLab** to the same Mundus Account so you can sign in with either provider:
+You can link **Google**, **GitLab**, and **Microsoft** to the same Mundus Account so you can sign in with any provider:
 
 - **Google**: Verifies your email/profile and requests app-scoped Google Drive access (`drive.file`) so you can store Cloud Sync archives in your Drive. Mundus can only access the `MundusBackups` folder it creates and never reads personal Drive files.
+- **Microsoft**: Verifies your Microsoft profile and requests OneDrive access (`Files.ReadWrite` + `offline_access`) so your OneDrive destinations stay authenticated across devices.
 - **GitLab**: Requests strictly read-only **`read_user`** verification (Mundus never requests repository write scopes).
 - **Safety Guard**: Mundus prevents unlinking your last remaining sign-in provider until another provider is linked.
 
 ```bash
 # Link a second provider
-mundus-cli account link gitlab
+mundus-cli account link microsoft
 
 # Unlink a secondary provider
 mundus-cli account unlink gitlab

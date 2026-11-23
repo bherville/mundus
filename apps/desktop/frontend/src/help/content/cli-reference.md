@@ -34,7 +34,7 @@ The following flags apply to all `mundus-cli` commands:
 
 Manage your Mundus Account and linked identity providers
 
-Sign in to your Mundus Account with Google or GitLab, link an existing social @handle, and manage linked sign-in providers.
+Sign in to your Mundus Account with Google, GitLab, or Microsoft, link an existing social @handle, and manage linked sign-in providers.
 
 ```bash
 mundus-cli account
@@ -42,10 +42,10 @@ mundus-cli account
 
 ## `mundus-cli account link`
 
-Link an additional sign-in provider (Google or GitLab) to your Mundus Account
+Link an additional sign-in provider (Google, GitLab, or Microsoft) to your Mundus Account
 
 ```bash
-mundus-cli account link [google|gitlab]
+mundus-cli account link [google|gitlab|microsoft]
 ```
 
 ## `mundus-cli account link-handle`
@@ -69,7 +69,7 @@ mundus-cli account login [flags]
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `--device` | - | `false` | Use device authorization code flow (for headless terminals) |
-| `--provider` | - | `google` | Identity provider for browser sign-in (google, gitlab) |
+| `--provider` | - | `google` | Identity provider for browser sign-in (google, gitlab, microsoft) |
 
 ## `mundus-cli account logout`
 
@@ -123,7 +123,7 @@ mundus-cli account status
 Unlink a secondary sign-in provider from your Mundus Account
 
 ```bash
-mundus-cli account unlink [google|gitlab]
+mundus-cli account unlink [google|gitlab|microsoft]
 ```
 
 ## `mundus-cli autolink`
@@ -142,7 +142,7 @@ mundus-cli autolink [flags]
 
 ## `mundus-cli backup`
 
-Manage SavedVariables backups and version history
+Manage SavedVariables backups, cloud destinations, and version history
 
 ```bash
 mundus-cli backup
@@ -150,23 +150,145 @@ mundus-cli backup
 
 ## `mundus-cli backup create`
 
-Create a new backup checkpoint
+Create a new backup checkpoint across local and/or selected cloud destinations
 
 ```bash
-mundus-cli backup create [name]
+mundus-cli backup create [name] [flags]
 ```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--destinations` | - | `[]` | Target destination IDs (e.g. local,dest-1,dest-2) |
+| `--local-only` | - | `false` | Save backup only to local storage |
 
 ## `mundus-cli backup delete`
 
 Delete a backup or version history revision
 
 ```bash
-mundus-cli backup delete [filename]
+mundus-cli backup delete [filename] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--destinations` | - | `[]` | Delete only from the specified destination IDs (defaults to all) |
+
+## `mundus-cli backup destinations`
+
+Configure and manage multiple remote cloud storage destinations (Google Drive, OneDrive, Dropbox, S3, Azure)
+
+```bash
+mundus-cli backup destinations
+```
+
+## `mundus-cli backup destinations add`
+
+Add or update a cloud storage destination
+
+```bash
+mundus-cli backup destinations add [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--azure-account` | - | "" | Azure Storage Account name |
+| `--azure-account-key` | - | "" | Azure Storage account key |
+| `--azure-auth-mode` | - | `connection_string` | Azure auth mode (connection_string, account_key, sas_token) |
+| `--azure-connection-string` | - | "" | Azure Storage connection string |
+| `--azure-container` | - | `mundus-backups` | Azure Blob container name |
+| `--azure-endpoint` | - | "" | Optional custom Azure Blob endpoint (e.g. Azurite) |
+| `--azure-sas-token` | - | "" | Azure Storage SAS token |
+| `--client-id` | - | "" | Optional standalone OAuth Client ID / Dropbox App Key |
+| `--enabled` | - | `true` | Enable this destination |
+| `--id` | - | "" | Optional custom destination ID |
+| `--name` | - | "" | Display name for this destination |
+| `--prefix` | - | `MundusBackups` | Remote folder / key prefix |
+| `--provider` | - | "" | Cloud provider (gdrive, onedrive, dropbox, s3, azure) |
+| `--s3-access-key` | - | "" | S3 access key ID |
+| `--s3-bucket` | - | "" | S3 bucket name |
+| `--s3-endpoint` | - | "" | S3-compatible endpoint URL |
+| `--s3-region` | - | `us-east-1` | S3 region |
+| `--s3-secret-key` | - | "" | S3 secret access key |
+| `--sync` | - | `true` | Include this destination in automatic Cloud Sync |
+| `--use-account` | - | `true` | Use linked Mundus Account OAuth token (gdrive/onedrive) |
+
+## `mundus-cli backup destinations auth`
+
+Authenticate an OAuth cloud destination (Google Drive, OneDrive, or Dropbox)
+
+```bash
+mundus-cli backup destinations auth [id]
+```
+
+## `mundus-cli backup destinations disable`
+
+Disable a cloud destination
+
+```bash
+mundus-cli backup destinations disable [id] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--sync` | - | `false` | Update automatic sync flag |
+
+## `mundus-cli backup destinations disconnect`
+
+Clear stored OAuth credentials for a cloud destination
+
+```bash
+mundus-cli backup destinations disconnect [id]
+```
+
+## `mundus-cli backup destinations enable`
+
+Enable a cloud destination
+
+```bash
+mundus-cli backup destinations enable [id] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--sync` | - | `true` | Also enable automatic sync for this destination |
+
+## `mundus-cli backup destinations list`
+
+List all configured cloud destinations
+
+```bash
+mundus-cli backup destinations list
+```
+
+## `mundus-cli backup destinations remove`
+
+Remove a configured cloud destination
+
+```bash
+mundus-cli backup destinations remove [id]
+```
+
+## `mundus-cli backup destinations test`
+
+Test connectivity and credentials for a cloud destination
+
+```bash
+mundus-cli backup destinations test [id]
 ```
 
 ## `mundus-cli backup list`
 
-List all available backups and sync revisions
+List all available backups and sync revisions across local and cloud destinations
 
 ```bash
 mundus-cli backup list
@@ -179,6 +301,20 @@ Restore a backup or version history revision
 ```bash
 mundus-cli backup restore [filename]
 ```
+
+## `mundus-cli backup upload`
+
+Upload an existing backup snapshot to one or more configured cloud destinations
+
+```bash
+mundus-cli backup upload [filename] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--destinations` | - | `[]` | Target cloud destination IDs to upload this snapshot to |
 
 ## `mundus-cli characters`
 
@@ -1228,7 +1364,122 @@ mundus-cli sync auth-gdrive
 Delete a version history snapshot
 
 ```bash
-mundus-cli sync delete [filename]
+mundus-cli sync delete [filename] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--destinations` | - | `[]` | Delete only from the specified destination IDs (defaults to all) |
+
+## `mundus-cli sync destinations`
+
+Configure and manage multiple remote cloud storage destinations (Google Drive, OneDrive, Dropbox, S3, Azure)
+
+```bash
+mundus-cli sync destinations
+```
+
+## `mundus-cli sync destinations add`
+
+Add or update a cloud storage destination
+
+```bash
+mundus-cli sync destinations add [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--azure-account` | - | "" | Azure Storage Account name |
+| `--azure-account-key` | - | "" | Azure Storage account key |
+| `--azure-auth-mode` | - | `connection_string` | Azure auth mode (connection_string, account_key, sas_token) |
+| `--azure-connection-string` | - | "" | Azure Storage connection string |
+| `--azure-container` | - | `mundus-backups` | Azure Blob container name |
+| `--azure-endpoint` | - | "" | Optional custom Azure Blob endpoint (e.g. Azurite) |
+| `--azure-sas-token` | - | "" | Azure Storage SAS token |
+| `--client-id` | - | "" | Optional standalone OAuth Client ID / Dropbox App Key |
+| `--enabled` | - | `true` | Enable this destination |
+| `--id` | - | "" | Optional custom destination ID |
+| `--name` | - | "" | Display name for this destination |
+| `--prefix` | - | `MundusBackups` | Remote folder / key prefix |
+| `--provider` | - | "" | Cloud provider (gdrive, onedrive, dropbox, s3, azure) |
+| `--s3-access-key` | - | "" | S3 access key ID |
+| `--s3-bucket` | - | "" | S3 bucket name |
+| `--s3-endpoint` | - | "" | S3-compatible endpoint URL |
+| `--s3-region` | - | `us-east-1` | S3 region |
+| `--s3-secret-key` | - | "" | S3 secret access key |
+| `--sync` | - | `true` | Include this destination in automatic Cloud Sync |
+| `--use-account` | - | `true` | Use linked Mundus Account OAuth token (gdrive/onedrive) |
+
+## `mundus-cli sync destinations auth`
+
+Authenticate an OAuth cloud destination (Google Drive, OneDrive, or Dropbox)
+
+```bash
+mundus-cli sync destinations auth [id]
+```
+
+## `mundus-cli sync destinations disable`
+
+Disable a cloud destination
+
+```bash
+mundus-cli sync destinations disable [id] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--sync` | - | `false` | Update automatic sync flag |
+
+## `mundus-cli sync destinations disconnect`
+
+Clear stored OAuth credentials for a cloud destination
+
+```bash
+mundus-cli sync destinations disconnect [id]
+```
+
+## `mundus-cli sync destinations enable`
+
+Enable a cloud destination
+
+```bash
+mundus-cli sync destinations enable [id] [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--sync` | - | `true` | Also enable automatic sync for this destination |
+
+## `mundus-cli sync destinations list`
+
+List all configured cloud destinations
+
+```bash
+mundus-cli sync destinations list
+```
+
+## `mundus-cli sync destinations remove`
+
+Remove a configured cloud destination
+
+```bash
+mundus-cli sync destinations remove [id]
+```
+
+## `mundus-cli sync destinations test`
+
+Test connectivity and credentials for a cloud destination
+
+```bash
+mundus-cli sync destinations test [id]
 ```
 
 ## `mundus-cli sync disconnect-gdrive`
@@ -1297,6 +1548,7 @@ mundus-cli sync now [flags]
 
 | Flag | Short | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `--destination` | - | "" | Sync only a specific cloud destination ID |
 | `--pull` | - | `false` | Force pull cloud state on conflict |
 | `--push` | - | `false` | Force push local state on conflict |
 

@@ -14,6 +14,8 @@ type BackupMeta struct {
 	Size             int64     `json:"size"`
 	CreatedAt        time.Time `json:"created_at"`
 	Location         string    `json:"location,omitempty"`          // "local", "cloud", "synced"
+	Destinations     []string  `json:"destinations,omitempty"`      // Destination IDs ("local", dest.ID) holding this snapshot
+	Providers        []string  `json:"providers,omitempty"`         // Human/provider labels e.g. ["local", "gdrive", "azure"]
 	Encrypted        bool      `json:"encrypted"`
 	IncludedSections []string  `json:"included_sections,omitempty"`
 	DeviceName       string    `json:"device_name,omitempty"`

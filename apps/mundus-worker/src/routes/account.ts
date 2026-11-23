@@ -2,12 +2,13 @@ import { Hono } from "hono";
 import {
   createAuth,
   GOOGLE_DRIVE_FILE_SCOPE,
+  MICROSOFT_ONEDRIVE_SCOPE,
   sanitizeEnvSecret,
 } from "../auth";
 import { hashToken, requireAuth } from "../middleware/auth";
 import type { AuthContext, Env } from "../types";
 
-const ALLOWED_PROVIDERS = new Set(["google", "gitlab"]);
+const ALLOWED_PROVIDERS = new Set(["google", "gitlab", "microsoft"]);
 
 function isProviderConfigured(env: Env, provider: string): boolean {
   if (env.__AUTH_MEMORY_DB) return true; // Mock DB in unit test environments
@@ -17,7 +18,23 @@ function isProviderConfigured(env: Env, provider: string): boolean {
   if (provider === "gitlab") {
     return Boolean(env.GITLAB_CLIENT_ID && env.GITLAB_CLIENT_SECRET);
   }
+  if (provider === "microsoft") {
+    return Boolean(env.MICROSOFT_CLIENT_ID && env.MICROSOFT_CLIENT_SECRET);
+  }
   return false;
+}
+
+function requiredSecretsHint(provider: string): string {
+  switch (provider) {
+    case "google":
+      return "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET";
+    case "gitlab":
+      return "GITLAB_CLIENT_ID and GITLAB_CLIENT_SECRET";
+    case "microsoft":
+      return "MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET";
+    default:
+      return "OAuth client credentials";
+  }
 }
 
 function isValidLoopbackRedirect(rawUri: string): boolean {
@@ -96,6 +113,7 @@ function renderDeviceVerificationHtml(prefillCode = ""): string {
       <div class="row">
         <button class="secondary" onclick="signIn('google')">Sign in with Google</button>
         <button class="secondary" onclick="signIn('gitlab')">Sign in with GitLab</button>
+        <button class="secondary" onclick="signIn('microsoft')">Sign in with Microsoft</button>
       </div>
     </div>
     <div id="code-box" style="display:none;">
@@ -182,11 +200,7 @@ export function createAccountRouter() {
     if (!isProviderConfigured(c.env, provider)) {
       return c.json(
         {
-          error: `Provider '${provider}' is not configured on the server. Please configure ${
-            provider === "google"
-              ? "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET"
-              : "GITLAB_CLIENT_ID and GITLAB_CLIENT_SECRET"
-          } in Cloudflare Worker secrets or .dev.vars.`,
+          error: `Provider '${provider}' is not configured on the server. Please configure ${requiredSecretsHint(provider)} in Cloudflare Worker secrets or .dev.vars.`,
         },
         400,
       );
@@ -207,7 +221,7 @@ export function createAccountRouter() {
     try {
       const res = await auth.api.signInSocial({
         body: {
-          provider: provider as "google" | "gitlab",
+          provider: provider as "google" | "gitlab" | "microsoft",
           callbackURL,
           errorCallbackURL: callbackURL,
         },
@@ -258,11 +272,7 @@ export function createAccountRouter() {
     if (!isProviderConfigured(c.env, provider)) {
       return c.json(
         {
-          error: `Provider '${provider}' is not configured on the server. Please configure ${
-            provider === "google"
-              ? "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET"
-              : "GITLAB_CLIENT_ID and GITLAB_CLIENT_SECRET"
-          } in Cloudflare Worker secrets or .dev.vars.`,
+          error: `Provider '${provider}' is not configured on the server. Please configure ${requiredSecretsHint(provider)} in Cloudflare Worker secrets or .dev.vars.`,
         },
         400,
       );
@@ -840,6 +850,143 @@ export function createAccountRouter() {
       token_type: "Bearer",
       scope: scopeStr,
       has_drive_scope: hasDriveScope,
+    });
+  });
+
+  // Fetch (and refresh if expiring) the user's linked Microsoft OneDrive OAuth access token
+  router.get("/providers/microsoft/token", requireAuth, async (c) => {
+    const authCtx = c.get("auth");
+    if (!authCtx.authUserId) {
+      return c.json({ error: "Mundus Account session required" }, 403);
+    }
+
+    let msAcc: any = null;
+    if (c.env.__AUTH_MEMORY_DB?.ba_account) {
+      msAcc =
+        c.env.__AUTH_MEMORY_DB.ba_account.find(
+          (a: any) =>
+            a.userId === authCtx.authUserId && a.providerId === "microsoft",
+        ) || null;
+    } else {
+      msAcc = await c.env.DB.prepare(
+        "SELECT id, accessToken, refreshToken, accessTokenExpiresAt, scope FROM ba_account WHERE userId = ? AND providerId = 'microsoft' LIMIT 1",
+      )
+        .bind(authCtx.authUserId)
+        .first();
+    }
+
+    if (!msAcc) {
+      return c.json(
+        {
+          error:
+            "Microsoft account is not linked. Link your Microsoft account in Settings -> Account to enable OneDrive backups.",
+        },
+        404,
+      );
+    }
+
+    let accessToken: string = msAcc.accessToken || "";
+    let expiresAtMs: number = msAcc.accessTokenExpiresAt
+      ? Number(msAcc.accessTokenExpiresAt)
+      : 0;
+    let refreshToken: string = msAcc.refreshToken || "";
+    const scopeStr: string = msAcc.scope || "";
+    const scopes = scopeStr
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const hasOneDriveScope = scopes.some((s) => {
+      const lower = s.toLowerCase();
+      return (
+        lower === MICROSOFT_ONEDRIVE_SCOPE.toLowerCase() ||
+        lower === "files.readwrite.all" ||
+        lower === "https://graph.microsoft.com/files.readwrite" ||
+        lower === "https://graph.microsoft.com/files.readwrite.all"
+      );
+    });
+
+    const now = Date.now();
+    const needsRefresh =
+      !accessToken || (expiresAtMs > 0 && expiresAtMs <= now + 120_000);
+
+    if (needsRefresh && refreshToken) {
+      const clientId = sanitizeEnvSecret(c.env.MICROSOFT_CLIENT_ID);
+      const clientSecret = sanitizeEnvSecret(c.env.MICROSOFT_CLIENT_SECRET);
+      const tenantId = sanitizeEnvSecret(c.env.MICROSOFT_TENANT_ID) || "common";
+      if (clientId && clientSecret) {
+        try {
+          const body = new URLSearchParams();
+          body.set("client_id", clientId);
+          body.set("client_secret", clientSecret);
+          body.set("refresh_token", refreshToken);
+          body.set("grant_type", "refresh_token");
+          body.set(
+            "scope",
+            `openid profile email offline_access User.Read ${MICROSOFT_ONEDRIVE_SCOPE}`,
+          );
+
+          const refreshRes = await fetch(
+            `https://login.microsoftonline.com/${encodeURIComponent(tenantId)}/oauth2/v2.0/token`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/x-www-form-urlencoded",
+                Accept: "application/json",
+              },
+              body: body.toString(),
+            },
+          );
+
+          if (refreshRes.ok) {
+            const refreshed: any = await refreshRes.json();
+            if (refreshed?.access_token) {
+              accessToken = refreshed.access_token;
+              if (refreshed.refresh_token) {
+                refreshToken = refreshed.refresh_token;
+              }
+              expiresAtMs = now + Number(refreshed.expires_in || 3600) * 1000;
+              if (c.env.__AUTH_MEMORY_DB?.ba_account) {
+                msAcc.accessToken = accessToken;
+                msAcc.refreshToken = refreshToken;
+                msAcc.accessTokenExpiresAt = expiresAtMs;
+                msAcc.updatedAt = now;
+              } else {
+                await c.env.DB.prepare(
+                  "UPDATE ba_account SET accessToken = ?, refreshToken = ?, accessTokenExpiresAt = ?, updatedAt = ? WHERE id = ?",
+                )
+                  .bind(accessToken, refreshToken, expiresAtMs, now, msAcc.id)
+                  .run();
+              }
+            }
+          }
+        } catch (err) {
+          console.error("[microsoft-onedrive-token] refresh failed:", err);
+        }
+      }
+    }
+
+    if (!accessToken) {
+      return c.json(
+        {
+          error:
+            "No Microsoft access token available. Please re-link your Microsoft account.",
+        },
+        401,
+      );
+    }
+
+    const expiresIn =
+      expiresAtMs > now
+        ? Math.max(1, Math.floor((expiresAtMs - now) / 1000))
+        : 3600;
+
+    return c.json({
+      provider: "microsoft",
+      access_token: accessToken,
+      expires_in: expiresIn,
+      token_type: "Bearer",
+      scope: scopeStr,
+      has_onedrive_scope: hasOneDriveScope,
     });
   });
 

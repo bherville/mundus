@@ -14,7 +14,18 @@ import { useSettingsStore } from "./settingsStore";
 import { isPrivacyServiceEnabled } from "../privacy/registry";
 import { toast } from "react-hot-toast";
 
-export type AccountProviderId = "google" | "gitlab";
+export type AccountProviderId = "google" | "gitlab" | "microsoft";
+
+function formatAccountProviderName(provider: string): string {
+  switch (provider.toLowerCase()) {
+    case "gitlab":
+      return "GitLab";
+    case "microsoft":
+      return "Microsoft";
+    default:
+      return "Google";
+  }
+}
 
 interface AccountState {
   session: account.AccountSession | null;
@@ -122,7 +133,7 @@ export const useAccountStore = create<AccountState>((set) => ({
         return null;
       }
       set({ session: sess || null, linkingProvider: null });
-      toast.success(`Linked ${provider === "gitlab" ? "GitLab" : "Google"} account`);
+      toast.success(`Linked ${formatAccountProviderName(provider)} account`);
       return sess || null;
     } catch (err: any) {
       const msg = err?.message || String(err);
@@ -155,7 +166,7 @@ export const useAccountStore = create<AccountState>((set) => ({
       const sess = await UnlinkAccountProvider(provider);
       await useSettingsStore.getState().fetchConfig();
       set({ session: sess || null, unlinkingProvider: null });
-      toast.success(`Unlinked ${provider === "gitlab" ? "GitLab" : "Google"} account`);
+      toast.success(`Unlinked ${formatAccountProviderName(provider)} account`);
       return sess || null;
     } catch (err: any) {
       const msg = err?.message || String(err);

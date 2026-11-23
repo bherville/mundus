@@ -1,5 +1,9 @@
 import type { Context, Next } from "hono";
-import { createAuth, GOOGLE_DRIVE_FILE_SCOPE } from "../auth";
+import {
+  createAuth,
+  GOOGLE_DRIVE_FILE_SCOPE,
+  MICROSOFT_ONEDRIVE_SCOPE,
+} from "../auth";
 import type { AuthContext, Env, LinkedProviderInfo } from "../types";
 
 export async function hashToken(token: string): Promise<string> {
@@ -141,6 +145,18 @@ function mapProviderInfo(
       ? scopes.includes(GOOGLE_DRIVE_FILE_SCOPE) ||
         scopes.includes("https://www.googleapis.com/auth/drive")
       : false;
+  const hasOneDriveScope =
+    normalizedProvider === "microsoft"
+      ? scopes.some((s) => {
+          const lower = s.toLowerCase();
+          return (
+            lower === MICROSOFT_ONEDRIVE_SCOPE.toLowerCase() ||
+            lower === "files.readwrite.all" ||
+            lower === "https://graph.microsoft.com/files.readwrite" ||
+            lower === "https://graph.microsoft.com/files.readwrite.all"
+          );
+        })
+      : false;
   return {
     provider: normalizedProvider,
     account_id: accountId,
@@ -150,6 +166,9 @@ function mapProviderInfo(
       : new Date().toISOString(),
     ...(normalizedProvider === "google"
       ? { has_drive_scope: hasDriveScope }
+      : {}),
+    ...(normalizedProvider === "microsoft"
+      ? { has_onedrive_scope: hasOneDriveScope }
       : {}),
   };
 }
@@ -166,11 +185,17 @@ export async function listLinkedProviders(
     });
     if (Array.isArray(accounts)) {
       return accounts.map((acc: any) => {
-        const scopes = Array.isArray(acc.scopes)
+        const rawScopes = Array.isArray(acc.scopes)
           ? acc.scopes
           : typeof acc.scope === "string" && acc.scope.trim()
-            ? acc.scope.split(/[\s,]+/).filter(Boolean)
+            ? [acc.scope]
             : [];
+        const scopes = rawScopes
+          .flatMap((entry: unknown) =>
+            typeof entry === "string" ? entry.split(/[\s,]+/) : [],
+          )
+          .map((s: string) => s.trim())
+          .filter(Boolean);
         return mapProviderInfo(
           String(acc.providerId || ""),
           String(acc.accountId || ""),

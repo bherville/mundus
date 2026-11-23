@@ -75,7 +75,9 @@ export function SocialOnboardingModal({
     cancelAuth: cancelAccountAuth,
   } = useAccountStore();
 
-  const handleAccountSignIn = async (provider: "google" | "gitlab") => {
+  const handleAccountSignIn = async (
+    provider: "google" | "gitlab" | "microsoft",
+  ) => {
     const sess = await signInAccount(provider);
     if (sess) {
       await fetchConfig();
@@ -319,11 +321,11 @@ export function SocialOnboardingModal({
                   <p className="text-eso-stone">
                     {t(
                       "socialOnboarding.accountBannerDesc",
-                      "Use Google or GitLab instead of managing a separate handle.",
+                      "Use Google, GitLab, or Microsoft instead of managing a separate handle.",
                     )}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   <button
                     type="button"
                     disabled={isSigningInAccount}
@@ -339,6 +341,14 @@ export function SocialOnboardingModal({
                     className="px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     GitLab
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSigningInAccount}
+                    onClick={() => handleAccountSignIn("microsoft")}
+                    className="px-3 py-1.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    Microsoft
                   </button>
                   {isSigningInAccount && (
                     <button

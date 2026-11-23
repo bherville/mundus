@@ -2,8 +2,8 @@
 id: backups-and-cloud
 title: "Cloud Sync & Version History"
 category: backups-cloud
-summary: "Multi-machine Cloud Sync, rolling version history snapshots, Google Drive, S3 storage, and Zero-Knowledge encryption."
-tags: [sync, backups, cloud, gdrive, s3, encryption, savedvariables, snapshots, restore]
+summary: "Multi-machine Cloud Sync, rolling version history snapshots, Google Drive, OneDrive, Dropbox, S3, Azure Storage, and Zero-Knowledge encryption."
+tags: [sync, backups, cloud, gdrive, onedrive, dropbox, s3, azure, encryption, savedvariables, snapshots, restore]
 relatedViews: [backups, settings]
 cliCommand: mundus-cli sync now
 order: 40
@@ -15,16 +15,35 @@ ESO stores in-game addon configurations and UI layouts in `SavedVariables`, whil
 
 ## Overview
 
-A Mundus sync snapshot is a portable compressed archive (`SavedVariables` `.lua` files plus a structured `mundus_sync.json` manifest) stored on your local disk (`~/.mundus/backups/<Context>`) and optionally replicated to your own **Google Drive** or **Amazon S3 / S3-compatible** bucket.
+A Mundus sync snapshot is a portable compressed archive (`SavedVariables` `.lua` files plus a structured `mundus_sync.json` manifest) stored on your local disk (`~/.mundus/backups/<Context>`) and optionally replicated to one or more remote cloud destinations: **Google Drive**, **Microsoft OneDrive**, **Dropbox**, **Amazon S3 / S3-compatible**, or **Azure Storage Account**.
 
 Cloud Sync protects you against:
 - Switching between a desktop PC, laptop, or Steam Deck without redoing UI settings.
 - In-game addon crashes or accidental profile overwrites (via rolling version history checkpoints).
 - Clean OS reinstalls (missing addons in the synced manifest are queued automatically on restore).
 
+## Multi-Destination Cloud Sync & Manual Backups {#cloud-destinations}
+
+In **Settings -> Account & Sync** (`mundus://view/settings/account`), you can add **multiple remote storage destinations** at the same time (for example, syncing to Google Drive and OneDrive while keeping an Azure Storage Account or Dropbox destination for manual checkpoints):
+
+- **Enabled**: Controls whether the destination is active for backup listing, manual backups, and uploads.
+- **Auto-Sync**: Controls whether automatic startup/debounced multi-machine sync pushes and pulls to this destination.
+- **Test Connection**: Verifies credentials and connectivity directly against the remote storage API.
+
+When multiple destinations are enabled for **Auto-Sync**:
+1. **Fan-Out Push**: Mundus builds your backup archive once and pushes it to all sync-enabled destinations. If one destination is temporarily offline, healthy destinations still complete.
+2. **Highest-Revision Pull & Mirror**: Mundus pulls from the destination with the newest revision and automatically mirrors that revision to any lagging sync-enabled destinations.
+
+```bash
+# Manage multiple cloud destinations from the CLI
+mundus-cli backup destinations list
+mundus-cli backup destinations add --provider onedrive --name "Work OneDrive"
+mundus-cli backup destinations test <id>
+```
+
 ## Cloud Sync & Multi-Machine Workflows {#cloud-sync}
 
-When a cloud destination (**Google Drive** or **S3**) is configured in **Settings -> Account & Sync** (`mundus://view/settings/account`):
+When one or more cloud destinations are configured with **Auto-Sync** in **Settings -> Account & Sync** (`mundus://view/settings/account`):
 
 1. **Startup Auto-Sync**: When Mundus launches or switches active Contexts, it compares your local revision hash with your remote cloud manifest. If another machine pushed a newer revision and your local files are unchanged, Mundus pulls the update automatically.
 2. **Debounced Auto-Push**: Installing, updating, removing addons, or saving loadout profiles automatically queues a debounced Cloud Sync push in the background.
@@ -44,16 +63,22 @@ mundus-cli sync now --push
 
 In **Cloud Sync & Version History** (`mundus://view/backups`):
 
-- **Sync Now**: Manually triggers an immediate Cloud Sync check and transfer.
-- **Create Checkpoint**: Creates a manual timestamped local & cloud snapshot (`Sync` / `Local Checkpoint`).
+- **Sync Now**: Manually triggers an immediate Cloud Sync check and transfer across all sync-enabled destinations.
+- **Create Checkpoint**: Creates a manual timestamped snapshot and lets you choose which destinations (Local Storage and/or specific cloud destinations) receive it.
+- **Upload to Destination**: Push any existing snapshot to additional configured cloud destinations from the row action or right-click menu.
 - **Restore Snapshot**: Click the restore icon on any revision row. After confirmation, Mundus validates the archive, decrypts it if encrypted, restores all included categories, and automatically queues installation of any missing addons from the synced manifest.
-- **Location Badges**: Each snapshot displays whether it is **Synced** (both local and cloud), **Cloud** (remote-only), or **Local**.
+- **Delete Snapshot**: Delete a snapshot from Local Storage and all remotes, or select specific destinations to delete from.
+- **Location & Provider Badges**: Each snapshot displays whether it is **Synced**, **Cloud**, or **Local**, along with badges for every provider holding a copy.
 
 ```bash
-# Create an immediate snapshot
-mundus-cli backups create
+# Create an immediate snapshot targeting specific destinations (or --local-only)
+mundus-cli backup create my-checkpoint.zip --destinations local,<dest-id>
+mundus-cli backup create --local-only
 
-# List all version history snapshots (local + cloud)
+# Push an existing snapshot to additional cloud destinations
+mundus-cli backup upload my-checkpoint.zip --destinations <dest-id>
+
+# List all version history snapshots (local + all destinations)
 mundus-cli sync history
 
 # Restore or delete a specific snapshot
@@ -132,6 +157,28 @@ Connect Google Drive directly inside **Settings -> Account & Sync** either autom
 - **App-Scoped Access**: Uses `drive.file` scope; Mundus can only read and write files inside its own `MundusBackups` folder.
 - **Disconnect**: Click **Disconnect** at any time to revoke and remove standalone Google Drive credentials cleanly (`mundus-cli sync disconnect-gdrive`).
 
+## Microsoft OneDrive Synchronization {#onedrive}
+
+Add a **Microsoft OneDrive** destination in **Settings -> Account & Sync**:
+
+- **Sign in with Microsoft**: Linking Microsoft in your Mundus Account (`Files.ReadWrite` scope) automatically authorizes OneDrive destinations with background token refresh across devices.
+- **Standalone PKCE Fallback**: You can also uncheck **Use linked Microsoft Mundus Account** and authenticate directly with a standalone Microsoft Entra ID Client ID via OAuth2 PKCE (`mundus-cli backup destinations auth <id>`).
+
+## Dropbox Synchronization {#dropbox}
+
+Add a **Dropbox** destination in **Settings -> Account & Sync** and click **Connect Dropbox**:
+
+- Uses standard **OAuth2 PKCE** (`token_access_type=offline`) with app-level file permissions (`files.content.write`, `files.content.read`, `files.metadata.read`).
+- Optionally specify a custom Dropbox App Key if self-hosting or testing.
+
+## Azure Storage Account (Blob Storage) {#azure-storage}
+
+Add an **Azure Storage Account** destination in **Settings -> Account & Sync** using any of three authentication modes:
+
+- **Connection String**: Standard Azure Storage connection string.
+- **Account Name & Key**: Shared Key authentication against `https://<account>.blob.core.windows.net` (or a custom/Azurite endpoint).
+- **SAS Token**: Scoped Shared Access Signature token for least-privilege container access.
+
 ## S3-Compatible Cloud Storage
 
-Users preferring AWS S3, Cloudflare R2, Backblaze B2, or MinIO can enter their endpoint, bucket, region, and keys under **Settings -> Account & Sync -> Cloud Sync Provider & Version History**.
+Users preferring AWS S3, Cloudflare R2, Backblaze B2, or MinIO can enter their endpoint, bucket, region, and keys when adding an **S3 Compatible** destination under **Settings -> Account & Sync -> Cloud Sync Destinations & Version History**.

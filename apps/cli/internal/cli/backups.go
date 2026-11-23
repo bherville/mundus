@@ -1,18 +1,23 @@
 package cli
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 	"gitlab.com/bherville/mundus/libs/core/backup"
+	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/social"
+	"gitlab.com/bherville/mundus/libs/core/store"
 )
 
 var (
-	syncPushFlag bool
-	syncPullFlag bool
+	syncPushFlag        bool
+	syncPullFlag        bool
+	syncDestinationFlag string
 
 	toggleSavedVarsFlag   bool
 	toggleAddonsFlag      bool
@@ -21,16 +26,42 @@ var (
 	toggleIdentityFlag    bool
 
 	encryptPassphraseFlag string
+
+	backupDestinationsFlag []string
+	backupLocalOnlyFlag    bool
+	deleteDestinationsFlag []string
+
+	destAddProviderFlag   string
+	destAddNameFlag       string
+	destAddIDFlag         string
+	destAddPrefixFlag     string
+	destAddEnabledFlag    bool
+	destAddSyncFlag       bool
+	destAddUseAccountFlag bool
+	destAddClientIDFlag   string
+	destAddS3Endpoint     string
+	destAddS3Region       string
+	destAddS3Bucket       string
+	destAddS3AccessKey    string
+	destAddS3SecretKey    string
+	destAddAzAccount      string
+	destAddAzContainer    string
+	destAddAzAuthMode     string
+	destAddAzConnStr      string
+	destAddAzAccountKey   string
+	destAddAzSASToken     string
+	destAddAzEndpoint     string
+	destToggleSyncFlag    bool
 )
 
 var backupCmd = &cobra.Command{
 	Use:   "backup",
-	Short: "Manage SavedVariables backups and version history",
+	Short: "Manage SavedVariables backups, cloud destinations, and version history",
 }
 
 var backupListCmd = &cobra.Command{
 	Use:   "list",
-	Short: "List all available backups and sync revisions",
+	Short: "List all available backups and sync revisions across local and cloud destinations",
 	Run:   runListSnapshots,
 }
 
@@ -52,13 +83,17 @@ func runListSnapshots(cmd *cobra.Command, args []string) {
 		return
 	}
 
-	headers := []string{"FILENAME", "LOCATION", "ENCRYPTED", "SIZE", "CREATED"}
+	headers := []string{"FILENAME", "LOCATION", "DESTINATIONS", "ENCRYPTED", "SIZE", "CREATED"}
 	var rows [][]string
 	for _, b := range backups {
 		sizeStr := fmt.Sprintf("%.2f MB", float64(b.Size)/(1024*1024))
 		loc := b.Location
 		if loc == "" {
 			loc = "local"
+		}
+		destLabel := loc
+		if len(b.Destinations) > 0 {
+			destLabel = strings.Join(b.Destinations, ", ")
 		}
 		enc := "No"
 		if b.Encrypted {
@@ -67,6 +102,7 @@ func runListSnapshots(cmd *cobra.Command, args []string) {
 		rows = append(rows, []string{
 			b.Filename,
 			loc,
+			destLabel,
 			enc,
 			sizeStr,
 			b.CreatedAt.Format(time.RFC3339),
@@ -78,25 +114,92 @@ func runListSnapshots(cmd *cobra.Command, args []string) {
 	}
 }
 
+func splitDestinationFlags(values []string) []string {
+	var out []string
+	for _, raw := range values {
+		for _, part := range strings.Split(raw, ",") {
+			trimmed := strings.TrimSpace(part)
+			if trimmed != "" {
+				out = append(out, trimmed)
+			}
+		}
+	}
+	return out
+}
+
 var backupCreateCmd = &cobra.Command{
 	Use:   "create [name]",
-	Short: "Create a new backup checkpoint",
-	Args:  cobra.ExactArgs(1),
+	Short: "Create a new backup checkpoint across local and/or selected cloud destinations",
+	Args:  cobra.MaximumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
-		name := args[0]
+		name := ""
+		if len(args) > 0 {
+			name = args[0]
+		}
 		ctx, err := InitContext()
 		if err != nil {
 			PrintError(err)
 			return
 		}
 
-		fmt.Fprintf(OutWriter, "Creating backup '%s'...\n", name)
-		err = ctx.BackupManager.CreateBackup(name)
+		targets := splitDestinationFlags(backupDestinationsFlag)
+		if backupLocalOnlyFlag {
+			targets = []string{"local"}
+		}
+
+		res, err := ctx.BackupManager.CreateBackupToDestinations(name, targets)
 		if err != nil {
 			PrintError(err)
 			return
 		}
-		fmt.Fprintln(OutWriter, "Backup created successfully.")
+		headers := []string{"SNAPSHOT", "DESTINATION", "PROVIDER", "STATUS", "ERROR"}
+		rows := make([][]string, 0, len(res.Results))
+		for _, r := range res.Results {
+			st := "ok"
+			if !r.Success {
+				st = "failed"
+			}
+			rows = append(rows, []string{res.Filename, r.DestinationID, r.Provider, st, r.Error})
+		}
+		if err := Print(res, headers, rows); err != nil {
+			PrintError(err)
+		}
+	},
+}
+
+var backupUploadCmd = &cobra.Command{
+	Use:   "upload [filename]",
+	Short: "Upload an existing backup snapshot to one or more configured cloud destinations",
+	Args:  cobra.ExactArgs(1),
+	Run: func(cmd *cobra.Command, args []string) {
+		filename := args[0]
+		targets := splitDestinationFlags(backupDestinationsFlag)
+		if len(targets) == 0 {
+			PrintError(fmt.Errorf("specify at least one target with --destinations"))
+			return
+		}
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		res, err := ctx.BackupManager.UploadBackupToDestinations(filename, targets)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+		headers := []string{"SNAPSHOT", "DESTINATION", "PROVIDER", "STATUS", "ERROR"}
+		rows := make([][]string, 0, len(res.Results))
+		for _, r := range res.Results {
+			st := "ok"
+			if !r.Success {
+				st = "failed"
+			}
+			rows = append(rows, []string{res.Filename, r.DestinationID, r.Provider, st, r.Error})
+		}
+		if err := Print(res, headers, rows); err != nil {
+			PrintError(err)
+		}
 	},
 }
 
@@ -142,11 +245,388 @@ func runDeleteSnapshot(cmd *cobra.Command, args []string) {
 		PrintError(err)
 		return
 	}
-	if err := ctx.BackupManager.DeleteBackup(filename); err != nil {
+	targets := splitDestinationFlags(deleteDestinationsFlag)
+	res, err := ctx.BackupManager.DeleteBackupFromDestinations(filename, targets)
+	if err != nil {
 		PrintError(err)
 		return
 	}
-	fmt.Fprintf(OutWriter, "Deleted snapshot '%s'.\n", filename)
+	headers := []string{"SNAPSHOT", "DESTINATION", "STATUS", "ERROR"}
+	rows := make([][]string, 0, len(res.Results))
+	for _, r := range res.Results {
+		st := "deleted"
+		if !r.Success {
+			st = "failed"
+		}
+		rows = append(rows, []string{res.Filename, r.DestinationID, st, r.Error})
+	}
+	if err := Print(res, headers, rows); err != nil {
+		PrintError(err)
+	}
+}
+
+// --- Cloud Destinations Management Commands ---
+
+func newDestinationsCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "destinations",
+		Short: "Configure and manage multiple remote cloud storage destinations (Google Drive, OneDrive, Dropbox, S3, Azure)",
+	}
+
+	listCmd := &cobra.Command{
+		Use:   "list",
+		Short: "List all configured cloud destinations",
+		Run: func(cmd *cobra.Command, args []string) {
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			cfg, err := ctx.Store.GetConfig()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			dests := cfg.EffectiveCloudDestinations()
+			headers := []string{"ID", "NAME", "PROVIDER", "ENABLED", "SYNC", "PREFIX", "AUTH"}
+			rows := make([][]string, 0, len(dests))
+			for _, d := range dests {
+				authState := "configured"
+				if d.Provider == "gdrive" || d.Provider == "onedrive" || d.Provider == "dropbox" {
+					if d.UseAccount && (d.Provider == "gdrive" || d.Provider == "onedrive") {
+						authState = "mundus-account"
+					} else if d.OAuthToken != "" {
+						authState = "oauth-token"
+					} else {
+						authState = "not-authenticated"
+					}
+				}
+				rows = append(rows, []string{
+					d.ID,
+					d.Name,
+					d.Provider,
+					fmt.Sprintf("%t", d.Enabled),
+					fmt.Sprintf("%t", d.SyncEnabled),
+					d.Prefix,
+					authState,
+				})
+			}
+			if err := Print(dests, headers, rows); err != nil {
+				PrintError(err)
+			}
+		},
+	}
+
+	addCmd := &cobra.Command{
+		Use:   "add",
+		Short: "Add or update a cloud storage destination",
+		Run: func(cmd *cobra.Command, args []string) {
+			provider := strings.ToLower(strings.TrimSpace(destAddProviderFlag))
+			if !store.IsCloudProvider(provider) {
+				PrintError(fmt.Errorf("unsupported provider %q (choose gdrive, onedrive, dropbox, s3, or azure)", provider))
+				return
+			}
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			cfg, err := ctx.Store.GetConfig()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+
+			destID := strings.TrimSpace(destAddIDFlag)
+			if destID == "" {
+				b := make([]byte, 4)
+				_, _ = rand.Read(b)
+				destID = fmt.Sprintf("%s-%s", provider, hex.EncodeToString(b))
+			}
+			name := strings.TrimSpace(destAddNameFlag)
+			if name == "" {
+				name = store.DefaultCloudDestinationName(provider)
+			}
+
+			dest := store.CloudDestination{
+				ID:          destID,
+				Name:        name,
+				Provider:    provider,
+				Enabled:     destAddEnabledFlag,
+				SyncEnabled: destAddSyncFlag,
+				Prefix:      strings.TrimSpace(destAddPrefixFlag),
+				ClientID:    strings.TrimSpace(destAddClientIDFlag),
+				UseAccount:  destAddUseAccountFlag,
+			}
+			if provider == "s3" {
+				dest.S3Config = &store.S3Config{
+					Endpoint:  strings.TrimSpace(destAddS3Endpoint),
+					Region:    strings.TrimSpace(destAddS3Region),
+					Bucket:    strings.TrimSpace(destAddS3Bucket),
+					AccessKey: strings.TrimSpace(destAddS3AccessKey),
+					SecretKey: strings.TrimSpace(destAddS3SecretKey),
+				}
+			}
+			if provider == "azure" {
+				dest.AzureConfig = &store.AzureStorageConfig{
+					AccountName:      strings.TrimSpace(destAddAzAccount),
+					Container:        strings.TrimSpace(destAddAzContainer),
+					AuthMode:         strings.TrimSpace(destAddAzAuthMode),
+					ConnectionString: strings.TrimSpace(destAddAzConnStr),
+					AccountKey:       strings.TrimSpace(destAddAzAccountKey),
+					SASToken:         strings.TrimSpace(destAddAzSASToken),
+					Endpoint:         strings.TrimSpace(destAddAzEndpoint),
+				}
+			}
+
+			dests := cfg.EffectiveCloudDestinations()
+			replaced := false
+			for i := range dests {
+				if dests[i].ID == dest.ID {
+					if dest.OAuthToken == "" {
+						dest.OAuthToken = dests[i].OAuthToken
+					}
+					dests[i] = dest
+					replaced = true
+					break
+				}
+			}
+			if !replaced {
+				dests = append(dests, dest)
+			}
+			cfg.CloudDestinations = dests
+			cfg.SyncLegacyProviderField()
+			if err := ctx.Store.SaveConfig(cfg); err != nil {
+				PrintError(err)
+				return
+			}
+			_ = Print(dest, []string{"ID", "NAME", "PROVIDER", "ENABLED", "SYNC"}, [][]string{
+				{dest.ID, dest.Name, dest.Provider, fmt.Sprintf("%t", dest.Enabled), fmt.Sprintf("%t", dest.SyncEnabled)},
+			})
+		},
+	}
+
+	removeCmd := &cobra.Command{
+		Use:   "remove [id]",
+		Short: "Remove a configured cloud destination",
+		Args:  cobra.ExactArgs(1),
+		Run: func(cmd *cobra.Command, args []string) {
+			destID := strings.TrimSpace(args[0])
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			cfg, err := ctx.Store.GetConfig()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			dests := cfg.EffectiveCloudDestinations()
+			var next []store.CloudDestination
+			found := false
+			for _, d := range dests {
+				if d.ID == destID {
+					found = true
+					continue
+				}
+				next = append(next, d)
+			}
+			if !found {
+				PrintError(fmt.Errorf("destination %q not found", destID))
+				return
+			}
+			cfg.CloudDestinations = next
+			if len(next) == 0 {
+				cfg.CloudProvider = "local"
+			} else {
+				cfg.SyncLegacyProviderField()
+			}
+			if err := ctx.Store.SaveConfig(cfg); err != nil {
+				PrintError(err)
+				return
+			}
+			_ = Print(map[string]string{"removed": destID}, []string{"REMOVED"}, [][]string{{destID}})
+		},
+	}
+
+	setEnabled := func(enable bool) func(*cobra.Command, []string) {
+		return func(cmd *cobra.Command, args []string) {
+			destID := strings.TrimSpace(args[0])
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			cfg, err := ctx.Store.GetConfig()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			dests := cfg.EffectiveCloudDestinations()
+			found := false
+			for i := range dests {
+				if dests[i].ID == destID {
+					dests[i].Enabled = enable
+					if cmd.Flags().Changed("sync") {
+						dests[i].SyncEnabled = destToggleSyncFlag
+					}
+					found = true
+					break
+				}
+			}
+			if !found {
+				PrintError(fmt.Errorf("destination %q not found", destID))
+				return
+			}
+			cfg.CloudDestinations = dests
+			cfg.SyncLegacyProviderField()
+			if err := ctx.Store.SaveConfig(cfg); err != nil {
+				PrintError(err)
+				return
+			}
+			_ = Print(map[string]interface{}{"id": destID, "enabled": enable}, []string{"ID", "ENABLED"}, [][]string{{destID, fmt.Sprintf("%t", enable)}})
+		}
+	}
+
+	enableCmd := &cobra.Command{
+		Use:   "enable [id]",
+		Short: "Enable a cloud destination",
+		Args:  cobra.ExactArgs(1),
+		Run:   setEnabled(true),
+	}
+	enableCmd.Flags().BoolVar(&destToggleSyncFlag, "sync", true, "Also enable automatic sync for this destination")
+
+	disableCmd := &cobra.Command{
+		Use:   "disable [id]",
+		Short: "Disable a cloud destination",
+		Args:  cobra.ExactArgs(1),
+		Run:   setEnabled(false),
+	}
+	disableCmd.Flags().BoolVar(&destToggleSyncFlag, "sync", false, "Update automatic sync flag")
+
+	authCmd := &cobra.Command{
+		Use:   "auth [id]",
+		Short: "Authenticate an OAuth cloud destination (Google Drive, OneDrive, or Dropbox)",
+		Args:  cobra.ExactArgs(1),
+		Run: func(cmd *cobra.Command, args []string) {
+			destID := strings.TrimSpace(args[0])
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			cfg, err := ctx.Store.GetConfig()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
+				PrintError(err)
+				return
+			}
+			dest, _, ok := cfg.FindCloudDestination(destID)
+			if !ok {
+				PrintError(fmt.Errorf("destination %q not found", destID))
+				return
+			}
+			if len(cfg.CloudDestinations) == 0 {
+				cfg.CloudDestinations = cfg.EffectiveCloudDestinations()
+				_ = ctx.Store.SaveConfig(cfg)
+			}
+			switch dest.Provider {
+			case "gdrive":
+				err = backup.AuthenticateGDriveDestination(ctx.Store, dest.ID)
+			case "onedrive":
+				err = backup.AuthenticateOneDriveDestination(ctx.Store, dest.ID, dest.ClientID)
+			case "dropbox":
+				err = backup.AuthenticateDropboxDestination(ctx.Store, dest.ID, dest.ClientID)
+			default:
+				err = fmt.Errorf("provider %q uses static credentials instead of OAuth", dest.Provider)
+			}
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			fmt.Fprintf(OutWriter, "Authenticated destination '%s' (%s) successfully.\n", dest.Name, dest.Provider)
+		},
+	}
+
+	disconnectCmd := &cobra.Command{
+		Use:   "disconnect [id]",
+		Short: "Clear stored OAuth credentials for a cloud destination",
+		Args:  cobra.ExactArgs(1),
+		Run: func(cmd *cobra.Command, args []string) {
+			destID := strings.TrimSpace(args[0])
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			if err := backup.DisconnectCloudDestination(ctx.Store, destID); err != nil {
+				PrintError(err)
+				return
+			}
+			fmt.Fprintf(OutWriter, "Disconnected destination '%s'.\n", destID)
+		},
+	}
+
+	testCmd := &cobra.Command{
+		Use:   "test [id]",
+		Short: "Test connectivity and credentials for a cloud destination",
+		Args:  cobra.ExactArgs(1),
+		Run: func(cmd *cobra.Command, args []string) {
+			destID := strings.TrimSpace(args[0])
+			ctx, err := InitContext()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			cfg, err := ctx.Store.GetConfig()
+			if err != nil {
+				PrintError(err)
+				return
+			}
+			if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
+				PrintError(err)
+				return
+			}
+			dest, _, ok := cfg.FindCloudDestination(destID)
+			if !ok {
+				PrintError(fmt.Errorf("destination %q not found", destID))
+				return
+			}
+			if err := ctx.BackupManager.TestDestinationConnection(dest); err != nil {
+				PrintError(err)
+				return
+			}
+			_ = Print(map[string]interface{}{"id": dest.ID, "provider": dest.Provider, "ok": true}, []string{"ID", "PROVIDER", "STATUS"}, [][]string{{dest.ID, dest.Provider, "connected"}})
+		},
+	}
+
+	addCmd.Flags().StringVar(&destAddProviderFlag, "provider", "", "Cloud provider (gdrive, onedrive, dropbox, s3, azure)")
+	addCmd.Flags().StringVar(&destAddNameFlag, "name", "", "Display name for this destination")
+	addCmd.Flags().StringVar(&destAddIDFlag, "id", "", "Optional custom destination ID")
+	addCmd.Flags().StringVar(&destAddPrefixFlag, "prefix", "MundusBackups", "Remote folder / key prefix")
+	addCmd.Flags().BoolVar(&destAddEnabledFlag, "enabled", true, "Enable this destination")
+	addCmd.Flags().BoolVar(&destAddSyncFlag, "sync", true, "Include this destination in automatic Cloud Sync")
+	addCmd.Flags().BoolVar(&destAddUseAccountFlag, "use-account", true, "Use linked Mundus Account OAuth token (gdrive/onedrive)")
+	addCmd.Flags().StringVar(&destAddClientIDFlag, "client-id", "", "Optional standalone OAuth Client ID / Dropbox App Key")
+	addCmd.Flags().StringVar(&destAddS3Endpoint, "s3-endpoint", "", "S3-compatible endpoint URL")
+	addCmd.Flags().StringVar(&destAddS3Region, "s3-region", "us-east-1", "S3 region")
+	addCmd.Flags().StringVar(&destAddS3Bucket, "s3-bucket", "", "S3 bucket name")
+	addCmd.Flags().StringVar(&destAddS3AccessKey, "s3-access-key", "", "S3 access key ID")
+	addCmd.Flags().StringVar(&destAddS3SecretKey, "s3-secret-key", "", "S3 secret access key")
+	addCmd.Flags().StringVar(&destAddAzAccount, "azure-account", "", "Azure Storage Account name")
+	addCmd.Flags().StringVar(&destAddAzContainer, "azure-container", "mundus-backups", "Azure Blob container name")
+	addCmd.Flags().StringVar(&destAddAzAuthMode, "azure-auth-mode", "connection_string", "Azure auth mode (connection_string, account_key, sas_token)")
+	addCmd.Flags().StringVar(&destAddAzConnStr, "azure-connection-string", "", "Azure Storage connection string")
+	addCmd.Flags().StringVar(&destAddAzAccountKey, "azure-account-key", "", "Azure Storage account key")
+	addCmd.Flags().StringVar(&destAddAzSASToken, "azure-sas-token", "", "Azure Storage SAS token")
+	addCmd.Flags().StringVar(&destAddAzEndpoint, "azure-endpoint", "", "Optional custom Azure Blob endpoint (e.g. Azurite)")
+
+	cmd.AddCommand(listCmd, addCmd, removeCmd, enableCmd, disableCmd, authCmd, disconnectCmd, testCmd)
+	return cmd
 }
 
 // --- Unified Cloud Sync Commands ---
@@ -168,6 +648,25 @@ var syncStatusCmd = &cobra.Command{
 		status, err := ctx.BackupManager.CheckSyncStatus()
 		if err != nil {
 			PrintError(err)
+			return
+		}
+		if len(status.Destinations) > 0 {
+			headers := []string{"DESTINATION", "PROVIDER", "STATE", "LOCAL REV", "REMOTE REV", "LAST SYNCED", "ERROR"}
+			rows := make([][]string, 0, len(status.Destinations))
+			for _, d := range status.Destinations {
+				rows = append(rows, []string{
+					d.DestinationID,
+					d.Provider,
+					d.State,
+					fmt.Sprintf("%d", d.LocalRevision),
+					fmt.Sprintf("%d", d.RemoteRevision),
+					d.LastSyncedAt,
+					d.Error,
+				})
+			}
+			if err := Print(status, headers, rows); err != nil {
+				PrintError(err)
+			}
 			return
 		}
 		headers := []string{"STATE", "PROVIDER", "LOCAL REV", "REMOTE REV", "ENCRYPTED", "VAULT UNLOCKED", "LAST SYNCED"}
@@ -203,7 +702,7 @@ var syncNowCmd = &cobra.Command{
 		} else if syncPullFlag {
 			resolution = "pull"
 		}
-		res, err := ctx.BackupManager.Sync(resolution)
+		res, err := ctx.BackupManager.SyncDestination(syncDestinationFlag, resolution)
 		if err != nil {
 			PrintError(err)
 			return
@@ -437,14 +936,23 @@ var syncDisconnectGDriveCmd = &cobra.Command{
 }
 
 func init() {
+	backupCreateCmd.Flags().StringSliceVar(&backupDestinationsFlag, "destinations", nil, "Target destination IDs (e.g. local,dest-1,dest-2)")
+	backupCreateCmd.Flags().BoolVar(&backupLocalOnlyFlag, "local-only", false, "Save backup only to local storage")
+	backupUploadCmd.Flags().StringSliceVar(&backupDestinationsFlag, "destinations", nil, "Target cloud destination IDs to upload this snapshot to")
+	backupDeleteCmd.Flags().StringSliceVar(&deleteDestinationsFlag, "destinations", nil, "Delete only from the specified destination IDs (defaults to all)")
+	syncDeleteCmd.Flags().StringSliceVar(&deleteDestinationsFlag, "destinations", nil, "Delete only from the specified destination IDs (defaults to all)")
+
 	rootCmd.AddCommand(backupCmd)
 	backupCmd.AddCommand(backupListCmd)
 	backupCmd.AddCommand(backupCreateCmd)
+	backupCmd.AddCommand(backupUploadCmd)
 	backupCmd.AddCommand(backupRestoreCmd)
 	backupCmd.AddCommand(backupDeleteCmd)
+	backupCmd.AddCommand(newDestinationsCmd())
 
 	syncNowCmd.Flags().BoolVar(&syncPushFlag, "push", false, "Force push local state on conflict")
 	syncNowCmd.Flags().BoolVar(&syncPullFlag, "pull", false, "Force pull cloud state on conflict")
+	syncNowCmd.Flags().StringVar(&syncDestinationFlag, "destination", "", "Sync only a specific cloud destination ID")
 
 	syncTogglesCmd.Flags().BoolVar(&toggleSavedVarsFlag, "saved-vars", true, "Include SavedVariables (.lua)")
 	syncTogglesCmd.Flags().BoolVar(&toggleAddonsFlag, "addons", true, "Include Installed Addons manifest")
@@ -467,6 +975,7 @@ func init() {
 	syncCmd.AddCommand(syncEncryptCmd)
 	syncCmd.AddCommand(syncAuthGDriveCmd)
 	syncCmd.AddCommand(syncDisconnectGDriveCmd)
+	syncCmd.AddCommand(newDestinationsCmd())
 
 	rootCmd.AddCommand(syncCmd)
 }

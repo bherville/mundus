@@ -87,12 +87,29 @@ type RestoreResult struct {
 	IdentityRestored bool    `json:"identity_restored"`
 }
 
+// BackupDestinationResult captures the outcome of writing or deleting a backup on a single target.
+type BackupDestinationResult struct {
+	DestinationID   string `json:"destination_id"`
+	DestinationName string `json:"destination_name"`
+	Provider        string `json:"provider"`
+	Success         bool   `json:"success"`
+	Error           string `json:"error,omitempty"`
+}
+
+// BackupOperationResult summarizes a multi-destination backup, upload, or delete operation.
+type BackupOperationResult struct {
+	Filename string                    `json:"filename"`
+	Size     int64                     `json:"size"`
+	Results  []BackupDestinationResult `json:"results"`
+}
+
 // Manager coordinates backup and multi-machine sync operations.
 type Manager struct {
-	storer               store.LocalStorer
-	accountClient        *account.Client
-	profilesDirOverride  string
-	cloudStorageOverride Storage
+	storer                store.LocalStorer
+	accountClient         *account.Client
+	profilesDirOverride   string
+	cloudStorageOverride  Storage
+	cloudStorageOverrides map[string]Storage
 }
 
 // NewManager creates a new backup Manager.
@@ -115,6 +132,11 @@ func (m *Manager) SetProfilesDir(dir string) {
 // SetCloudStorageOverride sets a custom cloud Storage backend (useful for isolated tests).
 func (m *Manager) SetCloudStorageOverride(s Storage) {
 	m.cloudStorageOverride = s
+}
+
+// SetCloudStorageOverrides sets per-destination custom Storage backends (useful for multi-destination tests).
+func (m *Manager) SetCloudStorageOverrides(overrides map[string]Storage) {
+	m.cloudStorageOverrides = overrides
 }
 
 func (m *Manager) getProfilesDir() (string, error) {
@@ -160,12 +182,77 @@ func (m *Manager) getLocalStorage() (*LocalStorage, error) {
 	return NewLocalStorage(localPath)
 }
 
+func (m *Manager) contextScopedPrefix(provider, rawPrefix string) string {
+	activeContext := m.storer.GetActiveContext()
+	if activeContext == "" {
+		activeContext = "Default"
+	}
+	prefix := strings.TrimSpace(rawPrefix)
+	if provider == "s3" {
+		if prefix != "" {
+			return strings.TrimRight(prefix, "/") + "/" + activeContext
+		}
+		return activeContext
+	}
+	if prefix == "" {
+		prefix = "MundusBackups"
+	}
+	return strings.TrimRight(prefix, "/") + "/" + activeContext
+}
+
+func (m *Manager) storageForDestination(dest store.CloudDestination) (Storage, error) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read config: %w", err)
+	}
+	if !store.IsCloudProvider(dest.Provider) {
+		return nil, nil
+	}
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
+		return nil, fmt.Errorf("cloud backups are disabled in privacy settings: %w", err)
+	}
+	if m.cloudStorageOverrides != nil {
+		if s, ok := m.cloudStorageOverrides[dest.ID]; ok && s != nil {
+			return s, nil
+		}
+	}
+	if m.cloudStorageOverride != nil {
+		return m.cloudStorageOverride, nil
+	}
+
+	prefix := m.contextScopedPrefix(dest.Provider, dest.Prefix)
+	ctx := context.Background()
+
+	switch dest.Provider {
+	case "gdrive":
+		return NewGDriveStorageWithAccount(ctx, m.storer, m.accountClient, prefix)
+	case "onedrive":
+		return NewOneDriveStorage(ctx, m.storer, m.accountClient, dest, prefix)
+	case "dropbox":
+		return NewDropboxStorage(ctx, m.storer, dest, prefix)
+	case "s3":
+		s3Cfg := cfg.S3Config
+		if dest.S3Config != nil {
+			s3Cfg = *dest.S3Config
+		}
+		return NewS3StorageWithStorer(ctx, s3Cfg, prefix, m.storer)
+	case "azure":
+		azCfg := cfg.AzureConfig
+		if dest.AzureConfig != nil {
+			azCfg = *dest.AzureConfig
+		}
+		return NewAzureStorageWithStorer(ctx, azCfg, prefix, m.storer)
+	default:
+		return nil, nil
+	}
+}
+
 func (m *Manager) getCloudStorage() (Storage, error) {
 	cfg, err := m.storer.GetConfig()
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config: %w", err)
 	}
-	if cfg.CloudProvider == "" || cfg.CloudProvider == "local" {
+	if !cfg.HasEnabledCloudDestinations() {
 		return nil, nil
 	}
 	if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
@@ -174,31 +261,26 @@ func (m *Manager) getCloudStorage() (Storage, error) {
 	if m.cloudStorageOverride != nil {
 		return m.cloudStorageOverride, nil
 	}
-
-	activeContext := m.storer.GetActiveContext()
-	if activeContext == "" {
-		activeContext = "Default"
+	for _, dest := range cfg.EnabledCloudDestinations() {
+		return m.storageForDestination(dest)
 	}
+	return nil, nil
+}
 
-	switch cfg.CloudProvider {
-	case "gdrive":
-		prefix := cfg.CloudBackupPrefix
-		if prefix == "" {
-			prefix = "MundusBackups"
-		}
-		prefix += "/" + activeContext
-		return NewGDriveStorageWithAccount(context.Background(), m.storer, m.accountClient, prefix)
-	case "s3":
-		prefix := cfg.CloudBackupPrefix
-		if prefix != "" {
-			prefix += "/" + activeContext
-		} else {
-			prefix = activeContext
-		}
-		return NewS3StorageWithStorer(context.Background(), cfg.S3Config, prefix, m.storer)
-	default:
-		return nil, nil
+// TestDestinationConnection validates connectivity and credentials for a cloud destination.
+func (m *Manager) TestDestinationConnection(dest store.CloudDestination) error {
+	if !store.IsCloudProvider(dest.Provider) {
+		return fmt.Errorf("unsupported cloud provider %q", dest.Provider)
 	}
+	storage, err := m.storageForDestination(dest)
+	if err != nil {
+		return err
+	}
+	if storage == nil {
+		return fmt.Errorf("storage backend could not be initialized for %s", dest.Provider)
+	}
+	_, err = storage.List()
+	return err
 }
 
 // getStorage initializes and returns the primary configured Storage backend.
@@ -220,18 +302,50 @@ func (m *Manager) GetBackupPath() (string, error) {
 		return "", fmt.Errorf("failed to read config: %w", err)
 	}
 
-	if cfg.CloudProvider == "s3" || cfg.CloudProvider == "gdrive" {
+	if cfg.HasEnabledCloudDestinations() {
 		return "", fmt.Errorf("cloud providers do not have a local backup directory")
 	}
 
 	return m.GetLocalBackupPath()
 }
 
-// GetStorageLocation returns the location URI and type ("local" or "url") for the current backend.
+// GetStorageLocation returns the location URI and type ("local" or "url") for the primary backend.
 func (m *Manager) GetStorageLocation() (string, string, error) {
 	storage, err := m.getStorage()
 	if err != nil {
 		return "", "", err
+	}
+	loc, typ := storage.GetStorageLocation()
+	return loc, typ, nil
+}
+
+// GetDestinationStorageLocation returns the location URI and type ("local" or "url") for a specific destination ID ("local" or remote ID).
+func (m *Manager) GetDestinationStorageLocation(destID string) (string, string, error) {
+	if destID == "" {
+		return m.GetStorageLocation()
+	}
+	if destID == "local" {
+		ls, err := m.getLocalStorage()
+		if err != nil {
+			return "", "", err
+		}
+		loc, typ := ls.GetStorageLocation()
+		return loc, typ, nil
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return "", "", err
+	}
+	dest, _, ok := cfg.FindCloudDestination(destID)
+	if !ok {
+		return "", "", fmt.Errorf("destination %q not found", destID)
+	}
+	storage, err := m.storageForDestination(dest)
+	if err != nil {
+		return "", "", err
+	}
+	if storage == nil {
+		return "", "", fmt.Errorf("destination %q storage unavailable", destID)
 	}
 	loc, typ := storage.GetStorageLocation()
 	return loc, typ, nil
@@ -487,9 +601,232 @@ func (m *Manager) buildArchiveBytes(revision int64) ([]byte, []string, error) {
 	return archiveBytes, includedSections, nil
 }
 
-// CreateBackup creates a new checkpoint/backup archive containing all enabled sync/backup categories.
+// CreateBackup creates a new checkpoint/backup archive containing all enabled sync/backup categories
+// and persists it locally plus to all enabled cloud destinations.
 func (m *Manager) CreateBackup(name string) error {
-	return m.createBackupWithRevision(name, 0)
+	res, err := m.CreateBackupToDestinations(name, nil)
+	if err != nil {
+		return err
+	}
+	for _, r := range res.Results {
+		if !r.Success {
+			return fmt.Errorf("%s (%s): %s", r.DestinationName, r.Provider, r.Error)
+		}
+	}
+	return nil
+}
+
+// CreateBackupToDestinations creates a snapshot and writes it to the specified destination IDs
+// ("local" and/or configured cloud destination IDs). When destinationIDs is empty, it writes
+// to local storage and all enabled cloud destinations.
+func (m *Manager) CreateBackupToDestinations(name string, destinationIDs []string) (*BackupOperationResult, error) {
+	if name == "" {
+		name = fmt.Sprintf("savedvars_%s.zip", time.Now().Format("20060102_150405"))
+	}
+	if !strings.HasSuffix(name, ".zip") {
+		name += ".zip"
+	}
+
+	logger.Infof("Starting creation of backup: %s", name)
+
+	archiveBytes, _, err := m.buildArchiveBytes(0)
+	if err != nil {
+		return nil, err
+	}
+
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read config: %w", err)
+	}
+
+	includeLocal, remoteTargets, unknownIDs := resolveTargetDestinations(cfg, destinationIDs)
+	opRes := &BackupOperationResult{
+		Filename: name,
+		Size:     int64(len(archiveBytes)),
+	}
+
+	for _, unk := range unknownIDs {
+		opRes.Results = append(opRes.Results, BackupDestinationResult{
+			DestinationID:   unk,
+			DestinationName: unk,
+			Provider:        "unknown",
+			Success:         false,
+			Error:           fmt.Sprintf("destination %q not found", unk),
+		})
+	}
+
+	if includeLocal {
+		localStorage, lErr := m.getLocalStorage()
+		if lErr != nil {
+			opRes.Results = append(opRes.Results, BackupDestinationResult{
+				DestinationID:   "local",
+				DestinationName: "Local Storage",
+				Provider:        "local",
+				Success:         false,
+				Error:           lErr.Error(),
+			})
+		} else if wErr := localStorage.Write(name, bytes.NewReader(archiveBytes)); wErr != nil {
+			opRes.Results = append(opRes.Results, BackupDestinationResult{
+				DestinationID:   "local",
+				DestinationName: "Local Storage",
+				Provider:        "local",
+				Success:         false,
+				Error:           wErr.Error(),
+			})
+		} else {
+			opRes.Results = append(opRes.Results, BackupDestinationResult{
+				DestinationID:   "local",
+				DestinationName: "Local Storage",
+				Provider:        "local",
+				Success:         true,
+			})
+		}
+	}
+
+	for _, dest := range remoteTargets {
+		res := BackupDestinationResult{
+			DestinationID:   dest.ID,
+			DestinationName: dest.Name,
+			Provider:        dest.Provider,
+		}
+		cloudStorage, sErr := m.storageForDestination(dest)
+		if sErr != nil {
+			res.Error = sErr.Error()
+		} else if cloudStorage == nil {
+			res.Error = fmt.Sprintf("storage backend unavailable for %s", dest.Provider)
+		} else if wErr := cloudStorage.Write(name, bytes.NewReader(archiveBytes)); wErr != nil {
+			res.Error = wErr.Error()
+		} else {
+			res.Success = true
+		}
+		opRes.Results = append(opRes.Results, res)
+	}
+
+	if len(opRes.Results) == 0 {
+		return nil, fmt.Errorf("no backup destinations selected")
+	}
+	anySuccess := false
+	for _, r := range opRes.Results {
+		if r.Success {
+			anySuccess = true
+			break
+		}
+	}
+	if !anySuccess && len(destinationIDs) > 0 {
+		return opRes, fmt.Errorf("backup failed for all selected destinations: %s", opRes.Results[0].Error)
+	}
+	return opRes, nil
+}
+
+// UploadBackupToDestinations pushes an existing backup snapshot to one or more destinations.
+func (m *Manager) UploadBackupToDestinations(filename string, destinationIDs []string) (*BackupOperationResult, error) {
+	if len(destinationIDs) == 0 {
+		return nil, fmt.Errorf("at least one destination ID is required")
+	}
+	data, err := m.readArchiveBytes(filename)
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read config: %w", err)
+	}
+
+	includeLocal, remoteTargets, unknownIDs := resolveTargetDestinations(cfg, destinationIDs)
+	opRes := &BackupOperationResult{
+		Filename: filename,
+		Size:     int64(len(data)),
+	}
+	for _, unk := range unknownIDs {
+		opRes.Results = append(opRes.Results, BackupDestinationResult{
+			DestinationID:   unk,
+			DestinationName: unk,
+			Provider:        "unknown",
+			Success:         false,
+			Error:           fmt.Sprintf("destination %q not found", unk),
+		})
+	}
+	if includeLocal {
+		localStorage, lErr := m.getLocalStorage()
+		if lErr != nil {
+			opRes.Results = append(opRes.Results, BackupDestinationResult{
+				DestinationID:   "local",
+				DestinationName: "Local Storage",
+				Provider:        "local",
+				Success:         false,
+				Error:           lErr.Error(),
+			})
+		} else if wErr := localStorage.Write(filename, bytes.NewReader(data)); wErr != nil {
+			opRes.Results = append(opRes.Results, BackupDestinationResult{
+				DestinationID:   "local",
+				DestinationName: "Local Storage",
+				Provider:        "local",
+				Success:         false,
+				Error:           wErr.Error(),
+			})
+		} else {
+			opRes.Results = append(opRes.Results, BackupDestinationResult{
+				DestinationID:   "local",
+				DestinationName: "Local Storage",
+				Provider:        "local",
+				Success:         true,
+			})
+		}
+	}
+	for _, dest := range remoteTargets {
+		res := BackupDestinationResult{
+			DestinationID:   dest.ID,
+			DestinationName: dest.Name,
+			Provider:        dest.Provider,
+		}
+		cloudStorage, sErr := m.storageForDestination(dest)
+		if sErr != nil {
+			res.Error = sErr.Error()
+		} else if cloudStorage == nil {
+			res.Error = fmt.Sprintf("storage backend unavailable for %s", dest.Provider)
+		} else if wErr := cloudStorage.Write(filename, bytes.NewReader(data)); wErr != nil {
+			res.Error = wErr.Error()
+		} else {
+			res.Success = true
+		}
+		opRes.Results = append(opRes.Results, res)
+	}
+
+	anySuccess := false
+	for _, r := range opRes.Results {
+		if r.Success {
+			anySuccess = true
+			break
+		}
+	}
+	if !anySuccess && len(opRes.Results) > 0 {
+		return opRes, fmt.Errorf("upload failed: %s", opRes.Results[0].Error)
+	}
+	return opRes, nil
+}
+
+func resolveTargetDestinations(cfg store.Config, destinationIDs []string) (includeLocal bool, remotes []store.CloudDestination, unknownIDs []string) {
+	if len(destinationIDs) == 0 {
+		return true, cfg.EnabledCloudDestinations(), nil
+	}
+	seen := make(map[string]bool)
+	for _, rawID := range destinationIDs {
+		id := strings.TrimSpace(rawID)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if id == "local" {
+			includeLocal = true
+			continue
+		}
+		if dest, _, ok := cfg.FindCloudDestination(id); ok {
+			remotes = append(remotes, dest)
+		} else {
+			unknownIDs = append(unknownIDs, id)
+		}
+	}
+	return includeLocal, remotes, unknownIDs
 }
 
 func (m *Manager) createBackupWithRevision(name string, revision int64) error {
@@ -507,7 +844,6 @@ func (m *Manager) createBackupWithRevision(name string, revision int64) error {
 		return err
 	}
 
-	// Always persist to local cache first
 	localStorage, err := m.getLocalStorage()
 	if err != nil {
 		return err
@@ -516,7 +852,6 @@ func (m *Manager) createBackupWithRevision(name string, revision int64) error {
 		return err
 	}
 
-	// Also upload to cloud storage if configured and permitted
 	cloudStorage, err := m.getCloudStorage()
 	if err != nil {
 		return err
@@ -530,9 +865,22 @@ func (m *Manager) createBackupWithRevision(name string, revision int64) error {
 	return nil
 }
 
-// ListBackups returns all available snapshots across local cache and cloud storage, sorted newest first.
+// ListBackups returns all available snapshots across local cache and all enabled cloud destinations, sorted newest first.
 func (m *Manager) ListBackups() ([]BackupMeta, error) {
-	byFilename := make(map[string]BackupMeta)
+	byFilename := make(map[string]*BackupMeta)
+	destSets := make(map[string]map[string]bool)
+	providerSets := make(map[string]map[string]bool)
+
+	addPresence := func(filename, destID, provider string) {
+		if destSets[filename] == nil {
+			destSets[filename] = make(map[string]bool)
+		}
+		if providerSets[filename] == nil {
+			providerSets[filename] = make(map[string]bool)
+		}
+		destSets[filename][destID] = true
+		providerSets[filename][provider] = true
+	}
 
 	localStorage, err := m.getLocalStorage()
 	if err == nil && localStorage != nil {
@@ -544,45 +892,73 @@ func (m *Manager) ListBackups() ([]BackupMeta, error) {
 				}
 				item.Location = "local"
 				m.enrichLocalMeta(&item, localStorage.GetPath(item.Filename))
-				byFilename[item.Filename] = item
+				copyItem := item
+				byFilename[item.Filename] = &copyItem
+				addPresence(item.Filename, "local", "local")
 			}
 		}
 	}
 
 	cfg, cfgErr := m.storer.GetConfig()
-	if cfgErr == nil && cfg.CloudProvider != "" && cfg.CloudProvider != "local" {
-		cloudStorage, cErr := m.getCloudStorage()
-		if cErr != nil {
-			// If cloud backups are disabled in privacy settings, still surface local backups gracefully
-			if !errors.Is(cErr, privacy.ErrServiceOptedOut) {
-				return nil, cErr
+	if cfgErr == nil && cfg.HasEnabledCloudDestinations() && privacy.IsEnabled(cfg, privacy.ServiceCloudBackups) {
+		enabledDests := cfg.EnabledCloudDestinations()
+		var lastRemoteErr error
+		successCount := 0
+		for _, dest := range enabledDests {
+			cloudStorage, cErr := m.storageForDestination(dest)
+			if cErr != nil {
+				if !errors.Is(cErr, privacy.ErrServiceOptedOut) {
+					lastRemoteErr = cErr
+					logger.Warnf("Failed to initialize cloud destination %s (%s) while listing backups: %v", dest.Name, dest.Provider, cErr)
+				}
+				continue
 			}
-		} else if cloudStorage != nil {
+			if cloudStorage == nil {
+				continue
+			}
 			cloudList, listErr := cloudStorage.List()
 			if listErr != nil {
-				return nil, listErr
+				lastRemoteErr = listErr
+				logger.Warnf("Failed to list backups from %s (%s): %v", dest.Name, dest.Provider, listErr)
+				continue
 			}
+			successCount++
 			for _, item := range cloudList {
 				if item.Filename == syncManifestFilename || !strings.HasSuffix(item.Filename, ".zip") {
 					continue
 				}
 				if existing, exists := byFilename[item.Filename]; exists {
-					existing.Location = "synced"
+					if destSets[item.Filename]["local"] {
+						existing.Location = "synced"
+					}
 					if item.Size > 0 && existing.Size == 0 {
 						existing.Size = item.Size
 					}
-					byFilename[item.Filename] = existing
 				} else {
 					item.Location = "cloud"
-					byFilename[item.Filename] = item
+					copyItem := item
+					byFilename[item.Filename] = &copyItem
 				}
+				addPresence(item.Filename, dest.ID, dest.Provider)
 			}
+		}
+		// Preserve single-remote error surfacing if all remotes failed and nothing was listed
+		if successCount == 0 && lastRemoteErr != nil && len(byFilename) == 0 && len(enabledDests) == 1 {
+			return nil, lastRemoteErr
 		}
 	}
 
 	backups := make([]BackupMeta, 0, len(byFilename))
-	for _, meta := range byFilename {
-		backups = append(backups, meta)
+	for fname, meta := range byFilename {
+		for destID := range destSets[fname] {
+			meta.Destinations = append(meta.Destinations, destID)
+		}
+		sort.Strings(meta.Destinations)
+		for prov := range providerSets[fname] {
+			meta.Providers = append(meta.Providers, prov)
+		}
+		sort.Strings(meta.Providers)
+		backups = append(backups, *meta)
 	}
 
 	sort.Slice(backups, func(i, j int) bool {
@@ -631,6 +1007,23 @@ func (m *Manager) enrichLocalMeta(meta *BackupMeta, localPath string) {
 	}
 }
 
+func (m *Manager) readArchiveBytesFromStorage(filename string, preferredStorage Storage) ([]byte, error) {
+	if preferredStorage != nil {
+		rc, err := preferredStorage.Read(filename)
+		if err == nil {
+			defer rc.Close()
+			data, rErr := io.ReadAll(rc)
+			if rErr == nil && len(data) > 0 {
+				if localStorage, lErr := m.getLocalStorage(); lErr == nil && localStorage != nil {
+					_ = localStorage.Write(filename, bytes.NewReader(data))
+				}
+				return data, nil
+			}
+		}
+	}
+	return m.readArchiveBytes(filename)
+}
+
 func (m *Manager) readArchiveBytes(filename string) ([]byte, error) {
 	localStorage, localErr := m.getLocalStorage()
 	if localErr == nil && localStorage != nil {
@@ -640,30 +1033,49 @@ func (m *Manager) readArchiveBytes(filename string) ([]byte, error) {
 		}
 	}
 
-	cloudStorage, cloudErr := m.getCloudStorage()
-	if cloudErr != nil {
-		return nil, cloudErr
+	cfg, cfgErr := m.storer.GetConfig()
+	if cfgErr != nil {
+		return nil, cfgErr
 	}
-	if cloudStorage == nil {
+	if !cfg.HasEnabledCloudDestinations() {
 		return nil, fmt.Errorf("backup not found: %s", filename)
 	}
-
-	rc, err := cloudStorage.Read(filename)
-	if err != nil {
-		return nil, err
-	}
-	defer rc.Close()
-	data, err := io.ReadAll(rc)
-	if err != nil {
-		return nil, err
+	if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
+		return nil, fmt.Errorf("cloud backups are disabled in privacy settings: %w", err)
 	}
 
-	// Cache downloaded cloud archive locally
-	if localErr == nil && localStorage != nil && len(data) > 0 {
-		_ = localStorage.Write(filename, bytes.NewReader(data))
+	var lastErr error
+	for _, dest := range cfg.EnabledCloudDestinations() {
+		cloudStorage, sErr := m.storageForDestination(dest)
+		if sErr != nil {
+			lastErr = sErr
+			continue
+		}
+		if cloudStorage == nil {
+			continue
+		}
+		rc, err := cloudStorage.Read(filename)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		data, rErr := io.ReadAll(rc)
+		_ = rc.Close()
+		if rErr != nil {
+			lastErr = rErr
+			continue
+		}
+		// Cache downloaded cloud archive locally
+		if localErr == nil && localStorage != nil && len(data) > 0 {
+			_ = localStorage.Write(filename, bytes.NewReader(data))
+		}
+		return data, nil
 	}
 
-	return data, nil
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, fmt.Errorf("backup not found: %s", filename)
 }
 
 // RestoreBackup restores a backup archive, overwriting enabled sections.
@@ -965,25 +1377,81 @@ func (m *Manager) RestoreBackupWithResult(filename string) (*RestoreResult, erro
 	return result, nil
 }
 
-// DeleteBackup removes a backup file from local storage and cloud storage if configured.
+// DeleteBackup removes a backup file from local storage and all enabled cloud destinations.
 func (m *Manager) DeleteBackup(filename string) error {
-	var localErr, cloudErr error
-
-	if localStorage, err := m.getLocalStorage(); err == nil && localStorage != nil {
-		localErr = localStorage.Delete(filename)
-		if errors.Is(localErr, os.ErrNotExist) {
-			localErr = nil
+	res, err := m.DeleteBackupFromDestinations(filename, nil)
+	if err != nil {
+		return err
+	}
+	for _, r := range res.Results {
+		if !r.Success && r.DestinationID != "local" {
+			return fmt.Errorf("%s (%s): %s", r.DestinationName, r.Provider, r.Error)
 		}
 	}
+	for _, r := range res.Results {
+		if !r.Success {
+			return fmt.Errorf("%s: %s", r.DestinationName, r.Error)
+		}
+	}
+	return nil
+}
 
-	if cloudStorage, err := m.getCloudStorage(); err != nil {
-		cloudErr = err
-	} else if cloudStorage != nil {
-		cloudErr = cloudStorage.Delete(filename)
+// DeleteBackupFromDestinations removes a backup file from the specified destinations
+// ("local" and/or configured cloud destination IDs). Empty destinationIDs deletes from local + all enabled remotes.
+func (m *Manager) DeleteBackupFromDestinations(filename string, destinationIDs []string) (*BackupOperationResult, error) {
+	cfg, err := m.storer.GetConfig()
+	if err != nil {
+		return nil, fmt.Errorf("failed to read config: %w", err)
 	}
 
-	if cloudErr != nil {
-		return cloudErr
+	includeLocal, remoteTargets, unknownIDs := resolveTargetDestinations(cfg, destinationIDs)
+	opRes := &BackupOperationResult{
+		Filename: filename,
 	}
-	return localErr
+	for _, unk := range unknownIDs {
+		opRes.Results = append(opRes.Results, BackupDestinationResult{
+			DestinationID:   unk,
+			DestinationName: unk,
+			Provider:        "unknown",
+			Success:         false,
+			Error:           fmt.Sprintf("destination %q not found", unk),
+		})
+	}
+
+	if includeLocal {
+		res := BackupDestinationResult{
+			DestinationID:   "local",
+			DestinationName: "Local Storage",
+			Provider:        "local",
+			Success:         true,
+		}
+		if localStorage, lErr := m.getLocalStorage(); lErr == nil && localStorage != nil {
+			if dErr := localStorage.Delete(filename); dErr != nil && !errors.Is(dErr, os.ErrNotExist) {
+				res.Success = false
+				res.Error = dErr.Error()
+			}
+		}
+		opRes.Results = append(opRes.Results, res)
+	}
+
+	for _, dest := range remoteTargets {
+		res := BackupDestinationResult{
+			DestinationID:   dest.ID,
+			DestinationName: dest.Name,
+			Provider:        dest.Provider,
+		}
+		cloudStorage, sErr := m.storageForDestination(dest)
+		if sErr != nil {
+			res.Error = sErr.Error()
+		} else if cloudStorage == nil {
+			res.Success = true
+		} else if dErr := cloudStorage.Delete(filename); dErr != nil {
+			res.Error = dErr.Error()
+		} else {
+			res.Success = true
+		}
+		opRes.Results = append(opRes.Results, res)
+	}
+
+	return opRes, nil
 }

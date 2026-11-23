@@ -243,6 +243,39 @@ func TestClient_GetGoogleDriveToken(t *testing.T) {
 	}
 }
 
+func TestClient_GetOneDriveToken(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/account/providers/microsoft/token" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer acc-tok" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(OneDriveTokenResponse{
+			Provider:         "microsoft",
+			AccessToken:      "ms-onedrive-access",
+			ExpiresIn:        3600,
+			TokenType:        "Bearer",
+			Scope:            "openid profile email offline_access User.Read Files.ReadWrite",
+			HasOneDriveScope: true,
+		})
+	}))
+	defer ts.Close()
+
+	c := NewClient("acc-tok")
+	c.SetBaseURL(ts.URL)
+
+	res, err := c.GetOneDriveToken(context.Background())
+	if err != nil {
+		t.Fatalf("GetOneDriveToken failed: %v", err)
+	}
+	if !res.HasOneDriveScope || res.AccessToken != "ms-onedrive-access" || res.Provider != "microsoft" {
+		t.Fatalf("unexpected OneDrive token response: %+v", res)
+	}
+}
+
 func TestClient_PreferencesGetAndUpdate(t *testing.T) {
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer acc-tok" {

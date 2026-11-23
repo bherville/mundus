@@ -39,27 +39,53 @@ type SyncManifest struct {
 	CompositeHash    string            `json:"composite_hash"`
 }
 
+// DestinationSyncStatus summarizes synchronization state for a single remote destination.
+type DestinationSyncStatus struct {
+	DestinationID    string `json:"destination_id"`
+	DestinationName  string `json:"destination_name"`
+	Provider         string `json:"provider"`
+	State            string `json:"state"` // "synced", "ahead", "behind", "conflict", "encrypted_locked", "error"
+	LocalRevision    int64  `json:"local_revision"`
+	RemoteRevision   int64  `json:"remote_revision"`
+	LastSyncedAt     string `json:"last_synced_at,omitempty"`
+	RemoteDeviceName string `json:"remote_device_name,omitempty"`
+	RemoteUpdatedAt  string `json:"remote_updated_at,omitempty"`
+	Error            string `json:"error,omitempty"`
+}
+
+// DestinationSyncResult summarizes a Sync push/pull/mirror outcome for a single destination.
+type DestinationSyncResult struct {
+	DestinationID   string `json:"destination_id"`
+	DestinationName string `json:"destination_name"`
+	Provider        string `json:"provider"`
+	Action          string `json:"action"` // "pushed", "pulled", "mirrored", "noop", "error"
+	Revision        int64  `json:"revision"`
+	Error           string `json:"error,omitempty"`
+}
+
 // SyncStatus summarizes the synchronization state between this machine and cloud storage.
 type SyncStatus struct {
-	State            string   `json:"state"` // "synced", "ahead", "behind", "conflict", "local_only", "encrypted_locked"
-	LocalRevision    int64    `json:"local_revision"`
-	RemoteRevision   int64    `json:"remote_revision"`
-	LastSyncedAt     string   `json:"last_synced_at,omitempty"`
-	RemoteDeviceName string   `json:"remote_device_name,omitempty"`
-	RemoteUpdatedAt  string   `json:"remote_updated_at,omitempty"`
-	CloudProvider    string   `json:"cloud_provider"`
-	Encrypted        bool     `json:"encrypted"`
-	VaultUnlocked    bool     `json:"vault_unlocked"`
-	IncludedSections []string `json:"included_sections"`
+	State            string                  `json:"state"` // "synced", "ahead", "behind", "conflict", "local_only", "encrypted_locked", "error"
+	LocalRevision    int64                   `json:"local_revision"`
+	RemoteRevision   int64                   `json:"remote_revision"`
+	LastSyncedAt     string                  `json:"last_synced_at,omitempty"`
+	RemoteDeviceName string                  `json:"remote_device_name,omitempty"`
+	RemoteUpdatedAt  string                  `json:"remote_updated_at,omitempty"`
+	CloudProvider    string                  `json:"cloud_provider"`
+	Encrypted        bool                    `json:"encrypted"`
+	VaultUnlocked    bool                    `json:"vault_unlocked"`
+	IncludedSections []string                `json:"included_sections"`
+	Destinations     []DestinationSyncStatus `json:"destinations,omitempty"`
 }
 
 // SyncResult describes the outcome of a Sync operation.
 type SyncResult struct {
-	Action          string      `json:"action"` // "noop", "pushed", "pulled"
-	Revision        int64       `json:"revision"`
-	SnapshotName    string      `json:"snapshot_name,omitempty"`
-	MissingAddonIDs []string    `json:"missing_addon_ids,omitempty"`
-	Status          *SyncStatus `json:"status"`
+	Action             string                  `json:"action"` // "noop", "pushed", "pulled"
+	Revision           int64                   `json:"revision"`
+	SnapshotName       string                  `json:"snapshot_name,omitempty"`
+	MissingAddonIDs    []string                `json:"missing_addon_ids,omitempty"`
+	Status             *SyncStatus             `json:"status"`
+	DestinationResults []DestinationSyncResult `json:"destination_results,omitempty"`
 }
 
 func (m *Manager) activeContextKey() string {
@@ -241,99 +267,247 @@ func (m *Manager) readRemoteManifest(cloud Storage) (*SyncManifest, error) {
 	return &manifest, nil
 }
 
-// CheckSyncStatus evaluates the synchronization state between the local machine and configured cloud storage.
-func (m *Manager) CheckSyncStatus() (*SyncStatus, error) {
+func syncStateKey(ctxKey, destID string) string {
+	return ctxKey + "::" + destID
+}
+
+func getSyncStateForDest(cfg store.Config, ctxKey, destID string, allowLegacyFallback bool) (rev int64, hash string, at string) {
+	k := syncStateKey(ctxKey, destID)
+	if _, ok := cfg.LastSyncedHash[k]; ok || cfg.LastSyncedRevision[k] > 0 {
+		return cfg.LastSyncedRevision[k], cfg.LastSyncedHash[k], cfg.LastSyncedAt[k]
+	}
+	if allowLegacyFallback || strings.HasPrefix(destID, "legacy-") {
+		return cfg.LastSyncedRevision[ctxKey], cfg.LastSyncedHash[ctxKey], cfg.LastSyncedAt[ctxKey]
+	}
+	return 0, "", ""
+}
+
+func setSyncStateForDest(cfg *store.Config, ctxKey, destID string, rev int64, hash, at string, updateLegacyKey bool) {
+	if cfg.LastSyncedRevision == nil {
+		cfg.LastSyncedRevision = make(map[string]int64)
+	}
+	if cfg.LastSyncedHash == nil {
+		cfg.LastSyncedHash = make(map[string]string)
+	}
+	if cfg.LastSyncedAt == nil {
+		cfg.LastSyncedAt = make(map[string]string)
+	}
+	k := syncStateKey(ctxKey, destID)
+	cfg.LastSyncedRevision[k] = rev
+	cfg.LastSyncedHash[k] = hash
+	cfg.LastSyncedAt[k] = at
+	if updateLegacyKey || strings.HasPrefix(destID, "legacy-") {
+		cfg.LastSyncedRevision[ctxKey] = rev
+		cfg.LastSyncedHash[ctxKey] = hash
+		cfg.LastSyncedAt[ctxKey] = at
+	}
+}
+
+type evaluatedDestination struct {
+	dest     store.CloudDestination
+	storage  Storage
+	manifest *SyncManifest
+	status   DestinationSyncStatus
+}
+
+func (m *Manager) evaluateDestinationSync(cfg *store.Config, ctxKey, localHash string, dest store.CloudDestination, allowLegacyFallback bool) evaluatedDestination {
+	localRev, lastHash, lastAt := getSyncStateForDest(*cfg, ctxKey, dest.ID, allowLegacyFallback)
+	ds := DestinationSyncStatus{
+		DestinationID:   dest.ID,
+		DestinationName: dest.Name,
+		Provider:        dest.Provider,
+		LocalRevision:   localRev,
+		LastSyncedAt:    lastAt,
+	}
+
+	cloud, err := m.storageForDestination(dest)
+	if err != nil {
+		ds.State = "error"
+		ds.Error = err.Error()
+		return evaluatedDestination{dest: dest, status: ds}
+	}
+	if cloud == nil {
+		ds.State = "error"
+		ds.Error = fmt.Sprintf("storage backend unavailable for %s", dest.Provider)
+		return evaluatedDestination{dest: dest, status: ds}
+	}
+
+	remoteManifest, err := m.readRemoteManifest(cloud)
+	if err != nil || remoteManifest == nil {
+		ds.State = "ahead"
+		return evaluatedDestination{dest: dest, storage: cloud, status: ds}
+	}
+
+	ds.RemoteRevision = remoteManifest.Revision
+	ds.RemoteDeviceName = remoteManifest.DeviceName
+	if !remoteManifest.UpdatedAt.IsZero() {
+		ds.RemoteUpdatedAt = remoteManifest.UpdatedAt.UTC().Format(time.RFC3339)
+	}
+
+	if remoteManifest.Encrypted && cfg.BackupVaultKey == "" {
+		if remoteManifest.EnvelopeHeader != "" && cfg.BackupEnvelopeHeader == "" {
+			cfg.BackupEnvelopeHeader = remoteManifest.EnvelopeHeader
+			_ = m.storer.SaveConfig(*cfg)
+		}
+		ds.State = "encrypted_locked"
+		return evaluatedDestination{dest: dest, storage: cloud, manifest: remoteManifest, status: ds}
+	}
+
+	localModified := lastHash != "" && localHash != lastHash
+	switch {
+	case remoteManifest.Revision == localRev && !localModified:
+		ds.State = "synced"
+	case remoteManifest.Revision == localRev && localModified:
+		ds.State = "ahead"
+	case remoteManifest.Revision > localRev && (!localModified || localRev == 0):
+		ds.State = "behind"
+	case remoteManifest.Revision > localRev && localModified:
+		if localHash == remoteManifest.CompositeHash {
+			ds.State = "synced"
+		} else {
+			ds.State = "conflict"
+		}
+	default:
+		ds.State = "ahead"
+	}
+
+	return evaluatedDestination{dest: dest, storage: cloud, manifest: remoteManifest, status: ds}
+}
+
+func (m *Manager) checkSyncStatusForDestinations(targetDestID string) (*SyncStatus, []evaluatedDestination, error) {
 	cfg, err := m.storer.GetConfig()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	ensureDeviceMetadata(m.storer, &cfg)
 
 	_, localHash, included, err := m.ComputeLocalSyncHashes()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	ctxKey := m.activeContextKey()
 	localRev := cfg.LastSyncedRevision[ctxKey]
-	lastHash := cfg.LastSyncedHash[ctxKey]
 	lastAt := cfg.LastSyncedAt[ctxKey]
 
-	provider := cfg.CloudProvider
-	if provider == "" {
-		provider = "local"
+	syncDests := cfg.SyncEnabledDestinations()
+	if targetDestID != "" {
+		if d, _, ok := cfg.FindCloudDestination(targetDestID); ok {
+			syncDests = []store.CloudDestination{d}
+		} else {
+			return nil, nil, fmt.Errorf("destination %q not found", targetDestID)
+		}
+	}
+
+	providerLabel := "local"
+	if len(syncDests) == 1 {
+		providerLabel = syncDests[0].Provider
+	} else if len(syncDests) > 1 {
+		providerLabel = "multi"
 	}
 
 	status := &SyncStatus{
 		LocalRevision:    localRev,
 		LastSyncedAt:     lastAt,
-		CloudProvider:    provider,
+		CloudProvider:    providerLabel,
 		Encrypted:        cfg.BackupEncryptionEnabled,
 		VaultUnlocked:    cfg.BackupVaultKey != "",
 		IncludedSections: included,
 	}
 
-	if provider == "local" || !cfg.IsServiceEnabled(privacy.ServiceCloudBackups) {
+	if len(syncDests) == 0 || !cfg.IsServiceEnabled(privacy.ServiceCloudBackups) {
 		status.State = "local_only"
-		return status, nil
+		return status, nil, nil
 	}
 
-	cloud, err := m.getCloudStorage()
-	if err != nil {
-		return nil, err
-	}
-	if cloud == nil {
-		status.State = "local_only"
-		return status, nil
-	}
+	evals := make([]evaluatedDestination, 0, len(syncDests))
+	allowLegacyFallback := len(syncDests) == 1
+	hasConflict, hasBehind, hasAhead, hasLocked, hasSynced := false, false, false, false, false
+	var highestRemoteRev int64
+	var latestRemoteDevice, latestRemoteAt, bestLastSyncedAt string
+	var maxLocalRev int64 = localRev
+	var firstErr string
 
-	remoteManifest, err := m.readRemoteManifest(cloud)
-	if err != nil || remoteManifest == nil {
-		// No remote manifest yet -> ready to push initial revision if any data exists
-		status.State = "ahead"
-		return status, nil
-	}
+	for _, dest := range syncDests {
+		ev := m.evaluateDestinationSync(&cfg, ctxKey, localHash, dest, allowLegacyFallback)
+		evals = append(evals, ev)
+		status.Destinations = append(status.Destinations, ev.status)
 
-	status.RemoteRevision = remoteManifest.Revision
-	status.RemoteDeviceName = remoteManifest.DeviceName
-	if !remoteManifest.UpdatedAt.IsZero() {
-		status.RemoteUpdatedAt = remoteManifest.UpdatedAt.UTC().Format(time.RFC3339)
-	}
-	status.Encrypted = remoteManifest.Encrypted || cfg.BackupEncryptionEnabled
-
-	if remoteManifest.Encrypted && cfg.BackupVaultKey == "" {
-		if remoteManifest.EnvelopeHeader != "" && cfg.BackupEnvelopeHeader == "" {
-			cfg.BackupEnvelopeHeader = remoteManifest.EnvelopeHeader
-			_ = m.storer.SaveConfig(cfg)
+		if ev.status.LocalRevision > maxLocalRev {
+			maxLocalRev = ev.status.LocalRevision
 		}
-		status.State = "encrypted_locked"
-		return status, nil
+		if ev.status.LastSyncedAt > bestLastSyncedAt {
+			bestLastSyncedAt = ev.status.LastSyncedAt
+		}
+		if ev.manifest != nil && ev.manifest.Encrypted {
+			status.Encrypted = true
+		}
+		if ev.status.RemoteRevision >= highestRemoteRev && ev.status.RemoteRevision > 0 {
+			highestRemoteRev = ev.status.RemoteRevision
+			latestRemoteDevice = ev.status.RemoteDeviceName
+			latestRemoteAt = ev.status.RemoteUpdatedAt
+		}
+
+		switch ev.status.State {
+		case "encrypted_locked":
+			hasLocked = true
+		case "conflict":
+			hasConflict = true
+		case "behind":
+			hasBehind = true
+		case "ahead":
+			hasAhead = true
+		case "synced":
+			hasSynced = true
+		case "error":
+			if firstErr == "" {
+				firstErr = ev.status.Error
+			}
+		}
 	}
 
-	localModified := lastHash != "" && localHash != lastHash
+	status.LocalRevision = maxLocalRev
+	status.RemoteRevision = highestRemoteRev
+	status.RemoteDeviceName = latestRemoteDevice
+	status.RemoteUpdatedAt = latestRemoteAt
+	if bestLastSyncedAt != "" {
+		status.LastSyncedAt = bestLastSyncedAt
+	}
 
 	switch {
-	case remoteManifest.Revision == localRev && !localModified:
-		status.State = "synced"
-	case remoteManifest.Revision == localRev && localModified:
-		status.State = "ahead"
-	case remoteManifest.Revision > localRev && (!localModified || localRev == 0):
+	case hasLocked:
+		status.State = "encrypted_locked"
+	case hasConflict:
+		status.State = "conflict"
+	case hasBehind:
 		status.State = "behind"
-	case remoteManifest.Revision > localRev && localModified:
-		if localHash == remoteManifest.CompositeHash {
-			status.State = "synced"
-		} else {
-			status.State = "conflict"
-		}
-	default:
+	case hasAhead:
 		status.State = "ahead"
+	case hasSynced:
+		status.State = "synced"
+	default:
+		if len(evals) == 1 && firstErr != "" {
+			return nil, evals, errors.New(firstErr)
+		}
+		status.State = "error"
 	}
 
-	return status, nil
+	return status, evals, nil
 }
 
-// Sync performs a multi-machine synchronization operation using resolution ("auto", "push", or "pull").
+// CheckSyncStatus evaluates the synchronization state between the local machine and configured cloud storage.
+func (m *Manager) CheckSyncStatus() (*SyncStatus, error) {
+	status, _, err := m.checkSyncStatusForDestinations("")
+	return status, err
+}
+
+// Sync performs a multi-machine synchronization operation across all sync-enabled cloud destinations.
 func (m *Manager) Sync(resolution string) (*SyncResult, error) {
+	return m.SyncDestination("", resolution)
+}
+
+// SyncDestination performs synchronization for a specific destination ID, or all sync-enabled destinations if destID is empty.
+func (m *Manager) SyncDestination(destID, resolution string) (*SyncResult, error) {
 	if resolution == "" {
 		resolution = "auto"
 	}
@@ -344,12 +518,12 @@ func (m *Manager) Sync(resolution string) (*SyncResult, error) {
 	}
 	ensureDeviceMetadata(m.storer, &cfg)
 
-	status, err := m.CheckSyncStatus()
+	status, evals, err := m.checkSyncStatusForDestinations(destID)
 	if err != nil {
 		return nil, err
 	}
 
-	if status.State == "local_only" {
+	if status.State == "local_only" || len(evals) == 0 {
 		return &SyncResult{
 			Action:   "noop",
 			Revision: status.LocalRevision,
@@ -387,22 +561,13 @@ func (m *Manager) Sync(resolution string) (*SyncResult, error) {
 				Revision: status.LocalRevision,
 				Status:   status,
 			}, nil
+		case "error":
+			return nil, fmt.Errorf("cloud sync failed: %s", evals[0].status.Error)
 		}
 	}
 
-	cloud, err := m.getCloudStorage()
-	if err != nil {
-		return nil, err
-	}
-	if cloud == nil {
-		return &SyncResult{
-			Action:   "noop",
-			Revision: status.LocalRevision,
-			Status:   status,
-		}, nil
-	}
-
 	ctxKey := m.activeContextKey()
+
 	if action == "push" {
 		sectionHashes, compositeHash, included, err := m.ComputeLocalSyncHashes()
 		if err != nil {
@@ -415,7 +580,8 @@ func (m *Manager) Sync(resolution string) (*SyncResult, error) {
 		nextRev++
 
 		snapshotName := fmt.Sprintf("sync_rev%04d_%s.zip", nextRev, time.Now().UTC().Format("20060102_150405"))
-		if err := m.createBackupWithRevision(snapshotName, nextRev); err != nil {
+		archiveBytes, _, err := m.buildArchiveBytes(nextRev)
+		if err != nil {
 			return nil, err
 		}
 
@@ -439,61 +605,117 @@ func (m *Manager) Sync(resolution string) (*SyncResult, error) {
 		}
 
 		if localStorage, lErr := m.getLocalStorage(); lErr == nil && localStorage != nil {
+			if wErr := localStorage.Write(snapshotName, bytes.NewReader(archiveBytes)); wErr != nil {
+				return nil, wErr
+			}
 			_ = localStorage.Write(syncManifestFilename, bytes.NewReader(manifestBytes))
-		}
-		if err := cloud.Write(syncManifestFilename, bytes.NewReader(manifestBytes)); err != nil {
-			return nil, err
 		}
 
 		latestCfg, err := m.storer.GetConfig()
 		if err != nil {
 			return nil, err
 		}
-		if latestCfg.LastSyncedRevision == nil {
-			latestCfg.LastSyncedRevision = make(map[string]int64)
+
+		var destResults []DestinationSyncResult
+		var succeededStorages []Storage
+		successCount := 0
+		var firstErr string
+
+		for idx, ev := range evals {
+			resItem := DestinationSyncResult{
+				DestinationID:   ev.dest.ID,
+				DestinationName: ev.dest.Name,
+				Provider:        ev.dest.Provider,
+				Revision:        nextRev,
+			}
+			if ev.storage == nil {
+				resItem.Action = "error"
+				resItem.Error = ev.status.Error
+				if firstErr == "" {
+					firstErr = resItem.Error
+				}
+				destResults = append(destResults, resItem)
+				continue
+			}
+			if wErr := ev.storage.Write(snapshotName, bytes.NewReader(archiveBytes)); wErr != nil {
+				resItem.Action = "error"
+				resItem.Error = wErr.Error()
+				if firstErr == "" {
+					firstErr = resItem.Error
+				}
+				destResults = append(destResults, resItem)
+				continue
+			}
+			if wErr := ev.storage.Write(syncManifestFilename, bytes.NewReader(manifestBytes)); wErr != nil {
+				resItem.Action = "error"
+				resItem.Error = wErr.Error()
+				if firstErr == "" {
+					firstErr = resItem.Error
+				}
+				destResults = append(destResults, resItem)
+				continue
+			}
+
+			resItem.Action = "pushed"
+			successCount++
+			succeededStorages = append(succeededStorages, ev.storage)
+			setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, nextRev, compositeHash, now.Format(time.RFC3339), idx == 0)
+			destResults = append(destResults, resItem)
 		}
-		if latestCfg.LastSyncedHash == nil {
-			latestCfg.LastSyncedHash = make(map[string]string)
+
+		if successCount == 0 {
+			return nil, fmt.Errorf("cloud sync push failed: %s", firstErr)
 		}
-		if latestCfg.LastSyncedAt == nil {
-			latestCfg.LastSyncedAt = make(map[string]string)
-		}
-		latestCfg.LastSyncedRevision[ctxKey] = nextRev
-		latestCfg.LastSyncedHash[ctxKey] = compositeHash
-		latestCfg.LastSyncedAt[ctxKey] = now.Format(time.RFC3339)
+
 		if err := m.storer.SaveConfig(latestCfg); err != nil {
 			return nil, err
 		}
 
-		m.pruneSyncRetention(latestCfg.GetSyncRetentionCount(), cloud)
+		m.pruneSyncRetentionMultiple(latestCfg.GetSyncRetentionCount(), succeededStorages)
 
-		updatedStatus, _ := m.CheckSyncStatus()
+		updatedStatus, _, _ := m.checkSyncStatusForDestinations(destID)
 		return &SyncResult{
-			Action:       "pushed",
-			Revision:     nextRev,
-			SnapshotName: snapshotName,
-			Status:       updatedStatus,
+			Action:             "pushed",
+			Revision:           nextRev,
+			SnapshotName:       snapshotName,
+			Status:             updatedStatus,
+			DestinationResults: destResults,
 		}, nil
 	}
 
-	// action == "pull"
-	remoteManifest, err := m.readRemoteManifest(cloud)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read remote sync manifest: %w", err)
+	// action == "pull": pick the evaluated destination with the highest valid RemoteRevision
+	var sourceEval *evaluatedDestination
+	for i := range evals {
+		ev := &evals[i]
+		if ev.storage == nil || ev.manifest == nil || ev.manifest.LatestFilename == "" {
+			continue
+		}
+		if sourceEval == nil || ev.manifest.Revision > sourceEval.manifest.Revision {
+			sourceEval = ev
+		}
 	}
-	if remoteManifest.LatestFilename == "" {
-		return nil, errors.New("remote sync manifest has no snapshot filename")
+	if sourceEval == nil {
+		return nil, fmt.Errorf("failed to read remote sync manifest from any destination")
 	}
+
+	remoteManifest := sourceEval.manifest
 
 	// Create local safety checkpoint before pulling if local state was modified
 	_, preHash, _, hashErr := m.ComputeLocalSyncHashes()
-	if hashErr == nil && cfg.LastSyncedHash[ctxKey] != "" && preHash != cfg.LastSyncedHash[ctxKey] {
+	_, lastHash, _ := getSyncStateForDest(cfg, ctxKey, sourceEval.dest.ID, len(evals) == 1)
+	if hashErr == nil && lastHash != "" && preHash != lastHash {
 		safetyName := fmt.Sprintf("pre_sync_%s.zip", time.Now().UTC().Format("20060102_150405"))
 		if archiveBytes, _, bErr := m.buildArchiveBytes(status.LocalRevision); bErr == nil {
 			if localStorage, lErr := m.getLocalStorage(); lErr == nil && localStorage != nil {
 				_ = localStorage.Write(safetyName, bytes.NewReader(archiveBytes))
 			}
 		}
+	}
+
+	// Ensure the exact snapshot from sourceEval is cached locally before restoring
+	pulledBytes, err := m.readArchiveBytesFromStorage(remoteManifest.LatestFilename, sourceEval.storage)
+	if err != nil {
+		return nil, err
 	}
 
 	restoreRes, err := m.RestoreBackupWithResult(remoteManifest.LatestFilename)
@@ -510,33 +732,94 @@ func (m *Manager) Sync(resolution string) (*SyncResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	if latestCfg.LastSyncedRevision == nil {
-		latestCfg.LastSyncedRevision = make(map[string]int64)
+
+	nowStr := time.Now().UTC().Format(time.RFC3339)
+	var destResults []DestinationSyncResult
+	setSyncStateForDest(&latestCfg, ctxKey, sourceEval.dest.ID, remoteManifest.Revision, newLocalHash, nowStr, true)
+	destResults = append(destResults, DestinationSyncResult{
+		DestinationID:   sourceEval.dest.ID,
+		DestinationName: sourceEval.dest.Name,
+		Provider:        sourceEval.dest.Provider,
+		Action:          "pulled",
+		Revision:        remoteManifest.Revision,
+	})
+
+	// Mirror pulled snapshot to any lagging sync-enabled destinations
+	if destID == "" && len(evals) > 1 && len(pulledBytes) > 0 {
+		if manifestBytes, mErr := json.MarshalIndent(remoteManifest, "", "  "); mErr == nil {
+			for _, ev := range evals {
+				if ev.dest.ID == sourceEval.dest.ID {
+					continue
+				}
+				if ev.storage == nil {
+					destResults = append(destResults, DestinationSyncResult{
+						DestinationID:   ev.dest.ID,
+						DestinationName: ev.dest.Name,
+						Provider:        ev.dest.Provider,
+						Action:          "error",
+						Error:           ev.status.Error,
+					})
+					continue
+				}
+				if ev.status.RemoteRevision >= remoteManifest.Revision {
+					setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, ev.status.RemoteRevision, newLocalHash, nowStr, false)
+					destResults = append(destResults, DestinationSyncResult{
+						DestinationID:   ev.dest.ID,
+						DestinationName: ev.dest.Name,
+						Provider:        ev.dest.Provider,
+						Action:          "noop",
+						Revision:        ev.status.RemoteRevision,
+					})
+					continue
+				}
+				if wErr := ev.storage.Write(remoteManifest.LatestFilename, bytes.NewReader(pulledBytes)); wErr != nil {
+					destResults = append(destResults, DestinationSyncResult{
+						DestinationID:   ev.dest.ID,
+						DestinationName: ev.dest.Name,
+						Provider:        ev.dest.Provider,
+						Action:          "error",
+						Error:           wErr.Error(),
+					})
+					continue
+				}
+				if wErr := ev.storage.Write(syncManifestFilename, bytes.NewReader(manifestBytes)); wErr != nil {
+					destResults = append(destResults, DestinationSyncResult{
+						DestinationID:   ev.dest.ID,
+						DestinationName: ev.dest.Name,
+						Provider:        ev.dest.Provider,
+						Action:          "error",
+						Error:           wErr.Error(),
+					})
+					continue
+				}
+				setSyncStateForDest(&latestCfg, ctxKey, ev.dest.ID, remoteManifest.Revision, newLocalHash, nowStr, false)
+				destResults = append(destResults, DestinationSyncResult{
+					DestinationID:   ev.dest.ID,
+					DestinationName: ev.dest.Name,
+					Provider:        ev.dest.Provider,
+					Action:          "mirrored",
+					Revision:        remoteManifest.Revision,
+				})
+			}
+		}
 	}
-	if latestCfg.LastSyncedHash == nil {
-		latestCfg.LastSyncedHash = make(map[string]string)
-	}
-	if latestCfg.LastSyncedAt == nil {
-		latestCfg.LastSyncedAt = make(map[string]string)
-	}
-	latestCfg.LastSyncedRevision[ctxKey] = remoteManifest.Revision
-	latestCfg.LastSyncedHash[ctxKey] = newLocalHash
-	latestCfg.LastSyncedAt[ctxKey] = time.Now().UTC().Format(time.RFC3339)
+
 	if err := m.storer.SaveConfig(latestCfg); err != nil {
 		return nil, err
 	}
 
-	updatedStatus, _ := m.CheckSyncStatus()
+	updatedStatus, _, _ := m.checkSyncStatusForDestinations(destID)
 	return &SyncResult{
-		Action:          "pulled",
-		Revision:        remoteManifest.Revision,
-		SnapshotName:    remoteManifest.LatestFilename,
-		MissingAddonIDs: restoreRes.MissingAddonIDs,
-		Status:          updatedStatus,
+		Action:             "pulled",
+		Revision:           remoteManifest.Revision,
+		SnapshotName:       remoteManifest.LatestFilename,
+		MissingAddonIDs:    restoreRes.MissingAddonIDs,
+		Status:             updatedStatus,
+		DestinationResults: destResults,
 	}, nil
 }
 
-func (m *Manager) pruneSyncRetention(keepCount int, cloud Storage) {
+func (m *Manager) pruneSyncRetentionMultiple(keepCount int, storages []Storage) {
 	if keepCount <= 0 {
 		keepCount = 15
 	}
@@ -561,8 +844,10 @@ func (m *Manager) pruneSyncRetention(keepCount int, cloud Storage) {
 		if localStorage, lErr := m.getLocalStorage(); lErr == nil && localStorage != nil {
 			_ = localStorage.Delete(old.Filename)
 		}
-		if cloud != nil {
-			_ = cloud.Delete(old.Filename)
+		for _, cloud := range storages {
+			if cloud != nil {
+				_ = cloud.Delete(old.Filename)
+			}
 		}
 	}
 }

@@ -116,7 +116,7 @@ export const PRIVACY_CATEGORIES: PrivacyCategoryDefinition[] = [
     descKey: "settings.privacy.accountCategoryDesc",
     defaultTitle: "Mundus Account & Cloud Identity",
     defaultDesc:
-      "Control authentication with third-party sign-in providers (Google, GitLab) for Mundus Cloud features.",
+      "Control authentication with third-party sign-in providers (Google, GitLab, Microsoft) for Mundus Cloud features.",
     icon: UserCheck,
   },
 ];
@@ -324,7 +324,7 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     descKey: "settings.privacy.mundusAccountDesc",
     defaultTitle: "Enable Mundus Account Sign-In",
     defaultDesc:
-      "Allow signing in and linking Google or GitLab identities with Mundus via apps.bherville.com.",
+      "Allow signing in and linking Google, GitLab, or Microsoft identities with Mundus via apps.bherville.com.",
     icon: UserCheck,
     endpoints: [
       "https://apps.bherville.com/mundus/api/auth/*",
@@ -341,13 +341,20 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     descKey: "settings.privacy.cloudBackupsDesc",
     defaultTitle: "Enable Remote Cloud Sync & Backups",
     defaultDesc:
-      "Allow uploading and downloading your backup snapshots to your own Google Drive or Amazon S3 storage. Local checkpoints still work if turned off.",
+      "Allow uploading and downloading your backup snapshots to your own Google Drive, OneDrive, Dropbox, S3, or Azure Storage Account destinations. Local checkpoints still work if turned off.",
     icon: Cloud,
     endpoints: [
       "https://www.googleapis.com/drive/v3/*",
       "https://www.googleapis.com/upload/drive/v3/*",
       "https://oauth2.googleapis.com/*",
       "https://accounts.google.com/o/oauth2/*",
+      "https://graph.microsoft.com/v1.0/me/drive/*",
+      "https://login.microsoftonline.com/*",
+      "https://api.dropboxapi.com/*",
+      "https://content.dropboxapi.com/*",
+      "https://www.dropbox.com/oauth2/*",
+      "https://*.blob.core.windows.net/*",
+      "https://*.amazonaws.com/*",
     ],
     helpTopicId: "privacy-and-security#service-cloud-backups",
   },
