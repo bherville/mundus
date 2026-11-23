@@ -14,9 +14,8 @@ import {
   DialogTitle,
   DialogBackdrop,
 } from "@headlessui/react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { useTranslation } from "react-i18next";
+import { ChangelogMarkdown } from "./ChangelogMarkdown";
 import {
   AppReleaseHighlight,
   HighlightItem,
@@ -157,7 +156,7 @@ export function WhatsNewModal({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-1">
                       <span className="text-sm font-semibold text-eso-light leading-snug">
-                        {item.title}
+                        <ChangelogMarkdown content={item.title} inline />
                       </span>
                       {item.helpTopicId && (
                         <HelpButton
@@ -170,15 +169,13 @@ export function WhatsNewModal({
 
                     {hasDetails && (
                       <div
-                        className={`text-xs text-eso-stone prose prose-invert prose-eso max-w-none transition-all duration-200 ${
+                        className={`text-xs text-eso-stone transition-all duration-200 ${
                           isExpanded
                             ? "mt-2 opacity-100"
                             : "h-0 overflow-hidden opacity-0"
                         }`}
                       >
-                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                          {item.details}
-                        </ReactMarkdown>
+                        <ChangelogMarkdown content={item.details} compact />
                       </div>
                     )}
                   </div>
@@ -360,13 +357,14 @@ export function WhatsNewModal({
                     </div>
                     <div>
                       <h4 className="text-base font-bold text-eso-light leading-snug">
-                        {heroItem.title}
+                        <ChangelogMarkdown content={heroItem.title} inline />
                       </h4>
                       {heroItem.details && (
-                        <div className="text-xs text-eso-stone/90 mt-1.5 prose prose-invert prose-eso max-w-none">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                            {heroItem.details}
-                          </ReactMarkdown>
+                        <div className="text-xs text-eso-stone/90 mt-1.5">
+                          <ChangelogMarkdown
+                            content={heroItem.details}
+                            compact
+                          />
                         </div>
                       )}
                     </div>

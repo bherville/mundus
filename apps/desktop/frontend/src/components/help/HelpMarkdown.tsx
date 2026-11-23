@@ -1,5 +1,5 @@
 import React from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkAlert from "remark-github-blockquote-alert";
 import "remark-github-blockquote-alert/alert.css";
@@ -7,6 +7,20 @@ import { ExternalLink } from "lucide-react";
 import { BrowserOpenURL } from "../../../wailsjs/runtime/runtime";
 import { useHelpStore } from "../../stores/helpStore";
 import { slugifyHeading } from "../../help/registry";
+import { INLINE_CODE_CLASSES, PRE_CODE_RESET_CLASSES } from "../ChangelogMarkdown";
+
+function extractTextContent(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractTextContent).join("");
+  }
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) {
+    return extractTextContent(node.props.children);
+  }
+  return "";
+}
 
 /**
  * Remark plugin to transform HTML <br> tags into standard Markdown break AST nodes
@@ -86,6 +100,11 @@ export function HelpMarkdown({
     >
       <ReactMarkdown
         remarkPlugins={[remarkHtmlBreaks, remarkGfm, remarkAlert]}
+        urlTransform={(url) =>
+          url.startsWith("help://") || url.startsWith("mundus://")
+            ? url
+            : defaultUrlTransform(url)
+        }
         components={{
           h1: ({ children, ...props }) => (
             <h1
@@ -96,7 +115,7 @@ export function HelpMarkdown({
             </h1>
           ),
           h2: ({ children, ...props }) => {
-            const text = String(children);
+            const text = extractTextContent(children);
             const id = slugifyHeading(text);
             return (
               <h2
@@ -116,7 +135,7 @@ export function HelpMarkdown({
             );
           },
           h3: ({ children, ...props }) => {
-            const text = String(children);
+            const text = extractTextContent(children);
             const id = slugifyHeading(text);
             return (
               <h3
@@ -152,13 +171,10 @@ export function HelpMarkdown({
             </li>
           ),
           code: ({ className, children, ...props }) => {
-            const isInline = !className;
-            if (isInline) {
+            const isLanguageTagged = Boolean(className?.includes("language-"));
+            if (!isLanguageTagged) {
               return (
-                <code
-                  {...props}
-                  className="px-1.5 py-0.5 rounded bg-eso-charcoal border border-eso-charcoal-light/40 text-eso-gold font-mono text-xs"
-                >
+                <code {...props} className={INLINE_CODE_CLASSES}>
                   {children}
                 </code>
               );
@@ -172,7 +188,7 @@ export function HelpMarkdown({
           pre: ({ children, ...props }) => (
             <pre
               {...props}
-              className="bg-eso-navy/90 border border-eso-charcoal rounded-xl p-4 my-4 overflow-x-auto text-xs sm:text-sm font-mono text-eso-light shadow-inner"
+              className={`bg-eso-navy/90 border border-eso-charcoal rounded-xl p-4 my-4 overflow-x-auto text-xs sm:text-sm font-mono text-eso-light shadow-inner ${PRE_CODE_RESET_CLASSES}`}
             >
               {children}
             </pre>

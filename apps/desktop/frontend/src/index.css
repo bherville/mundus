@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
+.prose-eso code::before,
+.prose-eso code::after {
+  content: none;
+}
+
 @theme {
   --color-eso-navy: #1a1e24;
   --color-eso-charcoal: #23272f;

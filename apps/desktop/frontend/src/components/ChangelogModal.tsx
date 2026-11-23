@@ -6,8 +6,7 @@ import {
   DialogTitle,
   DialogBackdrop,
 } from "@headlessui/react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { ChangelogMarkdown } from "./ChangelogMarkdown";
 
 export interface ChangelogModalProps {
   isOpen: boolean;
@@ -50,15 +49,11 @@ export function ChangelogModal({
           </div>
 
           <div className="p-6 text-eso-stone overflow-y-auto">
-            <div className="prose prose-invert prose-eso max-w-none">
-              {releaseNotes ? (
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {releaseNotes}
-                </ReactMarkdown>
-              ) : (
-                <p>No release notes available for this update.</p>
-              )}
-            </div>
+            {releaseNotes ? (
+              <ChangelogMarkdown content={releaseNotes} />
+            ) : (
+              <p>No release notes available for this update.</p>
+            )}
           </div>
 
           <div className="p-4 border-t border-eso-charcoal flex justify-end gap-3 bg-eso-charcoal/10 rounded-b-xl shrink-0">

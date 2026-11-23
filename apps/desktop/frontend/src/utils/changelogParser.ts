@@ -80,26 +80,54 @@ export function parseSectionItems(
 
   let currentItem: HighlightItem | null = null;
   let detailLines: string[] = [];
+  let inCodeFence = false;
 
   const commitItemRegex = /^[-*]\s+(?:([0-9a-f]{7,8}):\s*)?(.*)$/;
 
+  const finalizeItem = (
+    item: HighlightItem,
+    trailingLines: string[],
+  ): HighlightItem => {
+    const trailingDetails = trailingLines.join("\n").trim();
+    if (item.details && trailingDetails) {
+      item.details += "\n" + trailingDetails;
+    } else if (trailingDetails) {
+      item.details = trailingDetails;
+    }
+
+    if (!item.helpTopicId && item.details) {
+      const helpCheck = extractHelpTopic(item.details);
+      if (helpCheck.topicId) {
+        item.helpTopicId = helpCheck.topicId;
+        item.details = helpCheck.cleanedText;
+      }
+    }
+    return item;
+  };
+
   for (const line of lines) {
+    if (/^\s*```/.test(line)) {
+      inCodeFence = !inCodeFence;
+      if (currentItem) {
+        detailLines.push(line);
+      }
+      continue;
+    }
+
+    if (inCodeFence) {
+      if (currentItem) {
+        detailLines.push(line);
+      }
+      continue;
+    }
+
     // Check if this line starts a top-level list item (not indented)
     const topLevelMatch = line.match(/^[-*]\s+(.*)$/);
     const isIndented = /^\s+[-*]/.test(line) || /^\s{2,}/.test(line);
 
     if (topLevelMatch && !isIndented) {
       if (currentItem) {
-        currentItem.details = detailLines.join("\n").trim();
-        // Check for help tag in details if not already in title
-        if (!currentItem.helpTopicId) {
-          const helpCheck = extractHelpTopic(currentItem.details);
-          if (helpCheck.topicId) {
-            currentItem.helpTopicId = helpCheck.topicId;
-            currentItem.details = helpCheck.cleanedText;
-          }
-        }
-        items.push(currentItem);
+        items.push(finalizeItem(currentItem, detailLines));
         detailLines = [];
       }
 
@@ -137,21 +165,7 @@ export function parseSectionItems(
   }
 
   if (currentItem) {
-    const trailingDetails = detailLines.join("\n").trim();
-    if (currentItem.details && trailingDetails) {
-      currentItem.details += "\n" + trailingDetails;
-    } else if (trailingDetails) {
-      currentItem.details = trailingDetails;
-    }
-
-    if (!currentItem.helpTopicId && currentItem.details) {
-      const helpCheck = extractHelpTopic(currentItem.details);
-      if (helpCheck.topicId) {
-        currentItem.helpTopicId = helpCheck.topicId;
-        currentItem.details = helpCheck.cleanedText;
-      }
-    }
-    items.push(currentItem);
+    items.push(finalizeItem(currentItem, detailLines));
   }
 
   return items;

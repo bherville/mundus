@@ -236,4 +236,63 @@ describe("WhatsNewModal", () => {
       expect(screen.getByText("Old Feature In 1.3.0")).toBeInTheDocument();
     });
   });
+
+  it("renders inline code commands, flags, and fenced code blocks cleanly in hero, list items, and plain-bullet titles", async () => {
+    const { GetAppChangelog } = await import("../../wailsjs/go/main/App");
+    (GetAppChangelog as any).mockResolvedValueOnce(`
+# desktop-backend
+
+## 0.67.0
+
+### Features
+
+- **Runtime Profiler & \`mundus-cli\`**: Run \`mundus-cli diagnostics runtime\` with \`--view summary|spikes|trends\`.
+- Added \`--local-only\` support to plain-bullet title.
+
+### Improvements
+
+- **CLI Examples**: Inspect output with:
+  \`\`\`bash
+  mundus-cli diagnostics runtime --json
+  \`\`\`
+`);
+
+    render(<WhatsNewModal isOpen={true} version="0.67.0" onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText("mundus-cli")).toBeInTheDocument();
+    });
+
+    // Hero title inline code
+    const heroTitleCode = screen.getByText("mundus-cli");
+    expect(heroTitleCode.tagName).toBe("CODE");
+    expect(heroTitleCode).toHaveClass(
+      "text-eso-gold",
+      "before:content-none",
+      "after:content-none",
+    );
+
+    // Hero details inline code
+    const heroDetailCmd = screen.getByText("mundus-cli diagnostics runtime");
+    expect(heroDetailCmd.tagName).toBe("CODE");
+    expect(heroDetailCmd).toHaveClass("before:content-none", "after:content-none");
+
+    const heroDetailFlag = screen.getByText("--view summary|spikes|trends");
+    expect(heroDetailFlag.tagName).toBe("CODE");
+
+    // Plain-bullet title inline code
+    const plainBulletCode = screen.getByText("--local-only");
+    expect(plainBulletCode.tagName).toBe("CODE");
+    expect(plainBulletCode).toHaveClass("before:content-none", "after:content-none");
+
+    // Fenced code block in Improvements details
+    const fencedCode = screen.getByText("mundus-cli diagnostics runtime --json");
+    expect(fencedCode.tagName).toBe("CODE");
+    expect(fencedCode.closest("pre")).toHaveClass(
+      "[&_code]:bg-transparent",
+      "[&_code]:border-0",
+      "[&_code]:before:content-none",
+      "[&_code]:after:content-none",
+    );
+  });
 });

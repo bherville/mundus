@@ -503,5 +503,48 @@ v1.0.0
       expect(highlights[0].version).toBe("0.39.0");
       expect(highlights.some((h) => h.version === "0.38.0")).toBe(false);
     });
+
+    it("should preserve details across multiple Title: Description items in the same section", () => {
+      const markdown = `
+### Features
+- **First Feature**: Supports \`mundus-cli sync now\` for instant cloud sync.
+- **Second Feature**: Adds \`--destinations\` flag to \`mundus-cli backup create\`.
+- **Third Feature**: Final item details preserved.
+`;
+      const parsed = parseReleaseSections("0.76.0", markdown);
+
+      expect(parsed.features).toHaveLength(3);
+      expect(parsed.features[0].title).toBe("First Feature");
+      expect(parsed.features[0].details).toBe(
+        "Supports `mundus-cli sync now` for instant cloud sync.",
+      );
+      expect(parsed.features[1].title).toBe("Second Feature");
+      expect(parsed.features[1].details).toBe(
+        "Adds `--destinations` flag to `mundus-cli backup create`.",
+      );
+      expect(parsed.features[2].title).toBe("Third Feature");
+      expect(parsed.features[2].details).toBe("Final item details preserved.");
+    });
+
+    it("should keep '- ' lines inside fenced code blocks within the same item details", () => {
+      const markdown = `
+### Improvements
+- **CLI Examples**: Run the following commands:
+  \`\`\`bash
+  mundus-cli backup create \\
+  - --local-only
+  \`\`\`
+- **Next Improvement**: Separate item after code fence.
+`;
+      const parsed = parseReleaseSections("0.76.0", markdown);
+
+      expect(parsed.improvements).toHaveLength(2);
+      expect(parsed.improvements[0].title).toBe("CLI Examples");
+      expect(parsed.improvements[0].details).toContain("- --local-only");
+      expect(parsed.improvements[1].title).toBe("Next Improvement");
+      expect(parsed.improvements[1].details).toBe(
+        "Separate item after code fence.",
+      );
+    });
   });
 });

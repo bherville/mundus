@@ -953,7 +953,7 @@ export function AddonDetailsModal() {
                         ),
                         pre: ({ node, ...props }) => (
                           <pre
-                            className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs"
+                            className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0 [&_code]:rounded-none"
                             {...props}
                           />
                         ),
@@ -1065,7 +1065,7 @@ export function AddonDetailsModal() {
                     ),
                     pre: ({ node, ...props }) => (
                       <pre
-                        className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs"
+                        className="bg-eso-charcoal p-3 rounded-lg overflow-x-auto text-eso-gold/90 font-mono text-xs [&_code]:bg-transparent [&_code]:p-0 [&_code]:rounded-none"
                         {...props}
                       />
                     ),
