@@ -1,6 +1,7 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import App from "./App";
+import { MemoryRouter } from "react-router";
+import App, { AppShell } from "./App";
 import { useSettingsStore } from "./stores/settingsStore";
 import { useOnboardingStore } from "./onboarding/useOnboardingStore";
 import { store } from "../wailsjs/go/models";
@@ -59,6 +60,16 @@ vi.mock("./views/DashboardView", () => ({
 }));
 vi.mock("./views/InstalledView", () => ({
   InstalledView: () => <div data-testid="installed-view">Installed</div>,
+}));
+vi.mock("./views/HelpView", () => ({
+  HelpView: ({ subView }: { subView?: string }) => (
+    <div data-testid="help-view">{subView || "root"}</div>
+  ),
+}));
+vi.mock("./views/SettingsView", () => ({
+  SettingsView: ({ subView }: { subView?: string }) => (
+    <div data-testid="settings-view">{subView || "root"}</div>
+  ),
 }));
 vi.mock("./components/Layout", () => ({
   Layout: ({ children }: { children: React.ReactNode }) => (
@@ -193,5 +204,58 @@ describe("App upgrade modal coordination", () => {
 
     expect(persistedConfig.acknowledged_privacy_services?.feedback).toBe(true);
     expect(persistedConfig.last_seen_app_version).toBe("0.66.0");
+  });
+
+  it("preserves help article subView and anchor hash as well as nested settings routes", async () => {
+    const cfg = new store.Config({
+      setup_complete: true,
+      has_seen_dashboard: true,
+      last_seen_app_version: "0.77.0",
+      theme: "dark",
+      locale: "en",
+      auto_check_updates: true,
+      auto_check_addon_updates: true,
+      acknowledged_privacy_services: {
+        share_shortener: true,
+        app_updates: true,
+        addon_updates: true,
+        remote_media: true,
+        social_sharing: true,
+        weekly_vendors: true,
+        feedback: true,
+        mundus_account: true,
+      },
+      api_keys: {},
+      suppressed_prompts: {},
+      completed_onboarding: {},
+    });
+    (GetSettings as any).mockResolvedValue(cfg);
+    (GetActiveContext as any).mockResolvedValue("Live");
+    (GetVersion as any).mockResolvedValue("0.77.0");
+    (GetInitialURI as any).mockResolvedValue("");
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/help/getting-started#sidebar-navigation"]}>
+        <AppShell />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("help-view")).toHaveTextContent(
+        "getting-started#sidebar-navigation",
+      );
+    });
+
+    unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/settings/account"]}>
+        <AppShell />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("settings-view")).toHaveTextContent("account");
+    });
   });
 });

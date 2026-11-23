@@ -1,4 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import {
+  HashRouter,
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router";
 import { Toaster, toast } from "react-hot-toast";
 import { LogError, EventsOn, EventsOff } from "../wailsjs/runtime/runtime";
 import {
@@ -53,16 +62,28 @@ import { useSocialStore } from "./stores/socialStore";
 import { useAccountStore } from "./stores/accountStore";
 import { applyThemeToDOM, getThemeBase } from "./themes/engine";
 import { AppContextMenu } from "./components/ContextMenu";
+import {
+  ROUTES,
+  parseViewFromPathname,
+  resolveStartPageRoute,
+} from "./navigation/routes";
 import i18n from "./i18n/config";
 
-export default function App() {
-  const getHashPath = () => {
-    const hash = window.location.hash.replace(/^#\/?/, "");
-    const [view, ...rest] = hash.split("/");
-    return { view: view || "", subView: rest.join("/") };
-  };
+function HelpRoute() {
+  const { "*": splat } = useParams();
+  const { hash } = useLocation();
+  const subView = splat ? `${splat}${hash}` : undefined;
+  return <HelpView subView={subView} />;
+}
 
-  const [currentRoute, setCurrentRoute] = useState(getHashPath());
+function SettingsRoute() {
+  const { "*": splat } = useParams();
+  return <SettingsView subView={splat || ""} />;
+}
+
+export function AppShell() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [appUpdateInfo, setAppUpdateInfo] = useState<UpdateInfo | null>(null);
   const [appUpdateDismissed, setAppUpdateDismissed] = useState(false);
   const [showConsentModal, setShowConsentModal] = useState(false);
@@ -75,8 +96,9 @@ export default function App() {
     string | undefined
   >(undefined);
   const hasCheckedWhatsNew = useRef(false);
-  const currentView = currentRoute.view;
-  const subView = currentRoute.subView;
+  const { view: currentView, subView } = parseViewFromPathname(
+    location.pathname,
+  );
   const { config, fetchConfig, isLoading: configLoading } = useSettingsStore();
   const {
     updates,
@@ -196,11 +218,6 @@ export default function App() {
       setUpdateProgressMessage(message);
     });
 
-    const handleHashChange = () => {
-      setCurrentRoute(getHashPath());
-    };
-    window.addEventListener("hashchange", handleHashChange);
-
     const handleFocusOrVisible = () => {
       if (document.visibilityState === "visible") {
         fetchConfig();
@@ -217,14 +234,7 @@ export default function App() {
     window.addEventListener("focus", handleFocusOrVisible);
     document.addEventListener("visibilitychange", handleFocusOrVisible);
 
-    // Initialize hash if empty or navigate to configured default starting page
-    if (!window.location.hash || window.location.hash === "#" || window.location.hash === "#/") {
-      const defaultPage = config?.default_start_page || "dashboard";
-      window.location.hash = `#/${defaultPage}`;
-    }
-
     return () => {
-      window.removeEventListener("hashchange", handleHashChange);
       window.removeEventListener("focus", handleFocusOrVisible);
       document.removeEventListener("visibilitychange", handleFocusOrVisible);
       EventsOff("app-update-found");
@@ -402,36 +412,7 @@ export default function App() {
     return <SetupWizardView />;
   }
 
-  const renderView = () => {
-    switch (currentView) {
-      case "dashboard":
-        return <DashboardView />;
-      case "installed":
-        return <InstalledView />;
-      case "browse":
-        return <BrowseView />;
-      case "performance":
-        return <PerformanceView />;
-      case "queue":
-        return <QueueView />;
-      case "backups":
-        return <BackupsView />;
-      case "profiles":
-        return <ProfilesView />;
-      case "characters":
-        return <CharactersView />;
-      case "about":
-        return <AboutView />;
-      case "feedback":
-        return <FeedbackView />;
-      case "help":
-        return <HelpView subView={subView} />;
-      case "settings":
-        return <SettingsView subView={subView} />;
-      default:
-        return <InstalledView />;
-    }
-  };
+  const defaultStartRoute = resolveStartPageRoute(config?.default_start_page);
 
   return (
     <AppContextMenu includeStandard>
@@ -476,14 +457,26 @@ export default function App() {
           }}
         />
       )}
-      <Layout
-        currentView={currentView}
-        onChangeView={(view) => {
-          window.location.hash = `#/${view}`;
-        }}
-        updateCount={updates.length}
-      >
-        {renderView()}
+      <Layout updateCount={updates.length}>
+        <Routes>
+          <Route
+            path={ROUTES.ROOT}
+            element={<Navigate to={defaultStartRoute} replace />}
+          />
+          <Route path={ROUTES.DASHBOARD} element={<DashboardView />} />
+          <Route path={ROUTES.INSTALLED} element={<InstalledView />} />
+          <Route path={ROUTES.BROWSE} element={<BrowseView />} />
+          <Route path={ROUTES.PERFORMANCE} element={<PerformanceView />} />
+          <Route path={ROUTES.QUEUE} element={<QueueView />} />
+          <Route path={ROUTES.BACKUPS} element={<BackupsView />} />
+          <Route path={ROUTES.PROFILES} element={<ProfilesView />} />
+          <Route path={ROUTES.CHARACTERS} element={<CharactersView />} />
+          <Route path={ROUTES.ABOUT} element={<AboutView />} />
+          <Route path={ROUTES.FEEDBACK} element={<FeedbackView />} />
+          <Route path={`${ROUTES.HELP}/*`} element={<HelpRoute />} />
+          <Route path={`${ROUTES.SETTINGS}/*`} element={<SettingsRoute />} />
+          <Route path="*" element={<InstalledView />} />
+        </Routes>
       </Layout>
       <AddonDetailsModal />
       <AuthorDetailsModal
@@ -510,7 +503,7 @@ export default function App() {
         onClose={() => setShowWhatsNewModal(false)}
         onOpenFullChangelog={() => {
           setShowWhatsNewModal(false);
-          window.location.hash = "#/about";
+          navigate(ROUTES.ABOUT);
         }}
       />
       <OnboardingHost
@@ -539,5 +532,13 @@ export default function App() {
       />
       </div>
     </AppContextMenu>
+  );
+}
+
+export default function App() {
+  return (
+    <HashRouter>
+      <AppShell />
+    </HashRouter>
   );
 }

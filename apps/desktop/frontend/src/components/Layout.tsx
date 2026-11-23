@@ -2,25 +2,14 @@ import React from "react";
 import { Sidebar } from "./Sidebar";
 
 interface LayoutProps {
-  currentView: string;
-  onChangeView: (view: string) => void;
   updateCount: number;
   children: React.ReactNode;
 }
 
-export function Layout({
-  currentView,
-  onChangeView,
-  updateCount,
-  children,
-}: LayoutProps) {
+export function Layout({ updateCount, children }: LayoutProps) {
   return (
     <div className="flex h-full bg-eso-charcoal text-eso-light overflow-hidden">
-      <Sidebar
-        currentView={currentView}
-        onChangeView={onChangeView}
-        updateCount={updateCount}
-      />
+      <Sidebar updateCount={updateCount} />
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col h-full overflow-hidden relative">

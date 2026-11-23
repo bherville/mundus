@@ -134,3 +134,44 @@
     margin-bottom: 1em;
   }
 }
+
+@keyframes mundus-collapsible-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes mundus-collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.mundus-collapsible-content {
+  overflow: hidden;
+}
+
+.mundus-collapsible-content[data-state="open"] {
+  animation: mundus-collapsible-down 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mundus-collapsible-content[data-state="closed"] {
+  animation: mundus-collapsible-up 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mundus-collapsible-content[data-state="open"],
+  .mundus-collapsible-content[data-state="closed"] {
+    animation: none;
+  }
+}
