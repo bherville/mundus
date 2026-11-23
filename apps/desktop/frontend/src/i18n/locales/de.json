@@ -1,5 +1,6 @@
 {
   "nav": {
+    "dashboard": "Dashboard",
     "myAddons": "Meine Addons",
     "browse": "Durchsuchen",
     "impactAnalysis": "Leistungsanalyse",
@@ -12,7 +13,15 @@
     "help": "Hilfe & Anleitungen",
     "settings": "Einstellungen",
     "about": "Über",
-    "signInAccount": "Mundus-Konto"
+    "signInAccount": "Mundus-Konto",
+    "primaryNavigation": "Hauptnavigation",
+    "utilityNavigation": "Werkzeuge & Hilfe",
+    "groups": {
+      "addons": "Addons",
+      "charactersProfiles": "Charaktere & Profile",
+      "toolsMaintenance": "Werkzeuge & Wartung",
+      "helpInfo": "Hilfe & Info"
+    }
   },
   "help": {
     "title": "Hilfe & Benutzerhandbuch",

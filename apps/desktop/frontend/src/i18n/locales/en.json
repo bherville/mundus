@@ -13,7 +13,15 @@
     "help": "Help & Guides",
     "settings": "Settings",
     "about": "About",
-    "signInAccount": "Mundus Account"
+    "signInAccount": "Mundus Account",
+    "primaryNavigation": "Main Navigation",
+    "utilityNavigation": "Utilities & Support",
+    "groups": {
+      "addons": "Addons",
+      "charactersProfiles": "Characters & Profiles",
+      "toolsMaintenance": "Tools & Maintenance",
+      "helpInfo": "Help & Info"
+    }
   },
   "help": {
     "title": "Help & User Guides",

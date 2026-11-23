@@ -58,11 +58,24 @@ If you are migrating from the Minion addon manager:
 3. Locate your `minion.xml` configuration file (typically in `~/.minion/` or `%USERPROFILE%\.minion\`).
 4. Mundus will parse your existing installed addons and queue metadata matching tasks automatically without re-downloading files.
 
+## Sidebar Navigation {#sidebar-navigation}
+
+Mundus organizes the left sidebar from top to bottom by workflow frequency and lifecycle tier, grouping related destinations under collapsible dropdown menus:
+
+- **Dashboard**: Your landing hub with addon status, quick actions, and weekly vendor resets.
+- **Addons** *(expanded by default)*: **My Addons** (with your pending update badge) and **Browse**.
+- **Characters & Profiles** *(expanded by default)*: **Addon Profiles** and **Characters**.
+- **Cloud Sync**: Direct top-level access to your SavedVariables snapshots, version history, and sync status indicator.
+- **Tools & Maintenance** *(collapsed by default)*: **Impact Analysis** and **Task Queue** (with your active task count badge).
+- **Footer Utilities & Support**: **Mundus Account**, **Inbox** (when Social Sharing is enabled), **Settings**, and the collapsible **Help & Info** menu (**Help & Guides**, **Feedback**, and **About**).
+
+When a group is collapsed, pending update or task badges roll up onto the parent header so you never miss alerts. Navigating directly to any hidden item automatically expands its parent group, and your expand/collapse preferences are saved across launches.
+
 ## Managing Multiple Contexts
 
 Mundus supports multiple game installations simultaneously (e.g., Live, PTS, EU, or custom test folders):
 
-- **Sidebar Context Switcher**: Click the dropdown in the lower-left sidebar to instantly switch between configured contexts.
+- **Sidebar Context Switcher**: Click the dropdown at the top of the left sidebar to instantly switch between configured contexts.
 - **Command Line**:
   ```bash
   # List all configured contexts

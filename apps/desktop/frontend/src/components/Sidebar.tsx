@@ -1,20 +1,7 @@
-import React from "react";
-import {
-  LayoutDashboard,
-  Package,
-  Compass,
-  Settings,
-  Database,
-  Layers,
-  Activity,
-  ChevronDown,
-  Info,
-  Inbox,
-  BookOpen,
-  UserRound,
-  MessageSquarePlus,
-  UserCheck,
-} from "lucide-react";
+import React, { useCallback, useMemo } from "react";
+import { ChevronDown, BookOpen } from "lucide-react";
+import { useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useQueueStore, QueueTask } from "../stores/queueStore";
 import { useSocialStore } from "../stores/socialStore";
@@ -22,27 +9,32 @@ import { useAccountStore } from "../stores/accountStore";
 import { useBackupStore } from "../stores/backupStore";
 import { QueueModal } from "./QueueModal";
 import { TaskStatusBadge } from "./TaskComponents";
-import { useTranslation } from "react-i18next";
-import { PrivacyGate } from "../privacy/PrivacyGate";
 import { useHelpStore } from "../stores/helpStore";
 import { AppContextMenu } from "./ContextMenu";
+import {
+  CollapsibleNavTree,
+  NavLinkItem,
+  NavRuntimeBadges,
+  useCollapsibleNav,
+} from "./navigation";
+import {
+  SIDEBAR_EXPANDED_GROUPS_STORAGE_KEY,
+  buildFooterSidebarNodes,
+  buildPrimarySidebarNodes,
+} from "./sidebarNavigationConfig";
 
 interface SidebarProps {
-  currentView: string;
-  onChangeView: (view: string) => void;
   updateCount: number;
 }
 
-export function Sidebar({
-  currentView,
-  onChangeView,
-  updateCount,
-}: SidebarProps) {
+export function Sidebar({ updateCount }: SidebarProps) {
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(
     null,
   );
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { notifications, incomingRequests, setInboxOpen } = useSocialStore();
+  const { tasks } = useQueueStore();
   const accountSession = useAccountStore((s) => s.session);
   const configAccountHandle = useSettingsStore(
     (s) => s.config?.account_handle,
@@ -61,218 +53,162 @@ export function Sidebar({
       s.syncStatus?.state === "encrypted_locked",
   );
 
-  const navItems = [
-    {
-      id: "dashboard",
-      label: t("nav.dashboard", "Dashboard"),
-      icon: LayoutDashboard,
+  const activeTaskCount = useMemo(
+    () =>
+      tasks.filter(
+        (task: QueueTask) =>
+          task.status === "Queued" || task.status === "Running",
+      ).length,
+    [tasks],
+  );
+
+  const syncAttentionDot = useMemo(
+    () =>
+      needsSyncAttention
+        ? {
+            colorClass: "bg-amber-400",
+            pulse: true,
+            title: t(
+              "nav.cloudSyncNeedsAttention",
+              "Cloud Sync requires attention",
+            ),
+            testId: "sidebar-sync-attention-dot",
+          }
+        : undefined,
+    [needsSyncAttention, t],
+  );
+
+  const primaryNodes = useMemo(
+    () => buildPrimarySidebarNodes({ syncAttentionDot }),
+    [syncAttentionDot],
+  );
+
+  const signInAccountLabel = t("nav.signInAccount", "Mundus Account");
+  const handleOpenInbox = useCallback(() => setInboxOpen(true), [setInboxOpen]);
+
+  const footerNodes = useMemo(
+    () =>
+      buildFooterSidebarNodes({
+        activeAccountHandle,
+        signInLabel: signInAccountLabel,
+        onOpenInbox: handleOpenInbox,
+      }),
+    [activeAccountHandle, signInAccountLabel, handleOpenInbox],
+  );
+
+  const allNodes = useMemo(
+    () => [...primaryNodes, ...footerNodes],
+    [primaryNodes, footerNodes],
+  );
+
+  const { expandedIds, setGroupExpanded } = useCollapsibleNav({
+    nodes: allNodes,
+    storageKey: SIDEBAR_EXPANDED_GROUPS_STORAGE_KEY,
+  });
+
+  const badges: NavRuntimeBadges = useMemo(
+    () => ({
+      updates: updateCount,
+      activeTasks: activeTaskCount,
+      unreadSocial: unreadSocialCount,
+    }),
+    [updateCount, activeTaskCount, unreadSocialCount],
+  );
+
+  const renderItemWrapper = useCallback(
+    (
+      item: NavLinkItem,
+      element: React.ReactElement,
+      resolvedLabel: string,
+    ): React.ReactElement => {
+      if (!item.viewId || !item.to) {
+        return element;
+      }
+      const targetRoute = item.to;
+      const viewId = item.viewId;
+
+      return (
+        <AppContextMenu
+          includeStandard={false}
+          sections={[
+            {
+              id: `sidebar-nav-${item.id}`,
+              items: [
+                {
+                  id: `open-${item.id}`,
+                  label: t("contextMenu.openView", {
+                    view: resolvedLabel,
+                    defaultValue: `Open ${resolvedLabel}`,
+                  }),
+                  icon: item.icon,
+                  onSelect: () => navigate(targetRoute),
+                },
+                {
+                  id: `help-${item.id}`,
+                  label: t("contextMenu.openHelpForView", {
+                    view: resolvedLabel,
+                    defaultValue: `Open Help for ${resolvedLabel}`,
+                  }),
+                  icon: BookOpen,
+                  onSelect: () =>
+                    useHelpStore.getState().openHelpForView(viewId),
+                },
+              ],
+            },
+          ]}
+        >
+          {element}
+        </AppContextMenu>
+      );
     },
-    {
-      id: "installed",
-      label: t("nav.myAddons"),
-      icon: Package,
-      badge: updateCount > 0 ? updateCount : undefined,
-    },
-    { id: "browse", label: t("nav.browse"), icon: Compass },
-    { id: "performance", label: t("nav.impactAnalysis"), icon: Activity },
-    {
-      id: "backups",
-      label: t("nav.backups", "Cloud Sync"),
-      icon: Database,
-      statusDot: needsSyncAttention,
-    },
-    { id: "profiles", label: t("nav.profiles"), icon: Layers },
-    { id: "characters", label: t("nav.characters", "Characters"), icon: UserRound },
-    { id: "queue", label: t("nav.taskQueue"), icon: Activity },
-  ];
+    [navigate, t],
+  );
 
   return (
     <>
       <aside className="w-64 bg-eso-navy border-r border-eso-charcoal flex flex-col h-screen select-none">
-        <div className="p-6 pb-2">
+        <div className="p-6 pb-2 shrink-0">
           <h1 className="text-2xl font-display text-eso-gold tracking-wider uppercase">
             Mundus
           </h1>
           <p className="text-xs text-eso-stone mt-1">ESO Addon Manager</p>
         </div>
 
-        <div className="px-4 mt-2">
+        <div className="px-4 mt-2 shrink-0">
           <ContextSwitcher />
         </div>
 
-        <nav className="flex-1 px-4 space-y-2 mt-4">
-          {navItems.map((item) => (
-            <AppContextMenu
-              key={item.id}
-              includeStandard={false}
-              sections={[
-                {
-                  id: `sidebar-nav-${item.id}`,
-                  items: [
-                    {
-                      id: `open-${item.id}`,
-                      label: t("contextMenu.openView", {
-                        view: item.label,
-                        defaultValue: `Open ${item.label}`,
-                      }),
-                      icon: item.icon,
-                      onSelect: () => onChangeView(item.id),
-                    },
-                    {
-                      id: `help-${item.id}`,
-                      label: t("contextMenu.openHelpForView", {
-                        view: item.label,
-                        defaultValue: `Open Help for ${item.label}`,
-                      }),
-                      icon: BookOpen,
-                      onSelect: () =>
-                        useHelpStore.getState().openHelpForView(item.id),
-                    },
-                  ],
-                },
-              ]}
-            >
-              <button
-                onClick={() => {
-                  if (currentView === item.id) {
-                    document
-                      .getElementById("main-scroll-container")
-                      ?.scrollTo({ top: 0, behavior: "smooth" });
-                  } else {
-                    onChangeView(item.id);
-                  }
-                }}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group
-              ${
-                currentView === item.id
-                  ? "bg-eso-charcoal text-eso-gold shadow-sm"
-                  : "text-eso-light hover:bg-eso-charcoal/50 hover:text-eso-gold-dim"
-              }`}
-              >
-                <item.icon className="w-5 h-5 opacity-80 group-hover:scale-110 transition-transform" />
-                <span className="font-medium">{item.label}</span>
-                {item.badge ? (
-                  <span className="ml-auto bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full">
-                    {item.badge}
-                  </span>
-                ) : item.statusDot ? (
-                  <span
-                    className="ml-auto w-2 h-2 rounded-full bg-amber-400 animate-pulse"
-                    title={t(
-                      "nav.cloudSyncNeedsAttention",
-                      "Cloud Sync requires attention",
-                    )}
-                    data-testid="sidebar-sync-attention-dot"
-                  />
-                ) : null}
-              </button>
-            </AppContextMenu>
-          ))}
+        <nav
+          aria-label={t("nav.primaryNavigation", "Main Navigation")}
+          className="flex-1 min-h-0 overflow-y-auto px-3 space-y-1.5 mt-4 pb-2"
+        >
+          <CollapsibleNavTree
+            nodes={primaryNodes}
+            expandedIds={expandedIds}
+            onToggleGroup={setGroupExpanded}
+            badges={badges}
+            variant="sidebar"
+            renderItemWrapper={renderItemWrapper}
+          />
         </nav>
 
-        <div className="px-4 mb-4">
+        <div className="shrink-0 px-3 mb-3">
           <QueueWidget onTaskClick={(task) => setSelectedTaskId(task.id)} />
         </div>
 
-        <div className="p-4 mb-4 border-t border-eso-charcoal space-y-1">
-          <PrivacyGate service="mundus_account">
-            <button
-              onClick={() => {
-                window.location.hash = "#/settings/account";
-              }}
-              className="w-full flex items-center justify-between px-4 py-2 rounded-lg transition-colors text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
-              title={
-                activeAccountHandle
-                  ? `Mundus Account: @${activeAccountHandle}`
-                  : "Sign in to Mundus Account"
-              }
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <UserCheck className="w-4 h-4 text-eso-gold shrink-0" />
-                <span className="text-xs font-medium truncate">
-                  {activeAccountHandle
-                    ? `@${activeAccountHandle}`
-                    : t("nav.signInAccount", "Mundus Account")}
-                </span>
-              </div>
-              {activeAccountHandle && (
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-              )}
-            </button>
-          </PrivacyGate>
-
-          <PrivacyGate service="social_sharing">
-            <button
-              onClick={() => setInboxOpen(true)}
-              className="w-full flex items-center justify-between px-4 py-2.5 rounded-lg transition-colors text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
-            >
-              <div className="flex items-center gap-3">
-                <Inbox className="w-5 h-5 text-eso-gold" />
-                <span className="font-medium">{t("nav.inbox", "Inbox")}</span>
-              </div>
-              {unreadSocialCount > 0 && (
-                <span
-                  data-testid="sidebar-inbox-badge"
-                  className="bg-eso-gold text-eso-navy text-xs font-bold px-2 py-0.5 rounded-full"
-                >
-                  {unreadSocialCount}
-                </span>
-              )}
-            </button>
-          </PrivacyGate>
-
-          <button
-            onClick={() => onChangeView("feedback")}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
-            ${
-              currentView === "feedback"
-                ? "bg-eso-charcoal text-eso-gold"
-                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
-            }`}
-          >
-            <MessageSquarePlus className="w-5 h-5" />
-            <span className="font-medium">{t("nav.feedback", "Feedback")}</span>
-          </button>
-
-          <button
-            onClick={() => onChangeView("help")}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
-            ${
-              currentView === "help"
-                ? "bg-eso-charcoal text-eso-gold"
-                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
-            }`}
-          >
-            <BookOpen className="w-5 h-5" />
-            <span className="font-medium">{t("nav.help")}</span>
-          </button>
-
-          <button
-            onClick={() => onChangeView("settings")}
-            className={`w-full flex items-center gap-3 px-4 py-3 mt-2 rounded-lg transition-colors
-            ${
-              currentView === "settings"
-                ? "bg-eso-charcoal text-eso-gold"
-                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
-            }`}
-          >
-            <Settings className="w-5 h-5" />
-            <span className="font-medium">{t("nav.settings")}</span>
-          </button>
-
-          <button
-            onClick={() => onChangeView("about")}
-            className={`w-full flex items-center gap-3 px-4 py-3 mt-2 rounded-lg transition-colors
-            ${
-              currentView === "about"
-                ? "bg-eso-charcoal text-eso-gold"
-                : "text-eso-stone hover:bg-eso-charcoal/50 hover:text-eso-light"
-            }`}
-          >
-            <Info className="w-5 h-5" />
-            <span className="font-medium">{t("nav.about")}</span>
-          </button>
-        </div>
+        <nav
+          aria-label={t("nav.utilityNavigation", "Utilities & Support")}
+          className="shrink-0 p-3 border-t border-eso-charcoal space-y-1"
+        >
+          <CollapsibleNavTree
+            nodes={footerNodes}
+            expandedIds={expandedIds}
+            onToggleGroup={setGroupExpanded}
+            badges={badges}
+            variant="footer"
+            renderItemWrapper={renderItemWrapper}
+          />
+        </nav>
       </aside>
       <QueueModal
         taskId={selectedTaskId}
