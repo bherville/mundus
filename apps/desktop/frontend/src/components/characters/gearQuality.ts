@@ -125,6 +125,15 @@ export function getGearQualityStyle(
   return QUALITY_STYLES[code] || QUALITY_STYLES[1];
 }
 
+/** The standard ESO item quality tiers shown on player gear (White/Normal through Gold/Legendary). */
+export const GEAR_QUALITY_LEGEND: GearQualityStyle[] = [
+  QUALITY_STYLES[1],
+  QUALITY_STYLES[2],
+  QUALITY_STYLES[3],
+  QUALITY_STYLES[4],
+  QUALITY_STYLES[5],
+];
+
 /** The four companion gear quality tiers (Green/Fine, Blue/Superior, Purple/Epic, Gold/Legendary). */
 export const COMPANION_QUALITY_LEGEND: GearQualityStyle[] = [
   QUALITY_STYLES[2],
@@ -180,7 +189,13 @@ export function resolveGearTypeWeightKey(
   if (w === "light" || s.includes("light")) return "light";
   if (w === "medium" || s.includes("medium")) return "medium";
   if (w === "heavy" || s.includes("heavy")) return "heavy";
-  if (t === "weapon" || slot === "main_hand" || slot === "off_hand") {
+  if (
+    t === "weapon" ||
+    slot === "main_hand" ||
+    slot === "off_hand" ||
+    slot === "backup_main" ||
+    slot === "backup_off"
+  ) {
     return "weapon";
   }
   return "unknown";

@@ -35,7 +35,7 @@ Each character card shows a data completeness badge:
 ## Stats, Gear Paper-Doll & Appearance {#stats-and-gear}
 
 - **Overview & Stats**: Displays spent attribute points (Magicka, Health, Stamina), resources and recoveries, offensive power/critical/penetration, and defensive resistances.
-- **Gear Paper-Doll**: Arranges equipped armor, jewelry, and primary/backup weapons by slot with item quality borders and active set piece counts. Click any slot to inspect its trait, enchantment, and level/CP.
+- **Gear Paper-Doll**: Arranges equipped armor, jewelry, and primary/backup weapons by slot with shared ESO item quality colors, neutral armor-weight/type tags, and a central **Gear Summary** (active set piece counts, quality mix, weight/type totals, and traits). Click any slot to inspect its trait, enchantment, and level/CP.
 - **Appearance**: Lists your character's active Outfit slot and equipped cosmetic collectibles (costume, hat, hair, skin, markings, and polymorph).
 
 ## Active Mount & Non-Combat Pet {#active-mount-non-combat-pet}
@@ -56,7 +56,7 @@ Each character card shows a data completeness badge:
   - **Superior (Blue)**: Sky Blue
   - **Epic (Purple)**: Purple
   - **Legendary (Gold)**: Gold / Amber
-  Armor weight (**Light**, **Medium**, **Heavy**) and gear type (**Jewelry**, **Weapon**, **Shield**) are displayed independently as neutral tags so item quality colors always remain accurate. Summoning an owned companion once updates their worn gear and highest level across every character on your account that also owns that companion.
+  Armor weight (**Light**, **Medium**, **Heavy**) and gear type (**Jewelry**, **Weapon**, **Shield**) are displayed independently as neutral tags so item quality colors always remain accurate. Companion roster cards and the Companion Gear panel also display bundled local portraits for each ESO companion regardless of remote-media privacy settings. Summoning an owned companion once updates their worn gear and highest level across every character on your account that also owns that companion.
 
 ## Character Portraits & Auto-Capture {#portraits}
 
@@ -71,8 +71,9 @@ ESO provides no API to export 3D character models or slider values, so Mundus la
 
 ## Character Tags, Roles & Auto-Switch Profiles {#roles-environments-and-auto-switch}
 
-Organize your roster with structured or free-form **Character Tags** right from each character's header and quick tag editor:
+Organize your roster with structured or free-form **Character Tags** right from each character's header:
 
+- **Tag Cloud & Quick Editor**: Assigned tags display cleanly as an inline tag cloud in the character header. Click **Edit** (or **Add tags** on untagged characters) to reveal the tag editor, and click **Done** when finished.
 - **Suggested & Custom Tags**: Assign namespace presets like `role:dps`, `role:healer`, `role:tank`, `environment:pve`, `environment:pvp`, or plain tags like `main`, `alt`, `crafter`, and `trial-ready`. Legacy Role and Environment labels are preserved automatically as `role:*` and `environment:*` tags.
 - **Roster Filtering & Badges**: Character tags appear as color-coded pills on each roster card and can be combined with the **Tag Filter** dropdown (including **Untagged**) above the left rail to quickly narrow down characters.
 - **Profile Auto-Linking & Optional Switching**: Addon Profiles can declare **Auto-Link Character Tags** (`Match ALL` or `Match ANY`) in **Manage Linked Characters** so matching characters link automatically unless overridden by a manual character link. Optional **Auto-Switch on Tag Changes** (off by default in the **Auto-Switch** modal) writes the resolved profile strictly to that character's scope (`char:...`) when enabled.

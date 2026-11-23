@@ -16,6 +16,10 @@ import {
   Users,
   SlidersHorizontal,
   Link2,
+  Tag,
+  Pencil,
+  Plus,
+  Check,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { toast } from "react-hot-toast";
@@ -34,7 +38,12 @@ import { CompanionsPanel } from "../components/characters/CompanionsPanel";
 import { PortraitPickerModal } from "../components/characters/PortraitPickerModal";
 import { CharacterAutoSwitchModal } from "../components/characters/CharacterAutoSwitchModal";
 import { TagInput } from "../components/tags/TagInput";
-import { CHARACTER_TAG_PRESETS, sortTags } from "../components/tags/tagUtils";
+import { TagPill } from "../components/tags/TagPill";
+import {
+  CHARACTER_TAG_PRESETS,
+  normalizeTagsList,
+  sortTags,
+} from "../components/tags/tagUtils";
 import { HelpButton } from "../components/help/HelpButton";
 import { EmptyState, ErrorBox, LoadingView } from "../components/UIComponents";
 import { EventsOn, EventsOff } from "../../wailsjs/runtime/runtime";
@@ -67,6 +76,7 @@ export const CharactersView: React.FC = () => {
   const [autoSwitchOpen, setAutoSwitchOpen] = useState(false);
   const [installingAdvisor, setInstallingAdvisor] = useState(false);
   const [savingMountPetPref, setSavingMountPetPref] = useState(false);
+  const [isEditingTags, setIsEditingTags] = useState(false);
 
   useEffect(() => {
     refreshAll();
@@ -138,6 +148,15 @@ export const CharactersView: React.FC = () => {
       filteredCharacters[0]
     );
   }, [filteredCharacters, selectedKey]);
+
+  useEffect(() => {
+    setIsEditingTags(false);
+  }, [selectedCharacter?.key]);
+
+  const selectedCharacterTags = useMemo(
+    () => normalizeTagsList(selectedCharacter?.tags || []),
+    [selectedCharacter?.tags],
+  );
 
   const selectedEffectiveLink = useMemo(() => {
     if (!selectedCharacter) return null;
@@ -535,22 +554,87 @@ export const CharactersView: React.FC = () => {
 
                     {/* Tags directly inside the Character Details metadata header alongside CP/level, race, and class */}
                     <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-0.5">
-                      <TagInput
-                        tags={selectedCharacter.tags || []}
-                        onChange={async (nextTags) => {
-                          await setCharacterTags(selectedCharacter.key, nextTags);
-                        }}
-                        presets={CHARACTER_TAG_PRESETS}
-                        existingTags={allRosterTags}
-                        compact
-                        ariaLabel={t("characters.tags.ariaLabel", {
-                          defaultValue: "Character Tags",
-                        })}
-                        placeholder={t("characters.tags.placeholder", {
-                          defaultValue: "Add tag (role:tank, environment:pve)...",
-                        })}
-                        className="flex-1 min-w-[240px] max-w-xl text-left"
-                      />
+                      {isEditingTags ? (
+                        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px] max-w-xl">
+                          <TagInput
+                            tags={selectedCharacterTags}
+                            onChange={async (nextTags) => {
+                              await setCharacterTags(
+                                selectedCharacter.key,
+                                nextTags,
+                              );
+                            }}
+                            presets={CHARACTER_TAG_PRESETS}
+                            existingTags={allRosterTags}
+                            compact
+                            autoFocus
+                            ariaLabel={t("characters.tags.ariaLabel", {
+                              defaultValue: "Character Tags",
+                            })}
+                            placeholder={t("characters.tags.placeholder", {
+                              defaultValue:
+                                "Add tag (role:tank, environment:pve)...",
+                            })}
+                            className="flex-1 min-w-[220px] text-left"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingTags(false)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-eso-charcoal hover:bg-eso-gold hover:text-eso-navy text-eso-light text-xs font-semibold border border-eso-charcoal transition-colors cursor-pointer shrink-0"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>
+                              {t("characters.tags.done", {
+                                defaultValue: "Done",
+                              })}
+                            </span>
+                          </button>
+                        </div>
+                      ) : (
+                        <div
+                          data-testid="character-tag-cloud"
+                          className="flex flex-wrap items-center justify-center md:justify-start gap-1.5"
+                        >
+                          <Tag className="w-3.5 h-3.5 text-eso-gold-dim shrink-0" />
+                          {selectedCharacterTags.map((tag) => (
+                            <TagPill key={tag} tag={tag} size="sm" />
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingTags(true)}
+                            aria-label={
+                              selectedCharacterTags.length > 0
+                                ? t("characters.tags.editAriaLabel", {
+                                    defaultValue: "Edit character tags",
+                                  })
+                                : t("characters.tags.addAriaLabel", {
+                                    defaultValue: "Add character tags",
+                                  })
+                            }
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium text-eso-gold/90 hover:text-eso-gold hover:underline transition-colors cursor-pointer"
+                          >
+                            {selectedCharacterTags.length > 0 ? (
+                              <>
+                                <Pencil className="w-3 h-3" />
+                                <span>
+                                  {t("characters.tags.edit", {
+                                    defaultValue: "Edit",
+                                  })}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Plus className="w-3 h-3" />
+                                <span>
+                                  {t("characters.tags.addTags", {
+                                    defaultValue: "Add tags",
+                                  })}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      )}
                       <HelpButton topicId="characters#roles-environments-and-auto-switch" />
                       {selectedEffectiveLink && (
                         <span
@@ -708,18 +792,9 @@ export const CharactersView: React.FC = () => {
                       {selectedCharacter.equipment &&
                         selectedCharacter.equipment.length > 0 && (
                           <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <h4 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
-                                Equipped Highlights
-                              </h4>
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab("gear")}
-                                className="text-xs text-eso-gold hover:underline cursor-pointer"
-                              >
-                                Open full paper-doll &rarr;
-                              </button>
-                            </div>
+                            <h4 className="text-xs font-bold uppercase tracking-wider text-eso-stone">
+                              Equipped Highlights
+                            </h4>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               {selectedCharacter.equipment
                                 .slice(0, 6)
@@ -750,10 +825,7 @@ export const CharactersView: React.FC = () => {
                   )}
 
                   {activeTab === "gear" && (
-                    <PaperDoll
-                      character={selectedCharacter}
-                      onEditPortrait={() => setPickerOpen(true)}
-                    />
+                    <PaperDoll character={selectedCharacter} />
                   )}
 
                   {activeTab === "stats" && (

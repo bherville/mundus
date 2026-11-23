@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   COMPANION_QUALITY_LEGEND,
+  GEAR_QUALITY_LEGEND,
   NEUTRAL_GEAR_TAG_CLASS,
   compareGearQuality,
   getGearQualityStyle,
@@ -45,6 +46,16 @@ describe("gearQuality shared ESO styling", () => {
       "Purple",
       "Gold",
     ]);
+  });
+
+  it("includes Normal through Legendary in GEAR_QUALITY_LEGEND and recognizes backup weapons", () => {
+    expect(GEAR_QUALITY_LEGEND.map((q) => q.quality)).toEqual([1, 2, 3, 4, 5]);
+    expect(
+      resolveGearTypeWeightKey({ slot_key: "backup_main", name: "Inferno Staff" } as any),
+    ).toBe("weapon");
+    expect(
+      resolveGearTypeWeightKey({ slot_key: "backup_off", name: "Dagger" } as any),
+    ).toBe("weapon");
   });
 
   it("falls back to qualityName when numeric quality is omitted", () => {
