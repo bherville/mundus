@@ -1,5 +1,5 @@
 import React from "react";
-import { HardDrive, Plus } from "lucide-react";
+import { HardDrive } from "lucide-react";
 import { useBackupStore } from "../../stores/backupStore";
 import { useSettingsStore } from "../../stores/settingsStore";
 import { WidgetRenderProps } from "../types";
@@ -15,7 +15,7 @@ function formatBytes(bytes: number, decimals = 1) {
 
 export const BackupsPolicyWidget: React.FC<WidgetRenderProps> = () => {
   const { config } = useSettingsStore();
-  const { backups, createBackup, isOperating } = useBackupStore();
+  const { backups } = useBackupStore();
 
   const totalBytes = backups.reduce((acc, b) => acc + (b.size || 0), 0);
   const autoSyncEnabled = config?.auto_sync_enabled ?? true;
@@ -56,7 +56,7 @@ export const BackupsPolicyWidget: React.FC<WidgetRenderProps> = () => {
               {formatBytes(totalBytes)}
             </span>
             <span className="text-xs text-eso-stone">
-              used across {backups.length} snapshots (max {retentionCount})
+              used across {backups.length} backups (max {retentionCount})
             </span>
           </div>
         </div>
@@ -92,18 +92,6 @@ export const BackupsPolicyWidget: React.FC<WidgetRenderProps> = () => {
               {cat.label}
             </span>
           ))}
-        </div>
-
-        <div className="pt-1">
-          <button
-            type="button"
-            onClick={() => void createBackup()}
-            disabled={isOperating}
-            className="w-full py-1.5 px-3 bg-eso-gold hover:bg-eso-gold-dim text-eso-navy rounded text-[11px] font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Local Checkpoint</span>
-          </button>
         </div>
       </div>
     </div>

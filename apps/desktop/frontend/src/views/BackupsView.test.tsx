@@ -83,9 +83,14 @@ describe("BackupsView", () => {
     expect(screen.getByText("Cloud Sync & Version History")).toBeInTheDocument();
     expect(screen.getByText("Cloud Sync Provider")).toBeInTheDocument();
     expect(screen.getByText(/Storage & Retention/)).toBeInTheDocument();
-    expect(screen.getByText("Snapshot")).toBeInTheDocument();
+    expect(screen.getByText("Backup")).toBeInTheDocument();
+    expect(screen.getByText("Location")).toBeInTheDocument();
+    expect(screen.getByText("Local & Cloud")).toBeInTheDocument();
     expect(screen.getByText("SavedVariables-2026-11-14.zip")).toBeInTheDocument();
     expect(screen.getByText("Encrypted")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /create local checkpoint/i }),
+    ).not.toBeInTheDocument();
     expect(mockFetchSyncStatus).toHaveBeenCalled();
   });
 
@@ -173,7 +178,7 @@ describe("BackupsView", () => {
     });
   });
 
-  it("displays privacy opt-out notice when cloud_backups is disabled while keeping local checkpoints", () => {
+  it("displays privacy opt-out notice when cloud_backups is disabled while keeping local backups", () => {
     useSettingsStore.setState({
       config: {
         setup_complete: true,
@@ -188,14 +193,16 @@ describe("BackupsView", () => {
     expect(
       screen.getByText("Remote Cloud Sync is Paused by Privacy Settings"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Create Checkpoint")).toBeInTheDocument();
+    expect(screen.getAllByText("Create Backup").length).toBeGreaterThan(0);
     expect(
       screen.queryByRole("button", { name: /^sync now$/i }),
     ).not.toBeInTheDocument();
   });
 
-  it("opens destination picker on Create Checkpoint when multiple destinations are configured", async () => {
+  it("opens global CreateBackupModal on Create Backup click even with 0 or multiple destinations", async () => {
+    const openSpy = vi.fn();
     useBackupStore.setState({
+      openCreateBackupModal: openSpy,
       destinations: [
         {
           id: "dest-od",
@@ -225,27 +232,12 @@ describe("BackupsView", () => {
       } as any,
     });
 
-    render(<BackupsView />);
+    const { container } = render(<BackupsView />);
     expect(screen.getByText("2 Cloud Destinations")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /create checkpoint/i }));
-
-    expect(
-      await screen.findByText("Create Backup Checkpoint"),
-    ).toBeInTheDocument();
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Work OneDrive")).toBeInTheDocument();
-    expect(within(dialog).getByText("Azure Vault")).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Local Only" }));
-    fireEvent.submit(
-      within(dialog)
-        .getByPlaceholderText("Auto-generated timestamped filename")
-        .closest("form")!,
-    );
-
-    await waitFor(() => {
-      expect(mockCreateBackupToDestinations).toHaveBeenCalledWith("", ["local"]);
-    });
+    const createBtn = container.querySelector('[data-tour="backups-create"]')!;
+    expect(createBtn).toBeInTheDocument();
+    fireEvent.click(createBtn);
+    expect(openSpy).toHaveBeenCalledTimes(1);
   });
 });

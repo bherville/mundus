@@ -675,15 +675,32 @@ func (a *App) GetBackups() ([]backup.BackupMeta, error) {
 
 // QueueCreateBackup adds a backup task to the background queue.
 func (a *App) QueueCreateBackup(name string) {
-	a.QueueCreateBackupToDestinations(name, nil)
+	_ = a.QueueCreateBackupToDestinations(name, nil)
 }
 
 // QueueCreateBackupToDestinations adds a backup task targeting specific destinations ("local" and/or remote IDs).
-func (a *App) QueueCreateBackupToDestinations(name string, destinationIDs []string) {
+func (a *App) QueueCreateBackupToDestinations(name string, destinationIDs []string) error {
 	if a.queuem == nil || a.backupm == nil {
-		return
+		return fmt.Errorf("backup manager not initialized")
 	}
 	targets := append([]string(nil), destinationIDs...)
+	hasRemoteTarget := false
+	for _, id := range targets {
+		trimmed := strings.TrimSpace(id)
+		if trimmed != "" && trimmed != "local" {
+			hasRemoteTarget = true
+			break
+		}
+	}
+	if hasRemoteTarget && a.storer != nil {
+		cfg, err := a.storer.GetConfig()
+		if err != nil {
+			return fmt.Errorf("failed to read config: %w", err)
+		}
+		if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
+			return err
+		}
+	}
 	logger.Infof("Queueing backup with name: %s (targets: %v)", name, targets)
 	a.queuem.Add(queue.TypeCreateBackup, "Creating Backup: "+name, func(ctx context.Context, setName func(string), progress func(string)) error {
 		progress("Creating backup...")
@@ -693,17 +710,18 @@ func (a *App) QueueCreateBackupToDestinations(name string, destinationIDs []stri
 		}
 		return err
 	})
+	return nil
 }
 
-// QueueUploadBackupToDestinations pushes an existing snapshot to additional cloud destination(s).
+// QueueUploadBackupToDestinations pushes an existing backup to additional cloud destination(s).
 func (a *App) QueueUploadBackupToDestinations(filename string, destinationIDs []string) {
 	if a.queuem == nil || a.backupm == nil {
 		return
 	}
 	targets := append([]string(nil), destinationIDs...)
 	logger.Infof("Queueing upload of backup %s to destinations: %v", filename, targets)
-	a.queuem.Add(queue.TypeCreateBackup, "Uploading Snapshot: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
-		progress("Uploading snapshot to cloud destinations...")
+	a.queuem.Add(queue.TypeCreateBackup, "Uploading Backup: "+filename, func(ctx context.Context, setName func(string), progress func(string)) error {
+		progress("Uploading backup to cloud destinations...")
 		_, err := a.backupm.UploadBackupToDestinations(filename, targets)
 		if err == nil && a.ctx != nil {
 			runtime.EventsEmit(a.ctx, "backups-updated", nil)

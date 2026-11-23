@@ -190,14 +190,38 @@ func TestCLI_MultiDestinationManagementAndBackupTargeting(t *testing.T) {
 		t.Fatalf("expected dbx-1 disabled, got %+v", d)
 	}
 
-	// 5. Create local-only manual checkpoint while remotes exist
+	// 5. Create local-only manual backup while remotes exist
 	buf.Reset()
 	rootCmd.SetArgs([]string{"backup", "create", "cli_local_only.zip", "--local-only"})
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatalf("backup create --local-only failed: %v", err)
 	}
-	if !strings.Contains(buf.String(), "local") {
-		t.Fatalf("expected local result in backup create output, got:\n%s", buf.String())
+	if !strings.Contains(buf.String(), "BACKUP") || !strings.Contains(buf.String(), "local") {
+		t.Fatalf("expected BACKUP header and local result in backup create output, got:\n%s", buf.String())
+	}
+
+	// 6. Verify backup list renders Local location label
+	buf.Reset()
+	rootCmd.SetArgs([]string{"backup", "list"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("backup list failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Local") {
+		t.Fatalf("expected Local location in backup list output, got:\n%s", buf.String())
+	}
+
+	// 7. Verify formatBackupLocation covers Local, Cloud, and Local & Cloud
+	if got := formatBackupLocation("local"); got != "Local" {
+		t.Errorf("formatBackupLocation(local) = %q, want Local", got)
+	}
+	if got := formatBackupLocation("cloud"); got != "Cloud" {
+		t.Errorf("formatBackupLocation(cloud) = %q, want Cloud", got)
+	}
+	if got := formatBackupLocation("synced"); got != "Local & Cloud" {
+		t.Errorf("formatBackupLocation(synced) = %q, want Local & Cloud", got)
+	}
+	if got := formatBackupLocation("both"); got != "Local & Cloud" {
+		t.Errorf("formatBackupLocation(both) = %q, want Local & Cloud", got)
 	}
 
 	buf.Reset()

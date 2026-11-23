@@ -35,7 +35,11 @@ interface BackupState {
   isOperating: boolean;
   isSyncing: boolean;
   error: string | null;
+  isCreateModalOpen: boolean;
+  createModalDefaultName: string;
 
+  openCreateBackupModal: (defaultName?: string) => void;
+  closeCreateBackupModal: () => void;
   fetchBackups: () => Promise<void>;
   fetchSyncStatus: () => Promise<backup.SyncStatus | null>;
   fetchDestinations: () => Promise<store.CloudDestination[]>;
@@ -83,6 +87,21 @@ export const useBackupStore = create<BackupState>((set, get) => ({
   isOperating: false,
   isSyncing: false,
   error: null,
+  isCreateModalOpen: false,
+  createModalDefaultName: "",
+
+  openCreateBackupModal: (defaultName = "") =>
+    set({
+      isCreateModalOpen: true,
+      createModalDefaultName: defaultName,
+      error: null,
+    }),
+
+  closeCreateBackupModal: () =>
+    set({
+      isCreateModalOpen: false,
+      createModalDefaultName: "",
+    }),
 
   fetchBackups: async () => {
     set({ isLoading: true, error: null });
@@ -190,12 +209,13 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueCreateBackup(name || "");
-      toast.success("Checkpoint queued successfully!");
+      toast.success("Backup queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
       toast.error(
-        "Failed to queue checkpoint: " + (err.message || String(err)),
+        "Failed to queue backup: " + (err.message || String(err)),
       );
+      throw err;
     }
   },
 
@@ -206,12 +226,13 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueCreateBackupToDestinations(name || "", destinationIDs);
-      toast.success("Checkpoint queued successfully!");
+      toast.success("Backup queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
       toast.error(
-        "Failed to queue checkpoint: " + (err.message || String(err)),
+        "Failed to queue backup: " + (err.message || String(err)),
       );
+      throw err;
     }
   },
 
@@ -222,11 +243,11 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueUploadBackupToDestinations(filename, destinationIDs);
-      toast.success("Snapshot upload queued!");
+      toast.success("Backup upload queued!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
       toast.error(
-        "Failed to queue snapshot upload: " + (err.message || String(err)),
+        "Failed to queue backup upload: " + (err.message || String(err)),
       );
     }
   },
@@ -235,7 +256,7 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueRestoreBackup(filename);
-      toast.success("Restore snapshot task queued successfully!");
+      toast.success("Restore backup task queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
       toast.error("Failed to queue restore: " + (err.message || String(err)));
@@ -246,11 +267,11 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueDeleteBackup(filename);
-      toast.success("Delete snapshot task queued successfully!");
+      toast.success("Delete backup task queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
       toast.error(
-        "Failed to queue delete snapshot: " + (err.message || String(err)),
+        "Failed to queue delete backup: " + (err.message || String(err)),
       );
     }
   },
@@ -262,11 +283,11 @@ export const useBackupStore = create<BackupState>((set, get) => ({
     set({ isOperating: true, error: null });
     try {
       await QueueDeleteBackupFromDestinations(filename, destinationIDs);
-      toast.success("Delete snapshot task queued successfully!");
+      toast.success("Delete backup task queued successfully!");
     } catch (err: any) {
       set({ error: err.message || String(err), isOperating: false });
       toast.error(
-        "Failed to queue delete snapshot: " + (err.message || String(err)),
+        "Failed to queue delete backup: " + (err.message || String(err)),
       );
     }
   },

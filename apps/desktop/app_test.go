@@ -21,6 +21,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
 	"gitlab.com/bherville/mundus/libs/core/profile"
+	"gitlab.com/bherville/mundus/libs/core/queue"
 	"gitlab.com/bherville/mundus/libs/core/social"
 	"gitlab.com/bherville/mundus/libs/core/store"
 )
@@ -1230,5 +1231,36 @@ func TestApp_MultiDestinationCloudRPCsAndPrivacyGuards(t *testing.T) {
 	remaining, err := app.RemoveCloudDestination("dest-1")
 	if err != nil || len(remaining) != 1 || remaining[0].ID != "dest-2" {
 		t.Fatalf("RemoveCloudDestination failed: err=%v remaining=%+v", err, remaining)
+	}
+}
+
+func TestApp_QueueCreateBackupToDestinations_PrivacyGuard(t *testing.T) {
+	st := &mockStore{
+		cfg: store.Config{
+			CloudBackupsEnabled: false,
+			CloudDestinations: []store.CloudDestination{
+				{ID: "dest-1", Name: "Drive", Provider: "gdrive", Enabled: true},
+			},
+		},
+	}
+	qm := queue.NewManager()
+	bm := backup.NewManager(st)
+	app := &App{storer: st, queuem: qm, backupm: bm}
+
+	// Local-only target succeeds even when cloud_backups is opted out
+	if err := app.QueueCreateBackupToDestinations("local-only", []string{"local"}); err != nil {
+		t.Fatalf("expected local-only QueueCreateBackupToDestinations to succeed, got %v", err)
+	}
+
+	// Remote target is blocked up front when cloud_backups is opted out
+	err := app.QueueCreateBackupToDestinations("with-remote", []string{"local", "dest-1"})
+	if err == nil || !errors.Is(err, privacy.ErrServiceOptedOut) {
+		t.Fatalf("expected ErrServiceOptedOut for remote target when cloud_backups is disabled, got %v", err)
+	}
+
+	// Enabling cloud_backups allows remote target queueing
+	st.cfg.CloudBackupsEnabled = true
+	if err := app.QueueCreateBackupToDestinations("with-remote-ok", []string{"local", "dest-1"}); err != nil {
+		t.Fatalf("expected QueueCreateBackupToDestinations to succeed when cloud_backups enabled, got %v", err)
 	}
 }

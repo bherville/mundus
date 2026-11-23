@@ -59,29 +59,37 @@ mundus-cli sync now --pull
 mundus-cli sync now --push
 ```
 
-## Creating and Restoring Snapshots {#creating-and-restoring}
+## Creating and Restoring Backups {#creating-and-restoring}
 
 In **Cloud Sync & Version History** (`mundus://view/backups`):
 
 - **Sync Now**: Manually triggers an immediate Cloud Sync check and transfer across all sync-enabled destinations.
-- **Create Checkpoint**: Creates a manual timestamped snapshot and lets you choose which destinations (Local Storage and/or specific cloud destinations) receive it.
-- **Upload to Destination**: Push any existing snapshot to additional configured cloud destinations from the row action or right-click menu.
-- **Restore Snapshot**: Click the restore icon on any revision row. After confirmation, Mundus validates the archive, decrypts it if encrypted, restores all included categories, and automatically queues installation of any missing addons from the synced manifest.
-- **Delete Snapshot**: Delete a snapshot from Local Storage and all remotes, or select specific destinations to delete from.
-- **Location & Provider Badges**: Each snapshot displays whether it is **Synced**, **Cloud**, or **Local**, along with badges for every provider holding a copy.
+- **Create Backup**: Opens the **Create Backup** confirmation modal from either **Cloud Sync & Version History** or the Dashboard **Data Protection** widget.
+- **Upload to Destination**: Push any existing backup to additional configured cloud destinations from the row action or right-click menu.
+- **Restore Backup**: Click the restore icon on any revision row. After confirmation, Mundus validates the archive, decrypts it if encrypted, restores all included categories, and automatically queues installation of any missing addons from the synced manifest.
+- **Delete Backup**: Delete a backup from Local Storage and all remotes, or select specific destinations to delete from.
+- **Location & Provider Badges**: Each backup displays whether it is **Local & Cloud**, **Cloud**, or **Local**, along with badges for every remote provider holding a copy.
+
+### Creating a Backup {#creating-backups}
+
+Whenever you click **Create Backup**, Mundus prompts you to confirm before creating the archive:
+
+1. **Backup Name (Optional)**: Enter a custom label or leave blank to generate a timestamped filename automatically.
+2. **Storage Locations**: **Local Storage** is always included. If you have one or more cloud destinations configured, toggle their checkboxes to also upload the backup remotely (or click **Local Only** to keep it on your PC).
+3. **Privacy & Vault Guards**: If **Cloud Sync & Backups** is disabled in Privacy Settings or your Zero-Knowledge Vault is locked, remote checkboxes are disabled so you can still create a local backup safely.
 
 ```bash
-# Create an immediate snapshot targeting specific destinations (or --local-only)
-mundus-cli backup create my-checkpoint.zip --destinations local,<dest-id>
+# Create an immediate backup targeting specific destinations (or --local-only)
+mundus-cli backup create my-backup.zip --destinations local,<dest-id>
 mundus-cli backup create --local-only
 
-# Push an existing snapshot to additional cloud destinations
-mundus-cli backup upload my-checkpoint.zip --destinations <dest-id>
+# Push an existing backup to additional cloud destinations
+mundus-cli backup upload my-backup.zip --destinations <dest-id>
 
-# List all version history snapshots (local + all destinations)
+# List all version history backups (local + all destinations)
 mundus-cli sync history
 
-# Restore or delete a specific snapshot
+# Restore or delete a specific backup
 mundus-cli sync restore SavedVariables-Live-2026-11-22_120000.zip
 mundus-cli sync delete SavedVariables-Live-2026-11-22_120000.zip
 ```

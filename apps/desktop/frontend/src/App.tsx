@@ -48,6 +48,7 @@ import { OnboardingHost } from "./onboarding/OnboardingHost";
 import { useOnboardingStore } from "./onboarding/useOnboardingStore";
 import { ShareWithUserModal } from "./components/social/ShareWithUserModal";
 import { SocialInboxDrawer } from "./components/social/SocialInboxDrawer";
+import { CreateBackupModal } from "./components/backups/CreateBackupModal";
 import { useSocialStore } from "./stores/socialStore";
 import { useAccountStore } from "./stores/accountStore";
 import { applyThemeToDOM, getThemeBase } from "./themes/engine";
@@ -517,6 +518,7 @@ export default function App() {
         paused={showWhatsNewModal || !whatsNewCheckComplete}
       />
       <ShareWithUserModal />
+      <CreateBackupModal />
       <SocialInboxDrawer />
       <HelpDrawer />
       <Toaster

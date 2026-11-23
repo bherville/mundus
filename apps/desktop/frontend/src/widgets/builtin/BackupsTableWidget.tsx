@@ -38,26 +38,48 @@ function formatBytes(bytes: number, decimals = 2) {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
 }
 
-function LocationBadge({ location }: { location?: string }) {
+function LocationBadge({
+  location,
+  providers,
+}: {
+  location?: string;
+  providers?: string[];
+}) {
+  const remoteLabels = (providers || [])
+    .filter((p) => p && p !== "local")
+    .map((p) => getProviderMeta(p).label);
+  const remoteSuffix =
+    remoteLabels.length > 0 ? ` (${remoteLabels.join(", ")})` : "";
+
   switch (location) {
     case "both":
     case "synced":
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+        <span
+          title={`Stored locally and in cloud${remoteSuffix}`}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30"
+        >
+          <HardDrive className="w-3 h-3" />
           <Cloud className="w-3 h-3" />
-          <span>Synced</span>
+          <span>Local &amp; Cloud</span>
         </span>
       );
     case "cloud":
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/30">
+        <span
+          title={`Stored in cloud only${remoteSuffix}`}
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/10 text-blue-300 border border-blue-500/30"
+        >
           <Cloud className="w-3 h-3" />
           <span>Cloud</span>
         </span>
       );
     default:
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-eso-charcoal/60 text-eso-stone border border-eso-charcoal">
+        <span
+          title="Stored locally on this PC"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-eso-charcoal/60 text-eso-stone border border-eso-charcoal"
+        >
           <HardDrive className="w-3 h-3" />
           <span>Local</span>
         </span>
@@ -119,10 +141,10 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
       <div className="flex-1 flex flex-col items-center justify-center text-eso-stone p-12 bg-eso-navy/40 border border-eso-charcoal rounded-xl">
         <Database className="w-16 h-16 mb-4 opacity-50 text-eso-gold" />
         <h3 className="text-lg font-medium text-eso-light mb-1">
-          No sync snapshots found
+          No backups found
         </h3>
         <p className="text-sm text-center max-w-sm">
-          Sync with the cloud or create a checkpoint to build rolling version
+          Sync with the cloud or create a backup to build rolling version
           history for your addons, profiles, and SavedVariables.
         </p>
       </div>
@@ -135,8 +157,8 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
         <table className="w-full text-left">
           <thead className="bg-eso-charcoal text-eso-stone text-xs uppercase font-semibold border-b border-eso-charcoal">
             <tr>
-              <th className="px-6 py-4">Snapshot</th>
-              <th className="px-6 py-4">Status &amp; Destinations</th>
+              <th className="px-6 py-4">Backup</th>
+              <th className="px-6 py-4">Location</th>
               <th className="px-6 py-4">Date</th>
               <th className="px-6 py-4">Size</th>
               <th className="px-6 py-4 text-right">Actions</th>
@@ -152,7 +174,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                     items: [
                       {
                         id: "backup-restore",
-                        label: "Restore Snapshot...",
+                        label: "Restore Backup...",
                         icon: Download,
                         disabled: isOperating,
                         onSelect: () => setShowRestoreModal(b.filename),
@@ -170,7 +192,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                         : []),
                       {
                         id: "backup-copy-name",
-                        label: "Copy Snapshot Filename",
+                        label: "Copy Backup Filename",
                         icon: Copy,
                         onSelect: async () => {
                           const ok = await writeClipboardText(b.filename);
@@ -186,7 +208,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                     items: [
                       {
                         id: "backup-delete",
-                        label: "Delete Snapshot...",
+                        label: "Delete Backup...",
                         icon: Trash2,
                         danger: true,
                         disabled: isOperating,
@@ -230,18 +252,23 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                   </td>
                   <td className="px-6 py-4 text-sm">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <LocationBadge location={b.location} />
-                      {(b.providers || []).map((prov) => {
-                        const meta = getProviderMeta(prov);
-                        return (
-                          <span
-                            key={prov}
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${meta.badgeClass}`}
-                          >
-                            {meta.shortLabel}
-                          </span>
-                        );
-                      })}
+                      <LocationBadge
+                        location={b.location}
+                        providers={b.providers}
+                      />
+                      {(b.providers || [])
+                        .filter((prov) => prov !== "local")
+                        .map((prov) => {
+                          const meta = getProviderMeta(prov);
+                          return (
+                            <span
+                              key={prov}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${meta.badgeClass}`}
+                            >
+                              {meta.shortLabel}
+                            </span>
+                          );
+                        })}
                     </div>
                   </td>
                   <td className="px-6 py-4 text-sm text-eso-stone">
@@ -266,7 +293,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                         onClick={() => setShowRestoreModal(b.filename)}
                         disabled={isOperating}
                         className="p-2 text-eso-gold hover:bg-eso-gold/10 rounded transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Restore this snapshot"
+                        title="Restore this backup"
                       >
                         <Download className="w-4 h-4" />
                       </button>
@@ -274,7 +301,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                         onClick={() => openDeleteModal(b)}
                         disabled={isOperating}
                         className="p-2 text-red-400 hover:bg-red-400/10 rounded transition-colors disabled:opacity-50 cursor-pointer"
-                        title="Delete this snapshot"
+                        title="Delete this backup"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -289,7 +316,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
 
       <ConfirmModal
         isOpen={!!showRestoreModal}
-        title="Restore Snapshot"
+        title="Restore Backup"
         message={
           <>
             <p className="mb-2">
@@ -298,8 +325,8 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
             </p>
             <p className="text-red-400 font-medium">
               Warning: This will overwrite your local ESO data covered by this
-              snapshot (such as SavedVariables, loadout profiles, or preferences)
-              and re-queue any missing addons included in the snapshot manifest.
+              backup (such as SavedVariables, loadout profiles, or preferences)
+              and re-queue any missing addons included in the backup manifest.
             </p>
           </>
         }
@@ -312,7 +339,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
         onCancel={() => setShowRestoreModal(null)}
       />
 
-      {/* Delete Snapshot Modal with optional per-destination selection */}
+      {/* Delete Backup Modal with optional per-destination selection */}
       <Dialog
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
@@ -323,7 +350,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
           <DialogPanel className="w-full max-w-md bg-eso-navy border border-eso-charcoal rounded-2xl shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-eso-charcoal flex items-center justify-between">
               <DialogTitle className="text-base font-display text-eso-light">
-                Delete Snapshot
+                Delete Backup
               </DialogTitle>
               <button
                 type="button"
@@ -412,7 +439,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
         </div>
       </Dialog>
 
-      {/* Upload Existing Snapshot to Destinations Modal */}
+      {/* Upload Existing Backup to Destinations Modal */}
       <Dialog
         open={!!uploadTarget}
         onClose={() => setUploadTarget(null)}
@@ -423,7 +450,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
           <DialogPanel className="w-full max-w-md bg-eso-navy border border-eso-charcoal rounded-2xl shadow-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-eso-charcoal flex items-center justify-between">
               <DialogTitle className="text-base font-display text-eso-light">
-                Upload Snapshot to Destinations
+                Upload Backup to Destinations
               </DialogTitle>
               <button
                 type="button"
@@ -497,7 +524,7 @@ export const BackupsTableWidget: React.FC<WidgetRenderProps> = () => {
                   }}
                   className="px-4 py-1.5 rounded-lg bg-eso-gold hover:bg-eso-gold-dim text-eso-navy text-xs font-bold disabled:opacity-50 cursor-pointer"
                 >
-                  Upload Snapshot
+                  Upload Backup
                 </button>
               </div>
             </div>
