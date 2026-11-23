@@ -42,6 +42,7 @@ const mockGetAccountPreferences = vi.fn().mockResolvedValue({
   timezone: "Europe/Berlin",
   time_format: "24h",
   preferences: { vendors: { timezone: "Europe/Berlin", timeFormat: "24h" } },
+  updated_at: 1763900000000,
 });
 const mockUpdateAccountPreferences = vi
   .fn()
@@ -49,6 +50,7 @@ const mockUpdateAccountPreferences = vi
     timezone: tz,
     time_format: tf,
     preferences: { vendors: { timezone: tz, timeFormat: tf } },
+    updated_at: 1763900000123,
   }));
 
 vi.mock("../../../wailsjs/go/main/App", async (importOriginal) => {
@@ -467,6 +469,14 @@ describe("AccountCloudSettings", () => {
         "24h",
       );
     });
+
+    mockUpdateAccountPreferences.mockRejectedValueOnce(
+      new Error("network timeout"),
+    );
+    fireEvent.change(tzSelect, { target: { value: "Asia/Tokyo" } });
+    await waitFor(() => {
+      expect(tzSelect.value).toBe("America/Chicago");
+    });
   });
 
   it("supports Microsoft sign-in and configuring multiple cloud destinations (OneDrive, Dropbox, Azure)", async () => {
@@ -494,9 +504,7 @@ describe("AccountCloudSettings", () => {
       target: { value: "sv=2024&sig=abc" },
     });
 
-    fireEvent.click(
-      screen.getByRole("button", { name: /^test connection$/i }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /^test connection$/i }));
     await waitFor(() => {
       expect(mockTestDestination).toHaveBeenCalledWith(
         expect.objectContaining({
