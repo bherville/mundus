@@ -10,6 +10,7 @@ import {
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { usePrivacyService } from "../../privacy/usePrivacyService";
 import { HelpButton } from "../help/HelpButton";
+import { getCompanionPortraitUrl } from "./companionBusts";
 import { CompanionPaperDoll } from "./CompanionPaperDoll";
 
 interface CompanionsPanelProps {
@@ -25,7 +26,17 @@ const CompanionRosterCard: React.FC<{
   allowRemoteMedia: boolean;
 }> = ({ companion, selected, onSelect, allowRemoteMedia }) => {
   const [imgErr, setImgErr] = useState(false);
-  const showIcon = Boolean(allowRemoteMedia && companion.icon_url && !imgErr);
+
+  useEffect(() => {
+    setImgErr(false);
+  }, [companion.slug, companion.icon_url]);
+
+  const bundledPortraitUrl = getCompanionPortraitUrl(companion.slug);
+  const resolvedIconUrl =
+    bundledPortraitUrl ||
+    (allowRemoteMedia && companion.icon_url && !imgErr
+      ? companion.icon_url
+      : undefined);
 
   return (
     <button
@@ -50,11 +61,13 @@ const CompanionRosterCard: React.FC<{
               : "bg-eso-charcoal/70 border-eso-charcoal"
         }`}
       >
-        {showIcon ? (
+        {resolvedIconUrl ? (
           <img
-            src={companion.icon_url}
+            src={resolvedIconUrl}
             alt={companion.name}
-            onError={() => setImgErr(true)}
+            onError={() => {
+              if (!bundledPortraitUrl) setImgErr(true);
+            }}
             className={`w-full h-full object-cover ${
               !companion.unlocked ? "grayscale opacity-60" : ""
             }`}

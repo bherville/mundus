@@ -317,6 +317,11 @@
     "tags": {
       "ariaLabel": "Character Tags",
       "placeholder": "Add tag (role:tank, environment:pve)...",
+      "edit": "Edit",
+      "editAriaLabel": "Edit character tags",
+      "addTags": "Add tags",
+      "addAriaLabel": "Add character tags",
+      "done": "Done",
       "autoLinkedLabel": "Auto-linked via tags",
       "manualLinkedLabel": "Manually linked",
       "autoLinkedTooltip": "Automatically linked via tags: {{tags}}",

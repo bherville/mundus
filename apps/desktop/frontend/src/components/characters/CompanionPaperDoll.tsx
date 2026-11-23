@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Crown,
   Shirt,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { usePrivacyService } from "../../privacy/usePrivacyService";
+import { getCompanionPortraitUrl } from "./companionBusts";
 import {
   COMPANION_QUALITY_LEGEND,
   NEUTRAL_GEAR_TAG_CLASS,
@@ -169,6 +170,10 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
   const [selectedSlotKey, setSelectedSlotKey] = useState<string | null>(null);
   const [avatarErr, setAvatarErr] = useState(false);
 
+  useEffect(() => {
+    setAvatarErr(false);
+  }, [companion.slug, companion.icon_url]);
+
   const bySlot = useMemo(() => {
     const map: Record<string, charModels.EquippedItem> = {};
     for (const item of equipment || []) {
@@ -202,9 +207,12 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
     return Object.entries(counts).sort((a, b) => b[1] - a[1]);
   }, [equipment]);
 
-  const showCompanionAvatar = Boolean(
-    allowRemoteMedia && companion.icon_url && !avatarErr,
-  );
+  const bundledPortraitUrl = getCompanionPortraitUrl(companion.slug);
+  const resolvedAvatarUrl =
+    bundledPortraitUrl ||
+    (allowRemoteMedia && companion.icon_url && !avatarErr
+      ? companion.icon_url
+      : undefined);
 
   return (
     <div className="space-y-4">
@@ -245,13 +253,17 @@ export const CompanionPaperDoll: React.FC<CompanionPaperDollProps> = ({
         </div>
 
         <div className="lg:col-span-4 flex flex-col items-center justify-center py-4 px-3 bg-eso-navy/40 border border-eso-charcoal rounded-xl space-y-3 text-center">
-          <div className="w-20 h-20 rounded-xl bg-eso-charcoal/80 border-2 border-eso-gold/40 flex items-center justify-center overflow-hidden shadow-inner">
-            {showCompanionAvatar ? (
+          <div className="w-24 h-24 rounded-xl bg-eso-charcoal/80 border-2 border-eso-gold/40 flex items-center justify-center overflow-hidden shadow-md">
+            {resolvedAvatarUrl ? (
               <img
-                src={companion.icon_url}
+                src={resolvedAvatarUrl}
                 alt={companion.name}
-                onError={() => setAvatarErr(true)}
-                className="w-full h-full object-cover"
+                onError={() => {
+                  if (!bundledPortraitUrl) setAvatarErr(true);
+                }}
+                className={`w-full h-full object-cover ${
+                  !companion.unlocked ? "grayscale opacity-65" : ""
+                }`}
               />
             ) : (
               <Users className="w-9 h-9 text-eso-gold" />

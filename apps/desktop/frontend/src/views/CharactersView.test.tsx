@@ -230,10 +230,22 @@ describe("CharactersView", () => {
 
     expect(screen.getAllByText("Valmorian").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/34,200/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Open full paper-doll/i }),
+    ).not.toBeInTheDocument();
 
     // Switch to Gear paper-doll
     fireEvent.click(screen.getByRole("button", { name: /Gear \(1\)/i }));
     expect(screen.getAllByText("Zaan's Visage").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Gear Summary")).toBeInTheDocument();
+    expect(screen.getByText("1 / 14 slots equipped")).toBeInTheDocument();
+    expect(screen.getByText("Active Sets")).toBeInTheDocument();
+    expect(screen.getByText("Quality Mix")).toBeInTheDocument();
+    expect(screen.getByText("Traits")).toBeInTheDocument();
+    expect(screen.getByText("Divines (1)")).toBeInTheDocument();
+    // Roster card + detail header portraits exist (2 total), with no duplicate portrait in Gear tab
+    expect(screen.getAllByAltText(/High Elf portrait/i)).toHaveLength(2);
+    expect(screen.getAllByTitle("Change character portrait")).toHaveLength(1);
     const img = screen.getByAltText("Zaan's Visage");
     expect(img).toHaveAttribute(
       "src",
@@ -242,7 +254,7 @@ describe("CharactersView", () => {
 
     // Inspect item detail panel on slot click
     fireEvent.click(screen.getByText("Zaan's Visage").closest("button")!);
-    expect(screen.getByText("Divines")).toBeInTheDocument();
+    expect(screen.getAllByText("Divines").length).toBeGreaterThanOrEqual(1);
 
     // Switch to Appearance tab
     fireEvent.click(screen.getByRole("button", { name: /Appearance/i }));
@@ -492,27 +504,50 @@ describe("CharactersView", () => {
     expect(mockRefreshAll).toHaveBeenCalledTimes(2);
   });
 
-  it("displays and edits character tags inline in the details header", () => {
+  it("displays tags as a tag cloud by default and reveals TagInput on Edit / Add tags", async () => {
     useCharacterStore.setState({
       characters: [
         {
           ...sampleCharacter,
+          key: "char:NA-Valmorian",
+          name: "Valmorian",
           tags: ["role:dps", "environment:pve"],
           role: "dps",
           environment: "pve",
         } as any,
+        {
+          ...sampleCharacter,
+          key: "char:NA-Untagged",
+          name: "UntaggedAlt",
+          tags: [],
+          role: "",
+          environment: "",
+        } as any,
       ],
+      selectedKey: "char:NA-Valmorian",
     });
 
     render(<CharactersView />);
 
+    // Default state shows tag cloud without the Add tag... combobox
+    expect(screen.getByTestId("character-tag-cloud")).toBeInTheDocument();
     expect(screen.getAllByText("dps").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("pve").length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByLabelText("Character Tags")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Remove tag role:dps" }),
+    ).not.toBeInTheDocument();
+
+    // Click Edit to reveal the TagInput editor
+    fireEvent.click(
+      screen.getByRole("button", { name: /Edit character tags/i }),
+    );
+    expect(screen.getByLabelText("Character Tags")).toBeInTheDocument();
 
     fireEvent.click(
       screen.getByRole("button", { name: "Remove tag role:dps" }),
     );
-    expect(mockSetCharacterTags).toHaveBeenCalledWith(sampleCharacter.key, [
+    expect(mockSetCharacterTags).toHaveBeenCalledWith("char:NA-Valmorian", [
       "environment:pve",
     ]);
 
@@ -520,11 +555,40 @@ describe("CharactersView", () => {
     fireEvent.change(tagInput, { target: { value: "trial-ready" } });
     fireEvent.keyDown(tagInput, { key: "," });
 
-    expect(mockSetCharacterTags).toHaveBeenCalledWith(sampleCharacter.key, [
+    expect(mockSetCharacterTags).toHaveBeenCalledWith("char:NA-Valmorian", [
       "role:dps",
       "environment:pve",
       "trial-ready",
     ]);
+
+    // Click Done to collapse back to the tag cloud
+    fireEvent.click(screen.getByRole("button", { name: /^Done$/i }));
+    expect(screen.queryByLabelText("Character Tags")).not.toBeInTheDocument();
+    expect(screen.getByTestId("character-tag-cloud")).toBeInTheDocument();
+
+    // Switch to untagged character -> shows Add tags link and opens TagInput on click
+    fireEvent.click(screen.getByText("UntaggedAlt").closest("button")!);
+    const addTagsBtn = await screen.findByRole("button", {
+      name: /Add character tags/i,
+    });
+    expect(addTagsBtn).toHaveTextContent(/Add tags/i);
+    fireEvent.click(addTagsBtn);
+    expect(screen.getByLabelText("Character Tags")).toBeInTheDocument();
+  });
+
+  it("renders bundled companion portraits even when remote_media is disabled", () => {
+    useSettingsStore.setState({
+      config: { load_remote_media: false } as any,
+    });
+
+    render(<CharactersView />);
+    fireEvent.click(screen.getByRole("button", { name: /Companions \(2\/3\)/i }));
+
+    const isobelPortraits = screen.getAllByAltText("Isobel Veloise");
+    expect(isobelPortraits.length).toBeGreaterThanOrEqual(2);
+    isobelPortraits.forEach((img) => {
+      expect(img.getAttribute("src")).toBeTruthy();
+    });
   });
 
   it("filters character roster by tag, untagged, and search query", () => {

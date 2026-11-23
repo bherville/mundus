@@ -32,6 +32,7 @@ export interface TagInputProps {
   compact?: boolean;
   ariaLabel?: string;
   maxTags?: number;
+  autoFocus?: boolean;
   className?: string;
 }
 
@@ -45,6 +46,7 @@ export const TagInput: React.FC<TagInputProps> = ({
   compact = false,
   ariaLabel,
   maxTags = MAX_TAGS_PER_ENTITY,
+  autoFocus = false,
   className = "",
 }) => {
   const { t } = useTranslation();
@@ -201,6 +203,7 @@ export const TagInput: React.FC<TagInputProps> = ({
           ))}
           <ComboboxInput
             ref={inputRef}
+            autoFocus={autoFocus}
             aria-label={
               ariaLabel ||
               t("tags.inputAriaLabel", { defaultValue: "Add tag" })
