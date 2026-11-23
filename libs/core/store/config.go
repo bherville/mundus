@@ -127,8 +127,9 @@ type Config struct {
 	MCPHTTPPort              int                            `json:"mcp_http_port" mapstructure:"mcp_http_port"`
 	MCPAuthToken             string                         `json:"mcp_http_token,omitempty" mapstructure:"mcp_http_token"`
 	MCPAllowWrites           bool                           `json:"mcp_allow_writes" mapstructure:"mcp_allow_writes"`
-	CharactersAutoPortrait   bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
-	CharacterTags            map[string]domain.CharacterTags `json:"character_tags,omitempty" mapstructure:"character_tags"`
+	CharactersAutoPortrait     bool                           `json:"characters_auto_portrait" mapstructure:"characters_auto_portrait"`
+	HiddenMountPetCharacters   []string                       `json:"hidden_mount_pet_characters,omitempty" mapstructure:"hidden_mount_pet_characters"`
+	CharacterTags              map[string]domain.CharacterTags `json:"character_tags,omitempty" mapstructure:"character_tags"`
 	AddonTags                map[string][]string            `json:"addon_tags,omitempty" mapstructure:"addon_tags"`
 	CharacterAutoSwitch      domain.CharacterAutoSwitchConfig `json:"character_auto_switch" mapstructure:"character_auto_switch"`
 	FeedbackEnabled          bool                           `json:"feedback_enabled" mapstructure:"feedback_enabled"`

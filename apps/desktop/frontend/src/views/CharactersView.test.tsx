@@ -585,4 +585,99 @@ describe("CharactersView", () => {
       screen.getByRole("heading", { name: /Automatic Profile Switching/i }),
     ).toBeInTheDocument();
   });
+
+  it("displays active mount and non-combat pet and persists per-character hide/show toggles", async () => {
+    const mockUpdateConfig = vi.fn().mockImplementation(async (updates: any) => {
+      const prev = useSettingsStore.getState().config || {};
+      useSettingsStore.setState({
+        config: { ...prev, ...updates } as any,
+      });
+    });
+
+    useSettingsStore.setState({
+      config: {
+        load_remote_media: true,
+        hidden_mount_pet_characters: [],
+      } as any,
+      updateConfig: mockUpdateConfig,
+    });
+
+    const charA = {
+      ...sampleCharacter,
+      key: "char:NA Megaserver-Valmorian",
+      name: "Valmorian",
+      active_mount: {
+        category: "mount",
+        id: 1234,
+        name: "Senche-Raht",
+        icon_url: "https://eso-hub.com/storage/icons/mount_senche_raht.png",
+      },
+      active_non_combat_pet: {
+        category: "non_combat_pet",
+        id: 5678,
+        name: "Bantam Guar",
+        icon_url: "https://eso-hub.com/storage/icons/pet_bantam_guar.png",
+      },
+    };
+    const charB = {
+      ...sampleCharacter,
+      key: "char:NA Megaserver-Lyra",
+      name: "Lyra",
+      active_mount: {
+        category: "mount",
+        id: 2222,
+        name: "White Mane Horse",
+        icon_url: "https://eso-hub.com/storage/icons/mount_horse_white.png",
+      },
+      active_non_combat_pet: {
+        category: "non_combat_pet",
+        id: 3333,
+        name: "Pocket Mammoth",
+        icon_url: "https://eso-hub.com/storage/icons/pet_pocket_mammoth.png",
+      },
+    };
+
+    useCharacterStore.setState({
+      characters: [charA as any, charB as any],
+      selectedKey: charA.key,
+    });
+
+    render(<CharactersView />);
+
+    expect(screen.getByText("Senche-Raht")).toBeInTheDocument();
+    expect(screen.getByText("Bantam Guar")).toBeInTheDocument();
+
+    // Hide on Character A
+    fireEvent.click(screen.getByRole("button", { name: /^Hide$/i }));
+    await waitFor(() => {
+      expect(mockUpdateConfig).toHaveBeenCalledWith({
+        hidden_mount_pet_characters: [charA.key],
+      });
+    });
+    expect(screen.queryByText("Senche-Raht")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Show Active Mount & Pet/i }),
+    ).toBeInTheDocument();
+
+    // Switch to Character B — remains expanded and visible
+    fireEvent.click(screen.getByText("Lyra").closest("button")!);
+    useCharacterStore.setState({ selectedKey: charB.key });
+    await waitFor(() => {
+      expect(screen.getByText("White Mane Horse")).toBeInTheDocument();
+      expect(screen.getByText("Pocket Mammoth")).toBeInTheDocument();
+    });
+
+    // Switch back to Character A and re-show
+    useCharacterStore.setState({ selectedKey: charA.key });
+    const showBtn = await screen.findByRole("button", {
+      name: /Show Active Mount & Pet/i,
+    });
+    fireEvent.click(showBtn);
+    await waitFor(() => {
+      expect(mockUpdateConfig).toHaveBeenCalledWith({
+        hidden_mount_pet_characters: [],
+      });
+    });
+    expect(screen.getByText("Senche-Raht")).toBeInTheDocument();
+  });
 });

@@ -23,8 +23,10 @@ import { useTranslation } from "react-i18next";
 import { useCharacterStore } from "../stores/characterStore";
 import { useAddonStore } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
+import { useSettingsStore } from "../stores/settingsStore";
 import { CharacterCard } from "../components/characters/CharacterCard";
 import { CharacterPortrait } from "../components/characters/CharacterPortrait";
+import { ActiveMountPetStrip } from "../components/characters/ActiveMountPetStrip";
 import { PaperDoll } from "../components/characters/PaperDoll";
 import { StatsPanel } from "../components/characters/StatsPanel";
 import { AppearancePanel } from "../components/characters/AppearancePanel";
@@ -56,6 +58,7 @@ export const CharactersView: React.FC = () => {
   } = useCharacterStore();
   const { installAddon } = useAddonStore();
   const { effectiveLinks, fetchProfileLinks } = useProfileStore();
+  const { config, updateConfig } = useSettingsStore();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [accountFilter, setAccountFilter] = useState<string>("all");
@@ -63,6 +66,7 @@ export const CharactersView: React.FC = () => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [autoSwitchOpen, setAutoSwitchOpen] = useState(false);
   const [installingAdvisor, setInstallingAdvisor] = useState(false);
+  const [savingMountPetPref, setSavingMountPetPref] = useState(false);
 
   useEffect(() => {
     refreshAll();
@@ -164,6 +168,36 @@ export const CharactersView: React.FC = () => {
   const selectedCompanionsScanned = Boolean(
     selectedCharacter?.companions?.scanned || selectedCompanionOwnedCount > 0,
   );
+
+  const isMountPetHidden = useMemo(() => {
+    if (!selectedCharacter) return false;
+    const keyLower = selectedCharacter.key.toLowerCase();
+    return (config?.hidden_mount_pet_characters || []).some(
+      (k) => k.toLowerCase() === keyLower,
+    );
+  }, [config?.hidden_mount_pet_characters, selectedCharacter]);
+
+  const handleToggleMountPetVisibility = async () => {
+    if (!selectedCharacter || savingMountPetPref) return;
+    setSavingMountPetPref(true);
+    try {
+      const keyLower = selectedCharacter.key.toLowerCase();
+      const current = config?.hidden_mount_pet_characters || [];
+      const exists = current.some((k) => k.toLowerCase() === keyLower);
+      const nextKeys = exists
+        ? current.filter((k) => k.toLowerCase() !== keyLower)
+        : [...current, selectedCharacter.key];
+      await updateConfig({ hidden_mount_pet_characters: nextKeys });
+    } catch (err: any) {
+      toast.error(
+        `${t("characters.mountPet.saveError", {
+          defaultValue: "Failed to update mount and pet visibility",
+        })}: ${err?.message || String(err)}`,
+      );
+    } finally {
+      setSavingMountPetPref(false);
+    }
+  };
 
   const handleInstallAdvisor = async () => {
     setInstallingAdvisor(true);
@@ -453,6 +487,13 @@ export const CharactersView: React.FC = () => {
                           .join(" · ") || "Character details pending in-game scan"}
                       </p>
                     </div>
+
+                    <ActiveMountPetStrip
+                      character={selectedCharacter}
+                      hidden={isMountPetHidden}
+                      onToggleHidden={handleToggleMountPetVisibility}
+                      saving={savingMountPetPref}
+                    />
 
                     <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs text-eso-stone">
                       {selectedCharacter.account_name && (

@@ -338,6 +338,18 @@
       "switchedToast": "{{name}} aktualisiert und Profil „{{profile}}“ angewendet.",
       "tagsUpdatedToast": "Tags für {{name}} aktualisiert.",
       "missingProfileToast": "Tags für {{name}} aktualisiert, aber Auto-Wechsel übersprungen: {{error}}"
+    },
+    "mountPet": {
+      "sectionLabel": "Aktives Reittier & Begleiter",
+      "mountLabel": "Reittier",
+      "petLabel": "Begleiter",
+      "noneActive": "Keines aktiv",
+      "notScanned": "Nicht gescannt",
+      "hideButton": "Ausblenden",
+      "hideTooltip": "Aktives Reittier und Begleiter für diesen Charakter ausblenden",
+      "showButton": "Aktives Reittier & Begleiter anzeigen",
+      "showTooltip": "Aktives Reittier und Begleiter für diesen Charakter anzeigen",
+      "saveError": "Sichtbarkeit für Reittier und Begleiter konnte nicht gespeichert werden"
     }
   },
   "addons": {

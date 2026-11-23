@@ -3,7 +3,7 @@ id: characters
 title: "Character Showcase"
 category: scopes-profiles
 summary: "Inspect your ESO characters, combat stats, equipped gear paper-doll, active cosmetics, and local portraits."
-tags: [characters, showcase, stats, equipment, gear, appearance, companions, portraits, screenshots, advisor, roles, environment, auto-switch, dps, healer, tank, pve, pvp]
+tags: [characters, showcase, stats, equipment, gear, appearance, mount, non-combat-pet, pet, companions, portraits, screenshots, advisor, roles, environment, auto-switch, dps, healer, tank, pve, pvp]
 relatedViews: [characters, dashboard, profiles]
 cliCommand: mundus-cli characters list
 order: 35
@@ -36,7 +36,15 @@ Each character card shows a data completeness badge:
 
 - **Overview & Stats**: Displays spent attribute points (Magicka, Health, Stamina), resources and recoveries, offensive power/critical/penetration, and defensive resistances.
 - **Gear Paper-Doll**: Arranges equipped armor, jewelry, and primary/backup weapons by slot with item quality borders and active set piece counts. Click any slot to inspect its trait, enchantment, and level/CP.
-- **Appearance**: Lists your character's active Outfit slot and equipped cosmetic collectibles (costume, hat, hair, skin, markings, polymorph, mount, and non-combat pet).
+- **Appearance**: Lists your character's active Outfit slot and equipped cosmetic collectibles (costume, hat, hair, skin, markings, and polymorph).
+
+## Active Mount & Non-Combat Pet {#active-mount-non-combat-pet}
+
+- **Active-Only Scanning**: During character scans, Mundus Advisor captures only each character's single currently active **Mount** and single currently active **Non-Combat Pet**—never your full mount or pet collections.
+- **Profile Header Strip**: Both appear directly beneath the `Race · Gender · Class · Alliance` metadata row on your Character Profile so they remain visible regardless of which detail tab (`Overview`, `Gear`, `Stats & Attributes`, `Appearance`, `Companions`) you open. Unscanned characters show `Not scanned`, while scanned characters without an active mount or pet show `None active`.
+- **In-Game Reference Icons & Privacy**: Item thumbnails load from `eso-hub.com` only when **Load Remote Addon Media** (`remote_media`) is enabled in **Settings -> Privacy**. When disabled, Mundus displays local fallback icons with zero outbound requests.
+- **Per-Character Show/Hide Option**: Use the **Hide** button in the Active Mount & Non-Combat Pet header to collapse the strip for an individual character without affecting the rest of your roster. Click **Show Active Mount & Pet** on that character at any time to restore it.
+- **CLI Inspection**: View active mounts and pets in the terminal via `mundus-cli characters show "<name>"` or add `--show-mount-pet` to `mundus-cli characters list`.
 
 ## Companions & Companion Gear Paper-Doll {#companions}
 
@@ -77,8 +85,9 @@ Organize your roster with structured or free-form **Character Tags** right from 
 ## Command Line Parity {#cli}
 
 ```bash
-# List all characters (or filter by tag or untagged)
+# List all characters (or filter by tag or untagged, optionally showing mount & pet columns)
 mundus-cli characters list
+mundus-cli characters list --show-mount-pet
 mundus-cli characters list --tag role:dps --tag environment:pve
 mundus-cli characters list --untagged
 
@@ -94,7 +103,8 @@ mundus-cli characters auto-switch map "healer+pve" "Trial Healer"
 mundus-cli characters auto-switch enable
 mundus-cli characters auto-switch disable
 
-# Inspect a character's gear, stats, or companions
+# Inspect a character's overview (including active mount & pet), gear, stats, or companions
+mundus-cli characters show "Valmorian"
 mundus-cli characters show "Valmorian" --section gear
 mundus-cli characters show "Valmorian" --section stats
 mundus-cli characters show "Valmorian" --section companions

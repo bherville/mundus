@@ -685,6 +685,8 @@ export namespace characters {
 	    stats?: Record<string, number>;
 	    equipment?: EquippedItem[];
 	    appearance: Appearance;
+	    active_mount?: CollectibleEntry;
+	    active_non_combat_pet?: CollectibleEntry;
 	    companions: CharacterCompanions;
 	    portrait: PortraitRef;
 	    tags?: string[];
@@ -718,6 +720,8 @@ export namespace characters {
 	        this.stats = source["stats"];
 	        this.equipment = this.convertValues(source["equipment"], EquippedItem);
 	        this.appearance = this.convertValues(source["appearance"], Appearance);
+	        this.active_mount = this.convertValues(source["active_mount"], CollectibleEntry);
+	        this.active_non_combat_pet = this.convertValues(source["active_non_combat_pet"], CollectibleEntry);
 	        this.companions = this.convertValues(source["companions"], CharacterCompanions);
 	        this.portrait = this.convertValues(source["portrait"], PortraitRef);
 	        this.tags = source["tags"];
@@ -3066,6 +3070,7 @@ export namespace store {
 	    mcp_http_token?: string;
 	    mcp_allow_writes: boolean;
 	    characters_auto_portrait: boolean;
+	    hidden_mount_pet_characters?: string[];
 	    character_tags?: Record<string, domain.CharacterTags>;
 	    addon_tags?: Record<string, Array<string>>;
 	    character_auto_switch: domain.CharacterAutoSwitchConfig;
@@ -3174,6 +3179,7 @@ export namespace store {
 	        this.mcp_http_token = source["mcp_http_token"];
 	        this.mcp_allow_writes = source["mcp_allow_writes"];
 	        this.characters_auto_portrait = source["characters_auto_portrait"];
+	        this.hidden_mount_pet_characters = source["hidden_mount_pet_characters"];
 	        this.character_tags = this.convertValues(source["character_tags"], domain.CharacterTags, true);
 	        this.addon_tags = source["addon_tags"];
 	        this.character_auto_switch = this.convertValues(source["character_auto_switch"], domain.CharacterAutoSwitchConfig);

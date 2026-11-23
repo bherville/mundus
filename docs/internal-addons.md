@@ -64,3 +64,34 @@ The workspace uses a set of automated scripts to manage addons without manual in
 
 4. **GitLab Release:**
    The release job uploads these generated `.zip` and `.sha256` files as official release assets automatically.
+
+---
+
+## Character Showcase SavedVariables Contract (`MundusAdvisor.lua`)
+
+Because the `MundusAdvisor` addon Lua source is packaged outside this repository, this section documents the SavedVariables contract expected by `libs/core/characters/parser.go`.
+
+### Active Mount & Non-Combat Pet (Active-Only Scan)
+
+To keep SavedVariables lightweight and avoid scanning full collectible catalogs, `MundusAdvisor` must record **only** the character's currently active Mount and currently active Non-Combat Pet:
+
+```lua
+-- Active-only scan (never iterate all owned mounts or pets)
+local mountId = GetActiveCollectibleByType(COLLECTIBLE_CATEGORY_TYPE_MOUNT)
+if mountId and mountId > 0 then
+  local name, _, icon = GetCollectibleInfo(mountId)
+  charEntry.activeMount = { id = mountId, name = zo_strformat("<<1>>", name), icon = icon }
+else
+  charEntry.activeMount = nil
+end
+
+local petId = GetActiveCollectibleByType(COLLECTIBLE_CATEGORY_TYPE_VANITY_PET)
+if petId and petId > 0 then
+  local name, _, icon = GetCollectibleInfo(petId)
+  charEntry.activeNonCombatPet = { id = petId, name = zo_strformat("<<1>>", name), icon = icon }
+else
+  charEntry.activeNonCombatPet = nil
+end
+```
+
+For backward compatibility, the Go parser also promotes `appearance.active.mount` and `appearance.active.non_combat_pet` (`nonCombatPet`, `vanity_pet`, `vanityPet`, `pet`) when top-level `activeMount` / `activeNonCombatPet` fields are absent, and deduplicates them from `Appearance.Active`.

@@ -63,6 +63,16 @@ func TestCharactersCLI(t *testing.T) {
 								["equipment"] = {
 									["2"] = { ["slot"] = 2, ["name"] = "Cuirass of Yolnahkriin", ["quality"] = 5, ["setName"] = "Claw of Yolnahkriin" },
 								},
+								["activeMount"] = {
+									["id"] = 4100,
+									["name"] = "Frostbane Sabre Cat^Mx",
+									["icon"] = "/esoui/art/icons/mount_frostbane_sabrecat.dds",
+								},
+								["activeNonCombatPet"] = {
+									["id"] = 4200,
+									["name"] = "Pocket Mammoth^n",
+									["icon"] = "/esoui/art/icons/pet_pocket_mammoth.dds",
+								},
 								["companions"] = {
 									["activeId"] = 1,
 									["activeName"] = "Bastian Hallix",
@@ -118,7 +128,7 @@ func TestCharactersCLI(t *testing.T) {
 	OutWriter = &buf
 	viper.Set("output", "json")
 
-	if err := runCharactersList(mgr, "", "", "", nil, false); err != nil {
+	if err := runCharactersList(mgr, "", "", "", nil, false, false); err != nil {
 		t.Fatalf("runCharactersList failed: %v", err)
 	}
 	var listed []characters.Character
@@ -127,6 +137,42 @@ func TestCharactersCLI(t *testing.T) {
 	}
 	if len(listed) != 1 || listed[0].Name != "Lyra Storm" || listed[0].ChampionPoints != 810 || listed[0].Companions.ActiveName != "Bastian Hallix" {
 		t.Fatalf("unexpected CLI list output: %+v", listed)
+	}
+	if listed[0].ActiveMount == nil || listed[0].ActiveMount.Name != "Frostbane Sabre Cat" || listed[0].ActiveMount.IconURL != "https://eso-hub.com/storage/icons/mount_frostbane_sabrecat.png" {
+		t.Fatalf("unexpected CLI list ActiveMount: %+v", listed[0].ActiveMount)
+	}
+	if listed[0].ActiveNonCombatPet == nil || listed[0].ActiveNonCombatPet.Name != "Pocket Mammoth" || listed[0].ActiveNonCombatPet.IconURL != "https://eso-hub.com/storage/icons/pet_pocket_mammoth.png" {
+		t.Fatalf("unexpected CLI list ActiveNonCombatPet: %+v", listed[0].ActiveNonCombatPet)
+	}
+
+	buf.Reset()
+	viper.Set("output", "table")
+	if err := runCharactersList(mgr, "", "", "", nil, false, true); err != nil {
+		t.Fatalf("runCharactersList --show-mount-pet failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "MOUNT") || !strings.Contains(buf.String(), "Frostbane Sabre Cat") || !strings.Contains(buf.String(), "Pocket Mammoth") {
+		t.Fatalf("expected list table with --show-mount-pet to include MOUNT/PET values, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	if err := runCharactersShow(mgr, "Lyra Storm", "all"); err != nil {
+		t.Fatalf("runCharactersShow all failed: %v", err)
+	}
+	if !strings.Contains(buf.String(), "Active Mount") || !strings.Contains(buf.String(), "Frostbane Sabre Cat") || !strings.Contains(buf.String(), "Active Non-Combat Pet") || !strings.Contains(buf.String(), "Pocket Mammoth") {
+		t.Fatalf("expected show all table output to include active mount & pet, got:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	viper.Set("output", "json")
+	if err := runCharactersShow(mgr, "Lyra Storm", "all"); err != nil {
+		t.Fatalf("runCharactersShow all json failed: %v", err)
+	}
+	var shown characters.Character
+	if err := json.Unmarshal(buf.Bytes(), &shown); err != nil {
+		t.Fatalf("invalid show json output: %v\n%s", err, buf.String())
+	}
+	if shown.ActiveMount == nil || shown.ActiveMount.Name != "Frostbane Sabre Cat" || shown.ActiveNonCombatPet == nil || shown.ActiveNonCombatPet.Name != "Pocket Mammoth" {
+		t.Fatalf("expected show json to include active_mount and active_non_combat_pet, got %+v", shown)
 	}
 
 	buf.Reset()
@@ -384,7 +430,7 @@ func TestCharactersCLI_TagsFilteringAndAutoSwitch(t *testing.T) {
 	// Filter list by --role dps, --tag trial-ready, and --untagged
 	buf.Reset()
 	viper.Set("output", "json")
-	if err := runCharactersList(mgr, "", "dps", "", []string{"trial-ready"}, false); err != nil {
+	if err := runCharactersList(mgr, "", "dps", "", []string{"trial-ready"}, false, false); err != nil {
 		t.Fatalf("runCharactersList --role dps --tag trial-ready failed: %v", err)
 	}
 	var dpsChars []characters.Character
@@ -396,7 +442,7 @@ func TestCharactersCLI_TagsFilteringAndAutoSwitch(t *testing.T) {
 	}
 
 	buf.Reset()
-	if err := runCharactersList(mgr, "", "", "", nil, true); err != nil {
+	if err := runCharactersList(mgr, "", "", "", nil, true, false); err != nil {
 		t.Fatalf("runCharactersList --untagged failed: %v", err)
 	}
 	var unassigned []characters.Character
