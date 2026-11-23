@@ -82,6 +82,8 @@ export function GetAddonScopes():Promise<domain.AddonScopes>;
 
 export function GetAddonShareLinks(arg1:string):Promise<main.ShareLinksResult>;
 
+export function GetAddonsExport(arg1:string):Promise<string>;
+
 export function GetAppChangelog():Promise<string>;
 
 export function GetAuthorAddons(arg1:string,arg2:string):Promise<Array<domain.AddonMetadata>>;

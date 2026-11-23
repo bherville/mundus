@@ -70,9 +70,15 @@ vi.mock("../components/help/HelpButton", () => ({
 
 describe("InstalledView action menu export consolidation", () => {
   const mockExportAddons = vi.fn().mockResolvedValue("/tmp/addons.json");
+  const mockGetAddonsExport = vi.fn().mockResolvedValue("# Mundus Installed Addons — AI Summary\n");
 
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: vi.fn().mockResolvedValue(undefined),
+      },
+    });
 
     useAddonStore.setState({
       installed: [
@@ -99,6 +105,7 @@ describe("InstalledView action menu export consolidation", () => {
       isInstalling: false,
       upgradingAddons: new Set(),
       exportAddons: mockExportAddons,
+      getAddonsExport: mockGetAddonsExport,
       previewImportAddons: vi.fn(),
       queueImportSelected: vi.fn(),
       relinkAllAddons: vi.fn(),
@@ -145,17 +152,19 @@ describe("InstalledView action menu export consolidation", () => {
     fireEvent.click(screen.getByRole("button", { name: "More Actions" }));
   };
 
-  it("does not render Export as JSON or Export as CSV at the top level of the menu", () => {
+  it("does not render Export options at the top level of the menu", () => {
     render(<InstalledView />);
     openActionMenu();
 
     expect(screen.getByText("Share Addon List")).toBeInTheDocument();
+    expect(screen.queryByText("Copy AI Summary (Markdown)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Export as AI Summary (Markdown)")).not.toBeInTheDocument();
     expect(screen.queryByText("Export as JSON")).not.toBeInTheDocument();
     expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
     expect(screen.queryByText("Export")).not.toBeInTheDocument();
   });
 
-  it("reveals Export inside Share Addon List and exports JSON and CSV from the nested Export submenu", async () => {
+  it("reveals Export inside Share Addon List and triggers AI Summary (copy & file), JSON, and CSV exports", async () => {
     render(<InstalledView />);
     openActionMenu();
 
@@ -164,14 +173,39 @@ describe("InstalledView action menu export consolidation", () => {
     expect(screen.getByText("Copy Share Link")).toBeInTheDocument();
     expect(screen.getByText("Share with User...")).toBeInTheDocument();
     expect(screen.getByText("Export")).toBeInTheDocument();
+    expect(screen.queryByText("Copy AI Summary (Markdown)")).not.toBeInTheDocument();
+    expect(screen.queryByText("Export as AI Summary (Markdown)")).not.toBeInTheDocument();
     expect(screen.queryByText("Export as JSON")).not.toBeInTheDocument();
     expect(screen.queryByText("Export as CSV")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Export"));
 
+    expect(screen.getByText("Copy AI Summary (Markdown)")).toBeInTheDocument();
+    expect(screen.getByText("Export as AI Summary (Markdown)")).toBeInTheDocument();
     expect(screen.getByText("Export as JSON")).toBeInTheDocument();
     expect(screen.getByText("Export as CSV")).toBeInTheDocument();
 
+    fireEvent.click(screen.getByText("Copy AI Summary (Markdown)"));
+    await waitFor(() => {
+      expect(mockGetAddonsExport).toHaveBeenCalledWith("markdown");
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        "# Mundus Installed Addons — AI Summary\n",
+      );
+    });
+
+    // Reopen menu and test Export as AI Summary (Markdown)
+    openActionMenu();
+    fireEvent.click(screen.getByText("Share Addon List"));
+    fireEvent.click(screen.getByText("Export"));
+    fireEvent.click(screen.getByText("Export as AI Summary (Markdown)"));
+    await waitFor(() => {
+      expect(mockExportAddons).toHaveBeenCalledWith("markdown");
+    });
+
+    // Reopen menu and test Export as JSON
+    openActionMenu();
+    fireEvent.click(screen.getByText("Share Addon List"));
+    fireEvent.click(screen.getByText("Export"));
     fireEvent.click(screen.getByText("Export as JSON"));
     await waitFor(() => {
       expect(mockExportAddons).toHaveBeenCalledWith("json");
@@ -208,6 +242,8 @@ describe("InstalledView action menu export consolidation", () => {
     expect(screen.queryByText("Share with User...")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Export"));
+    expect(screen.getByText("Copy AI Summary (Markdown)")).toBeInTheDocument();
+    expect(screen.getByText("Export as AI Summary (Markdown)")).toBeInTheDocument();
     expect(screen.getByText("Export as JSON")).toBeInTheDocument();
     expect(screen.getByText("Export as CSV")).toBeInTheDocument();
   });

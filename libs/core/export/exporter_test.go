@@ -21,7 +21,18 @@ func TestGetExporter(t *testing.T) {
 		t.Errorf("Expected FormatCSV, got %v", ex2.Format())
 	}
 
-	// 3. Unsupported
+	// 3. Markdown & aliases (including case/whitespace normalization)
+	for _, input := range []string{"markdown", "md", "ai-markdown", " MARKDOWN ", "Md"} {
+		exMd, err := GetExporter(input)
+		if err != nil {
+			t.Fatalf("GetExporter %q failed: %v", input, err)
+		}
+		if exMd.Format() != FormatMarkdown {
+			t.Errorf("GetExporter(%q): expected FormatMarkdown, got %v", input, exMd.Format())
+		}
+	}
+
+	// 4. Unsupported
 	_, err = GetExporter("unsupported")
 	if err == nil {
 		t.Error("Expected error for unsupported format, got nil")

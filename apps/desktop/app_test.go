@@ -18,6 +18,7 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/account"
 	"gitlab.com/bherville/mundus/libs/core/backup"
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/export"
 	"gitlab.com/bherville/mundus/libs/core/feedback"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/privacy"
@@ -1320,5 +1321,99 @@ func TestApp_QueueCreateBackupToDestinations_PrivacyGuard(t *testing.T) {
 	st.cfg.CloudBackupsEnabled = true
 	if err := app.QueueCreateBackupToDestinations("with-remote-ok", []string{"local", "dest-1"}); err != nil {
 		t.Fatalf("expected QueueCreateBackupToDestinations to succeed when cloud_backups enabled, got %v", err)
+	}
+}
+
+func TestApp_AddonsExport_FormatsAndDialogOptions(t *testing.T) {
+	cases := []struct {
+		format          string
+		wantFilename    string
+		wantDisplayName string
+		wantPattern     string
+	}{
+		{"json", "mundus-addons.json", "JSON Files (*.json)", "*.json"},
+		{"csv", "mundus-addons.csv", "CSV Files (*.csv)", "*.csv"},
+		{"markdown", "mundus-addons-ai-summary.md", "AI Summary Markdown (*.md)", "*.md"},
+		{"md", "mundus-addons-ai-summary.md", "AI Summary Markdown (*.md)", "*.md"},
+		{"ai-markdown", "mundus-addons-ai-summary.md", "AI Summary Markdown (*.md)", "*.md"},
+	}
+
+	for _, tc := range cases {
+		ex, err := export.GetExporter(tc.format)
+		if err != nil {
+			t.Fatalf("GetExporter(%q) failed: %v", tc.format, err)
+		}
+		opts := exportAddonsSaveDialogOptions(ex)
+		if opts.DefaultFilename != tc.wantFilename {
+			t.Errorf("format %q: expected filename %q, got %q", tc.format, tc.wantFilename, opts.DefaultFilename)
+		}
+		if len(opts.Filters) != 1 || opts.Filters[0].DisplayName != tc.wantDisplayName || opts.Filters[0].Pattern != tc.wantPattern {
+			t.Errorf("format %q: unexpected filters %+v", tc.format, opts.Filters)
+		}
+	}
+
+	tmpDir := t.TempDir()
+	addonsDir := filepath.Join(tmpDir, "AddOns")
+	addonFolder := filepath.Join(addonsDir, "SampleAddon")
+	if err := os.MkdirAll(addonFolder, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(addonFolder, "SampleAddon.txt"), []byte("## Title: Sample Addon\n## Author: Dev\n## Version: 1.2.3\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(addonFolder, "mundus.json"), []byte(`{"id":"77","name":"Sample Addon","author":"Dev","version":"1.2.3","changelog":"VERBOSE_CHANGELOG_TEXT"}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	mock := &mockStore{
+		cfg: store.Config{
+			AddonPath:      addonsDir,
+			DefaultContext: "Live",
+			Contexts:       map[string]store.Context{"Live": {Name: "Live", AddonPath: addonsDir}},
+		},
+		installed: []domain.Addon{
+			{
+				Metadata: domain.AddonMetadata{
+					ID:        "77",
+					Name:      "Sample Addon",
+					Author:    "Dev",
+					Version:   "1.2.3",
+					ChangeLog: "VERBOSE_CHANGELOG_TEXT",
+				},
+				Status:        domain.StatusInstalled,
+				InstalledPath: addonFolder,
+				IsEnabled:     true,
+			},
+		},
+	}
+	app := &App{
+		storer: mock,
+		addonm: manager.New(&mockProvider{}, mock),
+	}
+
+	if _, err := app.GetAddonsExport("unsupported"); err == nil {
+		t.Fatal("expected error for unsupported format in GetAddonsExport")
+	}
+	if _, err := app.ExportAddons("unsupported"); err == nil {
+		t.Fatal("expected error for unsupported format in ExportAddons")
+	}
+
+	mdOut, err := app.GetAddonsExport("markdown")
+	if err != nil {
+		t.Fatalf("GetAddonsExport(markdown) failed: %v", err)
+	}
+	if !strings.Contains(mdOut, "# Mundus Installed Addons — AI Summary") || !strings.Contains(mdOut, "Sample Addon") {
+		t.Fatalf("unexpected markdown export output:\n%s", mdOut)
+	}
+	if strings.Contains(mdOut, "VERBOSE_CHANGELOG_TEXT") || strings.Contains(mdOut, tmpDir) {
+		t.Fatalf("markdown export leaked changelog or temp directory path:\n%s", mdOut)
+	}
+
+	jsonOut, err := app.GetAddonsExport("json")
+	if err != nil {
+		t.Fatalf("GetAddonsExport(json) failed: %v", err)
+	}
+	if !strings.Contains(jsonOut, "VERBOSE_CHANGELOG_TEXT") {
+		t.Fatalf("expected JSON export to preserve full changelog, got:\n%s", jsonOut)
 	}
 }

@@ -2,6 +2,8 @@ package export
 
 import (
 	"fmt"
+	"strings"
+
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
@@ -9,8 +11,9 @@ import (
 type Format string
 
 const (
-	FormatJSON Format = "json"
-	FormatCSV  Format = "csv"
+	FormatJSON     Format = "json"
+	FormatCSV      Format = "csv"
+	FormatMarkdown Format = "markdown"
 )
 
 // Exporter defines the interface for an export generator.
@@ -23,11 +26,13 @@ type Exporter interface {
 
 // GetExporter returns an exporter instance for the given format.
 func GetExporter(format string) (Exporter, error) {
-	switch Format(format) {
-	case FormatJSON:
+	switch strings.ToLower(strings.TrimSpace(format)) {
+	case string(FormatJSON):
 		return &JSONExporter{}, nil
-	case FormatCSV:
+	case string(FormatCSV):
 		return &CSVExporter{}, nil
+	case string(FormatMarkdown), "md", "ai-markdown":
+		return &AIMarkdownExporter{}, nil
 	default:
 		return nil, fmt.Errorf("unsupported export format: %s", format)
 	}

@@ -676,6 +676,23 @@ mundus-cli enable [addon_dir] [flags]
 | `--sync-characters` | - | `true` | Sync to individual characters when enabling globally |
 | `--tag` | - | "" | Enable all installed addons matching this tag in the target scope |
 
+## `mundus-cli export`
+
+Export installed addons as JSON, CSV, or an AI Summary Markdown document
+
+Exports your installed addons list in full JSON, CSV, or a compact, token-efficient AI Summary Markdown format.
+
+```bash
+mundus-cli export [flags]
+```
+
+### Flags
+
+| Flag | Short | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `--file` | `-f` | "" | File path to save the export (writes to stdout if omitted) |
+| `--format` | `-F` | `json` | Export format: 'json', 'csv', or 'markdown' (aliases: 'md', 'ai-markdown') |
+
 ## `mundus-cli feedback`
 
 Submit bug reports, issues, and feature suggestions with privacy controls
