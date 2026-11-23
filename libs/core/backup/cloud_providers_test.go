@@ -623,3 +623,84 @@ func TestManager_MultiDestinationManualBackupUploadDeleteAndSync(t *testing.T) {
 		t.Fatalf("expected azure destination mirrored to rev 2, got err=%v manifest=%+v", err, m2Rem2Manifest)
 	}
 }
+
+func TestDisconnectCloudDestination_ParityAndJSON(t *testing.T) {
+	// 1. JSON marshaling of CloudDestination{UseAccount: false} must explicitly emit "use_account":false
+	rawJSON, err := json.Marshal(store.CloudDestination{
+		ID:         "od-1",
+		Provider:   "onedrive",
+		UseAccount: false,
+	})
+	if err != nil {
+		t.Fatalf("json.Marshal failed: %v", err)
+	}
+	if !strings.Contains(string(rawJSON), `"use_account":false`) {
+		t.Fatalf("expected JSON to contain %q, got %s", `"use_account":false`, string(rawJSON))
+	}
+
+	// 2. Disconnecting Google Drive & OneDrive clears OAuthToken and sets UseAccount = false
+	st := &mockStorerForBackup{
+		config: store.Config{
+			CloudBackupsEnabled:  true,
+			MundusAccountEnabled: true,
+			AccountSessionToken:  "session-tok",
+			AccountLinkedProviders: []store.AccountLinkedProvider{
+				{Provider: "google", AccountID: "g-1", HasDriveScope: true},
+				{Provider: "microsoft", AccountID: "ms-1", HasOneDriveScope: true},
+			},
+			CloudDestinations: []store.CloudDestination{
+				{
+					ID:         "gd-1",
+					Name:       "My Google Drive",
+					Provider:   "gdrive",
+					Enabled:    true,
+					UseAccount: true,
+					OAuthToken: `{"access_token":"tok"}`,
+				},
+				{
+					ID:         "od-1",
+					Name:       "My OneDrive",
+					Provider:   "onedrive",
+					Enabled:    true,
+					UseAccount: true,
+				},
+			},
+		},
+	}
+
+	if err := DisconnectCloudDestination(st, "gd-1"); err != nil {
+		t.Fatalf("DisconnectCloudDestination gd-1 failed: %v", err)
+	}
+	if err := DisconnectCloudDestination(st, "od-1"); err != nil {
+		t.Fatalf("DisconnectCloudDestination od-1 failed: %v", err)
+	}
+
+	cfg, err := st.GetConfig()
+	if err != nil {
+		t.Fatalf("GetConfig failed: %v", err)
+	}
+
+	gd, _, ok := cfg.FindCloudDestination("gd-1")
+	if !ok {
+		t.Fatal("expected gd-1 destination to remain configured")
+	}
+	if gd.OAuthToken != "" || gd.UseAccount {
+		t.Fatalf("expected gd-1 disconnected (OAuthToken empty, UseAccount false), got %+v", gd)
+	}
+
+	od, _, ok := cfg.FindCloudDestination("od-1")
+	if !ok {
+		t.Fatal("expected od-1 destination to remain configured")
+	}
+	if od.OAuthToken != "" || od.UseAccount {
+		t.Fatalf("expected od-1 disconnected (OAuthToken empty, UseAccount false), got %+v", od)
+	}
+
+	// 3. Disconnected destinations must not silently fall back to Mundus Account tokens
+	if _, err := GetGDriveClientForDestination(context.Background(), st, nil, gd); err == nil {
+		t.Fatal("expected error for disconnected gdrive destination")
+	}
+	if _, err := GetOneDriveClientForDestination(context.Background(), st, nil, od); err == nil {
+		t.Fatal("expected error for disconnected onedrive destination")
+	}
+}

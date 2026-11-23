@@ -244,15 +244,32 @@ export function getDefaultTopicForView(view?: string, subView?: string): string 
       case "appearance":
         return "settings-and-configuration#appearance";
       case "general":
+      case "general/startup":
+      case "general/automation":
+      case "general/prompts":
         return "settings-and-configuration#automation-and-prompts";
       case "directories":
         return "settings-and-configuration#directories-and-contexts";
+      case "account":
+      case "account/profile":
+        return "mundus-account#overview";
       case "backups":
-        return "backups-and-cloud#google-drive";
+      case "sync":
+      case "account/destinations":
+        return "backups-and-cloud#cloud-destinations";
+      case "account/categories":
+        return "backups-and-cloud#what-to-sync";
+      case "account/encryption":
+        return "backups-and-cloud#zero-knowledge-encryption";
       case "privacy":
         return "privacy-and-security#service-registry";
       case "advanced":
+      case "advanced/queue":
         return "settings-and-configuration#queue-and-rate-limits";
+      case "advanced/mcp":
+        return "ai-mcp-integration";
+      case "advanced/troubleshooting":
+        return "settings-and-configuration#orphaned-libraries";
       default:
         return "settings-and-configuration#appearance";
     }

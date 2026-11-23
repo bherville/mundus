@@ -355,9 +355,13 @@ func DisconnectCloudDestination(storer store.LocalStorer, destID string) error {
 	if err != nil {
 		return err
 	}
+	if len(cfg.CloudDestinations) == 0 {
+		cfg.CloudDestinations = cfg.EffectiveCloudDestinations()
+	}
 	for i := range cfg.CloudDestinations {
 		if cfg.CloudDestinations[i].ID == destID {
 			cfg.CloudDestinations[i].OAuthToken = ""
+			cfg.CloudDestinations[i].UseAccount = false
 			switch cfg.CloudDestinations[i].Provider {
 			case "gdrive":
 				if destID == store.LegacyDestinationID("gdrive") {
@@ -498,7 +502,7 @@ func GetGDriveClientForDestination(ctx context.Context, storer store.LocalStorer
 
 	guardedCtx := context.WithValue(ctx, oauth2.HTTPClient, newGuardedCloudHTTPClient(ctx, storer))
 
-	useAccount := dest.UseAccount || (dest.OAuthToken == "" && cfg.GDriveToken == "")
+	useAccount := dest.UseAccount
 	if useAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" && hasLinkedProvider(cfg, "google") {
 		client := resolveAccountClient(cfg, storer, accClient)
 		ts := oauth2.ReuseTokenSource(nil, &accountDriveTokenSource{
@@ -566,7 +570,7 @@ func GetOneDriveClientForDestination(ctx context.Context, storer store.LocalStor
 
 	guardedCtx := context.WithValue(ctx, oauth2.HTTPClient, newGuardedCloudHTTPClient(ctx, storer))
 
-	useAccount := dest.UseAccount || (dest.OAuthToken == "" && cfg.OneDriveToken == "")
+	useAccount := dest.UseAccount
 	if useAccount && privacy.IsEnabled(cfg, privacy.ServiceMundusAccount) && cfg.AccountSessionToken != "" && hasLinkedProvider(cfg, "microsoft") {
 		client := resolveAccountClient(cfg, storer, accClient)
 		ts := oauth2.ReuseTokenSource(nil, &accountOneDriveTokenSource{

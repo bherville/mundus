@@ -45,7 +45,7 @@ type CloudDestination struct {
 	AzureConfig *AzureStorageConfig `json:"azure_config,omitempty" mapstructure:"azure_config"`
 	OAuthToken  string              `json:"oauth_token,omitempty" mapstructure:"oauth_token"`
 	ClientID    string              `json:"client_id,omitempty" mapstructure:"client_id"`
-	UseAccount  bool                `json:"use_account,omitempty" mapstructure:"use_account"`
+	UseAccount  bool                `json:"use_account" mapstructure:"use_account"`
 }
 
 type Context struct {
