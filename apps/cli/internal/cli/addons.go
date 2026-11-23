@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 
 	"gitlab.com/bherville/mundus/libs/core/domain"
+	"gitlab.com/bherville/mundus/libs/core/export"
 	"gitlab.com/bherville/mundus/libs/core/manager"
 	"gitlab.com/bherville/mundus/libs/core/share"
 	"gitlab.com/bherville/mundus/libs/core/tags"
@@ -30,6 +31,8 @@ var (
 	tagSetFlag        string
 	tagClearFlag      bool
 	tagSyncProfiles   bool
+	exportFormat      string
+	exportFile        string
 )
 
 // forceWriter completely masks the underlying os.File from progressbar/v3
@@ -85,6 +88,10 @@ func init() {
 	_ = copyScopeCmd.MarkFlagRequired("from")
 	_ = copyScopeCmd.MarkFlagRequired("to")
 	rootCmd.AddCommand(copyScopeCmd)
+
+	exportCmd.Flags().StringVarP(&exportFormat, "format", "F", "json", "Export format: 'json', 'csv', or 'markdown' (aliases: 'md', 'ai-markdown')")
+	exportCmd.Flags().StringVarP(&exportFile, "file", "f", "", "File path to save the export (writes to stdout if omitted)")
+	rootCmd.AddCommand(exportCmd)
 }
 
 var (
@@ -867,5 +874,51 @@ var unlinkCmd = &cobra.Command{
 		}
 
 		Print(res, headers, rows)
+	},
+}
+
+var exportCmd = &cobra.Command{
+	Use:   "export",
+	Short: "Export installed addons as JSON, CSV, or an AI Summary Markdown document",
+	Long:  "Exports your installed addons list in full JSON, CSV, or a compact, token-efficient AI Summary Markdown format.",
+	Run: func(cmd *cobra.Command, args []string) {
+		exporter, err := export.GetExporter(exportFormat)
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		ctx, err := InitContext()
+		if err != nil {
+			PrintError(err)
+			return
+		}
+
+		addons, err := ctx.AddonManager.ListInstalled()
+		if err != nil {
+			PrintError(fmt.Errorf("failed to list installed addons: %w", err))
+			return
+		}
+
+		data, err := exporter.Export(addons)
+		if err != nil {
+			PrintError(fmt.Errorf("failed to export addons: %w", err))
+			return
+		}
+
+		if exportFile != "" {
+			if err := os.WriteFile(exportFile, data, 0644); err != nil {
+				PrintError(fmt.Errorf("failed to write export file: %w", err))
+				return
+			}
+			fmt.Fprintf(OutWriter, "Addons exported (%s) to: %s\n", exporter.Format(), exportFile)
+			return
+		}
+
+		out := string(data)
+		if !strings.HasSuffix(out, "\n") {
+			out += "\n"
+		}
+		fmt.Fprint(OutWriter, out)
 	},
 }

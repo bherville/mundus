@@ -208,3 +208,117 @@ func TestCLI_AddonTaggingListFilterAndBulkToggle(t *testing.T) {
 		t.Fatalf("expected AlphaAddon to stay enabled")
 	}
 }
+
+func TestCLI_Export(t *testing.T) {
+	tmpDir := t.TempDir()
+	t.Setenv("USERPROFILE", tmpDir)
+	t.Setenv("HOME", tmpDir)
+
+	liveDir := filepath.Join(tmpDir, "Documents", "Elder Scrolls Online", "live")
+	liveAddonDir := filepath.Join(liveDir, "AddOns")
+	_ = os.MkdirAll(filepath.Join(liveAddonDir, "AlphaAddon"), 0755)
+	_ = os.WriteFile(
+		filepath.Join(liveAddonDir, "AlphaAddon", "AlphaAddon.txt"),
+		[]byte("## Title: Alpha Addon\n## Author: Tester\n## Version: 2.0.0\n"),
+		0644,
+	)
+	_ = os.WriteFile(
+		filepath.Join(liveAddonDir, "AlphaAddon", "mundus.json"),
+		[]byte(`{"id":"123","name":"Alpha Addon","author":"Tester","version":"2.0.0","changelog":"CLI_VERBOSE_CHANGELOG"}`),
+		0644,
+	)
+	_ = os.WriteFile(
+		filepath.Join(liveDir, "AddOnSettings.txt"),
+		[]byte("#Version 101038\n#AddOnsEnabled 1\n#Default\nAlphaAddon 1\n"),
+		0644,
+	)
+
+	viper.Reset()
+	origOut := OutWriter
+	origErr := ErrWriter
+	defer func() {
+		OutWriter = origOut
+		ErrWriter = origErr
+		exportFormat = "json"
+		exportFile = ""
+	}()
+
+	var out, errBuf bytes.Buffer
+	OutWriter = &out
+	ErrWriter = &errBuf
+
+	// 1. JSON to stdout (preserves changelog)
+	rootCmd.SetArgs([]string{"export", "--format", "json"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("export --format json failed: %v", err)
+	}
+	var exported []domain.Addon
+	if err := json.Unmarshal(out.Bytes(), &exported); err != nil {
+		t.Fatalf("invalid json from export: %v\noutput:\n%s", err, out.String())
+	}
+	if len(exported) != 1 || exported[0].Metadata.ChangeLog != "CLI_VERBOSE_CHANGELOG" {
+		t.Fatalf("expected full JSON addon with changelog, got %+v", exported)
+	}
+
+	// 2. CSV to stdout
+	out.Reset()
+	rootCmd.SetArgs([]string{"export", "-F", "csv"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("export -F csv failed: %v", err)
+	}
+	if !strings.Contains(out.String(), "Name,Author,Version,Status,Installed Path,ESOUI ID,Dependencies,Ignored") ||
+		!strings.Contains(out.String(), "Alpha Addon,Tester,2.0.0") {
+		t.Fatalf("unexpected csv output:\n%s", out.String())
+	}
+
+	// 3. Markdown (and md alias) to stdout (omits changelog and full path)
+	out.Reset()
+	rootCmd.SetArgs([]string{"export", "--format", "markdown"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("export --format markdown failed: %v", err)
+	}
+	mdOut := out.String()
+	if !strings.Contains(mdOut, "# Mundus Installed Addons — AI Summary") || !strings.Contains(mdOut, "Alpha Addon") {
+		t.Fatalf("unexpected markdown output:\n%s", mdOut)
+	}
+	if strings.Contains(mdOut, "CLI_VERBOSE_CHANGELOG") || strings.Contains(mdOut, tmpDir) {
+		t.Fatalf("markdown export leaked changelog or temp directory:\n%s", mdOut)
+	}
+
+	out.Reset()
+	rootCmd.SetArgs([]string{"export", "-F", "md"})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("export -F md failed: %v", err)
+	}
+	if !strings.Contains(out.String(), "# Mundus Installed Addons — AI Summary") {
+		t.Fatalf("expected markdown output for -F md, got:\n%s", out.String())
+	}
+
+	// 4. Write to --file
+	out.Reset()
+	destPath := filepath.Join(tmpDir, "addons-ai.md")
+	rootCmd.SetArgs([]string{"export", "--format", "markdown", "--file", destPath})
+	if err := rootCmd.Execute(); err != nil {
+		t.Fatalf("export --file failed: %v", err)
+	}
+	if !strings.Contains(out.String(), destPath) {
+		t.Fatalf("expected confirmation message with path %q, got %q", destPath, out.String())
+	}
+	fileBytes, readErr := os.ReadFile(destPath)
+	if readErr != nil {
+		t.Fatalf("failed to read exported file: %v", readErr)
+	}
+	if !strings.Contains(string(fileBytes), "# Mundus Installed Addons — AI Summary") {
+		t.Fatalf("unexpected exported file contents:\n%s", string(fileBytes))
+	}
+
+	// 5. Invalid format reports to ErrWriter
+	out.Reset()
+	errBuf.Reset()
+	exportFile = ""
+	rootCmd.SetArgs([]string{"export", "--format", "xml"})
+	_ = rootCmd.Execute()
+	if !strings.Contains(errBuf.String(), "unsupported export format: xml") {
+		t.Fatalf("expected unsupported format error on ErrWriter, got %q", errBuf.String())
+	}
+}

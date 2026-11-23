@@ -1643,22 +1643,34 @@ func (a *App) SearchDependency(depName string) (*manager.DependencyResolution, e
 	return addonm.SearchDependency(depName)
 }
 
-// ExportAddons exports the current list of installed addons to a user-selected file.
-// Returns the path the file was saved to, or empty string if cancelled.
-func (a *App) ExportAddons(format string) (string, error) {
-	addons, err := a.ListInstalledAddons()
-	if err != nil {
-		return "", fmt.Errorf("failed to list addons: %w", err)
-	}
-
+// GetAddonsExport serializes the current list of installed addons in the requested format ("json", "csv", or "markdown").
+func (a *App) GetAddonsExport(format string) (string, error) {
 	exporter, err := export.GetExporter(format)
 	if err != nil {
 		return "", err
 	}
 
-	opts := runtime.SaveDialogOptions{
+	addons, err := a.ListInstalledAddons()
+	if err != nil {
+		return "", fmt.Errorf("failed to list addons: %w", err)
+	}
+
+	data, err := exporter.Export(addons)
+	if err != nil {
+		return "", fmt.Errorf("failed to export addons: %w", err)
+	}
+
+	return string(data), nil
+}
+
+func exportAddonsSaveDialogOptions(exporter export.Exporter) runtime.SaveDialogOptions {
+	defaultFilename := fmt.Sprintf("mundus-addons.%s", exporter.Format())
+	if exporter.Format() == export.FormatMarkdown {
+		defaultFilename = "mundus-addons-ai-summary.md"
+	}
+	return runtime.SaveDialogOptions{
 		Title:           "Export Addons List",
-		DefaultFilename: fmt.Sprintf("mundus-addons.%s", format),
+		DefaultFilename: defaultFilename,
 		Filters: []runtime.FileFilter{
 			{
 				DisplayName: exporter.DisplayName(),
@@ -1666,6 +1678,22 @@ func (a *App) ExportAddons(format string) (string, error) {
 			},
 		},
 	}
+}
+
+// ExportAddons exports the current list of installed addons to a user-selected file.
+// Returns the path the file was saved to, or empty string if cancelled.
+func (a *App) ExportAddons(format string) (string, error) {
+	exporter, err := export.GetExporter(format)
+	if err != nil {
+		return "", err
+	}
+
+	addons, err := a.ListInstalledAddons()
+	if err != nil {
+		return "", fmt.Errorf("failed to list addons: %w", err)
+	}
+
+	opts := exportAddonsSaveDialogOptions(exporter)
 
 	savePath, err := runtime.SaveFileDialog(a.ctx, opts)
 	if err != nil {

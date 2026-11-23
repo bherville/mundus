@@ -13,6 +13,7 @@ import {
   UnlinkAddon,
   RelinkAllAddons,
   ExportAddons,
+  GetAddonsExport,
   SearchDependency,
   GetDependencyGraph,
   GetOrphanCandidates,
@@ -56,6 +57,8 @@ import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
 } from "../utils/dependencies";
+
+export type AddonExportFormat = "json" | "csv" | "markdown";
 
 export interface MatchScore {
   addon: esoui.APIAddon;
@@ -126,7 +129,8 @@ interface AddonState {
   unlinkAddon: (folderOrId: string) => Promise<void>;
   autoLinkUnmanaged: () => Promise<number>;
   relinkAllAddons: () => Promise<void>;
-  exportAddons: (format: string) => Promise<string>;
+  exportAddons: (format: AddonExportFormat) => Promise<string>;
+  getAddonsExport: (format: AddonExportFormat) => Promise<string>;
   exportWizardTasks: (format: string) => Promise<string>;
   importAddons: () => Promise<number>;
   previewImportAddons: () => Promise<domain.Addon[] | null>;
@@ -761,12 +765,22 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     }
   },
 
-  exportAddons: async (format: string) => {
+  exportAddons: async (format: AddonExportFormat) => {
     try {
       return await ExportAddons(format);
     } catch (err: any) {
       set({ error: err.message || String(err) });
       return "";
+    }
+  },
+
+  getAddonsExport: async (format: AddonExportFormat) => {
+    try {
+      return await GetAddonsExport(format);
+    } catch (err: any) {
+      const msg = err?.message || String(err);
+      set({ error: msg });
+      throw err;
     }
   },
 

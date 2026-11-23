@@ -110,11 +110,26 @@ In the **Addon Details Modal** or **Author Details Modal**, click **Follow Autho
 
 ## Export and Import
 
-Share your addon setup across machines or with guildmates:
+Share your addon setup across machines, with guildmates, or with an AI assistant:
 
-- **Export**: Click the menu in **My Addons**, open **Share Addon List -> Export**, and choose **Export as JSON** or **Export as CSV** to save a manifest of your installed addons.
-- **Import Wizard**: Select **Import Addons** and upload a manifest. The **Import Wizard** previews all items and lets you select which addons and libraries to install.
+- **Export**: Click the menu in **My Addons**, open **Share Addon List -> Export**, and choose one of the available formats:
+  - **Copy AI Summary (Markdown)** / **Export as AI Summary (Markdown)**: Generates a compact, token-efficient Markdown summary of your installed addons, statuses, tags, and dependency health while omitting lengthy changelogs, descriptions, and full local directory paths—ideal for pasting or uploading to an AI assistant.
+  - **Export as JSON**: Saves the complete addon manifest including full metadata and changelogs for backups or tooling.
+  - **Export as CSV**: Saves a flat spreadsheet-compatible table of installed addons.
+- **Import Wizard**: Select **Import Addons** and upload a JSON manifest. The **Import Wizard** previews all items and lets you select which addons and libraries to install.
 - **One-Click Share Links**: You can also share and open `mundus://addon/<id>` and `mundus://list/<ids>` URLs directly.
+
+CLI equivalents:
+
+```bash
+# Export a compact AI-friendly Markdown summary to stdout or a file
+mundus-cli export --format markdown
+mundus-cli export -F markdown -f addons-ai-summary.md
+
+# Export full JSON or CSV manifests
+mundus-cli export -F json -f addons.json
+mundus-cli export -F csv -f addons.csv
+```
 
 ## Uninstalling Addons {#uninstalling}
 

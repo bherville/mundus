@@ -134,6 +134,10 @@ export function GetAddonShareLinks(arg1) {
   return window['go']['main']['App']['GetAddonShareLinks'](arg1);
 }
 
+export function GetAddonsExport(arg1) {
+  return window['go']['main']['App']['GetAddonsExport'](arg1);
+}
+
 export function GetAppChangelog() {
   return window['go']['main']['App']['GetAppChangelog']();
 }

@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { LogInfo, LogError } from "../../wailsjs/runtime/runtime";
-import { useAddonStore } from "../stores/addonStore";
+import { useAddonStore, type AddonExportFormat } from "../stores/addonStore";
 import { useProfileStore } from "../stores/profileStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { isPrivacyServiceEnabled } from "../privacy/registry";
@@ -72,6 +72,7 @@ export function InstalledView() {
     isInstalling,
     upgradingAddons,
     exportAddons,
+    getAddonsExport,
     previewImportAddons,
     queueImportSelected,
     relinkAllAddons,
@@ -447,7 +448,7 @@ export function InstalledView() {
     }
   };
 
-  const handleExport = async (format: string) => {
+  const handleExport = async (format: AddonExportFormat) => {
     try {
       const savePath = await exportAddons(format);
       if (savePath) {
@@ -456,6 +457,17 @@ export function InstalledView() {
     } catch (err) {
       LogError(`Export failed: ${err}`);
       toast.error(`Export failed: ${err}`);
+    }
+  };
+
+  const handleCopyAIExport = async () => {
+    try {
+      const content = await getAddonsExport("markdown");
+      await navigator.clipboard.writeText(content);
+      toast.success("AI Summary copied to clipboard!");
+    } catch (err: any) {
+      LogError(`Failed to copy AI summary: ${err}`);
+      toast.error(`Copy failed: ${err?.message || String(err)}`);
     }
   };
 
@@ -728,6 +740,30 @@ export function InstalledView() {
                           </button>
                           {showExportSubmenu && (
                             <div className="pl-5 pr-1 py-1 space-y-1 animate-fade-in">
+                              <button
+                                onClick={() => {
+                                  setShowMenu(false);
+                                  setShowShareSubmenu(false);
+                                  setShowExportSubmenu(false);
+                                  handleCopyAIExport();
+                                }}
+                                className="w-full text-left py-1.5 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
+                              >
+                                <Copy className="w-3.5 h-3.5 text-eso-gold" />
+                                Copy AI Summary (Markdown)
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setShowMenu(false);
+                                  setShowShareSubmenu(false);
+                                  setShowExportSubmenu(false);
+                                  handleExport("markdown");
+                                }}
+                                className="w-full text-left py-1.5 px-2 text-xs text-eso-stone hover:text-eso-light hover:bg-eso-charcoal rounded-lg transition-colors flex items-center gap-2"
+                              >
+                                <Sparkles className="w-3.5 h-3.5 text-eso-gold" />
+                                Export as AI Summary (Markdown)
+                              </button>
                               <button
                                 onClick={() => {
                                   setShowMenu(false);
