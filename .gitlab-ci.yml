@@ -622,6 +622,7 @@ binary-scanning:
 
 release:
   stage: release
+  resource_group: release-main
   extends: .setup_frontend
   timeout: 15 minutes
   interruptible: false
@@ -653,35 +654,60 @@ release:
     - git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
     - export CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
     - |
+      DESKTOP_PATHS_REGEX='^(libs/core/|libs/esovendors/|apps/cli/|apps/desktop/|tools/|go\.work(\.sum)?$|tsconfig\.base\.json$|nx\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.gitlab-ci\.yml$)'
+      has_newer_desktop_commits() {
+        git fetch origin main --tags
+        REMOTE_MAIN=$(git rev-parse origin/main)
+        if [ "$REMOTE_MAIN" = "$CI_COMMIT_SHA" ]; then
+          return 1
+        fi
+        NEWER_DESKTOP_CHANGES=$(git log -m --first-parent --fixed-strings --grep='chore(release): version packages' --invert-grep --name-only --pretty=format: "$CI_COMMIT_SHA..origin/main" | grep -E "$DESKTOP_PATHS_REGEX" || true)
+        [ -n "$NEWER_DESKTOP_CHANGES" ]
+      }
+
+      if has_newer_desktop_commits; then
+        echo "Newer desktop-affecting commit(s) exist on origin/main ($REMOTE_MAIN > $CI_COMMIT_SHA). Deferring release to the newer main pipeline."
+        echo "B2_FILES_UPLOADED=false" > b2-uploaded.env
+        exit 0
+      fi
+
       if [ -n "$CHANGESETS" ]; then
-        echo "Found changesets. Bumping version..."
-        git checkout -B main $CI_COMMIT_SHA
-
-        git checkout HEAD -- package.json apps/*/package.json apps/desktop/frontend/package.json libs/core/package.json CHANGELOG.md apps/*/CHANGELOG.md apps/desktop/frontend/CHANGELOG.md libs/core/CHANGELOG.md tools/CHANGELOG.md || true
-        ./node_modules/.bin/changeset version
-        node tools/sync-app-changelog.js
-
         export COMMIT_VERSION="$APP_VERSION"
-        echo "Pinning release version to APP_VERSION: $COMMIT_VERSION"
-        node tools/sync-wails-info.js --sync-packages
+        if git ls-remote --exit-code --tags origin "refs/tags/v$COMMIT_VERSION" >/dev/null 2>&1; then
+          echo "Tag v$COMMIT_VERSION already exists on remote from a previous release attempt. Skipping version commit and git push."
+        else
+          echo "Found changesets. Bumping version on latest origin/main ($REMOTE_MAIN)..."
+          git reset --hard HEAD
+          git checkout -B main origin/main
 
-        git add .
-        if ! git diff --cached --quiet; then
-          git commit -m "chore(release): version packages"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$COMMIT_VERSION" >/dev/null 2>&1; then
-            echo "Tag v$COMMIT_VERSION already exists on remote from a previous release attempt. Skipping git push."
-          else
+          ./node_modules/.bin/changeset version
+          node tools/sync-app-changelog.js
+
+          echo "Pinning release version to APP_VERSION: $COMMIT_VERSION"
+          node tools/sync-wails-info.js --sync-packages
+
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): version packages"
+            if ! git push -o ci.skip --no-verify origin main; then
+              if has_newer_desktop_commits; then
+                echo "origin/main ($REMOTE_MAIN) received a newer desktop commit while preparing release. Deferring to the newer main pipeline."
+                echo "B2_FILES_UPLOADED=false" > b2-uploaded.env
+                exit 0
+              fi
+              echo "Failed to push version bump to origin/main."
+              exit 1
+            fi
             if git rev-parse "v$COMMIT_VERSION" >/dev/null 2>&1; then
               echo "Tag v$COMMIT_VERSION already exists locally. Skipping local tag creation."
             else
               git tag "v$COMMIT_VERSION"
             fi
-            git push -o ci.skip --no-verify origin main
             git push -o ci.skip --no-verify origin "v$COMMIT_VERSION" 2>/dev/null || true
             echo "Version bumped and pushed to main without triggering a new pipeline."
+          else
+            echo "No changes were made by changeset version."
           fi
-        else
-          echo "No changes were made by changeset version."
         fi
       fi
 
@@ -691,7 +717,7 @@ release:
     - |
       if [ -z "$CHANGESETS" ] && (git rev-parse "v$FINAL_APP_VERSION" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/v$FINAL_APP_VERSION" >/dev/null 2>&1); then
         echo "Tag v$FINAL_APP_VERSION already exists on remote and no changesets found. Skipping release."
-        echo "B2_UPLOADED=false" > b2-uploaded.env
+        echo "B2_FILES_UPLOADED=false" > b2-uploaded.env
         exit 0
       fi
 
@@ -777,6 +803,7 @@ deploy-mundus-worker:
 
 version-packages:
   stage: release
+  resource_group: release-main
   extends: .setup_frontend
   timeout: 15 minutes
   interruptible: false
@@ -791,12 +818,16 @@ version-packages:
         - .changeset/*.md
   script:
     - |
+      git config --global user.name "CI Bot"
+      git config --global user.email "ci-bot@bherville.com"
+      git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      git fetch origin main
+      git checkout -B main origin/main
       CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
       if [ -z "$CHANGESETS" ]; then
-        echo "No pending changesets found. Skipping independent versioning."
+        echo "No pending changesets found on origin/main. Skipping independent versioning."
         exit 0
       fi
-      git checkout -B main "$CI_COMMIT_SHA"
       STATUS_FILE=$(mktemp)
       ./node_modules/.bin/changeset status --output "$STATUS_FILE"
       HAS_FIXED=$(node -e '
@@ -812,9 +843,6 @@ version-packages:
         echo "Changeset targets fixed desktop package(s), but desktop pipeline did not run. Skipping independent version commit."
         exit 0
       fi
-      git config --global user.name "CI Bot"
-      git config --global user.email "ci-bot@bherville.com"
-      git remote set-url origin "https://oauth2:${GITLAB_ACCESS_TOKEN:-$CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
       ./node_modules/.bin/changeset version
       git add .
       if ! git diff --cached --quiet; then

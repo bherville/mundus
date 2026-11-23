@@ -1352,14 +1352,6 @@ Synchronize ESO settings, addons, profiles, and SavedVariables across machines
 mundus-cli sync
 ```
 
-## `mundus-cli sync auth-gdrive`
-
-Authenticate Google Drive for Cloud Sync
-
-```bash
-mundus-cli sync auth-gdrive
-```
-
 ## `mundus-cli sync delete`
 
 Delete a version history backup
@@ -1481,14 +1473,6 @@ Test connectivity and credentials for a cloud destination
 
 ```bash
 mundus-cli sync destinations test [id]
-```
-
-## `mundus-cli sync disconnect-gdrive`
-
-Disconnect local Google Drive credentials
-
-```bash
-mundus-cli sync disconnect-gdrive
 ```
 
 ## `mundus-cli sync encrypt`

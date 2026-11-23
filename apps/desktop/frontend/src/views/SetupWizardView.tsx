@@ -25,7 +25,6 @@ import {
 } from "lucide-react";
 import { AutoDetectModal } from "../components/AutoDetectModal";
 import { GetVersion } from "../../wailsjs/go/main/App";
-import { store } from "../../wailsjs/go/models";
 import {
   PrivacyControls,
   PrivacyValues,
@@ -34,6 +33,8 @@ import {
   extractPrivacyValues,
   buildPrivacyConfigPatch,
 } from "../privacy/registry";
+import { CloudDestinationsSetupPanel } from "../components/backups/CloudDestinationsSetupPanel";
+import { getEffectiveDestinations } from "../utils/cloudDestinations";
 import { HelpButton } from "../components/help/HelpButton";
 import { writeClipboardText } from "../utils/clipboard";
 import { downloadRecoveryKey } from "../utils/recoveryKey";
@@ -50,11 +51,11 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
     selectDirectory,
     addContext,
     switchContext,
-    authenticateGoogleDrive,
   } = useSettingsStore();
   const { session, isSigningIn, signIn, cancelAuth } = useAccountStore();
   const {
     syncStatus,
+    destinations: storeDestinations,
     isSyncing,
     fetchSyncStatus,
     syncNow,
@@ -76,19 +77,6 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
 
   // Step 2: Account & Cloud Sync state
   const [accountMode, setAccountMode] = useState<"new" | "restore">("new");
-  const [cloudProvider, setCloudProvider] = useState<string>(
-    config?.cloud_provider || "local",
-  );
-  const [s3Endpoint, setS3Endpoint] = useState(
-    config?.s3_config?.endpoint || "",
-  );
-  const [s3Bucket, setS3Bucket] = useState(config?.s3_config?.bucket || "");
-  const [s3AccessKey, setS3AccessKey] = useState(
-    config?.s3_config?.access_key || "",
-  );
-  const [s3SecretKey, setS3SecretKey] = useState(
-    config?.s3_config?.secret_key || "",
-  );
 
   // 5 sync toggles
   const [includeSV, setIncludeSV] = useState(
@@ -185,14 +173,6 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
       await switchContext(contexts[0].name);
     }
     await updateConfig({
-      cloud_provider: cloudProvider,
-      s3_config: new store.S3Config({
-        endpoint: s3Endpoint,
-        region: config?.s3_config?.region || "us-east-1",
-        bucket: s3Bucket,
-        access_key: s3AccessKey,
-        secret_key: s3SecretKey,
-      }),
       backup_include_saved_variables: includeSV,
       backup_include_addon_list: includeAddons,
       backup_include_profiles: includeProfiles,
@@ -357,14 +337,6 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
         setup_complete: true,
         last_seen_app_version: currentVersion,
         update_check_prompted: true,
-        cloud_provider: cloudProvider,
-        s3_config: new store.S3Config({
-          endpoint: s3Endpoint,
-          region: config?.s3_config?.region || "us-east-1",
-          bucket: s3Bucket,
-          access_key: s3AccessKey,
-          secret_key: s3SecretKey,
-        }),
         backup_include_saved_variables: includeSV,
         backup_include_addon_list: includeAddons,
         backup_include_profiles: includeProfiles,
@@ -400,10 +372,12 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
   const hasAccountConnected = Boolean(
     session?.user_id || config?.account_session_token,
   );
-  const isGoogleConnectedViaAccount = Boolean(
-    session?.linked_providers?.some(
-      (p) => p.provider === "google" && p.has_drive_scope,
-    ),
+  const effectiveDestinations = getEffectiveDestinations(
+    config,
+    storeDestinations,
+  );
+  const hasAnyEnabledCloud = effectiveDestinations.some(
+    (d) => d.enabled !== false,
   );
   const hasRemoteSnapshot = Boolean(
     syncStatus &&
@@ -597,7 +571,7 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
                   </h2>
                   <p className="text-sm text-eso-stone">
                     Restore an existing machine&apos;s SavedVariables, addons,
-                    and profiles from Google Drive or S3, or configure Cloud
+                    and profiles from your cloud storage, or configure Cloud
                     Sync for this machine. You can skip this and set it up
                     later in Settings.
                   </p>
@@ -709,88 +683,18 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
                   )}
                 </div>
 
-                {/* Cloud Storage Destination */}
-                <div className="p-4 bg-eso-charcoal/40 rounded-xl border border-eso-charcoal space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <h3 className="text-sm font-semibold text-eso-light flex items-center gap-1.5">
-                        <span>Cloud Storage Destination</span>
-                        <HelpButton
-                          variant="subtle"
-                          topicId="backups-and-cloud#google-drive"
-                        />
-                      </h3>
-                      <p className="text-xs text-eso-stone mt-0.5">
-                        Archives stay on your machine or your own Google Drive /
-                        S3 storage — never stored on Mundus servers.
-                      </p>
-                    </div>
-                    <select
-                      aria-label="Cloud Storage Destination"
-                      value={cloudProvider}
-                      onChange={(e) => setCloudProvider(e.target.value)}
-                      className="bg-eso-charcoal border border-eso-charcoal-light rounded-lg px-3 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-                    >
-                      <option value="local">Local Snapshots Only</option>
-                      <option value="gdrive">Google Drive</option>
-                      <option value="s3">Amazon S3 / S3-Compatible</option>
-                    </select>
-                  </div>
-
-                  {cloudProvider === "gdrive" && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-eso-navy/60 rounded-lg border border-eso-charcoal">
-                      <div className="text-xs text-eso-stone">
-                        {isGoogleConnectedViaAccount
-                          ? "Connected automatically via your Mundus Google sign-in."
-                          : config?.gdrive_token
-                            ? "Standalone Google Drive connected."
-                            : "Authorize Google Drive appData/drive.file access to sync."}
-                      </div>
-                      {!isGoogleConnectedViaAccount && !config?.gdrive_token && (
-                        <button
-                          type="button"
-                          onClick={() => void authenticateGoogleDrive()}
-                          className="px-3 py-1.5 bg-eso-gold text-eso-navy text-xs font-bold rounded-lg hover:bg-eso-gold-dim transition-colors cursor-pointer"
-                        >
-                          Connect Google Drive
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {cloudProvider === "s3" && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 bg-eso-navy/60 rounded-lg border border-eso-charcoal">
-                      <input
-                        type="text"
-                        placeholder="S3 Endpoint (optional for AWS)"
-                        value={s3Endpoint}
-                        onChange={(e) => setS3Endpoint(e.target.value)}
-                        className="bg-eso-charcoal border border-eso-charcoal-light rounded px-2.5 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Bucket Name"
-                        value={s3Bucket}
-                        onChange={(e) => setS3Bucket(e.target.value)}
-                        className="bg-eso-charcoal border border-eso-charcoal-light rounded px-2.5 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Access Key ID"
-                        value={s3AccessKey}
-                        onChange={(e) => setS3AccessKey(e.target.value)}
-                        className="bg-eso-charcoal border border-eso-charcoal-light rounded px-2.5 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-                      />
-                      <input
-                        type="password"
-                        placeholder="Secret Access Key"
-                        value={s3SecretKey}
-                        onChange={(e) => setS3SecretKey(e.target.value)}
-                        className="bg-eso-charcoal border border-eso-charcoal-light rounded px-2.5 py-1.5 text-xs text-eso-light focus:outline-none focus:border-eso-gold"
-                      />
-                    </div>
-                  )}
-                </div>
+                {/* Cloud Storage Destinations */}
+                <CloudDestinationsSetupPanel
+                  title="Cloud Storage Destinations"
+                  description="Archives stay on your machine or your own cloud storage (Google Drive, OneDrive, Dropbox, S3, or Azure Storage) — never stored on Mundus servers."
+                  helpTopicId="backups-and-cloud#cloud-destinations"
+                  isAccountEnabled={privacyValues.mundus_account_enabled !== false}
+                  ensureCloudBackupsEnabled={async () => {
+                    if (!config?.cloud_backups_enabled) {
+                      await updateConfig({ cloud_backups_enabled: true });
+                    }
+                  }}
+                />
 
                 {accountMode === "restore" ? (
                   <div className="space-y-4">
@@ -894,7 +798,7 @@ export function SetupWizardView({ onCompleted }: SetupWizardViewProps = {}) {
                     </div>
 
                     {/* Check Cloud Status & Pull Setup */}
-                    {cloudProvider !== "local" && (
+                    {hasAnyEnabledCloud && (
                       <div className="p-4 bg-eso-charcoal/40 rounded-xl border border-eso-charcoal space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>

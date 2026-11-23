@@ -1,33 +1,27 @@
 import React, { useEffect, useState } from "react";
 import { Cloud, FolderOpen, Plus, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { toast } from "react-hot-toast";
 import { store } from "../../../../wailsjs/go/models";
 import { isPrivacyServiceEnabled } from "../../../privacy/registry";
 import { useAccountStore } from "../../../stores/accountStore";
 import { useSettingsStore } from "../../../stores/settingsStore";
 import { useBackupStore } from "../../../stores/backupStore";
+import { useCloudDestinationActions } from "../../../hooks/useCloudDestinationActions";
 import { HelpButton } from "../../../components/help/HelpButton";
 import { SettingToggleRow } from "../../../components/privacy/PrivacyControls";
 import { CloudDestinationModal } from "../../../components/backups/CloudDestinationModal";
-import {
-  getCloudProviderDescriptor,
-  getEffectiveDestinations,
-  getProviderMeta,
-} from "../../../utils/cloudDestinations";
+import { getEffectiveDestinations } from "../../../utils/cloudDestinations";
 import { CloudDestinationCard } from "./CloudDestinationCard";
 
 export function CloudDestinationsSettings() {
   const { t } = useTranslation();
-  const { config, updateConfig, fetchConfig, selectBackupDirectory } =
-    useSettingsStore();
+  const { config, updateConfig, selectBackupDirectory } = useSettingsStore();
   const {
     session,
     isLoading: isAccountLoading,
     isSigningIn,
     linkingProvider,
     fetchStatus,
-    signIn,
     linkProvider,
   } = useAccountStore();
   const {
@@ -36,11 +30,7 @@ export function CloudDestinationsSettings() {
     isSyncing,
     fetchSyncStatus,
     fetchDestinations,
-    upsertDestination,
-    removeDestination,
     testDestination,
-    authenticateDestination,
-    disconnectDestination,
     openDestinationLocation,
     syncNow,
     syncDestination,
@@ -50,8 +40,6 @@ export function CloudDestinationsSettings() {
   const [editingDest, setEditingDest] = useState<store.CloudDestination | null>(
     null,
   );
-  const [testingDestId, setTestingDestId] = useState<string | null>(null);
-  const [authingDestId, setAuthingDestId] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -65,60 +53,26 @@ export function CloudDestinationsSettings() {
     void fetchDestinations?.();
   }, [config?.mundus_account_enabled]);
 
+  const isAccountEnabled = isPrivacyServiceEnabled(config, "mundus_account");
+  const {
+    testingDestId,
+    authingDestId,
+    handleSaveDestination,
+    handleToggleEnabled,
+    handleToggleSyncEnabled,
+    handleAuthenticateDestination,
+    handleDisconnectDestination,
+    handleTestDestination,
+    handleRemoveDestination,
+  } = useCloudDestinationActions({ isAccountEnabled });
+
   if (!config) return null;
 
-  const isAccountEnabled = isPrivacyServiceEnabled(config, "mundus_account");
   const effectiveDestinations = getEffectiveDestinations(
     config,
     storeDestinations,
   );
   const autoSyncEnabled = config.auto_sync_enabled !== false;
-
-  const handleAuthenticateDestination = async (dest: store.CloudDestination) => {
-    const descriptor = getCloudProviderDescriptor(dest.provider);
-    setAuthingDestId(dest.id);
-    try {
-      if (
-        descriptor.accountProvider &&
-        isAccountEnabled &&
-        dest.use_account !== false
-      ) {
-        if (session) {
-          await linkProvider(descriptor.accountProvider);
-        } else {
-          await signIn(descriptor.accountProvider);
-        }
-      } else {
-        await authenticateDestination(dest.id);
-        await fetchConfig();
-        toast.success(`Connected ${dest.name || descriptor.label}!`);
-      }
-    } catch (err: any) {
-      toast.error(err?.message || "Authentication failed");
-    } finally {
-      setAuthingDestId(null);
-    }
-  };
-
-  const handleDisconnectDestination = async (dest: store.CloudDestination) => {
-    const meta = getProviderMeta(dest.provider);
-    await disconnectDestination(dest.id);
-    await fetchConfig();
-    toast.success(`${meta.label} disconnected`);
-  };
-
-  const handleTestDestination = async (dest: store.CloudDestination) => {
-    const meta = getProviderMeta(dest.provider);
-    setTestingDestId(dest.id);
-    try {
-      await testDestination(dest);
-      toast.success(`${dest.name || meta.label} connection verified!`);
-    } catch (err: any) {
-      toast.error(err?.message || "Connection test failed");
-    } finally {
-      setTestingDestId(null);
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -189,7 +143,6 @@ export function CloudDestinationsSettings() {
           {effectiveDestinations.length > 0 && (
             <div className="space-y-3 pt-1">
               {effectiveDestinations.map((dest) => {
-                const meta = getProviderMeta(dest.provider);
                 const destSync = syncStatus?.destinations?.find(
                   (ds) => ds.destination_id === dest.id,
                 );
@@ -205,24 +158,8 @@ export function CloudDestinationsSettings() {
                     isSyncing={isSyncing}
                     isTesting={testingDestId === dest.id}
                     isAuthing={authingDestId === dest.id}
-                    onToggleEnabled={async (d, enabled) => {
-                      await upsertDestination(
-                        store.CloudDestination.createFrom({
-                          ...d,
-                          enabled,
-                        }),
-                      );
-                      await fetchConfig();
-                    }}
-                    onToggleSyncEnabled={async (d, syncEnabled) => {
-                      await upsertDestination(
-                        store.CloudDestination.createFrom({
-                          ...d,
-                          sync_enabled: syncEnabled,
-                        }),
-                      );
-                      await fetchConfig();
-                    }}
+                    onToggleEnabled={handleToggleEnabled}
+                    onToggleSyncEnabled={handleToggleSyncEnabled}
                     onLinkProvider={(provider) => linkProvider(provider)}
                     onAuthenticate={handleAuthenticateDestination}
                     onDisconnect={handleDisconnectDestination}
@@ -233,11 +170,7 @@ export function CloudDestinationsSettings() {
                       setEditingDest(d);
                       setIsDestModalOpen(true);
                     }}
-                    onRemove={async (d) => {
-                      await removeDestination(d.id);
-                      await fetchConfig();
-                      toast.success(`Removed ${d.name || meta.label}`);
-                    }}
+                    onRemove={handleRemoveDestination}
                   />
                 );
               })}
@@ -276,10 +209,7 @@ export function CloudDestinationsSettings() {
           setIsDestModalOpen(false);
           setEditingDest(null);
         }}
-        onSave={async (dest) => {
-          await upsertDestination(dest);
-          await fetchConfig();
-        }}
+        onSave={handleSaveDestination}
         onTest={async (dest) => {
           await testDestination(dest);
         }}

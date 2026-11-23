@@ -297,15 +297,16 @@ export function AppShell() {
   }, [config?.mundus_account_enabled, config?.account_session_token]);
 
   useEffect(() => {
-    if (
-      !config?.setup_complete ||
-      !config.cloud_provider ||
-      config.cloud_provider === "local"
-    ) {
+    const hasSyncDestination = Boolean(
+      config?.cloud_destinations?.some(
+        (d) => d.enabled !== false && d.sync_enabled !== false,
+      ),
+    );
+    if (!config?.setup_complete || !hasSyncDestination) {
       return;
     }
     void useBackupStore.getState().fetchSyncStatus();
-  }, [config?.setup_complete, config?.cloud_provider]);
+  }, [config?.setup_complete, config?.cloud_destinations]);
 
   const runUpdateChecks = useCallback(() => {
     const currentConfig = useSettingsStore.getState().config;

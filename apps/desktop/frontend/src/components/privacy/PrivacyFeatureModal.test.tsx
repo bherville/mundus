@@ -196,6 +196,15 @@ describe("PrivacyFeatureModal", () => {
       .fn()
       .mockResolvedValue("mundus-key-v1:upgradekey");
 
+    const mockUpsertDestination = vi.fn().mockResolvedValue([
+      {
+        id: "az-1",
+        name: "Azure Storage Account",
+        provider: "azure",
+        enabled: true,
+        sync_enabled: true,
+      },
+    ]);
     useAccountStore.setState({
       session: null,
       isSigningIn: false,
@@ -203,12 +212,18 @@ describe("PrivacyFeatureModal", () => {
       cancelAuth: vi.fn().mockResolvedValue(undefined),
     });
     useBackupStore.setState({
+      destinations: [],
       setupEncryption: mockSetupEncryption,
+      upsertDestination: mockUpsertDestination,
+      removeDestination: vi.fn().mockResolvedValue([]),
+      testDestination: vi.fn().mockResolvedValue(undefined),
+      authenticateDestination: vi.fn().mockResolvedValue(undefined),
+      disconnectDestination: vi.fn().mockResolvedValue(undefined),
     });
     (useSettingsStore as any).mockReturnValue({
       config: {
         setup_complete: true,
-        cloud_provider: "local",
+        cloud_backups_enabled: true,
         backup_include_saved_variables: true,
         backup_include_addon_list: true,
         backup_include_profiles: true,
@@ -217,7 +232,7 @@ describe("PrivacyFeatureModal", () => {
         acknowledged_privacy_services: {},
       },
       updateConfig: mockUpdateConfig,
-      authenticateGoogleDrive: vi.fn(),
+      fetchConfig: vi.fn().mockResolvedValue(undefined),
     });
 
     const handleComplete = vi.fn();
@@ -275,10 +290,24 @@ describe("PrivacyFeatureModal", () => {
       );
     });
 
-    // Change destination and toggle social identity sync
-    fireEvent.change(screen.getByLabelText("Cloud Sync Destination"), {
-      target: { value: "gdrive" },
+    // Add a cloud destination using unified provider selector (e.g. Azure Storage Account)
+    fireEvent.click(
+      screen.getByRole("button", { name: /add cloud destination/i }),
+    );
+    fireEvent.change(screen.getByLabelText("Destination Storage Provider"), {
+      target: { value: "azure" },
     });
+    fireEvent.click(screen.getByRole("button", { name: /add destination/i }));
+    await waitFor(() => {
+      expect(mockUpsertDestination).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provider: "azure",
+          enabled: true,
+          sync_enabled: true,
+        }),
+      );
+    });
+
     fireEvent.click(
       screen.getByLabelText(/mundus social identity/i),
     );
@@ -290,7 +319,6 @@ describe("PrivacyFeatureModal", () => {
     await waitFor(() => {
       expect(mockUpdateConfig).toHaveBeenCalledWith(
         expect.objectContaining({
-          cloud_provider: "gdrive",
           backup_include_saved_variables: true,
           backup_include_addon_list: true,
           backup_include_profiles: true,

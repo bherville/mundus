@@ -23,7 +23,6 @@ describe("DashboardView", () => {
         default_start_page: "dashboard",
         dashboard_cards: ["addons", "context", "backups", "vendors"],
         weekly_vendors_enabled: true,
-        cloud_provider: "local",
         suppressed_prompts: {},
       } as any,
       updateConfig: vi.fn(),

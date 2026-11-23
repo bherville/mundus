@@ -21,7 +21,7 @@ Key features include:
 - **Instant Search & Tag Filtering**: Fast multi-tag query syntax (`author:`, `category:`, `depends:`, `has:update`).
 - **Scopes & Role Loadouts**: Manage addon states globally, per-account, or per-character, and link characters to role profiles.
 - **Dependency Resolution**: Automatic detection of required libraries and clean uninstallation of orphaned libraries.
-- **Cloud Sync & Version History**: Automatic multi-machine synchronization of `SavedVariables`, addon manifests, loadout profiles, and preferences with Google Drive or S3, optional client-side AES-256-GCM encryption, and rolling recovery snapshots.
+- **Cloud Sync & Version History**: Automatic multi-machine synchronization of `SavedVariables`, addon manifests, loadout profiles, and preferences with Google Drive, OneDrive, Dropbox, S3, or Azure Storage, optional client-side AES-256-GCM encryption, and rolling recovery snapshots.
 - **Privacy First**: Strict transport-level opt-outs and user consent for all external network requests.
 
 ## First Run Setup
@@ -29,7 +29,7 @@ Key features include:
 When you launch Mundus for the first time, the 3-step **Setup Wizard** guides you through:
 
 1. **Game Folders**: Specify your ESO `AddOns` folder path (e.g., Live, PTS, or custom directories).
-2. **Account & Cloud Sync (Optional)**: Restore your `SavedVariables`, addons, and profiles from an existing machine (via Google, GitLab, Google Drive, S3, or Recovery Key) or choose what categories and encryption settings to use on a new setup.
+2. **Account & Cloud Sync (Optional)**: Restore your `SavedVariables`, addons, and profiles from an existing machine (via Google, GitLab, Microsoft, Google Drive, OneDrive, Dropbox, S3, Azure Storage, or Recovery Key) or choose what categories and encryption settings to use on a new setup.
 3. **Privacy & Network Preferences**: Review and configure external network features (Cloud Sync, Mundus Account, auto-updates, URL shortening, remote media, social sharing).
 
 > [!TIP]

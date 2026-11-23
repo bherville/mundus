@@ -13,7 +13,6 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   SelectAddonDir: vi.fn(),
   SelectSavedVariablesDir: vi.fn(),
   SelectBackupDir: vi.fn(),
-  AuthenticateGDrive: vi.fn(),
   GetActiveContext: vi.fn(),
   SetActiveContext: vi.fn(),
   AutoDetectContexts: vi.fn(),

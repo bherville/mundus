@@ -19,7 +19,6 @@ import {
   QueueSyncNow,
   QueueSyncDestination,
   OpenBackupFolder,
-  DisconnectGDrive,
   SetupBackupEncryption,
   DisableBackupEncryption,
   UnlockBackupEncryption,
@@ -72,7 +71,6 @@ interface BackupState {
     destinationIDs: string[],
   ) => Promise<void>;
   openBackupFolder: () => Promise<void>;
-  disconnectGDrive: () => Promise<void>;
   setupEncryption: (passphrase: string) => Promise<string>;
   disableEncryption: () => Promise<void>;
   unlockEncryption: (passphraseOrKey: string) => Promise<void>;
@@ -301,12 +299,6 @@ export const useBackupStore = create<BackupState>((set, get) => ({
         "Failed to open backup folder: " + (err.message || String(err)),
       );
     }
-  },
-
-  disconnectGDrive: async () => {
-    await DisconnectGDrive();
-    await get().fetchDestinations();
-    await get().fetchSyncStatus();
   },
 
   setupEncryption: async (passphrase: string) => {

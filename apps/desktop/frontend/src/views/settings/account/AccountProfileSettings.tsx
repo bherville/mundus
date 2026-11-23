@@ -140,10 +140,7 @@ export function AccountProfileSettings() {
   if (!config) return null;
 
   const linkedProviders = session?.linked_providers || [];
-  const googleProvider = linkedProviders.find((p) => p.provider === "google");
-  const hasGoogleLinked = Boolean(googleProvider);
   const hasLegacySocialToken = Boolean(config.social_token);
-  const hasLegacyGDriveToken = Boolean(config.gdrive_token);
   const canLinkLegacy =
     Boolean(session) &&
     hasLegacySocialToken &&
@@ -410,53 +407,6 @@ export function AccountProfileSettings() {
                         defaultValue: `Link @${config.social_handle}`,
                       })}
                 </button>
-              </div>
-            )}
-
-            {hasLegacyGDriveToken && !hasGoogleLinked && (
-              <div
-                data-testid="legacy-gdrive-link-card"
-                className="p-5 rounded-xl bg-sky-950/20 border border-sky-700/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-sky-300">
-                    <Cloud className="w-4 h-4" />
-                    <span>
-                      {t(
-                        "settings.account.legacyGDriveTitle",
-                        "Connect Existing Google Drive Sync",
-                      )}
-                    </span>
-                  </div>
-                  <p className="text-xs text-eso-stone leading-relaxed">
-                    {t(
-                      "settings.account.legacyGDriveDesc",
-                      "Found an existing Google Drive connection on this computer. Link your Google account here to sync across devices.",
-                    )}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={linkingProvider === "google"}
-                    onClick={() => linkProvider("google")}
-                    className="px-4 py-2 rounded-lg bg-eso-gold text-eso-navy text-xs font-bold hover:bg-yellow-500 transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
-                  >
-                    {linkingProvider === "google"
-                      ? t("settings.account.linking", "Linking...")
-                      : t("settings.account.linkGoogleBtn", "Link Google")}
-                  </button>
-                  {linkingProvider === "google" && (
-                    <button
-                      type="button"
-                      data-testid="cancel-legacy-gdrive-link-btn"
-                      onClick={() => cancelAuth()}
-                      className="px-3 py-2 rounded-lg bg-red-950/50 hover:bg-red-900/60 text-red-200 border border-red-800/60 text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      {t("settings.account.cancelAuth", "Cancel")}
-                    </button>
-                  )}
-                </div>
               </div>
             )}
 

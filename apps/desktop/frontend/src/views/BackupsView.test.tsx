@@ -41,8 +41,6 @@ describe("BackupsView", () => {
       config: {
         setup_complete: true,
         cloud_backups_enabled: true,
-        cloud_provider: "local",
-        cloud_backup_prefix: "ESO_Backups",
         widget_layouts: {},
       } as any,
       updateConfig: vi.fn().mockResolvedValue(undefined),
@@ -119,7 +117,9 @@ describe("BackupsView", () => {
       config: {
         setup_complete: true,
         cloud_backups_enabled: true,
-        cloud_provider: "gdrive",
+        cloud_destinations: [
+          { id: "gd-1", name: "Google Drive", provider: "gdrive", enabled: true, sync_enabled: true },
+        ],
         widget_layouts: {},
       } as any,
     });
@@ -183,7 +183,9 @@ describe("BackupsView", () => {
       config: {
         setup_complete: true,
         cloud_backups_enabled: false,
-        cloud_provider: "gdrive",
+        cloud_destinations: [
+          { id: "gd-1", name: "Google Drive", provider: "gdrive", enabled: true, sync_enabled: true },
+        ],
         widget_layouts: {},
       } as any,
     });

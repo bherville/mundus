@@ -188,14 +188,15 @@ func (m *Manager) contextScopedPrefix(provider, rawPrefix string) string {
 		activeContext = "Default"
 	}
 	prefix := strings.TrimSpace(rawPrefix)
-	if provider == "s3" {
-		if prefix != "" {
-			return strings.TrimRight(prefix, "/") + "/" + activeContext
+	if prefix == "" {
+		if driver, err := GetProviderDriver(provider); err == nil {
+			prefix = driver.DefaultPrefix()
+		} else {
+			prefix = "MundusBackups"
 		}
-		return activeContext
 	}
 	if prefix == "" {
-		prefix = "MundusBackups"
+		return activeContext
 	}
 	return strings.TrimRight(prefix, "/") + "/" + activeContext
 }
@@ -205,7 +206,8 @@ func (m *Manager) storageForDestination(dest store.CloudDestination) (Storage, e
 	if err != nil {
 		return nil, fmt.Errorf("failed to read config: %w", err)
 	}
-	if !store.IsCloudProvider(dest.Provider) {
+	driver, err := GetProviderDriver(dest.Provider)
+	if err != nil {
 		return nil, nil
 	}
 	if err := privacy.RequireEnabled(cfg, privacy.ServiceCloudBackups); err != nil {
@@ -220,31 +222,8 @@ func (m *Manager) storageForDestination(dest store.CloudDestination) (Storage, e
 		return m.cloudStorageOverride, nil
 	}
 
-	prefix := m.contextScopedPrefix(dest.Provider, dest.Prefix)
-	ctx := context.Background()
-
-	switch dest.Provider {
-	case "gdrive":
-		return NewGDriveStorageForDestination(ctx, m.storer, m.accountClient, dest, prefix)
-	case "onedrive":
-		return NewOneDriveStorage(ctx, m.storer, m.accountClient, dest, prefix)
-	case "dropbox":
-		return NewDropboxStorage(ctx, m.storer, dest, prefix)
-	case "s3":
-		s3Cfg := cfg.S3Config
-		if dest.S3Config != nil {
-			s3Cfg = *dest.S3Config
-		}
-		return NewS3StorageWithStorer(ctx, s3Cfg, prefix, m.storer)
-	case "azure":
-		azCfg := cfg.AzureConfig
-		if dest.AzureConfig != nil {
-			azCfg = *dest.AzureConfig
-		}
-		return NewAzureStorageWithStorer(ctx, azCfg, prefix, m.storer)
-	default:
-		return nil, nil
-	}
+	prefix := m.contextScopedPrefix(driver.ID(), dest.Prefix)
+	return driver.OpenStorage(context.Background(), m.storer, m.accountClient, dest, prefix)
 }
 
 func (m *Manager) getCloudStorage() (Storage, error) {

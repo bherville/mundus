@@ -71,7 +71,6 @@ describe("AccountProfileSettings", () => {
       config: {
         setup_complete: true,
         mundus_account_enabled: true,
-        gdrive_token: "",
       } as any,
       fetchConfig: mockFetchConfig,
     });
@@ -169,15 +168,13 @@ describe("AccountProfileSettings", () => {
     });
   });
 
-  it("renders legacy handle/gdrive link cards, enforces last-provider unlink guard, and supports auth cancellation", () => {
+  it("renders legacy handle link card, enforces last-provider unlink guard, and supports auth cancellation", () => {
     useSettingsStore.setState({
       config: {
         ...useSettingsStore.getState().config,
         mundus_account_enabled: true,
-        cloud_provider: "gdrive",
         social_token: "legacy-tok",
         social_handle: "old_hero",
-        gdrive_token: '{"access_token":"legacy"}',
       } as any,
     });
 
@@ -212,11 +209,9 @@ describe("AccountProfileSettings", () => {
     const unlinkBtn = screen.getByText("Unlink").closest("button")!;
     expect(unlinkBtn).toBeDisabled();
 
-    const gdriveBanner = screen.getByTestId("legacy-gdrive-link-card");
-    fireEvent.click(within(gdriveBanner).getByText("Link Google"));
-    expect(useAccountStore.getState().linkProvider).toHaveBeenCalledWith(
-      "google",
-    );
+    expect(
+      screen.queryByTestId("legacy-gdrive-link-card"),
+    ).not.toBeInTheDocument();
 
     useAccountStore.setState({ linkingProvider: "google" });
     rerender(<AccountProfileSettings />);

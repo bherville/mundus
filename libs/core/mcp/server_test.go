@@ -183,12 +183,21 @@ func setupTestEnv(t *testing.T, allowWrites bool, addonUpdatesEnabled bool) (*Se
 		AddonPath:             addonDir,
 		SavedVariablesPath:    svDir,
 		BackupPath:            backupDir,
-		CloudProvider:         "local",
 		DefaultContext:        "Live",
 		AutoCheckAddonUpdates: addonUpdatesEnabled,
 		APIKeys:               map[string]string{"esoui": "SECRET_API_KEY_DO_NOT_LEAK"},
-		S3Config:              store.S3Config{AccessKey: "SECRET_S3_AK", SecretKey: "SECRET_S3_SK"},
-		GDriveToken:           "SECRET_GDRIVE_TOKEN",
+		CloudDestinations: []store.CloudDestination{
+			{
+				ID:       "s3-1",
+				Provider: "s3",
+				S3Config: &store.S3Config{AccessKey: "SECRET_S3_AK", SecretKey: "SECRET_S3_SK"},
+			},
+			{
+				ID:         "gd-1",
+				Provider:   "gdrive",
+				OAuthToken: "SECRET_GDRIVE_TOKEN",
+			},
+		},
 		SocialToken:           "SECRET_SOCIAL_TOKEN",
 		MCPAuthToken:          "SECRET_MCP_TOKEN",
 		Contexts: map[string]store.Context{

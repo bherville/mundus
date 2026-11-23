@@ -173,9 +173,7 @@ export const BackupsCloudWidget: React.FC<WidgetRenderProps> = () => {
               ? effectiveDestinations
                   .map((d) => getProviderMeta(d.provider).shortLabel)
                   .join(", ")
-              : effectiveDestinations[0]?.prefix ||
-                config?.cloud_backup_prefix ||
-                "Default directory"}
+              : effectiveDestinations[0]?.prefix || "Default directory"}
           </span>
         </div>
         <div className="flex justify-between items-center text-eso-stone">

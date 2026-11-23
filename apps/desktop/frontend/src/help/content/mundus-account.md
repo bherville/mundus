@@ -64,8 +64,8 @@ mundus-cli account unlink gitlab
 
 Linking a **Google** account to your Mundus Account automatically enables [Google Drive Synchronization](backups-and-cloud#google-drive):
 
-1. If you signed in with **Google**, Google Drive Cloud Sync is enabled automatically.
-2. If you signed in with **GitLab** (or have an existing local Google Drive token), open **Settings -> Account & Sync** and click **Link Google Account** or **Connect Google Drive**.
+1. If you signed in with **Google**, Google Drive Cloud Sync destinations using your Mundus Account are authorized automatically.
+2. If you signed in with **GitLab**, open **Settings -> Account & Sync -> Account & Providers** and click **Link Google**, then add a Google Drive destination in **Settings -> Account & Sync -> Cloud Destinations**.
 3. Mundus refreshes your Google Drive access tokens automatically in the background across machines.
 
 ## Linking & Managing a Social @Handle {#legacy-handle-migration}

@@ -21,7 +21,6 @@ vi.mock("../../wailsjs/go/main/App", () => ({
   QueueSyncNow: vi.fn(),
   QueueSyncDestination: vi.fn(),
   OpenBackupFolder: vi.fn(),
-  DisconnectGDrive: vi.fn(),
   SetupBackupEncryption: vi.fn(),
   DisableBackupEncryption: vi.fn(),
   UnlockBackupEncryption: vi.fn(),
