@@ -1,160 +1,62 @@
-import React, { useState, useMemo } from "react";
-import Fuse from "fuse.js";
-import {
-  Search,
-  Settings,
-  Palette,
-  FolderOpen,
-  Cloud,
-  Shield,
-  AlertTriangle,
-} from "lucide-react";
-import { GeneralSettings } from "./settings/GeneralSettings";
+import React, { useCallback, useMemo, useState } from "react";
+import { Navigate, Route, Routes } from "react-router";
+import { Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { CollapsibleNavTree } from "../components/navigation/CollapsibleNavTree";
+import type { NavNode } from "../components/navigation/types";
+import { useCollapsibleNav } from "../components/navigation/useCollapsibleNav";
+import { filterNavTree } from "../components/navigation/utils";
+import { ROUTES } from "../navigation/routes";
 import { AppearanceSettings } from "./settings/AppearanceSettings";
 import { DirectorySettings } from "./settings/DirectorySettings";
-import { AccountCloudSettings } from "./settings/AccountCloudSettings";
 import { PrivacySettings } from "./settings/PrivacySettings";
-import { AdvancedSettings } from "./settings/AdvancedSettings";
-import { useTranslation } from "react-i18next";
+import { GeneralStartupSettings } from "./settings/general/GeneralStartupSettings";
+import { GeneralAutomationSettings } from "./settings/general/GeneralAutomationSettings";
+import { GeneralPromptsSettings } from "./settings/general/GeneralPromptsSettings";
+import { AccountProfileSettings } from "./settings/account/AccountProfileSettings";
+import { CloudDestinationsSettings } from "./settings/account/CloudDestinationsSettings";
+import { SyncedCategoriesSettings } from "./settings/account/SyncedCategoriesSettings";
+import { ZeroKnowledgeEncryptionSettings } from "./settings/account/ZeroKnowledgeEncryptionSettings";
+import { AdvancedQueueSettings } from "./settings/advanced/AdvancedQueueSettings";
+import { AdvancedMCPSettings } from "./settings/advanced/AdvancedMCPSettings";
+import { AdvancedTroubleshootingSettings } from "./settings/advanced/AdvancedTroubleshootingSettings";
+import {
+  SETTINGS_NAV_NODES,
+  SETTINGS_NAV_STORAGE_KEY,
+} from "./settings/settingsNavigationConfig";
 
-interface SettingsViewProps {
-  subView?: string;
-}
-
-export function SettingsView({ subView }: SettingsViewProps) {
+export function SettingsView() {
   const [searchQuery, setSearchQuery] = useState("");
   const { t } = useTranslation();
 
-  const navItems = [
-    {
-      id: "general",
-      label: t("settings.general.title"),
-      icon: Settings,
-      keywords: [
-        "automation",
-        "updates",
-        "minion",
-        "migration",
-        "prompts",
-        "dialogs",
-        "never show again",
-        "whats new",
-        "dashboard",
-        "starting page",
-        "default page",
-        "startup",
-        "weekly vendors",
-        "resets",
-      ],
-    },
-    {
-      id: "appearance",
-      label: t("settings.appearance.title"),
-      icon: Palette,
-      keywords: [
-        "theme",
-        "dark",
-        "light",
-        "system",
-        "color",
-        "language",
-        "locale",
-      ],
-    },
-    {
-      id: "directories",
-      label: t("settings.directories.title"),
-      icon: FolderOpen,
-      keywords: ["addon", "path", "folder", "savedvariables", "eso"],
-    },
-    {
-      id: "account",
-      label: t("settings.accountCloud.navTitle", "Account & Sync"),
-      icon: Cloud,
-      keywords: [
-        "account",
-        "login",
-        "sign in",
-        "google",
-        "gitlab",
-        "microsoft",
-        "handle",
-        "identity",
-        "backup",
-        "cloud",
-        "sync",
-        "google drive",
-        "onedrive",
-        "dropbox",
-        "azure",
-        "s3",
-        "encryption",
-        "vault",
-        "passphrase",
-      ],
-    },
-    {
-      id: "privacy",
-      label: t("settings.privacy.title"),
-      icon: Shield,
-      keywords: [
-        "privacy",
-        "shortener",
-        "telemetry",
-        "tracking",
-        "updates",
-        "media",
-        "offline",
-        "network",
-      ],
-    },
-    {
-      id: "advanced",
-      label: t("settings.advanced.title"),
-      icon: AlertTriangle,
-      keywords: ["troubleshooting", "reset", "links", "destructive"],
-    },
-  ];
+  const { expandedIds, setGroupExpanded } = useCollapsibleNav({
+    nodes: SETTINGS_NAV_NODES,
+    storageKey: SETTINGS_NAV_STORAGE_KEY,
+  });
 
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.trim();
-    if (!q) return navItems;
-    const fuse = new Fuse(navItems, {
-      keys: [
-        { name: "label", weight: 0.6 },
-        { name: "keywords", weight: 0.4 },
-      ],
-      threshold: 0.4,
-    });
-    return fuse.search(q).map((res) => res.item);
-  }, [searchQuery, navItems]);
+  const resolveLabel = useCallback(
+    (node: NavNode): string => {
+      if (node.type === "item" && node.label !== undefined) {
+        return node.label;
+      }
+      return node.labelKey
+        ? t(node.labelKey, node.defaultLabel)
+        : node.defaultLabel;
+    },
+    [t],
+  );
 
-  const rawTabId = subView || "general";
-  const activeTabId =
-    rawTabId === "backups" || rawTabId === "sync" ? "account" : rawTabId;
+  const { nodes: filteredNodes, matchedGroupIds } = useMemo(
+    () => filterNavTree(SETTINGS_NAV_NODES, searchQuery, resolveLabel),
+    [searchQuery, resolveLabel],
+  );
 
-  const renderContent = () => {
-    switch (activeTabId) {
-      case "general":
-        return <GeneralSettings />;
-      case "appearance":
-        return <AppearanceSettings />;
-      case "directories":
-        return <DirectorySettings />;
-      case "account":
-        return <AccountCloudSettings />;
-      case "privacy":
-        return <PrivacySettings />;
-      case "advanced":
-        return <AdvancedSettings />;
-      default:
-        return <GeneralSettings />;
+  const effectiveExpandedIds = useMemo(() => {
+    if (!searchQuery.trim()) {
+      return expandedIds;
     }
-  };
-
-  const handleNavClick = (id: string) => {
-    window.location.hash = `#/settings/${id}`;
-  };
+    return new Set([...expandedIds, ...matchedGroupIds]);
+  }, [searchQuery, expandedIds, matchedGroupIds]);
 
   return (
     <div className="max-w-5xl mx-auto h-full flex flex-col">
@@ -179,35 +81,102 @@ export function SettingsView({ subView }: SettingsViewProps) {
             />
           </div>
 
-          <nav className="space-y-1 overflow-y-auto pr-2 pb-8">
-            {filteredItems.length === 0 ? (
+          <nav
+            aria-label={t("settings.title")}
+            className="space-y-1 overflow-y-auto pr-2 pb-8"
+          >
+            {filteredNodes.length === 0 ? (
               <div className="text-eso-stone text-sm px-3 py-2">
                 {t("settings.noSettingsFound")}
               </div>
             ) : (
-              filteredItems.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors text-left ${
-                    activeTabId === item.id
-                      ? "bg-eso-gold/10 text-eso-gold font-medium"
-                      : "text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/50"
-                  }`}
-                >
-                  <item.icon
-                    className={`w-4 h-4 ${activeTabId === item.id ? "text-eso-gold" : "text-eso-stone"}`}
-                  />
-                  <span>{item.label}</span>
-                </button>
-              ))
+              <CollapsibleNavTree
+                nodes={filteredNodes}
+                expandedIds={effectiveExpandedIds}
+                onToggleGroup={setGroupExpanded}
+                variant="settings"
+                scrollContainerId="settings-scroll-container"
+              />
             )}
           </nav>
         </div>
 
         {/* Main Content Area */}
-        <div className="flex-1 min-w-0 overflow-y-auto pb-8 pr-4">
-          {renderContent()}
+        <div
+          id="settings-scroll-container"
+          className="flex-1 min-w-0 overflow-y-auto pb-8 pr-4"
+        >
+          <Routes>
+            <Route
+              index
+              element={<Navigate to={ROUTES.SETTINGS_GENERAL_STARTUP} replace />}
+            />
+            <Route
+              path="general"
+              element={<Navigate to={ROUTES.SETTINGS_GENERAL_STARTUP} replace />}
+            />
+            <Route
+              path="general/startup"
+              element={<GeneralStartupSettings />}
+            />
+            <Route
+              path="general/automation"
+              element={<GeneralAutomationSettings />}
+            />
+            <Route
+              path="general/prompts"
+              element={<GeneralPromptsSettings />}
+            />
+            <Route path="appearance" element={<AppearanceSettings />} />
+            <Route path="directories" element={<DirectorySettings />} />
+            <Route
+              path="account"
+              element={<Navigate to={ROUTES.SETTINGS_ACCOUNT_PROFILE} replace />}
+            />
+            <Route
+              path="backups"
+              element={
+                <Navigate to={ROUTES.SETTINGS_ACCOUNT_DESTINATIONS} replace />
+              }
+            />
+            <Route
+              path="sync"
+              element={
+                <Navigate to={ROUTES.SETTINGS_ACCOUNT_DESTINATIONS} replace />
+              }
+            />
+            <Route
+              path="account/profile"
+              element={<AccountProfileSettings />}
+            />
+            <Route
+              path="account/destinations"
+              element={<CloudDestinationsSettings />}
+            />
+            <Route
+              path="account/categories"
+              element={<SyncedCategoriesSettings />}
+            />
+            <Route
+              path="account/encryption"
+              element={<ZeroKnowledgeEncryptionSettings />}
+            />
+            <Route path="privacy" element={<PrivacySettings />} />
+            <Route
+              path="advanced"
+              element={<Navigate to={ROUTES.SETTINGS_ADVANCED_QUEUE} replace />}
+            />
+            <Route path="advanced/queue" element={<AdvancedQueueSettings />} />
+            <Route path="advanced/mcp" element={<AdvancedMCPSettings />} />
+            <Route
+              path="advanced/troubleshooting"
+              element={<AdvancedTroubleshootingSettings />}
+            />
+            <Route
+              path="*"
+              element={<Navigate to={ROUTES.SETTINGS_GENERAL_STARTUP} replace />}
+            />
+          </Routes>
         </div>
       </div>
     </div>

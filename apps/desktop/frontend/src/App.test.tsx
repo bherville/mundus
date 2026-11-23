@@ -66,11 +66,15 @@ vi.mock("./views/HelpView", () => ({
     <div data-testid="help-view">{subView || "root"}</div>
   ),
 }));
-vi.mock("./views/SettingsView", () => ({
-  SettingsView: ({ subView }: { subView?: string }) => (
-    <div data-testid="settings-view">{subView || "root"}</div>
-  ),
-}));
+vi.mock("./views/SettingsView", async () => {
+  const { useLocation } = await import("react-router");
+  return {
+    SettingsView: () => {
+      const { pathname } = useLocation();
+      return <div data-testid="settings-view">{pathname}</div>;
+    },
+  };
+});
 vi.mock("./components/Layout", () => ({
   Layout: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="app-layout">{children}</div>

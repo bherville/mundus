@@ -93,6 +93,16 @@ Nested content.
     expect(getDefaultTopicForView("performance")).toBe("troubleshooting-and-performance#load-impact");
     expect(getDefaultTopicForView("settings", "privacy")).toBe("privacy-and-security#service-registry");
     expect(getDefaultTopicForView("settings", "appearance")).toBe("settings-and-configuration#appearance");
+    expect(getDefaultTopicForView("settings", "general/startup")).toBe("settings-and-configuration#automation-and-prompts");
+    expect(getDefaultTopicForView("settings", "general/automation")).toBe("settings-and-configuration#automation-and-prompts");
+    expect(getDefaultTopicForView("settings", "general/prompts")).toBe("settings-and-configuration#automation-and-prompts");
+    expect(getDefaultTopicForView("settings", "account/profile")).toBe("mundus-account#overview");
+    expect(getDefaultTopicForView("settings", "account/destinations")).toBe("backups-and-cloud#cloud-destinations");
+    expect(getDefaultTopicForView("settings", "account/categories")).toBe("backups-and-cloud#what-to-sync");
+    expect(getDefaultTopicForView("settings", "account/encryption")).toBe("backups-and-cloud#zero-knowledge-encryption");
+    expect(getDefaultTopicForView("settings", "advanced/queue")).toBe("settings-and-configuration#queue-and-rate-limits");
+    expect(getDefaultTopicForView("settings", "advanced/mcp")).toBe("ai-mcp-integration");
+    expect(getDefaultTopicForView("settings", "advanced/troubleshooting")).toBe("settings-and-configuration#orphaned-libraries");
   });
 });
 

@@ -45,6 +45,18 @@
     "subtitle": "Configure Mundus and your ESO integration.",
     "searchPlaceholder": "Search settings...",
     "noSettingsFound": "No settings found.",
+    "nav": {
+      "startupResets": "Startup & Resets",
+      "automationMigration": "Automation & Migration",
+      "promptsDialogs": "Prompts & Dialogs",
+      "accountProviders": "Account & Providers",
+      "cloudDestinations": "Cloud Destinations",
+      "syncedCategories": "Synced Categories & Retention",
+      "zeroKnowledgeEncryption": "Zero-Knowledge Encryption",
+      "queueRateLimits": "Queue & Rate Limits",
+      "mcpServer": "AI / MCP Server",
+      "troubleshootingMaintenance": "Troubleshooting & Maintenance"
+    },
     "appearance": {
       "title": "Appearance",
       "subtitle": "Customize the look and feel of Mundus.",
@@ -68,7 +80,8 @@
     "accountCloud": {
       "navTitle": "Account & Sync",
       "title": "Account & Cloud Sync",
-      "subtitle": "Manage your Mundus Account, portable @handle, Cloud Sync destination, synced data categories, and Zero-Knowledge encryption."
+      "subtitle": "Manage your Mundus Account, portable @handle, Cloud Sync destination, synced data categories, and Zero-Knowledge encryption.",
+      "disconnect": "Disconnect"
     },
     "account": {
       "title": "Mundus Account",

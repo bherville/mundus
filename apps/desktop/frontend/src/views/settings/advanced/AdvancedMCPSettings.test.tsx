@@ -1,12 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { AdvancedSettings } from "./AdvancedSettings";
-import { useSettingsStore } from "../../stores/settingsStore";
-import { useAddonStore } from "../../stores/addonStore";
-import "../../i18n/config";
+import { AdvancedMCPSettings } from "./AdvancedMCPSettings";
+import { useSettingsStore } from "../../../stores/settingsStore";
+import "../../../i18n/config";
 
-describe("AdvancedSettings - AI / MCP Integration", () => {
+describe("AdvancedMCPSettings", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     // @ts-ignore
@@ -50,42 +49,32 @@ describe("AdvancedSettings - AI / MCP Integration", () => {
       },
     });
 
-    useAddonStore.setState({
-      dependencyGraph: { nodes: {}, orphans: [] } as any,
-      isLoading: false,
-      fetchDependencyGraph: vi.fn(),
-    });
-
     useSettingsStore.setState({
       config: {
         mcp_http_enabled: true,
         mcp_http_port: 48321,
         mcp_http_token: "initial-token",
         mcp_allow_writes: false,
-        queue_concurrent_downloads: 3,
-        queue_concurrent_update_checks: 3,
-        queue_concurrent_auto_links: 3,
-        queue_update_check_delay_ms: 1000,
       } as any,
     });
   });
 
   it("renders MCP status, client setup tabs, and write-mode warning", async () => {
-    render(<AdvancedSettings />);
+    render(<AdvancedMCPSettings />);
 
-    expect(screen.getByText("AI / MCP Integration")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "AI / MCP Integration" }),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByText(/Running on 127\.0\.0\.1:48321/i)).toBeInTheDocument();
     });
     expect(screen.getByText("13 tools exposed")).toBeInTheDocument();
 
-    // Switch to Gemini tab and verify GetMCPClientConfig("gemini") is invoked
     fireEvent.click(screen.getByText("Gemini CLI"));
     await waitFor(() => {
       expect((window as any).go.main.App.GetMCPClientConfig).toHaveBeenCalledWith("gemini");
     });
 
-    // Enable write mode and verify warning banner appears
     useSettingsStore.setState({
       config: {
         ...useSettingsStore.getState().config!,
@@ -109,7 +98,7 @@ describe("AdvancedSettings - AI / MCP Integration", () => {
       last_error: "listen tcp 127.0.0.1:48321: bind: address already in use",
     });
 
-    render(<AdvancedSettings />);
+    render(<AdvancedMCPSettings />);
     await waitFor(() => {
       expect(
         screen.getByText(/bind: address already in use/i),

@@ -225,7 +225,7 @@ func (m *Manager) storageForDestination(dest store.CloudDestination) (Storage, e
 
 	switch dest.Provider {
 	case "gdrive":
-		return NewGDriveStorageWithAccount(ctx, m.storer, m.accountClient, prefix)
+		return NewGDriveStorageForDestination(ctx, m.storer, m.accountClient, dest, prefix)
 	case "onedrive":
 		return NewOneDriveStorage(ctx, m.storer, m.accountClient, dest, prefix)
 	case "dropbox":

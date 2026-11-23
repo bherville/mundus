@@ -11,7 +11,7 @@ order: 70
 
 # Settings & Configuration
 
-The **Settings** view (`mundus://view/settings`) provides centralized control over application behaviors, appearance, rate limits, and system paths.
+The **Settings** view (`mundus://view/settings`) organizes application settings into a collapsible sidebar tree with searchable, directly linkable subpages.
 
 ## Appearance
 
@@ -22,16 +22,22 @@ In **Settings -> Appearance** (`mundus://view/settings/appearance`):
 
 ## Account & Cloud Sync {#mundus-account}
 
-In **Settings -> Account & Sync** (`mundus://view/settings/account`), you can sign in with Google, read-only GitLab, or Microsoft, manage your `@handle` recovery keys and active device sessions, configure one or more Cloud Sync destinations (Google Drive, Microsoft OneDrive, Dropbox, S3, Azure Storage Account, or Local), toggle which data categories sync, and configure client-side Zero-Knowledge Encryption. See the full [Mundus Account & Cloud Sync Settings](mundus-account) and [Cloud Sync & Version History](backups-and-cloud) guides.
+Under the **Settings -> Account & Sync** collapsible group (`mundus://view/settings/account`), settings are divided into four focused subpages:
+
+- **Account & Providers** (`mundus://view/settings/account/profile`): Sign in with Google, read-only GitLab, or Microsoft, sync web timezone/clock preferences, and manage your `@handle` recovery key.
+- **Cloud Destinations** (`mundus://view/settings/account/destinations`): Configure one or more Cloud Sync destinations (Google Drive, Microsoft OneDrive, Dropbox, S3, Azure Storage Account), connect or disconnect providers, and pick your local backup cache folder.
+- **Synced Categories & Retention** (`mundus://view/settings/account/categories`): Adjust version history retention and toggle which data categories sync.
+- **Zero-Knowledge Encryption** (`mundus://view/settings/account/encryption`): Protect cloud backups with a client-side AES-256-GCM passphrase or unlock this PC.
+
+See the full [Mundus Account & Cloud Sync Settings](mundus-account) and [Cloud Sync & Version History](backups-and-cloud) guides.
 
 ## Automation and Prompts
 
-In **Settings -> General** (`mundus://view/settings/general`):
+Under the **Settings -> General** collapsible group:
 
-- **Automatically Check For Updates**: Toggles background update scans at application startup.
-- **Desktop Notifications**: Enables native OS system alerts when long-running queue tasks complete.
-- **What's New Dialog**: Toggle whether to show the release notes dialog automatically when updating to a new version.
-- **Reset Suppressed Prompts**: Reset all opt-in `"Never Show Again"` choices across the application.
+- **Startup & Resets** (`mundus://view/settings/general/startup`): Choose your default starting page, toggle the Weekly Vendor Reset Tracker, and control Mundus Advisor local data sync.
+- **Automation & Migration** (`mundus://view/settings/general/automation`): Toggle automatic startup update checks, desktop notifications, and Minion `minion.xml` migration.
+- **Prompts & Dialogs** (`mundus://view/settings/general/prompts`): Toggle the post-update What's New dialog and reset `"Never Show Again"` dismissals.
 
 ## Game Directories & Contexts {#directories-and-contexts}
 
@@ -44,15 +50,16 @@ In **Settings -> Game Directories** (`mundus://view/settings/directories`):
 
 ## Queue & Rate Limits {#queue-and-rate-limits}
 
-In **Settings -> Advanced** (`mundus://view/settings/advanced`):
+In **Settings -> Advanced -> Queue & Rate Limits** (`mundus://view/settings/advanced/queue`):
 
 - **Concurrent Downloads**: Number of addons downloaded simultaneously (default: 3).
 - **Concurrent Update Checks**: Maximum parallel update queries (default: 3).
+- **Concurrent Auto-Links**: Maximum parallel addon catalog matches (default: 3).
 - **Update Check Delay**: Millisecond delay between spawned update checks to respect ESOUI rate limits.
 
 ## AI / MCP Integration {#ai-mcp-integration}
 
-In **Settings -> Advanced -> AI / MCP Integration**, you can connect external AI agents (Claude, Gemini CLI, ChatGPT, Cursor) via the Model Context Protocol (MCP):
+In **Settings -> Advanced -> AI / MCP Server** (`mundus://view/settings/advanced/mcp`), you can connect external AI agents (Claude, Gemini CLI, ChatGPT, Cursor) via the Model Context Protocol (MCP):
 
 - **Enable Local MCP HTTP Server**: Opt-in localhost-only (`127.0.0.1`) Streamable HTTP server protected by a `crypto/rand` Bearer token.
 - **Allow AI Write Actions**: Opt-in toggle permitting AI clients to enable/disable, install, or update addons, create backups, and apply profiles (disabled by default).
@@ -62,7 +69,7 @@ In **Settings -> Advanced -> AI / MCP Integration**, you can connect external AI
 
 Addons frequently require shared libraries. When you uninstall an addon, its dependencies may remain in your folders:
 
-1. Open **Settings -> Advanced**.
+1. Open **Settings -> Advanced -> Troubleshooting & Maintenance** (`mundus://view/settings/advanced/troubleshooting`).
 2. Under **Orphaned Libraries**, Mundus analyzes your active dependency graph.
 3. If any libraries are no longer referenced by any installed addon, click **Clean Up Orphans** to safely remove them.
 
@@ -70,6 +77,6 @@ Addons frequently require shared libraries. When you uninstall an addon, its dep
 
 If your local database becomes inconsistent due to external file modifications:
 
-1. Open **Settings -> Advanced**.
+1. Open **Settings -> Advanced -> Troubleshooting & Maintenance** (`mundus://view/settings/advanced/troubleshooting`).
 2. Click **Reset All Addon Links**.
 3. This clears all manual links and custom update ignore flags, and queues a fresh scan of your local addon directory.

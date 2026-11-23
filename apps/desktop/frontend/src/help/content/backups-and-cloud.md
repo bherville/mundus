@@ -24,10 +24,11 @@ Cloud Sync protects you against:
 
 ## Multi-Destination Cloud Sync & Manual Backups {#cloud-destinations}
 
-In **Settings -> Account & Sync** (`mundus://view/settings/account`), you can add **multiple remote storage destinations** at the same time (for example, syncing to Google Drive and OneDrive while keeping an Azure Storage Account or Dropbox destination for manual checkpoints):
+In **Settings -> Account & Sync -> Cloud Destinations** (`mundus://view/settings/account/destinations`), you can add **multiple remote storage destinations** at the same time (for example, syncing to Google Drive and OneDrive while keeping an Azure Storage Account or Dropbox destination for manual checkpoints):
 
 - **Enabled**: Controls whether the destination is active for backup listing, manual backups, and uploads.
 - **Auto-Sync**: Controls whether automatic startup/debounced multi-machine sync pushes and pulls to this destination.
+- **Disconnect**: Detaches a connected OAuth destination (Google Drive, Microsoft OneDrive, or Dropbox) without unlinking your Mundus Account sign-in provider.
 - **Test Connection**: Verifies credentials and connectivity directly against the remote storage API.
 
 When multiple destinations are enabled for **Auto-Sync**:
@@ -160,17 +161,18 @@ You can tailor the **Cloud Sync & Version History** layout to suit your workflow
 
 ## Google Drive Synchronization {#google-drive}
 
-Connect Google Drive directly inside **Settings -> Account & Sync** either automatically via **Sign in with Google (Mundus Account)** or via standalone **Connect Google Drive**:
+Connect Google Drive inside **Settings -> Account & Sync -> Cloud Destinations** (`mundus://view/settings/account/destinations`) either automatically via **Sign in with Google (Mundus Account)** or via standalone **Connect Google Drive**:
 
 - **App-Scoped Access**: Uses `drive.file` scope; Mundus can only read and write files inside its own `MundusBackups` folder.
-- **Disconnect**: Click **Disconnect** at any time to revoke and remove standalone Google Drive credentials cleanly (`mundus-cli sync disconnect-gdrive`).
+- **Disconnect**: Click **Disconnect** on the destination card at any time to detach the destination cleanly (`mundus-cli backup destinations disconnect <id>`).
 
 ## Microsoft OneDrive Synchronization {#onedrive}
 
-Add a **Microsoft OneDrive** destination in **Settings -> Account & Sync**:
+Add a **Microsoft OneDrive** destination in **Settings -> Account & Sync -> Cloud Destinations** (`mundus://view/settings/account/destinations`):
 
 - **Sign in with Microsoft**: Linking Microsoft in your Mundus Account (`Files.ReadWrite` scope) automatically authorizes OneDrive destinations with background token refresh across devices.
 - **Standalone PKCE Fallback**: You can also uncheck **Use linked Microsoft Mundus Account** and authenticate directly with a standalone Microsoft Entra ID Client ID via OAuth2 PKCE (`mundus-cli backup destinations auth <id>`).
+- **Disconnect**: Click **Disconnect** on the destination card at any time to detach OneDrive without unlinking your Microsoft sign-in provider.
 
 ## Dropbox Synchronization {#dropbox}
 

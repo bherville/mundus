@@ -11,14 +11,14 @@ order: 75
 
 # Mundus Account & Cloud Sync Settings
 
-Your **Account & Sync** page (**Settings -> Account & Sync**, `mundus://view/settings/account`) brings together your **Mundus Account** (Google, GitLab, or Microsoft sign-in), your portable **`@handle`** social identity, **Cloud Sync** destinations & content toggles, and **Zero-Knowledge Encryption**.
+Your **Account & Sync** section (**Settings -> Account & Sync**) organizes your **Account & Providers** (`mundus://view/settings/account/profile`), **Cloud Destinations** (`mundus://view/settings/account/destinations`), **Synced Categories & Retention** (`mundus://view/settings/account/categories`), and **Zero-Knowledge Encryption** (`mundus://view/settings/account/encryption`) into dedicated subpages.
 
 > [!NOTE]
 > A **Mundus Account** governs cloud sign-in, social sharing, and Cloud Sync connections. It is separate from your local **ESO Game Accounts** (scopes), which organize `AddOns` and `SavedVariables` on disk.
 
 ## Overview {#overview}
 
-1. Open **Settings -> Account & Sync** (`mundus://view/settings/account`).
+1. Open **Settings -> Account & Sync -> Account & Providers** (`mundus://view/settings/account/profile`).
 2. Choose **Sign in with Google**, **Sign in with GitLab**, **Sign in with Microsoft**, or restore/claim a non-custodial **`@handle`**.
 3. Complete the browser prompt and return to Mundus.
 

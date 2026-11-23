@@ -76,11 +76,6 @@ function HelpRoute() {
   return <HelpView subView={subView} />;
 }
 
-function SettingsRoute() {
-  const { "*": splat } = useParams();
-  return <SettingsView subView={splat || ""} />;
-}
-
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -474,7 +469,7 @@ export function AppShell() {
           <Route path={ROUTES.ABOUT} element={<AboutView />} />
           <Route path={ROUTES.FEEDBACK} element={<FeedbackView />} />
           <Route path={`${ROUTES.HELP}/*`} element={<HelpRoute />} />
-          <Route path={`${ROUTES.SETTINGS}/*`} element={<SettingsRoute />} />
+          <Route path={`${ROUTES.SETTINGS}/*`} element={<SettingsView />} />
           <Route path="*" element={<InstalledView />} />
         </Routes>
       </Layout>
