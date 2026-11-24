@@ -1,12 +1,14 @@
 import React from "react";
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { CharacterPortrait } from "./CharacterPortrait";
-import { Shield, Swords, Sparkles, Users } from "lucide-react";
+import { Shield, Swords, Sparkles } from "lucide-react";
 import { TagPill } from "../tags/TagPill";
+import { ActiveCharacterBadges } from "./ActiveCharacterBadges";
 
 interface CharacterCardProps {
   character: charModels.Character;
   selected: boolean;
+  hideMountPet?: boolean;
   onSelect: () => void;
 }
 
@@ -31,6 +33,7 @@ const DATA_LEVEL_BADGE: Record<
 export const CharacterCard: React.FC<CharacterCardProps> = ({
   character,
   selected,
+  hideMountPet = false,
   onSelect,
 }) => {
   const badge =
@@ -104,15 +107,11 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           {character.account_name && (
             <span className="truncate">{character.account_name}</span>
           )}
-          {character.companions?.active_name && (
-            <span
-              title={`Active companion: ${character.companions.active_name}`}
-              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-eso-gold/10 text-eso-gold border border-eso-gold/25 truncate max-w-[110px]"
-            >
-              <Users className="w-2.5 h-2.5 shrink-0" />
-              <span className="truncate">{character.companions.active_name}</span>
-            </span>
-          )}
+          <ActiveCharacterBadges
+            character={character}
+            variant="compact"
+            hiddenMountPet={hideMountPet}
+          />
           {character.equipment && character.equipment.length > 0 && (
             <span className="ml-auto inline-flex items-center gap-1 text-eso-stone">
               <Shield className="w-3 h-3" />

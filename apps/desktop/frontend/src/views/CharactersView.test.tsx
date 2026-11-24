@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import React from "react";
 import { CharactersView } from "./CharactersView";
 import { useCharacterStore } from "../stores/characterStore";
@@ -57,6 +57,18 @@ const sampleCharacter = {
         name: "High Collared Coin Ball Gown",
       },
     },
+  },
+  active_mount: {
+    category: "mount",
+    id: 4101,
+    name: "Potentate Halcyon Senche",
+    icon_url: "https://eso-hub.com/storage/icons/mount_halcyon_senche.png",
+  },
+  active_non_combat_pet: {
+    category: "non_combat_pet",
+    id: 4102,
+    name: "Mirrormoor Mudcrab",
+    icon_url: "https://eso-hub.com/storage/icons/pet_mirrormoor_mudcrab.png",
   },
   companions: {
     active_id: 6,
@@ -708,8 +720,11 @@ describe("CharactersView", () => {
 
     render(<CharactersView />);
 
-    expect(screen.getByText("Senche-Raht")).toBeInTheDocument();
-    expect(screen.getByText("Bantam Guar")).toBeInTheDocument();
+    const heroBadges = screen.getByTestId("active-character-badges-hero");
+    expect(within(heroBadges).getByText("Senche-Raht")).toBeInTheDocument();
+    expect(within(heroBadges).getByText("Bantam Guar")).toBeInTheDocument();
+    expect(screen.getAllByText("Senche-Raht")).toHaveLength(2);
+    expect(screen.getAllByText("Bantam Guar")).toHaveLength(2);
 
     // Hide on Character A
     fireEvent.click(screen.getByRole("button", { name: /^Hide$/i }));
@@ -719,20 +734,31 @@ describe("CharactersView", () => {
       });
     });
     expect(screen.queryByText("Senche-Raht")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bantam Guar")).not.toBeInTheDocument();
+    expect(within(heroBadges).getByText("Isobel Veloise")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Show Active Mount & Pet/i }),
     ).toBeInTheDocument();
 
-    // Switch to Character B — remains expanded and visible
+    // Switch to Character B — remains expanded and visible in hero and roster card
     fireEvent.click(screen.getByText("Lyra").closest("button")!);
-    useCharacterStore.setState({ selectedKey: charB.key });
+    act(() => {
+      useCharacterStore.setState({ selectedKey: charB.key });
+    });
     await waitFor(() => {
-      expect(screen.getByText("White Mane Horse")).toBeInTheDocument();
-      expect(screen.getByText("Pocket Mammoth")).toBeInTheDocument();
+      const updatedHeroBadges = screen.getByTestId("active-character-badges-hero");
+      expect(
+        within(updatedHeroBadges).getByText("White Mane Horse"),
+      ).toBeInTheDocument();
+      expect(
+        within(updatedHeroBadges).getByText("Pocket Mammoth"),
+      ).toBeInTheDocument();
     });
 
     // Switch back to Character A and re-show
-    useCharacterStore.setState({ selectedKey: charA.key });
+    act(() => {
+      useCharacterStore.setState({ selectedKey: charA.key });
+    });
     const showBtn = await screen.findByRole("button", {
       name: /Show Active Mount & Pet/i,
     });
@@ -742,6 +768,72 @@ describe("CharactersView", () => {
         hidden_mount_pet_characters: [],
       });
     });
-    expect(screen.getByText("Senche-Raht")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("active-character-badges-hero")).getByText(
+        "Senche-Raht",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("displays unified active companion, mount, and pet badges across hero and roster card, gates remote media, and navigates on companion click", () => {
+    render(<CharactersView />);
+
+    const heroBadges = screen.getByTestId("active-character-badges-hero");
+    expect(within(heroBadges).getByText("Active Companion")).toBeInTheDocument();
+    expect(within(heroBadges).getByText("Isobel Veloise")).toBeInTheDocument();
+    expect(within(heroBadges).getByText("Active Mount")).toBeInTheDocument();
+    expect(
+      within(heroBadges).getByText("Potentate Halcyon Senche"),
+    ).toBeInTheDocument();
+    expect(within(heroBadges).getByText("Non-Combat Pet")).toBeInTheDocument();
+    expect(
+      within(heroBadges).getByText("Mirrormoor Mudcrab"),
+    ).toBeInTheDocument();
+
+    // Roster card shows compact badges with descriptive tooltips
+    expect(
+      screen.getByTitle("Active companion: Isobel Veloise"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTitle("Active mount: Potentate Halcyon Senche"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTitle("Active non-combat pet: Mirrormoor Mudcrab"),
+    ).toBeInTheDocument();
+
+    // Remote mount/pet thumbnails render when remote_media is enabled
+    expect(
+      within(heroBadges).getByAltText("Potentate Halcyon Senche"),
+    ).toBeInTheDocument();
+    expect(
+      within(heroBadges).getByAltText("Mirrormoor Mudcrab"),
+    ).toBeInTheDocument();
+
+    // Clicking the Active Companion hero badge opens the Companions tab
+    fireEvent.click(
+      within(heroBadges).getByRole("button", {
+        name: /Active Companion: Isobel Veloise/i,
+      }),
+    );
+    expect(screen.getByText("2/3 Owned")).toBeInTheDocument();
+
+    // Disabling remote_media suppresses remote mount/pet images while keeping bundled companion portrait and names
+    act(() => {
+      useSettingsStore.setState({
+        config: { load_remote_media: false } as any,
+      });
+    });
+    expect(
+      within(heroBadges).queryByAltText("Potentate Halcyon Senche"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(heroBadges).queryByAltText("Mirrormoor Mudcrab"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(heroBadges).getByAltText("Isobel Veloise"),
+    ).toBeInTheDocument();
+    expect(
+      within(heroBadges).getByText("Potentate Halcyon Senche"),
+    ).toBeInTheDocument();
   });
 });

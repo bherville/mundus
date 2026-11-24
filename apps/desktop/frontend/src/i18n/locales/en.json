@@ -385,6 +385,20 @@
       "showButton": "Show Active Mount & Pet",
       "showTooltip": "Show active mount and non-combat pet for this character",
       "saveError": "Failed to update mount and pet visibility"
+    },
+    "activeBadges": {
+      "companionLabel": "Active Companion",
+      "mountLabel": "Active Mount",
+      "petLabel": "Non-Combat Pet",
+      "companionTooltip": "Active companion: {{name}}",
+      "mountTooltip": "Active mount: {{name}}",
+      "petTooltip": "Active non-combat pet: {{name}}",
+      "companionHeroTooltip": "Active Companion: {{name}} — View Companions tab",
+      "mountHeroTooltip": "Active Mount: {{name}}",
+      "petHeroTooltip": "Active Non-Combat Pet: {{name}}",
+      "companionAria": "Active Companion: {{name}}",
+      "mountAria": "Active Mount: {{name}}",
+      "petAria": "Non-Combat Pet: {{name}}"
     }
   },
   "addons": {
