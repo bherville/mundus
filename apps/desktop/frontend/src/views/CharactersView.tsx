@@ -30,7 +30,7 @@ import { useProfileStore } from "../stores/profileStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { CharacterCard } from "../components/characters/CharacterCard";
 import { CharacterPortrait } from "../components/characters/CharacterPortrait";
-import { ActiveMountPetStrip } from "../components/characters/ActiveMountPetStrip";
+import { ActiveCharacterBadges } from "../components/characters/ActiveCharacterBadges";
 import { PaperDoll } from "../components/characters/PaperDoll";
 import { StatsPanel } from "../components/characters/StatsPanel";
 import { AppearancePanel } from "../components/characters/AppearancePanel";
@@ -188,13 +188,16 @@ export const CharactersView: React.FC = () => {
     selectedCharacter?.companions?.scanned || selectedCompanionOwnedCount > 0,
   );
 
-  const isMountPetHidden = useMemo(() => {
-    if (!selectedCharacter) return false;
-    const keyLower = selectedCharacter.key.toLowerCase();
-    return (config?.hidden_mount_pet_characters || []).some(
-      (k) => k.toLowerCase() === keyLower,
+  const hiddenMountPetKeys = useMemo(() => {
+    return new Set(
+      (config?.hidden_mount_pet_characters || []).map((k) => k.toLowerCase()),
     );
-  }, [config?.hidden_mount_pet_characters, selectedCharacter]);
+  }, [config?.hidden_mount_pet_characters]);
+
+  const isMountPetHidden = Boolean(
+    selectedCharacter &&
+      hiddenMountPetKeys.has(selectedCharacter.key.toLowerCase()),
+  );
 
   const handleToggleMountPetVisibility = async () => {
     if (!selectedCharacter || savingMountPetPref) return;
@@ -456,6 +459,7 @@ export const CharactersView: React.FC = () => {
                     key={char.key}
                     character={char}
                     selected={selectedCharacter?.key === char.key}
+                    hideMountPet={hiddenMountPetKeys.has(char.key.toLowerCase())}
                     onSelect={() => selectCharacter(char.key)}
                   />
                 ))
@@ -506,13 +510,6 @@ export const CharactersView: React.FC = () => {
                           .join(" · ") || "Character details pending in-game scan"}
                       </p>
                     </div>
-
-                    <ActiveMountPetStrip
-                      character={selectedCharacter}
-                      hidden={isMountPetHidden}
-                      onToggleHidden={handleToggleMountPetVisibility}
-                      saving={savingMountPetPref}
-                    />
 
                     <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs text-eso-stone">
                       {selectedCharacter.account_name && (
@@ -687,19 +684,14 @@ export const CharactersView: React.FC = () => {
                         <span>Change Portrait</span>
                       </button>
 
-                      {selectedCharacter.companions?.active_name && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("companions")}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-eso-gold/15 hover:bg-eso-gold/25 text-eso-gold text-xs font-semibold border border-eso-gold/35 transition-colors cursor-pointer"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          <span>
-                            Active Companion:{" "}
-                            {selectedCharacter.companions.active_name}
-                          </span>
-                        </button>
-                      )}
+                      <ActiveCharacterBadges
+                        character={selectedCharacter}
+                        variant="hero"
+                        onSelectCompanion={() => setActiveTab("companions")}
+                        hiddenMountPet={isMountPetHidden}
+                        onToggleHiddenMountPet={handleToggleMountPetVisibility}
+                        savingMountPetPref={savingMountPetPref}
+                      />
                     </div>
                   </div>
                 </div>

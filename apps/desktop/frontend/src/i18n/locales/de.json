@@ -378,6 +378,20 @@
       "showButton": "Aktives Reittier & Begleiter anzeigen",
       "showTooltip": "Aktives Reittier und Begleiter für diesen Charakter anzeigen",
       "saveError": "Sichtbarkeit für Reittier und Begleiter konnte nicht gespeichert werden"
+    },
+    "activeBadges": {
+      "companionLabel": "Aktiver Gefährte",
+      "mountLabel": "Aktives Reittier",
+      "petLabel": "Begleiter",
+      "companionTooltip": "Aktiver Gefährte: {{name}}",
+      "mountTooltip": "Aktives Reittier: {{name}}",
+      "petTooltip": "Aktiver Begleiter: {{name}}",
+      "companionHeroTooltip": "Aktiver Gefährte: {{name}} — Gefährten-Tab öffnen",
+      "mountHeroTooltip": "Aktives Reittier: {{name}}",
+      "petHeroTooltip": "Aktiver Begleiter: {{name}}",
+      "companionAria": "Aktiver Gefährte: {{name}}",
+      "mountAria": "Aktives Reittier: {{name}}",
+      "petAria": "Aktiver Begleiter: {{name}}"
     }
   },
   "addons": {
