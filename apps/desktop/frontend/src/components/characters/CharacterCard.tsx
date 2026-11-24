@@ -8,7 +8,6 @@ import { ActiveCharacterBadges } from "./ActiveCharacterBadges";
 interface CharacterCardProps {
   character: charModels.Character;
   selected: boolean;
-  hideMountPet?: boolean;
   onSelect: () => void;
 }
 
@@ -33,7 +32,6 @@ const DATA_LEVEL_BADGE: Record<
 export const CharacterCard: React.FC<CharacterCardProps> = ({
   character,
   selected,
-  hideMountPet = false,
   onSelect,
 }) => {
   const badge =
@@ -110,7 +108,6 @@ export const CharacterCard: React.FC<CharacterCardProps> = ({
           <ActiveCharacterBadges
             character={character}
             variant="compact"
-            hiddenMountPet={hideMountPet}
           />
           {character.equipment && character.equipment.length > 0 && (
             <span className="ml-auto inline-flex items-center gap-1 text-eso-stone">

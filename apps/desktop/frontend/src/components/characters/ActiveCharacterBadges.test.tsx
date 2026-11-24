@@ -53,15 +53,12 @@ describe("ActiveCharacterBadges", () => {
 
   it("renders unified hero badges for active companion, mount, and non-combat pet", () => {
     const onSelectCompanion = vi.fn();
-    const onToggleHiddenMountPet = vi.fn();
 
     render(
       <ActiveCharacterBadges
         character={fullActiveCharacter}
         variant="hero"
         onSelectCompanion={onSelectCompanion}
-        hiddenMountPet={false}
-        onToggleHiddenMountPet={onToggleHiddenMountPet}
       />,
     );
 
@@ -92,9 +89,7 @@ describe("ActiveCharacterBadges", () => {
       screen.getByRole("button", { name: /Active Companion: Ember/i }),
     );
     expect(onSelectCompanion).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: /^Hide$/i }));
-    expect(onToggleHiddenMountPet).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: /^Hide$/i })).not.toBeInTheDocument();
   });
 
   it("renders only active items with no empty placeholders", () => {
@@ -185,33 +180,8 @@ describe("ActiveCharacterBadges", () => {
     expect(screen.getByAltText("White Mane Horse")).toBeInTheDocument();
   });
 
-  it("hides mount and pet badges when hiddenMountPet is true while keeping active companion visible", () => {
-    const onToggleHiddenMountPet = vi.fn();
-
-    render(
-      <ActiveCharacterBadges
-        character={fullActiveCharacter}
-        variant="hero"
-        hiddenMountPet={true}
-        onToggleHiddenMountPet={onToggleHiddenMountPet}
-      />,
-    );
-
-    expect(screen.getByText("Ember")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Potentate Halcyon Senche"),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText("Mirrormoor Mudcrab")).not.toBeInTheDocument();
-
-    const showBtn = screen.getByRole("button", {
-      name: /Show Active Mount & Pet/i,
-    });
-    fireEvent.click(showBtn);
-    expect(onToggleHiddenMountPet).toHaveBeenCalledTimes(1);
-  });
-
   it("renders compact roster badges with type icons, names, and full tooltips", () => {
-    const { rerender } = render(
+    render(
       <ActiveCharacterBadges character={fullActiveCharacter} variant="compact" />,
     );
 
@@ -226,18 +196,5 @@ describe("ActiveCharacterBadges", () => {
     expect(
       screen.getByTitle("Active non-combat pet: Mirrormoor Mudcrab"),
     ).toBeInTheDocument();
-
-    rerender(
-      <ActiveCharacterBadges
-        character={fullActiveCharacter}
-        variant="compact"
-        hiddenMountPet={true}
-      />,
-    );
-    expect(screen.getByText("Ember")).toBeInTheDocument();
-    expect(
-      screen.queryByText("Potentate Halcyon Senche"),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText("Mirrormoor Mudcrab")).not.toBeInTheDocument();
   });
 });
