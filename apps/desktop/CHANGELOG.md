@@ -1,5 +1,11 @@
 # desktop-backend
 
+## 0.84.1
+
+### Fixes
+
+- **Always-Visible Active Character Badges**: Removed the per-character Hide/Show toggle from the Character Showcase hero banner so active companions, mounts, and non-combat pets remain consistently visible across both the hero banner and roster cards. [Help: characters#active-mount-non-combat-pet]
+
 ## 0.84.0
 
 ### Improvements
