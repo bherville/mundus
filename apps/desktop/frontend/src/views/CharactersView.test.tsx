@@ -662,22 +662,7 @@ describe("CharactersView", () => {
     ).toBeInTheDocument();
   });
 
-  it("displays active mount and non-combat pet and persists per-character hide/show toggles", async () => {
-    const mockUpdateConfig = vi.fn().mockImplementation(async (updates: any) => {
-      const prev = useSettingsStore.getState().config || {};
-      useSettingsStore.setState({
-        config: { ...prev, ...updates } as any,
-      });
-    });
-
-    useSettingsStore.setState({
-      config: {
-        load_remote_media: true,
-        hidden_mount_pet_characters: [],
-      } as any,
-      updateConfig: mockUpdateConfig,
-    });
-
+  it("displays active companion, mount, and non-combat pet across character switches without hide controls", async () => {
     const charA = {
       ...sampleCharacter,
       key: "char:NA Megaserver-Valmorian",
@@ -725,22 +710,11 @@ describe("CharactersView", () => {
     expect(within(heroBadges).getByText("Bantam Guar")).toBeInTheDocument();
     expect(screen.getAllByText("Senche-Raht")).toHaveLength(2);
     expect(screen.getAllByText("Bantam Guar")).toHaveLength(2);
-
-    // Hide on Character A
-    fireEvent.click(screen.getByRole("button", { name: /^Hide$/i }));
-    await waitFor(() => {
-      expect(mockUpdateConfig).toHaveBeenCalledWith({
-        hidden_mount_pet_characters: [charA.key],
-      });
-    });
-    expect(screen.queryByText("Senche-Raht")).not.toBeInTheDocument();
-    expect(screen.queryByText("Bantam Guar")).not.toBeInTheDocument();
-    expect(within(heroBadges).getByText("Isobel Veloise")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Show Active Mount & Pet/i }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /^Hide$/i }),
+    ).not.toBeInTheDocument();
 
-    // Switch to Character B — remains expanded and visible in hero and roster card
+    // Switch to Character B — updates hero badges to Character B's active items
     fireEvent.click(screen.getByText("Lyra").closest("button")!);
     act(() => {
       useCharacterStore.setState({ selectedKey: charB.key });
@@ -754,25 +728,6 @@ describe("CharactersView", () => {
         within(updatedHeroBadges).getByText("Pocket Mammoth"),
       ).toBeInTheDocument();
     });
-
-    // Switch back to Character A and re-show
-    act(() => {
-      useCharacterStore.setState({ selectedKey: charA.key });
-    });
-    const showBtn = await screen.findByRole("button", {
-      name: /Show Active Mount & Pet/i,
-    });
-    fireEvent.click(showBtn);
-    await waitFor(() => {
-      expect(mockUpdateConfig).toHaveBeenCalledWith({
-        hidden_mount_pet_characters: [],
-      });
-    });
-    expect(
-      within(screen.getByTestId("active-character-badges-hero")).getByText(
-        "Senche-Raht",
-      ),
-    ).toBeInTheDocument();
   });
 
   it("displays unified active companion, mount, and pet badges across hero and roster card, gates remote media, and navigates on companion click", () => {

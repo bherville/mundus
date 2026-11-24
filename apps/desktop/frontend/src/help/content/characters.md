@@ -43,7 +43,6 @@ Each character card shows a data completeness badge:
 - **Active-Only Scanning**: During character scans, Mundus Advisor captures only each character's single currently active **Mount** and single currently active **Non-Combat Pet**—never your full mount or pet collections.
 - **Unified Hero & Roster Badges**: When active, your character's **Active Companion**, **Active Mount**, and **Non-Combat Pet** appear together as unified badges in the hero banner (pairing a shared category icon with the item's thumbnail or companion bust, label, and name) and as matching compact category-icon badges on each character's roster card. Characters without an active item omit that badge instead of showing empty placeholders.
 - **In-Game Reference Icons & Privacy**: Mount and non-combat pet thumbnails load from `eso-hub.com` only when **Load Remote Addon Media** (`remote_media`) is enabled in **Settings -> Privacy**. When disabled, Mundus keeps the category icons, bundled local companion portraits, and item names visible with zero outbound requests.
-- **Per-Character Show/Hide Option**: Use the **Hide** button next to the hero badges to hide the active mount and non-combat pet badges for an individual character without affecting the rest of your roster. Click **Show Active Mount & Pet** on that character at any time to restore them.
 - **CLI Inspection**: View active mounts and pets in the terminal via `mundus-cli characters show "<name>"` or add `--show-mount-pet` to `mundus-cli characters list`.
 
 ## Companions & Companion Gear Paper-Doll {#companions}

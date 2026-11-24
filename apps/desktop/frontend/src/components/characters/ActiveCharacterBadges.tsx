@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, PawPrint, Users } from "lucide-react";
+import { PawPrint, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { characters as charModels } from "../../../wailsjs/go/models";
 import { usePrivacyService } from "../../privacy/usePrivacyService";
@@ -34,9 +34,6 @@ export interface ActiveCharacterBadgesProps {
   character: charModels.Character;
   variant: "hero" | "compact";
   onSelectCompanion?: () => void;
-  hiddenMountPet?: boolean;
-  onToggleHiddenMountPet?: () => void | Promise<void>;
-  savingMountPetPref?: boolean;
 }
 
 function toCompanionSlug(name: string): string {
@@ -51,9 +48,6 @@ export const ActiveCharacterBadges: React.FC<ActiveCharacterBadgesProps> = ({
   character,
   variant,
   onSelectCompanion,
-  hiddenMountPet = false,
-  onToggleHiddenMountPet,
-  savingMountPetPref = false,
 }) => {
   const { t } = useTranslation();
   const { isEnabled: allowRemoteMedia } = usePrivacyService("remote_media");
@@ -70,6 +64,10 @@ export const ActiveCharacterBadges: React.FC<ActiveCharacterBadgesProps> = ({
       roster.find(
         (c) =>
           c.is_active ||
+          (companions.active_id &&
+            companions.active_id > 0 &&
+            (c.def_id === companions.active_id ||
+              c.collectible_id === companions.active_id)) ||
           (companions.active_slug && c.slug === companions.active_slug) ||
           (companions.active_name &&
             c.name.toLowerCase() === companions.active_name.toLowerCase()),
@@ -120,9 +118,8 @@ export const ActiveCharacterBadges: React.FC<ActiveCharacterBadgesProps> = ({
       ? petEntry.icon_url
       : undefined;
 
-  const showMount = Boolean(mountName && !hiddenMountPet);
-  const showPet = Boolean(petName && !hiddenMountPet);
-  const hasAnyActiveMountOrPet = Boolean(mountName || petName);
+  const showMount = Boolean(mountName);
+  const showPet = Boolean(petName);
 
   if (variant === "compact") {
     if (!companionName && !showMount && !showPet) {
@@ -171,11 +168,7 @@ export const ActiveCharacterBadges: React.FC<ActiveCharacterBadgesProps> = ({
     );
   }
 
-  const showVisibilityControl = Boolean(
-    onToggleHiddenMountPet && (hasAnyActiveMountOrPet || hiddenMountPet),
-  );
-
-  if (!companionName && !showMount && !showPet && !showVisibilityControl) {
+  if (!companionName && !showMount && !showPet) {
     return null;
   }
 
@@ -309,45 +302,8 @@ export const ActiveCharacterBadges: React.FC<ActiveCharacterBadgesProps> = ({
         </div>
       )}
 
-      {showVisibilityControl && (
-        <div className="inline-flex items-center gap-1">
-          {hiddenMountPet ? (
-            <button
-              type="button"
-              onClick={onToggleHiddenMountPet}
-              disabled={savingMountPetPref}
-              title={t("characters.mountPet.showTooltip", {
-                defaultValue:
-                  "Show active mount and non-combat pet for this character",
-              })}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-eso-charcoal/60 hover:bg-eso-charcoal text-eso-stone hover:text-eso-light border border-eso-charcoal text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <Eye className="w-3.5 h-3.5 text-eso-gold-dim" />
-              <span>
-                {t("characters.mountPet.showButton", {
-                  defaultValue: "Show Active Mount & Pet",
-                })}
-              </span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onToggleHiddenMountPet}
-              disabled={savingMountPetPref}
-              title={t("characters.mountPet.hideTooltip", {
-                defaultValue:
-                  "Hide active mount and non-combat pet for this character",
-              })}
-              className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium text-eso-stone hover:text-eso-light hover:bg-eso-charcoal/70 transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <EyeOff className="w-3.5 h-3.5" />
-              <span>
-                {t("characters.mountPet.hideButton", { defaultValue: "Hide" })}
-              </span>
-            </button>
-          )}
-          <HelpButton topicId="characters#active-mount-non-combat-pet" />
-        </div>
+      {(showMount || showPet) && (
+        <HelpButton topicId="characters#active-mount-non-combat-pet" />
       )}
     </div>
   );
