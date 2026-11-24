@@ -27,6 +27,7 @@ import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
 } from "../utils/dependencies";
+import { findInstalledAddon } from "../utils/addonMatcher";
 import { formatTimestamp } from "../utils/date";
 import { ToggleSwitch, ProviderBadge } from "./UIComponents";
 import { useQueueStore, getAddonQueueStatus } from "../stores/queueStore";
@@ -376,17 +377,12 @@ export function AddonCard({
     const store = useAddonStore.getState();
 
     // 1. Check if it's already installed
-    const installedAddon = store.installed.find((a) => {
-      const folder = a.installed_path
-        ? a.installed_path.split(/[\\/]/).pop() || ""
-        : "";
-      return (
-        folder.toLowerCase() === depName.toLowerCase() ||
-        a.manifest_name?.toLowerCase() === depName.toLowerCase() ||
-        a.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
-        a.metadata?.id?.toLowerCase() === depName.toLowerCase()
-      );
-    });
+    const installedAddon = findInstalledAddon(
+      store.installed,
+      depName,
+      undefined,
+      { matchNormalizedLibSuffix: true },
+    );
 
     if (installedAddon) {
       store.setActiveAddonDetails(installedAddon);

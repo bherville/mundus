@@ -15,6 +15,7 @@ import { LinkCharactersModal } from "../components/LinkCharactersModal";
 import { ProfileAddonRulesModal } from "../components/ProfileAddonRulesModal";
 import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import { HelpButton } from "../components/help/HelpButton";
+import { getAddonFolderName } from "../utils/addonMatcher";
 import {
   PackageOpen,
   Download,
@@ -255,9 +256,7 @@ export function InstalledView() {
       if (sortOption === "needs-attention") {
         const checkAttention = (addon: any) => {
           const id = addon.metadata?.id;
-          const folderName = addon.installed_path
-            ? addon.installed_path.split(/[\\/]/).pop() || ""
-            : "";
+          const folderName = getAddonFolderName(addon);
           const isUpgrading =
             (id && upgradingAddons?.[id]) ||
             getAddonQueueStatus(id, folderName, tasks) !== undefined;
@@ -323,12 +322,8 @@ export function InstalledView() {
       }
 
       if (cmp === 0) {
-        const folderA = a.installed_path
-          ? a.installed_path.split(/[\\/]/).pop() || ""
-          : "";
-        const folderB = b.installed_path
-          ? b.installed_path.split(/[\\/]/).pop() || ""
-          : "";
+        const folderA = getAddonFolderName(a);
+        const folderB = getAddonFolderName(b);
         return folderA.localeCompare(folderB);
       }
       return cmp;

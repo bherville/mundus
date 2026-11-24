@@ -19,6 +19,7 @@ import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
 import { useHelpStore } from "../stores/helpStore";
 import { HelpButton } from "./help/HelpButton";
+import { getAddonFolderName } from "../utils/addonMatcher";
 
 export function UninstallModal() {
   const {
@@ -57,7 +58,7 @@ export function UninstallModal() {
   const getCandidateId = (c: domain.Addon): string => {
     return (
       c.metadata?.id ||
-      (c.installed_path ? c.installed_path.split(/[/\\]/).pop() : "") ||
+      getAddonFolderName(c) ||
       c.metadata?.name ||
       ""
     );
@@ -65,7 +66,7 @@ export function UninstallModal() {
 
   // Helper to extract candidate folder name
   const getCandidateFolder = (c: domain.Addon): string => {
-    return c.installed_path ? c.installed_path.split(/[/\\]/).pop() || "" : "";
+    return getAddonFolderName(c);
   };
 
   // Select all candidate orphans by default whenever new candidates arrive

@@ -9,11 +9,12 @@ import {
   Swords,
   Gauge,
   Activity,
-  ExternalLink,
   ArrowUpDown,
 } from "lucide-react";
+import { domain } from "../../../wailsjs/go/models";
 import { HelpButton } from "../help/HelpButton";
 import { ToggleSwitch } from "../UIComponents";
+import { AddonReferenceChip } from "../AddonReferenceChip";
 import { SpikeDetailPanel } from "./SpikeDetailPanel";
 import { PerformanceTrendChart } from "./PerformanceTrendChart";
 import {
@@ -21,15 +22,12 @@ import {
   RuntimePerformanceData,
   RuntimeSpike,
 } from "./types";
-
-interface InstalledAddonLike {
-  installed_path: string;
-  is_enabled: boolean;
-  metadata: {
-    id: string;
-    name: string;
-  };
-}
+import {
+  buildInstalledAddonLookup,
+  getAddonFolderName,
+  InstalledAddonRecord,
+  resolveInstalledAddon,
+} from "../../utils/addonMatcher";
 
 interface RuntimeMonitorTabProps {
   data: RuntimePerformanceData | null;
@@ -39,13 +37,14 @@ interface RuntimeMonitorTabProps {
   isProfilerInstalled: boolean;
   hasProfilerUpdate: boolean;
   isInstallingProfiler: boolean;
-  installedAddons: InstalledAddonLike[];
+  installedAddons: InstalledAddonRecord[];
+  updatesById?: ReadonlyMap<string, domain.AddonMetadata>;
   toggling: Record<string, boolean>;
   onInstallProfiler: () => void;
   onRefresh: () => void;
   onClear: () => void;
   onToggleAddon: (folderName: string, name: string, isEnabled: boolean) => void;
-  onOpenAddonDetails: (addon: InstalledAddonLike) => void;
+  onOpenAddonDetails: (addon: InstalledAddonRecord) => void;
 }
 
 type AddonSortKey =
@@ -74,6 +73,7 @@ export function RuntimeMonitorTab({
   hasProfilerUpdate,
   isInstallingProfiler,
   installedAddons,
+  updatesById,
   toggling,
   onInstallProfiler,
   onRefresh,
@@ -98,19 +98,11 @@ export function RuntimeMonitorTab({
   const addonSummaries = data?.addon_summaries || [];
   const trends = data?.trends || [];
 
-  // Map installed addon folder names (lowercase) to installed addon records
-  const installedByFolder = useMemo(() => {
-    const map = new Map<string, InstalledAddonLike>();
-    for (const a of installedAddons) {
-      const folder = a.installed_path
-        ? a.installed_path.split(/[\\/]/).pop() || ""
-        : "";
-      if (folder) {
-        map.set(folder.toLowerCase(), a);
-      }
-    }
-    return map;
-  }, [installedAddons]);
+  // Precompute installed addon lookup index
+  const addonLookup = useMemo(
+    () => buildInstalledAddonLookup(installedAddons),
+    [installedAddons],
+  );
 
   const availableAddons = useMemo(() => {
     const set = new Set<string>();
@@ -238,7 +230,7 @@ export function RuntimeMonitorTab({
   };
 
   const handleSelectAddonFromDetail = (addonFolder: string) => {
-    const matched = installedByFolder.get(addonFolder.toLowerCase());
+    const matched = resolveInstalledAddon(addonLookup, addonFolder);
     if (matched) {
       onOpenAddonDetails(matched);
     } else {
@@ -595,9 +587,11 @@ export function RuntimeMonitorTab({
                 <div className="flex-1 bg-eso-navy/10 overflow-hidden">
                   <SpikeDetailPanel
                     spike={selectedSpike}
-                    installedByFolder={installedByFolder}
+                    addonLookup={addonLookup}
+                    updatesById={updatesById}
                     toggling={toggling}
                     onSelectAddon={handleSelectAddonFromDetail}
+                    onOpenAddonDetails={onOpenAddonDetails}
                     onToggleAddon={onToggleAddon}
                   />
                 </div>
@@ -685,12 +679,12 @@ export function RuntimeMonitorTab({
                   </thead>
                   <tbody className="divide-y divide-eso-charcoal-light">
                     {sortedAddons.map((row: RuntimeAddonSummary) => {
-                      const matched = installedByFolder.get(
-                        row.addon.toLowerCase(),
+                      const matched = resolveInstalledAddon(
+                        addonLookup,
+                        row.addon,
                       );
                       const folder = matched
-                        ? matched.installed_path.split(/[\\/]/).pop() ||
-                          row.addon
+                        ? getAddonFolderName(matched) || row.addon
                         : row.addon;
 
                       return (
@@ -699,18 +693,13 @@ export function RuntimeMonitorTab({
                           className="hover:bg-eso-navy/15 transition-colors"
                         >
                           <td className="px-5 py-3 font-bold text-eso-light whitespace-nowrap">
-                            {matched ? (
-                              <button
-                                type="button"
-                                onClick={() => onOpenAddonDetails(matched)}
-                                className="inline-flex items-center gap-1.5 hover:text-eso-gold transition-colors"
-                              >
-                                <span>{matched.metadata.name || row.addon}</span>
-                                <ExternalLink className="w-3 h-3 opacity-60" />
-                              </button>
-                            ) : (
-                              row.addon
-                            )}
+                            <AddonReferenceChip
+                              identifier={row.addon}
+                              matchedAddon={matched}
+                              updatesById={updatesById}
+                              variant="inline"
+                              onOpenDetails={onOpenAddonDetails}
+                            />
                           </td>
                           <td className="px-4 py-3 text-right font-mono font-bold text-eso-gold">
                             {row.spike_count}
@@ -734,13 +723,13 @@ export function RuntimeMonitorTab({
                             {matched ? (
                               <div className="flex justify-end">
                                 <ToggleSwitch
-                                  isEnabled={matched.is_enabled}
+                                  isEnabled={matched.is_enabled !== false}
                                   isToggling={!!toggling[folder]}
                                   onToggle={() =>
                                     onToggleAddon(
                                       folder,
-                                      matched.metadata.name || folder,
-                                      matched.is_enabled,
+                                      matched.metadata?.name || folder,
+                                      matched.is_enabled !== false,
                                     )
                                   }
                                 />

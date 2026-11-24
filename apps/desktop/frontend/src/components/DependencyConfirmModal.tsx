@@ -15,6 +15,7 @@ import { AutocompleteSearch } from "./AutocompleteSearch";
 import { AddonUrlInput } from "./AddonUrlInput";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "./help/HelpButton";
+import { findInstalledAddon } from "../utils/addonMatcher";
 
 interface MissingDependencyRowProps {
   dep: {
@@ -47,16 +48,12 @@ function MissingDependencyRow({
     if (!searchTerm.trim()) return;
 
     // Check if the selected/searched name is an installed addon!
-    const matchedInstalled = installed.find((inst) => {
-      const folder = inst.installed_path
-        ? inst.installed_path.split(/[\\/]/).pop() || ""
-        : "";
-      return (
-        inst.metadata?.name?.toLowerCase() === searchTerm.toLowerCase() ||
-        inst.manifest_name?.toLowerCase() === searchTerm.toLowerCase() ||
-        folder.toLowerCase() === searchTerm.toLowerCase()
-      );
-    });
+    const matchedInstalled = findInstalledAddon(
+      installed,
+      searchTerm,
+      undefined,
+      { matchNormalizedLibSuffix: true },
+    );
 
     if (matchedInstalled && matchedInstalled.metadata) {
       onResolve(matchedInstalled.metadata);

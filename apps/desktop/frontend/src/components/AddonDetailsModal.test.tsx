@@ -176,4 +176,53 @@ describe("AddonDetailsModal", () => {
       );
     });
   });
+
+  it("renders clickable Required By chips that open the dependent addon details", () => {
+    const libAddon = domain.Addon.createFrom({
+      metadata: domain.AddonMetadata.createFrom({
+        id: "lib-test",
+        name: "LibTest",
+        version: "1.0.0",
+      }),
+      installed_path: "/AddOns/LibTest",
+      status: "installed",
+    });
+
+    const dependentAddon = domain.Addon.createFrom({
+      metadata: domain.AddonMetadata.createFrom({
+        id: "dependent-addon",
+        name: "Dependent Addon",
+        version: "2.3.0",
+      }),
+      installed_path: "/AddOns/DependentAddon",
+      status: "installed",
+      is_enabled: true,
+    });
+
+    act(() => {
+      useAddonStore.setState({
+        activeAddonDetails: libAddon,
+        installed: [libAddon, dependentAddon],
+        dependencyGraph: domain.DependencyGraph.createFrom({
+          nodes: {
+            LibTest: {
+              addon_dir: "LibTest",
+              dependency_dirs: [],
+              dependent_dirs: ["DependentAddon"],
+            },
+          },
+        }),
+      });
+    });
+
+    render(<AddonDetailsModal />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Required By/i }));
+    const depBtn = screen.getByRole("button", {
+      name: "View details for Dependent Addon",
+    });
+    fireEvent.click(depBtn);
+
+    expect(mockSetActiveAddonDetails).toHaveBeenCalledWith(dependentAddon);
+  });
 });

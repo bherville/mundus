@@ -1,22 +1,23 @@
 import React from "react";
-import { Swords, MapPin, Cpu, HardDrive, ExternalLink, SearchCode } from "lucide-react";
+import { Swords, MapPin, Cpu, HardDrive, SearchCode } from "lucide-react";
+import { domain } from "../../../wailsjs/go/models";
 import { ToggleSwitch } from "../UIComponents";
+import { AddonReferenceChip } from "../AddonReferenceChip";
 import { RuntimeSpike } from "./types";
-
-interface InstalledAddonLike {
-  installed_path: string;
-  is_enabled: boolean;
-  metadata: {
-    id: string;
-    name: string;
-  };
-}
+import {
+  getAddonFolderName,
+  InstalledAddonLookup,
+  InstalledAddonRecord,
+  resolveInstalledAddon,
+} from "../../utils/addonMatcher";
 
 interface SpikeDetailPanelProps {
   spike: RuntimeSpike | null;
-  installedByFolder?: Map<string, InstalledAddonLike>;
+  addonLookup?: InstalledAddonLookup<InstalledAddonRecord>;
+  updatesById?: ReadonlyMap<string, domain.AddonMetadata>;
   toggling?: Record<string, boolean>;
   onSelectAddon?: (addonFolder: string) => void;
+  onOpenAddonDetails?: (addon: InstalledAddonRecord) => void;
   onToggleAddon?: (folderName: string, name: string, isEnabled: boolean) => void;
 }
 
@@ -42,9 +43,11 @@ function formatMemory(kb: number): string {
 
 export function SpikeDetailPanel({
   spike,
-  installedByFolder,
+  addonLookup,
+  updatesById,
   toggling,
   onSelectAddon,
+  onOpenAddonDetails,
   onToggleAddon,
 }: SpikeDetailPanelProps) {
   if (!spike) {
@@ -199,22 +202,34 @@ export function SpikeDetailPanel({
                 </tr>
               </thead>
               <tbody className="divide-y divide-eso-charcoal/70">
-                {contributors.map((c, idx) => (
-                  <tr key={`${c.addon}-${c.event_name}-${idx}`} className="hover:bg-eso-navy/40">
-                    <td className="px-3 py-2 font-bold text-eso-light">
-                      {onSelectAddon ? (
-                        <button
-                          onClick={() => onSelectAddon(c.addon)}
-                          className="inline-flex items-center gap-1 hover:text-eso-gold transition-colors text-left"
-                          title={`Inspect ${c.addon}`}
-                        >
-                          <span>{c.addon}</span>
-                          <ExternalLink className="w-3 h-3 opacity-60" />
-                        </button>
-                      ) : (
-                        c.addon
-                      )}
-                    </td>
+                {contributors.map((c, idx) => {
+                  const matched = addonLookup
+                    ? resolveInstalledAddon(addonLookup, c.addon)
+                    : null;
+                  return (
+                    <tr
+                      key={`${c.addon}-${c.event_name}-${idx}`}
+                      className="hover:bg-eso-navy/40"
+                    >
+                      <td className="px-3 py-2 font-bold text-eso-light">
+                        <AddonReferenceChip
+                          identifier={c.addon}
+                          matchedAddon={matched}
+                          updatesById={updatesById}
+                          variant="inline"
+                          onOpenDetails={
+                            onOpenAddonDetails ||
+                            (onSelectAddon
+                              ? () => onSelectAddon(c.addon)
+                              : undefined)
+                          }
+                          onUnmatchedClick={
+                            onSelectAddon
+                              ? (id) => onSelectAddon(id)
+                              : undefined
+                          }
+                        />
+                      </td>
                     <td className="px-3 py-2">
                       <span className="px-1.5 py-0.5 rounded bg-eso-charcoal text-eso-stone border border-eso-charcoal-light font-mono text-[10px]">
                         {c.source_type}
@@ -230,7 +245,8 @@ export function SpikeDetailPanel({
                       {c.calls}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -248,12 +264,15 @@ export function SpikeDetailPanel({
           </div>
           <div className="bg-eso-navy/30 border border-eso-charcoal rounded-lg divide-y divide-eso-charcoal/70">
             {spike.suspected_addons.map((suspect) => {
-              const matched = installedByFolder?.get(
-                suspect.addon_folder.toLowerCase(),
-              );
+              const matched = addonLookup
+                ? resolveInstalledAddon(
+                    addonLookup,
+                    suspect.addon_folder || suspect.addon,
+                    suspect.sample_file,
+                  )
+                : null;
               const folder = matched
-                ? matched.installed_path.split(/[\\/]/).pop() ||
-                  suspect.addon_folder
+                ? getAddonFolderName(matched) || suspect.addon_folder
                 : suspect.addon_folder;
 
               return (
@@ -263,20 +282,23 @@ export function SpikeDetailPanel({
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      {onSelectAddon ? (
-                        <button
-                          type="button"
-                          onClick={() => onSelectAddon(suspect.addon_folder)}
-                          className="font-bold text-eso-light hover:text-eso-gold inline-flex items-center gap-1 transition-colors"
-                        >
-                          <span>{suspect.addon}</span>
-                          <ExternalLink className="w-3 h-3 opacity-60" />
-                        </button>
-                      ) : (
-                        <span className="font-bold text-eso-light">
-                          {suspect.addon}
-                        </span>
-                      )}
+                      <AddonReferenceChip
+                        identifier={suspect.addon_folder || suspect.addon}
+                        matchedAddon={matched}
+                        updatesById={updatesById}
+                        variant="inline"
+                        onOpenDetails={
+                          onOpenAddonDetails ||
+                          (onSelectAddon
+                            ? () => onSelectAddon(suspect.addon_folder)
+                            : undefined)
+                        }
+                        onUnmatchedClick={
+                          onSelectAddon
+                            ? () => onSelectAddon(suspect.addon_folder)
+                            : undefined
+                        }
+                      />
                       {suspect.events.map((ev) => (
                         <span
                           key={ev}
@@ -296,13 +318,13 @@ export function SpikeDetailPanel({
                   {matched && onToggleAddon && (
                     <div className="shrink-0">
                       <ToggleSwitch
-                        isEnabled={matched.is_enabled}
+                        isEnabled={matched.is_enabled !== false}
                         isToggling={!!toggling?.[folder]}
                         onToggle={() =>
                           onToggleAddon(
                             folder,
-                            matched.metadata.name || folder,
-                            matched.is_enabled,
+                            matched.metadata?.name || folder,
+                            matched.is_enabled !== false,
                           )
                         }
                         title={`Toggle ${suspect.addon}`}

@@ -6,6 +6,7 @@ import { domain } from "../../wailsjs/go/models";
 import { useAddonStore } from "../stores/addonStore";
 import { splitTokens } from "../utils/searchQuery";
 import { computeAddonSourceTags, mergeEffectiveTags } from "./tags/tagUtils";
+import { getAddonFolderName } from "../utils/addonMatcher";
 
 interface AutocompleteSearchProps {
   searchQuery: string;
@@ -144,9 +145,7 @@ export function AutocompleteSearch({
     const seenAddons = new Set<string>();
     installed.forEach((a) => {
       const name = a.metadata?.name || "";
-      const folderName = a.installed_path
-        ? a.installed_path.split(/[\\/]/).pop() || ""
-        : "";
+      const folderName = getAddonFolderName(a);
 
       if (name && !seenAddons.has(name.toLowerCase())) {
         seenAddons.add(name.toLowerCase());
