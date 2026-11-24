@@ -14,6 +14,8 @@
  * we compare both the raw and normalized forms.
  */
 
+import { getAddonFolderName } from "./addonMatcher";
+
 // Matches a single trailing API-version suffix, e.g. "-1.0", "-2.0", "-100".
 const LIB_API_VERSION_SUFFIX = /-[0-9]+(?:\.[0-9]+)*$/;
 
@@ -48,10 +50,7 @@ export function buildInstalledDependencyKeys(
   installed.forEach((inst) => {
     add(inst?.metadata?.name);
     add(inst?.manifest_name);
-    const folder = inst?.installed_path
-      ? String(inst.installed_path).split(/[\\/]/).pop() || ""
-      : "";
-    add(folder);
+    add(getAddonFolderName(inst));
   });
 
   return keys;

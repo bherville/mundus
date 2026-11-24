@@ -26,6 +26,9 @@ import { ToggleSwitch } from "../components/UIComponents";
 import { HelpButton } from "../components/help/HelpButton";
 import { RuntimeMonitorTab } from "../components/performance/RuntimeMonitorTab";
 import { RuntimePerformanceData } from "../components/performance/types";
+import { AddonReferenceChip } from "../components/AddonReferenceChip";
+import { useInstalledAddonLookup } from "../hooks/useInstalledAddonLookup";
+import { getAddonFolderName } from "../utils/addonMatcher";
 
 interface LoadMetrics {
   folder_size_bytes: number;
@@ -81,18 +84,30 @@ function formatRelativeTime(epochSeconds: number): string {
 
 export function PerformanceView() {
   const {
-    installed,
-    updates,
     installAddon,
     isInstalling,
     setAddonEnabled,
-    setActiveAddonDetails,
   } = useAddonStore();
 
   // Tabs state: load (Load Impact), runtime (Runtime Monitor), errors (Error Logs), hooks (Hook Conflicts)
   const [activeTab, setActiveTab] = useState<
     "load" | "runtime" | "errors" | "hooks"
   >("load");
+
+  // Diagnostics Export state
+  const [isExporting, setIsExporting] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
+
+  const {
+    installed,
+    updates,
+    updatesById,
+    resolveAddon,
+    openAddonDetails,
+  } = useInstalledAddonLookup({
+    ensureLoaded: true,
+    onBeforeOpenDetails: () => setShowExportMenu(false),
+  });
 
   // Load Impact state
   const [metricsMap, setMetricsMap] = useState<Record<
@@ -131,10 +146,6 @@ export function PerformanceView() {
   const [hookSearch, setHookSearch] = useState("");
   const [isClearingHooks, setIsClearingHooks] = useState(false);
 
-  // Diagnostics Export state
-  const [isExporting, setIsExporting] = useState(false);
-  const [showExportMenu, setShowExportMenu] = useState(false);
-
   // Check addon installations
   const isProfilerInstalled = installed.some(
     (a) => a.metadata.id === "mundus:mundus-profiler",
@@ -163,7 +174,7 @@ export function PerformanceView() {
     } else if (activeTab === "hooks" && isInspectorInstalled) {
       fetchHookCollisions();
     }
-  }, [activeTab]);
+  }, [activeTab, isReporterInstalled, isInspectorInstalled]);
 
   const fetchRuntimePerformance = async () => {
     setIsLoadingRuntime(true);
@@ -340,9 +351,7 @@ export function PerformanceView() {
   if (metricsMap) {
     installed.forEach((addon) => {
       if (addon.is_enabled) {
-        const folderName = addon.installed_path
-          ? addon.installed_path.split(/[\\/]/).pop() || ""
-          : "";
+        const folderName = getAddonFolderName(addon);
         const metrics = metricsMap[folderName];
         if (metrics) {
           totalScore += metrics.impact_score;
@@ -354,12 +363,8 @@ export function PerformanceView() {
   // Sort addons by impact score
   const sortedAddons = [...installed].sort((a, b) => {
     if (!metricsMap) return 0;
-    const aFolder = a.installed_path
-      ? a.installed_path.split(/[\\/]/).pop() || ""
-      : "";
-    const bFolder = b.installed_path
-      ? b.installed_path.split(/[\\/]/).pop() || ""
-      : "";
+    const aFolder = getAddonFolderName(a);
+    const bFolder = getAddonFolderName(b);
     const scoreA = metricsMap[aFolder]?.impact_score || 0;
     const scoreB = metricsMap[bFolder]?.impact_score || 0;
     return scoreB - scoreA;
@@ -385,15 +390,22 @@ export function PerformanceView() {
     let list = errorLogs;
     const search = errorSearch.trim();
     if (search) {
-      const fuse = new Fuse(errorLogs, {
+      const searchable = errorLogs.map((entry) => ({
+        entry,
+        resolvedName:
+          resolveAddon(entry.suspected_addon, entry.message)?.metadata?.name ||
+          "",
+      }));
+      const fuse = new Fuse(searchable, {
         keys: [
-          { name: "message", weight: 0.7 },
-          { name: "suspected_addon", weight: 0.3 },
+          { name: "entry.message", weight: 0.65 },
+          { name: "entry.suspected_addon", weight: 0.2 },
+          { name: "resolvedName", weight: 0.15 },
         ],
         threshold: 0.4,
         ignoreLocation: true,
       });
-      list = fuse.search(search).map((r) => r.item);
+      list = fuse.search(search).map((r) => r.item.entry);
     }
 
     return [...list].sort((a, b) => {
@@ -410,22 +422,29 @@ export function PerformanceView() {
           return b.timestamp - a.timestamp;
       }
     });
-  }, [errorLogs, errorSearch, errorSort]);
+  }, [errorLogs, errorSearch, errorSort, resolveAddon]);
 
   // Filtered Hook Collisions
   const filteredHooks = useMemo(() => {
     const search = hookSearch.trim();
     if (!search) return hookCollisions;
-    const fuse = new Fuse(hookCollisions, {
+    const searchable = hookCollisions.map((hook) => ({
+      hook,
+      callerNames: hook.callers.map(
+        (c) => resolveAddon(c.addon, c.line)?.metadata?.name || c.addon,
+      ),
+    }));
+    const fuse = new Fuse(searchable, {
       keys: [
-        { name: "target", weight: 0.6 },
-        { name: "callers.addon", weight: 0.4 },
+        { name: "hook.target", weight: 0.55 },
+        { name: "hook.callers.addon", weight: 0.25 },
+        { name: "callerNames", weight: 0.2 },
       ],
       threshold: 0.4,
       ignoreLocation: true,
     });
-    return fuse.search(search).map((r) => r.item);
-  }, [hookCollisions, hookSearch]);
+    return fuse.search(search).map((r) => r.item.hook);
+  }, [hookCollisions, hookSearch, resolveAddon]);
 
   const generateClientReport = (format: "markdown" | "json") => {
     if (format === "json") {
@@ -457,9 +476,7 @@ export function PerformanceView() {
       md += `| Addon | Status | Impact Level | Impact Score | SavedVariables (KB) | Lua Files | Measured Load |\n`;
       md += `|---|---|---|---|---|---|---|\n`;
       sortedAddons.forEach((a) => {
-        const folder = a.installed_path
-          ? a.installed_path.split(/[\\/]/).pop() || ""
-          : "";
+        const folder = getAddonFolderName(a);
         const m = metricsMap[folder];
         if (m) {
           md += `| ${a.metadata.name || folder} | ${a.is_enabled ? "Enabled" : "Disabled"} | ${m.impact_level} | ${m.impact_score} | ${(m.sv_size_bytes / 1024).toFixed(1)} KB | ${m.lua_file_count} | ${m.measured_load_ms !== undefined ? m.measured_load_ms + " ms" : "N/A"} |\n`;
@@ -835,16 +852,14 @@ export function PerformanceView() {
                     </thead>
                     <tbody className="divide-y divide-eso-charcoal-light">
                       {sortedAddons.map((addon) => {
-                        const folderName = addon.installed_path
-                          ? addon.installed_path.split(/[\\/]/).pop() || ""
-                          : "";
+                        const folderName = getAddonFolderName(addon);
                         const metrics = metricsMap[folderName];
                         if (!metrics) return null;
 
                         return (
                           <tr
                             key={folderName}
-                            onClick={() => setActiveAddonDetails(addon)}
+                            onClick={() => openAddonDetails(addon)}
                             className={`cursor-pointer ${!addon.is_enabled ? "opacity-50" : "hover:bg-eso-navy/30 transition-colors"}`}
                           >
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-eso-light">
@@ -909,6 +924,7 @@ export function PerformanceView() {
             hasProfilerUpdate={!!profilerUpdate}
             isInstallingProfiler={isInstallingProfiler}
             installedAddons={installed}
+            updatesById={updatesById}
             toggling={toggling}
             onInstallProfiler={() =>
               handleInstallAddon("mundus:mundus-profiler", "Mundus Profiler")
@@ -916,7 +932,7 @@ export function PerformanceView() {
             onRefresh={fetchRuntimePerformance}
             onClear={handleClearRuntimePerformance}
             onToggleAddon={handleToggle}
-            onOpenAddonDetails={(addon) => setActiveAddonDetails(addon as any)}
+            onOpenAddonDetails={(addon) => openAddonDetails(addon as any)}
           />
         )}
 
@@ -1130,12 +1146,20 @@ export function PerformanceView() {
                                     : "occurrences"}
                                 </span>
                               </h4>
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-eso-stone mt-1.5">
-                                <span>
-                                  Suspected addon:{" "}
-                                  <strong className="text-eso-gold-dim">
-                                    {selectedError.suspected_addon || "Unknown"}
-                                  </strong>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-eso-stone mt-1.5">
+                                <span className="inline-flex items-center gap-1.5 flex-wrap">
+                                  <span>Suspected addon:</span>
+                                  <AddonReferenceChip
+                                    identifier={selectedError.suspected_addon || ""}
+                                    matchedAddon={resolveAddon(
+                                      selectedError.suspected_addon,
+                                      selectedError.message,
+                                    )}
+                                    updatesById={updatesById}
+                                    sourceLine={selectedError.message.split("\n")[0]}
+                                    fallbackLabel="Unknown"
+                                    onOpenDetails={openAddonDetails}
+                                  />
                                 </span>
                                 <span>•</span>
                                 <span>
@@ -1247,15 +1271,18 @@ export function PerformanceView() {
               <div className="space-y-6">
                 {/* Header and Search */}
                 <div className="bg-eso-charcoal p-4 rounded-lg border border-eso-charcoal-light flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                  <div className="relative flex-1 max-w-md w-full">
-                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-eso-stone" />
-                    <input
-                      type="text"
-                      placeholder="Search hook targets or addons..."
-                      value={hookSearch}
-                      onChange={(e) => setHookSearch(e.target.value)}
-                      className="w-full bg-eso-navy text-eso-light border border-eso-charcoal rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-eso-gold"
-                    />
+                  <div className="flex items-center gap-2.5 flex-1 max-w-md w-full">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-2.5 h-4 w-4 text-eso-stone" />
+                      <input
+                        type="text"
+                        placeholder="Search hook targets or addons..."
+                        value={hookSearch}
+                        onChange={(e) => setHookSearch(e.target.value)}
+                        className="w-full bg-eso-navy text-eso-light border border-eso-charcoal rounded-lg pl-10 pr-4 py-2 text-sm focus:outline-none focus:border-eso-gold"
+                      />
+                    </div>
+                    <HelpButton topicId="troubleshooting-and-performance#hook-conflicts" />
                   </div>
                   <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                     <button
@@ -1368,18 +1395,25 @@ export function PerformanceView() {
                                 </span>
                               </td>
                               <td className="px-6 py-4 text-sm text-eso-stone">
-                                <div className="flex flex-wrap gap-1.5">
+                                <div className="flex flex-wrap gap-2">
                                   {hook.callers.map((c, cIdx) => (
-                                    <div
-                                      key={cIdx}
-                                      className="px-2 py-0.5 rounded text-xs bg-eso-charcoal-light border border-eso-charcoal text-eso-light font-mono"
-                                      title={c.line}
-                                    >
-                                      {c.addon}{" "}
-                                      <span className="opacity-60 text-[10px]">
-                                        (x{c.count})
-                                      </span>
-                                    </div>
+                                    <AddonReferenceChip
+                                      key={`${c.addon}-${cIdx}`}
+                                      identifier={c.addon}
+                                      matchedAddon={resolveAddon(
+                                        c.addon,
+                                        c.line,
+                                      )}
+                                      updatesById={updatesById}
+                                      sourceLine={c.line}
+                                      count={c.count}
+                                      contextNote={
+                                        c.timestamp
+                                          ? `Last seen ${formatRelativeTime(c.timestamp)}`
+                                          : undefined
+                                      }
+                                      onOpenDetails={openAddonDetails}
+                                    />
                                   ))}
                                 </div>
                               </td>

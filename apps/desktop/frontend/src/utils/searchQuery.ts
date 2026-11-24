@@ -6,6 +6,7 @@ import {
   matchesSearchTagFilter,
   mergeEffectiveTags,
 } from "../components/tags/tagUtils";
+import { getAddonFolderName } from "./addonMatcher";
 
 export interface TagFilter {
   key: string;
@@ -182,9 +183,7 @@ function evaluateInstalledTag(
   ctx: SearchContext = {},
 ): boolean {
   const val = tag.value.toLowerCase();
-  const folderName = addon.installed_path
-    ? addon.installed_path.split(/[\\/]/).pop() || ""
-    : "";
+  const folderName = getAddonFolderName(addon);
 
   switch (tag.key) {
     case "author":

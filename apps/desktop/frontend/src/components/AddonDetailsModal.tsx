@@ -58,6 +58,12 @@ import {
   isDependencySatisfied,
 } from "../utils/dependencies";
 import { formatTimestamp } from "../utils/date";
+import { AddonReferenceChip } from "./AddonReferenceChip";
+import { useInstalledAddonLookup } from "../hooks/useInstalledAddonLookup";
+import {
+  getAddonFolderName,
+  getAvailableAddonUpdate,
+} from "../utils/addonMatcher";
 import ReactMarkdown from "react-markdown";
 import { toast } from "react-hot-toast";
 
@@ -176,6 +182,7 @@ export function AddonDetailsModal() {
     domain.AddonScreenshot[]
   >([]);
   const { isEnabled: loadRemoteMedia } = usePrivacyService("remote_media");
+  const { updatesById, resolveAddon } = useInstalledAddonLookup();
 
   useEffect(() => {
     if (activeAddonDetails) {
@@ -266,13 +273,8 @@ export function AddonDetailsModal() {
     ? (activeAddonDetails as domain.Addon).metadata
     : (activeAddonDetails as domain.AddonMetadata);
 
-  const installedAddon = installed.find(
-    (a) =>
-      (rawAddon.id && a.metadata.id === rawAddon.id) ||
-      (a.installed_path &&
-        a.installed_path.split(/[\\/]/).pop() ===
-          (rawAddon.name || rawAddon.id)),
-  );
+  const installedAddon =
+    resolveAddon(rawAddon.id) || resolveAddon(rawAddon.name);
 
   const localInfo = isInstalledAddon
     ? (activeAddonDetails as domain.Addon)
@@ -282,7 +284,7 @@ export function AddonDetailsModal() {
   const changelogUrl = addon.changelog_url || "";
   const providerName = addon.provider_name || fetchedProviderName || "";
   const folderName = localInfo
-    ? localInfo.installed_path.split(/[\\/]/).pop() || ""
+    ? getAddonFolderName(localInfo)
     : addon.name || addon.id || "";
   const isEnabled = localInfo ? ((localInfo as any).is_enabled ?? true) : true;
   const userTags = localInfo?.tags || [];
@@ -390,18 +392,12 @@ export function AddonDetailsModal() {
 
   // Calculate status and update info
   let status = localInfo ? localInfo.status : "available";
-  let updateMetadata: domain.AddonMetadata | undefined;
-
-  if (addon.id) {
-    const availableUpdate = updates.find(
-      (u) =>
-        u.id === addon.id &&
-        (!localInfo || u.version !== localInfo.metadata.version),
-    );
-    if (availableUpdate) {
-      status = "update_ready";
-      updateMetadata = availableUpdate;
-    }
+  const updateMetadata = getAvailableAddonUpdate(
+    localInfo || { installed_path: "", metadata: addon },
+    updatesById,
+  );
+  if (updateMetadata) {
+    status = "update_ready";
   }
 
   const isAddonInstalling = isInstalling[addon.id || folderName];
@@ -1117,21 +1113,39 @@ export function AddonDetailsModal() {
                       <ul className="divide-y divide-eso-charcoal-light">
                         {addon.dependencies.map((dep) => {
                           const isMissing = missingDeps.includes(dep);
+                          const matchedDep = isMissing
+                            ? null
+                            : resolveAddon(dep, undefined, {
+                                matchNormalizedLibSuffix: true,
+                              });
                           return (
                             <li
                               key={dep}
                               className="p-3 flex items-center justify-between gap-2"
                             >
                               <div className="min-w-0">
-                                <span
-                                  className={`block truncate ${isMissing ? "text-red-400" : "text-eso-light"}`}
-                                >
-                                  {dep}
-                                </span>
-                                {isMissing && (
-                                  <span className="text-xs text-red-500">
-                                    Missing
-                                  </span>
+                                {matchedDep ? (
+                                  <AddonReferenceChip
+                                    identifier={dep}
+                                    matchedAddon={matchedDep}
+                                    updatesById={updatesById}
+                                    onOpenDetails={(target) =>
+                                      setActiveAddonDetails(target)
+                                    }
+                                  />
+                                ) : (
+                                  <>
+                                    <span
+                                      className={`block truncate ${isMissing ? "text-red-400" : "text-eso-light"}`}
+                                    >
+                                      {dep}
+                                    </span>
+                                    {isMissing && (
+                                      <span className="text-xs text-red-500">
+                                        Missing
+                                      </span>
+                                    )}
+                                  </>
                                 )}
                               </div>
                               <div className="flex items-center gap-2 shrink-0">
@@ -1174,14 +1188,20 @@ export function AddonDetailsModal() {
                     )}
                   </button>
                   {isRequiredByExpanded && (
-                    <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light overflow-hidden">
-                      <ul className="divide-y divide-eso-charcoal-light">
+                    <div className="bg-eso-navy/30 rounded-xl border border-eso-charcoal-light p-3">
+                      <div className="flex flex-wrap gap-2">
                         {requiredBy.map((req) => (
-                          <li key={req} className="p-3 text-eso-light truncate">
-                            {req}
-                          </li>
+                          <AddonReferenceChip
+                            key={req}
+                            identifier={req}
+                            matchedAddon={resolveAddon(req)}
+                            updatesById={updatesById}
+                            onOpenDetails={(target) =>
+                              setActiveAddonDetails(target)
+                            }
+                          />
                         ))}
-                      </ul>
+                      </div>
                     </div>
                   )}
                 </div>

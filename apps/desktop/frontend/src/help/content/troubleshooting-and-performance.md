@@ -69,7 +69,7 @@ In **Impact Analysis -> Error Logs**:
 
 - **Full Dates & Times**: Every error displays both the exact date and time it occurred alongside its occurrence counter.
 - **Sorting Options**: Sort errors by **Newest First**, **Oldest First**, **Most Frequent**, or **Least Frequent**.
-- **Stack Trace Inspection**: View full call stack traces, line numbers, and search by keywords or suspected addons.
+- **Stack Trace Inspection**: View full call stack traces, line numbers, and search by keywords or suspected addons. When a suspected addon matches an installed addon, click its chip in **Error Details** to open the slide-out **Addon Details** panel directly.
 - **Automatic Noise Filtering**: Known intentional startup calibration probes (such as `LibDebugLogger`'s `TimeSync.lua` `Time Sync` message) are automatically filtered out so only genuine addon errors are shown.
 - **Clear Logs**: Click **Clear Logs** to truncate old error telemetry from `SavedVariables` and start a clean testing run. In the CLI, run `mundus-cli diagnostics clear --type errors`.
 
@@ -79,6 +79,7 @@ In **Impact Analysis -> Hook Conflicts**:
 
 - When two addons attempt to hook or overwrite the same core ESO UI function (such as `ZO_Compass_Update` or action bar handlers), UI bugs or frame drops can occur.
 - `MundusInspector` flags conflicting callers so you can identify incompatible addons.
+- **Interactive Addons Involved**: Each entry under **Callers / Addons involved** automatically resolves against your installed addons to display its display name, folder name (when different), enabled/disabled status indicator, installed version, and any pending update cue. Click any installed addon chip to slide out its **Addon Details** panel where you can inspect metadata, toggle it on or off, update it, or open its local folder. Uninstalled or core ESO callers (such as `Unknown`) appear as muted non-interactive badges with explanatory tooltips showing the recorded source line.
 - Click **Clear Hooks** to reset recorded hook audit history, or run `mundus-cli diagnostics clear --type hooks`.
 
 ## Telemetry Refresh & Historical Data Lifecycle {#telemetry-lifecycle}

@@ -19,6 +19,7 @@ import { AutocompleteSearch } from "../components/AutocompleteSearch";
 import { domain } from "../../wailsjs/go/models";
 import { filterCatalogAddons } from "../utils/searchQuery";
 import { HelpButton } from "../components/help/HelpButton";
+import { getAddonFolderName } from "../utils/addonMatcher";
 
 export function BrowseView() {
   const [localError, setLocalError] = useState<string | null>(null);
@@ -440,9 +441,7 @@ export function BrowseView() {
                 );
                 const isInstalled = !!installedMatch;
                 const isResolving = resolvingAddonId === addon.id;
-                const folderName = installedMatch?.installed_path
-                  ? installedMatch.installed_path.split(/[\\/]/).pop() || ""
-                  : "";
+                const folderName = getAddonFolderName(installedMatch);
                 return (
                   <AddonCard
                     key={addon.id}

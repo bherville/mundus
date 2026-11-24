@@ -15,6 +15,7 @@ import { AddonCard } from "./AddonCard";
 import { useAddonStore } from "../stores/addonStore";
 import { toast } from "react-hot-toast";
 import { HelpButton } from "./help/HelpButton";
+import { getAddonFolderName } from "../utils/addonMatcher";
 
 type SortOption =
   | "not-installed-first"
@@ -57,10 +58,8 @@ export function ImportWizardModal({
     installed.forEach((a) => {
       if (a.metadata?.id) keys.add(a.metadata.id.toLowerCase());
       if (a.metadata?.name) keys.add(a.metadata.name.toLowerCase());
-      if (a.installed_path) {
-        const folder = a.installed_path.split(/[/\\]/).pop() || "";
-        if (folder) keys.add(folder.toLowerCase());
-      }
+      const folder = getAddonFolderName(a);
+      if (folder) keys.add(folder.toLowerCase());
     });
     return keys;
   }, [installed]);
@@ -70,9 +69,7 @@ export function ImportWizardModal({
     return addons.map((addon) => {
       const id = (addon.metadata?.id || "").toLowerCase();
       const name = (addon.metadata?.name || "").toLowerCase();
-      const folder = addon.installed_path
-        ? (addon.installed_path.split(/[/\\]/).pop() || "").toLowerCase()
-        : "";
+      const folder = getAddonFolderName(addon).toLowerCase();
       const isInstalled = !!(
         (id && installedKeys.has(id)) ||
         (name && installedKeys.has(name)) ||

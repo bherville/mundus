@@ -146,6 +146,7 @@ beforeEach(() => {
     ],
     updates: [],
     isInstalling: {},
+    fetchInstalled: vi.fn().mockResolvedValue(undefined),
     setAddonEnabled: vi.fn().mockResolvedValue(undefined),
     setActiveAddonDetails: vi.fn(),
   });
@@ -228,5 +229,186 @@ describe("PerformanceView", () => {
       // @ts-ignore
       expect(window.go.main.App.ClearRuntimePerformance).toHaveBeenCalled();
     });
+  });
+
+  it("renders rich matched addon chips in Hook Conflicts and opens AddonDetailsModal on click", async () => {
+    const setActiveAddonDetails = vi.fn();
+    useAddonStore.setState({ setActiveAddonDetails });
+
+    render(<PerformanceView />);
+
+    fireEvent.click(screen.getByText("Hook Conflicts"));
+
+    await waitFor(() => {
+      expect(screen.getByText("ZO_Compass_Update")).toBeInTheDocument();
+    });
+
+    const chipBtn = screen.getByRole("button", {
+      name: "View details for Test Addon",
+    });
+    expect(chipBtn).toBeInTheDocument();
+    expect(screen.getByText("Test Addon")).toBeInTheDocument();
+    expect(screen.getByText("TestAddon")).toBeInTheDocument();
+    expect(screen.getByText("v1.0.0")).toBeInTheDocument();
+    expect(screen.getByText("(x1)")).toBeInTheDocument();
+
+    fireEvent.click(chipBtn);
+    expect(setActiveAddonDetails).toHaveBeenCalledTimes(1);
+    expect(setActiveAddonDetails).toHaveBeenCalledWith(
+      expect.objectContaining({
+        installed_path: "/AddOns/TestAddon",
+        metadata: expect.objectContaining({ id: "test-addon" }),
+      }),
+    );
+  });
+
+  it("renders disabled and update indicators and closes export menu when opening addon details", async () => {
+    const setActiveAddonDetails = vi.fn();
+    useAddonStore.setState({
+      installed: [
+        {
+          metadata: {
+            id: "mundus:mundus-inspector",
+            name: "Mundus Inspector",
+            version: "1.0.0",
+          },
+          is_enabled: true,
+          installed_path: "/AddOns/MundusInspector",
+        } as any,
+        {
+          metadata: {
+            id: "test-addon",
+            name: "Test Addon",
+            version: "1.0.0",
+          },
+          is_enabled: false,
+          installed_path: "/AddOns/TestAddon",
+        } as any,
+      ],
+      updates: [{ id: "test-addon", version: "1.2.0" } as any],
+      setActiveAddonDetails,
+    });
+
+    render(<PerformanceView />);
+
+    fireEvent.click(screen.getByText("Export Diagnostics"));
+    expect(screen.getByText("Copy for AI (Markdown)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Hook Conflicts"));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "View details for Test Addon" }),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("Disabled")).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Update available: v1.2.0"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "View details for Test Addon" }),
+    );
+    expect(setActiveAddonDetails).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Copy for AI (Markdown)")).not.toBeInTheDocument();
+  });
+
+  it("handles multi-caller collisions with matched, uninstalled, and Unknown callers gracefully", async () => {
+    const setActiveAddonDetails = vi.fn();
+    useAddonStore.setState({ setActiveAddonDetails });
+
+    // @ts-ignore
+    window.go.main.App.GetHookCollisions = vi.fn().mockResolvedValue([
+      {
+        target: "SetAttachedMailItem",
+        type: "PostHook",
+        callers: [
+          {
+            addon: "TestAddon",
+            line: "user:/AddOns/TestAddon/main.lua:40",
+            count: 2,
+            timestamp: 1712345678,
+          },
+          {
+            addon: "RemovedAddon",
+            line: "user:/AddOns/RemovedAddon/mail.lua:12",
+            count: 1,
+            timestamp: 1712345678,
+          },
+          {
+            addon: "Unknown",
+            line: "esoui/ingame/mail/mail.lua:100",
+            count: 4,
+            timestamp: 1712345678,
+          },
+        ],
+      },
+    ]);
+
+    render(<PerformanceView />);
+    fireEvent.click(screen.getByText("Hook Conflicts"));
+
+    await waitFor(() => {
+      expect(screen.getByText("SetAttachedMailItem")).toBeInTheDocument();
+    });
+
+    const matchedBtn = screen.getByRole("button", {
+      name: "View details for Test Addon",
+    });
+    fireEvent.click(matchedBtn);
+    expect(setActiveAddonDetails).toHaveBeenCalledTimes(1);
+
+    const removedEl = screen.getByText("RemovedAddon").closest("div")!;
+    expect(removedEl.closest("button")).toBeNull();
+    expect(removedEl.getAttribute("title")).toContain(
+      "Addon is not currently installed",
+    );
+
+    const unknownEl = screen.getByText("Unknown").closest("div")!;
+    expect(unknownEl.closest("button")).toBeNull();
+    expect(unknownEl.getAttribute("title")).toContain(
+      "Unable to match to an installed addon",
+    );
+
+    fireEvent.click(removedEl);
+    fireEvent.click(unknownEl);
+    expect(setActiveAddonDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it("filters Hook Conflicts by resolved addon display name and opens suspected addon from Error Logs", async () => {
+    const setActiveAddonDetails = vi.fn();
+    useAddonStore.setState({ setActiveAddonDetails });
+
+    render(<PerformanceView />);
+
+    // Filter Hook Conflicts by display name ("Test Addon")
+    fireEvent.click(screen.getByText("Hook Conflicts"));
+    await waitFor(() => {
+      expect(screen.getByText("ZO_Compass_Update")).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByPlaceholderText(
+      "Search hook targets or addons...",
+    );
+    fireEvent.change(searchInput, { target: { value: "Test Addon" } });
+    expect(screen.getByText("ZO_Compass_Update")).toBeInTheDocument();
+
+    // Switch to Error Logs and click the resolved suspected addon chip
+    fireEvent.click(screen.getByText("Error Logs"));
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: "View details for Test Addon" }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "View details for Test Addon" }),
+    );
+    expect(setActiveAddonDetails).toHaveBeenCalledWith(
+      expect.objectContaining({
+        installed_path: "/AddOns/TestAddon",
+      }),
+    );
   });
 });

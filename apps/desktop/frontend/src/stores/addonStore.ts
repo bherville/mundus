@@ -57,6 +57,10 @@ import {
   buildInstalledDependencyKeys,
   isDependencySatisfied,
 } from "../utils/dependencies";
+import {
+  findInstalledAddon,
+  getAddonFolderName,
+} from "../utils/addonMatcher";
 
 export type AddonExportFormat = "json" | "csv" | "markdown";
 
@@ -467,7 +471,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
   },
 
   resolveSingleConflict: (addon: domain.Addon) => {
-    const folderName = addon.installed_path.split(/[\\/]/).pop() || "";
+    const folderName = getAddonFolderName(addon);
 
     // Convert AddonMetadata conflicts into MatchScore[]
     const matches: MatchScore[] = (addon.metadata.conflicts || []).map((c) => {
@@ -970,9 +974,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
     // Optimistically update installed state and active details
     set((state) => {
       const updatedInstalled = state.installed.map((a) => {
-        const base = a.installed_path
-          ? a.installed_path.split(/[\\/]/).pop() || ""
-          : "";
+        const base = getAddonFolderName(a);
         if (
           base === folderName ||
           a.metadata?.id === folderName ||
@@ -986,9 +988,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       let updatedDetails = state.activeAddonDetails;
       if (updatedDetails) {
         const d = updatedDetails as any;
-        const dBase = d.installed_path
-          ? d.installed_path.split(/[\\/]/).pop() || ""
-          : "";
+        const dBase = getAddonFolderName(d);
         const dId = d.id || d.metadata?.id;
         const dName = d.name || d.metadata?.name;
         if (
@@ -1034,9 +1034,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       const canonicalFolder = (res.addon_folder || addonKey).toLowerCase();
       set((state) => {
         const updatedInstalled = state.installed.map((a) => {
-          const base = a.installed_path
-            ? a.installed_path.split(/[\\/]/).pop() || ""
-            : "";
+          const base = getAddonFolderName(a);
           if (
             base.toLowerCase() === canonicalFolder ||
             a.metadata?.id === addonKey ||
@@ -1057,9 +1055,7 @@ export const useAddonStore = create<AddonState>((set, get) => ({
         let updatedDetails = state.activeAddonDetails;
         if (updatedDetails) {
           const d = updatedDetails as any;
-          const dBase = d.installed_path
-            ? d.installed_path.split(/[\\/]/).pop() || ""
-            : "";
+          const dBase = getAddonFolderName(d);
           const dId = d.id || d.metadata?.id;
           const dName = d.name || d.metadata?.name;
           if (
@@ -1153,16 +1149,12 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       for (const depName of addonDetails.dependencies) {
         const satisfied = isDependencySatisfied(depName, installedKeys);
         if (satisfied) {
-          const matchedInstalled = installed.find((inst) => {
-            const folder = inst.installed_path
-              ? inst.installed_path.split(/[\\/]/).pop() || ""
-              : "";
-            return (
-              inst.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
-              inst.manifest_name?.toLowerCase() === depName.toLowerCase() ||
-              folder.toLowerCase() === depName.toLowerCase()
-            );
-          });
+          const matchedInstalled = findInstalledAddon(
+            installed,
+            depName,
+            undefined,
+            { matchNormalizedLibSuffix: true },
+          );
           resolvedDeps.push({
             metadata:
               matchedInstalled?.metadata ||
@@ -1345,16 +1337,12 @@ export const useAddonStore = create<AddonState>((set, get) => ({
       for (const depName of deps) {
         const satisfied = isDependencySatisfied(depName, installedKeys);
         if (satisfied) {
-          const matchedInstalled = installed.find((inst) => {
-            const folder = inst.installed_path
-              ? inst.installed_path.split(/[\\/]/).pop() || ""
-              : "";
-            return (
-              inst.metadata?.name?.toLowerCase() === depName.toLowerCase() ||
-              inst.manifest_name?.toLowerCase() === depName.toLowerCase() ||
-              folder.toLowerCase() === depName.toLowerCase()
-            );
-          });
+          const matchedInstalled = findInstalledAddon(
+            installed,
+            depName,
+            undefined,
+            { matchNormalizedLibSuffix: true },
+          );
           resolvedDeps.push({
             metadata:
               matchedInstalled?.metadata ||
