@@ -184,63 +184,238 @@ export function detectQualityFromColor(colorStr: string): string {
   return "Legendary";
 }
 
+export interface CategorizeItemContext {
+  slot?: string;
+  armorType?: string;
+  sectionHeading?: string;
+  itemUrl?: string;
+  notes?: string;
+  prices?: VendorItemPrice[];
+}
+
+export interface CategorizedItemResult {
+  category: string;
+  type: string;
+  bind_type: string;
+  slot?: string;
+}
+
+const GOLDEN_HEAD_NAME_TOKENS = [
+  "helm",
+  "helmet",
+  "head",
+  "mask",
+  "hat",
+  "guise",
+  "visage",
+  "cowl",
+  "hood",
+  "coif",
+  "cap",
+  "crown",
+  "casque",
+  "crest",
+  "diadem",
+  "circlet",
+] as const;
+
+const GOLDEN_HEAD_URL_TOKENS = [
+  "helm",
+  "helmet",
+  "head",
+  "monster_helm",
+  "monster-helm",
+  "mask",
+  "hat",
+  "guise",
+  "visage",
+  "cowl",
+  "hood",
+  "coif",
+  "casque",
+] as const;
+
+const GOLDEN_SHOULDER_TOKENS = [
+  "shoulder",
+  "shoulders",
+  "epaulet",
+  "epaulets",
+  "epaulette",
+  "epaulettes",
+  "armcop",
+  "armcops",
+  "arm cop",
+  "arm cops",
+  "arm-cop",
+  "arm-cops",
+  "pauldron",
+  "pauldrons",
+  "spaulder",
+  "spaulders",
+  "mantle",
+  "mantles",
+] as const;
+
+const GOLDEN_RING_TOKENS = ["ring", "rings"] as const;
+
+const GOLDEN_NECK_TOKENS = [
+  "neck",
+  "necklace",
+  "necklaces",
+  "pendant",
+  "pendants",
+  "amulet",
+  "amulets",
+  "choker",
+  "torc",
+  "medallion",
+] as const;
+
+function hasTokenMatch(text: string | undefined, tokens: readonly string[]): boolean {
+  if (!text) return false;
+  const lower = text.toLowerCase();
+  return tokens.some((token) => {
+    const escaped = escapeRegExp(token.toLowerCase()).replace(/\\ /g, "\\s+");
+    const pattern = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i");
+    return pattern.test(lower);
+  });
+}
+
+function classifyGoldenSlot(
+  value: string | undefined,
+): CategorizedItemResult | null {
+  if (!value) return null;
+  if (hasTokenMatch(value, GOLDEN_HEAD_NAME_TOKENS)) {
+    return {
+      category: "helm",
+      type: "Monster Helm",
+      bind_type: "Bind on Pickup",
+      slot: "Head",
+    };
+  }
+  if (hasTokenMatch(value, GOLDEN_SHOULDER_TOKENS)) {
+    return {
+      category: "shoulders",
+      type: "Monster Shoulders",
+      bind_type: "Bind on Pickup",
+      slot: "Shoulders",
+    };
+  }
+  if (hasTokenMatch(value, GOLDEN_RING_TOKENS)) {
+    return {
+      category: "ring",
+      type: "Ring",
+      bind_type: "Bind on Equip",
+      slot: "Ring",
+    };
+  }
+  if (hasTokenMatch(value, GOLDEN_NECK_TOKENS)) {
+    return {
+      category: "necklace",
+      type: "Necklace",
+      bind_type: "Bind on Equip",
+      slot: "Necklace",
+    };
+  }
+  return null;
+}
+
 /**
- * Categorize items dynamically based on vendor, name, and image metadata.
+ * Categorize items dynamically based on vendor, name, image, and optional HTML/detail metadata.
  */
 export function categorizeItem(
   vendorId: string,
   name: string,
   imageUrl: string,
-): { category: string; type: string; bind_type: string } {
+  context?: CategorizeItemContext,
+): CategorizedItemResult {
   const lowerName = name.toLowerCase();
-  const lowerImg = imageUrl.toLowerCase();
 
   if (vendorId === "golden_vendor" || vendorId === "golden_assistant") {
-    if (lowerImg.includes("ring") || lowerName.includes("ring")) {
-      return { category: "ring", type: "Ring", bind_type: "Bind on Equip" };
+    // 1. Explicit slot metadata from structured HTML or enriched item details
+    const explicitSlotMatch = classifyGoldenSlot(context?.slot);
+    if (explicitSlotMatch) {
+      return explicitSlotMatch;
     }
-    if (
-      lowerImg.includes("neck") ||
-      lowerName.includes("necklace") ||
-      lowerName.includes("pendant")
-    ) {
+
+    // 2. Boundary-safe matching on item name, icon URL, item URL, and notes
+    const isRing =
+      hasTokenMatch(imageUrl, GOLDEN_RING_TOKENS) ||
+      hasTokenMatch(name, GOLDEN_RING_TOKENS) ||
+      hasTokenMatch(context?.itemUrl, GOLDEN_RING_TOKENS);
+    if (isRing) {
+      return {
+        category: "ring",
+        type: "Ring",
+        bind_type: "Bind on Equip",
+        slot: "Ring",
+      };
+    }
+
+    const isNecklace =
+      hasTokenMatch(imageUrl, GOLDEN_NECK_TOKENS) ||
+      hasTokenMatch(name, GOLDEN_NECK_TOKENS) ||
+      hasTokenMatch(context?.itemUrl, GOLDEN_NECK_TOKENS);
+    if (isNecklace) {
       return {
         category: "necklace",
         type: "Necklace",
         bind_type: "Bind on Equip",
+        slot: "Necklace",
       };
     }
+
+    const isShoulder =
+      hasTokenMatch(imageUrl, GOLDEN_SHOULDER_TOKENS) ||
+      hasTokenMatch(name, GOLDEN_SHOULDER_TOKENS) ||
+      hasTokenMatch(context?.itemUrl, GOLDEN_SHOULDER_TOKENS) ||
+      hasTokenMatch(context?.notes, GOLDEN_SHOULDER_TOKENS);
+    if (isShoulder) {
+      return {
+        category: "shoulders",
+        type: "Monster Shoulders",
+        bind_type: "Bind on Pickup",
+        slot: "Shoulders",
+      };
+    }
+
+    const isHelm =
+      hasTokenMatch(imageUrl, GOLDEN_HEAD_URL_TOKENS) ||
+      hasTokenMatch(name, GOLDEN_HEAD_NAME_TOKENS) ||
+      hasTokenMatch(context?.itemUrl, GOLDEN_HEAD_URL_TOKENS) ||
+      hasTokenMatch(context?.notes, GOLDEN_HEAD_NAME_TOKENS);
+    if (isHelm) {
+      return {
+        category: "helm",
+        type: "Monster Helm",
+        bind_type: "Bind on Pickup",
+        slot: "Head",
+      };
+    }
+
+    // 3. Section heading or armor-type fallback (armor_type only applies to armor, never jewelry)
+    const headingMatch = classifyGoldenSlot(context?.sectionHeading);
+    if (headingMatch) {
+      return headingMatch;
+    }
+
     if (
-      lowerImg.includes("helm") ||
-      lowerImg.includes("head") ||
-      lowerName.includes("helm") ||
-      lowerName.includes("mask") ||
-      lowerName.includes("hat") ||
-      lowerName.includes("guise")
+      context?.armorType &&
+      hasTokenMatch(context.armorType, ["light", "medium", "heavy"])
     ) {
       return {
         category: "helm",
         type: "Monster Helm",
         bind_type: "Bind on Pickup",
+        slot: "Head",
       };
     }
-    if (
-      lowerImg.includes("shoulder") ||
-      lowerName.includes("shoulder") ||
-      lowerName.includes("epaulet") ||
-      lowerName.includes("armcop") ||
-      lowerName.includes("pauldrons")
-    ) {
-      return {
-        category: "shoulders",
-        type: "Monster Shoulders",
-        bind_type: "Bind on Pickup",
-      };
-    }
+
     return {
       category: "jewelry",
       type: "Jewelry",
       bind_type: "Bind on Equip",
+      slot: "Jewelry",
     };
   }
 
@@ -489,8 +664,22 @@ function parseSectionItems(
     /class="[^"]*flex items-center gap-4 p-4 bg-\[#101010\]/,
   );
   const items: VendorItem[] = [];
+  let activeSectionHeading: string | undefined;
 
   for (let c = 1; c < cardChunks.length; c++) {
+    const precedingChunk = cardChunks[c - 1];
+    const headingMatches = [
+      ...precedingChunk.matchAll(/<h[2-4][^>]*>([\s\S]*?)<\/h[2-4]>/gi),
+    ];
+    if (headingMatches.length > 0) {
+      const rawHeading = headingMatches[headingMatches.length - 1][1]
+        .replace(/<[^>]+>/g, " ")
+        .trim();
+      if (rawHeading) {
+        activeSectionHeading = decodeHtmlEntities(rawHeading);
+      }
+    }
+
     const card = cardChunks[c];
 
     // Extract item name
@@ -556,18 +745,6 @@ function parseSectionItems(
       cost = apCost;
     }
 
-    const { category, type, bind_type } = categorizeItem(
-      canonicalId,
-      rawName,
-      imageUrl,
-    );
-
-    const slug = rawName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-    const itemId = `${slug}-${items.length}`;
-
     const prices: VendorItemPrice[] = [];
     if (goldCost !== undefined) {
       prices.push({ amount: goldCost, currency: "gold" });
@@ -585,12 +762,36 @@ function parseSectionItems(
       prices.push({ amount: cost, currency });
     }
 
+    const cardSlotMatch =
+      card.match(/data-slot="([^"]+)"/i) ||
+      card.match(/(?:Slot|Type)\s*:\s*([^<\n]+)/i);
+    const cardArmorMatch =
+      card.match(/data-armor-type="([^"]+)"/i) ||
+      card.match(/Armor\s*Type\s*:\s*(Light|Medium|Heavy)/i);
+    const imgAltMatch = card.match(/alt="([^"]+)"/i);
+
+    const categorized = categorizeItem(canonicalId, rawName, imageUrl, {
+      slot: cardSlotMatch ? decodeHtmlEntities(cardSlotMatch[1].trim()) : undefined,
+      armorType: cardArmorMatch ? cardArmorMatch[1].trim() : undefined,
+      sectionHeading: activeSectionHeading,
+      itemUrl: itemLink,
+      notes: imgAltMatch ? decodeHtmlEntities(imgAltMatch[1].trim()) : undefined,
+      prices,
+    });
+    const { category, type, bind_type } = categorized;
+
+    const slug = rawName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const itemId = `${slug}-${items.length}`;
+
     items.push({
       id: itemId,
       name: rawName,
       category,
       set_name: rawName,
-      slot: type,
+      slot: categorized.slot || type,
       bind_type,
       quality,
       prices,
@@ -841,10 +1042,44 @@ export function parseItemTooltipHtml(
     iconUrl = `https://eso-hub.com${iconUrl}`;
   }
 
+  const slotMatch =
+    html.match(/Slot<\/strong>:\s*([^<\n]+)/i) ||
+    html.match(/<span[^>]*class="[^"]*slot[^"]*"[^>]*>([^<]+)<\/span>/i);
+  const extractedSlot = slotMatch
+    ? decodeHtmlEntities(slotMatch[1].trim())
+    : undefined;
+
+  const armorMatch =
+    html.match(/Armor\s*Type<\/strong>:\s*(Light|Medium|Heavy)/i) ||
+    html.match(/\b(Light|Medium|Heavy)\s+Armor\b/i);
+  const armorType = armorMatch ? armorMatch[1].trim() : undefined;
+
+  const bindMatch = html.match(/\b(Bind on Pickup|Bind on Equip)\b/i);
+  const extractedBindType = bindMatch
+    ? bindMatch[1].toLowerCase().includes("pickup")
+      ? "Bind on Pickup"
+      : "Bind on Equip"
+    : undefined;
+
+  const inferred = categorizeItem("golden_vendor", name, iconUrl || "", {
+    slot: extractedSlot,
+    armorType,
+    itemUrl,
+    notes: description,
+  });
+  const hasSpecificGoldenMatch =
+    inferred.category !== "jewelry" || Boolean(extractedSlot || armorType);
+
   return {
     item_url: itemUrl,
     name,
     quality,
+    bind_type:
+      extractedBindType ||
+      (hasSpecificGoldenMatch ? inferred.bind_type : undefined),
+    category: hasSpecificGoldenMatch ? inferred.category : undefined,
+    slot: extractedSlot || (hasSpecificGoldenMatch ? inferred.slot : undefined),
+    armor_type: armorType,
     description,
     bonuses: bonuses.length > 0 ? bonuses : undefined,
     dimensions,
@@ -853,6 +1088,59 @@ export function parseItemTooltipHtml(
     release_patch: releasePatch,
     is_new_in_eso: isNewInEso || undefined,
     updated_at: new Date().toISOString(),
+  };
+}
+
+/**
+ * Reconciles a scraped VendorItem with enriched VendorItemDetails so
+ * previously ambiguous or fallback items (e.g. jewelry fallback) are
+ * corrected when slot, armor type, name, or icon details arrive.
+ */
+export function reconcileVendorItemWithDetails(
+  item: VendorItem,
+  details: Partial<VendorItemDetails>,
+  vendorId: string = "golden_vendor",
+): VendorItem {
+  const effectiveName = details.name || item.name;
+  const effectiveIcon = details.icon_url || item.icon_url || item.image_url || "";
+  const effectiveSlot = details.slot || (item.slot !== "Jewelry" ? item.slot : undefined);
+  const effectiveArmorType = details.armor_type || item.armor_type;
+
+  const recategorized = categorizeItem(vendorId, effectiveName, effectiveIcon, {
+    slot: effectiveSlot,
+    armorType: effectiveArmorType,
+    itemUrl: details.item_url || item.item_url,
+    notes: details.description || item.notes,
+    prices: item.prices,
+  });
+
+  const shouldOverrideCategory =
+    item.category === "jewelry" ||
+    item.category === "miscellaneous" ||
+    recategorized.category === "helm" ||
+    recategorized.category === "shoulders";
+
+  return {
+    ...item,
+    category: shouldOverrideCategory ? recategorized.category : item.category,
+    type: shouldOverrideCategory ? recategorized.type : item.type,
+    slot:
+      details.slot ||
+      (shouldOverrideCategory
+        ? recategorized.slot || recategorized.type
+        : item.slot),
+    bind_type:
+      details.bind_type ||
+      (shouldOverrideCategory ? recategorized.bind_type : item.bind_type),
+    armor_type: effectiveArmorType || item.armor_type,
+    quality: details.quality || item.quality,
+    description: details.description || item.description,
+    bonuses: details.bonuses || item.bonuses,
+    dimensions: details.dimensions || item.dimensions,
+    source_info: details.source_info || item.source_info,
+    icon_url: details.icon_url || item.icon_url,
+    release_patch: details.release_patch || item.release_patch,
+    is_new_in_eso: details.is_new_in_eso ?? item.is_new_in_eso,
   };
 }
 
@@ -1028,6 +1316,11 @@ export async function fetchAndCacheItemDetails(
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(item_url) DO UPDATE SET
             quality = excluded.quality,
+            bind_type = COALESCE(NULLIF(excluded.bind_type, ''), vendor_item_details.bind_type),
+            category = COALESCE(NULLIF(excluded.category, ''), vendor_item_details.category),
+            set_name = COALESCE(NULLIF(excluded.set_name, ''), vendor_item_details.set_name),
+            slot = COALESCE(NULLIF(excluded.slot, ''), vendor_item_details.slot),
+            armor_type = COALESCE(NULLIF(excluded.armor_type, ''), vendor_item_details.armor_type),
             description = excluded.description,
             bonuses_json = excluded.bonuses_json,
             dimensions = excluded.dimensions,

@@ -170,4 +170,58 @@ describe("VendorItemCard", () => {
     fireEvent.click(screen.getByText("Collected"));
     expect(mockToggleManualOwnership).toHaveBeenCalledWith("Zaan's Helm", false);
   });
+
+  it("renders Domihaus helm/visage items with helm classification and armor fallback icon rather than jewelry", () => {
+    const domihausHelm: VendorViewItem = {
+      id: "domihaus-visage-0",
+      name: "Domihaus's Visage",
+      category: "helm",
+      slot: "Head",
+      set_name: "Domihaus",
+      quality: "Legendary",
+      bind_type: "Bind on Pickup",
+      prices: [
+        { amount: 100000, currency: "gold" },
+        { amount: 200000, currency: "alliance_points" },
+      ],
+      icon_url: "",
+      item_url: "https://eso-hub.com/en/sets/domihaus",
+      is_watched: false,
+    };
+
+    const { rerender } = render(
+      <VendorItemCard
+        item={domihausHelm}
+        vendorId="golden_vendor"
+        variant="current"
+        onToggleWatch={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Domihaus's Visage")).toBeInTheDocument();
+    expect(screen.getByText("Head")).toBeInTheDocument();
+    expect(screen.getByText("helm")).toBeInTheDocument();
+    expect(screen.getByTestId("fallback-icon-armor")).toBeInTheDocument();
+    expect(screen.queryByTestId("fallback-icon-jewelry")).not.toBeInTheDocument();
+
+    // Even if a stale cached item has category="jewelry", defensive resolution corrects it
+    rerender(
+      <VendorItemCard
+        item={{
+          ...domihausHelm,
+          category: "jewelry",
+          slot: "Jewelry",
+          bind_type: "Bind on Equip",
+        }}
+        vendorId="golden_vendor"
+        variant="current"
+        onToggleWatch={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Head")).toBeInTheDocument();
+    expect(screen.getByText("helm")).toBeInTheDocument();
+    expect(screen.getByTestId("fallback-icon-armor")).toBeInTheDocument();
+    expect(screen.queryByTestId("fallback-icon-jewelry")).not.toBeInTheDocument();
+  });
 });
