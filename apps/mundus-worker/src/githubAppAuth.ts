@@ -54,8 +54,7 @@ export function wrapPkcs1ToPkcs8(pkcs1: Uint8Array): Uint8Array {
   octetHeader[0] = 0x04;
   octetHeader.set(pkcs1LenBytes, 1);
 
-  const innerLen =
-    versionAndAlgId.length + octetHeader.length + pkcs1.length;
+  const innerLen = versionAndAlgId.length + octetHeader.length + pkcs1.length;
   const seqLenBytes = encodeDerLength(innerLen);
   const out = new Uint8Array(1 + seqLenBytes.length + innerLen);
 
