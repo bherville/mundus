@@ -44,12 +44,9 @@ function encodeDerLength(len: number): Uint8Array {
   if (len <= 0xffff) {
     return new Uint8Array([0x82, (len >> 8) & 0xff, len & 0xff]);
   }
-  return new Uint8Array([
-    0x83,
-    (len >> 16) & 0xff,
-    (len >> 8) & 0xff,
-    len & 0xff,
-  ]);
+  const b1 = (len >> 16) & 0xff;
+  const b2 = (len >> 8) & 0xff;
+  return new Uint8Array([0x83, b1, b2, len & 0xff]);
 }
 
 export function wrapPkcs1ToPkcs8(pkcs1: Uint8Array): Uint8Array {
@@ -83,10 +80,8 @@ function base64UrlEncodeBytes(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
   const b64 = btoa(binary);
-  return b64
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  const urlSafe = b64.replace(/\+/g, "-").replace(/\//g, "_");
+  return urlSafe.replace(/=+$/, "");
 }
 
 function base64UrlEncodeString(value: string): string {
@@ -128,13 +123,8 @@ export async function createGitHubAppJwt(
   const pkcs8Der = parsePrivateKeyDer(privateKeyPem);
   const keyBuf = pkcs8Der.slice().buffer as ArrayBuffer;
   const alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
-  const cryptoKey = await crypto.subtle.importKey(
-    "pkcs8",
-    keyBuf,
-    alg,
-    false,
-    ["sign"],
-  );
+  const subtle = crypto.subtle;
+  const key = await subtle.importKey("pkcs8", keyBuf, alg, false, ["sign"]);
 
   const headerJson = JSON.stringify({ alg: "RS256", typ: "JWT" });
   const header = base64UrlEncodeString(headerJson);
@@ -142,7 +132,7 @@ export async function createGitHubAppJwt(
   const payload = base64UrlEncodeString(JSON.stringify(claims));
   const signingInput = `${header}.${payload}`;
   const data = new TextEncoder().encode(signingInput);
-  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cryptoKey, data);
+  const sig = await subtle.sign("RSASSA-PKCS1-v1_5", key, data);
 
   return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sig))}`;
 }
@@ -158,16 +148,13 @@ export async function resolveGitHubFeedbackToken(
 
   if (appId && installationId && privateKey) {
     const cacheKey = `${appId}:${installationId}:${privateKey.slice(-24)}`;
-    const refreshBefore =
-      cachedInstallationToken?.expiresAtMs !== undefined
-        ? cachedInstallationToken.expiresAtMs - TOKEN_REFRESH_BUFFER_MS
-        : 0;
+    const cached = cachedInstallationToken;
     if (
-      cachedInstallationToken &&
-      cachedInstallationToken.cacheKey === cacheKey &&
-      nowMs < refreshBefore
+      cached &&
+      cached.cacheKey === cacheKey &&
+      nowMs < cached.expiresAtMs - TOKEN_REFRESH_BUFFER_MS
     ) {
-      return cachedInstallationToken.token;
+      return cached.token;
     }
 
     const nowSec = Math.floor(nowMs / 1000);
@@ -204,9 +191,10 @@ export async function resolveGitHubFeedbackToken(
     if (typeof rawExpiry === "string") {
       parsedExpiry = Date.parse(rawExpiry);
     }
-    const expiresAtMs = Number.isFinite(parsedExpiry)
-      ? parsedExpiry
-      : nowMs + DEFAULT_TOKEN_TTL_MS;
+    let expiresAtMs = nowMs + DEFAULT_TOKEN_TTL_MS;
+    if (Number.isFinite(parsedExpiry)) {
+      expiresAtMs = parsedExpiry;
+    }
 
     cachedInstallationToken = { cacheKey, token, expiresAtMs };
     return token;
