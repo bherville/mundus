@@ -27,7 +27,7 @@ func TestFeedbackCLI_CategoriesPreviewAndSubmit(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(feedback.SubmitResponse{
 			IssueIID: 301,
-			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/301",
+			IssueURL: "https://github.com/bherville/mundus/issues/301",
 			Title:    "[Bug Report] CLI feedback test",
 		})
 	}))
@@ -150,7 +150,7 @@ func TestFeedbackCLI_AttachesAccountTokenOnlyWhenAccountPrivacyEnabled(t *testin
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(feedback.SubmitResponse{
 			IssueIID: 302,
-			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/302",
+			IssueURL: "https://github.com/bherville/mundus/issues/302",
 			Title:    "[Bug Report] Attributed test",
 			SubmittedAs: &feedback.SubmittedAuthor{
 				Handle:       "cli_hero",

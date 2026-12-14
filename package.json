@@ -2,8 +2,8 @@
   "name": "mundus",
   "version": "0.86.1",
   "private": true,
-  "repository": "https://gitlab.com/bherville/mundus.git",
-  "bugs": "https://gitlab.com/bherville/mundus/issues",
+  "repository": "https://github.com/bherville/mundus.git",
+  "bugs": "https://github.com/bherville/mundus/issues",
   "packageManager": "pnpm@11.8.0",
   "scripts": {
     "dev": "nx run-many -t dev --all --parallel",

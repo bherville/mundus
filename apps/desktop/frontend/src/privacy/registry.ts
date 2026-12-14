@@ -145,10 +145,10 @@ export const PRIVACY_SERVICES: PrivacyServiceDefinition[] = [
     descKey: "settings.privacy.appUpdatesDesc",
     defaultTitle: "Automatically Check for Application Updates",
     defaultDesc:
-      "Periodically query the GitLab Release API for new Mundus desktop versions.",
+      "Periodically query the GitHub Releases API for new Mundus desktop versions.",
     icon: RefreshCw,
     endpoints: [
-      "https://gitlab.com/api/v4/projects/83372077/releases",
+      "https://api.github.com/repos/bherville/mundus/releases",
       "https://*.backblazeb2.com/*",
     ],
     helpTopicId: "privacy-and-security#service-app-updates",

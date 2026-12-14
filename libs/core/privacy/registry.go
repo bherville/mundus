@@ -67,7 +67,7 @@ var allRegisteredServices = []ServiceDefinition{
 		Category:    CategoryNetwork,
 		DefaultBool: true,
 		Endpoints: []string{
-			"https://gitlab.com/api/v4/projects/83372077/releases",
+			"https://api.github.com/repos/bherville/mundus/releases",
 			"https://*.backblazeb2.com/*",
 		},
 		TitleKey: "settings.privacy.appUpdatesTitle",

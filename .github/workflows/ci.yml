@@ -1,0 +1,1329 @@
+name: CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_ui:
+        description: "Force deploy web UI to Cloudflare Pages"
+        type: boolean
+        default: false
+      deploy_worker:
+        description: "Force deploy mundus-worker to Cloudflare"
+        type: boolean
+        default: false
+      force_desktop_build:
+        description: "Force desktop test & build matrix"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  HUSKY: "0"
+  NX_DAEMON: "false"
+  GOPROXY: "https://proxy.golang.org|direct"
+  MUNDUS_UPDATE_MODE: "cloudflare"
+  MUNDUS_CDN_URL: "https://apps.bherville.com"
+  MUNDUS_RELEASES_URL: "https://apps.bherville.com/mundus"
+  MUNDUS_LEGACY_RELEASES_URL: "https://mundus.bherville.com/releases"
+
+jobs:
+  changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.filter.outputs.go }}
+      desktop: ${{ steps.filter.outputs.desktop }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      ui: ${{ steps.filter.outputs.ui }}
+      worker: ${{ steps.filter.outputs.worker }}
+      changesets: ${{ steps.filter.outputs.changesets }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            go:
+              - 'libs/core/**'
+              - 'libs/esovendors/**'
+              - 'apps/cli/**'
+              - 'apps/desktop/**'
+              - '!apps/desktop/frontend/**'
+              - 'apps/desktop/frontend/src/privacy/**'
+              - 'go.work'
+              - 'go.work.sum'
+              - 'nx.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - '.github/workflows/ci.yml'
+            desktop:
+              - 'libs/core/**'
+              - 'libs/esovendors/**'
+              - 'apps/cli/**'
+              - 'apps/desktop/**'
+              - 'tools/**'
+              - 'go.work'
+              - 'go.work.sum'
+              - 'tsconfig.base.json'
+              - 'nx.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'apps/desktop/frontend/**'
+              - 'apps/mundus-admin/**'
+              - 'apps/mundus-worker/**'
+              - 'apps/vendors-web/**'
+              - 'apps/web/**'
+              - 'libs/web-auth/**'
+              - 'tools/**'
+              - 'tsconfig.base.json'
+              - 'libs/core/**'
+              - 'libs/esovendors/**'
+              - 'apps/cli/**'
+              - 'apps/desktop/**'
+              - 'go.work'
+              - 'go.work.sum'
+              - 'nx.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - '.github/workflows/ci.yml'
+            ui:
+              - 'apps/web/**'
+              - 'apps/mundus-admin/**'
+              - 'apps/vendors-web/**'
+              - 'libs/web-auth/**'
+              - 'tsconfig.base.json'
+              - 'nx.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - '.github/workflows/ci.yml'
+            worker:
+              - 'apps/mundus-worker/**'
+              - 'tsconfig.base.json'
+              - 'nx.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - '.github/workflows/ci.yml'
+            changesets:
+              - '.changeset/*.md'
+
+  determine-version:
+    name: Determine Release Version
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: ${{ github.ref == 'refs/heads/main' && (needs.changes.outputs.desktop == 'true' || inputs.force_desktop_build == true) }}
+    timeout-minutes: 10
+    outputs:
+      app_version: ${{ steps.version.outputs.app_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Compute next release version
+        id: version
+        run: |
+          CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+          if [ -n "$CHANGESETS" ]; then
+            echo "Found changesets. Bumping version locally to calculate next version..."
+            ./node_modules/.bin/changeset version
+          fi
+          node tools/sync-app-changelog.js
+          APP_VERSION=$(node -p "require('./package.json').version")
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Syncing version $APP_VERSION to configs to bust Nx cache..."
+          APP_VERSION="$APP_VERSION" node tools/sync-wails-info.js --sync-packages
+
+      - name: Upload version manifests
+        uses: actions/upload-artifact@v4
+        with:
+          name: version-manifests
+          path: |
+            package.json
+            apps/*/package.json
+            apps/desktop/frontend/package.json
+            apps/desktop/wails.json
+            apps/cli/versioninfo.json
+            libs/core/package.json
+            CHANGELOG.md
+            apps/*/CHANGELOG.md
+            apps/desktop/frontend/CHANGELOG.md
+            libs/core/CHANGELOG.md
+            tools/CHANGELOG.md
+          retention-days: 7
+
+  test-backend:
+    name: Test Backend (Go)
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/bherville/mundus/ci-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: [changes]
+    if: ${{ needs.changes.outputs.go == 'true' || inputs.force_desktop_build == true }}
+    env:
+      GOPATH: /go
+      GOCACHE: /go/cache
+      GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Prepare toolchain and workspace dependencies
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "/go/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          mkdir -p apps/desktop/frontend/dist && touch apps/desktop/frontend/dist/index.html
+          if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$GITHUB_WORKSPACE/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
+            ln -sfn /opt/pnpm-seed/node_modules "$GITHUB_WORKSPACE/node_modules"
+          else
+            pnpm config set store-dir /tmp/pnpm-store
+            pnpm config set package-import-method copy
+            pnpm install --frozen-lockfile --prefer-offline
+          fi
+
+      - name: Run Go tests, vet, help check, and gosec
+        run: |
+          source tools/resolve-nx-range.sh
+          NX_BIN="${GITHUB_WORKSPACE}/node_modules/.bin/nx"
+          if [ ! -x "$NX_BIN" ]; then
+            NX_BIN="nx"
+          fi
+          if [ "$NX_FALLBACK_ALL" = "1" ]; then
+            AFFECTED_GO=$($NX_BIN show projects --projects=tag:language:go | paste -sd, -)
+          else
+            AFFECTED_GO=$($NX_BIN show projects --affected --projects=tag:language:go --base="$NX_BASE" --head="$NX_HEAD" | paste -sd, -)
+          fi
+          if [ -z "$AFFECTED_GO" ]; then
+            echo "No Go projects affected. Skipping backend tests."
+            exit 0
+          fi
+          echo "Affected Go projects: $AFFECTED_GO"
+          $NX_BIN run-many -t lint,test --projects="$AFFECTED_GO"
+          pnpm check:help
+          GOSEC_PATHS=()
+          IFS=',' read -ra GO_PROJECTS <<< "$AFFECTED_GO"
+          for proj in "${GO_PROJECTS[@]}"; do
+            case "$proj" in
+              core) GOSEC_PATHS+=("./libs/core/...") ;;
+              esovendors) GOSEC_PATHS+=("./libs/esovendors/...") ;;
+              cli) GOSEC_PATHS+=("./apps/cli/...") ;;
+              desktop-backend) GOSEC_PATHS+=("./apps/desktop/...") ;;
+            esac
+          done
+          if [ "${#GOSEC_PATHS[@]}" -gt 0 ]; then
+            echo "Running Go security check on: ${GOSEC_PATHS[*]}"
+            gosec -fmt sarif -out gosec-report.sarif -stdout -verbose=text "${GOSEC_PATHS[@]}" || true
+          fi
+
+      - name: Upload gosec report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gosec-report
+          path: gosec-report.sarif
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Cleanup node_modules symlink
+        if: always()
+        run: rm -f "$GITHUB_WORKSPACE/node_modules" 2>/dev/null || true
+
+  test-frontend:
+    name: Test Frontend & Web Apps
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/bherville/mundus/ci-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: [changes]
+    if: ${{ needs.changes.outputs.frontend == 'true' || inputs.force_desktop_build == true || inputs.deploy_ui == true }}
+    env:
+      GOPATH: /go
+      GOCACHE: /go/cache
+      GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Prepare workspace node_modules
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "/go/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$GITHUB_WORKSPACE/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
+            echo "Linking pre-baked workspace node_modules from /opt/pnpm-seed..."
+            ln -sfn /opt/pnpm-seed/node_modules "$GITHUB_WORKSPACE/node_modules"
+            for pkg_dir in \
+              apps/desktop/frontend \
+              apps/web \
+              apps/mundus-admin \
+              apps/mundus-worker \
+              apps/vendors-web \
+              libs/web-auth; do
+              if [ -d "/opt/pnpm-seed/${pkg_dir}/node_modules" ]; then
+                mkdir -p "$GITHUB_WORKSPACE/${pkg_dir}"
+                ln -sfn "/opt/pnpm-seed/${pkg_dir}/node_modules" "$GITHUB_WORKSPACE/${pkg_dir}/node_modules"
+              fi
+            done
+          else
+            pnpm config set store-dir /tmp/pnpm-store
+            pnpm config set package-import-method copy
+            pnpm install --frozen-lockfile --prefer-offline
+          fi
+
+      - name: Run affected JS/TS lint, test, and build
+        run: |
+          source tools/resolve-nx-range.sh
+          NX_BIN="${GITHUB_WORKSPACE}/node_modules/.bin/nx"
+          if [ ! -x "$NX_BIN" ]; then
+            NX_BIN="nx"
+          fi
+          if [ "$NX_FALLBACK_ALL" = "1" ]; then
+            AFFECTED_FE=$($NX_BIN show projects --projects=tag:language:ts,tag:language:js | paste -sd, -)
+          else
+            AFFECTED_FE=$($NX_BIN show projects --affected --projects=tag:language:ts,tag:language:js --base="$NX_BASE" --head="$NX_HEAD" | paste -sd, -)
+          fi
+          if [ -n "$AFFECTED_FE" ]; then
+            echo "Running lint, test, build for affected JS/TS projects: $AFFECTED_FE"
+            $NX_BIN run-many -t lint,test,build --projects="$AFFECTED_FE"
+          else
+            echo "No JS/TS projects affected."
+          fi
+          if [ "$NX_FALLBACK_ALL" = "1" ] || $NX_BIN show projects --affected --base="$NX_BASE" --head="$NX_HEAD" | grep -Eq '^(desktop-backend|cli|tools)$'; then
+            if [ ! -d apps/desktop/frontend/dist/assets ]; then
+              echo "Desktop/CLI/tools affected; building desktop-frontend dist for downstream packaging..."
+              $NX_BIN run desktop-frontend:build
+            fi
+          fi
+
+      - name: Upload built desktop frontend dist
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-frontend-dist
+          path: apps/desktop/frontend/dist/
+          if-no-files-found: ignore
+          retention-days: 1
+
+      - name: Cleanup node_modules symlinks
+        if: always()
+        run: |
+          rm -f \
+            "$GITHUB_WORKSPACE/node_modules" \
+            "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules" \
+            "$GITHUB_WORKSPACE/apps/web/node_modules" \
+            "$GITHUB_WORKSPACE/apps/mundus-admin/node_modules" \
+            "$GITHUB_WORKSPACE/apps/mundus-worker/node_modules" \
+            "$GITHUB_WORKSPACE/apps/vendors-web/node_modules" \
+            "$GITHUB_WORKSPACE/libs/web-auth/node_modules" 2>/dev/null || true
+
+  test-worker:
+    name: Test Cloudflare Worker
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/bherville/mundus/ci-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: [changes]
+    if: ${{ needs.changes.outputs.worker == 'true' || inputs.deploy_worker == true }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare workspace node_modules
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$GITHUB_WORKSPACE/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
+            ln -sfn /opt/pnpm-seed/node_modules "$GITHUB_WORKSPACE/node_modules"
+            ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules"
+            ln -sfn /opt/pnpm-seed/apps/mundus-worker/node_modules "$GITHUB_WORKSPACE/apps/mundus-worker/node_modules"
+          else
+            pnpm config set store-dir /tmp/pnpm-store
+            pnpm config set package-import-method copy
+            pnpm install --frozen-lockfile --prefer-offline
+          fi
+
+      - name: Lint and test mundus-worker
+        run: |
+          NX_BIN="${GITHUB_WORKSPACE}/node_modules/.bin/nx"
+          if [ ! -x "$NX_BIN" ]; then
+            NX_BIN="nx"
+          fi
+          $NX_BIN run-many -t lint,test --projects=mundus-worker
+          ./node_modules/.bin/tsc -p apps/mundus-worker/tsconfig.json --noEmit
+
+      - name: Cleanup node_modules symlinks
+        if: always()
+        run: |
+          rm -f \
+            "$GITHUB_WORKSPACE/node_modules" \
+            "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules" \
+            "$GITHUB_WORKSPACE/apps/mundus-worker/node_modules" 2>/dev/null || true
+
+  test-security:
+    name: Security & License Scans
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/bherville/mundus/ci-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: [changes]
+    env:
+      GOPATH: /go
+      GOCACHE: /go/cache
+      GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Prepare workspace node_modules
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "/go/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$GITHUB_WORKSPACE/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
+            ln -sfn /opt/pnpm-seed/node_modules "$GITHUB_WORKSPACE/node_modules"
+            ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules"
+          else
+            pnpm config set store-dir /tmp/pnpm-store
+            pnpm config set package-import-method copy
+            pnpm install --frozen-lockfile --prefer-offline
+          fi
+
+      - name: Run Gitleaks, License Check, PNPM Audit, and govulncheck
+        run: |
+          source tools/resolve-nx-range.sh
+          echo "Running secret detection (Gitleaks)..."
+          if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ "$NX_FALLBACK_ALL" != "1" ] && [ -n "$NX_BASE" ]; then
+            gitleaks detect --source . --log-opts="$NX_BASE..$NX_HEAD" --report-path=gitleaks-report.json --report-format=json || true
+          else
+            gitleaks detect --source . --log-opts="-n 50" --report-path=gitleaks-report.json --report-format=json || true
+          fi
+
+          echo "Running license scan..."
+          TARGET_SEED="$GITHUB_WORKSPACE"
+          if [ -d /opt/pnpm-seed ]; then
+            TARGET_SEED="/opt/pnpm-seed"
+          fi
+          if command -v license-checker >/dev/null 2>&1; then
+            license-checker --start "$TARGET_SEED" --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
+          else
+            pnpm dlx license-checker@25.0.1 --start "$TARGET_SEED" --onlyAllow "MIT;ISC;BSD-2-Clause;BSD-3-Clause;Apache-2.0;CC-BY-4.0;0BSD;CC0-1.0;Unlicense;Python-2.0;MPL-2.0;BlueOak-1.0.0" --excludePrivatePackages --out license-checker-report.json --json || true
+          fi
+
+          echo "Running PNPM audit..."
+          (cd apps/desktop/frontend && pnpm audit --audit-level=high 2>&1 | tee ../../../pnpm-audit-report.txt) || true
+
+          echo "Running Go vulnerability check (CLI & Core)..."
+          (cd apps/cli && govulncheck ./... 2>&1 | tee ../../govulncheck-report.txt) || true
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: |
+            gitleaks-report.json
+            license-checker-report.json
+            govulncheck-report.txt
+            pnpm-audit-report.txt
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Cleanup node_modules symlinks
+        if: always()
+        run: |
+          rm -f \
+            "$GITHUB_WORKSPACE/node_modules" \
+            "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules" 2>/dev/null || true
+
+  build-linux:
+    name: Build Desktop & CLI (linux-amd64)
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/bherville/mundus/ci-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: [changes, determine-version, test-frontend]
+    if: ${{ always() && (needs.changes.outputs.desktop == 'true' || inputs.force_desktop_build == true) && (needs.determine-version.result == 'success' || needs.determine-version.result == 'skipped') && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') }}
+    env:
+      GOPATH: /go
+      GOCACHE: /go/cache
+      APP_VERSION: ${{ needs.determine-version.outputs.app_version }}
+      GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+      B2_READ_KEY_ID: ${{ secrets.B2_READ_KEY_ID }}
+      B2_READ_APP_KEY: ${{ secrets.B2_READ_APP_KEY }}
+      B2_ADDON_READ_KEY_ID: ${{ secrets.B2_ADDON_READ_KEY_ID }}
+      B2_ADDON_READ_APP_KEY: ${{ secrets.B2_ADDON_READ_APP_KEY }}
+      B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Download version manifests (main)
+        if: ${{ needs.determine-version.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: version-manifests
+          path: .
+
+      - name: Download built desktop frontend dist
+        if: ${{ needs.test-frontend.result == 'success' }}
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: desktop-frontend-dist
+          path: apps/desktop/frontend/dist
+
+      - name: Prepare workspace and build linux-amd64 packages
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "/go/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$GITHUB_WORKSPACE/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
+            ln -sfn /opt/pnpm-seed/node_modules "$GITHUB_WORKSPACE/node_modules"
+            ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules"
+          else
+            pnpm config set store-dir /tmp/pnpm-store
+            pnpm config set package-import-method copy
+            pnpm install --frozen-lockfile --prefer-offline
+          fi
+          if [ -z "$APP_VERSION" ]; then
+            export APP_VERSION=$(bash tools/resolve-version.sh)
+            echo "APP_VERSION resolved: $APP_VERSION"
+          fi
+          NX_BIN="${GITHUB_WORKSPACE}/node_modules/.bin/nx"
+          if [ ! -x "$NX_BIN" ]; then
+            NX_BIN="nx"
+          fi
+          $NX_BIN run "desktop-backend:package" -c "linux-amd64"
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: |
+            apps/desktop/build/bin/mundus-linux-*
+            apps/desktop/build/bin/mundus-cli-linux-*
+          retention-days: 7
+
+      - name: Cleanup node_modules symlinks
+        if: always()
+        run: |
+          rm -f \
+            "$GITHUB_WORKSPACE/node_modules" \
+            "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules" 2>/dev/null || true
+
+  build-windows:
+    name: Build Desktop & CLI (windows-amd64)
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/bherville/mundus/ci-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: [changes, determine-version, test-frontend]
+    if: ${{ always() && (needs.changes.outputs.desktop == 'true' || inputs.force_desktop_build == true) && (needs.determine-version.result == 'success' || needs.determine-version.result == 'skipped') && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') }}
+    env:
+      GOPATH: /go
+      GOCACHE: /go/cache
+      APP_VERSION: ${{ needs.determine-version.outputs.app_version }}
+      GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+      GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+      B2_READ_KEY_ID: ${{ secrets.B2_READ_KEY_ID }}
+      B2_READ_APP_KEY: ${{ secrets.B2_READ_APP_KEY }}
+      B2_ADDON_READ_KEY_ID: ${{ secrets.B2_ADDON_READ_KEY_ID }}
+      B2_ADDON_READ_APP_KEY: ${{ secrets.B2_ADDON_READ_APP_KEY }}
+      B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Download version manifests (main)
+        if: ${{ needs.determine-version.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: version-manifests
+          path: .
+
+      - name: Download built desktop frontend dist
+        if: ${{ needs.test-frontend.result == 'success' }}
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: desktop-frontend-dist
+          path: apps/desktop/frontend/dist
+
+      - name: Prepare workspace and build windows-amd64 packages
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "/go/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+          if [ -d /opt/pnpm-seed/node_modules ] && [ -f /opt/pnpm-seed/pnpm-lock.yaml ] && cmp -s "$GITHUB_WORKSPACE/pnpm-lock.yaml" /opt/pnpm-seed/pnpm-lock.yaml; then
+            ln -sfn /opt/pnpm-seed/node_modules "$GITHUB_WORKSPACE/node_modules"
+            ln -sfn /opt/pnpm-seed/apps/desktop/frontend/node_modules "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules"
+          else
+            pnpm config set store-dir /tmp/pnpm-store
+            pnpm config set package-import-method copy
+            pnpm install --frozen-lockfile --prefer-offline
+          fi
+          if [ -z "$APP_VERSION" ]; then
+            export APP_VERSION=$(bash tools/resolve-version.sh)
+            echo "APP_VERSION resolved: $APP_VERSION"
+          fi
+          NX_BIN="${GITHUB_WORKSPACE}/node_modules/.bin/nx"
+          if [ ! -x "$NX_BIN" ]; then
+            NX_BIN="nx"
+          fi
+          $NX_BIN run "desktop-backend:package" -c "windows-amd64"
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: |
+            apps/desktop/build/bin/mundus-windows-amd64.exe*
+            apps/desktop/build/bin/mundus-cli-windows-amd64.exe*
+            apps/desktop/build/bin/MundusSetup.exe*
+          retention-days: 7
+
+      - name: Cleanup node_modules symlinks
+        if: always()
+        run: |
+          rm -f \
+            "$GITHUB_WORKSPACE/node_modules" \
+            "$GITHUB_WORKSPACE/apps/desktop/frontend/node_modules" 2>/dev/null || true
+
+  build-macos:
+    name: Build Desktop & CLI (darwin-arm64)
+    runs-on: macos-15
+    timeout-minutes: 30
+    needs: [changes, determine-version, test-frontend]
+    if: ${{ always() && (needs.changes.outputs.desktop == 'true' || inputs.force_desktop_build == true) && (needs.determine-version.result == 'success' || needs.determine-version.result == 'skipped') && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') }}
+    env:
+      TARGET_ARCH: arm64
+      APP_VERSION: ${{ needs.determine-version.outputs.app_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download version manifests (main)
+        if: ${{ needs.determine-version.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: version-manifests
+          path: .
+
+      - name: Download built desktop frontend dist
+        if: ${{ needs.test-frontend.result == 'success' }}
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: desktop-frontend-dist
+          path: apps/desktop/frontend/dist
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache: true
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Wails CLI
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install JS workspace dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Ensure desktop frontend dist
+        run: |
+          if [ ! -d apps/desktop/frontend/dist/assets ] || [ ! -s apps/desktop/frontend/dist/index.html ]; then
+            pnpm exec nx run desktop-frontend:build
+          fi
+
+      - name: Setup Apple signing keychain (optional)
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+        run: |
+          if [ -z "${APPLE_CERTIFICATE_P12_BASE64:-}" ] || [ -z "${APPLE_CERTIFICATE_PASSWORD:-}" ]; then
+            echo "Apple signing secrets not configured; using ad-hoc signing."
+            exit 0
+          fi
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+
+          echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+          if [ -z "$IDENTITY" ]; then
+            IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' 'NR==1 {print $2}')"
+          fi
+          echo "APPLE_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+          if [ -n "$APPLE_NOTARY_KEY_BASE64" ]; then
+            NOTARY_KEY_PATH="$RUNNER_TEMP/notary-key.p8"
+            echo "$APPLE_NOTARY_KEY_BASE64" | base64 --decode > "$NOTARY_KEY_PATH"
+            chmod 600 "$NOTARY_KEY_PATH"
+            echo "APPLE_NOTARY_KEY_PATH=$NOTARY_KEY_PATH" >> "$GITHUB_ENV"
+          fi
+
+          rm -f "$CERT_PATH"
+
+      - name: Build and package macOS artifacts
+        env:
+          ARCH: arm64
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          B2_READ_KEY_ID: ${{ secrets.B2_READ_KEY_ID }}
+          B2_READ_APP_KEY: ${{ secrets.B2_READ_APP_KEY }}
+          B2_ADDON_READ_KEY_ID: ${{ secrets.B2_ADDON_READ_KEY_ID }}
+          B2_ADDON_READ_APP_KEY: ${{ secrets.B2_ADDON_READ_APP_KEY }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          if [ -z "$APP_VERSION" ]; then
+            export APP_VERSION=$(bash tools/resolve-version.sh)
+            echo "APP_VERSION resolved: $APP_VERSION"
+          fi
+          bash tools/build-macos.sh
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos
+          path: |
+            apps/desktop/build/bin/mundus-darwin-*
+            apps/desktop/build/bin/mundus-cli-darwin-*
+          retention-days: 7
+
+      - name: Cleanup temporary signing keychain and credentials
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ] && [ -f "$KEYCHAIN_PATH" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary-key.p8"
+
+  binary-scanning:
+    name: Binary & Lockfile Vulnerability Scan
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/bherville/mundus/ci-builder:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    needs: [changes, build-linux, build-windows]
+    if: ${{ always() && (needs.changes.outputs.desktop == 'true' || inputs.force_desktop_build == true) && needs.build-linux.result == 'success' && needs.build-windows.result == 'success' }}
+    timeout-minutes: 45
+    env:
+      GOPATH: /go
+      GOCACHE: /go/cache
+      GOMEMLIMIT: "1000MiB"
+      GOGC: "50"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
+      - name: Download Linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-linux
+          path: apps/desktop/build/bin
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-windows
+          path: apps/desktop/build/bin
+
+      - name: Run OSV lockfile and govulncheck binary scans
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "/go/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/go/bin" >> "$GITHUB_PATH"
+
+          osv_status=0
+          timeout --foreground --signal=TERM --kill-after=10s 15m \
+            osv-scanner scan source --format json \
+            --lockfile pnpm-lock.yaml \
+            --lockfile apps/desktop/package-lock.json \
+            --lockfile libs/core/go.mod \
+            --lockfile apps/cli/go.mod \
+            --lockfile apps/desktop/go.mod \
+            > osv-lockfile-report.json || osv_status=$?
+
+          case "$osv_status" in
+            0|1) ;;
+            *)
+              echo "OSV lockfile scan failed (exit $osv_status)." >&2
+              exit "$osv_status"
+              ;;
+          esac
+
+          node -e '
+            const fs = require("fs");
+            const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            if (!Array.isArray(report.results)) {
+              throw new Error(`${process.argv[1]} is missing the results array`);
+            }
+          ' osv-lockfile-report.json
+
+          BINARIES=()
+          for binary in \
+            apps/desktop/build/bin/mundus-linux-amd64 \
+            apps/desktop/build/bin/mundus-linux-arm64 \
+            apps/desktop/build/bin/mundus-cli-linux-amd64 \
+            apps/desktop/build/bin/mundus-cli-linux-arm64 \
+            apps/desktop/build/bin/mundus-windows-amd64.exe \
+            apps/desktop/build/bin/mundus-cli-windows-amd64.exe; do
+            if [ -s "$binary" ]; then
+              BINARIES+=("$binary")
+            fi
+          done
+
+          if [ "${#BINARIES[@]}" -eq 0 ]; then
+            echo "No non-empty executable artifacts were received from the required build jobs." >&2
+            exit 1
+          fi
+
+          mkdir -p govulncheck-binary-reports
+          BINARY_REPORTS=()
+          for binary in "${BINARIES[@]}"; do
+            report="govulncheck-binary-reports/$(basename "$binary").json"
+            raw_report="${report}.stream"
+            scan_status=0
+            timeout --foreground --signal=TERM --kill-after=10s 2m \
+              govulncheck -json -mode=binary "$binary" > "$raw_report" || scan_status=$?
+            if [ "$scan_status" -ne 0 ]; then
+              echo "Go binary vulnerability scan failed for $binary (exit $scan_status)." >&2
+              exit "$scan_status"
+            fi
+            jq -s . "$raw_report" > "$report"
+            rm "$raw_report"
+            BINARY_REPORTS+=("$report")
+          done
+
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const results = process.argv.slice(1).map((filename) => {
+              const events = JSON.parse(fs.readFileSync(filename, "utf8"));
+              if (!Array.isArray(events) || events.length === 0) {
+                throw new Error(`${filename} contains no govulncheck events`);
+              }
+              return {
+                binary: path.basename(filename, ".json"),
+                events,
+              };
+            });
+            const findingCount = results.reduce(
+              (count, result) => count + result.events.filter((event) => event.finding).length,
+              0,
+            );
+            if (findingCount > 0) {
+              console.warn(
+                "Go binary findings are advisory here because the Go vulnerability database " +
+                  "does not assign severity; the critical-only gate uses OSV lockfile results.",
+              );
+            }
+            fs.writeFileSync(
+              "govuln-binary-report.json",
+              JSON.stringify({ results }, null, 2),
+            );
+            console.log(`govulncheck reported ${findingCount} binary finding(s).`);
+          ' "${BINARY_REPORTS[@]}"
+
+          echo "Checking for critical vulnerabilities..."
+          node -e '
+            const fs = require("fs");
+            let crits = [];
+            for (const f of [
+              "osv-lockfile-report.json",
+              "govuln-binary-report.json",
+            ]) {
+              const data = JSON.parse(fs.readFileSync(f, "utf8"));
+              if (!Array.isArray(data.results)) {
+                throw new Error(`${f} is missing the results array`);
+              }
+              for (const r of data.results) {
+                for (const p of r.packages || []) {
+                  for (const v of p.vulnerabilities || []) {
+                    if (v.database_specific?.severity === "CRITICAL") {
+                      crits.push(`${v.id} (${p.package?.name})`);
+                    }
+                  }
+                }
+              }
+            }
+            if (crits.length > 0) {
+              console.error("CRITICAL vulnerabilities found:\n" + crits.join("\n"));
+              process.exit(1);
+            } else {
+              console.log("No critical vulnerabilities found. Passing job.");
+            }
+          '
+
+      - name: Upload vulnerability scan reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: binary-scan-reports
+          path: |
+            osv-lockfile-report.json
+            govuln-binary-report.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  release:
+    name: Publish Unified Release & B2/CDN
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
+    needs:
+      - changes
+      - determine-version
+      - test-backend
+      - test-frontend
+      - test-worker
+      - test-security
+      - build-linux
+      - build-windows
+      - build-macos
+      - binary-scanning
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.changes.outputs.desktop == 'true' || inputs.force_desktop_build == true) && needs.determine-version.result == 'success' && (needs.test-backend.result == 'success' || needs.test-backend.result == 'skipped') && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') && (needs.test-worker.result == 'success' || needs.test-worker.result == 'skipped') && needs.test-security.result == 'success' && needs.build-linux.result == 'success' && needs.build-windows.result == 'success' && needs.build-macos.result == 'success' && needs.binary-scanning.result == 'success' }}
+    outputs:
+      b2_files_uploaded: ${{ steps.b2.outputs.uploaded }}
+      final_version: ${{ steps.prep.outputs.final_version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install JS workspace dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Download all OS build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: apps/desktop/build/bin
+
+      - name: Bump version, sync changelogs, commit and tag
+        id: prep
+        env:
+          APP_VERSION: ${{ needs.determine-version.outputs.app_version }}
+        run: |
+          git config --global user.name "CI Bot"
+          git config --global user.email "ci-bot@bherville.com"
+
+          CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+          DESKTOP_PATHS_REGEX='^(libs/core/|libs/esovendors/|apps/cli/|apps/desktop/|tools/|go\.work(\.sum)?$|tsconfig\.base\.json$|nx\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|package\.json$|\.github/workflows/ci\.yml$)'
+
+          has_newer_desktop_commits() {
+            git fetch origin main --tags
+            REMOTE_MAIN=$(git rev-parse origin/main)
+            if [ "$REMOTE_MAIN" = "$GITHUB_SHA" ]; then
+              return 1
+            fi
+            NEWER_DESKTOP_CHANGES=$(git log -m --first-parent --fixed-strings --grep='chore(release): version packages' --invert-grep --name-only --pretty=format: "$GITHUB_SHA..origin/main" | grep -E "$DESKTOP_PATHS_REGEX" || true)
+            [ -n "$NEWER_DESKTOP_CHANGES" ]
+          }
+
+          if has_newer_desktop_commits; then
+            echo "Newer desktop-affecting commit(s) exist on origin/main ($REMOTE_MAIN > $GITHUB_SHA). Deferring release to the newer main pipeline."
+            echo "skip_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -n "$CHANGESETS" ]; then
+            export COMMIT_VERSION="$APP_VERSION"
+            if git ls-remote --exit-code --tags origin "refs/tags/v$COMMIT_VERSION" >/dev/null 2>&1; then
+              echo "Tag v$COMMIT_VERSION already exists on remote from a previous release attempt. Skipping version commit and git push."
+            else
+              echo "Found changesets. Bumping version on latest origin/main ($REMOTE_MAIN)..."
+              git reset --hard HEAD
+              git checkout -B main origin/main
+
+              ./node_modules/.bin/changeset version
+              node tools/sync-app-changelog.js
+
+              echo "Pinning release version to APP_VERSION: $COMMIT_VERSION"
+              node tools/sync-wails-info.js --sync-packages
+
+              git add .
+              if ! git diff --cached --quiet; then
+                git commit -m "chore(release): version packages [skip ci]"
+                if ! git push origin main; then
+                  if has_newer_desktop_commits; then
+                    echo "origin/main ($REMOTE_MAIN) received a newer desktop commit while preparing release. Deferring to the newer main pipeline."
+                    echo "skip_release=true" >> "$GITHUB_OUTPUT"
+                    exit 0
+                  fi
+                  echo "Failed to push version bump to origin/main."
+                  exit 1
+                fi
+                if ! git rev-parse "v$COMMIT_VERSION" >/dev/null 2>&1; then
+                  git tag "v$COMMIT_VERSION"
+                fi
+                git push origin "v$COMMIT_VERSION" || true
+              else
+                echo "No changes were made by changeset version."
+              fi
+            fi
+          fi
+
+          FINAL_APP_VERSION="$APP_VERSION"
+          if [ -z "$CHANGESETS" ] && (git rev-parse "v$FINAL_APP_VERSION" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/v$FINAL_APP_VERSION" >/dev/null 2>&1); then
+            echo "Tag v$FINAL_APP_VERSION already exists on remote and no changesets found. Skipping release."
+            echo "skip_release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "skip_release=false" >> "$GITHUB_OUTPUT"
+          echo "final_version=$FINAL_APP_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unified release assets to Backblaze B2
+        id: b2
+        if: ${{ steps.prep.outputs.skip_release != 'true' }}
+        env:
+          APP_VERSION: ${{ steps.prep.outputs.final_version }}
+          B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          B2_PREFIX: ${{ secrets.B2_PREFIX }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "${B2_ENDPOINT:-}" ] || [ -z "${AWS_ACCESS_KEY_ID:-}" ]; then
+            echo "B2 credentials not configured; skipping B2 upload."
+            echo "uploaded=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node tools/b2-upload.js
+          if grep -q "B2_FILES_UPLOADED=true" b2-uploaded.env 2>/dev/null; then
+            echo "uploaded=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "uploaded=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Purge Cloudflare CDN cache
+        if: ${{ steps.prep.outputs.skip_release != 'true' && steps.b2.outputs.uploaded == 'true' }}
+        continue-on-error: true
+        env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MUNDUS_CDN_URL: ${{ secrets.MUNDUS_CDN_URL || 'https://apps.bherville.com' }}
+          MUNDUS_RELEASES_URL: ${{ secrets.MUNDUS_RELEASES_URL || 'https://apps.bherville.com/mundus' }}
+          MUNDUS_LEGACY_RELEASES_URL: ${{ secrets.MUNDUS_LEGACY_RELEASES_URL || 'https://mundus.bherville.com/releases' }}
+        run: |
+          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ] || [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || ! node tools/cloudflare-purge.js; then
+            echo "Cloudflare API purge skipped or failed; refreshing Worker cache entries directly via Cache-Control: no-cache..."
+            RELEASES_BASE="${MUNDUS_RELEASES_URL%/}"
+            for FILE_PATH in apps/desktop/build/bin/*; do
+              [ -f "$FILE_PATH" ] || continue
+              FILE=$(basename "$FILE_PATH")
+              curl -sS -o /dev/null -w "  [%{http_code}] ${RELEASES_BASE}/${FILE}\n" \
+                -H "Cache-Control: no-cache" "${RELEASES_BASE}/${FILE}" || true
+            done
+          fi
+
+      - name: Extract player release notes and append GitHub PR notes
+        if: ${{ steps.prep.outputs.skip_release != 'true' }}
+        env:
+          FINAL_APP_VERSION: ${{ steps.prep.outputs.final_version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! node tools/extract-release-notes.js; then
+            echo "## What's Changed in v${FINAL_APP_VERSION}" > notes.md
+          fi
+
+          GH_NOTES=$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+            -f tag_name="v${FINAL_APP_VERSION}" \
+            --jq '.body' 2>/dev/null || true)
+          if [ -n "$GH_NOTES" ]; then
+            {
+              echo ""
+              echo "---"
+              echo ""
+              echo "<details>"
+              echo "<summary>Pull Requests & Contributors</summary>"
+              echo ""
+              echo "$GH_NOTES"
+              echo ""
+              echo "</details>"
+            } >> notes.md
+          fi
+
+      - name: Create Unified GitHub Release
+        if: ${{ steps.prep.outputs.skip_release != 'true' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.prep.outputs.final_version }}
+          name: v${{ steps.prep.outputs.final_version }}
+          body_path: notes.md
+          make_latest: true
+          files: |
+            apps/desktop/build/bin/mundus-*
+            apps/desktop/build/bin/MundusSetup*
+
+      - name: Upload unified release manifest artifact
+        if: ${{ steps.prep.outputs.skip_release != 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-manifest
+          path: apps/desktop/build/bin/latest-version.json
+          if-no-files-found: ignore
+          retention-days: 7
+
+  deploy-ui:
+    name: Deploy Web UI & Admin to Cloudflare Pages
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-ui
+      cancel-in-progress: false
+    needs: [changes, test-frontend]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.changes.outputs.ui == 'true' || inputs.deploy_ui == true) && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install JS workspace dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Bundle and deploy to Cloudflare Pages
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare Pages credentials not configured; skipping deploy-ui."
+            exit 0
+          fi
+          ./node_modules/.bin/nx run web:bundle
+          npx wrangler pages deploy dist/apps/web --project-name mundus --branch main
+
+  deploy-mundus-worker:
+    name: Deploy Mundus Worker & D1 Migrations
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-mundus-worker
+      cancel-in-progress: false
+    needs: [changes, test-frontend, test-worker]
+    if: ${{ always() && github.ref == 'refs/heads/main' && (needs.changes.outputs.worker == 'true' || inputs.deploy_worker == true) && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') && (needs.test-worker.result == 'success' || needs.test-worker.result == 'skipped') }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install JS workspace dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Apply D1 migrations and deploy Worker
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "Cloudflare Worker credentials not configured; skipping deploy-mundus-worker."
+            exit 0
+          fi
+          cd apps/mundus-worker
+          npx wrangler d1 migrations apply mundus-social-db --remote
+          npx wrangler deploy
+
+  version-packages:
+    name: Version Independent Packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-main
+      cancel-in-progress: false
+    needs: [changes, test-frontend, test-worker]
+    if: ${{ always() && github.ref == 'refs/heads/main' && needs.changes.outputs.desktop != 'true' && needs.changes.outputs.changesets == 'true' && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped') && (needs.test-worker.result == 'success' || needs.test-worker.result == 'skipped') }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install JS workspace dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Bump independent package versions
+        run: |
+          git config --global user.name "CI Bot"
+          git config --global user.email "ci-bot@bherville.com"
+          git fetch origin main
+          git checkout -B main origin/main
+          CHANGESETS=$(ls .changeset/*.md 2>/dev/null | grep -v 'README.md' || true)
+          if [ -z "$CHANGESETS" ]; then
+            echo "No pending changesets found on origin/main. Skipping independent versioning."
+            exit 0
+          fi
+          STATUS_FILE=$(mktemp)
+          ./node_modules/.bin/changeset status --output "$STATUS_FILE"
+          HAS_FIXED=$(node -e '
+            const fs = require("fs");
+            const s = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            const cfg = JSON.parse(fs.readFileSync(".changeset/config.json", "utf8"));
+            const fixed = new Set((cfg.fixed && cfg.fixed[0]) || ["mundus"]);
+            const hit = (s.releases || []).some(r => fixed.has(r.name));
+            process.stdout.write(hit ? "true" : "false");
+          ' "$STATUS_FILE")
+          rm -f "$STATUS_FILE"
+          if [ "$HAS_FIXED" = "true" ]; then
+            echo "Changeset targets fixed desktop package(s), but desktop pipeline did not run. Skipping independent version commit."
+            exit 0
+          fi
+          ./node_modules/.bin/changeset version
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): version packages [skip ci]"
+            git push origin main
+            echo "Independent package versions bumped and pushed to main."
+          else
+            echo "No version changes produced."
+          fi
+
+  trigger-portal-deploy:
+    name: Trigger Downstream Portal Deploy
+    runs-on: ubuntu-latest
+    needs: [release]
+    if: ${{ github.ref == 'refs/heads/main' && needs.release.result == 'success' && needs.release.outputs.b2_files_uploaded == 'true' }}
+    env:
+      PORTAL_TRIGGER_TOKEN: ${{ secrets.PORTAL_TRIGGER_TOKEN }}
+    steps:
+      - name: Trigger bherville/apps/portal GitLab pipeline
+        run: |
+          if [ -z "${PORTAL_TRIGGER_TOKEN:-}" ]; then
+            echo "PORTAL_TRIGGER_TOKEN secret not configured; skipping downstream portal trigger."
+            exit 0
+          fi
+          curl --fail --silent --show-error \
+            -X POST \
+            -F "token=${PORTAL_TRIGGER_TOKEN}" \
+            -F "ref=main" \
+            "https://gitlab.com/api/v4/projects/bherville%2Fapps%2Fportal/trigger/pipeline"
+          echo "Triggered bherville/apps/portal main pipeline."

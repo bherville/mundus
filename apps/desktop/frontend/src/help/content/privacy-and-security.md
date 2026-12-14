@@ -42,7 +42,7 @@ Changing one control does not change the other. Existing profiles keep their pre
 
 Mundus can operate in 100% offline environments:
 - **No Remote Media**: Disabling remote media uses local embedded icons for addon details, preventing MMOUI/ESOUI image hosts from logging your IP address.
-- **No Background Updates**: Disabling auto-checks allows you to manage local addons manually without polling GitLab or ESOUI APIs.
+- **No Background Updates**: Disabling auto-checks allows you to manage local addons manually without polling GitHub or ESOUI APIs.
 - **Direct Share Links**: When the URL shortener is disabled, share links are generated client-side with base64 parameters.
 
 ## Service Privacy Guide
@@ -56,7 +56,7 @@ Uses `apps.bherville.com/mundus/s/*` to turn long shared addon packs into compac
 Permits Mundus to upload and download encrypted or standard backup snapshots to your connected Google Drive (`MundusBackups` folder only) or S3 bucket. Turning this off pauses remote uploads/downloads while local checkpoints continue working offline.
 
 ### Automatically Check for Application Updates {#service-app-updates}
-Checks GitLab Releases on startup so Mundus can alert you when a new desktop release is available. Turn off to prevent automatic update checks.
+Checks GitHub Releases (and Mundus CDN) on startup so Mundus can alert you when a new desktop release is available. Turn off to prevent automatic update checks.
 
 ### Automatically Check for Addon Updates {#service-addon-updates}
 Checks ESOUI and the Mundus Catalog for newer versions of your installed addons on launch. Turn off to check only when you click Refresh manually.
@@ -84,7 +84,7 @@ The following external network services are governed by the Mundus Privacy Frame
 | Service ID | Config Key | Category | Default | Disclosed Endpoints |
 | :--- | :--- | :--- | :--- | :--- |
 | **Automatically Check for Addon Updates**<br>*(addon_updates)* | `auto_check_addon_updates` | `network` | `true` | `https://api.esoui.com/*`<br>`https://apps.bherville.com/mundus/catalog/*`<br>`https://apps.bherville.com/mundus-addons/*` |
-| **Automatically Check for Application Updates**<br>*(app_updates)* | `auto_check_updates` | `network` | `true` | `https://gitlab.com/api/v4/projects/83372077/releases`<br>`https://*.backblazeb2.com/*` |
+| **Automatically Check for Application Updates**<br>*(app_updates)* | `auto_check_updates` | `network` | `true` | `https://api.github.com/repos/bherville/mundus/releases`<br>`https://*.backblazeb2.com/*` |
 | **Enable Remote Cloud Sync & Backups**<br>*(cloud_backups)* | `cloud_backups_enabled` | `sharing` | `true` | `https://www.googleapis.com/drive/v3/*`<br>`https://www.googleapis.com/upload/drive/v3/*`<br>`https://oauth2.googleapis.com/*`<br>`https://accounts.google.com/o/oauth2/*`<br>`https://graph.microsoft.com/v1.0/me/drive/*`<br>`https://login.microsoftonline.com/*`<br>`https://api.dropboxapi.com/*`<br>`https://content.dropboxapi.com/*`<br>`https://www.dropbox.com/oauth2/*`<br>`https://*.blob.core.windows.net/*`<br>`https://*.amazonaws.com/*` |
 | **In-App Feedback & Bug Ticket Submission**<br>*(feedback)* | `feedback_enabled` | `network` | `true` | `https://apps.bherville.com/mundus/api/v1/feedback` |
 | **Enable Mundus Account Sign-In**<br>*(mundus_account)* | `mundus_account_enabled` | `account` | `true` | `https://apps.bherville.com/mundus/api/auth/*`<br>`https://apps.bherville.com/mundus/api/v1/account/*` |

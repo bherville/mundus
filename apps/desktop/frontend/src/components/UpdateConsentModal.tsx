@@ -57,7 +57,7 @@ export function UpdateConsentModal({ onComplete }: UpdateConsentModalProps) {
                 <Trans i18nKey="updateConsent.networkNote">
                   If enabled, Mundus will periodically send network requests to{" "}
                   <strong>ESOUI</strong> and{" "}
-                  <strong>Mundus CDN / GitLab</strong> to fetch the latest
+                  <strong>Mundus CDN / GitHub</strong> to fetch the latest
                   version information.
                 </Trans>
               </p>

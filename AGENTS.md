@@ -6,11 +6,11 @@ This document defines mandatory architectural and engineering standards for all 
 
 ## 0. Issue Plan Discovery & Implementation Baseline
 
-Before planning or implementing work for any GitLab issue or work item:
+Before planning or implementing work for any GitHub issue:
 
-1. **Check for AI Bot Plan Attachments**:
-   - Inspect the target issue's description, comments/notes, and file uploads (e.g. via `glab issue view <id> --comments` and `glab api "projects/<project>/issues/<id>/notes"`) for our AI bot's implementation plan attachment (such as `PLAN-issue-<id>.md`).
-   - Download/read the attached raw Markdown plan file directly (e.g. via `glab api "projects/<project>/uploads/<hash>/PLAN-issue-<id>.md"`) rather than relying only on truncated comment previews.
+1. **Check for Implementation Plan Comments or Attachments**:
+   - Inspect the target issue's description and comments (e.g. via `gh issue view <id> --comments`) for any implementation plan attachment or specification (such as `PLAN-issue-<id>.md`).
+   - Read the full raw Markdown plan directly rather than relying only on truncated summaries.
 2. **Use the Plan as the Implementation Baseline**:
    - Treat the attached plan as the base specification for architecture, affected files, core/desktop/CLI parity, tests, help documentation, and changesets.
    - Verify all referenced files, symbols, and branch state against the latest `origin/main` codebase before editing, adapting only where needed to fit the current code or fill in truncated/missing details while preserving the plan's design and safety guarantees.
@@ -86,7 +86,7 @@ Mundus includes an in-app Help Center and contextual help drawer (`<HelpDrawer /
 
 1. **Mandatory Feature Documentation**:
    - Every new user-facing feature, workflow, setting, or CLI command **must** include new or updated help documentation in `apps/desktop/frontend/src/help/content/*.md` with complete frontmatter (`id`, `title`, `category`, `summary`, `tags`, `relatedViews`, `order`).
-   - Any modification to an existing feature's behavior, UI workflow, or configuration must update the corresponding help guide(s) in the same merge request.
+   - Any modification to an existing feature's behavior, UI workflow, or configuration must update the corresponding help guide(s) in the same pull request.
 2. **Contextual Help Triggers (`<HelpButton />`)**:
    - Complex UI surfaces, modals, and settings sections must include a `<HelpButton topicId="<article-id>#<section-anchor>" />` trigger linking directly to the relevant guide section.
    - All `topicId` references are validated in CI (`helpValidation.test.tsx`); broken article IDs or missing section anchors fail the test suite.
@@ -106,13 +106,13 @@ Before considering any feature or bugfix complete:
 - [ ] **Help & Documentation Check**: Are user guides in `apps/desktop/frontend/src/help/content/` updated for new/modified features, contextual `<HelpButton topicId="..." />` triggers added where appropriate, and `pnpm sync:help` re-run if CLI, Privacy, or Search definitions changed?
 - [ ] **Test Coverage**: Are unit tests added/updated across Go (`libs/core/...`, `apps/desktop/...`, `apps/cli/...`), Frontend (`apps/desktop/frontend`), and Worker (`apps/mundus-worker`)?
 - [ ] **Changeset & Release Notes Check**: Is a `.changeset/<name>.md` file included with user-facing, categorized descriptions (`### Features`, `### Improvements`, `### Fixes`) following Section 6?
-- [ ] **Merge Request Description Check**: Does the MR include a clear, structured description following Section 7 (never an empty `--fill` description)?
+- [ ] **Pull Request Description Check**: Does the PR include a clear, structured description following Section 7 (never an empty `--fill` description)?
 
 ---
 
 ## 6. Changeset & Release Notes Authoring Guidelines
 
-Mundus uses Changesets (`.changeset/*.md`) to power automated version bumps, GitLab releases, and the in-app **What's New** dialog. Changelogs are read directly by Elder Scrolls Online players; they must be clear, engaging, and professional.
+Mundus uses Changesets (`.changeset/*.md`) to power automated version bumps, GitHub releases, and the in-app **What's New** dialog. Changelogs are read directly by Elder Scrolls Online players; they must be clear, engaging, and professional.
 
 ### 1. User-Centric Perspective
 
@@ -145,12 +145,12 @@ Organize changeset content under standard markdown headings:
 
 ---
 
-## 7. Merge Request (MR) Authoring Guidelines
+## 7. Pull Request (PR) Authoring Guidelines
 
-Every Merge Request must include a thorough, structured description so reviewers and future contributors understand the problem, design, and verification without having to reverse-engineer the diff.
+Every Pull Request must include a thorough, structured description so reviewers and future contributors understand the problem, design, and verification without having to reverse-engineer the diff.
 
-- **Never rely on `glab mr create --fill` alone** when commits only have one-line titles; always pass an explicit `--description` (or update via `glab mr update`) with the following sections:
+- **Never rely on `gh pr create --fill` alone** when commits only have one-line titles; always pass an explicit `--body` (or update via `gh pr edit`) with the following sections:
   - `## Summary`: Concise explanation of the user-facing problem or goal and the root cause(s).
   - `## Changes`: Key architectural, backend, frontend, CLI, and documentation changes (referencing affected packages/files).
   - `## Verification`: Exact test suites, linters, and manual/live checks run after the final edit, along with observed results.
-  - `## Linked Issues` (when applicable): GitLab issue references (`Closes #<id>`, `Related to #<id>`).
+  - `## Linked Issues` (when applicable): GitHub issue references (`Closes #<id>`, `Related to #<id>`).

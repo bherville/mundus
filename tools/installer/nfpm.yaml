@@ -7,7 +7,7 @@ priority: "extra"
 maintainer: "bherville <bherring@example.com>"
 description: "Mundus addon manager"
 vendor: "bherville"
-homepage: "https://gitlab.com/bherville/mundus"
+homepage: "https://github.com/bherville/mundus"
 license: "MIT"
 contents:
   - src: "../../apps/desktop/build/bin/mundus"

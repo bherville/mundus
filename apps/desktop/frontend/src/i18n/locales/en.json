@@ -255,7 +255,7 @@
   "updateConsent": {
     "title": "Enable Automatic Updates?",
     "description": "Mundus can automatically check for updates to both your installed addons and the Mundus application itself when you start the app.",
-    "networkNote": "If enabled, Mundus will periodically send network requests to <0>ESOUI</0> and <1>Mundus CDN / GitLab</1> to fetch the latest version information.",
+    "networkNote": "If enabled, Mundus will periodically send network requests to <0>ESOUI</0> and <1>Mundus CDN / GitHub</1> to fetch the latest version information.",
     "settingsNote": "You can change this at any time in the General Settings menu.",
     "noThanks": "No, Thanks",
     "enable": "Enable Auto-Check",

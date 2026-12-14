@@ -10,7 +10,10 @@ import (
 	"gitlab.com/bherville/mundus/libs/core/domain"
 )
 
-const DefaultGitLabNewIssueBaseURL = "https://gitlab.com/bherville/apps/mundus/-/issues/new"
+const (
+	DefaultGitHubNewIssueBaseURL = "https://github.com/bherville/mundus/issues/new"
+	DefaultGitLabNewIssueBaseURL = DefaultGitHubNewIssueBaseURL
+)
 
 var (
 	unixHomePathRegex    = regexp.MustCompile(`/(?:home|Users)/[^/\s"']+`)
@@ -396,14 +399,17 @@ func BuildPreview(req TicketRequest, detectedVersion string, now time.Time) Tick
 
 	markdown := md.String()
 	params := url.Values{}
-	params.Set("issue[title]", formattedTitle)
-	params.Set("issue[description]", markdown)
-	gitlabURL := DefaultGitLabNewIssueBaseURL + "?" + params.Encode()
+	params.Set("title", formattedTitle)
+	params.Set("body", markdown)
+	if len(labels) > 0 {
+		params.Set("labels", strings.Join(labels, ","))
+	}
+	issueURL := DefaultGitHubNewIssueBaseURL + "?" + params.Encode()
 
 	return TicketPreview{
 		FormattedTitle:    formattedTitle,
 		FormattedMarkdown: markdown,
-		GitLabNewIssueURL: gitlabURL,
+		GitLabNewIssueURL: issueURL,
 		Labels:            labels,
 		CapturedFields:    disclosures,
 		AppVersion:        req.AppVersion,

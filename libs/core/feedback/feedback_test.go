@@ -55,8 +55,11 @@ func TestBuildPreview_IncludesVersionDateTimeAndPlatform(t *testing.T) {
 	if !strings.Contains(preview.FormattedMarkdown, "**Platform**: `") {
 		t.Errorf("expected platform in markdown, got:\n%s", preview.FormattedMarkdown)
 	}
-	if !strings.HasPrefix(preview.GitLabNewIssueURL, DefaultGitLabNewIssueBaseURL) {
-		t.Errorf("expected GitLab new issue URL, got %q", preview.GitLabNewIssueURL)
+	if !strings.HasPrefix(preview.GitLabNewIssueURL, DefaultGitHubNewIssueBaseURL) {
+		t.Errorf("expected GitHub new issue URL, got %q", preview.GitLabNewIssueURL)
+	}
+	if !strings.Contains(preview.GitLabNewIssueURL, "title=") || !strings.Contains(preview.GitLabNewIssueURL, "body=") {
+		t.Errorf("expected title and body query params in URL, got %q", preview.GitLabNewIssueURL)
 	}
 	if len(preview.CapturedFields) != 5 {
 		t.Errorf("expected 5 captured field disclosures, got %d", len(preview.CapturedFields))
@@ -149,7 +152,7 @@ func TestClientSubmit_RespectsPrivacyGuardAndStripsOptedOutMetadata(t *testing.T
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(SubmitResponse{
 			IssueIID: 42,
-			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/42",
+			IssueURL: "https://github.com/bherville/mundus/issues/42",
 			Title:    "[Bug Report] Test issue",
 		})
 	}))
@@ -211,7 +214,7 @@ func TestClient_SubmitWithAuthTokenParsesSubmittedAs(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(SubmitResponse{
 			IssueIID: 77,
-			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/77",
+			IssueURL: "https://github.com/bherville/mundus/issues/77",
 			Title:    "[Bug Report] Test",
 			SubmittedAs: &SubmittedAuthor{
 				Handle:       "vestige",

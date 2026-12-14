@@ -168,23 +168,23 @@ func (a *App) checkForAppUpdatesWithProgress(progress func(string)) (*UpdateInfo
 		}
 
 		if info == nil {
-			reportProgress(progress, "CDN check failed. Using GitLab Releases API fallback...")
+			reportProgress(progress, "CDN check failed. Using GitHub Releases API fallback...")
 			time.Sleep(200 * time.Millisecond)
-			info, err = a.checkGitLabUpdatesWithProgress(progress)
+			info, err = a.checkGitHubUpdatesWithProgress(progress)
 		}
 	} else if keyID == "" || appKey == "" {
-		reportProgress(progress, "B2 credentials not configured. Using GitLab Releases API fallback...")
+		reportProgress(progress, "B2 credentials not configured. Using GitHub Releases API fallback...")
 		time.Sleep(200 * time.Millisecond)
-		info, err = a.checkGitLabUpdatesWithProgress(progress)
+		info, err = a.checkGitHubUpdatesWithProgress(progress)
 	} else {
 		reportProgress(progress, "Authenticating with Backblaze B2...")
 		time.Sleep(200 * time.Millisecond)
 		var auth *b2AuthResponse
 		auth, err = a.authorizeB2()
 		if err != nil {
-			reportProgress(progress, fmt.Sprintf("B2 authorization failed: %v. Using GitLab Releases API fallback...", err))
+			reportProgress(progress, fmt.Sprintf("B2 authorization failed: %v. Using GitHub Releases API fallback...", err))
 			time.Sleep(200 * time.Millisecond)
-			info, err = a.checkGitLabUpdatesWithProgress(progress)
+			info, err = a.checkGitHubUpdatesWithProgress(progress)
 		} else {
 			_, _, bucketName := a.getB2Credentials()
 			updateURL := fmt.Sprintf("%s/file/%s/latest-version.json", auth.ApiInfo.StorageApi.DownloadUrl, bucketName)
@@ -249,77 +249,134 @@ func (a *App) checkForAppUpdatesWithProgress(progress func(string)) (*UpdateInfo
 	return nil, nil
 }
 
-func (a *App) checkGitLabUpdates() (*UpdateInfo, error) {
-	info, err := a.checkGitLabUpdatesWithProgress(nil)
-	if err != nil {
-		return nil, err
-	}
-	if info == nil {
-		return nil, nil
-	}
+const (
+	githubLatestReleaseAPIURL = "https://api.github.com/repos/bherville/mundus/releases/latest"
+	githubReleaseBaseURL      = "https://github.com/bherville/mundus/releases"
+)
 
-	currentVersion := a.GetVersion()
-	if simVer := os.Getenv("MUNDUS_SIMULATED_VERSION"); simVer != "" {
-		currentVersion = simVer
-	}
-	if currentVersion == "dev" && os.Getenv("MUNDUS_FORCE_UPDATE_CHECK") != "1" {
-		return nil, nil
-	}
-
-	vCurrent := currentVersion
-	if !strings.HasPrefix(vCurrent, "v") {
-		vCurrent = "v" + vCurrent
-	}
-	vLatest := info.Version
-	if !strings.HasPrefix(vLatest, "v") {
-		vLatest = "v" + vLatest
-	}
-
-	if semver.Compare(vLatest, vCurrent) > 0 {
-		return info, nil
-	}
-	return nil, nil
+type githubReleaseAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
 }
 
-func (a *App) checkGitLabUpdatesWithProgress(progress func(string)) (*UpdateInfo, error) {
-	reportProgress(progress, "Contacting GitLab Releases API...")
-	req, err := http.NewRequest("GET", "https://gitlab.com/api/v4/projects/bherville%2Fmundus/releases/permalink/latest", nil)
+type githubReleasePayload struct {
+	TagName     string               `json:"tag_name"`
+	PublishedAt string               `json:"published_at"`
+	Body        string               `json:"body"`
+	Assets      []githubReleaseAsset `json:"assets"`
+}
+
+func githubReleaseTagURL(version string) string {
+	trimmed := strings.TrimPrefix(strings.TrimSpace(version), "v")
+	return fmt.Sprintf("%s/tag/v%s", githubReleaseBaseURL, trimmed)
+}
+
+func githubReleaseDownloadURL(version, filename string) string {
+	trimmed := strings.TrimPrefix(strings.TrimSpace(version), "v")
+	return fmt.Sprintf("%s/download/v%s/%s", githubReleaseBaseURL, trimmed, filename)
+}
+
+func mapReleaseAssetToPlatformKey(filename string) string {
+	switch {
+	case filename == "MundusSetup.exe":
+		return "windows-amd64"
+	case filename == "mundus-windows-amd64.exe":
+		return "windows-amd64-exe"
+	case filename == "mundus-cli-windows-amd64.exe":
+		return "windows-amd64-cli"
+	case strings.HasPrefix(filename, "mundus-linux-") && strings.HasSuffix(filename, ".deb"):
+		arch := strings.TrimSuffix(strings.TrimPrefix(filename, "mundus-linux-"), ".deb")
+		if arch != "" {
+			return fmt.Sprintf("linux-%s-deb", arch)
+		}
+	case strings.HasPrefix(filename, "mundus-linux-") && strings.HasSuffix(filename, ".rpm"):
+		arch := strings.TrimSuffix(strings.TrimPrefix(filename, "mundus-linux-"), ".rpm")
+		if arch != "" {
+			return fmt.Sprintf("linux-%s-rpm", arch)
+		}
+	case strings.HasPrefix(filename, "mundus-cli-linux-"):
+		arch := strings.TrimPrefix(filename, "mundus-cli-linux-")
+		if arch != "" {
+			return fmt.Sprintf("linux-%s-cli", arch)
+		}
+	case strings.HasPrefix(filename, "mundus-linux-"):
+		arch := strings.TrimPrefix(filename, "mundus-linux-")
+		if arch != "" {
+			return fmt.Sprintf("linux-%s", arch)
+		}
+	case strings.HasPrefix(filename, "mundus-darwin-") && strings.HasSuffix(filename, ".dmg"):
+		arch := strings.TrimSuffix(strings.TrimPrefix(filename, "mundus-darwin-"), ".dmg")
+		if arch != "" {
+			return fmt.Sprintf("darwin-%s", arch)
+		}
+	case strings.HasPrefix(filename, "mundus-darwin-") && strings.HasSuffix(filename, ".zip"):
+		arch := strings.TrimSuffix(strings.TrimPrefix(filename, "mundus-darwin-"), ".zip")
+		if arch != "" {
+			return fmt.Sprintf("darwin-%s-zip", arch)
+		}
+	case strings.HasPrefix(filename, "mundus-cli-darwin-"):
+		arch := strings.TrimPrefix(filename, "mundus-cli-darwin-")
+		if arch != "" {
+			return fmt.Sprintf("darwin-%s-cli", arch)
+		}
+	}
+	return ""
+}
+
+func parseGitHubRelease(release githubReleasePayload) *UpdateInfo {
+	platforms := make(map[string]PlatformUpdateInfo)
+	for _, asset := range release.Assets {
+		if strings.HasSuffix(asset.Name, ".sha256") || strings.HasSuffix(asset.Name, ".json") {
+			continue
+		}
+		if key := mapReleaseAssetToPlatformKey(asset.Name); key != "" {
+			platforms[key] = PlatformUpdateInfo{
+				Filename: asset.Name,
+				Checksum: "",
+			}
+		}
+	}
+	if _, ok := platforms["windows-amd64"]; !ok {
+		platforms["windows-amd64"] = PlatformUpdateInfo{
+			Filename: "MundusSetup.exe",
+			Checksum: "",
+		}
+	}
+	return &UpdateInfo{
+		Version:      strings.TrimPrefix(strings.TrimSpace(release.TagName), "v"),
+		ReleaseDate:  release.PublishedAt,
+		ReleaseNotes: release.Body,
+		Platforms:    platforms,
+	}
+}
+
+func (a *App) checkGitHubUpdatesWithProgress(progress func(string)) (*UpdateInfo, error) {
+	reportProgress(progress, "Contacting GitHub Releases API...")
+	req, err := http.NewRequest("GET", githubLatestReleaseAPIURL, nil)
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "Mundus-Desktop")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch gitlab release: %w", err)
+		return nil, fmt.Errorf("failed to fetch github release: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		reportProgress(progress, fmt.Sprintf("No latest release found on GitLab (status: %d)", resp.StatusCode))
+		reportProgress(progress, fmt.Sprintf("No latest release found on GitHub (status: %d)", resp.StatusCode))
 		return nil, nil // No release found or error
 	}
 
-	var release struct {
-		TagName     string `json:"tag_name"`
-		ReleasedAt  string `json:"released_at"`
-		Description string `json:"description"`
-	}
+	var release githubReleasePayload
 	if err := json.NewDecoder(resp.Body).Decode(&release); err != nil {
 		return nil, err
 	}
 
-	reportProgress(progress, fmt.Sprintf("Retrieved latest release tag from GitLab: %s", release.TagName))
+	reportProgress(progress, fmt.Sprintf("Retrieved latest release tag from GitHub: %s", release.TagName))
 	time.Sleep(200 * time.Millisecond)
 
-	return &UpdateInfo{
-		Version:      release.TagName,
-		ReleaseDate:  release.ReleasedAt,
-		ReleaseNotes: release.Description,
-		Platforms: map[string]PlatformUpdateInfo{
-			"windows-amd64": {
-				Filename: "MundusSetup.exe",
-				Checksum: "", 
-			},
-		},
-	}, nil
+	return parseGitHubRelease(release), nil
 }
 
 // QueueAppUpdateCheck adds a task to the queue to check for application updates.
@@ -359,8 +416,8 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 			}
 		}
 
-		// Fallback to gitlab release page
-		url := fmt.Sprintf("https://gitlab.com/bherville/mundus/-/releases/v%s", info.Version)
+		// Fallback to GitHub release page
+		url := githubReleaseTagURL(info.Version)
 		wailsruntime.BrowserOpenURL(a.ctx, url)
 		return nil
 	}
@@ -513,7 +570,7 @@ func (a *App) downloadUpdateFile(info UpdateInfo, platformInfo PlatformUpdateInf
 	} else {
 		auth, errAuth = a.authorizeB2()
 		if errAuth != nil {
-			downloadURL = fmt.Sprintf("https://gitlab.com/bherville/apps/mundus/-/releases/%s/downloads/%s", info.Version, platformInfo.Filename)
+			downloadURL = githubReleaseDownloadURL(info.Version, platformInfo.Filename)
 		} else {
 			_, _, bucketName := a.getB2Credentials()
 			downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.ApiInfo.StorageApi.DownloadUrl, bucketName, platformInfo.Filename)
@@ -583,8 +640,7 @@ func (a *App) applyDarwinUpdate(info UpdateInfo) error {
 			wailsruntime.BrowserOpenURL(a.ctx, downloadURL)
 			return
 		}
-		versionTag := strings.TrimPrefix(info.Version, "v")
-		url := fmt.Sprintf("https://gitlab.com/bherville/apps/mundus/-/releases/v%s", versionTag)
+		url := githubReleaseTagURL(info.Version)
 		wailsruntime.BrowserOpenURL(a.ctx, url)
 	}
 

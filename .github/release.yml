@@ -1,0 +1,31 @@
+changelog:
+  exclude:
+    labels:
+      - dependencies
+      - automated
+    authors:
+      - dependabot[bot]
+      - renovate[bot]
+  categories:
+    - title: Features
+      labels:
+        - feature
+        - feat
+        - enhancement
+    - title: Improvements
+      labels:
+        - improvement
+        - perf
+        - refactor
+    - title: Fixes
+      labels:
+        - bug
+        - fix
+        - hotfix
+    - title: Documentation
+      labels:
+        - documentation
+        - docs
+    - title: Other Changes
+      labels:
+        - "*"

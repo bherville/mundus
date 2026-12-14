@@ -758,8 +758,8 @@ describe("Mundus Account & Better Auth Integration", () => {
       capturedPayload = JSON.parse(init.body);
       return new Response(
         JSON.stringify({
-          iid: 123,
-          web_url: "https://gitlab.com/bherville/apps/mundus/-/issues/123",
+          number: 123,
+          html_url: "https://github.com/bherville/mundus/issues/123",
           title: capturedPayload.title,
         }),
         { status: 201, headers: { "Content-Type": "application/json" } },
@@ -768,8 +768,8 @@ describe("Mundus Account & Better Auth Integration", () => {
 
     const feedbackEnv = {
       ...env,
-      GITLAB_FEEDBACK_TOKEN: "glpat-test-token",
-      GITLAB_PROJECT_ID: "83372077",
+      GITHUB_FEEDBACK_TOKEN: "ghp-test-token",
+      GITHUB_FEEDBACK_REPO: "bherville/mundus",
       FETCH: mockFetch,
     };
 
@@ -800,8 +800,8 @@ describe("Mundus Account & Better Auth Integration", () => {
       gitlab_linked: true,
     });
     expect(capturedPayload.labels).toContain("gitlab-linked");
-    expect(capturedPayload.description).toContain("@gitlabhero");
-    expect(capturedPayload.description).toContain("998877");
+    expect(capturedPayload.body).toContain("@gitlabhero");
+    expect(capturedPayload.body).toContain("998877");
   });
 
   it("returns OneDrive token, has_onedrive_scope flag, and refreshes expired Microsoft access tokens", async () => {

@@ -10,8 +10,8 @@ export interface Env {
   EMAIL_WEBHOOK_SECRET?: string;
   DORMANCY_WARN_DAYS?: string;
   DORMANCY_EXPIRE_DAYS?: string;
-  GITLAB_FEEDBACK_TOKEN?: string;
-  GITLAB_PROJECT_ID?: string;
+  GITHUB_FEEDBACK_TOKEN?: string;
+  GITHUB_FEEDBACK_REPO?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   GOOGLE_CLIENT_ID?: string;

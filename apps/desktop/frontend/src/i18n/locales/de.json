@@ -253,7 +253,7 @@
   "updateConsent": {
     "title": "Automatische Updates aktivieren?",
     "description": "Mundus kann beim Starten der App automatisch nach Updates für Ihre installierten Addons und die Mundus-Anwendung selbst suchen.",
-    "networkNote": "Wenn diese Option aktiviert ist, sendet Mundus regelmäßig Netzwerkanfragen an <0>ESOUI</0> und <1>Mundus CDN / GitLab</1>, um die neuesten Versionsinformationen abzurufen.",
+    "networkNote": "Wenn diese Option aktiviert ist, sendet Mundus regelmäßig Netzwerkanfragen an <0>ESOUI</0> und <1>Mundus CDN / GitHub</1>, um die neuesten Versionsinformationen abzurufen.",
     "settingsNote": "Sie können dies jederzeit im Menü für allgemeine Einstellungen ändern.",
     "noThanks": "Nein, danke",
     "enable": "Automatische Prüfung aktivieren",

@@ -70,13 +70,13 @@ describe("FeedbackView", () => {
       formatted_title: `[${req.category}] ${req.title || "Feedback"}`,
       formatted_markdown: `Version: ${req.include_version_info ? "v0.65.3" : "Omitted"} | System: ${req.include_system_info ? "linux/amd64" : "Omitted"}`,
       gitlab_new_issue_url:
-        "https://gitlab.com/bherville/apps/mundus/-/issues/new?issue%5Btitle%5D=Test",
+        "https://github.com/bherville/mundus/issues/new?title=Test",
       labels: ["user-feedback"],
       captured_fields: [],
     }));
     (SubmitFeedbackTicket as any).mockResolvedValue({
       issue_iid: 404,
-      issue_url: "https://gitlab.com/bherville/apps/mundus/-/issues/404",
+      issue_url: "https://github.com/bherville/mundus/issues/404",
       title: "[Bug Report] Companion issue",
     });
   });
@@ -195,11 +195,11 @@ describe("FeedbackView", () => {
       target: { value: "Detailed offline feedback description for GitLab." },
     });
 
-    fireEvent.click(screen.getByText(/Open Pre-Filled Ticket in GitLab/i));
+    fireEvent.click(screen.getByText(/Open Pre-Filled Ticket in GitHub/i));
     await waitFor(() => {
       expect(BrowserOpenURL).toHaveBeenCalledWith(
         expect.stringContaining(
-          "https://gitlab.com/bherville/apps/mundus/-/issues/new",
+          "https://github.com/bherville/mundus/issues/new",
         ),
       );
     });

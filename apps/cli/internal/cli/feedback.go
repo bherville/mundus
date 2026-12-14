@@ -136,7 +136,7 @@ var feedbackPreviewCmd = &cobra.Command{
 
 		fmt.Fprintln(OutWriter, "\n--- Ticket Markdown ---")
 		fmt.Fprintln(OutWriter, preview.FormattedMarkdown)
-		fmt.Fprintf(OutWriter, "Pre-filled GitLab URL: %s\n", preview.GitLabNewIssueURL)
+		fmt.Fprintf(OutWriter, "Pre-filled GitHub URL: %s\n", preview.GitLabNewIssueURL)
 	},
 }
 
@@ -167,7 +167,7 @@ var feedbackSubmitCmd = &cobra.Command{
 				_ = Print(preview, nil, nil)
 				return
 			}
-			fmt.Fprintf(OutWriter, "Pre-filled GitLab Issue URL:\n%s\n", preview.GitLabNewIssueURL)
+			fmt.Fprintf(OutWriter, "Pre-filled GitHub Issue URL:\n%s\n", preview.GitLabNewIssueURL)
 			return
 		}
 
@@ -226,7 +226,7 @@ func bindFeedbackFlags(cmd *cobra.Command) {
 func init() {
 	bindFeedbackFlags(feedbackPreviewCmd)
 	bindFeedbackFlags(feedbackSubmitCmd)
-	feedbackSubmitCmd.Flags().BoolVar(&fbOpenURL, "open-url", false, "Print a pre-filled GitLab New Issue URL instead of submitting directly")
+	feedbackSubmitCmd.Flags().BoolVar(&fbOpenURL, "open-url", false, "Print a pre-filled GitHub New Issue URL instead of submitting directly")
 
 	feedbackCmd.AddCommand(feedbackCategoriesCmd)
 	feedbackCmd.AddCommand(feedbackPreviewCmd)
