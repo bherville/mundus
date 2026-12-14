@@ -2,6 +2,8 @@ name: Build macOS (Apple Silicon)
 
 on:
   push:
+    branches:
+      - "ci/build-*"
     tags:
       - "v*"
   workflow_dispatch:
@@ -41,7 +43,10 @@ jobs:
 
       - name: Resolve application version
         run: |
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+          if [ -f .github-build-version ] && [ -s .github-build-version ]; then
+            APP_VERSION="$(tr -d '[:space:]' < .github-build-version)"
+            APP_VERSION="${APP_VERSION#v}"
+          elif [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             APP_VERSION="${GITHUB_REF_NAME#v}"
           else
             APP_VERSION="$(bash tools/resolve-version.sh)"

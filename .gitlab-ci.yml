@@ -468,6 +468,30 @@ package-desktop:
       - apps/desktop/build/bin/MundusSetup.exe*
     expire_in: 1 week
 
+"package-desktop: [darwin-arm64]":
+  stage: build
+  extends: .base_linux
+  allow_failure: true
+  timeout: 35 minutes
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *changes_desktop
+  needs:
+    - job: determine-version
+      artifacts: true
+      optional: true
+  script:
+    - |
+      if [ -z "$APP_VERSION" ]; then
+        export APP_VERSION=$(bash tools/resolve-version.sh)
+        echo "APP_VERSION not set by determine-version; resolved: $APP_VERSION"
+      fi
+    - bash tools/build-macos-github.sh
+
 # ---------------------------------------------------------------------------
 # Stage: release
 # ---------------------------------------------------------------------------
@@ -905,33 +929,3 @@ sync-github-mirror:
   artifacts:
     reports:
       dotenv: github-mirror.env
-
-build-macos-github:
-  stage: release
-  extends: .base_linux
-  allow_failure: true
-  timeout: 35 minutes
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "web"'
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      changes:
-        - libs/core/**/*
-        - libs/esovendors/**/*
-        - apps/cli/**/*
-        - apps/desktop/**/*
-        - apps/web/**/*
-        - tools/**/*
-        - .github/**/*
-        - go.work
-        - go.work.sum
-        - tsconfig.base.json
-        - nx.json
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - package.json
-        - .gitlab-ci.yml
-  needs:
-    - job: sync-github-mirror
-      artifacts: true
-  script:
-    - bash tools/wait-github-macos.sh

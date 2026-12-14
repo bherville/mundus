@@ -4,12 +4,14 @@ set -euo pipefail
 MIRROR_REPO="${GITHUB_MIRROR_REPO:-bherville/mundus}"
 MIRROR_SHA="${GITHUB_MIRROR_SHA:-}"
 MIRROR_TAG="${GITHUB_MIRROR_TAG:-}"
+MIRROR_BRANCH="${GITHUB_MIRROR_BRANCH:-}"
 MIRROR_TAG_PUSHED="${GITHUB_MIRROR_TAG_PUSHED:-false}"
+WAIT_ACTIVE="${GITHUB_MIRROR_WAIT_ACTIVE:-false}"
 WAIT_TIMEOUT="${GITHUB_ACTIONS_WAIT_TIMEOUT:-1800}"
 POLL_INTERVAL="${GITHUB_ACTIONS_POLL_INTERVAL:-15}"
 
-if [ "$MIRROR_TAG_PUSHED" != "true" ] || [ -z "$MIRROR_SHA" ]; then
-  echo "No new release tag pushed to GitHub mirror (MIRROR_TAG_PUSHED=${MIRROR_TAG_PUSHED}); skipping macOS build tracking."
+if { [ "$WAIT_ACTIVE" != "true" ] && [ "$MIRROR_TAG_PUSHED" != "true" ]; } || [ -z "$MIRROR_SHA" ]; then
+  echo "No active GitHub Actions macOS build triggered (WAIT_ACTIVE=${WAIT_ACTIVE}, MIRROR_TAG_PUSHED=${MIRROR_TAG_PUSHED}); skipping."
   exit 0
 fi
 
@@ -49,7 +51,7 @@ github_api_get() {
   fi
 }
 
-echo "Waiting for GitHub Actions macOS build on ${MIRROR_REPO} (tag=${MIRROR_TAG:-none}, sha=${MIRROR_SHA})..."
+echo "Waiting for GitHub Actions macOS build on ${MIRROR_REPO} (branch=${MIRROR_BRANCH:-none}, tag=${MIRROR_TAG:-none}, sha=${MIRROR_SHA})..."
 
 START_TS="$(date +%s)"
 RUN_ID=""
@@ -59,7 +61,7 @@ while [ -z "$RUN_ID" ]; do
   NOW_TS="$(date +%s)"
   ELAPSED=$((NOW_TS - START_TS))
   if [ "$ELAPSED" -ge 180 ]; then
-    echo "Timed out waiting for GitHub Actions workflow run to appear for ${MIRROR_TAG:-$MIRROR_SHA}."
+    echo "Timed out waiting for GitHub Actions workflow run to appear for ${MIRROR_BRANCH:-${MIRROR_TAG:-$MIRROR_SHA}}."
     post_gitlab_status "failed" "Timed out waiting for GitHub Actions macOS run to start" "https://github.com/${MIRROR_REPO}/actions"
     exit 1
   fi
@@ -71,13 +73,17 @@ while [ -z "$RUN_ID" ]; do
       const data = JSON.parse(fs.readFileSync(0, "utf8"));
       const sha = process.argv[1];
       const tag = process.argv[2];
+      const branch = process.argv[3];
       const run = (data.workflow_runs || []).find(
-        (r) => r.head_sha === sha || (tag && r.head_branch === tag)
+        (r) =>
+          r.head_sha === sha ||
+          (tag && r.head_branch === tag) ||
+          (branch && r.head_branch === branch)
       );
       if (run) {
         process.stdout.write(`${run.id}\t${run.html_url}`);
       }
-    ' "$MIRROR_SHA" "$MIRROR_TAG" 2>/dev/null || true)"
+    ' "$MIRROR_SHA" "$MIRROR_TAG" "$MIRROR_BRANCH" 2>/dev/null || true)"
 
     if [ -n "$MATCH" ]; then
       RUN_ID="${MATCH%%$'\t'*}"
