@@ -1,14 +1,30 @@
 #!/bin/bash
 set -euo pipefail
 
-if [ -z "${GITHUB_MIRROR_SSH_KEY_B64:-}" ]; then
-  echo "GITHUB_MIRROR_SSH_KEY_B64 is not set; skipping GitHub mirror sync."
-  exit 0
-fi
-
 MIRROR_REPO="${GITHUB_MIRROR_REPO:-bherville/mundus}"
 MIRROR_URL="git@github.com:${MIRROR_REPO}.git"
 SOURCE_REF="${SOURCE_REF:-HEAD}"
+
+MIRROR_SHA=""
+MIRROR_TAG=""
+MIRROR_TAG_PUSHED="false"
+
+write_mirror_env() {
+  if [ -n "${GITHUB_MIRROR_ENV_OUT:-}" ]; then
+    {
+      echo "GITHUB_MIRROR_REPO=${MIRROR_REPO}"
+      echo "GITHUB_MIRROR_SHA=${MIRROR_SHA}"
+      echo "GITHUB_MIRROR_TAG=${MIRROR_TAG}"
+      echo "GITHUB_MIRROR_TAG_PUSHED=${MIRROR_TAG_PUSHED}"
+    } > "$GITHUB_MIRROR_ENV_OUT"
+  fi
+}
+
+if [ -z "${GITHUB_MIRROR_SSH_KEY_B64:-}" ]; then
+  echo "GITHUB_MIRROR_SSH_KEY_B64 is not set; skipping GitHub mirror sync."
+  write_mirror_env
+  exit 0
+fi
 
 TMP_DIR="$(mktemp -d)"
 KEY_FILE="$TMP_DIR/id_ed25519"
@@ -69,16 +85,22 @@ else
   echo "GitHub mirror main is already up to date with $SHORT_SHA."
 fi
 
+MIRROR_SHA="$(git -C "$CLONE_DIR" rev-parse HEAD 2>/dev/null || true)"
+
 # Mirror release tag v$APP_VERSION if it exists in GitLab and is not yet on GitHub
 if [ -n "${APP_VERSION:-}" ]; then
   RELEASE_TAG="v${APP_VERSION#v}"
+  MIRROR_TAG="$RELEASE_TAG"
   if git rev-parse "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
     if ! git -C "$CLONE_DIR" ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null 2>&1; then
       git -C "$CLONE_DIR" tag "$RELEASE_TAG"
       git -C "$CLONE_DIR" push origin "refs/tags/$RELEASE_TAG"
+      MIRROR_TAG_PUSHED="true"
       echo "Pushed release tag $RELEASE_TAG to $MIRROR_REPO (triggers macOS Actions build)."
     else
       echo "Release tag $RELEASE_TAG already exists on $MIRROR_REPO."
     fi
   fi
 fi
+
+write_mirror_env

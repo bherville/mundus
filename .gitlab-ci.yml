@@ -900,4 +900,38 @@ sync-github-mirror:
   script:
     - git fetch origin main --tags
     - export SOURCE_REF="origin/main"
+    - export GITHUB_MIRROR_ENV_OUT="github-mirror.env"
     - bash tools/sync-github-mirror.sh
+  artifacts:
+    reports:
+      dotenv: github-mirror.env
+
+build-macos-github:
+  stage: release
+  extends: .base_linux
+  allow_failure: true
+  timeout: 35 minutes
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - libs/core/**/*
+        - libs/esovendors/**/*
+        - apps/cli/**/*
+        - apps/desktop/**/*
+        - apps/web/**/*
+        - tools/**/*
+        - .github/**/*
+        - go.work
+        - go.work.sum
+        - tsconfig.base.json
+        - nx.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - package.json
+        - .gitlab-ci.yml
+  needs:
+    - job: sync-github-mirror
+      artifacts: true
+  script:
+    - bash tools/wait-github-macos.sh
