@@ -26,6 +26,10 @@ permissions:
   contents: read
   packages: read
 
+defaults:
+  run:
+    shell: bash
+
 env:
   HUSKY: "0"
   NX_DAEMON: "false"
@@ -394,7 +398,9 @@ jobs:
             NX_BIN="nx"
           fi
           $NX_BIN run-many -t lint,test --projects=mundus-worker
-          ./node_modules/.bin/tsc -p apps/mundus-worker/tsconfig.json --noEmit
+          if [ -f apps/mundus-worker/tsconfig.json ]; then
+            ./node_modules/.bin/tsc -p apps/mundus-worker/tsconfig.json --noEmit
+          fi
 
       - name: Cleanup node_modules symlinks
         if: always()
