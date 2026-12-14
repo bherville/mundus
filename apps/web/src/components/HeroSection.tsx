@@ -36,7 +36,7 @@ export const HeroSection: React.FC = () => {
           className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-sm sm:text-base transition-all shadow-[0_0_25px_rgba(212,175,55,0.35)] no-underline hover:-translate-y-0.5"
         >
           <Download className="w-4 h-4" />
-          <span>Download for Windows &amp; Linux</span>
+          <span>Download for Windows, macOS &amp; Linux</span>
         </a>
         <a
           id="hero-vendors-btn"

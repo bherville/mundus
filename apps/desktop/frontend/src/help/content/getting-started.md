@@ -41,8 +41,8 @@ If you aren't sure where your ESO addons folder is located, Mundus includes an a
 
 1. Open **Settings -> Game Directories** (`mundus://view/settings/directories`).
 2. Click **Auto-Detect**.
-3. Select which system drives to scan (e.g., `C:`, `D:`) and click **Scan Selected Drives**.
-4. Mundus checks standard Elder Scrolls Online document paths (including OneDrive-redirected folders) for both **Live** and **PTS** environments.
+3. Select which system drives to scan (e.g., `C:`, `D:` on Windows, or `/` on macOS Apple Silicon and Linux) and click **Scan Selected Drives**.
+4. Mundus checks standard Elder Scrolls Online document paths (including OneDrive-redirected folders on Windows, iCloud Drive Documents and `~/Documents/Elder Scrolls Online` on macOS, and Steam Proton/native folders on Linux) for both **Live** and **PTS** environments.
 
 CLI equivalent:
 ```bash

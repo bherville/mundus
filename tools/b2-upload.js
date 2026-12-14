@@ -4,6 +4,7 @@ const https = require("https");
 const { createRequire } = require("module");
 const {
   S3Client,
+  GetObjectCommand,
   PutObjectCommand,
   ListObjectVersionsCommand,
   DeleteObjectsCommand,
@@ -95,6 +96,7 @@ async function pruneOldVersions(s3Client, bucketName, prefix = "") {
 }
 
 async function main() {
+  const mergeManifest = process.argv.includes("--merge-manifest");
   const binDir = path.resolve(__dirname, "../apps/desktop/build/bin");
   const packageJsonPath = path.resolve(__dirname, "../package.json");
   const desktopChangelogPath = path.resolve(
@@ -106,9 +108,11 @@ async function main() {
     ? desktopChangelogPath
     : rootChangelogPath;
 
-  // Read version from package.json
+  // Read version from APP_VERSION or package.json
   const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
-  const version = packageJson.version;
+  const version = (process.env.APP_VERSION || packageJson.version || "")
+    .trim()
+    .replace(/^v/, "");
 
   // Read latest release notes from CHANGELOG.md
   let releaseNotes = "";
@@ -172,6 +176,21 @@ async function main() {
       const arch = file.substring("mundus-linux-".length);
       if (arch) {
         platformKey = `linux-${arch}`;
+      }
+    } else if (file.startsWith("mundus-darwin-") && file.endsWith(".dmg")) {
+      const match = file.match(/^mundus-darwin-(.+?)\.dmg$/);
+      if (match) {
+        platformKey = `darwin-${match[1]}`;
+      }
+    } else if (file.startsWith("mundus-darwin-") && file.endsWith(".zip")) {
+      const match = file.match(/^mundus-darwin-(.+?)\.zip$/);
+      if (match) {
+        platformKey = `darwin-${match[1]}-zip`;
+      }
+    } else if (file.startsWith("mundus-cli-darwin-")) {
+      const arch = file.substring("mundus-cli-darwin-".length);
+      if (arch) {
+        platformKey = `darwin-${arch}-cli`;
       }
     }
 
@@ -239,6 +258,49 @@ async function main() {
   const s3Client = new S3Client(clientConfig);
   // Remove Expect: 100-continue middleware to prevent Backblaze B2 gateway stalls on large PUTs
   s3Client.middlewareStack.remove("addExpectContinueMiddleware");
+
+  const b2Prefix = process.env.B2_PREFIX
+    ? process.env.B2_PREFIX.replace(/^\/?(.*?)\/?$/, "$1/")
+    : "";
+
+  if (mergeManifest) {
+    try {
+      const existingRes = await s3Client.send(
+        new GetObjectCommand({
+          Bucket: process.env.B2_BUCKET_NAME,
+          Key: `${b2Prefix}latest-version.json`,
+        }),
+      );
+      const bodyText = await existingRes.Body.transformToString();
+      const existing = JSON.parse(bodyText);
+      if (
+        existing &&
+        existing.version === version &&
+        existing.platforms &&
+        typeof existing.platforms === "object"
+      ) {
+        updateInfo.platforms = { ...existing.platforms, ...platforms };
+        if (!updateInfo.release_notes && existing.release_notes) {
+          updateInfo.release_notes = existing.release_notes;
+        }
+        fs.writeFileSync(
+          latestVersionJsonPath,
+          JSON.stringify(updateInfo, null, 2),
+        );
+        console.log(
+          `Merged ${Object.keys(platforms).length} platform(s) into existing B2 manifest for v${version}.`,
+        );
+      } else {
+        console.log(
+          `Existing B2 manifest version (${existing?.version}) differs from v${version}; writing fresh manifest.`,
+        );
+      }
+    } catch (mergeErr) {
+      console.log(
+        `No existing B2 manifest merged (${mergeErr.name || mergeErr.message}); writing fresh manifest for v${version}.`,
+      );
+    }
+  }
 
   const uploadFile = async (
     filePath,
@@ -319,13 +381,11 @@ async function main() {
     if (filename.endsWith(".deb"))
       return "application/vnd.debian.binary-package";
     if (filename.endsWith(".rpm")) return "application/x-rpm";
+    if (filename.endsWith(".dmg")) return "application/x-apple-diskimage";
+    if (filename.endsWith(".zip")) return "application/zip";
     if (filename.endsWith(".sha256")) return "text/plain";
     return "application/octet-stream";
   };
-
-  const b2Prefix = process.env.B2_PREFIX
-    ? process.env.B2_PREFIX.replace(/^\/?(.*?)\/?$/, "$1/")
-    : "";
 
   for (const file of allFilesToUpload) {
     await uploadFile(

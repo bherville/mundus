@@ -66,6 +66,9 @@
         },
         "linux-arm64": {
           "command": "wails build -s -m -skipbindings -ldflags \"$MUNDUS_LDFLAGS\" -tags webkit2_41 -webview2 download -platform linux/arm64"
+        },
+        "darwin-arm64": {
+          "command": "wails build -s -m -skipbindings -ldflags \"$MUNDUS_LDFLAGS\" -platform darwin/arm64"
         }
       }
     },
@@ -96,6 +99,14 @@
             "{projectRoot}/build/bin/MundusSetup.exe*"
           ],
           "command": "bash tools/build-windows.sh"
+        },
+        "darwin-arm64": {
+          "outputs": [
+            "{projectRoot}/build/bin/mundus-darwin-arm64.dmg*",
+            "{projectRoot}/build/bin/mundus-darwin-arm64.zip*",
+            "{projectRoot}/build/bin/mundus-cli-darwin-arm64*"
+          ],
+          "command": "ARCH=arm64 bash tools/build-macos.sh"
         }
       }
     },
