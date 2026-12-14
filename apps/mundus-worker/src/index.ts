@@ -1671,9 +1671,9 @@ export default {
         );
       }
 
-      if (!env.GITLAB_FEEDBACK_TOKEN) {
+      if (!env.GITHUB_FEEDBACK_TOKEN) {
         return errorResponse(
-          "Direct feedback submission is not configured on this server. Please use the pre-filled GitLab link.",
+          "Direct feedback submission is not configured on this server. Please use the pre-filled GitHub link.",
           503,
           "FEEDBACK_RELAY_UNCONFIGURED",
         );
@@ -1878,41 +1878,45 @@ export default {
         ]),
       );
       const formattedTitle = `[${categoryMeta.label}] ${title}`;
-      const projectId = env.GITLAB_PROJECT_ID || "83372077";
+      const feedbackRepo = (
+        env.GITHUB_FEEDBACK_REPO || "bherville/mundus"
+      ).trim();
       const fetchFn: typeof fetch = (env as any).FETCH || fetch;
 
       try {
-        const glRes = await fetchFn(
-          `https://gitlab.com/api/v4/projects/${encodeURIComponent(projectId)}/issues`,
+        const ghRes = await fetchFn(
+          `https://api.github.com/repos/${feedbackRepo}/issues`,
           {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
-              "PRIVATE-TOKEN": env.GITLAB_FEEDBACK_TOKEN,
+              Accept: "application/vnd.github+json",
+              Authorization: `Bearer ${env.GITHUB_FEEDBACK_TOKEN}`,
+              "User-Agent": "MundusWorker/1.0",
             },
             body: JSON.stringify({
               title: formattedTitle,
-              description: mdLines.join("\n"),
-              labels: labels.join(","),
+              body: mdLines.join("\n"),
+              labels,
             }),
           },
         );
 
-        if (!glRes.ok) {
-          const errText = await glRes.text().catch(() => "");
-          console.error("GitLab issue creation failed:", glRes.status, errText);
+        if (!ghRes.ok) {
+          const errText = await ghRes.text().catch(() => "");
+          console.error("GitHub issue creation failed:", ghRes.status, errText);
           return errorResponse(
-            "Failed to create feedback ticket on GitLab. Please try opening the pre-filled GitLab link.",
+            "Failed to create feedback ticket on GitHub. Please try opening the pre-filled GitHub link.",
             502,
-            "GITLAB_UPSTREAM_ERROR",
+            "GITHUB_UPSTREAM_ERROR",
           );
         }
 
-        const created: any = await glRes.json();
+        const created: any = await ghRes.json();
         return jsonResponse(
           {
-            issue_iid: created.iid,
-            issue_url: created.web_url,
+            issue_iid: created.number,
+            issue_url: created.html_url,
             title: created.title || formattedTitle,
             ...(authCtx
               ? {
@@ -1931,9 +1935,9 @@ export default {
       } catch (err: any) {
         console.error("Feedback submission error:", err);
         return errorResponse(
-          "Unable to reach GitLab issue tracker.",
+          "Unable to reach GitHub issue tracker.",
           502,
-          "GITLAB_NETWORK_ERROR",
+          "GITHUB_NETWORK_ERROR",
         );
       }
     }

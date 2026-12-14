@@ -752,7 +752,7 @@ mundus-cli feedback submit [flags]
 | `--include-diagnostics` | - | `false` | Attach redacted addon counts and recent Lua error summary |
 | `--no-system-info` | - | `false` | Omit local operating system and CPU architecture |
 | `--no-version-info` | - | `false` | Omit Mundus version and submission timestamps |
-| `--open-url` | - | `false` | Print a pre-filled GitLab New Issue URL instead of submitting directly |
+| `--open-url` | - | `false` | Print a pre-filled GitHub New Issue URL instead of submitting directly |
 | `--steps` | - | "" | Steps to reproduce (optional) |
 | `--title` | `-t` | "" | Short summary title for the feedback ticket |
 

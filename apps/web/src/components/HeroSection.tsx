@@ -30,7 +30,7 @@ export const HeroSection: React.FC = () => {
       <div className="flex flex-wrap items-center justify-center gap-4 mt-4">
         <a
           id="hero-download-btn"
-          href="https://gitlab.com/bherville/mundus/-/releases"
+          href="https://github.com/bherville/mundus/releases"
           target="_blank"
           rel="noopener noreferrer"
           className="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-neutral-950 font-bold text-sm sm:text-base transition-all shadow-[0_0_25px_rgba(212,175,55,0.35)] no-underline hover:-translate-y-0.5"

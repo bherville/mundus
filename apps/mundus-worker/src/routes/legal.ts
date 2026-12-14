@@ -192,7 +192,7 @@ function renderLegalLayout(options: {
       <div class="footer-links">
         <a href="https://apps.bherville.com/mundus/privacy">Privacy Policy</a>
         <a href="https://apps.bherville.com/mundus/terms">Terms of Service</a>
-        <a href="https://gitlab.com/bherville/mundus" target="_blank" rel="noopener noreferrer">Source Code</a>
+        <a href="https://github.com/bherville/mundus" target="_blank" rel="noopener noreferrer">Source Code</a>
       </div>
     </div>
   </footer>
@@ -309,7 +309,7 @@ export function renderPrivacyPolicyHtml(): string {
           <strong>Account &amp; Data Deletion</strong>: To request complete deletion of your Mundus Account and
           associated Cloudflare D1 records, email <a href="mailto:brad@bherville.com">brad@bherville.com</a> or
           open a support request on
-          <a href="https://gitlab.com/bherville/apps/mundus/-/issues" target="_blank" rel="noopener noreferrer">GitLab</a>.
+          <a href="https://github.com/bherville/mundus/issues" target="_blank" rel="noopener noreferrer">GitHub</a>.
         </li>
       </ul>
 
@@ -341,7 +341,7 @@ export function renderTermsOfServiceHtml(): string {
       <h2>1. Open-Source License</h2>
       <p>
         Mundus is open-source software released under the <strong>MIT License</strong>. Source code is publicly
-        available at <a href="https://gitlab.com/bherville/mundus" target="_blank" rel="noopener noreferrer">gitlab.com/bherville/mundus</a>.
+        available at <a href="https://github.com/bherville/mundus" target="_blank" rel="noopener noreferrer">github.com/bherville/mundus</a>.
         Your use of the software source and binaries is governed by the MIT License in addition to these Terms for
         hosted cloud endpoints.
       </p>

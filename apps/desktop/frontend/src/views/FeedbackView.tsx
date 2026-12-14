@@ -206,7 +206,7 @@ export function FeedbackView() {
 
     if (!isFeedbackNetworkEnabled) {
       const msg =
-        "Direct feedback submission is disabled in Privacy Settings. Use 'Open Pre-Filled Ticket in GitLab' or 'Copy Ticket Markdown' below.";
+        "Direct feedback submission is disabled in Privacy Settings. Use 'Open Pre-Filled Ticket in GitHub' or 'Copy Ticket Markdown' below.";
       setSubmitError(msg);
       toast.error(msg);
       return;
@@ -312,7 +312,7 @@ export function FeedbackView() {
                 onClick={() => BrowserOpenURL(submittedTicket.issue_url)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer"
               >
-                <span>View Ticket on GitLab</span>
+                <span>View Ticket on GitHub</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             )}
@@ -782,7 +782,7 @@ export function FeedbackView() {
               className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light text-xs font-semibold border border-eso-charcoal-light/40 transition-colors cursor-pointer"
             >
               <ExternalLink className="w-4 h-4 text-eso-gold" />
-              <span>Open Pre-Filled Ticket in GitLab</span>
+              <span>Open Pre-Filled Ticket in GitHub</span>
             </button>
           </div>
 

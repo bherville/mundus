@@ -2951,7 +2951,7 @@ describe("Mundus Worker Endpoints", () => {
   });
 
   describe("In-App Feedback API", () => {
-    it("creates a GitLab issue with version, date/time, and platform when included", async () => {
+    it("creates a GitHub issue with version, date/time, and platform when included", async () => {
       let capturedUrl = "";
       let capturedPayload: any = null;
       const mockFetch = vi.fn(async (url: any, init: any) => {
@@ -2959,8 +2959,8 @@ describe("Mundus Worker Endpoints", () => {
         capturedPayload = JSON.parse(init.body);
         return new Response(
           JSON.stringify({
-            iid: 121,
-            web_url: "https://gitlab.com/bherville/apps/mundus/-/issues/121",
+            number: 121,
+            html_url: "https://github.com/bherville/mundus/issues/121",
             title: capturedPayload.title,
           }),
           { status: 201, headers: { "Content-Type": "application/json" } },
@@ -2969,8 +2969,8 @@ describe("Mundus Worker Endpoints", () => {
 
       const feedbackEnv = {
         ...env,
-        GITLAB_FEEDBACK_TOKEN: "glpat-test-token",
-        GITLAB_PROJECT_ID: "83372077",
+        GITHUB_FEEDBACK_TOKEN: "ghp-test-token",
+        GITHUB_FEEDBACK_REPO: "bherville/mundus",
         FETCH: mockFetch,
       };
 
@@ -3003,33 +3003,35 @@ describe("Mundus Worker Endpoints", () => {
       expect(res.status).toBe(201);
       const body = await res.json();
       expect(body.issue_iid).toBe(121);
-      expect(body.issue_url).toContain("/-/issues/121");
-      expect(capturedUrl).toContain("/api/v4/projects/83372077/issues");
+      expect(body.issue_url).toBe(
+        "https://github.com/bherville/mundus/issues/121",
+      );
+      expect(capturedUrl).toBe(
+        "https://api.github.com/repos/bherville/mundus/issues",
+      );
       expect(capturedPayload.title).toBe(
         "[Bug Report] Companion panel does not update",
       );
       expect(capturedPayload.labels).toContain("bug");
       expect(capturedPayload.labels).toContain("user-feedback");
-      expect(capturedPayload.description).toContain("v0.65.3");
-      expect(capturedPayload.description).toContain("2026-11-19T20:45:00Z");
-      expect(capturedPayload.description).toContain(
-        "linux/amd64 (Fedora Linux 41)",
-      );
-      expect(capturedPayload.description).toContain(
+      expect(capturedPayload.body).toContain("v0.65.3");
+      expect(capturedPayload.body).toContain("2026-11-19T20:45:00Z");
+      expect(capturedPayload.body).toContain("linux/amd64 (Fedora Linux 41)");
+      expect(capturedPayload.body).toContain(
         "AMD Ryzen 9 7950X (32 logical cores)",
       );
-      expect(capturedPayload.description).toContain("64.0 GB");
-      expect(capturedPayload.description).toContain("2560x1440 (1x)");
+      expect(capturedPayload.body).toContain("64.0 GB");
+      expect(capturedPayload.body).toContain("2560x1440 (1x)");
     });
 
-    it("creates a privacy-minimal GitLab issue when user omits version and local system info", async () => {
+    it("creates a privacy-minimal GitHub issue when user omits version and local system info", async () => {
       let capturedPayload: any = null;
       const mockFetch = vi.fn(async (_url: any, init: any) => {
         capturedPayload = JSON.parse(init.body);
         return new Response(
           JSON.stringify({
-            iid: 122,
-            web_url: "https://gitlab.com/bherville/apps/mundus/-/issues/122",
+            number: 122,
+            html_url: "https://github.com/bherville/mundus/issues/122",
             title: capturedPayload.title,
           }),
           { status: 201, headers: { "Content-Type": "application/json" } },
@@ -3038,7 +3040,7 @@ describe("Mundus Worker Endpoints", () => {
 
       const feedbackEnv = {
         ...env,
-        GITLAB_FEEDBACK_TOKEN: "glpat-test-token",
+        GITHUB_FEEDBACK_TOKEN: "ghp-test-token",
         FETCH: mockFetch,
       };
 
@@ -3062,10 +3064,10 @@ describe("Mundus Worker Endpoints", () => {
       const res = await worker.fetch(req, feedbackEnv, {});
       expect(res.status).toBe(201);
       expect(capturedPayload.labels).toContain("feature");
-      expect(capturedPayload.description).toContain(
+      expect(capturedPayload.body).toContain(
         "Omitted by user privacy preference",
       );
-      expect(capturedPayload.description).not.toContain("linux/amd64");
+      expect(capturedPayload.body).not.toContain("linux/amd64");
     });
 
     it("validates feedback fields and returns 400 on invalid input", async () => {

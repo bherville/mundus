@@ -99,3 +99,47 @@ func TestFindExtractedAppBundle(t *testing.T) {
 		t.Fatalf("expected %q, got %q", appDir, got)
 	}
 }
+
+func TestGitHubReleaseHelpers(t *testing.T) {
+	if got := githubReleaseTagURL("0.86.1"); got != "https://github.com/bherville/mundus/releases/tag/v0.86.1" {
+		t.Fatalf("unexpected tag URL for unprefixed version: %q", got)
+	}
+	if got := githubReleaseTagURL("v0.86.1"); got != "https://github.com/bherville/mundus/releases/tag/v0.86.1" {
+		t.Fatalf("unexpected tag URL for v-prefixed version: %q", got)
+	}
+	if got := githubReleaseDownloadURL("v0.86.1", "MundusSetup.exe"); got != "https://github.com/bherville/mundus/releases/download/v0.86.1/MundusSetup.exe" {
+		t.Fatalf("unexpected download URL: %q", got)
+	}
+}
+
+func TestParseGitHubRelease(t *testing.T) {
+	payload := githubReleasePayload{
+		TagName:     "v0.87.0",
+		PublishedAt: "2026-12-14T21:00:00Z",
+		Body:        "### Improvements\n\n- Migrated to GitHub.",
+		Assets: []githubReleaseAsset{
+			{Name: "MundusSetup.exe"},
+			{Name: "MundusSetup.exe.sha256"},
+			{Name: "mundus-linux-amd64.deb"},
+			{Name: "mundus-darwin-arm64.zip"},
+			{Name: "mundus-darwin-arm64.dmg"},
+		},
+	}
+
+	info := parseGitHubRelease(payload)
+	if info.Version != "0.87.0" {
+		t.Fatalf("expected version 0.87.0, got %q", info.Version)
+	}
+	if info.Platforms["windows-amd64"].Filename != "MundusSetup.exe" {
+		t.Fatalf("expected windows-amd64 asset, got %+v", info.Platforms["windows-amd64"])
+	}
+	if info.Platforms["linux-amd64-deb"].Filename != "mundus-linux-amd64.deb" {
+		t.Fatalf("expected linux-amd64-deb asset, got %+v", info.Platforms["linux-amd64-deb"])
+	}
+	if info.Platforms["darwin-arm64-zip"].Filename != "mundus-darwin-arm64.zip" {
+		t.Fatalf("expected darwin-arm64-zip asset, got %+v", info.Platforms["darwin-arm64-zip"])
+	}
+	if info.Platforms["darwin-arm64"].Filename != "mundus-darwin-arm64.dmg" {
+		t.Fatalf("expected darwin-arm64 asset, got %+v", info.Platforms["darwin-arm64"])
+	}
+}

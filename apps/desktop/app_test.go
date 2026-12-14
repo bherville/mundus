@@ -694,7 +694,7 @@ func TestFeedback_DefaultsPreviewAndSubmit(t *testing.T) {
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(feedback.SubmitResponse{
 			IssueIID: 201,
-			IssueURL: "https://gitlab.com/bherville/apps/mundus/-/issues/201",
+			IssueURL: "https://github.com/bherville/mundus/issues/201",
 			Title:    "[Bug Report] Update button frozen",
 		})
 	}))

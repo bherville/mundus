@@ -24,7 +24,19 @@ apps/desktop/build/windows/icon.ico
 gitleaks-report.json
 gosec-report.sarif
 govulncheck-report.txt
+govuln-binary-report.json
+govulncheck-binary-reports/
 license-checker-report.json
 osv-binary-report.json
 osv-lockfile-report.json
+pnpm-audit-report.txt
 semgrep-report.sarif
+
+# Local compiled binaries
+apps/cli/cli
+apps/cli/test-cli
+apps/desktop/desktop
+apps/desktop/mundus
+apps/desktop/mundus-cli
+mundus
+mundus-cli

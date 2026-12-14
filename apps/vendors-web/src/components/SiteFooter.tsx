@@ -62,7 +62,7 @@ export const SiteFooter: React.FC<SiteFooterProps> = ({ apiHost }) => {
               </li>
               <li>
                 <a
-                  href="https://gitlab.com/bherville/mundus"
+                  href="https://github.com/bherville/mundus"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hover:text-amber-400 transition-colors no-underline text-inherit"

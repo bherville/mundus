@@ -49,7 +49,7 @@ const App: React.FC = () => {
             </p>
             <a
               id="cta-download-btn"
-              href="https://gitlab.com/bherville/mundus/-/releases"
+              href="https://github.com/bherville/mundus/releases"
               target="_blank"
               rel="noopener noreferrer"
               style={{ textDecoration: "none", marginTop: "0.5rem" }}

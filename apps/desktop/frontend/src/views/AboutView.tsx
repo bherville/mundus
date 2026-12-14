@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { ExternalLink, RefreshCw, Download, Sparkles, BookOpen, MessageSquarePlus } from "lucide-react";
-import { SiGitlab } from "@icons-pack/react-simple-icons";
+import { SiGithub } from "@icons-pack/react-simple-icons";
 import {
   BrowserOpenURL,
   EventsOn,
@@ -52,7 +52,7 @@ export function AboutView() {
   }, [t]);
 
   const openRepo = () => {
-    BrowserOpenURL("https://gitlab.com/bherville/mundus");
+    BrowserOpenURL("https://github.com/bherville/mundus");
   };
 
   const handleCheckUpdate = async () => {
@@ -185,7 +185,7 @@ export function AboutView() {
               onClick={openRepo}
               className="flex items-center gap-2 px-6 py-3 bg-eso-charcoal hover:bg-eso-charcoal-light text-eso-light rounded-lg transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-eso-gold/10 group"
             >
-              <SiGitlab className="w-5 h-5 group-hover:text-eso-gold transition-colors" />
+              <SiGithub className="w-5 h-5 group-hover:text-eso-gold transition-colors" />
               <span>{t("about.gitlab")}</span>
               <ExternalLink className="w-4 h-4 ml-2 opacity-50" />
             </button>

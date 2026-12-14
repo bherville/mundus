@@ -1277,7 +1277,7 @@ export async function fetchAndParseVendor(
   const res = await fetchFn(targetUrl, {
     headers: {
       "User-Agent":
-        "MundusWeeklyTracker/1.0 (+https://gitlab.com/bherville/apps/mundus)",
+        "MundusWeeklyTracker/1.0 (+https://github.com/bherville/mundus)",
       Accept: "text/html,application/xhtml+xml",
     },
   });
@@ -1334,7 +1334,7 @@ export async function fetchAndCacheItemDetails(
   const res = await fetchFn(itemUrl, {
     headers: {
       "User-Agent":
-        "MundusWeeklyTracker/1.0 (+https://gitlab.com/bherville/apps/mundus)",
+        "MundusWeeklyTracker/1.0 (+https://github.com/bherville/mundus)",
       Accept: "text/html,application/xhtml+xml",
     },
   });

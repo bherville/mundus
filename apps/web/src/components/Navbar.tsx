@@ -70,12 +70,12 @@ export const Navbar: React.FC = () => {
           <AccountMenu />
           <a
             id="navbar-repo-link"
-            href="https://gitlab.com/bherville/mundus"
+            href="https://github.com/bherville/mundus"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1.5 text-xs sm:text-sm text-neutral-400 hover:text-amber-400 font-medium transition-colors no-underline px-3.5 py-2 rounded-xl hover:bg-white/[0.04]"
           >
-            <span>GitLab</span>
+            <span>GitHub</span>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
