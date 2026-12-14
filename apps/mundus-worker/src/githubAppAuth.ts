@@ -91,7 +91,8 @@ function base64UrlEncodeString(value: string): string {
 }
 
 function parsePrivateKeyDer(privateKeyPem: string): Uint8Array {
-  const normalized = privateKeyPem.replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
+  const unescaped = privateKeyPem.replace(/\\n/g, "\n");
+  const normalized = unescaped.replace(/\r\n/g, "\n");
   const isPkcs1 = normalized.includes("-----BEGIN RSA PRIVATE KEY-----");
   const base64Body = normalized
     .replace(/-----BEGIN [A-Z0-9 ]+-----/g, "")
@@ -169,7 +170,8 @@ export async function resolveGitHubFeedbackToken(
     const nowSec = Math.floor(nowMs / 1000);
     const jwt = await createGitHubAppJwt(appId, privateKey, nowSec);
     const encodedId = encodeURIComponent(installationId);
-    const tokenUrl = `https://api.github.com/app/installations/${encodedId}/access_tokens`;
+    const apiBase = "https://api.github.com/app/installations";
+    const tokenUrl = `${apiBase}/${encodedId}/access_tokens`;
     const tokenRes = await fetchFn(tokenUrl, {
       method: "POST",
       headers: {
@@ -183,19 +185,22 @@ export async function resolveGitHubFeedbackToken(
 
     if (!tokenRes.ok) {
       const errText = await tokenRes.text().catch(() => "");
-      const msg = `GitHub App token exchange failed (${tokenRes.status}): ${errText}`;
+      const msg = `GitHub App token error (${tokenRes.status}): ${errText}`;
       throw new Error(msg);
     }
 
     const tokenData: any = await tokenRes.json();
     if (typeof tokenData?.token !== "string" || !tokenData.token) {
-      const msg = "GitHub App installation token response missing token field";
+      const msg = "GitHub App response missing token field";
       throw new Error(msg);
     }
 
     const token: string = tokenData.token;
     const rawExpiry = tokenData.expires_at;
-    const parsedExpiry = typeof rawExpiry === "string" ? Date.parse(rawExpiry) : NaN;
+    let parsedExpiry = NaN;
+    if (typeof rawExpiry === "string") {
+      parsedExpiry = Date.parse(rawExpiry);
+    }
     const expiresAtMs = Number.isFinite(parsedExpiry)
       ? parsedExpiry
       : nowMs + DEFAULT_TOKEN_TTL_MS;
