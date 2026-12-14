@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -365,24 +366,7 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 	}
 
 	if runtime.GOOS == "darwin" {
-		preferredKeys := []string{"darwin-amd64", "darwin-amd64-zip", "darwin-arm64"}
-		if runtime.GOARCH == "arm64" {
-			preferredKeys = []string{"darwin-arm64", "darwin-arm64-zip", "darwin-universal", "darwin-universal-zip"}
-		}
-
-		if buildconfig.IsCloudflareCDN() {
-			for _, key := range preferredKeys {
-				if platformInfo, ok := info.Platforms[key]; ok {
-					downloadURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"), platformInfo.Filename)
-					wailsruntime.BrowserOpenURL(a.ctx, downloadURL)
-					return nil
-				}
-			}
-		}
-
-		url := fmt.Sprintf("https://gitlab.com/bherville/apps/mundus/-/releases/v%s", info.Version)
-		wailsruntime.BrowserOpenURL(a.ctx, url)
-		return nil
+		return a.applyDarwinUpdate(info)
 	}
 
 	if runtime.GOOS == "windows" {
@@ -397,74 +381,9 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 		setupPath := filepath.Join(tempDir, "MundusSetup.exe")
 
 		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Downloading update...")
-		
-		var downloadURL string
-		var auth *b2AuthResponse
-		var errAuth error
 
-		if buildconfig.IsCloudflareCDN() {
-			downloadURL = fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"), platformInfo.Filename)
-		} else {
-			auth, errAuth = a.authorizeB2()
-			if errAuth != nil {
-				// Fallback to gitlab download
-				downloadURL = fmt.Sprintf("https://gitlab.com/bherville/mundus/-/releases/%s/downloads/%s", info.Version, platformInfo.Filename)
-			} else {
-				_, _, bucketName := a.getB2Credentials()
-				downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.ApiInfo.StorageApi.DownloadUrl, bucketName, platformInfo.Filename)
-			}
-		}
-
-		req, err := http.NewRequest("GET", downloadURL, nil)
-		if err != nil {
+		if err := a.downloadUpdateFile(info, platformInfo, setupPath); err != nil {
 			return err
-		}
-		if auth != nil && !buildconfig.IsCloudflareCDN() {
-			req.Header.Set("Authorization", auth.AuthorizationToken)
-		}
-
-		resp, err := http.DefaultClient.Do(req)
-		if (err != nil || resp.StatusCode != http.StatusOK) && buildconfig.IsCloudflareCDN() && buildconfig.GetLegacyReleasesURL() != "" && buildconfig.GetLegacyReleasesURL() != buildconfig.GetReleasesURL() {
-			if resp != nil {
-				resp.Body.Close()
-			}
-			legacyDownloadURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetLegacyReleasesURL(), "/"), platformInfo.Filename)
-			if legacyReq, legacyErr := http.NewRequest("GET", legacyDownloadURL, nil); legacyErr == nil {
-				if legacyResp, errResp := http.DefaultClient.Do(legacyReq); errResp == nil && legacyResp.StatusCode == http.StatusOK {
-					resp = legacyResp
-					err = nil
-				} else if legacyResp != nil {
-					resp = legacyResp
-				}
-			}
-		}
-		if err != nil {
-			return fmt.Errorf("failed to download update: %w", err)
-		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != http.StatusOK {
-			return fmt.Errorf("failed to download update, status code: %d", resp.StatusCode)
-		}
-
-		out, err := os.Create(setupPath)
-		if err != nil {
-			return fmt.Errorf("failed to create temp file: %w", err)
-		}
-
-		// We could calculate sha256 while downloading
-		hasher := sha256.New()
-		writer := io.MultiWriter(out, hasher)
-
-		_, err = io.Copy(writer, resp.Body)
-		out.Close()
-		if err != nil {
-			return fmt.Errorf("failed to write update: %w", err)
-		}
-
-		actualHash := fmt.Sprintf("%x", hasher.Sum(nil))
-		if platformInfo.Checksum != "" && actualHash != platformInfo.Checksum {
-			return fmt.Errorf("checksum mismatch: expected %s, got %s", platformInfo.Checksum, actualHash)
 		}
 
 		wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Installing update silently... Mundus will restart automatically.")
@@ -482,4 +401,275 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 	}
 
 	return fmt.Errorf("unsupported operating system for automatic updates")
+}
+
+func resolveDarwinAppBundlePath(execPath string) (string, bool) {
+	if execPath == "" {
+		return "", false
+	}
+	cleaned := filepath.Clean(execPath)
+	if resolved, err := filepath.EvalSymlinks(cleaned); err == nil && resolved != "" {
+		cleaned = resolved
+	}
+
+	dir := filepath.Dir(cleaned)
+	for dir != "/" && dir != "." {
+		if strings.HasSuffix(strings.ToLower(filepath.Base(dir)), ".app") {
+			macOSDir := filepath.Join(dir, "Contents", "MacOS")
+			rel, err := filepath.Rel(macOSDir, cleaned)
+			if err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				return dir, true
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return "", false
+}
+
+func selectDarwinUpdatePlatform(platforms map[string]PlatformUpdateInfo, goarch string) (*PlatformUpdateInfo, *PlatformUpdateInfo) {
+	zipKeys := []string{"darwin-amd64-zip", "darwin-universal-zip", "darwin-arm64-zip"}
+	browserKeys := []string{"darwin-amd64", "darwin-universal", "darwin-amd64-zip", "darwin-arm64"}
+	if goarch == "arm64" {
+		zipKeys = []string{"darwin-arm64-zip", "darwin-universal-zip"}
+		browserKeys = []string{"darwin-arm64", "darwin-universal", "darwin-arm64-zip", "darwin-universal-zip"}
+	}
+
+	var zipInfo *PlatformUpdateInfo
+	for _, k := range zipKeys {
+		if p, ok := platforms[k]; ok {
+			copyP := p
+			zipInfo = &copyP
+			break
+		}
+	}
+
+	var browserInfo *PlatformUpdateInfo
+	for _, k := range browserKeys {
+		if p, ok := platforms[k]; ok {
+			copyP := p
+			browserInfo = &copyP
+			break
+		}
+	}
+
+	return zipInfo, browserInfo
+}
+
+func findExtractedAppBundle(extractDir string) (string, error) {
+	entries, err := os.ReadDir(extractDir)
+	if err != nil {
+		return "", fmt.Errorf("failed to read extracted update directory: %w", err)
+	}
+
+	var fallbackCandidate string
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if !strings.HasSuffix(strings.ToLower(name), ".app") {
+			continue
+		}
+		candidate := filepath.Join(extractDir, name)
+		macOSDir := filepath.Join(candidate, "Contents", "MacOS")
+		if info, statErr := os.Stat(macOSDir); statErr == nil && info.IsDir() {
+			if strings.EqualFold(name, "Mundus.app") {
+				return candidate, nil
+			}
+			if fallbackCandidate == "" {
+				fallbackCandidate = candidate
+			}
+		}
+	}
+
+	if fallbackCandidate != "" {
+		return fallbackCandidate, nil
+	}
+	return "", fmt.Errorf("no valid .app bundle found in extracted update archive")
+}
+
+func isDirWritable(dir string) bool {
+	f, err := os.CreateTemp(dir, ".mundus-update-probe-*")
+	if err != nil {
+		return false
+	}
+	name := f.Name()
+	_ = f.Close()
+	_ = os.Remove(name)
+	return true
+}
+
+func (a *App) downloadUpdateFile(info UpdateInfo, platformInfo PlatformUpdateInfo, destPath string) error {
+	var downloadURL string
+	var auth *b2AuthResponse
+	var errAuth error
+
+	if buildconfig.IsCloudflareCDN() {
+		downloadURL = fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"), platformInfo.Filename)
+	} else {
+		auth, errAuth = a.authorizeB2()
+		if errAuth != nil {
+			downloadURL = fmt.Sprintf("https://gitlab.com/bherville/apps/mundus/-/releases/%s/downloads/%s", info.Version, platformInfo.Filename)
+		} else {
+			_, _, bucketName := a.getB2Credentials()
+			downloadURL = fmt.Sprintf("%s/file/%s/%s", auth.ApiInfo.StorageApi.DownloadUrl, bucketName, platformInfo.Filename)
+		}
+	}
+
+	req, err := http.NewRequest("GET", downloadURL, nil)
+	if err != nil {
+		return err
+	}
+	if auth != nil && !buildconfig.IsCloudflareCDN() {
+		req.Header.Set("Authorization", auth.AuthorizationToken)
+	}
+
+	resp, err := http.DefaultClient.Do(req)
+	if (err != nil || resp.StatusCode != http.StatusOK) && buildconfig.IsCloudflareCDN() && buildconfig.GetLegacyReleasesURL() != "" && buildconfig.GetLegacyReleasesURL() != buildconfig.GetReleasesURL() {
+		if resp != nil {
+			resp.Body.Close()
+		}
+		legacyDownloadURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetLegacyReleasesURL(), "/"), platformInfo.Filename)
+		if legacyReq, legacyErr := http.NewRequest("GET", legacyDownloadURL, nil); legacyErr == nil {
+			if legacyResp, errResp := http.DefaultClient.Do(legacyReq); errResp == nil && legacyResp.StatusCode == http.StatusOK {
+				resp = legacyResp
+				err = nil
+			} else if legacyResp != nil {
+				resp = legacyResp
+			}
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("failed to download update: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("failed to download update, status code: %d", resp.StatusCode)
+	}
+
+	out, err := os.Create(destPath)
+	if err != nil {
+		return fmt.Errorf("failed to create temp file: %w", err)
+	}
+
+	hasher := sha256.New()
+	writer := io.MultiWriter(out, hasher)
+
+	_, err = io.Copy(writer, resp.Body)
+	out.Close()
+	if err != nil {
+		return fmt.Errorf("failed to write update: %w", err)
+	}
+
+	actualHash := fmt.Sprintf("%x", hasher.Sum(nil))
+	if platformInfo.Checksum != "" && !strings.EqualFold(actualHash, platformInfo.Checksum) {
+		return fmt.Errorf("checksum mismatch: expected %s, got %s", platformInfo.Checksum, actualHash)
+	}
+
+	return nil
+}
+
+func (a *App) applyDarwinUpdate(info UpdateInfo) error {
+	zipInfo, browserInfo := selectDarwinUpdatePlatform(info.Platforms, runtime.GOARCH)
+
+	openFallback := func() {
+		if buildconfig.IsCloudflareCDN() && browserInfo != nil {
+			downloadURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"), browserInfo.Filename)
+			wailsruntime.BrowserOpenURL(a.ctx, downloadURL)
+			return
+		}
+		versionTag := strings.TrimPrefix(info.Version, "v")
+		url := fmt.Sprintf("https://gitlab.com/bherville/apps/mundus/-/releases/v%s", versionTag)
+		wailsruntime.BrowserOpenURL(a.ctx, url)
+	}
+
+	exePath, exeErr := os.Executable()
+	bundlePath, inBundle := resolveDarwinAppBundlePath(exePath)
+	canSelfReplace := zipInfo != nil &&
+		exeErr == nil &&
+		inBundle &&
+		!strings.Contains(bundlePath, "/AppTranslocation/") &&
+		isDirWritable(filepath.Dir(bundlePath))
+
+	if !canSelfReplace {
+		openFallback()
+		return nil
+	}
+
+	stagingDir, err := os.MkdirTemp("", "mundus-update-*")
+	if err != nil {
+		return fmt.Errorf("failed to create update staging directory: %w", err)
+	}
+	cleanupStaging := true
+	defer func() {
+		if cleanupStaging {
+			_ = os.RemoveAll(stagingDir)
+		}
+	}()
+
+	zipPath := filepath.Join(stagingDir, "update.zip")
+	extractDir := filepath.Join(stagingDir, "extracted")
+	if err := os.MkdirAll(extractDir, 0755); err != nil {
+		return fmt.Errorf("failed to create extraction directory: %w", err)
+	}
+
+	wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Downloading update...")
+	if err := a.downloadUpdateFile(info, *zipInfo, zipPath); err != nil {
+		return err
+	}
+
+	wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Extracting update...")
+	if output, err := exec.Command("/usr/bin/ditto", "-x", "-k", zipPath, extractDir).CombinedOutput(); err != nil {
+		return fmt.Errorf("failed to extract macOS update archive: %w (%s)", err, strings.TrimSpace(string(output)))
+	}
+
+	newAppPath, err := findExtractedAppBundle(extractDir)
+	if err != nil {
+		return err
+	}
+
+	wailsruntime.EventsEmit(a.ctx, "app-update-progress", "Installing update... Mundus will restart automatically.")
+
+	const swapScript = `
+PID="$1"
+TARGET="$2"
+NEW_APP="$3"
+STAGING="$4"
+BACKUP="${TARGET}.update-bak"
+i=0
+while kill -0 "$PID" 2>/dev/null && [ "$i" -lt 75 ]; do
+  sleep 0.2
+  i=$((i + 1))
+done
+rm -rf "$BACKUP"
+if mv "$TARGET" "$BACKUP"; then
+  if mv "$NEW_APP" "$TARGET"; then
+    rm -rf "$BACKUP"
+  else
+    mv "$BACKUP" "$TARGET"
+    rm -rf "$STAGING"
+    exit 1
+  fi
+else
+  rm -rf "$STAGING"
+  exit 1
+fi
+xattr -dr com.apple.quarantine "$TARGET" 2>/dev/null || true
+rm -rf "$STAGING"
+open "$TARGET"
+`
+
+	cmd := exec.Command("/bin/sh", "-c", swapScript, "_", strconv.Itoa(os.Getpid()), bundlePath, newAppPath, stagingDir)
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("failed to launch macOS update installer: %w", err)
+	}
+	cleanupStaging = false
+
+	os.Exit(0)
+	return nil
 }

@@ -468,6 +468,33 @@ package-desktop:
       - apps/desktop/build/bin/MundusSetup.exe*
     expire_in: 1 week
 
+"package-desktop: [darwin-arm64]":
+  stage: build
+  extends: .base_linux
+  allow_failure: true
+  timeout: 35 minutes
+  variables:
+    GIT_DEPTH: "0"
+    KUBERNETES_CPU_REQUEST: "100m"
+    KUBERNETES_MEMORY_REQUEST: "128Mi"
+    KUBERNETES_MEMORY_LIMIT: "256Mi"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes: *changes_desktop
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes: *changes_desktop
+  needs:
+    - job: determine-version
+      artifacts: true
+      optional: true
+  script:
+    - |
+      if [ -z "$APP_VERSION" ]; then
+        export APP_VERSION=$(bash tools/resolve-version.sh)
+        echo "APP_VERSION not set by determine-version; resolved: $APP_VERSION"
+      fi
+    - bash tools/build-macos-github.sh
+
 # ---------------------------------------------------------------------------
 # Stage: release
 # ---------------------------------------------------------------------------
@@ -863,3 +890,48 @@ trigger-portal-deploy:
   trigger:
     project: bherville/apps/portal
     branch: main
+
+sync-github-mirror:
+  stage: release
+  extends: .base_linux
+  interruptible: false
+  resource_group: sync-github-mirror
+  variables:
+    GIT_DEPTH: "0"
+    KUBERNETES_CPU_REQUEST: "100m"
+    KUBERNETES_MEMORY_REQUEST: "128Mi"
+    KUBERNETES_MEMORY_LIMIT: "256Mi"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - libs/core/**/*
+        - libs/esovendors/**/*
+        - apps/cli/**/*
+        - apps/desktop/**/*
+        - apps/web/**/*
+        - tools/**/*
+        - .github/**/*
+        - go.work
+        - go.work.sum
+        - tsconfig.base.json
+        - nx.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - package.json
+        - .gitlab-ci.yml
+  needs:
+    - job: determine-version
+      artifacts: true
+      optional: true
+    - job: release
+      artifacts: true
+      optional: true
+  script:
+    - git fetch origin main --tags
+    - export SOURCE_REF="origin/main"
+    - export GITHUB_MIRROR_ENV_OUT="github-mirror.env"
+    - bash tools/sync-github-mirror.sh
+  artifacts:
+    reports:
+      dotenv: github-mirror.env

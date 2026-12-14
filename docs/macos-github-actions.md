@@ -11,17 +11,14 @@ Mundus uses a **public GitHub mirror repository** with GitHub Actions (`macos-15
 
 ---
 
-## 2. Configure GitLab Push Mirroring
+## 2. Automated Clean-Snapshot Mirroring from GitLab CI
 
-In your GitLab repository (`https://gitlab.com/bherville/apps/mundus`):
+Because GitLab's git history contains a legacy >100 MB `gitleaks-report.json` blob that GitHub's `GH001` pre-receive hook rejects on full-history push mirrors, Mundus uses the **`sync-github-mirror`** job in `.gitlab-ci.yml` (`tools/sync-github-mirror.sh`) instead of GitLab's built-in push mirror:
 
-1. Go to **Settings -> Repository -> Mirroring repositories**.
-2. Enter the GitHub repository URL: `https://github.com/<owner>/mundus.git` (with your GitHub username/PAT that has `repo` + `workflow` scope).
-3. Select **Mirror direction**: `Push`.
-4. Check **Mirror only protected branches** if you only want `main` and release tags (`v*`) mirrored, or leave unchecked to mirror all branches/tags.
-5. Click **Mirror repository**.
-
-Whenever GitLab CI's `release` job creates and pushes a `v*` tag, GitLab automatically mirrors that tag to GitHub, which triggers `.github/workflows/build-macos.yml`.
+1. On every MR and `main` desktop pipeline, **`package-desktop: [darwin-arm64]`** runs in the GitLab `build` stage alongside `package-desktop: [linux-amd64]` and `package-desktop: [windows-amd64]` (`allow_failure: true`). It pushes an ephemeral `ci/build-<pipeline_id>` snapshot to `bherville/mundus`, waits for `.github/workflows/build-macos.yml` on `macos-15` to build and package the macOS artifacts, logs the clickable GitHub run URL, and posts a `macos-github-actions` commit status back to GitLab.
+2. On `main` releases, `sync-github-mirror` in the `release` stage exports a clean snapshot of `origin/main` (omitting `gitleaks-report.json` and any large generated binaries) onto `bherville/mundus` `main` and pushes the new `v*` release tag, which triggers `.github/workflows/build-macos.yml` to publish `.dmg`/`.zip`/CLI assets to GitHub Releases, Backblaze B2 (`latest-version.json` manifest merge), Cloudflare CDN purge, and GitLab Releases.
+3. It authenticates using the protected, masked GitLab project CI variable **`GITHUB_MIRROR_SSH_KEY_B64`** (base64-encoded SSH private key matching the **GitLab CI Snapshot Mirror** write deploy key on `github.com/bherville/mundus`).
+4. *Note on editing `.github/workflows/*.yml`*: GitHub blocks OAuth-created deploy keys without the `workflow` scope from modifying `.github/workflows/*`. If you update `.github/workflows/build-macos.yml`, either run `gh auth refresh -s workflow` and re-add the deploy key, or push the snapshot once from your personal SSH key.
 
 ---
 
