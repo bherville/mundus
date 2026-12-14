@@ -75,6 +75,11 @@ func DetectContexts(drives []string) map[string]string {
 			candidates = append(candidates, filepath.Join(homeDir, ".local", "share", "Steam", "steamapps", "compatdata", "306130", "pfx", "drive_c", "users", "steamuser", "Documents", "Elder Scrolls Online", subfolder, "AddOns"))
 			// Native/Lutris paths
 			candidates = append(candidates, filepath.Join(homeDir, "Documents", "Elder Scrolls Online", subfolder, "AddOns"))
+		} else if runtime.GOOS == "darwin" {
+			// Standard macOS ESO AddOns path
+			candidates = append(candidates, filepath.Join(homeDir, "Documents", "Elder Scrolls Online", subfolder, "AddOns"))
+			// iCloud Drive Desktop & Documents sync fallback
+			candidates = append(candidates, filepath.Join(homeDir, "Library", "Mobile Documents", "com~apple~CloudDocs", "Documents", "Elder Scrolls Online", subfolder, "AddOns"))
 		}
 
 		for _, path := range candidates {

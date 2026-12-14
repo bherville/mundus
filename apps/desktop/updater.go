@@ -364,6 +364,27 @@ func (a *App) ApplyAppUpdate(info UpdateInfo) error {
 		return nil
 	}
 
+	if runtime.GOOS == "darwin" {
+		preferredKeys := []string{"darwin-amd64", "darwin-amd64-zip", "darwin-arm64"}
+		if runtime.GOARCH == "arm64" {
+			preferredKeys = []string{"darwin-arm64", "darwin-arm64-zip", "darwin-universal", "darwin-universal-zip"}
+		}
+
+		if buildconfig.IsCloudflareCDN() {
+			for _, key := range preferredKeys {
+				if platformInfo, ok := info.Platforms[key]; ok {
+					downloadURL := fmt.Sprintf("%s/%s", strings.TrimSuffix(buildconfig.GetReleasesURL(), "/"), platformInfo.Filename)
+					wailsruntime.BrowserOpenURL(a.ctx, downloadURL)
+					return nil
+				}
+			}
+		}
+
+		url := fmt.Sprintf("https://gitlab.com/bherville/apps/mundus/-/releases/v%s", info.Version)
+		wailsruntime.BrowserOpenURL(a.ctx, url)
+		return nil
+	}
+
 	if runtime.GOOS == "windows" {
 		platformKey := "windows-amd64"
 		platformInfo, ok := info.Platforms[platformKey]

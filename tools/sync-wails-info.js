@@ -4,6 +4,7 @@ const { execFileSync } = require("child_process");
 
 const rootDir = path.resolve(__dirname, "..");
 const wailsJsonPath = path.join(rootDir, "apps/desktop/wails.json");
+const darwinInfoPlistPath = path.join(rootDir, "apps/desktop/build/darwin/Info.plist");
 const cliVersionInfoPath = path.join(rootDir, "apps/cli/versioninfo.json");
 const frontendPkgPath = path.join(rootDir, "apps/desktop/frontend/package.json");
 const rootPkgPath = path.join(rootDir, "package.json");
@@ -65,6 +66,20 @@ try {
       wj.info.b2BucketName = process.env.B2_BUCKET_NAME;
   }
   fs.writeFileSync(wailsJsonPath, JSON.stringify(wj, null, 2) + "\n");
+
+  if (fs.existsSync(darwinInfoPlistPath)) {
+    let plist = fs.readFileSync(darwinInfoPlistPath, "utf8");
+    plist = plist
+      .replace(
+        /(<key>CFBundleVersion<\/key>\s*<string>)[^<]*(<\/string>)/,
+        `$1${version}$2`,
+      )
+      .replace(
+        /(<key>CFBundleShortVersionString<\/key>\s*<string>)[^<]*(<\/string>)/,
+        `$1${version}$2`,
+      );
+    fs.writeFileSync(darwinInfoPlistPath, plist);
+  }
 
   if (fs.existsSync(cliVersionInfoPath)) {
     const vi = JSON.parse(fs.readFileSync(cliVersionInfoPath, "utf8"));

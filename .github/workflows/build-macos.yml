@@ -1,0 +1,228 @@
+name: Build macOS (Apple Silicon)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: "Target macOS architecture"
+        type: choice
+        default: "arm64"
+        options:
+          - arm64
+          - universal
+      publish_release:
+        description: "Publish artifacts to GitHub/GitLab Releases and Backblaze B2"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-macos-arm64:
+    name: Build & Package macOS (${{ inputs.arch || 'arm64' }})
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      TARGET_ARCH: ${{ inputs.arch || 'arm64' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve application version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            APP_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            APP_VERSION="$(bash tools/resolve-version.sh)"
+          fi
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "FINAL_APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "Resolved APP_VERSION=$APP_VERSION"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/desktop/go.mod
+          cache: true
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Wails CLI
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Install JS workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build desktop frontend
+        run: pnpm exec nx run desktop-frontend:build
+
+      - name: Setup Apple signing keychain (optional)
+        if: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' }}
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+        run: |
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
+          CERT_PATH="$RUNNER_TEMP/cert.p12"
+
+          echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
+
+          IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' '/Developer ID Application/ {print $2; exit}')"
+          if [ -z "$IDENTITY" ]; then
+            IDENTITY="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk -F'"' 'NR==1 {print $2}')"
+          fi
+          echo "APPLE_SIGNING_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          echo "KEYCHAIN_PATH=$KEYCHAIN_PATH" >> "$GITHUB_ENV"
+
+          if [ -n "$APPLE_NOTARY_KEY_BASE64" ]; then
+            NOTARY_KEY_PATH="$RUNNER_TEMP/notary-key.p8"
+            echo "$APPLE_NOTARY_KEY_BASE64" | base64 --decode > "$NOTARY_KEY_PATH"
+            chmod 600 "$NOTARY_KEY_PATH"
+            echo "APPLE_NOTARY_KEY_PATH=$NOTARY_KEY_PATH" >> "$GITHUB_ENV"
+          fi
+
+          rm -f "$CERT_PATH"
+
+      - name: Build and package macOS artifacts
+        env:
+          ARCH: ${{ env.TARGET_ARCH }}
+          GDRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          GDRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          B2_READ_KEY_ID: ${{ secrets.B2_READ_KEY_ID }}
+          B2_READ_APP_KEY: ${{ secrets.B2_READ_APP_KEY }}
+          B2_ADDON_READ_KEY_ID: ${{ secrets.B2_ADDON_READ_KEY_ID }}
+          B2_ADDON_READ_APP_KEY: ${{ secrets.B2_ADDON_READ_APP_KEY }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ secrets.APPLE_NOTARY_ISSUER_ID }}
+        run: bash tools/build-macos.sh
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mundus-darwin-${{ env.TARGET_ARCH }}
+          path: |
+            apps/desktop/build/bin/mundus-darwin-*
+            apps/desktop/build/bin/mundus-cli-darwin-*
+          retention-days: 14
+
+      - name: Extract release notes
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true }}
+        run: |
+          if ! node tools/extract-release-notes.js; then
+            echo "# Mundus v${APP_VERSION} (macOS)" > notes.md
+          fi
+
+      - name: Publish GitHub Release
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}
+          name: Mundus v${{ env.APP_VERSION }}
+          body_path: notes.md
+          files: |
+            apps/desktop/build/bin/mundus-darwin-*
+            apps/desktop/build/bin/mundus-cli-darwin-*
+
+      - name: Upload macOS artifacts to Backblaze B2 and merge manifest
+        if: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true) && secrets.B2_ENDPOINT != '' && secrets.AWS_ACCESS_KEY_ID != '' }}
+        env:
+          B2_ENDPOINT: ${{ secrets.B2_ENDPOINT }}
+          B2_REGION: ${{ secrets.B2_REGION }}
+          B2_BUCKET_NAME: ${{ secrets.B2_BUCKET_NAME }}
+          B2_PREFIX: ${{ secrets.B2_PREFIX }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: node tools/b2-upload.js --merge-manifest
+
+      - name: Purge Cloudflare CDN cache
+        if: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true) && secrets.CLOUDFLARE_ZONE_ID != '' && secrets.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MUNDUS_CDN_URL: ${{ secrets.MUNDUS_CDN_URL }}
+          MUNDUS_RELEASES_URL: ${{ secrets.MUNDUS_RELEASES_URL }}
+          MUNDUS_LEGACY_RELEASES_URL: ${{ secrets.MUNDUS_LEGACY_RELEASES_URL }}
+        run: node tools/cloudflare-purge.js
+
+      - name: Attach macOS assets to GitLab Release
+        if: ${{ (startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true) && secrets.GITLAB_TOKEN != '' }}
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          GITLAB_PROJECT_PATH: ${{ vars.GITLAB_PROJECT_PATH || 'bherville/apps/mundus' }}
+        run: |
+          ENC_PROJECT="${GITLAB_PROJECT_PATH//\//%2F}"
+          API_BASE="https://gitlab.com/api/v4/projects/${ENC_PROJECT}"
+          TAG="v${APP_VERSION}"
+
+          FILES=(
+            "mundus-darwin-${TARGET_ARCH}.dmg"
+            "mundus-darwin-${TARGET_ARCH}.dmg.sha256"
+            "mundus-darwin-${TARGET_ARCH}.zip"
+            "mundus-darwin-${TARGET_ARCH}.zip.sha256"
+            "mundus-cli-darwin-${TARGET_ARCH}"
+            "mundus-cli-darwin-${TARGET_ARCH}.sha256"
+          )
+
+          for FILE in "${FILES[@]}"; do
+            FILE_PATH="apps/desktop/build/bin/${FILE}"
+            [ -f "$FILE_PATH" ] || continue
+
+            PKG_URL="${API_BASE}/packages/generic/mundus/${APP_VERSION}/${FILE}"
+            curl --fail --silent --show-error \
+              --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
+              --upload-file "$FILE_PATH" \
+              "$PKG_URL" >/dev/null
+
+            STATUS=0
+            for attempt in 1 2 3; do
+              STATUS=$(curl --silent --output /tmp/gl_link_resp.json --write-out "%{http_code}" \
+                --request POST \
+                --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
+                --data-urlencode "name=${FILE}" \
+                --data-urlencode "url=${PKG_URL}" \
+                --data-urlencode "link_type=package" \
+                "${API_BASE}/releases/${TAG}/assets/links")
+              if [ "$STATUS" = "201" ] || [ "$STATUS" = "409" ]; then
+                break
+              fi
+              sleep 10
+            done
+            echo "GitLab release link ${FILE}: HTTP ${STATUS}"
+          done
+
+      - name: Cleanup temporary signing keychain and credentials
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ] && [ -f "$KEYCHAIN_PATH" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+          fi
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary-key.p8"
