@@ -177,21 +177,6 @@ jobs:
           fi
           node tools/b2-upload.js --merge-manifest
 
-      - name: Purge Cloudflare CDN cache
-        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true }}
-        env:
-          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          MUNDUS_CDN_URL: ${{ secrets.MUNDUS_CDN_URL }}
-          MUNDUS_RELEASES_URL: ${{ secrets.MUNDUS_RELEASES_URL }}
-          MUNDUS_LEGACY_RELEASES_URL: ${{ secrets.MUNDUS_LEGACY_RELEASES_URL }}
-        run: |
-          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ] || [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
-            echo "Cloudflare credentials not configured; skipping cache purge."
-            exit 0
-          fi
-          node tools/cloudflare-purge.js
-
       - name: Attach macOS assets to GitLab Release
         if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true }}
         env:
@@ -241,6 +226,32 @@ jobs:
             done
             echo "GitLab release link ${FILE}: HTTP ${STATUS}"
           done
+
+      - name: Purge Cloudflare CDN cache
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true }}
+        continue-on-error: true
+        env:
+          CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          MUNDUS_CDN_URL: ${{ secrets.MUNDUS_CDN_URL || 'https://apps.bherville.com' }}
+          MUNDUS_RELEASES_URL: ${{ secrets.MUNDUS_RELEASES_URL || 'https://apps.bherville.com/mundus' }}
+          MUNDUS_LEGACY_RELEASES_URL: ${{ secrets.MUNDUS_LEGACY_RELEASES_URL || 'https://mundus.bherville.com/releases' }}
+        run: |
+          if [ -z "${CLOUDFLARE_ZONE_ID:-}" ] || [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || ! node tools/cloudflare-purge.js; then
+            echo "Cloudflare API purge skipped or failed; refreshing Worker cache entries directly via Cache-Control: no-cache..."
+            RELEASES_BASE="${MUNDUS_RELEASES_URL%/}"
+            for FILE in \
+              "latest-version.json" \
+              "mundus-darwin-${TARGET_ARCH}.dmg" \
+              "mundus-darwin-${TARGET_ARCH}.dmg.sha256" \
+              "mundus-darwin-${TARGET_ARCH}.zip" \
+              "mundus-darwin-${TARGET_ARCH}.zip.sha256" \
+              "mundus-cli-darwin-${TARGET_ARCH}" \
+              "mundus-cli-darwin-${TARGET_ARCH}.sha256"; do
+              curl -sS -o /dev/null -w "  [%{http_code}] ${RELEASES_BASE}/${FILE}\n" \
+                -H "Cache-Control: no-cache" "${RELEASES_BASE}/${FILE}" || true
+            done
+          fi
 
       - name: Cleanup temporary signing keychain and credentials
         if: always()
