@@ -891,4 +891,33 @@ describe("Dynamic Vendor Scraper", () => {
     expect(reconciled.armor_type).toBe("Heavy");
     expect(reconciled.bind_type).toBe("Bind on Pickup");
   });
+
+  it("classifies set-only Golden Vendor Domihaus card with undaunted icon and 100k/200k pricing as Monster Helm", () => {
+    const liveShapeHtml = `
+      <main>
+        <h2>Golden Vendor - Week 50, 2026</h2>
+        <div>2026-12-12 - 2026-12-14</div>
+        <div class="flex items-center gap-4 p-4 bg-[#101010]">
+          <a href="https://eso-hub.com/en/sets/domihaus" title="Domihaus">
+            <img src="/storage/icons/gear_undauntedminotaur_a.png" alt="Domihaus" />
+          </a>
+          <a href="https://eso-hub.com/en/sets/domihaus" title="Domihaus">Domihaus</a>
+          <div>100,000 Gold</div>
+          <div>200,000 AP</div>
+        </div>
+      </main>
+    `;
+
+    const rotations = parseVendorPageHtml(
+      liveShapeHtml,
+      "golden_vendor",
+      "https://eso-hub.com/en/golden-vendor",
+    );
+    expect(rotations).toHaveLength(1);
+    expect(rotations[0].items[0].name).toBe("Domihaus");
+    expect(rotations[0].items[0].category).toBe("helm");
+    expect(rotations[0].items[0].type).toBe("Monster Helm");
+    expect(rotations[0].items[0].slot).toBe("Head");
+    expect(rotations[0].items[0].bind_type).toBe("Bind on Pickup");
+  });
 });

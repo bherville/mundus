@@ -427,6 +427,24 @@ export function categorizeItem(
       };
     }
 
+    // 4. Undaunted monster-set icon prefix (e.g. gear_undauntedminotaur_a.png)
+    // or Golden Vendor monster-armor pricing (100,000 Gold / 200,000 AP)
+    const hasMonsterPricing = Boolean(
+      context?.prices?.some(
+        (p) =>
+          (p.currency === "gold" && p.amount === 100000) ||
+          (p.currency === "alliance_points" && p.amount === 200000),
+      ),
+    );
+    if (lowerImg.includes("undaunted") || hasMonsterPricing) {
+      return {
+        category: "helm",
+        type: "Monster Helm",
+        bind_type: "Bind on Pickup",
+        slot: "Head",
+      };
+    }
+
     return {
       category: "jewelry",
       type: "Jewelry",
