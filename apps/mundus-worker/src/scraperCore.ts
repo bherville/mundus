@@ -202,18 +202,30 @@ export interface CategorizedItemResult {
 
 const GOLDEN_HEAD_NAME_TOKENS = [
   "helm",
+  "helms",
   "helmet",
+  "helmets",
   "head",
   "mask",
+  "masks",
   "hat",
+  "hats",
   "guise",
+  "guises",
   "visage",
+  "visages",
   "cowl",
+  "cowls",
   "hood",
+  "hoods",
   "coif",
+  "coifs",
   "cap",
+  "caps",
   "crown",
+  "crowns",
   "casque",
+  "casques",
   "crest",
   "diadem",
   "circlet",
@@ -271,7 +283,10 @@ const GOLDEN_NECK_TOKENS = [
   "medallion",
 ] as const;
 
-function hasTokenMatch(text: string | undefined, tokens: readonly string[]): boolean {
+function hasTokenMatch(
+  text: string | undefined,
+  tokens: readonly string[],
+): boolean {
   if (!text) return false;
   const lower = text.toLowerCase();
   return tokens.some((token) => {
@@ -330,6 +345,7 @@ export function categorizeItem(
   context?: CategorizeItemContext,
 ): CategorizedItemResult {
   const lowerName = name.toLowerCase();
+  const lowerImg = imageUrl.toLowerCase();
 
   if (vendorId === "golden_vendor" || vendorId === "golden_assistant") {
     // 1. Explicit slot metadata from structured HTML or enriched item details
@@ -771,11 +787,15 @@ function parseSectionItems(
     const imgAltMatch = card.match(/alt="([^"]+)"/i);
 
     const categorized = categorizeItem(canonicalId, rawName, imageUrl, {
-      slot: cardSlotMatch ? decodeHtmlEntities(cardSlotMatch[1].trim()) : undefined,
+      slot: cardSlotMatch
+        ? decodeHtmlEntities(cardSlotMatch[1].trim())
+        : undefined,
       armorType: cardArmorMatch ? cardArmorMatch[1].trim() : undefined,
       sectionHeading: activeSectionHeading,
       itemUrl: itemLink,
-      notes: imgAltMatch ? decodeHtmlEntities(imgAltMatch[1].trim()) : undefined,
+      notes: imgAltMatch
+        ? decodeHtmlEntities(imgAltMatch[1].trim())
+        : undefined,
       prices,
     });
     const { category, type, bind_type } = categorized;
@@ -1102,8 +1122,10 @@ export function reconcileVendorItemWithDetails(
   vendorId: string = "golden_vendor",
 ): VendorItem {
   const effectiveName = details.name || item.name;
-  const effectiveIcon = details.icon_url || item.icon_url || item.image_url || "";
-  const effectiveSlot = details.slot || (item.slot !== "Jewelry" ? item.slot : undefined);
+  const effectiveIcon =
+    details.icon_url || item.icon_url || item.image_url || "";
+  const effectiveSlot =
+    details.slot || (item.slot !== "Jewelry" ? item.slot : undefined);
   const effectiveArmorType = details.armor_type || item.armor_type;
 
   const recategorized = categorizeItem(vendorId, effectiveName, effectiveIcon, {
