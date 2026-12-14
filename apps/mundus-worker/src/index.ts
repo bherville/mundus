@@ -24,6 +24,10 @@ import {
   isBaselineSourceEnabled,
 } from "./scraper";
 import { handleVendorAdminRequest, isPurgeHoldActive } from "./adminVendors";
+import {
+  isGitHubFeedbackConfigured,
+  resolveGitHubFeedbackToken,
+} from "./githubAppAuth";
 
 export { UserNotificationHub };
 
@@ -1671,7 +1675,7 @@ export default {
         );
       }
 
-      if (!env.GITHUB_FEEDBACK_TOKEN) {
+      if (!isGitHubFeedbackConfigured(env)) {
         return errorResponse(
           "Direct feedback submission is not configured on this server. Please use the pre-filled GitHub link.",
           503,
@@ -1883,6 +1887,26 @@ export default {
       ).trim();
       const fetchFn: typeof fetch = (env as any).FETCH || fetch;
 
+      let ghToken: string | null = null;
+      try {
+        ghToken = await resolveGitHubFeedbackToken(env, fetchFn);
+      } catch (authErr: any) {
+        console.error("GitHub App authentication error:", authErr);
+        return errorResponse(
+          "Failed to authenticate with GitHub App for feedback submission.",
+          502,
+          "GITHUB_AUTH_ERROR",
+        );
+      }
+
+      if (!ghToken) {
+        return errorResponse(
+          "Direct feedback submission is not configured on this server. Please use the pre-filled GitHub link.",
+          503,
+          "FEEDBACK_RELAY_UNCONFIGURED",
+        );
+      }
+
       try {
         const ghRes = await fetchFn(
           `https://api.github.com/repos/${feedbackRepo}/issues`,
@@ -1891,7 +1915,7 @@ export default {
             headers: {
               "Content-Type": "application/json",
               Accept: "application/vnd.github+json",
-              Authorization: `Bearer ${env.GITHUB_FEEDBACK_TOKEN}`,
+              Authorization: `Bearer ${ghToken}`,
               "User-Agent": "MundusWorker/1.0",
             },
             body: JSON.stringify({
