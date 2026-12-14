@@ -863,3 +863,41 @@ trigger-portal-deploy:
   trigger:
     project: bherville/apps/portal
     branch: main
+
+sync-github-mirror:
+  stage: release
+  extends: .base_linux
+  interruptible: false
+  resource_group: sync-github-mirror
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE == "web"'
+    - if: '$CI_COMMIT_BRANCH == "main"'
+      changes:
+        - libs/core/**/*
+        - libs/esovendors/**/*
+        - apps/cli/**/*
+        - apps/desktop/**/*
+        - apps/web/**/*
+        - tools/**/*
+        - .github/**/*
+        - go.work
+        - go.work.sum
+        - tsconfig.base.json
+        - nx.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - package.json
+        - .gitlab-ci.yml
+  needs:
+    - job: determine-version
+      artifacts: true
+      optional: true
+    - job: release
+      artifacts: true
+      optional: true
+  script:
+    - git fetch origin main --tags
+    - export SOURCE_REF="origin/main"
+    - bash tools/sync-github-mirror.sh
