@@ -13,9 +13,9 @@
     <key>CFBundleIdentifier</key>
     <string>gitlab.com.bherville.mundus.desktop</string>
     <key>CFBundleVersion</key>
-    <string>0.86.1</string>
+    <string>0.86.2</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.86.1</string>
+    <string>0.86.2</string>
     <key>CFBundleIconFile</key>
     <string>icons</string>
     <key>LSMinimumSystemVersion</key>
