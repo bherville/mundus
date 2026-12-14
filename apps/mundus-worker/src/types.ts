@@ -10,6 +10,9 @@ export interface Env {
   EMAIL_WEBHOOK_SECRET?: string;
   DORMANCY_WARN_DAYS?: string;
   DORMANCY_EXPIRE_DAYS?: string;
+  GITHUB_APP_ID?: string;
+  GITHUB_APP_INSTALLATION_ID?: string;
+  GITHUB_APP_PRIVATE_KEY?: string;
   GITHUB_FEEDBACK_TOKEN?: string;
   GITHUB_FEEDBACK_REPO?: string;
   BETTER_AUTH_SECRET?: string;

@@ -3086,5 +3086,92 @@ describe("Mundus Worker Endpoints", () => {
       const res = await worker.fetch(req, env, {});
       expect(res.status).toBe(400);
     });
+
+    it("authenticates via GitHub App installation token when App credentials are configured", async () => {
+      const kp = await crypto.subtle.generateKey(
+        {
+          name: "RSASSA-PKCS1-v1_5",
+          modulusLength: 2048,
+          publicExponent: new Uint8Array([1, 0, 1]),
+          hash: "SHA-256",
+        },
+        true,
+        ["sign", "verify"],
+      );
+      const pkcs8 = new Uint8Array(
+        await crypto.subtle.exportKey("pkcs8", kp.privateKey),
+      );
+      let bin = "";
+      for (let i = 0; i < pkcs8.length; i++) {
+        bin += String.fromCharCode(pkcs8[i]);
+      }
+      const pem = [
+        "-----BEGIN PRIVATE KEY-----",
+        ...(btoa(bin).match(/.{1,64}/g) || []),
+        "-----END PRIVATE KEY-----",
+      ].join("\n");
+
+      const calls: { url: string; auth: string }[] = [];
+      const mockFetch = vi.fn(async (url: any, init: any) => {
+        const urlStr = String(url);
+        calls.push({ url: urlStr, auth: init?.headers?.Authorization || "" });
+        if (urlStr.endsWith("/app/installations/4242/access_tokens")) {
+          return new Response(
+            JSON.stringify({
+              token: "ghs_app_install_tok",
+              expires_at: "2099-01-01T00:00:00.000Z",
+            }),
+            { status: 201, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            number: 501,
+            html_url: "https://github.com/bherville/mundus/issues/501",
+            title: "[Bug Report] Bot-authored feedback",
+          }),
+          { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      });
+
+      const appEnv = {
+        ...env,
+        GITHUB_APP_ID: "9001",
+        GITHUB_APP_INSTALLATION_ID: "4242",
+        GITHUB_APP_PRIVATE_KEY: pem,
+        FETCH: mockFetch,
+      };
+
+      const req = new Request("http://localhost/mundus/api/v1/feedback", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "10.0.0.104",
+        },
+        body: JSON.stringify({
+          category: "bug",
+          title: "Bot-authored feedback",
+          description: "Testing GitHub App installation authentication flow.",
+          include_version_info: false,
+          include_system_info: false,
+        }),
+      });
+
+      const res = await worker.fetch(req, appEnv, {});
+      expect(res.status).toBe(201);
+      const body: any = await res.json();
+      expect(body.issue_iid).toBe(501);
+      expect(body.issue_url).toBe(
+        "https://github.com/bherville/mundus/issues/501",
+      );
+      expect(calls).toHaveLength(2);
+      expect(calls[0].url).toBe(
+        "https://api.github.com/app/installations/4242/access_tokens",
+      );
+      expect(calls[1].url).toBe(
+        "https://api.github.com/repos/bherville/mundus/issues",
+      );
+      expect(calls[1].auth).toBe("Bearer ghs_app_install_tok");
+    });
   });
 });
