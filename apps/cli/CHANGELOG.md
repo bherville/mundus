@@ -1,5 +1,13 @@
 # mundus-cli
 
+## 0.86.0
+
+### Minor Changes
+
+### Features
+
+- **Native Apple Silicon (macOS) Support**: Added native Apple Silicon (`darwin/arm64`) desktop and CLI builds, macOS Elder Scrolls Online `AddOns` folder auto-detection (including iCloud Drive Documents), macOS release update handling, and automated macOS `.dmg` and `.zip` release publishing via GitHub Actions. [Help: getting-started#auto-detect]
+
 ## 0.85.1
 
 ## 0.85.0
