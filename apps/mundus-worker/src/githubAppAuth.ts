@@ -9,6 +9,9 @@ interface CachedInstallationToken {
 const TOKEN_REFRESH_BUFFER_MS = 5 * 60 * 1000;
 const DEFAULT_TOKEN_TTL_MS = 55 * 60 * 1000;
 
+// RFC 5208 PrivateKeyInfo prefix for rsaEncryption (1.2.840.113549.1.1.1)
+const RSA_PKCS8_PREFIX_HEX = "020100300d06092a864886f70d0101010500";
+
 let cachedInstallationToken: CachedInstallationToken | null = null;
 
 export function clearGitHubAppTokenCache(): void {
@@ -16,13 +19,19 @@ export function clearGitHubAppTokenCache(): void {
 }
 
 export function isGitHubFeedbackConfigured(env: Env): boolean {
-  const hasAppConfig = Boolean(
-    env.GITHUB_APP_ID?.trim() &&
-      env.GITHUB_APP_INSTALLATION_ID?.trim() &&
-      env.GITHUB_APP_PRIVATE_KEY?.trim(),
-  );
+  const hasAppId = Boolean(env.GITHUB_APP_ID?.trim());
+  const hasInstallId = Boolean(env.GITHUB_APP_INSTALLATION_ID?.trim());
+  const hasKey = Boolean(env.GITHUB_APP_PRIVATE_KEY?.trim());
   const hasPat = Boolean(env.GITHUB_FEEDBACK_TOKEN?.trim());
-  return hasAppConfig || hasPat;
+  return (hasAppId && hasInstallId && hasKey) || hasPat;
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
 }
 
 function encodeDerLength(len: number): Uint8Array {
@@ -44,17 +53,13 @@ function encodeDerLength(len: number): Uint8Array {
 }
 
 export function wrapPkcs1ToPkcs8(pkcs1: Uint8Array): Uint8Array {
-  // RFC 5208 PrivateKeyInfo wrapper for rsaEncryption (1.2.840.113549.1.1.1)
-  const versionAndAlgId = new Uint8Array([
-    0x02, 0x01, 0x00, 0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7,
-    0x0d, 0x01, 0x01, 0x01, 0x05, 0x00,
-  ]);
+  const prefix = hexToBytes(RSA_PKCS8_PREFIX_HEX);
   const pkcs1LenBytes = encodeDerLength(pkcs1.length);
   const octetHeader = new Uint8Array(1 + pkcs1LenBytes.length);
   octetHeader[0] = 0x04;
   octetHeader.set(pkcs1LenBytes, 1);
 
-  const innerLen = versionAndAlgId.length + octetHeader.length + pkcs1.length;
+  const innerLen = prefix.length + octetHeader.length + pkcs1.length;
   const seqLenBytes = encodeDerLength(innerLen);
   const out = new Uint8Array(1 + seqLenBytes.length + innerLen);
 
@@ -62,8 +67,8 @@ export function wrapPkcs1ToPkcs8(pkcs1: Uint8Array): Uint8Array {
   out[offset++] = 0x30;
   out.set(seqLenBytes, offset);
   offset += seqLenBytes.length;
-  out.set(versionAndAlgId, offset);
-  offset += versionAndAlgId.length;
+  out.set(prefix, offset);
+  offset += prefix.length;
   out.set(octetHeader, offset);
   offset += octetHeader.length;
   out.set(pkcs1, offset);
@@ -77,10 +82,8 @@ function base64UrlEncodeBytes(bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += chunkSize) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+  const b64 = btoa(binary);
+  return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function base64UrlEncodeString(value: string): string {
@@ -119,35 +122,25 @@ export async function createGitHubAppJwt(
   }
 
   const pkcs8Der = parsePrivateKeyDer(privateKeyPem);
+  const keyBuf = pkcs8Der.slice().buffer as ArrayBuffer;
+  const alg = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
   const cryptoKey = await crypto.subtle.importKey(
     "pkcs8",
-    pkcs8Der.buffer.slice(
-      pkcs8Der.byteOffset,
-      pkcs8Der.byteOffset + pkcs8Der.byteLength,
-    ) as ArrayBuffer,
-    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    keyBuf,
+    alg,
     false,
     ["sign"],
   );
 
-  const header = base64UrlEncodeString(
-    JSON.stringify({ alg: "RS256", typ: "JWT" }),
-  );
-  const payload = base64UrlEncodeString(
-    JSON.stringify({
-      iat: nowSec - 60,
-      exp: nowSec + 540,
-      iss: trimmedAppId,
-    }),
-  );
+  const headerJson = JSON.stringify({ alg: "RS256", typ: "JWT" });
+  const header = base64UrlEncodeString(headerJson);
+  const claims = { iat: nowSec - 60, exp: nowSec + 540, iss: trimmedAppId };
+  const payload = base64UrlEncodeString(JSON.stringify(claims));
   const signingInput = `${header}.${payload}`;
-  const signature = await crypto.subtle.sign(
-    "RSASSA-PKCS1-v1_5",
-    cryptoKey,
-    new TextEncoder().encode(signingInput),
-  );
+  const data = new TextEncoder().encode(signingInput);
+  const sig = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cryptoKey, data);
 
-  return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(signature))}`;
+  return `${signingInput}.${base64UrlEncodeBytes(new Uint8Array(sig))}`;
 }
 
 export async function resolveGitHubFeedbackToken(
@@ -161,61 +154,54 @@ export async function resolveGitHubFeedbackToken(
 
   if (appId && installationId && privateKey) {
     const cacheKey = `${appId}:${installationId}:${privateKey.slice(-24)}`;
+    const refreshBefore =
+      cachedInstallationToken?.expiresAtMs !== undefined
+        ? cachedInstallationToken.expiresAtMs - TOKEN_REFRESH_BUFFER_MS
+        : 0;
     if (
       cachedInstallationToken &&
       cachedInstallationToken.cacheKey === cacheKey &&
-      nowMs < cachedInstallationToken.expiresAtMs - TOKEN_REFRESH_BUFFER_MS
+      nowMs < refreshBefore
     ) {
       return cachedInstallationToken.token;
     }
 
-    const jwt = await createGitHubAppJwt(
-      appId,
-      privateKey,
-      Math.floor(nowMs / 1000),
-    );
-    const tokenRes = await fetchFn(
-      `https://api.github.com/app/installations/${encodeURIComponent(installationId)}/access_tokens`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${jwt}`,
-          "Content-Type": "application/json",
-          "User-Agent": "MundusWorker/1.0",
-        },
-        body: JSON.stringify({ permissions: { issues: "write" } }),
+    const nowSec = Math.floor(nowMs / 1000);
+    const jwt = await createGitHubAppJwt(appId, privateKey, nowSec);
+    const encodedId = encodeURIComponent(installationId);
+    const tokenUrl = `https://api.github.com/app/installations/${encodedId}/access_tokens`;
+    const tokenRes = await fetchFn(tokenUrl, {
+      method: "POST",
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${jwt}`,
+        "Content-Type": "application/json",
+        "User-Agent": "MundusWorker/1.0",
       },
-    );
+      body: JSON.stringify({ permissions: { issues: "write" } }),
+    });
 
     if (!tokenRes.ok) {
       const errText = await tokenRes.text().catch(() => "");
-      throw new Error(
-        `GitHub App installation token exchange failed (${tokenRes.status}): ${errText}`,
-      );
+      const msg = `GitHub App token exchange failed (${tokenRes.status}): ${errText}`;
+      throw new Error(msg);
     }
 
     const tokenData: any = await tokenRes.json();
     if (typeof tokenData?.token !== "string" || !tokenData.token) {
-      throw new Error(
-        "GitHub App installation token response missing token field",
-      );
+      const msg = "GitHub App installation token response missing token field";
+      throw new Error(msg);
     }
 
-    const parsedExpiry =
-      typeof tokenData.expires_at === "string"
-        ? Date.parse(tokenData.expires_at)
-        : NaN;
+    const token: string = tokenData.token;
+    const rawExpiry = tokenData.expires_at;
+    const parsedExpiry = typeof rawExpiry === "string" ? Date.parse(rawExpiry) : NaN;
     const expiresAtMs = Number.isFinite(parsedExpiry)
       ? parsedExpiry
       : nowMs + DEFAULT_TOKEN_TTL_MS;
 
-    cachedInstallationToken = {
-      cacheKey,
-      token: tokenData.token,
-      expiresAtMs,
-    };
-    return tokenData.token;
+    cachedInstallationToken = { cacheKey, token, expiresAtMs };
+    return token;
   }
 
   const pat = env.GITHUB_FEEDBACK_TOKEN?.trim();
