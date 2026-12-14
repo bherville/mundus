@@ -94,7 +94,12 @@ export function VendorItemCard({
   const description = details?.description || item.description || item.notes;
   const dimensions = details?.dimensions || item.dimensions;
   const sourceInfo = details?.source_info || item.source_info;
-  const bindType = details?.bind_type || item.bind_type || "Bind on Pickup";
+
+  const { effectiveCategory, effectiveSlot, effectiveBindType } = resolveItemClassification(
+    item,
+    details,
+  );
+  const bindType = effectiveBindType;
 
   return (
     <div
@@ -122,7 +127,7 @@ export function VendorItemCard({
                 onError={() => setImageError(true)}
               />
             ) : (
-              <FallbackItemIcon category={item.category} slot={item.slot} />
+              <FallbackItemIcon category={effectiveCategory} slot={effectiveSlot} name={item.name} />
             )}
           </div>
 
@@ -133,9 +138,9 @@ export function VendorItemCard({
                 {item.name}
               </span>
 
-              {item.slot && (
+              {effectiveSlot && (
                 <span className="text-[10px] font-mono text-eso-stone px-1.5 py-0.2 rounded bg-eso-charcoal border border-eso-charcoal-light/60">
-                  {item.slot}
+                  {effectiveSlot}
                 </span>
               )}
 
@@ -204,7 +209,7 @@ export function VendorItemCard({
             </div>
 
             <div className="text-[11px] text-eso-stone flex items-center gap-2 flex-wrap">
-              <span>{item.category}</span>
+              <span>{effectiveCategory}</span>
               {item.set_name && item.set_name !== item.name && (
                 <span className="text-eso-gold/80 truncate">• {item.set_name}</span>
               )}
@@ -317,7 +322,7 @@ export function VendorItemCard({
 
                 <div className="p-2 rounded bg-eso-charcoal/30 border border-eso-charcoal/50">
                   <span className="text-eso-stone block text-[10px]">Category</span>
-                  <span className="text-eso-light truncate">{item.category}</span>
+                  <span className="text-eso-light truncate">{effectiveCategory}</span>
                 </div>
 
                 {sourceInfo && (
@@ -431,18 +436,71 @@ export function VendorItemCard({
   );
 }
 
-function FallbackItemIcon({ category, slot }: { category: string; slot?: string }) {
+const HELM_PATTERN =
+  /\b(helm|helmet|head|visage|cowl|hood|coif|mask|hat|guise|casque|crown|cap|crest|diadem|circlet|monster\s+helm)\b/i;
+const SHOULDER_PATTERN =
+  /\b(shoulder|shoulders|epaulet|epaulets|epaulette|epaulettes|armcop|armcops|arm\s+cop|arm\s+cops|pauldron|pauldrons|spaulder|spaulders|mantle|mantles|monster\s+shoulders)\b/i;
+
+function resolveItemClassification(
+  item: VendorViewItem,
+  details?: { category?: string; slot?: string; bind_type?: string },
+): { effectiveCategory: string; effectiveSlot?: string; effectiveBindType: string } {
+  const rawCategory = details?.category || item.category || "";
+  const rawSlot = details?.slot || item.slot;
+  const rawBind = details?.bind_type || item.bind_type || "Bind on Pickup";
+  const combinedHint = `${rawSlot || ""} ${item.name || ""}`;
+
+  const isJewelryFallback =
+    !rawCategory || rawCategory.toLowerCase() === "jewelry";
+
+  if (isJewelryFallback && HELM_PATTERN.test(combinedHint)) {
+    return {
+      effectiveCategory: "helm",
+      effectiveSlot:
+        rawSlot && rawSlot.toLowerCase() !== "jewelry" ? rawSlot : "Head",
+      effectiveBindType:
+        details?.bind_type ||
+        (rawBind === "Bind on Equip" ? "Bind on Pickup" : rawBind),
+    };
+  }
+
+  if (isJewelryFallback && SHOULDER_PATTERN.test(combinedHint)) {
+    return {
+      effectiveCategory: "shoulders",
+      effectiveSlot:
+        rawSlot && rawSlot.toLowerCase() !== "jewelry" ? rawSlot : "Shoulders",
+      effectiveBindType:
+        details?.bind_type ||
+        (rawBind === "Bind on Equip" ? "Bind on Pickup" : rawBind),
+    };
+  }
+
+  return {
+    effectiveCategory: rawCategory,
+    effectiveSlot: rawSlot,
+    effectiveBindType: rawBind,
+  };
+}
+
+function FallbackItemIcon({
+  category,
+  slot,
+  name,
+}: {
+  category: string;
+  slot?: string;
+  name?: string;
+}) {
   const cat = (category || "").toLowerCase();
   const sl = (slot || "").toLowerCase();
+  const nm = (name || "").toLowerCase();
+  const combined = `${cat} ${sl} ${nm}`;
 
-  if (cat.includes("helm") || sl.includes("head") || sl.includes("helm")) {
-    return <Shield className="w-5 h-5 text-amber-400" />;
-  }
-  if (cat.includes("shoulder") || sl.includes("shoulder")) {
-    return <Shield className="w-5 h-5 text-amber-400" />;
+  if (HELM_PATTERN.test(combined) || SHOULDER_PATTERN.test(combined)) {
+    return <Shield className="w-5 h-5 text-amber-400" data-testid="fallback-icon-armor" />;
   }
   if (cat.includes("ring") || sl.includes("ring") || cat.includes("jewelry")) {
-    return <Sparkles className="w-5 h-5 text-eso-gold" />;
+    return <Sparkles className="w-5 h-5 text-eso-gold" data-testid="fallback-icon-jewelry" />;
   }
   if (cat.includes("furnish")) {
     return <Info className="w-5 h-5 text-blue-400" />;
@@ -471,10 +529,16 @@ export function CurrencyIcon({ currency }: { currency: string }) {
 
 function detectItemQuality(name: string, category: string): string {
   const lower = `${name} ${category}`.toLowerCase();
-  if (lower.includes("gold") || lower.includes("golden") || lower.includes("helm") || lower.includes("ring") || lower.includes("necklace")) {
+  if (
+    lower.includes("gold") ||
+    lower.includes("golden") ||
+    HELM_PATTERN.test(lower) ||
+    lower.includes("ring") ||
+    lower.includes("necklace")
+  ) {
     return "Legendary";
   }
-  if (lower.includes("epaulet") || lower.includes("shoulder") || lower.includes("script")) {
+  if (SHOULDER_PATTERN.test(lower) || lower.includes("script")) {
     return "Epic";
   }
   if (lower.includes("monument") || lower.includes("cage")) {

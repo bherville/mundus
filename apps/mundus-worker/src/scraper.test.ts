@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import {
   parseVendorPageHtml,
   parseItemTooltipHtml,
+  categorizeItem,
+  reconcileVendorItemWithDetails,
   fetchAndParseVendor,
   syncAllVendors,
   computeRotationAppearances,
@@ -746,5 +748,147 @@ describe("Dynamic Vendor Scraper", () => {
     expect(rotations).toHaveLength(1);
     expect(rotations[0].start_time).toBe("2026-11-14T00:00:00Z");
     expect(rotations[0].end_time).toBe("2026-11-16T12:00:00Z");
+  });
+
+  it("classifies Domihaus's Visage and expanded ESO monster helm nouns as Monster Helm", () => {
+    const helmNames = [
+      "Domihaus's Visage",
+      "Domihaus's Helm",
+      "Iceheart's Cowl",
+      "Valkyn Skoria's Hood",
+      "Engine Guardian's Coif",
+      "Grothdarr's Cap",
+      "Maw of the Infernal's Crown",
+      "Slimecraw's Casque",
+      "Zaan's Helmet",
+      "Whispering Mask",
+      "Ringmaster's Visage",
+    ];
+
+    for (const name of helmNames) {
+      const result = categorizeItem(
+        "golden_vendor",
+        name,
+        "https://eso-hub.com/storage/icons/set_icon_generic.png",
+      );
+      expect(result.category, `${name} category`).toBe("helm");
+      expect(result.type, `${name} type`).toBe("Monster Helm");
+      expect(result.slot, `${name} slot`).toBe("Head");
+      expect(result.bind_type, `${name} bind_type`).toBe("Bind on Pickup");
+    }
+  });
+
+  it("classifies expanded ESO monster shoulder nouns and avoids substring collisions", () => {
+    const shoulderNames = [
+      "Domihaus's Arm Cops",
+      "Zaan's Arm-Cops",
+      "Velidreth's Pauldron",
+      "Shattered Pauldrons",
+      "Earthgore's Spaulder",
+      "Symphony of Blades' Mantle",
+      "Ilambris's Epaulets",
+    ];
+
+    for (const name of shoulderNames) {
+      const result = categorizeItem(
+        "golden_vendor",
+        name,
+        "https://eso-hub.com/storage/icons/set_icon_generic.png",
+      );
+      expect(result.category, `${name} category`).toBe("shoulders");
+      expect(result.type, `${name} type`).toBe("Monster Shoulders");
+      expect(result.slot, `${name} slot`).toBe("Shoulders");
+      expect(result.bind_type, `${name} bind_type`).toBe("Bind on Pickup");
+    }
+
+    // Ring of the Crown must still be classified as a Ring, not a Helm
+    const ringOfCrown = categorizeItem(
+      "golden_vendor",
+      "Ring of the Crown",
+      "https://eso-hub.com/storage/icons/gear_breton_ring_a.png",
+    );
+    expect(ringOfCrown.category).toBe("ring");
+    expect(ringOfCrown.type).toBe("Ring");
+    expect(ringOfCrown.bind_type).toBe("Bind on Equip");
+  });
+
+  it("uses structured HTML/detail context (slot, armorType, sectionHeading) when name lacks slot noun", () => {
+    const bySlot = categorizeItem("golden_vendor", "Domihaus", "", {
+      slot: "Head",
+    });
+    expect(bySlot).toEqual({
+      category: "helm",
+      type: "Monster Helm",
+      bind_type: "Bind on Pickup",
+      slot: "Head",
+    });
+
+    const byArmor = categorizeItem("golden_vendor", "Domihaus", "", {
+      armorType: "Heavy",
+    });
+    expect(byArmor.category).toBe("helm");
+    expect(byArmor.type).toBe("Monster Helm");
+
+    const byHeading = categorizeItem("golden_vendor", "Domihaus", "", {
+      sectionHeading: "Monster Helms",
+    });
+    expect(byHeading.category).toBe("helm");
+    expect(byHeading.type).toBe("Monster Helm");
+  });
+
+  it("parses Golden Vendor HTML for Domihaus's Visage without helm icon token as Monster Helm", () => {
+    const html = `
+      <main>
+        <h2>Golden Vendor - Week 50, 2026</h2>
+        <div>2026-12-12 - 2026-12-14</div>
+        <div class="flex items-center gap-4 p-4 bg-[#101010]">
+          <a href="/en/sets/domihaus" title="Domihaus&#039;s Visage">
+            <img src="/storage/icons/gear_domihaus_generic.png" alt="Domihaus icon" />
+          </a>
+          <a href="/en/sets/domihaus" title="Domihaus&#039;s Visage">Domihaus&#039;s Visage</a>
+          <div>100,000 Gold</div>
+          <div>200,000 AP</div>
+        </div>
+      </main>
+    `;
+
+    const rotations = parseVendorPageHtml(
+      html,
+      "golden_vendor",
+      "https://eso-hub.com/en/golden-vendor",
+    );
+    expect(rotations).toHaveLength(1);
+    expect(rotations[0].items[0].name).toBe("Domihaus's Visage");
+    expect(rotations[0].items[0].category).toBe("helm");
+    expect(rotations[0].items[0].type).toBe("Monster Helm");
+    expect(rotations[0].items[0].slot).toBe("Head");
+    expect(rotations[0].items[0].bind_type).toBe("Bind on Pickup");
+  });
+
+  it("reconciles misclassified jewelry fallback items when enriched item details arrive", () => {
+    const staleItem = {
+      id: "domihaus-0",
+      name: "Domihaus",
+      category: "jewelry",
+      type: "Jewelry",
+      slot: "Jewelry",
+      bind_type: "Bind on Equip",
+      prices: [{ amount: 100000, currency: "gold" as const }],
+      item_url: "https://eso-hub.com/en/sets/domihaus",
+    };
+
+    const reconciled = reconcileVendorItemWithDetails(staleItem, {
+      item_url: "https://eso-hub.com/en/sets/domihaus",
+      name: "Domihaus's Visage",
+      slot: "Head",
+      armor_type: "Heavy",
+      bind_type: "Bind on Pickup",
+    });
+
+    expect(reconciled.category).toBe("helm");
+    expect(reconciled.type).toBe("Monster Helm");
+    expect(reconciled.slot).toBe("Head");
+    expect(reconciled.armor_type).toBe("Heavy");
+    expect(reconciled.bind_type).toBe("Bind on Pickup");
   });
 });
